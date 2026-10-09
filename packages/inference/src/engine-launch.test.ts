@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assembleEngineLaunch, enginePatchEnv } from './engine-launch.js';
+import { assembleEngineLaunch, enginePatchEnv, memoryTight } from './engine-launch.js';
 
 const base = {
   command: '/venv/bin/tool',
@@ -61,6 +61,40 @@ describe('assembleEngineLaunch — one argv per (engine, spec), local paths only
         { ...base, draftDir: undefined },
       ),
     ).toThrow(/drafter/);
+  });
+
+  it('dflash-mlx shrinks its drafter and prefill when the model fills the machine', () => {
+    const GB = 1024 ** 3;
+    // The 27B 4-bit (15.1 GB) on a 24 GB Mac: measured out of GPU memory without these.
+    const big = { ...base, modelBytes: 15.1 * GB, totalRamBytes: 24 * GB };
+    expect(memoryTight(big)).toBe(true);
+    const tight = assembleEngineLaunch({ engine: 'dflash-mlx', spec: 'dflash' }, big);
+    expect(tight.args).toEqual([
+      'serve',
+      '--model',
+      base.modelDir,
+      '--draft-model',
+      base.draftDir,
+      '--draft-quant',
+      'w4:gs64',
+      '--prefill-step-size',
+      '256',
+      '--cache-limit',
+      '1GB',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      '5001',
+    ]);
+    // The 4B on the same Mac, or the 27B on a 64 GB one, keeps the defaults.
+    expect(memoryTight({ modelBytes: 4.6 * GB, totalRamBytes: 24 * GB })).toBe(false);
+    expect(memoryTight({ modelBytes: 15.1 * GB, totalRamBytes: 64 * GB })).toBe(false);
+    expect(memoryTight({})).toBe(false);
+    const roomy = assembleEngineLaunch(
+      { engine: 'dflash-mlx', spec: 'dflash' },
+      { ...base, modelBytes: 15.1 * GB, totalRamBytes: 64 * GB },
+    );
+    expect(roomy.args).not.toContain('--draft-quant');
   });
 
   it('mlx-dspark maps specs onto its modes and only attaches a drafter to the drafted ones', () => {

@@ -1705,6 +1705,17 @@ function recordDto(record: CalibrationRecord): LlmCalibrationRecord {
  * throughput is timed client-side there because none of them emit llama.cpp's
  * `timings`.
  */
+/** The MLX twin's weights on disk (its .safetensors), or 0 when unreadable. */
+function mlxWeightBytes(dir: string): number {
+  try {
+    return readdirSync(dir)
+      .filter((f) => f.endsWith('.safetensors'))
+      .reduce((n, f) => n + statSync(join(dir, f)).size, 0);
+  } catch {
+    return 0;
+  }
+}
+
 async function startExternalEngine(
   model: CatalogModel,
   file: CatalogFile,
@@ -1831,6 +1842,8 @@ async function startExternalEngine(
           ...(draftDir !== undefined ? { draftDir } : {}),
           modelRoot: omlxModelRoot(),
           ...(laneVision ? { vision: true } : {}),
+          modelBytes: mlxWeightBytes(modelDirPath) || file.bytes,
+          totalRamBytes: hw.totalRamGB * 1024 ** 3,
         });
         servedModelId = launch.servedModelId;
         return [...launch.args, ...userArgsFor(engine)];

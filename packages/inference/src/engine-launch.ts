@@ -49,7 +49,43 @@ export interface EngineLaunchConfig {
    * vision launch carries no spec flags at all — see vision-launch.ts.
    */
   readonly vision?: boolean;
+  /** The model's weights on disk, and this machine's memory — together they
+   * say whether a drafter and the prefill buffers still fit (`memoryTight`). */
+  readonly modelBytes?: number;
+  readonly totalRamBytes?: number;
 }
+
+/**
+ * A model that takes more than half the machine's memory leaves no room for a
+ * full-size drafter and big prefill buffers.
+ *
+ * MEASURED 2026-10-09, Qwen3.8 27B 4-bit (15.1 GB) on a 24 GB M5 Pro, Metal
+ * working set 19.1 GB: dflash-mlx with the 3.6 GB DFlash2 drafter ran out of
+ * GPU memory before its first token; with the drafter quantized to 4-bit it
+ * decoded at 36 tok/s (15 without speculation) but still ran out of memory
+ * reading a 3.5k-token prompt, until prefill went in 256-token chunks: 350-380
+ * tok/s over 7k tokens, decode 37 tok/s, no failures.
+ */
+export function memoryTight(
+  cfg: Pick<EngineLaunchConfig, 'modelBytes' | 'totalRamBytes'>,
+): boolean {
+  return (
+    cfg.modelBytes !== undefined &&
+    cfg.totalRamBytes !== undefined &&
+    cfg.totalRamBytes > 0 &&
+    cfg.modelBytes > cfg.totalRamBytes * 0.5
+  );
+}
+
+/** dflash-mlx's flags for a model that fills the machine (see memoryTight). */
+export const DFLASH_TIGHT_ARGS: readonly string[] = [
+  '--draft-quant',
+  'w4:gs64',
+  '--prefill-step-size',
+  '256',
+  '--cache-limit',
+  '1GB',
+];
 
 export interface EngineLaunch {
   readonly command: string;
@@ -148,7 +184,15 @@ export function assembleEngineLaunch(
     case 'dflash-mlx':
       return {
         command: cfg.command,
-        args: ['serve', '--model', cfg.modelDir, '--draft-model', needsDraft(), ...hostPort],
+        args: [
+          'serve',
+          '--model',
+          cfg.modelDir,
+          '--draft-model',
+          needsDraft(),
+          ...(memoryTight(cfg) ? DFLASH_TIGHT_ARGS : []),
+          ...hostPort,
+        ],
         healthPath: '/v1/models',
         // dflash answers with the path it was given.
         servedModelId: cfg.modelDir,
