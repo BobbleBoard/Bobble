@@ -166,7 +166,7 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-10-09, 10:45</b></span>
+    <span class="chip">Updated <b>2026-10-09, 11:15</b></span>
     <span class="chip">main <b>91d6bf79</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
@@ -174,7 +174,7 @@
 
   <div class="glance">
     <div class="stat"><div class="k">Roadmap</div><div class="v">Step 1 of 6</div><div class="n">The corp harness has never run the 3D-game prompt end to end</div></div>
-    <div class="stat"><div class="k">Waiting on you</div><div class="v">3 items</div><div class="n">Push the rewritten history?, CI, try the quick panel on screen</div></div>
+    <div class="stat"><div class="k">Waiting on you</div><div class="v">3 items</div><div class="n">Ask GitHub to purge old commits, CI, try the quick panel on screen</div></div>
     <div class="stat"><div class="k">Reliability gaps</div><div class="v">8 open</div><div class="n">Loops, the 27B's cold start, compaction, swap</div></div>
     <div class="stat"><div class="k">Smaller bugs</div><div class="v">8 known</div><div class="n">None that blocks a task</div></div>
     <div class="stat"><div class="k">Roadmap step 4</div><div class="v">Built</div><div class="n">The quick panel, ⌥⇧Space, installed</div></div>
@@ -184,7 +184,7 @@
     <h3>What changed in this update</h3>
     <ul>
       <li><b>Onboarding is four pages that hold still:</b> welcome, look, how hands-on, get running. One "Download and finish · 6.2 GB" button starts the fastest engine for this Mac and the 4B in the background, or you can skip. Nothing makes you wait. The empty chat then offers the same download in one click and shows how far it has got. All twelve review points are done, and the look probe checks them.</li>
-      <li><b>Git history is rewritten:</b> no name, email, home path, host or session trace in any of the 1,708 commits. Every object was scanned, and the repo went from 6.5 GB to 381 MB. GitHub still has the old history until you say to force-push.</li>
+      <li><b>Git history is rewritten:</b> no name, email, home path, host or session trace in any of the 1,708 commits. Every object was scanned, and the repo went from 6.5 GB to 381 MB. Force-pushed on your yes: GitHub (now BobbleBoard/Pi-Desktop) has only the clean history. The old commits can still be opened there by their exact ids until GitHub Support purges them.</li>
       <li><b>No ghost Electron tiles in the Dock.</b> 99 were cleared, and the dev Electron is now an agent app, so it never gets a tile. A probe that is killed takes its app with it.</li>
       <li><b>The five design prototypes are redrawn as you agreed:</b> image editor A with the chat composer and one settings chip; the deep-research plan card docked just above the input; Devices A with B's remote marker; Memory A; help that applies safe changes at once with Undo.</li>
       <li><b>Pinned:</b> two image models to support (SenseNova-U1.5-8B-MoT, Qwen-Image-2.1-Turbo), and a one-model, hyper-optimized Mac engine for Qwen4 27B when it lands.</li>
@@ -300,7 +300,7 @@
     <p class="sub">Decisions only you can make. Nothing else is blocked on you.</p>
     <div class="table decide">
       <div class="row head"><span>Decision</span><span>Options</span><span>Since</span></div>
-      <div class="row"><span class="t">Push the rewritten history?</span><span class="d">History is rewritten locally and scanned clean. GitHub still serves the old history (main from 08-14) until a force-push, which also publishes the ~1,000 newer commits. A private backup of the old history sits outside the repo, for you to delete when you like.</span><span class="d">10-09</span></div>
+      <div class="row"><span class="t">Ask GitHub to purge the old commits</span><span class="d">The clean history is pushed, and no branch, tag, pull request or fork points at the old commits. GitHub still opens an old commit for anyone who has its exact id, until its own cleanup runs. To make that happen now, ask GitHub Support to remove cached views and garbage-collect the repo (their "Removing sensitive data" page). Only the owner can ask.</span><span class="d">10-09</span></div>
       <div class="row"><span class="t">CI</span><span class="d">Needs a push to the public GitHub repo</span><span class="d">09-23</span></div>
       <div class="row"><span class="t">Try the quick panel on screen</span><span class="d">⌥⇧Space over any app. Only a person can judge the real hotkey, captures, replacing a selection and full-screen apps.</span><span class="d">10-09</span></div>
     </div>
@@ -365,7 +365,7 @@
     <p class="sub">Each item below is verified on screen by a probe, merged to main and installed.</p>
     <div class="log">
       <div class="e"><div class="when">2026-10-09</div><div class="what">Onboarding redone</div><div class="det">Four pages, a footer and head that never move, one download in the background, and the first model one click from the empty chat. Look probe in light and dark, the functional probe, and 3,789 unit tests. <code>91d6bf79</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">History without personal details</div><div class="det">Two filter-repo passes over 1,708 commits; every object scanned clean; 6.5 GB to 381 MB. The repo has its own neutral git identity.</div></div>
+      <div class="e"><div class="when">2026-10-09</div><div class="what">History without personal details</div><div class="det">Two filter-repo passes over 1,708 commits; every object scanned clean; 6.5 GB to 381 MB; force-pushed to GitHub. The repo has its own neutral git identity.</div></div>
       <div class="e"><div class="when">2026-10-09</div><div class="what">No Electron ghosts in the Dock</div><div class="det">99 cleared. Dev Electron is an agent app from install, and a killed probe takes its app with it. <code>fdc31157</code></div></div>
       <div class="e"><div class="when">2026-10-09</div><div class="what">The quick panel</div><div class="det">Roadmap step 4, built by a subagent, reviewed, rebased and merged. Its input wakes an unloaded model. 63/63 headless checks. <code>5f61926a</code></div></div>
       <div class="e"><div class="when">2026-10-09</div><div class="what">Idle unload, and the guard keeps a model in use</div><div class="det">Five minutes without input unloads. The first keystroke loads the model back and re-reads the conversation, so the 27B's first token comes 0.6 s after Enter. The composer's prime now works on rapid-mlx. <code>0b4c361c</code></div></div>

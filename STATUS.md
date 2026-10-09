@@ -1,6 +1,6 @@
 # Bobble — status
 
-Updated: 2026-10-09 10:45 · onboarding redone (four pages, one download, the first model from the empty chat); git history rewritten without personal details; no Electron ghosts in the Dock; the five prototypes redrawn in the design language; two image models and a one-model Mac engine pinned
+Updated: 2026-10-09 11:15 · the rewritten history force-pushed to GitHub; onboarding redone (four pages, one download, the first model from the empty chat); git history rewritten without personal details; no Electron ghosts in the Dock; the five prototypes redrawn in the design language; two image models and a one-model Mac engine pinned
 
 ## Where we are (refreshed at the end of every task)
 
@@ -61,7 +61,7 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 - Design language: mostly wired. The Made card and the toolbar are left. The five design prototypes are redrawn in it.
 - Big-push tracks: mostly prototypes or plans.
 
-**Waiting on the user (§2).** Whether to force-push the rewritten history to GitHub (it still holds the old history from 2026-08-14), CI, and a try of the quick panel on screen.
+**Waiting on the user (§2).** Asking GitHub Support to purge the old commits (only they can), CI (unblocked now that GitHub has the clean history), and a try of the quick panel on screen.
 
 **Open (§7, §8).** 8 reliability gaps, 8 smaller bugs.
 
@@ -69,7 +69,7 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 
 **Changed this update.**
 - **Onboarding is four pages that hold still:** welcome, look, how hands-on, get running. One "Download and finish · 6.2 GB" button starts the engine and the 4B in the background, or "Skip for now". The empty chat then offers the same download in one click and shows its progress.
-- **Git history is rewritten:** no personal name, email, home path, host or session trace in any of the 1,708 commits, and the repository went from 6.5 GB to 381 MB. GitHub still has the old history until you approve a force-push.
+- **Git history is rewritten:** no personal name, email, home path, host or session trace in any of the 1,708 commits, and the repository went from 6.5 GB to 381 MB. Force-pushed to GitHub on the user's yes (the repo now lives at BobbleBoard/Pi-Desktop; `main` there is `e3d80943`). The old commits are still reachable on GitHub by their exact ids until GitHub Support purges them.
 - **No more ghost Electron tiles in the Dock.** 99 were cleared, and dev Electron is now marked as an agent app so it never shows a tile.
 - **The five design prototypes are redrawn as agreed.**
 - Installed, with the app-icons fix from the parallel session; main is `91d6bf79`.
@@ -97,7 +97,7 @@ Still to check before dropping (not merged): `claude/practical-dhawan-bf1d62` (0
 ### 2. Waiting on the user's decision
 | Decision | Options / note | From |
 |---|---|---|
-| Force-push the rewritten history? | Done locally 2026-10-09 (the user: "remove the history that contains names and information"): all 1,708 commits rewritten, every object scanned clean. GitHub (origin/main, 2026-08-14) still serves the old history until a force-push, which publishes the ~1,000 newer commits too. Don't `git fetch origin` before then; it brings the old objects back. A private backup of the old history sits outside the repo, for the user to delete | 10-09 |
+| Ask GitHub Support to purge the old commits | The rewritten history is force-pushed (the user: "yes force-push it", 2026-10-09), and nothing on GitHub references the old commits any more: no other branch, tag, pull request or fork. But GitHub still serves an orphaned commit to anyone with its exact id (checked: the old `main`, `9e8a162c`, still shows the old author). GitHub cleans these up on its own schedule; for it to happen now, the repo owner asks GitHub Support to remove cached views and garbage-collect the repository (GitHub's "Removing sensitive data from a repository" page). Anyone who cloned before keeps their copy. A private backup of the old history sits outside the repo, for the user to delete | 10-09 |
 | CI | needs a push to the public GitHub repo (XP-03/04) | 09-23 |
 | The quick panel on a real screen | the global hotkey, captures, selection replace and full-screen apps can only be judged by a person; everything else is verified headless | 10-09 |
 
@@ -181,7 +181,7 @@ All twelve points from the 2026-10-09 walk are done. `tests/e2e/onboarding-look.
 | Asked | Done | Checked |
 |---|---|---|
 | ">50 'not responding' electron processes in the dock … remove them and ensure this doesn't happen again" | Cleared 99 ghost tiles, with no Electron process left. Dev Electron is now marked an agent app (`LSUIElement`, re-signed), set on install and before every probe, so it never gets a tile. A probe that is killed takes its app with it, and the next probe reaps orphans (`fdc31157`) | 0 tiles during a probe; a probe killed mid-run leaves no process |
-| "remove the history that contains names and information" | `git filter-repo` in two passes over all 1,708 commits: capture and ledger paths removed; the name, email, home paths, hosts, tailnet addresses, session paths and artifact links replaced; every author set to Lavanukee; images with the name redacted; the prebuilt wheels patched (same-length, re-signed). The second pass ran in a mirror, and the refs were swapped in one checked transaction, so the shared checkout was never reset. Size 6.5 GB → 381 MB. The repo now has its own neutral git identity | Every object scanned: 0 hits (one random byte run inside the app icon). The patched wheels import with torch 2.14. Untouched: GitHub, pending a force-push |
+| "remove the history that contains names and information" | `git filter-repo` in two passes over all 1,708 commits: capture and ledger paths removed; the name, email, home paths, hosts, tailnet addresses, session paths and artifact links replaced; every author set to Lavanukee; images with the name redacted; the prebuilt wheels patched (same-length, re-signed). The second pass ran in a mirror, and the refs were swapped in one checked transaction, so the shared checkout was never reset. Size 6.5 GB → 381 MB. The repo now has its own neutral git identity | Every object scanned: 0 hits (one random byte run inside the app icon). The patched wheels import with torch 2.14. Force-pushed to GitHub afterwards on the user's yes; the remote's `main` is `e3d80943` (checked with ls-remote and the API) |
 | "agreed on all your onboarding points, you can fix them" | All twelve (§9) | onboarding-look light and dark (four pages, nothing moves, Fraunces, sized button, model card, no tips); onboarding-probe; unit tests for the rules, the card's seven states and the start order |
 | "same on the design opinions, agreed" | Image editor A: the chat composer as the input, one "Picture settings" chip, a six-tool rail, History and Layers behind one toggle. Deep research: B's plan card docked 8px above the input. Devices A plus B's "on linux-workstation" marker. Memory A. Help: A's real Settings rows, safe changes applied at once with Undo, risky ones confirmed. All in the design language | Each agent rendered every screen light and dark at two sizes and looked at them; key screens checked again here |
 | Pinned: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo; a one-model hyper-optimized Mac engine (Qwen4 27B when it lands, else Qwen3.8 27B Q4) | Recorded under "Pinned" above | — |
