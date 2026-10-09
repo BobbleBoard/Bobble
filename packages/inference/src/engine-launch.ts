@@ -64,7 +64,9 @@ export interface EngineLaunchConfig {
  * GPU memory before its first token; with the drafter quantized to 4-bit it
  * decoded at 36 tok/s (15 without speculation) but still ran out of memory
  * reading a 3.5k-token prompt, until prefill went in 256-token chunks: 350-380
- * tok/s over 7k tokens, decode 37 tok/s, no failures.
+ * tok/s over 7k tokens, decode 37 tok/s, no failures. Inside the app, with
+ * Blender also on the GPU, it still ran out at ~6k tokens until the prefix
+ * cache was capped (see DFLASH_TIGHT_ARGS).
  */
 export function memoryTight(
   cfg: Pick<EngineLaunchConfig, 'modelBytes' | 'totalRamBytes'>,
@@ -85,6 +87,12 @@ export const DFLASH_TIGHT_ARGS: readonly string[] = [
   '256',
   '--cache-limit',
   '1GB',
+  /* Its cross-turn prefix snapshots sat in GPU memory too: 1.1-1.8 GB at
+     5-6 entries when the 27B ran out of memory mid-turn with Blender open
+     (peak 19.11 GB, the Metal limit). 768 MB keeps the latest conversation's
+     prefix (the reuse that matters) and gives the rest back. */
+  '--prefix-cache-max-bytes',
+  '768MB',
 ];
 
 export interface EngineLaunch {

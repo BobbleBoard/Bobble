@@ -357,7 +357,7 @@ describe('the host hooks', () => {
   it('tells the host the engine responded, so a watchdog can disarm', async () => {
     const statuses: number[] = [];
     const fetchImpl = (async () =>
-      new Response('data: [DONE]\n\n', {
+      new Response('data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n', {
         status: 200,
         headers: { 'content-type': 'text/event-stream' },
       })) as unknown as typeof fetch;

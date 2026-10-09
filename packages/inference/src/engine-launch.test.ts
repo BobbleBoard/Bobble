@@ -81,6 +81,8 @@ describe('assembleEngineLaunch — one argv per (engine, spec), local paths only
       '256',
       '--cache-limit',
       '1GB',
+      '--prefix-cache-max-bytes',
+      '768MB',
       '--host',
       '127.0.0.1',
       '--port',

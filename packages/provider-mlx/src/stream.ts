@@ -65,6 +65,17 @@ import {
 } from '@pi-desktop/provider-llamacpp';
 import { fitPicturesToVisionBudget } from './picture-budget.js';
 
+/** The engine closed the stream without finishing it and without a word in it. */
+class EngineDroppedError extends Error {
+  constructor() {
+    super('the engine ended the request with nothing');
+  }
+}
+
+/** What the turn's problem card reads when a dropped request fails twice. */
+export const ENGINE_DROPPED_MESSAGE =
+  'The engine stopped in the middle of the reply without finishing it; on a Mac this full that usually means it ran out of memory. Try again, or use a lighter engine for this model.';
+
 export interface MlxStreamDeps {
   /** Injectable fetch (tests / proxies). Defaults to global fetch. */
   readonly fetchImpl?: typeof fetch;
@@ -420,6 +431,9 @@ export function createMlxStream(deps: MlxStreamDeps = {}): MlxStreamFn {
        * the next block starts at index 0 again — which is how the thread knows to
        * clear what it showed (engine/renderer/event-router.ts).
        */
+      /** Whether the engine ended this attempt properly (a finish_reason arrived). */
+      let sawFinish = false;
+
       const restart = (): void => {
         closeOpenBlocks();
         blocksClosed = false;
@@ -431,6 +445,7 @@ export function createMlxStream(deps: MlxStreamDeps = {}): MlxStreamFn {
         output.usage.cacheRead = 0;
         toolStates.clear();
         finishReason = 'stop';
+        sawFinish = false;
         firstTokenAt = undefined;
         cutoffTail = false;
       };
@@ -616,7 +631,10 @@ export function createMlxStream(deps: MlxStreamDeps = {}): MlxStreamFn {
               }
             }
 
-            if (choice.finish_reason != null) finishReason = mapFinishReason(choice.finish_reason);
+            if (choice.finish_reason != null) {
+              finishReason = mapFinishReason(choice.finish_reason);
+              sawFinish = true;
+            }
           }
         } finally {
           liveTps.end();
@@ -707,8 +725,31 @@ export function createMlxStream(deps: MlxStreamDeps = {}): MlxStreamFn {
               });
             }
             await consume(res, watch);
+            /*
+             * AN ENGINE THAT DIES MID-REQUEST IS NOT AN EMPTY ANSWER.
+             *
+             * MEASURED 2026-10-09 (the 27B on dflash-mlx, a FLIP Fluids run in
+             * Blender): the engine ran out of GPU memory after answering 200, so
+             * the stream just ended — no finish_reason, nothing in it — and this
+             * provider called that a finished reply. The turn ended on an empty
+             * assistant message with no word to the person. A stream that ends
+             * with no finish_reason AND nothing produced is a dropped request:
+             * sent again once, then an error the turn's problem card can read.
+             */
+            if (!sawFinish && output.content.length === 0 && output.usage.output === 0) {
+              throw new EngineDroppedError();
+            }
             break;
           } catch (error) {
+            if (error instanceof EngineDroppedError && options?.signal?.aborted !== true) {
+              const retrying = attempt <= STALL_RETRIES;
+              process.stderr.write(
+                `[pi-ctx] ${engineOf(model)} ended the request with nothing (attempt ${attempt})${retrying ? '; sending it again' : ''}\n`,
+              );
+              if (!retrying) throw new Error(ENGINE_DROPPED_MESSAGE);
+              restart();
+              continue;
+            }
             const stall = watch?.stalled;
             if (stall === undefined || options?.signal?.aborted === true) throw error;
             const retrying = attempt <= STALL_RETRIES;

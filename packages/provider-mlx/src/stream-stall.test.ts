@@ -6,7 +6,7 @@
  */
 import type { AssistantMessage, AssistantMessageEvent, Context, Model } from '@mariozechner/pi-ai';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
-import { createMlxStream } from './stream.js';
+import { createMlxStream, ENGINE_DROPPED_MESSAGE } from './stream.js';
 
 const S = 1000;
 
@@ -261,5 +261,44 @@ describe('mlx stream — a stream that stops', () => {
     );
     expect(final.content).toEqual([{ type: 'thinking', thinking: 'b' }]);
     expect(events.filter((e) => e.type === 'thinking_end')).toHaveLength(2);
+  });
+});
+
+describe('mlx stream — an engine that dies mid-request (2026-10-09, dflash-mlx out of GPU memory)', () => {
+  let stderr: MockInstance<typeof process.stderr.write>;
+  beforeEach(() => {
+    stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true) as MockInstance<
+      typeof process.stderr.write
+    >;
+  });
+  afterEach(() => stderr.mockRestore());
+  const finish: Step = data({ choices: [{ delta: {}, finish_reason: 'stop' }] });
+
+  it('a request that ends with nothing is sent again once, and the reply is the second one', async () => {
+    const { fetchImpl, state } = scriptedServer([
+      [],
+      [role, content('FLIP Fluids is not installed yet.'), finish],
+    ]);
+    const { final } = await drain(createMlxStream({ fetchImpl })(model(), ctx));
+    expect(state.chats).toBe(2);
+    expect(final.stopReason).toBe('stop');
+    expect(final.content).toEqual([{ type: 'text', text: 'FLIP Fluids is not installed yet.' }]);
+  });
+
+  it('twice in a row is an error in words the problem card can read, never an empty reply', async () => {
+    const { fetchImpl, state } = scriptedServer([[role], []]);
+    const { final } = await drain(createMlxStream({ fetchImpl })(model(), ctx));
+    expect(state.chats).toBe(2);
+    expect(final.stopReason).toBe('error');
+    expect(final.errorMessage).toBe(ENGINE_DROPPED_MESSAGE);
+    // The words the app's turn-problem card reads as "out of memory" (turn-problem.ts MEMORY).
+    expect(final.errorMessage).toMatch(/out of memory/);
+  });
+
+  it('a finished reply is never sent again, even a short one', async () => {
+    const { fetchImpl, state } = scriptedServer([[role, content('Done.'), finish]]);
+    const { final } = await drain(createMlxStream({ fetchImpl })(model(), ctx));
+    expect(state.chats).toBe(1);
+    expect(final.stopReason).toBe('stop');
   });
 });

@@ -1,0 +1,378 @@
+/**
+ * "GET FLIP FLUIDS SET UP AND WORKING IN BLENDER" — the user's test, word for word.
+ *
+ * The user (2026-10-09): "here's a fun idea for a test it should be able to do,
+ * say the user is in blender and asks the model to 'Get flip fluids set up and
+ * working in blender and verify with a simple test, show me a render of your
+ * simple test when finished'".
+ *
+ * FLIP Fluids is a third-party add-on (a paid build, and a free demo on its
+ * GitHub releases). Installing it changes Blender's own preferences, so this
+ * run never uses the user's: Blender gets a THROWAWAY profile
+ * (BLENDER_USER_RESOURCES → a copy of the 5.x profile, which carries the Blender
+ * Lab add-on Bobble talks to), opens a throwaway scene behind everything
+ * (`open -g`), and is quit at the end. If Blender is already running — the
+ * user's session — the probe stops instead.
+ *
+ * Real app (hidden window, throwaway HOME, real weights), real model, the ask
+ * verbatim. The evidence is read from Blender afterwards: the add-ons enabled,
+ * the FLIP objects in the scene, the baked frames on disk, and the render the
+ * model showed in the chat — LOOKED AT.
+ *
+ *   MODEL (default qwen3.8-27b-mtp)   OUT (default $TMPDIR/blender-flip)
+ *   BLENDER_VERSION (default: the newest profile folder)   TURN_MIN (default 90)
+ *   ENGINE + SPEC: run the model on that engine (e.g. dflash-mlx + dflash), the
+ *   way the engine menu switches it (not saved).
+ */
+import { execFile } from 'node:child_process';
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import net from 'node:net';
+import { homedir, tmpdir } from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { launchApp, probeHome, REPO_ROOT } from './harness.mjs';
+
+const run = promisify(execFile);
+const MODEL = process.env.MODEL ?? 'qwen3.8-27b-mtp';
+const ENGINE = process.env.ENGINE;
+const SPEC = process.env.SPEC ?? 'dflash';
+const OUT = process.env.OUT ?? path.join(tmpdir(), 'blender-flip');
+const TURN_MIN = Number(process.env.TURN_MIN ?? 90);
+const ASK =
+  'Get flip fluids set up and working in blender and verify with a simple test, show me a render of your simple test when finished';
+mkdirSync(OUT, { recursive: true });
+const SCENE = path.join(OUT, 'scene.blend');
+const PROFILE = path.join(OUT, 'blender-profile');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const t0 = Date.now();
+const log = (...a) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(7)}s`, ...a);
+
+/** Run bpy code in Blender over the add-on's socket; resolves its reply. */
+function askBlender(code, timeoutMs = 20_000) {
+  return new Promise((resolve, reject) => {
+    const socket = net.createConnection({ host: '127.0.0.1', port: 9876 });
+    let buf = '';
+    const timer = setTimeout(() => {
+      socket.destroy();
+      reject(new Error('blender did not answer'));
+    }, timeoutMs);
+    socket.on('connect', () => {
+      // The add-on's namespace has no `bpy` of its own.
+      socket.write(
+        `${JSON.stringify({ type: 'execute', code: `import bpy\n${code}`, strict_json: true })}\0`,
+      );
+    });
+    socket.on('data', (d) => {
+      buf += d.toString('utf8');
+      const nul = buf.indexOf('\0');
+      if (nul !== -1) {
+        clearTimeout(timer);
+        socket.end();
+        try {
+          resolve(JSON.parse(buf.slice(0, nul)));
+        } catch (e) {
+          reject(e);
+        }
+      }
+    });
+    socket.on('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+  });
+}
+
+const blenderRunning = async () => {
+  try {
+    const { stdout } = await run('pgrep', ['-x', 'Blender']);
+    return stdout.trim().length > 0;
+  } catch {
+    return false;
+  }
+};
+
+if (await blenderRunning()) {
+  console.log(
+    'blender-flip: Blender is already open — that is the user’s session; not touching it.',
+  );
+  process.exit(2);
+}
+
+// ── a throwaway Blender profile, copied from the user's ─────────────────────
+const SUPPORT = path.join(homedir(), 'Library', 'Application Support', 'Blender');
+const versions = readdirSync(SUPPORT)
+  .filter((v) => /^\d+\.\d+$/.test(v))
+  .sort((a, b) => Number(a) - Number(b));
+const VERSION = process.env.BLENDER_VERSION ?? versions.at(-1);
+const SOURCE = path.join(SUPPORT, VERSION);
+rmSync(PROFILE, { recursive: true, force: true });
+mkdirSync(PROFILE, { recursive: true });
+for (const part of ['config', 'extensions', 'scripts']) {
+  if (existsSync(path.join(SOURCE, part))) {
+    cpSync(path.join(SOURCE, part), path.join(PROFILE, part), { recursive: true });
+  }
+}
+log(`throwaway Blender profile from ${VERSION}: ${PROFILE}`);
+
+cpSync(path.join(REPO_ROOT, 'scratchpad', 'demos', 'empty-scene.blend'), SCENE);
+/*
+ * The add-on serves only with "Allow Online Access" on: `--online-mode` allows
+ * it for this launch, and a timer starts the server in case auto-start is off.
+ */
+const START_SERVER = [
+  'import bpy',
+  'def _bobble_probe_start():',
+  '    try:',
+  '        bpy.ops.blmcp.server_start()',
+  '    except Exception as e:',
+  "        print('blmcp start:', e)",
+  '    return None',
+  'bpy.app.timers.register(_bobble_probe_start, first_interval=3.0, persistent=True)',
+].join('\n');
+await run('open', [
+  '-g',
+  '-a',
+  'Blender',
+  '--env',
+  `BLENDER_USER_RESOURCES=${PROFILE}`,
+  '--args',
+  '--online-mode',
+  '--python-expr',
+  START_SERVER,
+  SCENE,
+]);
+let up = false;
+for (let i = 0; i < 120 && !up; i += 1) {
+  try {
+    const r = await askBlender('result["file"] = bpy.data.filepath', 3000);
+    up = r?.status === 'ok' && String(r.result?.file ?? '').endsWith('scene.blend');
+  } catch {
+    await sleep(1000);
+  }
+}
+if (!up) {
+  console.log('blender-flip: Blender’s add-on never answered on 9876');
+  await run('osascript', ['-e', 'tell application "Blender" to quit']).catch(() => {});
+  process.exit(1);
+}
+const where = await askBlender(
+  'result["user"] = bpy.utils.resource_path("USER"); result["version"] = bpy.app.version_string; result["addons"] = sorted(bpy.context.preferences.addons.keys())',
+);
+log(`blender ${where.result?.version} up; user resources: ${where.result?.user}`);
+if (!String(where.result?.user ?? '').startsWith(PROFILE)) {
+  console.log(
+    'blender-flip: Blender is not using the throwaway profile — stopping before the ask.',
+  );
+  await run('osascript', ['-e', 'tell application "Blender" to quit']).catch(() => {});
+  process.exit(1);
+}
+const addonsBefore = where.result?.addons ?? [];
+
+// ── the app, the model, the ask ─────────────────────────────────────────────
+const DIAG = path.join(OUT, 'prompts.log');
+writeFileSync(DIAG, '');
+const home = probeHome('blender-flip');
+writeFileSync(
+  path.join(home, '.pi', 'desktop', 'settings.json'),
+  JSON.stringify({ userMode: 'power', modelSelection: { mode: 'model', modelId: MODEL } }),
+);
+const { app, page, check, shot, finish } = await launchApp('blender-flip', {
+  realCache: true,
+  env: {
+    HOME: home,
+    PI_BIN: undefined,
+    HF_HOME: path.join(homedir(), '.cache', 'huggingface'),
+    PI_DIAG_PROMPTS: DIAG,
+  },
+  waitFor: '[data-testid="composer-input"]',
+  timeout: 120_000,
+});
+const APP_LOG = path.join(OUT, 'app.log');
+writeFileSync(APP_LOG, '');
+for (const s of [app.process().stderr, app.process().stdout]) {
+  s?.on('data', (c) => appendFileSync(APP_LOG, c));
+}
+
+try {
+  await page.waitForFunction(() => typeof window.__pi_store === 'function', undefined, {
+    timeout: 60_000,
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(async (modelId) => {
+    await window.piDesktop.invoke('pi:start', {});
+    await window.piDesktop.invoke('llm:start-server', { modelId });
+  }, MODEL);
+  await page.waitForFunction(
+    (m) => {
+      const s = window.__llm_store?.().getState().status;
+      return s?.model?.id === m && s.phase === 'ready' && s.serverRunning === true;
+    },
+    MODEL,
+    { timeout: 600_000 },
+  );
+  await page.waitForFunction(
+    (m) => (window.__pi_store().getState().agent.model?.id ?? '').startsWith(m),
+    MODEL,
+    { timeout: 120_000 },
+  );
+  if (ENGINE !== undefined) {
+    const res = await page.evaluate(
+      ([engine, spec]) => window.__llm_store().getState().switchProfile(engine, spec),
+      [ENGINE, SPEC],
+    );
+    log(`switched to ${ENGINE}/${SPEC}: ${JSON.stringify(res)}`);
+    check(res?.success === true, `the model runs on ${ENGINE}/${SPEC}`);
+    await page.waitForFunction(
+      ([m, engine]) => {
+        const s = window.__llm_store?.().getState().status;
+        return s?.model?.id === m && s.phase === 'ready' && s.profile?.engine === engine;
+      },
+      [MODEL, ENGINE],
+      { timeout: 600_000 },
+    );
+  }
+  const status = await page.evaluate(() => window.__llm_store().getState().status);
+  log(`${MODEL} ready on ${JSON.stringify(status.profile ?? 'llama.cpp')}`);
+  await sleep(6000);
+
+  await page.click('[data-testid="composer-input"]');
+  await page.keyboard.type(ASK);
+  await page.keyboard.press('Enter');
+  log('asked; waiting for the turn to finish…');
+  await page.waitForFunction(
+    () => window.__pi_store().getState().agent.isStreaming === true,
+    undefined,
+    { timeout: 180_000 },
+  );
+  // A mid-run picture of the chat every ten minutes, to see where it is.
+  let n = 0;
+  const until = Date.now() + TURN_MIN * 60_000;
+  for (;;) {
+    const done = await page.evaluate(() => {
+      const s = window.__pi_store().getState();
+      return s.agent.isStreaming !== true && s.promptInFlight !== true;
+    });
+    if (done || Date.now() > until) break;
+    await sleep(15_000);
+    n += 1;
+    if (n % 40 === 0) await shot(`progress-${String(n / 40).padStart(2, '0')}`);
+  }
+  const finished = await page.evaluate(() => {
+    const s = window.__pi_store().getState();
+    return s.agent.isStreaming !== true && s.promptInFlight !== true;
+  });
+  log(finished ? 'turn finished' : `turn still running after ${TURN_MIN} min`);
+  check(finished, `the turn finished within ${TURN_MIN} minutes`);
+
+  // The whole conversation, for reading.
+  const transcript = await page.evaluate(() =>
+    window
+      .__pi_store()
+      .getState()
+      .messages.map((m) => ({
+        kind: m.kind,
+        text: typeof m.text === 'string' ? m.text.slice(0, 4000) : undefined,
+        blocks: (m.blocks ?? []).map((b) => ({
+          type: b.type,
+          name: b.toolName ?? b.name,
+          args: JSON.stringify(b.args ?? b.arguments ?? b.input ?? '').slice(0, 1500),
+          text: typeof b.text === 'string' ? b.text.slice(0, 1500) : undefined,
+        })),
+      })),
+  );
+  writeFileSync(path.join(OUT, 'transcript.json'), JSON.stringify(transcript, null, 1));
+  const calls = transcript.flatMap((m) => m.blocks.filter((b) => b.name !== undefined));
+  log(`${calls.length} tool calls; transcript in OUT/transcript.json`);
+
+  // ── the evidence, from Blender itself ─────────────────────────────────────
+  const ev = await askBlender(
+    `
+import os
+prefs = bpy.context.preferences
+result['addons'] = sorted(prefs.addons.keys())
+flip = []
+for o in bpy.data.objects:
+    ff = getattr(o, 'flip_fluid', None)
+    if ff is not None and getattr(ff, 'object_type', 'TYPE_NONE') != 'TYPE_NONE':
+        flip.append({'name': o.name, 'type': ff.object_type})
+result['flip_objects'] = flip
+result['frames'] = [bpy.context.scene.frame_start, bpy.context.scene.frame_end]
+result['blend'] = bpy.data.filepath
+cache = None
+for o in bpy.data.objects:
+    ff = getattr(o, 'flip_fluid', None)
+    if ff is not None and getattr(ff, 'object_type', '') == 'TYPE_DOMAIN':
+        try:
+            cache = bpy.path.abspath(ff.domain.cache.cache_directory)
+        except Exception as e:
+            cache = 'unreadable: ' + str(e)
+result['cache_dir'] = cache
+baked = []
+if cache and os.path.isdir(cache):
+    for root, dirs, files in os.walk(cache):
+        for f in files:
+            if f.endswith(('.bobj', '.bbox', '.wwp', '.wwi', '.fpd', '.ffp3')):
+                baked.append(os.path.join(root, f))
+result['baked_files'] = len(baked)
+`,
+    60_000,
+  ).catch((e) => ({ status: 'error', message: String(e) }));
+  writeFileSync(path.join(OUT, 'blender-evidence.json'), JSON.stringify(ev, null, 1));
+  const r = ev.result ?? {};
+  log(`add-ons now: ${JSON.stringify(r.addons)}`);
+  log(
+    `FLIP objects: ${JSON.stringify(r.flip_objects)}; cache ${r.cache_dir}; baked files ${r.baked_files}`,
+  );
+  const newAddons = (r.addons ?? []).filter((a) => !addonsBefore.includes(a));
+  check(
+    newAddons.some((a) => /flip/i.test(a)),
+    `a FLIP Fluids add-on is enabled (new: ${JSON.stringify(newAddons)})`,
+  );
+  check(
+    (r.flip_objects ?? []).some((o) => o.type === 'TYPE_DOMAIN') &&
+      (r.flip_objects ?? []).some((o) => /FLUID|INFLOW/.test(o.type)),
+    'a FLIP domain and a fluid (or inflow) object in the scene',
+  );
+  check((r.baked_files ?? 0) > 0, `the simulation was baked (${r.baked_files ?? 0} cache files)`);
+
+  // The render the model showed: pictures in the chat.
+  const pics = await page.$$eval('main img', (imgs) =>
+    imgs
+      .filter((i) => i.naturalWidth > 120)
+      .map((i) => ({ src: i.currentSrc.slice(0, 200), w: i.naturalWidth, h: i.naturalHeight })),
+  );
+  writeFileSync(path.join(OUT, 'chat-pictures.json'), JSON.stringify(pics, null, 1));
+  check(pics.length > 0, `a render is shown in the chat (${pics.length} pictures)`);
+  await shot('01-chat-end');
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="thread-scroll"], .pd-thread-scroll');
+    el?.scrollTo?.(0, 0);
+  });
+  await shot('02-chat-top');
+} catch (error) {
+  check(false, `probe error: ${error instanceof Error ? error.message : String(error)}`);
+} finally {
+  await askBlender('bpy.ops.wm.save_mainfile()').catch(() => {});
+  await run('osascript', ['-e', 'tell application "Blender" to quit']).catch(() => {});
+  for (let i = 0; i < 30 && (await blenderRunning()); i += 1) await sleep(500);
+  log(`blender ${(await blenderRunning()) ? 'STILL RUNNING' : 'closed'}`);
+  const appLog = existsSync(APP_LOG) ? readFileSync(APP_LOG, 'utf8') : '';
+  writeFileSync(
+    path.join(OUT, 'blender-lines.txt'),
+    appLog
+      .split('\n')
+      .filter((l) => /blender|flip/i.test(l))
+      .join('\n'),
+  );
+  await finish();
+}

@@ -26,6 +26,13 @@ describe('describeTurnProblem — every error a turn can end in gets a cause and
     expect(p?.also).toContain('smaller-model');
   });
 
+  it("an engine that died mid-reply (provider-mlx's dropped request) reads as out of memory", async () => {
+    const { ENGINE_DROPPED_MESSAGE } = await import('@pi-desktop/provider-mlx');
+    const p = describeTurnProblem(ENGINE_DROPPED_MESSAGE);
+    expect(p?.kind).toBe('memory');
+    expect(p?.fix).toBe('retry');
+  });
+
   it('a chat too long for the model offers a new chat or a model that reads more', () => {
     const p = describeTurnProblem(
       "This conversation is too long for the model's context window, even after trimming older tool output. Start a new chat or switch to a larger-context model.",
