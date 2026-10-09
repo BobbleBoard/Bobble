@@ -808,7 +808,8 @@ const handlers: IpcHandlers<QuickInvokeMap> = {
   },
   'quick:resize': (req) => {
     size = req.size;
-    if (req.height !== undefined) fitHeight = req.height;
+    // No height = the size's full height (and the next opening forgets the old fit).
+    fitHeight = req.height;
     if (panel !== null && !panel.isDestroyed()) {
       const area = screen.getDisplayMatching(panel.getBounds()).workArea;
       const next = resizeInPlace(panel.getBounds(), size, area, req.height);

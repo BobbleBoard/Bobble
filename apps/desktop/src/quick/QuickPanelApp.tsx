@@ -9,7 +9,11 @@
  *
  * Keys: ↩ ask · ⇧↩ new line · esc back or close · ⌘K commands · ⌘N new thread
  * · ⌘Y recent · ⌘↩ open in Bobble · ⌘1 this window · ⌘2 pick a window · ⌘3 an
- * area · ⌘4 the screen · ⌘E bigger/smaller · ⌘⇧P pin.
+ * area · ⌘4 the screen · ⌘E bigger/smaller · ⌘⇧P pin. Holding ⌘ shows them.
+ *
+ * QUIET BY DEFAULT (review 2026-10-09): one row of the context that matters
+ * now, More for the rest, no key hints until ⌘ is held, a thread header of
+ * four tools (the rest are in ⌘K), and a thread that is as tall as its answer.
  */
 import { CanvasProvider, createCanvasController } from '@pi-desktop/canvas';
 import {
@@ -21,20 +25,19 @@ import {
   IconButton,
   IconChevronLeft,
   IconClipboard,
-  IconClock,
   IconClose,
   IconCommand,
-  IconExpand,
   IconExternal,
   IconFolderOpen,
   IconGlobe,
   IconListBullet,
   IconMic,
   IconMonitor,
+  IconMore,
   IconPickWindow,
   IconPin,
+  IconPlus,
   IconQuill,
-  IconShrink,
   IconSpellCheck,
   IconStop,
   IconTranslate,
@@ -188,8 +191,27 @@ function SelectionActions({
   );
 }
 
-/** What can be attached in one press, labelled (the compact face). */
-function AttachRow(): JSX.Element {
+interface ContextAction {
+  readonly id: string;
+  readonly icon: ReactNode;
+  readonly label: string;
+  readonly keys?: string;
+  readonly run: () => void;
+}
+
+/**
+ * WHAT CAN GO WITH THE QUESTION, IN ONE PRESS — the few that matter now, the
+ * rest behind More.
+ *
+ * Review 2026-10-09: the panel showed every way to attach context at once
+ * (six labelled chips with their shortcut keys, and the same six again as
+ * icons under a thread's composer), which read as clutter beside a field whose
+ * job is a question. What leads now: the window in front, an area, and using
+ * the app in front (plus the page or the Finder files when that is the app).
+ * Pick a window, the whole screen and the clipboard wait behind More; every
+ * one keeps its ⌘ key, and the keys show while ⌘ is held.
+ */
+function useContextActions(): { lead: ContextAction[]; rest: ContextAction[] } {
   const front = useQuickStore((s) => s.front);
   const set = useQuickStore((s) => s.set);
   const acting = useQuickStore((s) => s.contexts.some((c) => c.kind === 'app'));
@@ -197,129 +219,94 @@ function AttachRow(): JSX.Element {
   const hasFiles = useQuickStore((s) => s.contexts.some((c) => c.kind === 'files'));
   const other = front !== null && front.isBobble !== true ? front : null;
   const appIcon = other?.icon !== undefined ? <img src={other.icon} alt="" /> : null;
-  return (
-    <div className="qp-row" data-testid="quick-attach-row">
-      {other !== null ? (
-        <Act
-          icon={<IconAppWindow size={15} />}
-          label="This window"
-          keys="⌘1"
-          onClick={() => void captureInto('front-window')}
-          testid="quick-act-window"
-        />
-      ) : null}
-      <Act
-        icon={<IconPickWindow size={15} />}
-        label="Pick a window"
-        keys="⌘2"
-        onClick={() => set({ view: 'windows' })}
-        testid="quick-act-pick"
-      />
-      <Act
-        icon={<IconAreaSelect size={15} />}
-        label="Area"
-        keys="⌘3"
-        onClick={() => void captureInto('region')}
-        testid="quick-act-area"
-      />
-      <Act
-        icon={<IconMonitor size={15} />}
-        label="Screen"
-        keys="⌘4"
-        onClick={() => void captureInto('screen')}
-        testid="quick-act-screen"
-      />
-      {other !== null && !acting ? (
-        <Act
-          icon={appIcon ?? <Glyph name="computerUse" size={15} />}
-          label={`Use ${other.name}`}
-          onClick={() => attachFrontApp()}
-          testid="quick-act-use-app"
-        />
-      ) : null}
-      {other !== null && isReadableBrowser(other.name) && !hasPage ? (
-        <Act
-          icon={<IconGlobe size={15} />}
-          label="This page"
-          onClick={() => void readInto('browser')}
-          testid="quick-act-page"
-        />
-      ) : null}
-      {other?.name === 'Finder' && !hasFiles ? (
-        <Act
-          icon={<IconFolderOpen size={15} />}
-          label="Selected files"
-          onClick={() => void readInto('finder')}
-          testid="quick-act-finder"
-        />
-      ) : null}
-      <Act
-        icon={<IconClipboard size={15} />}
-        label="Clipboard"
-        onClick={() => void readInto('clipboard')}
-        testid="quick-act-clipboard"
-      />
-    </div>
-  );
+  const win: ContextAction = {
+    id: 'window',
+    icon: <IconAppWindow size={15} />,
+    label: 'This window',
+    keys: '⌘1',
+    run: () => void captureInto('front-window'),
+  };
+  const pick: ContextAction = {
+    id: 'pick',
+    icon: <IconPickWindow size={15} />,
+    label: 'Pick a window',
+    keys: '⌘2',
+    run: () => set({ view: 'windows' }),
+  };
+  const area: ContextAction = {
+    id: 'area',
+    icon: <IconAreaSelect size={15} />,
+    label: 'Area',
+    keys: '⌘3',
+    run: () => void captureInto('region'),
+  };
+  const screen: ContextAction = {
+    id: 'screen',
+    icon: <IconMonitor size={15} />,
+    label: 'Screen',
+    keys: '⌘4',
+    run: () => void captureInto('screen'),
+  };
+  const clipboard: ContextAction = {
+    id: 'clipboard',
+    icon: <IconClipboard size={15} />,
+    label: 'Clipboard',
+    run: () => void readInto('clipboard'),
+  };
+  if (other === null) return { lead: [pick, area, screen], rest: [clipboard] };
+  const lead: ContextAction[] = [win, area];
+  if (!acting) {
+    lead.push({
+      id: 'use-app',
+      icon: appIcon ?? <Glyph name="computerUse" size={15} />,
+      label: `Use ${other.name}`,
+      run: () => attachFrontApp(),
+    });
+  }
+  if (isReadableBrowser(other.name) && !hasPage) {
+    lead.push({
+      id: 'page',
+      icon: <IconGlobe size={15} />,
+      label: 'This page',
+      run: () => void readInto('browser'),
+    });
+  }
+  if (other.name === 'Finder' && !hasFiles) {
+    lead.push({
+      id: 'finder',
+      icon: <IconFolderOpen size={15} />,
+      label: 'Selected files',
+      run: () => void readInto('finder'),
+    });
+  }
+  return { lead, rest: [pick, screen, clipboard] };
 }
 
-/** The same, as icons beside the thread's composer. */
-function AttachTools(): JSX.Element {
-  const front = useQuickStore((s) => s.front);
-  const set = useQuickStore((s) => s.set);
-  const other = front !== null && front.isBobble !== true ? front : null;
+/** The context row: the leading few, and More for the rest (or all of them). */
+function ContextRow({ all = false }: { all?: boolean }): JSX.Element {
+  const { lead, rest } = useContextActions();
+  const [more, setMore] = useState(false);
+  const shown = all || more ? [...lead, ...rest] : lead;
   return (
-    <div className="qp-tool-icons" data-testid="quick-attach-tools">
-      {other !== null ? (
-        <Tool
-          label={`The ${other.name} window`}
-          keys="⌘1"
-          onClick={() => void captureInto('front-window')}
-          testid="quick-tool-window"
-        >
-          <IconAppWindow size={15} />
-        </Tool>
+    <div className="qp-row" data-testid="quick-attach-row">
+      {shown.map((a) => (
+        <Act
+          key={a.id}
+          icon={a.icon}
+          label={a.label}
+          {...(a.keys !== undefined ? { keys: a.keys } : {})}
+          onClick={a.run}
+          testid={`quick-act-${a.id}`}
+        />
+      ))}
+      {!all && !more && rest.length > 0 ? (
+        <Act
+          icon={<IconMore size={15} />}
+          label="More"
+          onClick={() => setMore(true)}
+          testid="quick-act-more"
+        />
       ) : null}
-      <Tool
-        label="Pick a window"
-        keys="⌘2"
-        onClick={() => set({ view: 'windows' })}
-        testid="quick-tool-pick"
-      >
-        <IconPickWindow size={15} />
-      </Tool>
-      <Tool
-        label="An area of the screen"
-        keys="⌘3"
-        onClick={() => void captureInto('region')}
-        testid="quick-tool-area"
-      >
-        <IconAreaSelect size={15} />
-      </Tool>
-      <Tool
-        label="The whole screen"
-        keys="⌘4"
-        onClick={() => void captureInto('screen')}
-        testid="quick-tool-screen"
-      >
-        <IconMonitor size={15} />
-      </Tool>
-      {other !== null ? (
-        <Tool
-          label={`Do something in ${other.name}`}
-          onClick={() => attachFrontApp()}
-          testid="quick-tool-use-app"
-        >
-          <Glyph name="computerUse" size={15} />
-        </Tool>
-      ) : null}
-      <Tool
-        label="Clipboard"
-        onClick={() => void readInto('clipboard')}
-        testid="quick-tool-clipboard"
-      >
-        <IconClipboard size={15} />
-      </Tool>
     </div>
   );
 }
@@ -389,25 +376,87 @@ function QuickPanel(): JSX.Element {
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [dragging, setDragging] = useState(false);
+  /* The key hints show while ⌘ is held, the way macOS menus reveal theirs. */
+  const [cmdHeld, setCmdHeld] = useState(false);
+  /* A thread's + : the context row, opened on demand above the field. */
+  const [attachOpen, setAttachOpen] = useState(false);
+  const hasSelection = useQuickStore((s) => s.contexts.some((c) => c.kind === 'selection'));
+  const contextCount = useQuickStore((s) => s.contexts.length + s.attachments.length);
 
   useEffect(() => connectQuickPanel(), []);
 
   const face: 'compact' | 'thread' = hasThread || view !== 'home' ? 'thread' : 'compact';
 
-  // Compact hugs its content; the thread face takes a size of its own.
+  /*
+   * Compact hugs its content. A thread hugs it too, up to the expanded height,
+   * growing as the answer streams and never shrinking until the thread ends;
+   * the palette, Recent, the window picker and large take their full height.
+   */
+  const threadId = firstAsk?.id ?? '';
+  const grown = useRef(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new thread starts small again
+  useLayoutEffect(() => {
+    grown.current = 0;
+  }, [threadId]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new thread measures afresh
   useLayoutEffect(() => {
     const el = rootRef.current;
     if (el === null) return;
-    if (face === 'thread') {
-      if (size === 'compact') requestSize('expanded');
+    if (face === 'compact') {
+      const hug = () => requestSize('compact', el.getBoundingClientRect().height);
+      hug();
+      const ro = new ResizeObserver(hug);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    if (size === 'large') return;
+    if (view !== 'home') {
+      requestSize('expanded');
       return;
     }
-    const hug = () => requestSize('compact', el.getBoundingClientRect().height);
-    hug();
-    const ro = new ResizeObserver(hug);
-    ro.observe(el);
+    const natural = () => {
+      const head = el.querySelector<HTMLElement>('.qp-head');
+      const inner = el.querySelector<HTMLElement>('.qp-body > *');
+      const dock = el.querySelector<HTMLElement>('.qp-dock');
+      return (head?.offsetHeight ?? 0) + (inner?.scrollHeight ?? 0) + (dock?.offsetHeight ?? 0) + 2;
+    };
+    const hugThread = () => {
+      grown.current = Math.max(grown.current, natural());
+      requestSize('expanded', grown.current);
+    };
+    hugThread();
+    const ro = new ResizeObserver(hugThread);
+    for (const sel of ['.qp-body > *', '.qp-dock']) {
+      const node = el.querySelector(sel);
+      if (node !== null) ro.observe(node);
+    }
     return () => ro.disconnect();
-  }, [face, size]);
+  }, [face, size, view, threadId]);
+
+  // ⌘ held shows the key hints; letting go (or leaving the panel) hides them.
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.key === 'Meta') setCmdHeld(true);
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.key === 'Meta' || !e.metaKey) setCmdHeld(false);
+    };
+    const blur = () => setCmdHeld(false);
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', blur);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', blur);
+    };
+  }, []);
+
+  // Something attached closes the thread's + row: the chip says what went in.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the count
+  useEffect(() => {
+    setAttachOpen(false);
+  }, [contextCount]);
 
   // Every summon puts the caret in the field.
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the summon count
@@ -521,7 +570,16 @@ function QuickPanel(): JSX.Element {
         <span className="qp-field-mark qp-drag" aria-hidden="true">
           <BobbleMark size={22} />
         </span>
-      ) : null}
+      ) : (
+        <Tool
+          label={attachOpen ? 'Hide what can go with it' : 'Add a window, an area, the screen…'}
+          on={attachOpen}
+          onClick={() => setAttachOpen((v) => !v)}
+          testid="quick-add-context"
+        >
+          <IconPlus size={15} />
+        </Tool>
+      )}
       <textarea
         ref={inputRef}
         className="qp-input"
@@ -651,6 +709,7 @@ function QuickPanel(): JSX.Element {
       aria-label="Bobble quick panel"
       className="qp"
       data-face={face}
+      data-cmd={cmdHeld ? 'true' : 'false'}
       data-testid="quick-panel"
       onDragOver={(e) => {
         e.preventDefault();
@@ -666,7 +725,8 @@ function QuickPanel(): JSX.Element {
           {dictationRow}
           <SelectionActions onAction={(a) => void send(a)} />
           <QuickProblemCard />
-          <AttachRow />
+          {/* With text selected, its actions are the point; ⌘1–⌘4 still attach. */}
+          {hasSelection ? null : <ContextRow />}
           <div className="qp-foot qp-drag" data-testid="quick-foot">
             <span className="qp-foot-app">
               {otherApp !== null ? (
@@ -684,18 +744,8 @@ function QuickPanel(): JSX.Element {
                 onClick={() => set({ view: 'palette' })}
                 data-testid="quick-open-palette"
               >
-                <span className="qp-key">⌘K</span> Commands
+                Commands <span className="qp-key">⌘K</span>
               </button>
-              <button
-                type="button"
-                onClick={() => set({ view: 'history' })}
-                data-testid="quick-open-history"
-              >
-                <span className="qp-key">⌘Y</span> Recent
-              </button>
-              <span>
-                <span className="qp-key">esc</span> Close
-              </span>
             </span>
           </div>
         </>
@@ -717,22 +767,6 @@ function QuickPanel(): JSX.Element {
                   <IconChevronLeft size={15} />
                 </Tool>
               ) : null}
-              <Tool
-                label="New thread"
-                keys="⌘N"
-                onClick={() => void newThread()}
-                testid="quick-new-thread"
-              >
-                <Glyph name="newChat" size={15} />
-              </Tool>
-              <Tool
-                label="Recent threads"
-                keys="⌘Y"
-                onClick={() => set({ view: 'history' })}
-                testid="quick-recent"
-              >
-                <IconClock size={15} />
-              </Tool>
               <Tool
                 label="Commands"
                 keys="⌘K"
@@ -761,14 +795,6 @@ function QuickPanel(): JSX.Element {
               >
                 <IconPin size={15} />
               </Tool>
-              <Tool
-                label={size === 'large' ? 'Smaller' : 'Bigger'}
-                keys="⌘E"
-                onClick={() => requestSize(size === 'large' ? 'expanded' : 'large')}
-                testid="quick-size"
-              >
-                {size === 'large' ? <IconShrink size={15} /> : <IconExpand size={15} />}
-              </Tool>
               <Tool label="Close" keys="esc" onClick={() => dismiss()} testid="quick-close">
                 <IconClose size={15} />
               </Tool>
@@ -783,8 +809,8 @@ function QuickPanel(): JSX.Element {
               <ContextChips />
               {dictationRow}
               <SelectionActions onAction={(a) => void send(a)} />
+              {attachOpen ? <ContextRow all /> : null}
               {field}
-              <AttachTools />
             </div>
           ) : null}
         </>

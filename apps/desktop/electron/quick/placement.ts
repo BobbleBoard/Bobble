@@ -29,6 +29,12 @@ export const PANEL_SIZES: Readonly<Record<PanelSize, { width: number; height: nu
 /** The range a compact panel may hug its content within. */
 export const COMPACT_MIN_HEIGHT = 96;
 export const COMPACT_MAX_HEIGHT = 420;
+/**
+ * A thread hugs its content too, from this up to the expanded height: a
+ * one-line answer used to sit at the top of a 560px window (review
+ * 2026-10-09). It grows as the answer streams and never shrinks mid-thread.
+ */
+export const EXPANDED_MIN_HEIGHT = 220;
 
 /** How far down the work area the panel's top sits. */
 const TOP_FRACTION = 0.2;
@@ -61,15 +67,18 @@ export function resizeInPlace(
   current: Rect,
   size: PanelSize,
   workArea: Rect,
-  /** Compact only: the height the content asked for, so the panel hugs it. */
+  /** Compact and expanded: the height the content asked for, so the panel hugs it. */
   fitHeight?: number,
 ): Rect {
   const want = PANEL_SIZES[size];
   const width = Math.min(want.width, workArea.width - MARGIN * 2);
+  const fits = fitHeight !== undefined && Number.isFinite(fitHeight);
   const asked =
-    size === 'compact' && fitHeight !== undefined && Number.isFinite(fitHeight)
+    size === 'compact' && fits
       ? Math.max(COMPACT_MIN_HEIGHT, Math.min(COMPACT_MAX_HEIGHT, Math.round(fitHeight)))
-      : want.height;
+      : size === 'expanded' && fits
+        ? Math.max(EXPANDED_MIN_HEIGHT, Math.min(want.height, Math.round(fitHeight)))
+        : want.height;
   const height = Math.min(asked, workArea.height - MARGIN * 2);
   // Keep the horizontal centre, so compact → expanded grows evenly to both sides.
   const cx = current.x + current.width / 2;

@@ -225,11 +225,38 @@ try {
   await panel.waitForSelector('[data-testid="quick-panel"][data-face="compact"]');
   await sleep(300);
   await shoot(panel, '01-summon-compact');
+  {
+    // Quiet by default: the key hints wait for ⌘ to be held.
+    const keysShown = () =>
+      panel.$$eval('.qp-act-key', (els) => els.some((e) => getComputedStyle(e).display !== 'none'));
+    record('no key hints until ⌘ is held', !(await keysShown()));
+    await panel.keyboard.down('Meta');
+    await sleep(150);
+    record('holding ⌘ shows the key hints', await keysShown());
+    await shoot(panel, '01b-keys-held');
+    await panel.keyboard.up('Meta');
+    const lead = await panel.$$eval(
+      '[data-testid="quick-attach-row"] .qp-act',
+      (els) => els.length,
+    );
+    record('one short row of context, the rest behind More', lead <= 5, `${lead} chips`);
+  }
 
   await ask('What is the capital of Portugal?');
   record('ask with no context streams an answer inline', await threadHas('Lisbon'));
   await idle();
   await shoot(panel, '02-ask-answer');
+  {
+    const h = await panel.evaluate(() => window.innerHeight);
+    record('a short answer gets a short panel, not 560px of empty', h < 420, `${h}px`);
+    const tools = await panel.$$eval('[data-testid="quick-head"] button', (els) => els.length);
+    record('the thread header carries four tools (the rest are in ⌘K)', tools <= 4, `${tools}`);
+    await panel.click('[data-testid="quick-add-context"]');
+    await panel.waitForSelector('[data-testid="quick-dock"] [data-testid="quick-attach-row"]');
+    await sleep(250);
+    await shoot(panel, '02b-thread-add-context');
+    await panel.click('[data-testid="quick-add-context"]');
+  }
 
   await ask('And how many people live there?');
   record('the thread continues in the panel', await threadHas('550,000'));
@@ -324,6 +351,8 @@ try {
 
   // ── 4. the whole screen ───────────────────────────────────────────────────
   await fresh();
+  if (await panel.$('[data-testid="quick-act-more"]'))
+    await panel.click('[data-testid="quick-act-more"]');
   await panel.click('[data-testid="quick-act-screen"]');
   record('"Screen" attaches the whole screen', await chip('screen'));
   // Nothing typed: Return asks what the picture shows.
@@ -389,6 +418,10 @@ try {
   await panel.waitForSelector('[data-testid="quick-selection-actions"]');
   await sleep(200);
   await shoot(panel, '14-selection-actions');
+  record(
+    'with text selected, its actions replace the context row',
+    (await panel.$('[data-testid="quick-attach-row"]')) === null,
+  );
   await panel.click('[data-testid="quick-text-fix"]');
   record(
     'Fix spelling answers with the corrected text',
@@ -553,6 +586,8 @@ try {
   await debug('set-mac', {
     clipboard: { text: 'Design review moved to Friday 10:00, second floor.' },
   });
+  if (await panel.$('[data-testid="quick-act-more"]'))
+    await panel.click('[data-testid="quick-act-more"]');
   await panel.click('[data-testid="quick-act-clipboard"]');
   record('the clipboard comes in as context (from the fake pasteboard)', await chip('clipboard'));
   await ask('What does this say?');

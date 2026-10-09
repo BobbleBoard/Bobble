@@ -49,14 +49,24 @@ function invoke<K extends Parameters<typeof window.piDesktop.invoke>[0]>(
 }
 
 let lastSize: PanelSize = 'compact';
-let lastHeight = 0;
+/** The height last asked for; undefined = the size's full height. */
+let lastHeight: number | undefined;
 
-/** Ask main for a size. Compact also says how tall its content is, so the panel hugs it. */
+/**
+ * Ask main for a size. Compact, and a thread at its usual size, also say how
+ * tall their content is, so the panel hugs it; no height means the size's
+ * full height (the palette, Recent, the window picker, large).
+ */
 export function requestSize(size: PanelSize, height?: number): void {
   const h = height === undefined ? undefined : Math.round(height);
-  if (size === lastSize && (h === undefined || Math.abs(h - lastHeight) < 2)) return;
+  const same =
+    size === lastSize &&
+    (h === undefined
+      ? lastHeight === undefined
+      : lastHeight !== undefined && Math.abs(h - lastHeight) < 2);
+  if (same) return;
   lastSize = size;
-  if (h !== undefined) lastHeight = h;
+  lastHeight = h;
   useQuickStore.getState().set({ size });
   void invoke('quick:resize', h === undefined ? { size } : { size, height: h }).catch(
     () => undefined,

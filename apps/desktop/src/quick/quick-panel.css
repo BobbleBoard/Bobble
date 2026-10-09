@@ -364,8 +364,8 @@ html.qp-root #root {
   gap: 2px;
 }
 
-/* A toggle that is on (Pin): the accent, quietly. */
-.qp-head-tools .qp-tool-on {
+/* A toggle that is on (Pin, the thread's +): the accent, quietly. */
+.qp .qp-tool-on {
   background: var(--pd-accent-subtle);
   color: var(--pd-accent-primary);
 }
@@ -766,4 +766,15 @@ html.qp-root #root {
 
 .qp-dictation .pd-dictation {
   margin: 0;
+}
+/* Key hints wait for ⌘: held, they show beside every action that has one. */
+.qp-act-key,
+.qp-foot .qp-key {
+  display: none;
+}
+.qp[data-cmd="true"] .qp-act-key {
+  display: inline;
+}
+.qp[data-cmd="true"] .qp-foot .qp-key {
+  display: inline-flex;
 }

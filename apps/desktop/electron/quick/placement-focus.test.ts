@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { focusReturnDecision, type PreviousApp } from './focus-return';
-import { PANEL_SIZES, panelBounds, resizeInPlace } from './placement';
+import { EXPANDED_MIN_HEIGHT, PANEL_SIZES, panelBounds, resizeInPlace } from './placement';
 
 describe('panelBounds', () => {
   const laptop = { x: 0, y: 25, width: 1512, height: 875 };
@@ -35,6 +35,15 @@ describe('resizeInPlace', () => {
     expect(grown.y).toBe(compact.y);
     expect(grown.x + grown.width / 2).toBeCloseTo(compact.x + compact.width / 2, 0);
     expect(grown.height).toBe(PANEL_SIZES.expanded.height);
+  });
+
+  it('a thread hugs a short answer, within its floor and the expanded height', () => {
+    const compact = panelBounds(area, 'compact');
+    expect(resizeInPlace(compact, 'expanded', area, 300).height).toBe(300);
+    expect(resizeInPlace(compact, 'expanded', area, 90).height).toBe(EXPANDED_MIN_HEIGHT);
+    expect(resizeInPlace(compact, 'expanded', area, 2000).height).toBe(PANEL_SIZES.expanded.height);
+    // Large is for reading: it never hugs.
+    expect(resizeInPlace(compact, 'large', area, 300).height).toBe(PANEL_SIZES.large.height);
   });
 
   it('slides a panel near the bottom up so it stays on screen', () => {
