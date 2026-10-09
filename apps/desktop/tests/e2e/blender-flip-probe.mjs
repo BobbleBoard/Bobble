@@ -254,6 +254,51 @@ try {
     undefined,
     { timeout: 180_000 },
   );
+  /*
+   * THE PERSON AT THE KEYBOARD, AS A CAREFUL ONE WOULD BE. A command the
+   * reviewer stops ("Run this command?") is allowed once when it fetches from
+   * FLIP Fluids' own home (its author's GitHub repo, flipfluids.com) and refused
+   * otherwise — on the first run the model reached for a repo of the same name
+   * that is not the add-on. Every answer is written to OUT/asks.log.
+   */
+  const OFFICIAL =
+    /github\.com\/rlguy\/Blender-FLIP-Fluids|api\.github\.com\/repos\/rlguy\/Blender-FLIP-Fluids|flipfluids\.com/i;
+  const answerAsks = async () => {
+    // A command the reviewer stopped: PermissionCard (permission-dialog).
+    const perm = await page.$('[data-testid="permission-dialog"]');
+    if (perm !== null) {
+      const text = (await perm.innerText()).replace(/\s+/g, ' ').slice(0, 1200);
+      const allow = OFFICIAL.test(text);
+      await page.click(`[data-testid="${allow ? 'permission-once' : 'permission-deny'}"]`);
+      appendFileSync(
+        path.join(OUT, 'asks.log'),
+        `${new Date().toISOString()} ${allow ? 'ALLOW ONCE' : 'DENY'} :: ${text}\n`,
+      );
+      log(`answered a command card with ${allow ? 'Allow once' : "Don't"}: ${text.slice(0, 160)}`);
+      await sleep(1500);
+      return;
+    }
+    // A question the model asked: take its first offered answer.
+    const card = await page.$('[data-testid="question-card"]');
+    if (card === null) return;
+    const text = (await card.innerText()).replace(/\s+/g, ' ').slice(0, 1200);
+    let clicked = null;
+    for (const b of await card.$$('button')) {
+      const label = ((await b.innerText()) ?? '').trim();
+      if (label !== '') {
+        await b.click();
+        clicked = label;
+        break;
+      }
+    }
+    appendFileSync(
+      path.join(OUT, 'asks.log'),
+      `${new Date().toISOString()} QUESTION ${clicked ?? 'NO BUTTON'} :: ${text}\n`,
+    );
+    log(`answered a question card with "${clicked}": ${text.slice(0, 140)}`);
+    await sleep(1500);
+  };
+
   // A mid-run picture of the chat every ten minutes, to see where it is.
   let n = 0;
   const until = Date.now() + TURN_MIN * 60_000;
@@ -263,6 +308,7 @@ try {
       return s.agent.isStreaming !== true && s.promptInFlight !== true;
     });
     if (done || Date.now() > until) break;
+    await answerAsks().catch((e) => log(`ask answer failed: ${String(e).slice(0, 120)}`));
     await sleep(15_000);
     n += 1;
     if (n % 40 === 0) await shot(`progress-${String(n / 40).padStart(2, '0')}`);

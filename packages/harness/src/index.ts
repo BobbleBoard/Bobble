@@ -122,6 +122,7 @@ import { degenerateCommandRefusal } from './tools/degenerate-command.js';
 import { DIAGRAM_TOOL, registerDiagramTool } from './tools/diagram-tool.js';
 import { diskWalkRefusal, wouldWalkDisk } from './tools/disk-walk.js';
 import { diagnoseEditFailure } from './tools/edit-diagnosis.js';
+import { failureNote } from './tools/failure-salience.js';
 import { withForegroundServerStop } from './tools/foreground-server.js';
 import { handmadeChartRefusal, isHandmadeChart } from './tools/handmade-chart.js';
 import { mathFigureMarkup } from './tools/handmade-math.js';
@@ -5203,6 +5204,15 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       changed = true;
       return { ...part, text };
     });
+    /* A failure in the output, said in words at the call (failure-salience.ts):
+       the 27B read "not a zipfile" and wrote "Valid add-on zip". */
+    if (event.toolName === 'bash') {
+      const said = content.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
+      const note = failureNote(said);
+      if (note !== null) {
+        return { content: [...content, { type: 'text' as const, text: `\n\n${note}` }] };
+      }
+    }
     return changed ? { content } : undefined;
   });
 

@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { failureNote, failuresIn } from './failure-salience.js';
+
+describe('failure salience — the measured FLIP Fluids run, line for line', () => {
+  it('a 404 download is an error page, not the file', () => {
+    expect(failuresIn('HTTP 404, size 9 bytes\n-rw-r--r--  1 user  staff  9 flip.zip')).toEqual([
+      'the download answered HTTP 404, so what was saved is an error page, not the file',
+    ]);
+  });
+
+  it('unzip refusing it means nothing was extracted', () => {
+    const out =
+      'flip-fluids-1.8.8.zip: ASCII text, with no line terminators\n--- zip listing ---\n' +
+      '  End-of-central-directory signature not found.  Either this file is not\n  a zipfile, or it constitutes one disk of a multi-part archive.';
+    expect(failuresIn(out)).toEqual([
+      'that file is not a zip archive, so nothing was extracted from it',
+    ]);
+  });
+
+  it('Blender raising an error is one fact, not two', () => {
+    const out =
+      'Blender raised an error:\nTraceback (most recent call last):\n  File "x.py", line 3\nAttributeError: module has no attribute';
+    expect(failuresIn(out)).toEqual(['Blender raised an error, so that code did not finish']);
+  });
+
+  it('a path that was never extracted is named', () => {
+    expect(
+      failuresIn('grep: flipfluids_pkg/flipfluids/operators/bake.py: No such file or directory'),
+    ).toEqual(['"flipfluids_pkg/flipfluids/operators/bake.py" does not exist']);
+  });
+
+  it('the note states the facts and asks only that the next step start from them', () => {
+    const note = failureNote('HTTP 404, size 9 bytes');
+    expect(note).toMatch(/^\[What this output says: the download answered HTTP 404/);
+    expect(note).toMatch(/did not happen/);
+  });
+});
+
+describe('failure salience — never calls a success a failure', () => {
+  it.each([
+    ['a successful download', 'HTTP 200, size 4812331 bytes'],
+    ['a listing', 'total 32\n-rw-r--r--  1 user  staff  4812331 flip.zip'],
+    ['a valid zip', 'flip.zip: Zip archive data, at least v2.0 to extract'],
+    [
+      'prose that mentions a 404 mid-line',
+      'The page says the old link now returns HTTP 404 for most users.',
+    ],
+    [
+      'a fetched article about errors',
+      '# Handling errors\nA command not found error means the binary is missing.',
+    ],
+    ['exit code 0', 'Command exited with code 0'],
+    ['empty output', ''],
+  ])('%s', (_, out) => {
+    expect(failureNote(out)).toBeNull();
+  });
+});
+
+describe('failure salience — other plain failures', () => {
+  it('curl that cannot connect', () => {
+    expect(failuresIn('curl: (6) Could not resolve host: example.invalid')).toEqual([
+      'curl could not reach the server',
+    ]);
+  });
+
+  it('a missing command', () => {
+    expect(failuresIn('bash: line 1: flipctl: command not found')).toEqual([
+      'there is no "flipctl" command on this Mac',
+    ]);
+  });
+
+  it('a non-zero exit the bash tool reported', () => {
+    expect(failuresIn('\n\nCommand exited with code 2')).toEqual([
+      'the command exited with code 2',
+    ]);
+  });
+});
