@@ -9,7 +9,9 @@
  * The always-on extensions. provider-llamacpp routes local models through its
  * streamSimple provider; provider-afm / provider-mlx do the same for the Apple
  * on-device + MLX models; harness + web-tools add tools/commands; browser-use,
- * mac-connectors, mac-computer-use and mcp-lite add their respective surfaces.
+ * mac-connectors (Apple apps), google-workspace, mac-computer-use and mcp-lite
+ * add their respective surfaces. The two app connectors register only
+ * `apple status` / `google status` until the person switches them on.
  * An absent/placeholder extension is tolerated by pi-main's export-default probe.
  */
 export const BASE_EXTENSION_PACKAGE_DIRS = [
@@ -20,6 +22,7 @@ export const BASE_EXTENSION_PACKAGE_DIRS = [
   'web-tools',
   'browser-use',
   'mac-connectors',
+  'google-workspace',
   'mac-computer-use',
   'mcp-lite',
 ] as const;

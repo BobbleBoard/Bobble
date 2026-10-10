@@ -220,7 +220,7 @@ export async function runCalendarListEvents(
 ): Promise<CalendarListOutcome> {
   const platform = opts.platform ?? process.platform;
   if (platform !== 'darwin') {
-    return { events: [], truncated: false, error: macOnlyError('calendar_list_events', platform) };
+    return { events: [], truncated: false, error: macOnlyError('apple calendar list', platform) };
   }
 
   const { from, to, limit, notes } = normalizeListRange(params);
@@ -234,7 +234,7 @@ export async function runCalendarListEvents(
       runner,
       eventsByNameBody(),
       [from, to, targetCalendar, String(limit)],
-      'calendar_list_events',
+      'apple calendar list',
       { ...opts, timeoutMs: opts.timeoutMs ?? CALENDAR_NAMED_TIMEOUT_MS },
     );
     if (outcome.error !== undefined) {
@@ -255,7 +255,7 @@ export async function runCalendarListEvents(
   // out together, whereas warm sequential per-calendar queries are fast
   // (sub-second to ~2s each). A slow calendar is SIGKILLed at the per-calendar
   // bound and skipped; an overall budget caps the total and notes any remainder.
-  const namesOutcome = await runOsascript(runner, calendarNamesBody(), [], 'calendar_list_events', {
+  const namesOutcome = await runOsascript(runner, calendarNamesBody(), [], 'apple calendar list', {
     ...opts,
     timeoutMs: opts.timeoutMs ?? CALENDAR_NAMES_TIMEOUT_MS,
   });
@@ -277,7 +277,7 @@ export async function runCalendarListEvents(
       runner,
       eventsByIndexBody(),
       [from, to, String(i + 1), String(limit)],
-      'calendar_list_events',
+      'apple calendar list',
       { ...opts, timeoutMs: perCalTimeout },
     );
     if (o.error !== undefined) {
@@ -344,10 +344,10 @@ export function buildCreateEventArgs(
 ): { args: string[] } | { error: string } {
   const start = normalizeDateArg(params.start, new Date());
   if (start.invalid)
-    return { error: `calendar_create_event: could not parse start date "${params.start}"` };
+    return { error: `apple calendar create: could not parse start date "${params.start}"` };
   const end = normalizeDateArg(params.end, new Date());
   if (end.invalid)
-    return { error: `calendar_create_event: could not parse end date "${params.end}"` };
+    return { error: `apple calendar create: could not parse end date "${params.end}"` };
   return {
     args: [
       params.title,
@@ -374,7 +374,7 @@ export async function runCalendarCreateEvent(
   opts: RunOsascriptOptions = {},
 ): Promise<CalendarCreateOutcome> {
   if (params.title.trim().length === 0) {
-    return { created: false, error: 'calendar_create_event: a non-empty title is required.' };
+    return { created: false, error: 'apple calendar create: a non-empty title is required.' };
   }
   const built = buildCreateEventArgs(params);
   if ('error' in built) return { created: false, error: built.error };
@@ -382,7 +382,7 @@ export async function runCalendarCreateEvent(
     runner,
     createEventBody(),
     built.args,
-    'calendar_create_event',
+    'apple calendar create',
     {
       ...opts,
       timeoutMs: opts.timeoutMs ?? CALENDAR_WRITE_TIMEOUT_MS,

@@ -600,6 +600,10 @@ export function seedFromOnboarding(
     permissionMode: choices.permissionMode,
     capabilities: choices.capabilities,
     ...(choices.computerUse === undefined ? {} : { computerUse: choices.computerUse }),
+    ...(choices.appleApps === undefined ? {} : { appleApps: choices.appleApps }),
+    ...(choices.googleWorkspace === undefined
+      ? {}
+      : { googleWorkspace: { enabled: choices.googleWorkspace.enabled } }),
     ...(mcpMode === null ? {} : { mcpMode }),
   });
 }

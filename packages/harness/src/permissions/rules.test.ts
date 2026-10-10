@@ -152,3 +152,25 @@ describe('extendScaryRules', () => {
     expect(() => checkScaryBash('anything', rules)).not.toThrow();
   });
 });
+
+describe('the private stores Full Disk Access opens', () => {
+  /* Bobble holds Full Disk Access for Messages history, and the model's shell
+     inherits it: a shell read of these is asked about in reviewer mode. */
+  for (const cmd of [
+    'sqlite3 ~/Library/Messages/chat.db "select * from message"',
+    'cat $HOME/Library/Mail/V10/MailData/Envelope\\ Index',
+    'ls /Users/someone/Library/Safari',
+    'security dump-keychain ~/Library/Keychains/login.keychain-db',
+    'cp ~/Library/Application\\ Support/AddressBook/AddressBook-v22.abcddb /tmp',
+    "find ~/Library/'Application Support/AddressBook' -name '*.abcddb'",
+  ]) {
+    it(`asks first: ${cmd}`, () => {
+      expect(checkScaryBash(cmd)).not.toBeNull();
+    });
+  }
+  for (const cmd of ['ls ~/Library/Caches', 'cat ~/Documents/messages.txt', 'grep -r mail src/']) {
+    it(`leaves alone: ${cmd}`, () => {
+      expect(checkScaryBash(cmd)).toBeNull();
+    });
+  }
+});

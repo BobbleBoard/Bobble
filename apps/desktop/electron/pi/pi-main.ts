@@ -16,8 +16,7 @@ import { PiBridge } from '@pi-desktop/engine/main';
 // bundle, where an ESM-only package compiles to `require()` and hangs boot with
 // no window and no visible error. Same trap `loadPi` documents; this module is
 // dependency-free for exactly this reason.
-import { FORBID_TOOLS_ENV } from '@pi-desktop/harness/permissions/forbidden';
-import { MESSAGES_SEND_TOOL } from '@pi-desktop/mac-connectors/tool-names';
+import { FORBID_TOOLS_ENV, OUTWARD_TOOLS } from '@pi-desktop/harness/permissions/forbidden';
 import { createIpcEventSender, createLogger } from '@pi-desktop/shared';
 import { app, type IpcMainInvokeEvent, ipcMain, nativeImage, type WebContents } from 'electron';
 import { resolveBundledPackageAsset } from '../app-paths';
@@ -434,12 +433,15 @@ function createChildBridge(
 /**
  * What a scheduled run may never call.
  *
- * `messages_send` is the only tool in the app that puts something in front of
- * another person. Creating a calendar event or a reminder is deliberately NOT
- * here — "remind me to…" is a thing people want a scheduled task to do, and it
- * only ever writes to the user's own devices.
+ * Every tool that puts something in front of another person — an iMessage, a
+ * Gmail send, under their current and old names (harness OUTWARD_TOOLS).
+ * Creating a calendar event or a reminder is deliberately NOT here — "remind
+ * me to…" is a thing people want a scheduled task to do, and it only ever
+ * writes to the user's own devices. (A Google event WITH attendees mails
+ * invitations, so it asks first — and in a run with nobody to ask, it is not
+ * sent: tool-bus confirmOutward answers 'nobody'.)
  */
-const SCHEDULED_FORBIDDEN_TOOLS = [MESSAGES_SEND_TOOL] as const;
+const SCHEDULED_FORBIDDEN_TOOLS = [...OUTWARD_TOOLS];
 
 export function createScheduledRunBridge(
   opts: { cwd?: string },

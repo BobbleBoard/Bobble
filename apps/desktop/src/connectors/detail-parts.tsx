@@ -28,6 +28,8 @@ import {
 import { type CSSProperties, type JSX, type ReactNode, useEffect, useState } from 'react';
 import { cx } from '../onboarding/cx';
 import { useConnectorsStore } from '../state/connectors-store';
+import { useAppStatusLine } from './AppConnectorRows';
+import { useAppConnectorsStore } from './app-connectors';
 import { ConnectorDemo } from './ConnectorDemo';
 import { ItemMark, StateDot } from './marks';
 import {
@@ -157,10 +159,18 @@ export function DetailHeader({
   const moduleState = useConnectorsStore((s) =>
     item.kind === 'connector' ? s.moduleConnectors[item.id] : undefined,
   );
+  /* An app connector (Apple apps, Google Workspace): a switch, always — off is
+     "not added", and Google on without a sign-in leads to its setup sheet. */
+  const isApp = item.kind === 'connector' && item.connector.kind === 'app';
+  const appLine = useAppStatusLine(isApp ? item.id : null);
+  const openGoogleSetup = useAppConnectorsStore((s) => s.openGoogleSetup);
   /* A model connector has no "off": it is downloaded or it is not, and the
      menu's Remove is what deletes it. A switch here would flip and snap back. */
   const switchable =
-    !isModel && !isModule && (item.kind === 'skill' || item.state === 'on' || item.state === 'off');
+    isApp ||
+    (!isModel &&
+      !isModule &&
+      (item.kind === 'skill' || item.state === 'on' || item.state === 'off'));
   const failed = failing(item);
   const menu = onEdit !== undefined || onRemove !== undefined;
   const prompt = examplePrompt(item, tools);
@@ -181,31 +191,33 @@ export function DetailHeader({
             <StateDot state={failed ? 'needs-setup' : item.state} />
             {failed
               ? failureLabel(item)
-              : isModel
-                ? item.state === 'on'
-                  ? 'Downloaded · ready'
-                  : 'Not downloaded (about 5 GB, once)'
-                : isModule
+              : isApp && appLine !== null
+                ? appLine
+                : isModel
                   ? item.state === 'on'
-                    ? 'On · the 3D engine is installed'
-                    : moduleState?.ready === true
-                      ? 'Not added · the 3D engine is installed'
-                      : `Not added · installs the 3D engine${
-                          (moduleState?.approxGB ?? 0) > 0
-                            ? ` (about ${moduleState?.approxGB} GB, once)`
-                            : ''
-                        }`
-                  : item.state === 'available'
-                    ? item.kind === 'skill'
-                      ? 'Not enabled'
-                      : 'Not added'
-                    : item.state === 'builtin'
-                      ? 'Built in, always on'
-                      : item.state === 'on'
-                        ? 'On'
-                        : item.state === 'off'
-                          ? 'Off'
-                          : 'Needs setup'}
+                    ? 'Downloaded · ready'
+                    : 'Not downloaded (about 5 GB, once)'
+                  : isModule
+                    ? item.state === 'on'
+                      ? 'On · the 3D engine is installed'
+                      : moduleState?.ready === true
+                        ? 'Not added · the 3D engine is installed'
+                        : `Not added · installs the 3D engine${
+                            (moduleState?.approxGB ?? 0) > 0
+                              ? ` (about ${moduleState?.approxGB} GB, once)`
+                              : ''
+                          }`
+                    : item.state === 'available'
+                      ? item.kind === 'skill'
+                        ? 'Not enabled'
+                        : 'Not added'
+                      : item.state === 'builtin'
+                        ? 'Built in, always on'
+                        : item.state === 'on'
+                          ? 'On'
+                          : item.state === 'off'
+                            ? 'Off'
+                            : 'Needs setup'}
           </p>
         </div>
         <div className="pdc-detail-actions">
@@ -213,7 +225,7 @@ export function DetailHeader({
             <Spinner size={16} />
           ) : switchable ? (
             <Switch
-              checked={item.state === 'on'}
+              checked={isApp ? item.state !== 'available' : item.state === 'on'}
               aria-label={`${item.state === 'on' ? 'Turn off' : 'Turn on'} ${item.name}`}
               data-testid={`connector-toggle-${item.id}`}
               onCheckedChange={(v) => void actions.setOn(item, v === true)}
@@ -245,7 +257,15 @@ export function DetailHeader({
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
-          {addable && item.kind === 'connector' ? (
+          {isApp && item.state === 'needs-setup' ? (
+            <Button
+              variant="primary"
+              onClick={openGoogleSetup}
+              data-testid="connector-finish-setup"
+            >
+              Finish Google setup
+            </Button>
+          ) : addable && item.kind === 'connector' && !isApp ? (
             <Button
               variant="accent"
               disabled={busy}
@@ -643,7 +663,9 @@ export function ToolsSection({
       item.state !== 'available' &&
       !(
         item.kind === 'connector' &&
-        (item.connector.kind === 'model' || item.connector.kind === 'module')
+        (item.connector.kind === 'model' ||
+          item.connector.kind === 'module' ||
+          item.connector.kind === 'app')
       ) ? (
         <p className="mb-2 text-caption text-text-muted" data-testid="connector-tool-cost">
           {offCount > 0 ? `${String(cost.on)} on · ` : ''}

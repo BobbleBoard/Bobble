@@ -9,8 +9,10 @@ import {
   mergeFeatureSettings,
 } from './index';
 
-/** The six groups the W0-A pre-wire planned, all shipped off. */
-const PUSH_KEYS = FEATURE_SETTINGS_KEYS.filter((k) => k !== 'quickPanel');
+/** The six groups the W0-A pre-wire planned, all shipped off. The quick panel
+ * and the app connectors (Apple apps, Google Workspace) have their own tests. */
+const OWN_TESTS = new Set(['quickPanel', 'appleApps', 'googleWorkspace']);
+const PUSH_KEYS = FEATURE_SETTINGS_KEYS.filter((k) => !OWN_TESTS.has(k));
 
 describe('the feature settings groups (W0-A pre-wire)', () => {
   it('are the six planned groups, each keyed as it appears in DesktopSettings', () => {
@@ -22,6 +24,8 @@ describe('the feature settings groups (W0-A pre-wire)', () => {
       'workflows',
       'editor',
       'quickPanel',
+      'appleApps',
+      'googleWorkspace',
     ]);
     for (const key of FEATURE_SETTINGS_KEYS) expect(FEATURE_SETTINGS[key].key).toBe(key);
   });

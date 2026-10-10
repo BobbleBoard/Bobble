@@ -231,6 +231,23 @@ describe('resolveTool (R14 registry — each tool its own kind, neutral fallback
     });
   });
 
+  it('the Apple apps and Google Workspace connectors read as their apps', () => {
+    expect(resolveTool('apple_notes_create')).toMatchObject({
+      kind: 'connector',
+      connectorId: 'mac-notes',
+      label: ['Writing a note', 'Wrote a note'],
+    });
+    expect(resolveTool('apple_messages_send')).toMatchObject({ connectorId: 'mac-messages' });
+    expect(resolveTool('google_mail_send')).toMatchObject({
+      kind: 'connector',
+      connectorId: 'gmail',
+      label: ['Sending an email', 'Sent an email'],
+    });
+    expect(resolveTool('google_drive_read')).toMatchObject({ connectorId: 'google-drive' });
+    // A future command resolves by its group word (when no verb heuristic claims it first).
+    expect(resolveTool('apple_photos_search')).toMatchObject({ connectorId: 'apple-apps' });
+  });
+
   it('resolves an MCP-namespaced tool to a connector (brand icon when known)', () => {
     // Branded MCP server (simple-icons has `linear`).
     const linear = resolveTool('mcp__linear__create_issue');

@@ -81,6 +81,15 @@ export const SCARY_PATTERNS: readonly string[] = [
   '\\btruncate\\b.*\\/(etc|usr|s?bin|system|library|boot)\\b',
   // Fork bomb, whitespace-tolerant (the exact-string form is brittle).
   ':\\(\\)\\s*\\{\\s*:\\s*\\|\\s*:\\s*&',
+  /*
+   * THE PERSON'S PRIVATE STORES, read from a shell. Full Disk Access is
+   * granted to Bobble for Messages history (the Apple apps connector), and
+   * every process Bobble starts inherits it — including the model's shell. So
+   * a command that reaches into Messages, Mail, Safari, the Keychains or the
+   * Contacts databases is asked about; the connector's own commands read them
+   * through their tools, never through bash.
+   */
+  '(~|\\$home|\\/users\\/[^\\/\\s]+)\\/library\\/(messages|mail|safari|keychains|[\'"]?application\\\\?\\ssupport[\'"]?\\/addressbook)\\b',
   'history\\s+-[cw]',
   '> ~\\/\\.bash_history',
   '> ~\\/\\.zsh_history',

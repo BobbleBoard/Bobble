@@ -153,6 +153,19 @@ function modelFilesPresent(c: KnownConnector): boolean {
  * should be a connector that gets recommended for install upon installing
  * the 3d studio module".
  */
+/**
+ * AN APP CONNECTOR (Apple apps, Google Workspace) IS A SWITCH IN SETTINGS.
+ *
+ * Never a server, never in the registry: "install" turns it on, "remove" and
+ * a switch turn it off, and pi reads the setting at its next spawn (the
+ * renderer respawns the chat when idle). Google's sign-in is its own sheet.
+ */
+function setAppConnector(id: string, enabled: boolean): void {
+  if (id === 'apple-apps') writeSettingsPatch({ appleApps: { enabled } });
+  else if (id === 'google-workspace') writeSettingsPatch({ googleWorkspace: { enabled } });
+  log.info('app connector switched', { id, enabled });
+}
+
 interface ConnectorsDeps {
   /** The gen modules manager, once main has one — the engine install runs through it. */
   readonly modules?: () => GenModulesManager | null;
@@ -233,6 +246,10 @@ const handlers: IpcHandlers<ConnectorsInvokeMap> = {
      * honestly turn on when it resolves; its progress reaches the window as
      * `gen:module`, the event the studio's card already draws.
      */
+    if (connector.kind === 'app') {
+      setAppConnector(req.id, true);
+      return { registry: read() };
+    }
     if (connector.kind === 'module') {
       const moduleId = connector.moduleId ?? '';
       if (moduleId === '') return { registry: read(), error: `"${req.id}" names no module` };
@@ -299,6 +316,10 @@ const handlers: IpcHandlers<ConnectorsInvokeMap> = {
       await deleteCatalogModel(model.modelId);
       return { registry: read() };
     }
+    if (model?.kind === 'app') {
+      setAppConnector(req.id, false);
+      return { registry: read() };
+    }
     // A module connector's removal turns its tools off. The engine is the
     // studio's and stays; Manage Storage is where an engine is deleted.
     if (model?.kind === 'module' && model.moduleId !== undefined) {
@@ -313,6 +334,10 @@ const handlers: IpcHandlers<ConnectorsInvokeMap> = {
     // Builtins are always on; toggling them is a no-op. So is a model connector:
     // it is on exactly when its files exist, and off is "remove".
     const kind = KNOWN_CONNECTORS_BY_ID[req.id]?.kind;
+    if (kind === 'app') {
+      setAppConnector(req.id, req.enabled);
+      return { registry: read() };
+    }
     if (isBuiltinConnector(req.id) || kind === 'model' || kind === 'module') {
       return { registry: read() };
     }
@@ -330,6 +355,9 @@ const handlers: IpcHandlers<ConnectorsInvokeMap> = {
     }
     if (KNOWN_CONNECTORS_BY_ID[req.id]?.kind === 'module') {
       return { tools: [], error: `"${req.id}" is an engine (no live server)` };
+    }
+    if (KNOWN_CONNECTORS_BY_ID[req.id]?.kind === 'app') {
+      return { tools: [], error: `"${req.id}" is built into Bobble (no live server)` };
     }
     const server = read().servers.find((s) => s.id === req.id);
     if (server === undefined) return { tools: [], error: `"${req.id}" is not installed` };

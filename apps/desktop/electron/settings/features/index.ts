@@ -8,10 +8,12 @@
  * settings store read the composition from here, so adding a key to a group is
  * an edit to that group's file only.
  */
+import { type AppleAppsSettings, appleAppsSettings } from './apple-apps-settings';
 import { type DesignSettings, designSettings } from './design-settings';
 import { type DevicesSettings, devicesSettings } from './devices-settings';
 import { type EditorSettings, editorSettings } from './editor-settings';
 import type { FeatureSettingsGroup } from './feature-group';
+import { type GoogleWorkspaceSettings, googleWorkspaceSettings } from './google-workspace-settings';
 import { type MemorySettings, memorySettings } from './memory-settings';
 import { type QuickPanelSettings, quickPanelSettings } from './quick-panel-settings';
 import { type TrainingSettings, trainingSettings } from './training-settings';
@@ -19,9 +21,11 @@ import { type WorkflowsSettings, workflowsSettings } from './workflows-settings'
 
 export type { FeatureSettingsGroup } from './feature-group';
 export type {
+  AppleAppsSettings,
   DesignSettings,
   DevicesSettings,
   EditorSettings,
+  GoogleWorkspaceSettings,
   MemorySettings,
   QuickPanelSettings,
   TrainingSettings,
@@ -37,6 +41,8 @@ export interface FeatureSettings {
   workflows: WorkflowsSettings;
   editor: EditorSettings;
   quickPanel: QuickPanelSettings;
+  appleApps: AppleAppsSettings;
+  googleWorkspace: GoogleWorkspaceSettings;
 }
 
 /** A patch names the groups it changes, and within a group the fields. */
@@ -57,6 +63,8 @@ export const FEATURE_SETTINGS: {
   workflows: workflowsSettings,
   editor: editorSettings,
   quickPanel: quickPanelSettings,
+  appleApps: appleAppsSettings,
+  googleWorkspace: googleWorkspaceSettings,
 };
 
 export const FEATURE_SETTINGS_KEYS = Object.keys(FEATURE_SETTINGS) as FeatureSettingsKey[];
@@ -70,6 +78,8 @@ export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
   workflows: workflowsSettings.defaults,
   editor: editorSettings.defaults,
   quickPanel: quickPanelSettings.defaults,
+  appleApps: appleAppsSettings.defaults,
+  googleWorkspace: googleWorkspaceSettings.defaults,
 };
 
 /** Each group of an untrusted document, clamped; an absent group reads as its defaults. */
@@ -82,6 +92,8 @@ export function clampFeatureSettings(o: Record<string, unknown>): FeatureSetting
     workflows: workflowsSettings.clamp(o.workflows),
     editor: editorSettings.clamp(o.editor),
     quickPanel: quickPanelSettings.clamp(o.quickPanel),
+    appleApps: appleAppsSettings.clamp(o.appleApps),
+    googleWorkspace: googleWorkspaceSettings.clamp(o.googleWorkspace),
   };
 }
 
@@ -98,5 +110,7 @@ export function mergeFeatureSettings(
     workflows: workflowsSettings.merge(current.workflows, patch.workflows),
     editor: editorSettings.merge(current.editor, patch.editor),
     quickPanel: quickPanelSettings.merge(current.quickPanel, patch.quickPanel),
+    appleApps: appleAppsSettings.merge(current.appleApps, patch.appleApps),
+    googleWorkspace: googleWorkspaceSettings.merge(current.googleWorkspace, patch.googleWorkspace),
   };
 }

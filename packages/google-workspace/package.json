@@ -1,0 +1,40 @@
+{
+  "name": "@pi-desktop/google-workspace",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "description": "pi extension: the Google Workspace connector (Gmail, Calendar, Drive, Docs, Sheets, Tasks, Contacts) over Google's REST APIs, off unless switched on and signed in. Helper logic ported from google_workspace_mcp (MIT, see NOTICE).",
+  "keywords": [
+    "pi-package"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./tool-names": "./src/tool-names.ts",
+    "./oauth": "./src/oauth.ts",
+    "./scopes": "./src/scopes.ts",
+    "./errors": "./src/errors.ts",
+    "./bridge-protocol": "./src/bridge-protocol.ts"
+  },
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mariozechner/pi-coding-agent": "0.68.1",
+    "@pi-desktop/tool-bus": "workspace:*",
+    "@sinclair/typebox": "^0.34.49"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.2",
+    "@types/node": "^24.13.2",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.10"
+  }
+}

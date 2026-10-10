@@ -52,6 +52,8 @@ export interface CliGroupSpec {
   readonly name: string;
   readonly summary: string;
   readonly tools: readonly string[];
+  /** The line while the group is a switched-off connector (only its status stub is there). */
+  readonly offSummary?: string;
 }
 
 /** One command: `media generate image` → the `generate_image` tool. */
@@ -164,7 +166,14 @@ export function buildCli(specs: readonly CliGroupSpec[], available: readonly Cli
         .map((n) => byName.get(n))
         .filter((t): t is CliTool => t !== undefined)
         .map((tool) => ({ group, path: pathFor(group, tool.name), tool }));
-      return { name: group, summary: spec.summary, commands };
+      /* A CONNECTOR THAT IS OFF still has its `status` command — the one thing
+         that tells the model where the user turns it on — and its line says
+         OFF, rather than promising what the group cannot do. */
+      const off =
+        spec.offSummary !== undefined &&
+        commands.length > 0 &&
+        commands.every((c) => c.tool.name.endsWith('_status'));
+      return { name: group, summary: off ? (spec.offSummary as string) : spec.summary, commands };
     })
     /* A group whose tools this build does not register is not a group. The
        alternative — listing a command that answers "unknown tool" — is the

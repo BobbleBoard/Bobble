@@ -25,9 +25,11 @@ describe('forbiddenReason', () => {
   it('points at what the model CAN do, not just the closed door', () => {
     // A model told only "no" tries the same thing another way, which is how a
     // refusal becomes a loop. The useful half here is "draft, do not send".
-    const reason = forbiddenReason('messages_send');
-    expect(reason).toMatch(/draft/i);
-    expect(reason).toMatch(/unattended/i);
+    for (const tool of ['messages_send', 'apple_messages_send', 'google_mail_send']) {
+      const reason = forbiddenReason(tool);
+      expect(reason).toMatch(/draft/i);
+      expect(reason).toMatch(/unattended/i);
+    }
   });
 
   it('still says something specific for anything else', () => {

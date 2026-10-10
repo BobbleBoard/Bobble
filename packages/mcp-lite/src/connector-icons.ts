@@ -48,6 +48,7 @@ import {
   siGit,
   siGithub,
   siGmail,
+  siGoogle,
   siGooglecalendar,
   siGoogledrive,
   siLinear,
@@ -87,6 +88,8 @@ const BRAND_ICONS: Record<string, SimpleIcon> = {
   'google-drive': siGoogledrive,
   gmail: siGmail,
   'google-calendar': siGooglecalendar,
+  // The Google Workspace connector: Google's own "G", from the catalog.
+  'google-workspace': siGoogle,
   obsidian: siObsidian,
   'brave-search': siBrave,
   blender: siBlender,
@@ -239,7 +242,23 @@ const NEUTRAL_ICON_SVGS: Record<string, string> = {
     '<circle cx="6" cy="6.5" r="2.15"/><circle cx="6" cy="17.5" r="2.15"/><path d="M7.9 7.7 19.5 16.5M7.9 16.3 19.5 7.5M12 12l4-2.9"/>',
     'rose',
   ),
-  // ── First-party macOS connectors ("By us") ─────────────────────────────────
+  // ── The Apple apps connector ("By us") ───────────────────────────────────
+  // Apple's logo and app icons are not published as vectors (and are not ours
+  // to draw), so the connector wears a neutral laptop — Hugeicons' Laptop
+  // (MIT, the app's own Glyph set) — "this Mac".
+  'apple-apps': neutralSvg(
+    '<path d="M20.5 16.5V8.5C20.5 6.14 20.5 4.96 19.77 4.23C19.04 3.5 17.86 3.5 15.5 3.5H8.5C6.14 3.5 4.96 3.5 4.23 4.23C3.5 4.96 3.5 6.14 3.5 8.5V16.5"/>' +
+      '<path d="M21.98 20.5H2.02C1.63 20.5 1.38 20.11 1.55 19.78L3.5 16.5H20.5L22.44 19.78C22.62 20.11 22.37 20.5 21.98 20.5Z"/>',
+    'teal',
+  ),
+  // Notes, for its rows in the chat — Hugeicons' Note 01, the same set.
+  'mac-notes': neutralSvg(
+    '<path d="M16.5 2V5M7.5 2V5M12 2V5"/>' +
+      '<path d="M13 3.5H11C7.7 3.5 6.05 3.5 5.03 4.53C4 5.55 4 7.2 4 10.5V15C4 18.3 4 19.95 5.03 20.97C6.05 22 7.7 22 11 22H13C16.3 22 17.95 22 18.97 20.97C20 19.95 20 18.3 20 15V10.5C20 7.2 20 5.55 18.97 4.53C17.95 3.5 16.3 3.5 13 3.5Z"/>' +
+      '<path d="M8 15H12M8 11H16"/>',
+    'amber',
+  ),
+  // ── Per-app glyphs for the Apple apps' rows in the chat ────────────────────
   // Neutral category glyphs (NOT the trademarked Apple app icons): a calendar
   // grid, an envelope, a chat bubble, a person, and a checklist.
   // Calendar grid.

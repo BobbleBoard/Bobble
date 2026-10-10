@@ -20,9 +20,8 @@ const IDS = [
   'chrome-devtools',
   'slack',
   'figma',
-  'google-drive',
-  'gmail',
-  'google-calendar',
+  // Gmail, Drive and Calendar left the catalog (2026-10-09): Google Workspace replaced them.
+  'google-workspace',
   'playwright',
   'unity',
   'zoom',

@@ -34,6 +34,7 @@ import type {
   ExtensionContext,
 } from '@mariozechner/pi-coding-agent';
 import { createBashToolDefinition } from '@mariozechner/pi-coding-agent';
+import { currentAppleToolName } from '@pi-desktop/mac-connectors/tool-names';
 import { isElidedArgument } from '@pi-desktop/provider-llamacpp';
 import { sharedConnectors, sharedTool, sharedToolNames } from '@pi-desktop/tool-bus';
 import { registerCompactionGate } from './compaction-gate.js';
@@ -2420,6 +2421,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     cliCommandForTool,
     /* `tool_call` fired for `use`, not for the tool it runs — see admitToolCall. */
     admit: (toolName, args) => admitToolCall({ toolName, input: args }, runtime.currentCtx)?.reason,
+    currentName: currentAppleToolName,
   });
 
   /*

@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import { runCalendarListEvents } from './calendar.js';
 import { runContactsSearch } from './contacts.js';
-import { runMessagesRecent, systemSqliteRunner } from './messages.js';
+import { buildMessagesQuery, ChatDb, systemSqliteRunner } from './messages.js';
 import { systemOsascriptRunner } from './osascript.js';
 import { runRemindersList } from './reminders.js';
 
@@ -55,16 +55,19 @@ describe.runIf(LIVE)('live read-only connectors (opt-in)', () => {
     expect(Array.isArray(outcome.contacts)).toBe(true);
   });
 
-  it('messages_recent reads chat.db (needs Full Disk Access)', async () => {
-    const outcome = await runMessagesRecent(sqlite, { limit: 5 });
+  it('apple messages recent reads chat.db (needs Full Disk Access)', async () => {
+    const outcome = await new ChatDb(sqlite).query(
+      (shape) => buildMessagesQuery({ limit: 5 }, shape),
+      'apple messages recent',
+    );
     if (outcome.error !== undefined) {
       console.log(
-        `[live] messages_recent ${outcome.needsFullDiskAccess === true ? 'needs Full Disk Access' : 'failed'}:`,
+        `[live] messages ${outcome.needsFullDiskAccess === true ? 'needs Full Disk Access' : 'failed'}:`,
         outcome.error,
       );
     } else {
-      console.log(`[live] messages_recent returned ${outcome.messages.length} message(s).`);
+      console.log(`[live] messages returned ${outcome.rows.length} row(s).`);
     }
-    expect(Array.isArray(outcome.messages)).toBe(true);
+    expect(Array.isArray(outcome.rows)).toBe(true);
   });
 });

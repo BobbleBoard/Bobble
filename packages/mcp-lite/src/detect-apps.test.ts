@@ -142,7 +142,9 @@ describe('detectApps', () => {
     expect(Object.keys(OFFICIAL_MARKS).sort()).toEqual(Object.keys(expectations).sort());
     for (const [id, { viewBox, colours }] of Object.entries(expectations)) {
       expect(BRANDED_CONNECTOR_IDS, `${id} counts as branded`).toContain(id);
-      const svg = KNOWN_CONNECTORS_BY_ID[id]?.iconSvg ?? '';
+      // Gmail, Drive and Calendar left the catalog (the Google Workspace
+      // connector replaced them) but their marks stay for the chat's rows.
+      const svg = KNOWN_CONNECTORS_BY_ID[id]?.iconSvg ?? connectorIconSvg(id) ?? '';
       expect(svg, `${id} is the official file`).toBe(OFFICIAL_MARKS[id]);
       expect(svg).toBe(connectorIconSvg(id));
       expect(svg, `${id} keeps its own viewBox`).toContain(`viewBox="${viewBox}"`);

@@ -46,6 +46,7 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScheduledTask } from '../../electron/scheduled/schedule-logic';
 import type { TaskDraft, TaskRun } from '../../electron/scheduled/scheduled-contract';
 import { cx } from '../onboarding/cx';
+import { useSettingsStore } from '../state/settings-store';
 import {
   describeDuration,
   describeNextDay,
@@ -73,7 +74,7 @@ import {
   useSchedule,
 } from './shared';
 import { TaskDialog } from './TaskEditor';
-import type { TaskTemplate } from './templates';
+import { NEEDS_APPS_NOTE, type TaskTemplate } from './templates';
 
 /**
  * The dialog's draft. `seq` is its identity: the dialog is keyed by it, so a
@@ -227,6 +228,11 @@ function Suggestions({
   columns: 1 | 2;
   onPick: (t: TaskTemplate) => void;
 }) {
+  /* A brief that reads mail and calendar needs a connector on; with neither
+     on, its card says so instead of promising a run that cannot read. */
+  const appsOn = useSettingsStore(
+    (s) => s.settings.appleApps.enabled || s.settings.googleWorkspace.enabled,
+  );
   return (
     <div className="sd-suggest-grid" data-columns={columns} data-testid="sd-templates">
       {templates.map((t) => (
@@ -243,7 +249,9 @@ function Suggestions({
           <span className="sd-row-text">
             <span className="sd-row-name">{t.name}</span>
             <span className="sd-row-line sd-row-line--wrap">{t.blurb}</span>
-            <span className="sd-row-when">{describeTemplateSchedule(t)}</span>
+            <span className="sd-row-when" data-testid={`sd-template-when-${t.id}`}>
+              {t.needsApps === true && !appsOn ? NEEDS_APPS_NOTE : describeTemplateSchedule(t)}
+            </span>
           </span>
           <span className="sd-row-plus" aria-hidden="true">
             <IconPlus size={18} />

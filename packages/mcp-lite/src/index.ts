@@ -24,7 +24,13 @@ export {
   registerCliTool,
   renderHelp,
 } from './bash-cli';
-export { BUILTIN_CONNECTOR_IDS, BUILTIN_CONNECTORS, MAC_CONNECTORS } from './builtin-connectors';
+export {
+  APP_CONNECTORS,
+  APPLE_APPS_CONNECTOR,
+  BUILTIN_CONNECTOR_IDS,
+  BUILTIN_CONNECTORS,
+  GOOGLE_WORKSPACE_CONNECTOR,
+} from './builtin-connectors';
 export {
   BOBBLE_3D_CONNECTOR,
   MODEL_CONNECTORS,

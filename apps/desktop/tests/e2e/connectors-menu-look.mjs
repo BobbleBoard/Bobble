@@ -3,8 +3,9 @@
  * reference: Browse connectors, Manage connectors, a rule, then each installed
  * connector with its real mark, its name and a switch).
  *
- * Headless, isolated HOME, a registry with Gmail on, Notion off and a custom
- * server with only an emoji. Opens the + menu, opens Connectors, photographs it
+ * Headless, isolated HOME, a registry with GitHub on, Notion off and a custom
+ * server with only an emoji. The two app connectors (Apple apps, Google
+ * Workspace — 2026-10-09) lead the list, both off. Opens the + menu, opens Connectors, photographs it
  * light and dark, and checks what a person would: the rows and their order,
  * a brand mark per catalog connector, each switch's state, that flipping one
  * keeps the menu open and lands in the registry file, and that Manage opens the
@@ -31,7 +32,7 @@ writeFileSync(
       version: 1,
       mode: 'bash-cli',
       servers: [
-        { id: 'gmail', name: 'Gmail', enabled: true, command: 'true' },
+        { id: 'github', name: 'GitHub', enabled: true, command: 'true' },
         { id: 'notion', name: 'Notion', enabled: false, command: 'true' },
         { id: 'my-tools', name: 'My tools', icon: '🔧', enabled: true, command: 'true' },
       ],
@@ -64,12 +65,12 @@ try {
   await page.click('[aria-label="Add to message"]');
   await page.waitForSelector('[role="menu"]', { timeout: 5000 });
   await page.hover('[data-testid="add-connectors"]');
-  await page.waitForSelector('[data-testid="add-connector-gmail"]', { timeout: 5000 });
+  await page.waitForSelector('[data-testid="add-connector-github"]', { timeout: 5000 });
   await sleep(300);
 
   const rows = await page.evaluate(() => {
     const menus = [...document.querySelectorAll('[role="menu"]')];
-    const sub = menus.find((m) => m.querySelector('[data-testid="add-connector-gmail"]'));
+    const sub = menus.find((m) => m.querySelector('[data-testid="add-connector-github"]'));
     return [
       ...(sub?.querySelectorAll(
         '[role="menuitem"], [role="menuitemcheckbox"], [role="separator"]',
@@ -90,7 +91,9 @@ try {
         'Browse connectors',
         'Manage connectors',
         'separator',
-        'Gmail',
+        'Apple apps',
+        'Google Workspace',
+        'GitHub',
         'Notion',
         'My tools',
       ]),
@@ -98,11 +101,17 @@ try {
   );
   const byName = Object.fromEntries(rows.map((r) => [r.text, r]));
   check(
-    byName.Gmail?.svgMark === true && byName.Notion?.svgMark === true,
+    byName.GitHub?.svgMark === true &&
+      byName.Notion?.svgMark === true &&
+      byName['Apple apps']?.svgMark === true &&
+      byName['Google Workspace']?.svgMark === true,
     'catalog connectors wear their real marks',
   );
   check(
-    byName.Gmail?.checked === 'true' && byName.Notion?.checked === 'false',
+    byName.GitHub?.checked === 'true' &&
+      byName.Notion?.checked === 'false' &&
+      byName['Apple apps']?.checked === 'false' &&
+      byName['Google Workspace']?.checked === 'false',
     'switch state = registry state',
   );
   check(

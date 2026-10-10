@@ -23,9 +23,16 @@ describe('asking for a capability by name', () => {
     }
   });
 
-  it('takes a near miss rather than refusing — "mail" plainly means personal', () => {
-    expect(findCapability('personal')?.name).toBe('personal');
+  it('takes a near miss rather than refusing', () => {
+    expect(findCapability('apple')?.name).toBe('apple');
     expect(findCapability('browser')?.name).toBe('browser');
+  });
+
+  it('an old name still finds its capability — `personal` is `apple` now', () => {
+    // The Apple apps became a connector (2026-10-09); a routine that says
+    // "turn on personal" means the same group.
+    expect(findCapability('personal')?.name).toBe('apple');
+    expect(findCapability('Personal')?.name).toBe('apple');
   });
 
   it('returns nothing for something that is not a capability', () => {
@@ -34,9 +41,11 @@ describe('asking for a capability by name', () => {
 });
 
 describe('the groups themselves', () => {
-  it('bundles calendar, mail, reminders, contacts and messages as ONE thing', () => {
+  it('bundles calendar, mail, reminders, contacts, notes and messages as ONE thing', () => {
     // The user: "bundle the calendar, email and reminders stuff also."
-    const personal = findCapability('personal');
+    const personal = findCapability('apple');
+    expect(personal?.summary).toContain('Notes');
+    expect(personal?.offSummary).toMatch(/OFF on this Mac/);
     expect(personal?.summary).toContain('Calendar');
     expect(personal?.summary).toContain('Mail');
     expect(personal?.summary).toContain('Reminders');
@@ -118,8 +127,8 @@ describe('what the model is told', () => {
   });
 
   it('only ever claims the tools that actually exist', () => {
-    const cap = findCapability('personal');
-    if (cap === undefined) throw new Error('personal capability missing');
+    const cap = findCapability('apple');
+    if (cap === undefined) throw new Error('apple capability missing');
     const only = cap.tools[0] ?? '';
     const text = capabilityActivated(cap, [only]);
     expect(text).toContain(only);

@@ -92,13 +92,17 @@ export async function runContactsSearch(
   opts: RunOsascriptOptions = {},
 ): Promise<ContactsSearchOutcome> {
   if (params.query.trim().length === 0) {
-    return { contacts: [], truncated: false, error: 'contacts_search requires a non-empty query.' };
+    return {
+      contacts: [],
+      truncated: false,
+      error: 'apple contacts search needs a name to look for (a non-empty query).',
+    };
   }
   const outcome = await runOsascript(
     runner,
     searchBody(),
     buildSearchArgs(params),
-    'contacts_search',
+    'apple contacts search',
     {
       ...opts,
       timeoutMs: opts.timeoutMs ?? CONTACTS_TIMEOUT_MS,

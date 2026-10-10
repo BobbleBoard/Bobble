@@ -48,14 +48,14 @@ writeFileSync(
       mode: 'bash-cli',
       servers: [
         {
-          id: 'google-calendar',
-          name: 'Google Calendar',
+          id: 'slack',
+          name: 'Slack',
           enabled: true,
           command: process.execPath,
           args: [fakeServer],
-          env: { GOOGLE_OAUTH_CREDENTIALS: path.join(home, 'oauth-placeholder.json') },
+          env: { SLACK_MCP_XOXP_TOKEN: 'fake-placeholder' },
         },
-        { id: 'gmail', name: 'Gmail', enabled: true, command: 'true' },
+        { id: 'github', name: 'GitHub', enabled: true, command: 'true' },
         { id: 'my-tools', name: 'My tools', enabled: false, command: 'true' },
       ],
     },

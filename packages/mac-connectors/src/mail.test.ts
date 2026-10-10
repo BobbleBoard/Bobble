@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildMailSearchArgs,
   MAIL_BODY_MAX_CHARS,
+  mailSearchBody,
   parseMessages,
   runMailRead,
-  runMailRecent,
   runMailSearch,
 } from './mail.js';
 import { FIELD_SEP, type OsascriptProcessResult, type OsascriptRunner } from './osascript.js';
@@ -34,11 +34,17 @@ function fakeOsa(over: Partial<OsascriptProcessResult> = {}): {
 const darwin = { platform: 'darwin' as const };
 
 describe('buildMailSearchArgs', () => {
-  it('encodes query/mailbox/unread/limit', () => {
+  it('encodes query/mailbox/from/limit (unread is in the script, not argv)', () => {
     expect(
-      buildMailSearchArgs({ query: 'plan', mailbox: 'sent', unreadOnly: true, limit: 3 }),
-    ).toEqual(['plan', 'sent', '1', '3']);
-    expect(buildMailSearchArgs({})).toEqual(['', '', '0', '20']);
+      buildMailSearchArgs({
+        query: 'plan',
+        mailbox: 'sent',
+        from: 'alex',
+        unreadOnly: true,
+        limit: 3,
+      }),
+    ).toEqual(['plan', 'sent', 'alex', '3']);
+    expect(buildMailSearchArgs({})).toEqual(['', '', '', '20']);
   });
 });
 
@@ -56,12 +62,18 @@ describe('parseMessages', () => {
   });
 });
 
-describe('runMailRecent', () => {
-  it('drives the search body with an empty query and unread=0', async () => {
-    const { runner, calls } = fakeOsa({ stdout: mailOut });
-    const outcome = await runMailRecent(runner, { mailbox: 'inbox', limit: 5 }, darwin);
-    expect(outcome.messages).toHaveLength(2);
-    expect(calls[0]?.args).toEqual(['', 'inbox', '0', '5']);
+describe('mailSearchBody', () => {
+  it('with no filter it is the newest messages (the old mail_recent)', () => {
+    expect(mailSearchBody().join('\n')).toContain('set theMsgs to messages');
+  });
+  it('builds the whose clause from fixed fragments only — values stay in argv', () => {
+    const body = mailSearchBody({ query: true, from: true, unread: true }).join('\n');
+    expect(body).toContain(
+      'messages whose (subject contains q) and (sender contains f) and (read status is false)',
+    );
+    expect(mailSearchBody({ from: true }).join('\n')).toContain(
+      'messages whose (sender contains f)',
+    );
   });
 });
 
@@ -76,13 +88,18 @@ describe('runMailSearch', () => {
     const outcome = await runMailSearch(runner, { query: 'plan' }, darwin);
     expect(outcome.messages[0]?.subject).toBe('Q3 planning');
   });
+  it('passes a sender filter through argv', async () => {
+    const { runner, calls } = fakeOsa({ stdout: mailOut });
+    await runMailSearch(runner, { from: "o'neil" }, darwin);
+    expect(calls[0]?.args).toEqual(['', '', "o'neil", '20']);
+  });
 });
 
 describe('runMailRead', () => {
   it('rejects a non-numeric id without spawning', async () => {
     const { runner, calls } = fakeOsa();
     const outcome = await runMailRead(runner, { id: 'not-a-number' }, darwin);
-    expect(outcome.error).toContain('numeric message id');
+    expect(outcome.error).toContain('the id is the number');
     expect(calls).toHaveLength(0);
   });
   it('parses subject/sender/date/mailbox/body from the fixture', async () => {

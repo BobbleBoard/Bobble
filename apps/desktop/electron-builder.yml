@@ -147,3 +147,10 @@ mac:
     NSMicrophoneUsageDescription: >-
       Bobble uses the microphone only when you press the dictate button, and
       transcribes what you say on this device. No audio leaves your Mac.
+    # The text of macOS's Automation question (Privacy & Security › Automation)
+    # for the Apple apps connector — Mail, Calendar, Contacts, Reminders, Notes,
+    # Messages. Without it macOS can refuse Apple events silently (-1743).
+    NSAppleEventsUsageDescription: >-
+      Bobble reads and adds to your Mail, Calendar, Contacts, Reminders, Notes
+      and Messages when you ask it to, on this Mac. It always asks you before it
+      sends a message.

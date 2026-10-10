@@ -56,6 +56,12 @@ export interface UseToolOptions {
    * undefined to let the call run.
    */
   readonly admit?: (toolName: string, args: unknown) => string | undefined;
+  /**
+   * A tool's CURRENT name for a name it used to have (`calendar_list_events` →
+   * `apple_calendar_list`, since the Apple apps became a connector). An old
+   * name is the same request; it should reach the same tool.
+   */
+  readonly currentName?: (toolName: string) => string;
 }
 
 export function registerUseTool(pi: ExtensionAPI, opts: UseToolOptions): void {
@@ -76,7 +82,8 @@ export function registerUseTool(pi: ExtensionAPI, opts: UseToolOptions): void {
     }),
     async execute(id, params, ...rest) {
       const p = (params ?? {}) as { tool?: unknown; args?: unknown };
-      const name = typeof p.tool === 'string' ? p.tool.trim() : '';
+      const asked = typeof p.tool === 'string' ? p.tool.trim() : '';
+      const name = asked === '' ? '' : (opts.currentName?.(asked) ?? asked);
       if (name === '' || NEVER.has(name)) {
         return {
           content: [{ type: 'text', text: 'Pass the name of the tool you want to call.' }],

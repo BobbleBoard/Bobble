@@ -37,6 +37,7 @@
     "@pi-desktop/browser-use": "workspace:*",
     "@pi-desktop/charts": "workspace:*",
     "@pi-desktop/design-kit": "workspace:*",
+    "@pi-desktop/google-workspace": "workspace:*",
     "@pi-desktop/mac-computer-use": "workspace:*",
     "@pi-desktop/mac-connectors": "workspace:*",
     "@pi-desktop/mathviz": "workspace:*",

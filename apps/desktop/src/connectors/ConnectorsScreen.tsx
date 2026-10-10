@@ -20,6 +20,7 @@
  * the skills dir, the mcp mode in settings, and a server's tools listed by
  * starting it once (model.ts).
  */
+
 import type { McpServerConfig } from '@pi-desktop/mcp-lite';
 import {
   Button,
@@ -32,6 +33,7 @@ import {
 } from '@pi-desktop/ui';
 import { type JSX, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddServerDialog } from './AddServerDialog';
+import { AppConnectorDetail } from './AppConnectorRows';
 import './connectors.css';
 import {
   AboutSection,
@@ -41,6 +43,7 @@ import {
   HowItRunsSection,
   ReachSection,
   RemoveRow,
+  SectionTitle,
   SetupSection,
   SkillBody,
   ToolsSection,
@@ -453,7 +456,17 @@ function Detail({
           onTry={onTry}
         />
         <div className="pdc-detail-body">
-          {item.kind === 'connector' ? (
+          {item.kind === 'connector' && item.connector.kind === 'app' ? (
+            <>
+              <TrySection item={item} tools={tools} />
+              <section>
+                <SectionTitle>{item.id === 'apple-apps' ? 'Apps' : 'Account'}</SectionTitle>
+                <AppConnectorDetail id={item.id} />
+              </section>
+              <ToolsSection item={item} actions={actions} mode={cat.mode} />
+              <AboutSection item={item} onSearch={onSearch} />
+            </>
+          ) : item.kind === 'connector' ? (
             <>
               <FailureCard
                 item={item}

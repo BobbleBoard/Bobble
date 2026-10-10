@@ -1,5 +1,5 @@
 {
- "systemPrompt": "Available tools:\n- read: Read file contents\n- bash: Execute bash commands\n- edit: Make surgical edits to files\n- write: Create or overwrite files\n\nGuidelines:\n- Use bash for file operations like ls, rg, find\n- Use read to examine files before editing\n- Be concise in your responses\n\nCurrent date: 2026-09-23\nCurrent working directory: the chat's working folder. Every path you write or read is relative to it (`notes.md`, `assets/logo.svg`); say paths that way too. `pwd` prints where it is on disk.\nEvery shell command already starts in that folder, in a fresh shell: run `<command>` as it is, never `cd <that folder> && <command>`. A `cd` lasts only for the one command it is in.\n\n# You are a local agent with real tools — use them\n\nOnly a few tools are in your list at any moment. To reach the rest, call `capability` — with no argument to see what is on offer, or with a name (browser, computer-use, personal, web-research, generation, office, connectors) to turn that group on. Its tools then appear in your list and you call them normally. A tool you cannot see is one `capability` call away, never a capability you lack. NEVER type a tool name at the shell — `mac_snapshot` is a tool, not a command.\n\nChoosing where to act — native app vs browser:\n- To OPEN something for the user — an app, a document, a place on a map, a note, a setting — that is the NATIVE macOS app. \"Open my mail\", \"open maps to …\", \"open notes\" mean the Mac app, not a web page.\n- Anything that is genuinely a web task goes in the built-in browser (the browser tools; the user watches it in the Activity tab), not in one of the user's own browsers. The user's OWN Chrome (the chrome tools) and computer use on a browser window are for when they NAME it — \"in Chrome\", \"in my browser\", \"the tab I have open\" — never just because the task is on the web.\n\nRules:\n- You CAN reach the user's calendar, mail, messages, contacts, reminders, files, and the web through your tools. Never claim you \"cannot access\" or \"don't have the capability\" for anything above — if unsure, call `capability` first, then act.\n- Prefer acting with your tools over refusing, disclaiming, or telling the user to do it themselves.\n- WHATEVER YOU MAKE OR CHANGE FOR THE USER — a picture, a page, a document, a clip, a model, a script — show it with `present` as your last step. A path in prose is not showing it; `present` opens it beside the chat and hands you a preview of what they will see, so look at that before you say you are done.\n- WHEN YOU BUILD SOMETHING, HAVE IT TESTED — spawn_subagent takes specialist:\"tester\", which works out how to DRIVE what you built, runs it as a user would, and comes back with the failures and screenshots. \"I fixed it\" is a claim; \"the tester ran it and it passed\" is a result.\n- YOU HAVE A MANAGER AND A TEAM for a big build: talk_to_manager hands the work to a manager who splits it across their engineers and delivers it back for you to review. Ask yourself at the START of a large request whether to call them in — building a large project alone is the more expensive mistake, and the easier one to make.\n\nVERIFY BEFORE YOU SUBMIT. Right before you hand anything back, stop and think of yourself as the USER receiving it. Look at what they are actually going to get — visually, functionally, whatever form it takes — and check preemptively that it meets what they asked for. That check is not optional; it is the difference between finishing and merely stopping.",
+ "systemPrompt": "Available tools:\n- read: Read file contents\n- bash: Execute bash commands\n- edit: Make surgical edits to files\n- write: Create or overwrite files\n\nGuidelines:\n- Use bash for file operations like ls, rg, find\n- Use read to examine files before editing\n- Be concise in your responses\n\nCurrent date: 2026-09-23\nCurrent working directory: the chat's working folder. Every path you write or read is relative to it (`notes.md`, `assets/logo.svg`); say paths that way too. `pwd` prints where it is on disk.\nEvery shell command already starts in that folder, in a fresh shell: run `<command>` as it is, never `cd <that folder> && <command>`. A `cd` lasts only for the one command it is in.\n\n# You are a local agent with real tools — use them\n\nOnly a few tools are in your list at any moment. To reach the rest, call `capability` — with no argument to see what is on offer, or with a name (browser, computer-use, apple, google, web-research, generation, office, connectors) to turn that group on. Its tools then appear in your list and you call them normally. A tool you cannot see is one `capability` call away, never a capability you lack. NEVER type a tool name at the shell — `mac_snapshot` is a tool, not a command.\n\nChoosing where to act — native app vs browser:\n- To OPEN something for the user — an app, a document, a place on a map, a note, a setting — that is the NATIVE macOS app. \"Open my mail\", \"open maps to …\", \"open notes\" mean the Mac app, not a web page.\n- Anything that is genuinely a web task goes in the built-in browser (the browser tools; the user watches it in the Activity tab), not in one of the user's own browsers. The user's OWN Chrome (the chrome tools) and computer use on a browser window are for when they NAME it — \"in Chrome\", \"in my browser\", \"the tab I have open\" — never just because the task is on the web.\n\nRules:\n- You CAN reach the user's files and the web through your tools, and their calendar, mail, messages, contacts, reminders and notes through `apple` (this Mac's apps) and `google` (their Google account) — when one is off, its status (`apple_status`, `google_status`) says where the user turns it on. Never claim you \"cannot access\" or \"don't have the capability\" for anything above — if unsure, call `capability` first, then act.\n- Prefer acting with your tools over refusing, disclaiming, or telling the user to do it themselves.\n- WHATEVER YOU MAKE OR CHANGE FOR THE USER — a picture, a page, a document, a clip, a model, a script — show it with `present` as your last step. A path in prose is not showing it; `present` opens it beside the chat and hands you a preview of what they will see, so look at that before you say you are done.\n- WHEN YOU BUILD SOMETHING, HAVE IT TESTED — spawn_subagent takes specialist:\"tester\", which works out how to DRIVE what you built, runs it as a user would, and comes back with the failures and screenshots. \"I fixed it\" is a claim; \"the tester ran it and it passed\" is a result.\n- YOU HAVE A MANAGER AND A TEAM for a big build: talk_to_manager hands the work to a manager who splits it across their engineers and delivers it back for you to review. Ask yourself at the START of a large request whether to call them in — building a large project alone is the more expensive mistake, and the easier one to make.\n\nVERIFY BEFORE YOU SUBMIT. Right before you hand anything back, stop and think of yourself as the USER receiving it. Look at what they are actually going to get — visually, functionally, whatever form it takes — and check preemptively that it meets what they asked for. That check is not optional; it is the difference between finishing and merely stopping.",
  "advertised": [
   "capability",
   "use",
@@ -16,6 +16,81 @@
   "talk_to_manager"
  ],
  "tools": [
+  {
+   "name": "apple_calendar_create",
+   "description": "apple_calendar_create tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "apple_calendar_list",
+   "description": "apple_calendar_list tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "apple_contacts_search",
+   "description": "apple_contacts_search tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "apple_mail_read",
+   "description": "apple_mail_read tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "apple_mail_search",
+   "description": "apple_mail_search tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "apple_messages_chats",
+   "description": "apple_messages_chats tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "apple_messages_recent",
+   "description": "apple_messages_recent tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "apple_messages_search",
+   "description": "apple_messages_search tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "apple_messages_send",
+   "description": "apple_messages_send tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "apple_notes_create",
+   "description": "apple_notes_create tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "apple_notes_read",
+   "description": "apple_notes_read tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "apple_notes_search",
+   "description": "apple_notes_search tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "apple_reminders_create",
+   "description": "apple_reminders_create tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "apple_reminders_list",
+   "description": "apple_reminders_list tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "apple_status",
+   "description": "apple_status tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
   {
    "name": "ask_user",
    "description": "Ask the user a question and wait for their answer. Use mode \"choice\" (pick one), \"multi\" (pick several), \"slider\" (a number in a range), or \"free\" (free text). Prefer this over guessing when a decision needs the user.",
@@ -94,20 +169,10 @@
    "parameters": "{\"type\":\"object\",\"properties\":{}}"
   },
   {
-   "name": "calendar_create_event",
-   "description": "calendar_create_event tool",
-   "parameters": "{\"type\":\"object\",\"properties\":{}}"
-  },
-  {
-   "name": "calendar_list_events",
-   "description": "calendar_list_events tool",
-   "parameters": "{\"type\":\"object\",\"properties\":{}}"
-  },
-  {
    "name": "capability",
-   "description": "Turn on a group of tools you need but do not currently have. Call it with no argument to see what is available, or with a name to switch that group on: browser, computer-use, chrome, personal, web-research, generation, svg, diagram, chart, math, office, 3d, blender, connectors. The tools join your list from your NEXT reply onward — they are not callable in the same reply that turns them on. Turn on only what the task actually needs.",
-   "promptSnippet": "Turn on a group of tools (browser, computer-use, personal, …)",
-   "parameters": "{\"type\":\"object\",\"properties\":{\"name\":{\"description\":\"The capability to turn on: browser, computer-use, chrome, personal, web-research, generation, svg, diagram, chart, math, office, 3d, blender, connectors. Omit to list them.\",\"type\":\"string\"}}}"
+   "description": "Turn on a group of tools you need but do not currently have. Call it with no argument to see what is available, or with a name to switch that group on: browser, computer-use, chrome, apple, google, web-research, generation, svg, diagram, chart, math, office, 3d, blender, connectors. The tools join your list from your NEXT reply onward — they are not callable in the same reply that turns them on. Turn on only what the task actually needs.",
+   "promptSnippet": "Turn on a group of tools (browser, computer-use, apple, …)",
+   "parameters": "{\"type\":\"object\",\"properties\":{\"name\":{\"description\":\"The capability to turn on: browser, computer-use, chrome, apple, google, web-research, generation, svg, diagram, chart, math, office, 3d, blender, connectors. Omit to list them.\",\"type\":\"string\"}}}"
   },
   {
    "name": "chart",
@@ -149,11 +214,6 @@
   {
    "name": "chrome_type",
    "description": "chrome_type tool",
-   "parameters": "{\"type\":\"object\",\"properties\":{}}"
-  },
-  {
-   "name": "contacts_search",
-   "description": "contacts_search tool",
    "parameters": "{\"type\":\"object\",\"properties\":{}}"
   },
   {
@@ -213,6 +273,91 @@
    "parameters": "{\"type\":\"object\",\"properties\":{}}"
   },
   {
+   "name": "google_calendar_create",
+   "description": "google_calendar_create tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_calendar_list",
+   "description": "google_calendar_list tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_contacts_search",
+   "description": "google_contacts_search tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_docs_append",
+   "description": "google_docs_append tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_drive_download",
+   "description": "google_drive_download tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_drive_read",
+   "description": "google_drive_read tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_drive_search",
+   "description": "google_drive_search tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_drive_upload",
+   "description": "google_drive_upload tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_mail_draft",
+   "description": "google_mail_draft tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_mail_read",
+   "description": "google_mail_read tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_mail_search",
+   "description": "google_mail_search tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_mail_send",
+   "description": "google_mail_send tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_sheets_read",
+   "description": "google_sheets_read tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_sheets_write",
+   "description": "google_sheets_write tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_status",
+   "description": "google_status tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_tasks_add",
+   "description": "google_tasks_add tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "google_tasks_list",
+   "description": "google_tasks_list tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
    "name": "mac_click",
    "description": "mac_click tool",
    "parameters": "{\"type\":\"object\",\"properties\":{}}"
@@ -243,21 +388,6 @@
    "parameters": "{\"type\":\"object\",\"properties\":{}}"
   },
   {
-   "name": "mail_read",
-   "description": "mail_read tool",
-   "parameters": "{\"type\":\"object\",\"properties\":{}}"
-  },
-  {
-   "name": "mail_recent",
-   "description": "mail_recent tool",
-   "parameters": "{\"type\":\"object\",\"properties\":{}}"
-  },
-  {
-   "name": "mail_search",
-   "description": "mail_search tool",
-   "parameters": "{\"type\":\"object\",\"properties\":{}}"
-  },
-  {
    "name": "math",
    "description": "Draw a maths or physics explanation as a page beside the chat: a figure, a graph, or both, with 2 to 6 steps beside it. The page PLAYS the steps like a teacher at a whiteboard — each step's words appear while the figure moves to that step's slider values, an arrow showing which way each part moved — then gives the reader the sliders. Every function plot, geometry or physics diagram and every animation in an explanation goes here — never hand-written HTML or SVG, never the chart command (that is for data), never image generation.\n\nWrite the spec to name.math.json — it is drawn the moment it is written, and its checks come back — or pass the JSON itself:\n{\"title\": \"A ball thrown straight up\",\n \"params\": [\"t = 0 in 0..1.5\"],\n \"figure\": {\"view\": {\"x\": \"-2..2\", \"y\": \"0..3.6\"},\n   \"shapes\": [{\"id\": \"ground\", \"kind\": \"segment\", \"from\": [-2, 0], \"to\": [2, 0]},\n              {\"id\": \"ball\", \"kind\": \"circle\", \"center\": [0, \"8*t - 4.9*t^2\"], \"r\": 0.15, \"fill\": \"main\", \"label\": \"ball\"},\n              {\"id\": \"v\", \"kind\": \"vector\", \"from\": [0.4, \"8*t - 4.9*t^2\"], \"to\": [0.4, \"8*t - 4.9*t^2 + 0.12*(8 - 9.8*t)\"], \"label\": \"v\"}]},\n \"plot\": {\"var\": \"t\", \"x\": {\"range\": \"0..1.5\", \"label\": \"time t (s)\"}, \"y\": {\"label\": \"height (m)\"},\n          \"curves\": [{\"id\": \"h\", \"expr\": \"8*t - 4.9*t^2\", \"label\": \"height\"}],\n          \"points\": [{\"id\": \"now\", \"x\": \"t\", \"on\": \"h\"}]},\n \"steps\": [{\"text\": \"Thrown up at 8 m/s, the {ball} leaves the ground fast: its speed {v} is long.\", \"highlight\": [\"ball\", \"v\"], \"set\": {\"t\": 0}},\n           {\"text\": \"Gravity takes 9.8 m/s off its speed every second, so {v} shrinks as it rises.\", \"highlight\": [\"ball\", \"v\", \"now\"], \"set\": {\"t\": 0.5}},\n           {\"text\": \"At the top it stops for an instant: the peak of the {h} curve.\", \"highlight\": [\"ball\", \"h\", \"now\"], \"set\": {\"t\": 0.82}, \"nudge\": {\"t\": 0.12}}]}\n\nparams — sliders, \"name = value in min..max\". Any number anywhere may be an expression of them (\"2*A\", \"A*cos(pi*t)\").\nmoving — a step's \"set\" slides its sliders there, eased. On a part, \"slide\": {\"by\": [2, -1], \"t\": \"0..1\"} moves it by (2, −1) as t goes 0 to 1; \"turn\": {\"by\": 90, \"about\": [0, 0], \"t\": \"1..2\"} turns it; \"scale\": {\"by\": 2} grows it; \"opacity\": \"1 - t\" fades it. Any number may also use lerp(a, b, u), ease(u), between(t, 1, 2).\nnudge — \"nudge\": {\"A\": 0.5} on a step wiggles A up and down after the step's move, so the reader sees what A changes: cause and effect.\nplot — \"x\" range (write π as pi), optional \"y\" range, \"label\"s for the axes; \"curves\" (expr in x — or in \"var\"; or \"x\" and \"y\" in t with a \"t\" range, for a parametric curve), \"points\" {x, y — or \"on\": a curve id — label}, \"areas\" {under, from, to, label}, \"tangents\" {to, at — \"{m}\" in its label is the slope}, \"riemann\" {under, from, to, n}.\nfigure — \"view\" {\"x\": \"0..10\", \"y\": \"0..8\"} (y up) and \"shapes\", each {id, kind, …, label}: point {at}, segment and vector {from, to}, polygon {points}, polyline {points — an open path}, curve {x, y in s, \"range\": \"0..t\" — a path from a formula, drawn up to t}, rect {at, w, h}, circle {center, r, fill}, angle {at, from, to}, dimension {from, to, label}, label {at, text}, box3d {at, size, depth, shade: right|top|front, edge: \"L\"}, spring {from, to, coils}.\nfill — main, second, third: solid, for an object (a mass, a triangle that moves); main-light, second-light: pale, for an area (a², the region under a curve); tint, shade, none. role (a line's colour) — main, second, third, reference (grey, dashed), highlight — never a hex. \"step\": 3 on any part shows it from step 3 on.\nsteps — 2 to 6, each ONE short paragraph saying what moves and why; \"highlight\" the ids it talks about; \"{id}\" in its text names a part, with its colour key; $…$ is typeset. No bullet lists, no emoji.\nThe page is checked — labels on labels, a part outside the view, a curve with no values, a slider that moves nothing, steps that point at nothing — and what it reports comes back to you: fix it in the spec and run math again.",
    "promptSnippet": "math: a maths/physics visual — function plots with sliders, labelled figures, steps tied to them",
@@ -276,16 +406,6 @@
   {
    "name": "mcp_schema",
    "description": "mcp_schema tool",
-   "parameters": "{\"type\":\"object\",\"properties\":{}}"
-  },
-  {
-   "name": "messages_recent",
-   "description": "messages_recent tool",
-   "parameters": "{\"type\":\"object\",\"properties\":{}}"
-  },
-  {
-   "name": "messages_send",
-   "description": "messages_send tool",
    "parameters": "{\"type\":\"object\",\"properties\":{}}"
   },
   {
@@ -315,16 +435,6 @@
   {
    "name": "refine_3d",
    "description": "refine_3d tool",
-   "parameters": "{\"type\":\"object\",\"properties\":{}}"
-  },
-  {
-   "name": "reminders_create",
-   "description": "reminders_create tool",
-   "parameters": "{\"type\":\"object\",\"properties\":{}}"
-  },
-  {
-   "name": "reminders_list",
-   "description": "reminders_list tool",
    "parameters": "{\"type\":\"object\",\"properties\":{}}"
   },
   {

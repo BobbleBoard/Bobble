@@ -37,6 +37,7 @@
  * through that. Then activation is pure text and costs nothing.
  */
 import { threeD } from './capabilities/3d.js';
+import { apple } from './capabilities/apple.js';
 import { blender } from './capabilities/blender.js';
 import { browser } from './capabilities/browser.js';
 import { chart } from './capabilities/chart.js';
@@ -45,10 +46,10 @@ import { computerUse } from './capabilities/computer-use.js';
 import { connectors } from './capabilities/connectors.js';
 import { diagram } from './capabilities/diagram.js';
 import { generation } from './capabilities/generation.js';
+import { google } from './capabilities/google.js';
 import { math } from './capabilities/math.js';
 import { memory } from './capabilities/memory.js';
 import { office } from './capabilities/office.js';
-import { personal } from './capabilities/personal.js';
 import { svg } from './capabilities/svg.js';
 import type { Capability } from './capabilities/types.js';
 import { webResearch } from './capabilities/web-research.js';
@@ -79,7 +80,8 @@ export const CAPABILITIES: readonly Capability[] = [
   browser,
   computerUse,
   chrome,
-  personal,
+  apple,
+  google,
   webResearch,
   generation,
   svg,
@@ -94,12 +96,22 @@ export const CAPABILITIES: readonly Capability[] = [
   connectors,
 ].filter((c): c is Capability => c !== undefined);
 
+/**
+ * Names a capability USED to have. `personal` became `apple` when the Apple apps
+ * turned into a connector (2026-10-09); a routine or a model that still says
+ * "turn on personal" means the same thing.
+ */
+export const CAPABILITY_ALIASES: Readonly<Record<string, string>> = {
+  personal: 'apple',
+};
+
 /** Look one up by name, tolerantly — "computer use" and "computer_use" both work. */
 export function findCapability(name: string): Capability | undefined {
-  const key = name
+  const spelled = name
     .trim()
     .toLowerCase()
     .replace(/[\s_]+/g, '-');
+  const key = CAPABILITY_ALIASES[spelled] ?? spelled;
   return (
     CAPABILITIES.find((c) => c.name === key) ??
     // A near-miss is far more useful than "unknown capability": the model asking

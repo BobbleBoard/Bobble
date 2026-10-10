@@ -35,6 +35,17 @@ export function blockedPermission(text: string): string | null {
   if (/full disk access/.test(s)) {
     return 'Full Disk Access (System Settings › Privacy & Security › Full Disk Access)';
   }
+  // The Google Workspace connector's own sentences (google-workspace errors.ts).
+  if (
+    /google signed bobble out|not signed in\. the user signs in|wasn't given .* access when it signed in/.test(
+      s,
+    )
+  ) {
+    return 'a Google sign-in (Settings › Extensions › Google Workspace)';
+  }
+  if (/is turned off in the google cloud project/.test(s)) {
+    return "a Google API in the sign-in key's Google Cloud project (the result names it and links to it)";
+  }
   // The sqlite shape `messages_recent` hits without Full Disk Access.
   if (/unable to open|not authorized|authorization denied|operation not permitted/.test(s)) {
     return 'Full Disk Access (System Settings › Privacy & Security › Full Disk Access)';

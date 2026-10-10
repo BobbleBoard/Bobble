@@ -1,13 +1,17 @@
 /**
- * Mail.app connector: `mail_search` and `mail_recent` (read, headers only) plus
- * `mail_read` (read, full body). Listing deliberately does NOT fetch message
- * bodies — that would force IMAP downloads and is slow — so `snippet` is left
- * unset and callers pull a full body via `mail_read` using the numeric `id`
+ * Mail.app connector: `apple mail search` (read, headers only) and `apple mail
+ * read` (read, full body). Listing deliberately does NOT fetch message bodies —
+ * that would force IMAP downloads and is slow — so `snippet` is left unset and
+ * callers pull a full body via `apple mail read` using the numeric `id`
  * surfaced in the listing.
  *
- * `mail_recent` is just `mail_search` with an empty query and `unreadOnly=false`,
- * so both share one AppleScript body. A message `id` is scoped to the mailbox it
- * was listed from, so `mail_read` takes the same optional `mailbox`.
+ * Search absorbed the old `mail_recent`: with no query, sender or unread filter
+ * it is the newest messages. A message `id` is scoped to the mailbox it was
+ * listed from, so `apple mail read` takes the same optional `mailbox`.
+ *
+ * No draft command in v1: Mail's dictionary can make an outgoing message, but
+ * saving it as a draft without opening a compose window on the user's screen
+ * could not be verified without driving the real Mail, so it waits.
  */
 import {
   AS_FIELD_SEP,
@@ -57,31 +61,40 @@ const RESOLVE_MAILBOX: readonly string[] = [
 ];
 
 export interface MailSearchParams {
+  /** Subject text to match; empty lists the newest. */
   readonly query?: string;
+  /** Sender text to match (a name or an address, or part of one). */
+  readonly from?: string;
   readonly mailbox?: string;
   readonly unreadOnly?: boolean;
   readonly limit?: number;
 }
 
-/** The `on run argv` body for `mail_search`/`mail_recent`. argv: [query, mailbox, unreadOnly, limit]. */
-export function mailSearchBody(): string[] {
+/**
+ * The `on run argv` body for `apple mail search`. argv: [query, mailbox, from,
+ * limit]. The `whose` clause is assembled from FIXED fragments chosen by which
+ * filters were given — the values themselves stay in argv, never in the script.
+ */
+export function mailSearchBody(
+  filters: { query?: boolean; from?: boolean; unread?: boolean } = {},
+): string[] {
+  const clauses: string[] = [];
+  if (filters.query === true) clauses.push('(subject contains q)');
+  if (filters.from === true) clauses.push('(sender contains f)');
+  if (filters.unread === true) clauses.push('(read status is false)');
+  const select =
+    clauses.length > 0
+      ? `set theMsgs to (messages whose ${clauses.join(' and ')})`
+      : 'set theMsgs to messages';
   return [
     `set fs to ${AS_FIELD_SEP}`,
     `set rs to ${AS_RECORD_SEP}`,
     'set q to item 1 of argv',
-    'set unreadOnly to (item 3 of argv) is "1"',
+    'set f to item 3 of argv',
     'set lim to (item 4 of argv) as integer',
     ...RESOLVE_MAILBOX,
     'tell mb',
-    'if q is "" and unreadOnly then',
-    'set theMsgs to (messages whose read status is false)',
-    'else if q is "" then',
-    'set theMsgs to messages',
-    'else if unreadOnly then',
-    'set theMsgs to (messages whose (subject contains q) and read status is false)',
-    'else',
-    'set theMsgs to (messages whose subject contains q)',
-    'end if',
+    select,
     'end tell',
     'set output to ""',
     'set total to count of theMsgs',
@@ -99,7 +112,7 @@ export function buildMailSearchArgs(params: MailSearchParams): string[] {
   return [
     params.query?.trim() ?? '',
     params.mailbox?.trim() ?? '',
-    params.unreadOnly === true ? '1' : '0',
+    params.from?.trim() ?? '',
     String(limit),
   ];
 }
@@ -123,49 +136,26 @@ export interface MailSearchOutcome {
   readonly error?: string;
 }
 
+/** `apple mail search` — by subject, sender and unread; with none of them, the newest. */
 export async function runMailSearch(
   runner: OsascriptRunner,
   params: MailSearchParams,
   opts: RunOsascriptOptions = {},
 ): Promise<MailSearchOutcome> {
+  const args = buildMailSearchArgs(params);
   const outcome = await runOsascript(
     runner,
-    mailSearchBody(),
-    buildMailSearchArgs(params),
-    'mail_search',
+    mailSearchBody({
+      query: args[0] !== '',
+      from: args[2] !== '',
+      unread: params.unreadOnly === true,
+    }),
+    args,
+    'apple mail search',
     {
       ...opts,
       timeoutMs: opts.timeoutMs ?? MAIL_TIMEOUT_MS,
     },
-  );
-  if (outcome.error !== undefined) {
-    return { messages: [], truncated: outcome.truncated, error: outcome.error };
-  }
-  return { messages: parseMessages(outcome.stdout), truncated: outcome.truncated };
-}
-
-export interface MailRecentParams {
-  readonly mailbox?: string;
-  readonly limit?: number;
-}
-
-/** `mail_recent` — the newest messages in a mailbox (empty query, all read states). */
-export async function runMailRecent(
-  runner: OsascriptRunner,
-  params: MailRecentParams,
-  opts: RunOsascriptOptions = {},
-): Promise<MailSearchOutcome> {
-  const outcome = await runOsascript(
-    runner,
-    mailSearchBody(),
-    buildMailSearchArgs({
-      query: '',
-      mailbox: params.mailbox,
-      unreadOnly: false,
-      limit: params.limit,
-    }),
-    'mail_recent',
-    { ...opts, timeoutMs: opts.timeoutMs ?? MAIL_TIMEOUT_MS },
   );
   if (outcome.error !== undefined) {
     return { messages: [], truncated: outcome.truncated, error: outcome.error };
@@ -212,17 +202,18 @@ export async function runMailRead(
 ): Promise<MailReadOutcome> {
   if (!/^\d+$/.test(params.id.trim())) {
     return {
-      error: 'mail_read: id must be the numeric message id from a mail_search/mail_recent result.',
+      error: 'apple mail read: the id is the number from an `apple mail search` result.',
     };
   }
   const args = [params.id.trim(), params.mailbox?.trim() ?? ''];
-  const outcome = await runOsascript(runner, readBody(), args, 'mail_read', {
+  const outcome = await runOsascript(runner, readBody(), args, 'apple mail read', {
     ...opts,
     timeoutMs: opts.timeoutMs ?? MAIL_TIMEOUT_MS,
   });
   if (outcome.error !== undefined) return { error: outcome.error };
   const rec = parseRecords(outcome.stdout)[0];
-  if (rec === undefined) return { error: 'mail_read: message not found in the given mailbox.' };
+  if (rec === undefined)
+    return { error: 'apple mail read: that message is not in the given mailbox.' };
   const rawBody = rec[4] ?? '';
   const truncated = rawBody.length > MAIL_BODY_MAX_CHARS;
   return {

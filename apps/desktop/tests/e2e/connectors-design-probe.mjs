@@ -411,7 +411,7 @@ try {
     check(
       await has(
         page,
-        '[data-testid="connectors-installed-list"] [data-testid="connector-card-mac-calendar"]',
+        '[data-testid="connectors-installed-list"] [data-testid="connector-card-video-editing"]',
       ),
       'built-ins listed under their own label',
     );

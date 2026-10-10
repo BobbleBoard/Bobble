@@ -29,7 +29,7 @@ writeFileSync(
       version: 1,
       mode: 'lite',
       servers: [
-        { id: 'gmail', enabled: true, transport: 'stdio', command: 'true' },
+        { id: 'github', enabled: true, transport: 'stdio', command: 'true' },
         { id: 'notion', enabled: false, transport: 'stdio', command: 'true' },
       ],
     },
@@ -90,13 +90,13 @@ const clearComposer = async () => {
 try {
   /* ── 1 + 2. `/` shows connectors, with real marks ─────────────────────── */
   await page.click(editor);
-  await page.keyboard.type('/gm');
+  await page.keyboard.type('/gith');
   await page.waitForSelector(acPanel, { timeout: 8000 });
   await page.waitForTimeout(500);
   const slash = await acRows();
   console.log('  / rows:', JSON.stringify(slash?.rows));
   check(slash !== null, 'the / panel opened');
-  const gmail = slash?.rows.find((r) => r.text.includes('/gmail'));
+  const gmail = slash?.rows.find((r) => r.text.includes('/github'));
   check(gmail !== undefined, 'an installed connector is offered by /');
   check(gmail?.brand === true, 'and it wears its REAL brand mark, not a generic glyph');
   check(slash?.opaque === true, `the panel is opaque (background-color ${slash?.background})`);
@@ -117,7 +117,7 @@ try {
   await page.keyboard.press('Enter');
   await page.waitForTimeout(400);
   const afterPick = await composerState();
-  console.log('  after picking /gmail:', JSON.stringify(afterPick));
+  console.log('  after picking /github:', JSON.stringify(afterPick));
   check(afterPick.pills.length === 1, 'picking a connector inserts exactly one pill');
   check(afterPick.pills[0]?.brand === true, "the pill wears the connector's own mark");
   check(afterPick.pills[0]?.hasX !== true, 'the pill has no X (the user: "no border, no X")');
@@ -140,7 +140,7 @@ try {
     );
     // Put it back for the Backspace case below.
     await page.click(editor);
-    await page.keyboard.type('/gm');
+    await page.keyboard.type('/gith');
     await page.waitForSelector(acPanel, { timeout: 8000 });
     await page.waitForTimeout(400);
     await page.keyboard.press('Enter');
@@ -192,7 +192,7 @@ try {
     'a fairly long run of words before the trigger so the caret is well right ',
   );
   await page.waitForTimeout(200);
-  await page.keyboard.type('/gm');
+  await page.keyboard.type('/gith');
   await page.waitForTimeout(600);
   console.log('  composer before panel:', JSON.stringify((await composerState()).text));
   await page.waitForSelector(acPanel, { timeout: 8000 });

@@ -7,6 +7,7 @@ import { ChatApp } from './chat/ChatApp';
 import { CanvasPopoutView } from './chat/canvas/CanvasPopoutView';
 import { HoverPreview, ImageLightbox } from './chat/chain-visuals';
 import { useGenStream } from './chat/gen-stream';
+import { GoogleSetupDialog } from './connectors/GoogleSetupDialog';
 import { SituationDemoView } from './demo/SituationDemoView';
 import { GalleryView } from './gallery/GalleryView';
 import { FeatureTipLayer } from './intro/FeatureTip';
@@ -382,7 +383,11 @@ export function App() {
               <Spinner size={22} />
             </div>
           ) : gate === 'onboarding' ? (
-            <OnboardingWizard onComplete={() => setGate('ready')} />
+            <>
+              <OnboardingWizard onComplete={() => setGate('ready')} />
+              {/* The hands-on page's "Set up now" opens Google's sheet. */}
+              <GoogleSetupDialog />
+            </>
           ) : view === 'gallery' ? (
             <div className="flex h-full flex-col">
               {/* Left inset clears the macOS traffic lights (titleBarStyle:
@@ -405,6 +410,7 @@ export function App() {
               <GuidedTour />
               <IntroCard />
               <FeatureTipLayer />
+              <GoogleSetupDialog />
               <ImageLightbox />
               <HoverPreview />
               {/* The Model hub renders INSIDE the chat shell so the sidebar and
