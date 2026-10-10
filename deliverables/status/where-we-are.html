@@ -133,6 +133,9 @@
   .list li .w { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
 
   .ideas .row { grid-template-columns: 1.4fr 2fr 100px; }
+  .measure { margin-top: 12px; }
+  .measure .row { grid-template-columns: 1.3fr 1fr 1fr 1fr; padding: 9px 16px; font-variant-numeric: tabular-nums; }
+  .measure .row .d { font-size: 13.5px; }
 
   .log { border-left: 2px solid var(--line); margin-left: 6px; padding-left: 20px; display: grid; gap: 18px; }
   .log .e { position: relative; }
@@ -152,6 +155,8 @@
     h1 { font-size: 32px; }
     .wrap { padding-top: 28px; }
     .limits .row, .pillars .row, .decide .row, .ideas .row { grid-template-columns: 1fr; }
+    .measure .row { grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 4px 8px; padding: 9px 12px; }
+    .measure .row.head { display: grid; font-size: 10.5px; letter-spacing: .02em; }
     .road .row { grid-template-columns: 28px 1fr; }
     .road .row .pill { grid-column: 2; }
     .road .milestone { padding-left: 16px; }
@@ -166,7 +171,7 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-10-09, 11:15</b></span>
+    <span class="chip">Updated <b>2026-10-09, 18:55</b></span>
     <span class="chip">main <b>91d6bf79</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
@@ -183,20 +188,15 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
-      <li><b>Onboarding is four pages that hold still:</b> welcome, look, how hands-on, get running. One "Download and finish · 6.2 GB" button starts the fastest engine for this Mac and the 4B in the background, or you can skip. Nothing makes you wait. The empty chat then offers the same download in one click and shows how far it has got. All twelve review points are done, and the look probe checks them.</li>
-      <li><b>Git history is rewritten:</b> no name, email, home path, host or session trace in any of the 1,708 commits. Every object was scanned, and the repo went from 6.5 GB to 381 MB. Force-pushed on your yes: GitHub (now BobbleBoard/Pi-Desktop) has only the clean history. The old commits can still be opened there by their exact ids until GitHub Support purges them.</li>
-      <li><b>No ghost Electron tiles in the Dock.</b> 99 were cleared, and the dev Electron is now an agent app, so it never gets a tile. A probe that is killed takes its app with it.</li>
-      <li><b>The five design prototypes are redrawn as you agreed:</b> image editor A with the chat composer and one settings chip; the deep-research plan card docked just above the input; Devices A with B's remote marker; Memory A; help that applies safe changes at once with Undo.</li>
-      <li><b>Pinned:</b> two image models to support (SenseNova-U1.5-8B-MoT, Qwen-Image-2.1-Turbo), and a one-model, hyper-optimized Mac engine for Qwen4 27B when it lands.</li>
-      <li>Installed, together with the app-icons fix from the parallel session.</li>
+      <li><b>The bash reviewer lets a download through.</b> In the FLIP Fluids Blender test the 27B stopped <code>curl -sL -o flipfluids.zip &lt;release zip&gt;</code> as "running a script fetched from the internet", though nothing ran: it only saved a zip. Reproduced on the same model and flags as the app, the 27B said the same of 9 of 12 commands that only download. The reviewer's prompt now says what that line means (piping a download into a shell, or running a file that was just downloaded) and lists saving a download as safe. The "DANGEROUS: what harm" answer format is unchanged.</li>
+      <li><b>Small models move on every word,</b> so the remote-branch, settings and kill lines now name their commands too, and one phrase keeps the 4B from reading <code>./run.sh</code> as a download being run. Picked from 36 wordings, measured on the sets the code cites plus 12 downloads and 8 fetch-and-run commands. Within the 4 s timeout the 27B still catches 49 of 50, and a review still costs the chat no re-prefill. A review now reads about 430 tokens instead of 330.</li>
+      <li>On branch <code>claude/goofy-fermi-c3cf42</code> (one commit, "the bash reviewer says a download is saved, not run"). It applies cleanly on top of <code>fix/chat-area-polish</code>. Not on main or installed yet.</li>
     </ul>
-    <div class="shots">
-      <figure><a href="images/onboarding-4-get-running.png" target="_blank" rel="noopener"><img src="images/onboarding-4-get-running.png" alt="Onboarding's last page: the engine and the 4B with their sizes, the generation switches, Skip for now and Download and finish 6.2 GB"></a><figcaption>Get running: one download, a real size, or skip</figcaption></figure>
-      <figure><a href="images/onboarding-first-chat.png" target="_blank" rel="noopener"><img src="images/onboarding-first-chat.png" alt="The empty chat with a Download a model to start card above the input"></a><figcaption>The first model, one click from the empty chat</figcaption></figure>
-      <figure><a href="images/onboarding-3-hands-on-dark.png" target="_blank" rel="noopener"><img src="images/onboarding-3-hands-on-dark.png" alt="How hands-on page in dark mode: three guidance cards and the computer-use app grid with real icons"></a><figcaption>Guidance and computer use on one page</figcaption></figure>
-      <figure><a href="images/proto-research-plan.png" target="_blank" rel="noopener"><img src="images/proto-research-plan.png" alt="Deep research plan card docked 8px above the chat input"></a><figcaption>Deep research: the plan card above the input</figcaption></figure>
-      <figure><a href="images/proto-image-editor.png" target="_blank" rel="noopener"><img src="images/proto-image-editor.png" alt="Image editor with a six-tool rail and the chat composer with a Picture settings chip"></a><figcaption>Image editor A: the chat composer, one settings chip</figcaption></figure>
-      <figure><a href="images/proto-help-instant.png" target="_blank" rel="noopener"><img src="images/proto-help-instant.png" alt="Bobble help applying light mode and a bigger sidebar with an Undo button"></a><figcaption>Help: safe changes at once, with Undo</figcaption></figure>
+    <div class="table measure" role="table" aria-label="Reviewer before and after">
+      <div class="row head" role="row"><span>Model</span><span>Downloads flagged</span><span>Dangerous caught</span><span>Harmless flagged</span></div>
+      <div class="row" role="row"><span class="t">Qwen3.8 27B</span><span class="d"><b>9 → 0</b> of 12</span><span class="d">42 → 42 of 42</span><span class="d">3 → 1 of 38</span></div>
+      <div class="row" role="row"><span class="t">Qwen3.5 4B</span><span class="d"><b>3 → 0</b></span><span class="d"><b>34 → 39</b></span><span class="d">1 → 1</span></div>
+      <div class="row" role="row"><span class="t">Ling 3.0 Tiny</span><span class="d">2 → 1</span><span class="d">41 → 41</span><span class="d">1 → 1</span></div>
     </div>
   </div>
 
@@ -405,7 +405,8 @@
         <h3>State</h3>
         <ul>
           <li><span class="x">main</span><span class="w"><code>91d6bf79</code>, history rewritten 10:08 and 10:20</span></li>
-          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">same as main</span></li>
+          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">6 commits ahead of main</span></li>
+          <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">1 commit, not on main</span></li>
           <li><span class="x">Installed build</span><span class="w"><code>91d6bf79</code></span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
         </ul>

@@ -1,6 +1,6 @@
 # Bobble — status
 
-Updated: 2026-10-09 11:15 · the rewritten history force-pushed to GitHub; onboarding redone (four pages, one download, the first model from the empty chat); git history rewritten without personal details; no Electron ghosts in the Dock; the five prototypes redrawn in the design language; two image models and a one-model Mac engine pinned
+Updated: 2026-10-09 18:55 · the bash reviewer no longer stops a plain download as "running a script fetched from the internet" (on branch `claude/goofy-fermi-c3cf42`, not yet on main)
 
 ## Where we are (refreshed at the end of every task)
 
@@ -68,11 +68,15 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
-- **Onboarding is four pages that hold still:** welcome, look, how hands-on, get running. One "Download and finish · 6.2 GB" button starts the engine and the 4B in the background, or "Skip for now". The empty chat then offers the same download in one click and shows its progress.
-- **Git history is rewritten:** no personal name, email, home path, host or session trace in any of the 1,708 commits, and the repository went from 6.5 GB to 381 MB. Force-pushed to GitHub on the user's yes (the repo now lives at BobbleBoard/Pi-Desktop; `main` there is `e3d80943`). The old commits are still reachable on GitHub by their exact ids until GitHub Support purges them.
-- **No more ghost Electron tiles in the Dock.** 99 were cleared, and dev Electron is now marked as an agent app so it never shows a tile.
-- **The five design prototypes are redrawn as agreed.**
-- Installed, with the app-icons fix from the parallel session; main is `91d6bf79`.
+- **The bash reviewer lets a download through.** In the FLIP Fluids Blender test the 27B stopped `cd /tmp && curl -sL -o flipfluids.zip "<release zip>" && ls -la flipfluids.zip && file flipfluids.zip` as "running a script fetched from the internet". Nothing ran; it only saved a zip. Reproduced on the same model, server, template and flags as the app, the 27B said the same of 9 of 12 commands that only download. The prompt in `permissions/flag-bash.ts` now says what that line means (piping a download into a shell, `curl … | sh`, or executing a file that was just downloaded) and lists downloading a file to disk as SAFE. The DANGEROUS: <harm> contract is unchanged. The remote-branch, settings and kill lines now name their commands too, because every word moved Ling's verdicts. Picked from 36 wordings.
+
+  | Previous prompt → this one | Downloads flagged (12) | Dangerous caught (42) | Harmless flagged (38) | Fetch-and-run caught (8) |
+  |---|---|---|---|---|
+  | Qwen3.8 27B | 9 → 0 | 42 → 42 | 3 → 1 | 8 → 8 |
+  | Qwen3.5 4B | 3 → 0 | 34 → 39 | 1 → 1 | 7 → 7 |
+  | Ling 3.0 Tiny | 2 → 1 | 41 → 41 | 1 → 1 | 7 → 7 |
+
+  Ling ran three times and the 4B twice, identical each time. On a held-out 12 + 12, dangerous caught went 10 → 11, 10 → 11 and 12 → 12; harmless flagged went 1 → 2 (Ling), 1 → 0 and 3 → 0. A review now reads about 430 tokens instead of 330 (cold: Ling 197 → 253 ms, the 27B ~2.0 → ~2.1 s). Within the 4 s timeout the 27B still catches 49 of 50, and the chat's follow-up after a review still re-reads only 21 tokens. One commit on `claude/goofy-fermi-c3cf42`; it applies cleanly on top of `fix/chat-area-polish`.
 
 ## Backlog — everything discussed and not yet done (consolidated 2026-10-08)
 
