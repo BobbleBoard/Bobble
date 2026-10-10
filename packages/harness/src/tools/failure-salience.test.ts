@@ -23,6 +23,14 @@ describe('failure salience — the measured FLIP Fluids run, line for line', () 
     expect(failuresIn(out)).toEqual(['Blender raised an error, so that code did not finish']);
   });
 
+  it('a path with spaces is named whole, after any tool prefixes', () => {
+    expect(
+      failuresIn(
+        'bash: line 1: cd: /Users/user/Library/Application Support/Blender/5.2: No such file or directory',
+      ),
+    ).toEqual(['"/Users/user/Library/Application Support/Blender/5.2" does not exist']);
+  });
+
   it('a path that was never extracted is named', () => {
     expect(
       failuresIn('grep: flipfluids_pkg/flipfluids/operators/bake.py: No such file or directory'),
@@ -73,5 +81,41 @@ describe('failure salience — other plain failures', () => {
     expect(failuresIn('\n\nCommand exited with code 2')).toEqual([
       'the command exited with code 2',
     ]);
+  });
+});
+
+describe('a path asked for again gets what is actually there', () => {
+  it('reads every missing path in an output', async () => {
+    const { missingPaths } = await import('./failure-salience.js');
+    expect(
+      missingPaths(
+        'grep: operators/flip_bake.py: No such file or directory\nsed: /a b/x.py: No such file or directory\nls: properties/: No such file or directory',
+      ),
+    ).toEqual(['operators/flip_bake.py', '/a b/x.py', 'properties/']);
+  });
+
+  it("resolves relative paths against the command's last cd, with ~ and $HOME", async () => {
+    const { workingDirOf } = await import('./failure-salience.js');
+    const home = '/Users/user';
+    expect(workingDirOf('grep x operators/a.py', '/chat', home)).toBe('/chat');
+    expect(
+      workingDirOf(
+        'cd "$HOME/Library/Application Support/Blender/5.2/scripts/addons/flip_fluids_addon" && grep -n x operators/flip_bake.py',
+        '/chat',
+        home,
+      ),
+    ).toBe('/Users/user/Library/Application Support/Blender/5.2/scripts/addons/flip_fluids_addon');
+    expect(workingDirOf('cd ~/proj && cd sub; ls', '/chat', home)).toBe('/Users/user/proj/sub');
+  });
+
+  it('names the folder and what is in it', async () => {
+    const { missingAgainNote } = await import('./failure-salience.js');
+    const note = missingAgainNote('operators/flip_bake.py', 3, '/x/operators', [
+      'bake_operators.py',
+      'add_flip_objects.py',
+    ]);
+    expect(note).toMatch(/asked for "operators\/flip_bake.py" 3 times/);
+    expect(note).toMatch(/bake_operators.py, add_flip_objects.py\. Use one of these names/);
+    expect(missingAgainNote('a/b.py', 2, '/x/a', null)).toMatch(/neither does its folder/);
   });
 });

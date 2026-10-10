@@ -17,10 +17,17 @@
  * CLI pi users can consume the pieces directly.
  */
 
-import { appendFileSync, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import type {
   ExtensionAPI,
   ExtensionCommandContext,
@@ -122,7 +129,12 @@ import { degenerateCommandRefusal } from './tools/degenerate-command.js';
 import { DIAGRAM_TOOL, registerDiagramTool } from './tools/diagram-tool.js';
 import { diskWalkRefusal, wouldWalkDisk } from './tools/disk-walk.js';
 import { diagnoseEditFailure } from './tools/edit-diagnosis.js';
-import { failureNote } from './tools/failure-salience.js';
+import {
+  failureNote,
+  missingAgainNote,
+  missingPaths,
+  workingDirOf,
+} from './tools/failure-salience.js';
 import { withForegroundServerStop } from './tools/foreground-server.js';
 import { handmadeChartRefusal, isHandmadeChart } from './tools/handmade-chart.js';
 import { mathFigureMarkup } from './tools/handmade-math.js';
@@ -3691,6 +3703,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     /* A new turn deserves the full explanation again — the escalation is about
        one turn's refusal to take an answer, not a grudge. */
     fencedWhileDriving = 0;
+    missesThisTurn.clear();
     coercedRefusals = 0;
     // FIRST, before anything else: give the user the slot. Post-turn naming and
     // the reviewer share the single llama-server, and until they stop this
@@ -4772,6 +4785,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
    * escalation in the tool_result hook. Reset per turn, not per session: a
    * later turn deserves the full explanation again. */
   let fencedWhileDriving = 0;
+  /** Missing paths asked for this turn, by absolute path → times (failure-salience.ts). */
+  const missesThisTurn = new Map<string, number>();
   /** Coerced write/edit refusals in THIS turn — see coercedWriteEscalation. */
   let coercedRefusals = 0;
   /** path → the exact hand-drawn body last refused for it (handwritten-svg.ts).
@@ -5208,9 +5223,38 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
        the 27B read "not a zipfile" and wrote "Valid add-on zip". */
     if (event.toolName === 'bash') {
       const said = content.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
+      const notes: string[] = [];
       const note = failureNote(said);
-      if (note !== null) {
-        return { content: [...content, { type: 'text' as const, text: `\n\n${note}` }] };
+      if (note !== null) notes.push(note);
+      /* …and a missing path asked for AGAIN gets its folder's real listing. */
+      const input = ((event as { input?: unknown }).input ?? lastCallInput?.input) as
+        | { command?: unknown }
+        | undefined;
+      const cmd = typeof input?.command === 'string' ? input.command : '';
+      const home = process.env.HOME ?? homedir();
+      const cwd = workingDirOf(cmd, liveRoot(), home);
+      for (const missing of missingPaths(said)) {
+        const expanded = missing.replace(/^~(?=\/|$)/, home);
+        const abs = isAbsolute(expanded) ? expanded : join(cwd, expanded);
+        const times = (missesThisTurn.get(abs) ?? 0) + 1;
+        missesThisTurn.set(abs, times);
+        if (times < 2) continue;
+        const folder = dirname(abs.replace(/\/+$/, ''));
+        let listing: string[] | null = null;
+        try {
+          listing = readdirSync(folder, { withFileTypes: true })
+            .filter((e) => !e.name.startsWith('.'))
+            .map((e) => (e.isDirectory() ? `${e.name}/` : e.name))
+            .sort();
+        } catch {
+          listing = null;
+        }
+        notes.push(missingAgainNote(missing, times, folder, listing));
+      }
+      if (notes.length > 0) {
+        return {
+          content: [...content, { type: 'text' as const, text: `\n\n${notes.join('\n')}` }],
+        };
       }
     }
     return changed ? { content } : undefined;

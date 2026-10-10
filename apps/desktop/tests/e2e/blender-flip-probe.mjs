@@ -51,7 +51,6 @@ const ASK =
   'Get flip fluids set up and working in blender and verify with a simple test, show me a render of your simple test when finished';
 mkdirSync(OUT, { recursive: true });
 const SCENE = path.join(OUT, 'scene.blend');
-const PROFILE = path.join(OUT, 'blender-profile');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const t0 = Date.now();
@@ -115,6 +114,16 @@ const versions = readdirSync(SUPPORT)
   .sort((a, b) => Number(a) - Number(b));
 const VERSION = process.env.BLENDER_VERSION ?? versions.at(-1);
 const SOURCE = path.join(SUPPORT, VERSION);
+/*
+ * THE PROFILE LIVES WHERE `~` SAYS IT DOES. The app runs with a throwaway HOME;
+ * putting Blender's throwaway profile at <that HOME>/Library/Application
+ * Support/Blender/<version> means `~/Library/…/scripts/addons` is the folder
+ * Blender reads, as it is on the user's Mac. On run 7 the profile sat
+ * elsewhere, and the model's (correct) copy into ~/…/addons landed where this
+ * Blender never looked.
+ */
+const home = probeHome('blender-flip');
+const PROFILE = path.join(home, 'Library', 'Application Support', 'Blender', VERSION);
 rmSync(PROFILE, { recursive: true, force: true });
 mkdirSync(PROFILE, { recursive: true });
 for (const part of ['config', 'extensions', 'scripts']) {
@@ -181,7 +190,6 @@ const addonsBefore = where.result?.addons ?? [];
 // ── the app, the model, the ask ─────────────────────────────────────────────
 const DIAG = path.join(OUT, 'prompts.log');
 writeFileSync(DIAG, '');
-const home = probeHome('blender-flip');
 writeFileSync(
   path.join(home, '.pi', 'desktop', 'settings.json'),
   JSON.stringify({ userMode: 'power', modelSelection: { mode: 'model', modelId: MODEL } }),

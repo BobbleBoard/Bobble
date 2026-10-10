@@ -28,6 +28,13 @@ interface Signature {
   readonly say: (m: RegExpMatchArray) => string;
 }
 
+/**
+ * "grep: <path>: No such file or directory", "bash: line 1: cd: <path>: …":
+ * the path is what follows the last "tool:" prefix, spaces and all (macOS
+ * paths have them: "Application Support").
+ */
+const MISSING_PATH = /^(?:[^:\n]*: )*?([^:\n]+): No such file or directory/m;
+
 const SIGNATURES: readonly Signature[] = [
   {
     test: /^\s*HTTP[\s:/]*(?:\d(?:\.\d)?\s+)?([45]\d\d)\b/m,
@@ -44,7 +51,7 @@ const SIGNATURES: readonly Signature[] = [
     say: () => 'that file is not a zip archive, so nothing was extracted from it',
   },
   {
-    test: /(?:^|\s)([^\s:'"]+): No such file or directory/m,
+    test: MISSING_PATH,
     say: (m) => `"${m[1]}" does not exist`,
   },
   {
@@ -92,5 +99,60 @@ export function failureNote(output: string): string | null {
   return (
     `[What this output says: ${facts.join('; ')}. ` +
     'Whatever depended on that did not happen; start from this, not from what you expected.]'
+  );
+}
+
+/*
+ * A PATH ASKED FOR AGAIN GETS WHAT IS ACTUALLY THERE.
+ *
+ * MEASURED 2026-10-09 (the same FLIP run, after the note above was in): the
+ * 27B grepped `operators/flip_bake.py` ten times. Each result said the file
+ * did not exist, and the note said so in words, but nothing said what DID
+ * exist, so the guess stayed the same. The folder's listing is the one thing
+ * that ends that loop: it turns "not this" into "one of these".
+ */
+
+/** Every path an output reports missing ("X: No such file or directory"). */
+export function missingPaths(output: string): string[] {
+  const out: string[] = [];
+  for (const m of output.matchAll(new RegExp(MISSING_PATH.source, 'gm'))) {
+    const p = m[1];
+    if (p !== undefined && !out.includes(p)) out.push(p);
+  }
+  return out;
+}
+
+/** The folder a command's relative paths resolve against: its last `cd`, else `fallback`. */
+export function workingDirOf(command: string, fallback: string, home: string): string {
+  let dir = fallback;
+  for (const m of command.matchAll(
+    /(?:^|&&|;|\(|\|\|)\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|)]+))/g,
+  )) {
+    const raw = m[1] ?? m[2] ?? m[3];
+    if (raw === undefined) continue;
+    const expanded = raw
+      .replace(/\\ /g, ' ')
+      .replace(/^~(?=\/|$)/, home)
+      .replace(/\$\{?HOME\}?/g, home);
+    dir = expanded.startsWith('/') ? expanded : `${dir.replace(/\/$/, '')}/${expanded}`;
+  }
+  return dir;
+}
+
+/** The sentence for a missing path asked for `times` times. `listing` null = the folder is missing too. */
+export function missingAgainNote(
+  path: string,
+  times: number,
+  folder: string,
+  listing: readonly string[] | null,
+): string {
+  if (listing === null) {
+    return `[You have asked for "${path}" ${times} times now. It does not exist, and neither does its folder "${folder}".]`;
+  }
+  const shown = listing.slice(0, 60);
+  const more = listing.length > shown.length ? `, and ${listing.length - shown.length} more` : '';
+  return (
+    `[You have asked for "${path}" ${times} times now, and it does not exist. ` +
+    `What "${folder}" actually holds: ${shown.join(', ')}${more}. Use one of these names.]`
   );
 }
