@@ -30,18 +30,31 @@ export interface QuickPanelSettings {
   readSelection: boolean;
   /** Clicking outside the panel puts it away (unless it is pinned). */
   closeOnBlur: boolean;
+  /**
+   * Which defaults `hotkeys` was written under. 2 = ⌘; to summon (2026-10-09).
+   * A file without it was written when ⌥⇧Space was the default, and a summon
+   * key still at that old default moves to the new one; once written as 2, a
+   * person who picks ⌥⇧Space again keeps it.
+   */
+  hotkeyDefaults: number;
 }
+
+/** The summon default before ⌘; — moved to the new default on read (see `hotkeyDefaults`). */
+const OLD_SUMMON_DEFAULT = 'Alt+Shift+Space';
+const HOTKEY_DEFAULTS_VERSION = 2;
 
 export const DEFAULT_QUICK_PANEL_SETTINGS: QuickPanelSettings = {
   enabled: true,
   hotkeys: { ...DEFAULT_HOTKEYS },
   readSelection: true,
   closeOnBlur: true,
+  hotkeyDefaults: HOTKEY_DEFAULTS_VERSION,
 };
 
 export function clampQuickPanelSettings(raw: unknown): QuickPanelSettings {
   const o = record(raw);
   const keys = record(o.hotkeys);
+  const written = typeof o.hotkeyDefaults === 'number' ? o.hotkeyDefaults : 1;
   const hotkeys = {} as Record<QuickAction, string | null>;
   for (const action of QUICK_ACTIONS) {
     const value = keys[action];
@@ -53,11 +66,15 @@ export function clampQuickPanelSettings(raw: unknown): QuickPanelSettings {
           ? null
           : normalizeHotkey(typeof value === 'string' ? value : null);
   }
+  if (written < HOTKEY_DEFAULTS_VERSION && hotkeys.summon === OLD_SUMMON_DEFAULT) {
+    hotkeys.summon = DEFAULT_QUICK_PANEL_SETTINGS.hotkeys.summon;
+  }
   return {
     enabled: bool(o.enabled, DEFAULT_QUICK_PANEL_SETTINGS.enabled),
     hotkeys,
     readSelection: bool(o.readSelection, DEFAULT_QUICK_PANEL_SETTINGS.readSelection),
     closeOnBlur: bool(o.closeOnBlur, DEFAULT_QUICK_PANEL_SETTINGS.closeOnBlur),
+    hotkeyDefaults: HOTKEY_DEFAULTS_VERSION,
   };
 }
 

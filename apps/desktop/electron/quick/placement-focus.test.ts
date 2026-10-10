@@ -1,55 +1,61 @@
 import { describe, expect, it } from 'vitest';
 import { focusReturnDecision, type PreviousApp } from './focus-return';
-import { EXPANDED_MIN_HEIGHT, PANEL_SIZES, panelBounds, resizeInPlace } from './placement';
+import { PANEL_CONTENT, PANEL_INSET, PANEL_SIZES, panelBounds, resizeInPlace } from './placement';
 
 describe('panelBounds', () => {
   const laptop = { x: 0, y: 25, width: 1512, height: 875 };
 
-  it('centres horizontally a fifth of the way down', () => {
+  it('centres horizontally, the visible panel a fifth of the way down', () => {
     const b = panelBounds(laptop, 'compact');
     expect(b.width).toBe(PANEL_SIZES.compact.width);
     expect(b.x).toBe(Math.round((1512 - b.width) / 2));
-    expect(b.y).toBe(Math.round(25 + 875 * 0.2));
+    expect(b.y + PANEL_INSET.top).toBe(Math.round(25 + 875 * 0.2));
+  });
+
+  it('compact and expanded are one frame: nothing resizes when an answer arrives', () => {
+    expect(PANEL_SIZES.compact).toEqual(PANEL_SIZES.expanded);
+    expect(panelBounds(laptop, 'compact')).toEqual(panelBounds(laptop, 'expanded'));
+    expect(PANEL_SIZES.expanded.width).toBe(PANEL_CONTENT.normal.width + PANEL_INSET.side * 2);
   });
 
   it('lands on a display left of the main one', () => {
     const b = panelBounds({ x: -1920, y: -120, width: 1920, height: 1055 }, 'expanded');
-    expect(b.x).toBe(-1920 + Math.round((1920 - 720) / 2));
-    expect(b.y).toBe(Math.round(-120 + 1055 * 0.2));
+    expect(b.x).toBe(-1920 + Math.round((1920 - PANEL_SIZES.expanded.width) / 2));
+    expect(b.y + PANEL_INSET.top).toBe(Math.round(-120 + 1055 * 0.2));
   });
 
-  it('pushes a tall panel up rather than off the bottom, and fits a tiny display', () => {
+  it('cuts a frame that would run off the bottom rather than moving the field', () => {
+    const b = panelBounds(laptop, 'large');
+    expect(b.y + PANEL_INSET.top).toBe(Math.round(25 + 875 * 0.2));
+    expect(b.height).toBeLessThan(PANEL_SIZES.large.height);
+    expect(b.y + b.height - PANEL_INSET.bottom).toBe(25 + 875 - 16);
+  });
+
+  it('keeps the visible panel on a tiny display, pushed up rather than off the bottom', () => {
     const small = { x: 0, y: 0, width: 800, height: 600 };
     const b = panelBounds(small, 'large');
-    expect(b.y + b.height).toBeLessThanOrEqual(600 - 16);
-    expect(b.width).toBeLessThanOrEqual(800 - 32);
+    expect(b.y + b.height - PANEL_INSET.bottom).toBeLessThanOrEqual(600 - 16);
+    expect(b.x + PANEL_INSET.side).toBeGreaterThanOrEqual(16);
+    expect(b.x + b.width - PANEL_INSET.side).toBeLessThanOrEqual(800 - 16);
   });
 });
 
 describe('resizeInPlace', () => {
   const area = { x: 0, y: 25, width: 1512, height: 875 };
 
-  it('keeps the top and the horizontal centre', () => {
-    const compact = panelBounds(area, 'compact');
-    const grown = resizeInPlace(compact, 'expanded', area);
-    expect(grown.y).toBe(compact.y);
-    expect(grown.x + grown.width / 2).toBeCloseTo(compact.x + compact.width / 2, 0);
-    expect(grown.height).toBe(PANEL_SIZES.expanded.height);
+  it('keeps the top and the horizontal centre going large', () => {
+    const normal = panelBounds(area, 'expanded');
+    const grown = resizeInPlace(normal, 'large', area);
+    expect(grown.y).toBe(normal.y);
+    expect(grown.x + grown.width / 2).toBeCloseTo(normal.x + normal.width / 2, 0);
+    expect(grown.width).toBe(PANEL_SIZES.large.width);
   });
 
-  it('a thread hugs a short answer, within its floor and the expanded height', () => {
-    const compact = panelBounds(area, 'compact');
-    expect(resizeInPlace(compact, 'expanded', area, 300).height).toBe(300);
-    expect(resizeInPlace(compact, 'expanded', area, 90).height).toBe(EXPANDED_MIN_HEIGHT);
-    expect(resizeInPlace(compact, 'expanded', area, 2000).height).toBe(PANEL_SIZES.expanded.height);
-    // Large is for reading: it never hugs.
-    expect(resizeInPlace(compact, 'large', area, 300).height).toBe(PANEL_SIZES.large.height);
-  });
-
-  it('slides a panel near the bottom up so it stays on screen', () => {
-    const low = { x: 400, y: 700, width: 680, height: 212 };
+  it('slides a panel with no room under it up so it stays on screen', () => {
+    const low = { x: 400, y: 700, width: PANEL_SIZES.expanded.width, height: 656 };
     const grown = resizeInPlace(low, 'large', area);
-    expect(grown.y + grown.height).toBeLessThanOrEqual(25 + 875 - 16);
+    expect(grown.y).toBeLessThan(700);
+    expect(grown.y + grown.height - PANEL_INSET.bottom).toBeLessThanOrEqual(25 + 875 - 16);
   });
 });
 

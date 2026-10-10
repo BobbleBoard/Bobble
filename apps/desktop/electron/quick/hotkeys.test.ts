@@ -101,16 +101,31 @@ describe('recording a key', () => {
 describe('conflicts', () => {
   const none = { summon: null, region: null, window: null, screen: null, dictate: null };
 
-  it('the defaults are free of every conflict, and of each other', () => {
+  it('the defaults never block, and the only note is ⌘; checking spelling in text apps', () => {
     for (const [action, accel] of Object.entries(DEFAULT_HOTKEYS)) {
       if (accel === null) continue;
-      expect(
-        hotkeyConflicts(accel, {
-          action: action as keyof typeof DEFAULT_HOTKEYS,
-          assigned: DEFAULT_HOTKEYS,
-        }),
-      ).toEqual([]);
+      const found = hotkeyConflicts(accel, {
+        action: action as keyof typeof DEFAULT_HOTKEYS,
+        assigned: DEFAULT_HOTKEYS,
+      });
+      if (action === 'summon') {
+        expect(accel).toBe('Command+;');
+        expect(found).toHaveLength(1);
+        expect(found[0]?.severity).toBe('warn');
+        expect(found[0]?.reason).toMatch(/check spelling/);
+      } else {
+        expect(found).toEqual([]);
+      }
     }
+  });
+
+  it('⌘ with ; is warned about, ⌘ with other punctuation is still refused', () => {
+    expect(
+      hotkeyConflicts('Command+;', { action: 'summon', assigned: none }).map((c) => c.severity),
+    ).toEqual(['warn']);
+    expect(hotkeyConflicts('Command+,', { action: 'summon', assigned: none })[0]?.severity).toBe(
+      'block',
+    );
   });
 
   it('blocks what macOS owns', () => {
@@ -172,7 +187,7 @@ describe('conflicts', () => {
 describe('hotkeyPlan', () => {
   it('registers usable keys, canonicalised, and skips unassigned ones', () => {
     expect(hotkeyPlan(DEFAULT_HOTKEYS)).toEqual([
-      { action: 'summon', accelerator: 'Alt+Shift+Space' },
+      { action: 'summon', accelerator: 'Command+;' },
       { action: 'region', accelerator: 'Alt+Shift+Command+4' },
     ]);
   });

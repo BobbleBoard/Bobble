@@ -1,11 +1,17 @@
 /*
  * THE QUICK PANEL — Bobble's own floating panel over other apps.
  *
- * One surface (the window itself is the card: macOS rounds it and draws its
- * shadow), the app's tokens throughout, teal only where something is chosen or
- * pressed. Two faces: COMPACT, a field with what can go with it, hugging its
- * content like a launcher; and the THREAD, a small chat with its composer at
- * the foot.
+ * The window is transparent and bigger than anything drawn in it
+ * (electron/quick/placement.ts); this sheet draws the panel inside it: a FIELD
+ * and, under it, a CARD that unfolds to its content — two pieces of the app's
+ * raised surface with the app's own hairline and a shadow that falls onto
+ * whatever is behind. Every grow, fade and widen is a transition here, never a
+ * window resize, so nothing can flash white. Teal only where something is
+ * chosen or pressed.
+ *
+ * Motion: the card grows on clui-cc's curve (0.4, 0, 0.1, 1) at 260ms; the
+ * panel arrives on the app's enter curve and leaves on its exit curve in 140ms
+ * — main waits that long before hiding the window (quick-main.ts FADE_OUT_MS).
  */
 
 html.qp-root,
@@ -14,73 +20,118 @@ html.qp-root #root {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: var(--pd-bg-raised);
+  background: transparent;
+}
+
+.qp-stage {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  height: 100%;
 }
 
 .qp {
+  --qp-ease: cubic-bezier(0.4, 0, 0.1, 1);
+  --qp-width-ms: 260ms;
+  --qp-radius: 20px;
+  /* Reaches 30px sideways and 52px down: inside the window's transparent inset. */
+  --qp-shadow:
+    var(--pd-shadow-hairline), 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 18px -6px rgba(0, 0, 0, 0.14),
+    0 22px 44px -14px rgba(0, 0, 0, 0.22);
   position: relative;
   display: flex;
   flex-direction: column;
+  gap: 8px;
+  width: var(--qp-width);
+  max-width: 100%;
   height: 100%;
   color: var(--pd-text-primary);
-  background: var(--pd-bg-raised);
-  box-shadow: inset 0 0 0 0.5px var(--pd-border-default);
   font-family: var(--pd-font-sans);
   font-size: var(--pd-font-size-body);
   line-height: var(--pd-leading-body);
   -webkit-user-select: none;
   user-select: none;
+  transform-origin: 50% 0;
 }
 
-.qp[data-face="compact"] {
-  height: auto;
+html[data-mode="dark"] .qp {
+  --qp-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.07), var(--pd-shadow-hairline),
+    0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 18px -6px rgba(0, 0, 0, 0.45),
+    0 22px 44px -14px rgba(0, 0, 0, 0.6);
 }
 
-.qp-drag {
-  -webkit-app-region: drag;
+/* Arriving and leaving. */
+.qp[data-shown="true"] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 160ms var(--pd-easing-enter),
+    transform 280ms var(--pd-easing-enter),
+    width var(--qp-width-ms) var(--qp-ease);
 }
 
-.qp-drag button,
-.qp-drag input,
-.qp-drag textarea,
-.qp-drag a,
-.qp-drag [role="button"] {
-  -webkit-app-region: no-drag;
+.qp[data-shown="false"] {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.985);
+  pointer-events: none;
+  transition:
+    opacity 140ms var(--pd-easing-exit),
+    transform 140ms var(--pd-easing-exit),
+    width var(--qp-width-ms) var(--qp-ease);
 }
 
 /* ── the field ───────────────────────────────────────────────────────────── */
 
-.qp-field {
+.qp-bar {
+  position: relative;
+  flex: none;
   display: flex;
-  align-items: flex-start;
-  gap: var(--pd-space-md);
-  padding: 14px var(--pd-space-lg) 10px;
+  flex-direction: column;
+  padding: 8px;
+  border-radius: var(--qp-radius);
+  background: var(--pd-bg-raised);
+  box-shadow: var(--qp-shadow);
 }
 
-.qp-field-mark {
+.qp-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-height: 40px;
+}
+
+.qp-field > .pd-icon-btn,
+.qp-field-actions > .pd-icon-btn {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  margin-top: 1px;
+  width: 32px;
+  height: 32px;
+  margin: 4px 0;
+}
+
+.qp .qp-plus {
+  color: var(--pd-text-secondary);
+}
+
+.qp .qp-plus[data-state="open"] {
+  background: var(--pd-bg-hover);
   color: var(--pd-text-primary);
 }
 
 .qp-input {
   flex: 1;
   min-width: 0;
-  min-height: 28px;
+  min-height: 40px;
   max-height: 168px;
-  padding: 3px 0;
+  padding: 8px 6px;
   border: 0;
   outline: none;
   resize: none;
   background: transparent;
   color: var(--pd-text-primary);
   font: inherit;
-  font-size: 17px;
-  line-height: 22px;
+  font-size: 16px;
+  line-height: 24px;
   -webkit-user-select: text;
   user-select: text;
 }
@@ -89,75 +140,145 @@ html.qp-root #root {
   color: var(--pd-text-placeholder);
 }
 
-.qp[data-face="thread"] .qp-input {
-  font-size: var(--pd-font-size-body);
-  line-height: var(--pd-leading-body);
-  min-height: 20px;
-  padding: 4px 0;
-}
-
 .qp-field-actions {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
 }
 
-/* ── chips ───────────────────────────────────────────────────────────────── */
+.qp-field-actions [data-testid="quick-mic"] {
+  color: var(--pd-text-secondary);
+}
+
+/* Send waits, quietly, until there is something to send. */
+.qp-field-actions .pd-btn--accent[data-ready="false"] {
+  --pd-btn-bg: var(--pd-bg-inset);
+  --pd-btn-fg: var(--pd-text-muted);
+}
+
+/* Acting in an app: the scope the question is asked in, before the text. */
+.qp-scope {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 6px 2px 6px 0;
+  padding: 0 4px 0 7px;
+  border-radius: 9px;
+  background: var(--pd-accent-subtle);
+  color: var(--pd-text-primary);
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.qp-scope img {
+  width: 16px;
+  height: 16px;
+}
+
+.qp-scope-remove {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pd-text-muted);
+  cursor: pointer;
+}
+
+.qp-scope-remove:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+
+/* A toggle that is on (Pin): the accent, quietly. */
+.qp .qp-tool-on {
+  background: var(--pd-accent-subtle);
+  color: var(--pd-accent-primary);
+}
+
+/* Close: the corner of the field, while the pointer is on the panel. */
+.qp .qp-bar .qp-close {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  z-index: 3;
+  width: 22px;
+  height: 22px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--pd-bg-raised);
+  box-shadow: var(--pd-shadow-hairline), var(--pd-shadow-sm);
+  color: var(--pd-text-secondary);
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity var(--pd-duration-fast) ease,
+    transform var(--pd-duration-fast) var(--pd-easing-press);
+}
+
+.qp:has(.qp-bar:hover, .qp-card-wrap:hover) .qp-bar .qp-close,
+.qp .qp-bar .qp-close:focus-visible {
+  opacity: 1;
+  transform: none;
+}
+
+.qp .qp-bar .qp-close:hover {
+  color: var(--pd-text-primary);
+}
+
+/* ── what goes with the question: tokens inside the field ────────────────── */
 
 .qp-chips {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  padding: 0 var(--pd-space-lg) 10px 56px;
-}
-
-.qp[data-face="thread"] .qp-chips {
-  padding-left: var(--pd-space-md);
+  padding: 2px 4px 6px;
 }
 
 .qp-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  max-width: 280px;
-  height: 30px;
-  padding: 0 4px 0 6px;
-  border-radius: var(--pd-radius-sm);
-  border: 1px solid var(--pd-border-default);
+  gap: 6px;
+  max-width: 260px;
+  height: 28px;
+  padding: 0 3px 0 7px;
+  border-radius: 9px;
   background: var(--pd-bg-inset);
   color: var(--pd-text-secondary);
   font-size: var(--pd-font-size-footnote);
   line-height: var(--pd-leading-footnote);
 }
 
-.qp-chip[data-kind="app"] {
-  border-color: color-mix(in srgb, var(--pd-accent-primary) 45%, transparent);
-  background: var(--pd-accent-subtle);
-  color: var(--pd-text-primary);
-}
-
 .qp-chip-thumb {
   flex: none;
-  width: 34px;
-  height: 22px;
+  width: 30px;
+  height: 20px;
   border-radius: 4px;
   object-fit: cover;
-  box-shadow: 0 0 0 0.5px var(--pd-border-strong);
 }
 
 .qp-chip-icon {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   display: grid;
   place-items: center;
   color: var(--pd-text-muted);
 }
 
 .qp-chip-icon img {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
 }
 
 .qp-chip-label {
@@ -174,7 +295,7 @@ html.qp-root #root {
   width: 20px;
   height: 20px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   color: var(--pd-text-muted);
   cursor: pointer;
@@ -185,35 +306,91 @@ html.qp-root #root {
   color: var(--pd-text-primary);
 }
 
-.qp-chip[data-busy="true"] .qp-chip-label {
-  color: var(--pd-text-muted);
+/* A picture is its thumbnail; its words are on hover, its × in the corner. */
+.qp-chip[data-picture="true"] {
+  height: 48px;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
 }
 
-/* ── the rows of things to do ────────────────────────────────────────────── */
+.qp-chip[data-picture="true"] .qp-chip-thumb {
+  width: 72px;
+  height: 48px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 0.5px var(--pd-border-strong);
+}
 
-.qp-row {
+.qp-chip[data-picture="true"] .qp-chip-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.qp-chip[data-picture="true"] .qp-chip-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--pd-bg-raised);
+  box-shadow: var(--pd-shadow-hairline), var(--pd-shadow-sm);
+  color: var(--pd-text-secondary);
+  opacity: 0;
+  transition: opacity var(--pd-duration-fast) ease;
+}
+
+.qp-chip[data-picture="true"]:hover .qp-chip-remove,
+.qp-chip[data-picture="true"] .qp-chip-remove:focus-visible {
+  opacity: 1;
+}
+
+/* While a capture is under way the tokens say so. */
+.qp-capturing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 4px;
+  color: var(--pd-text-secondary);
+  font-size: var(--pd-font-size-footnote);
+}
+
+.qp-capturing-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pd-accent-primary);
+  box-shadow: 0 0 0 3px var(--pd-accent-subtle);
+  animation: qp-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes qp-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ── selected text: a quiet line of suggestions under the field ──────────── */
+
+.qp-suggest {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 0 var(--pd-space-lg) 10px 56px;
+  gap: 2px;
+  padding: 2px 0 0 34px;
 }
 
-.qp-row-label {
-  margin-right: 2px;
-  color: var(--pd-text-muted);
-  font-size: var(--pd-font-size-caption);
-  line-height: var(--pd-leading-caption);
-}
-
-.qp-act {
+.qp-suggest-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 28px;
-  padding: 0 10px 0 8px;
-  border: 1px solid var(--pd-border-subtle);
-  border-radius: var(--pd-radius-full);
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
   background: transparent;
   color: var(--pd-text-secondary);
   font: inherit;
@@ -222,166 +399,99 @@ html.qp-root #root {
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background 120ms ease,
-    color 120ms ease,
-    border-color 120ms ease;
+    background var(--pd-duration-fast) ease,
+    color var(--pd-duration-fast) ease;
 }
 
-.qp-act:hover {
-  background: var(--pd-bg-hover);
-  color: var(--pd-text-primary);
-  border-color: var(--pd-border-default);
-}
-
-.qp-act:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.qp-act[data-primary="true"] {
-  border-color: color-mix(in srgb, var(--pd-accent-primary) 50%, transparent);
-  background: var(--pd-accent-subtle);
-  color: var(--pd-text-primary);
-}
-
-.qp-act img {
-  width: 16px;
-  height: 16px;
-}
-
-.qp-act .pd-icon {
+.qp-suggest-item .pd-icon {
   color: var(--pd-text-muted);
 }
 
-.qp-act:hover .pd-icon,
-.qp-act[data-primary="true"] .pd-icon {
-  color: var(--pd-text-primary);
-}
-
-.qp-act-key {
-  margin-left: 2px;
-  color: var(--pd-text-muted);
-  font-size: var(--pd-font-size-caption);
-}
-
-/* ── the foot ────────────────────────────────────────────────────────────── */
-
-.qp-foot {
-  display: flex;
-  align-items: center;
-  gap: var(--pd-space-md);
-  min-height: 34px;
-  padding: 0 var(--pd-space-md) 0 var(--pd-space-lg);
-  border-top: 1px solid var(--pd-border-subtle);
-  color: var(--pd-text-muted);
-  font-size: var(--pd-font-size-caption);
-  line-height: var(--pd-leading-caption);
-}
-
-.qp-foot-app {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.qp-foot-app img {
-  width: 16px;
-  height: 16px;
-}
-
-.qp-foot-keys {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--pd-space-md);
-  white-space: nowrap;
-}
-
-.qp-foot-keys button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--pd-text-muted);
-  font: inherit;
-  cursor: pointer;
-}
-
-.qp-foot-keys button:hover {
+.qp-suggest-item:hover {
   background: var(--pd-bg-hover);
   color: var(--pd-text-primary);
 }
 
-.qp-key {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 5px;
-  background: var(--pd-bg-inset);
-  box-shadow: inset 0 0 0 0.5px var(--pd-border-default);
-  color: var(--pd-text-secondary);
-  font-size: 11px;
-  line-height: 1;
+.qp-suggest-item:hover .pd-icon {
+  color: var(--pd-text-primary);
 }
 
-/* ── the thread face ─────────────────────────────────────────────────────── */
-
-.qp-head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--pd-space-sm);
-  height: 44px;
-  padding: 0 var(--pd-space-sm) 0 var(--pd-space-lg);
-  border-bottom: 1px solid var(--pd-border-subtle);
+.qp-dictation {
+  padding: 2px 4px 2px 34px;
 }
 
-.qp-head-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.qp-dictation .pd-dictation {
+  margin: 0;
+}
+
+/* Dropping a file on the field. */
+.qp-drop {
+  position: absolute;
+  inset: 4px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed color-mix(in srgb, var(--pd-accent-primary) 70%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--pd-bg-raised) 90%, transparent);
   color: var(--pd-text-primary);
   font-size: var(--pd-font-size-footnote);
-  font-weight: 500;
+  pointer-events: none;
 }
 
-.qp-head-tools {
-  display: flex;
-  align-items: center;
-  gap: 2px;
+/* ── the + menu ──────────────────────────────────────────────────────────── */
+
+.pd-menu.qp-menu {
+  min-width: 268px;
 }
 
-/* A toggle that is on (Pin, the thread's +): the accent, quietly. */
-.qp .qp-tool-on {
-  background: var(--pd-accent-subtle);
-  color: var(--pd-accent-primary);
+.qp-menu-app {
+  width: 16px;
+  height: 16px;
 }
 
-.qp-body {
-  flex: 1;
+/* ── the card under the field ────────────────────────────────────────────── */
+
+.qp-card-wrap {
+  /* Positioned like the field, so it paints after it: the field's shadow falls
+     behind the card, not across its top. */
+  position: relative;
+  flex: 0 1 auto;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
+  border-radius: var(--qp-radius);
+  background: var(--pd-bg-raised);
+  box-shadow: var(--qp-shadow);
+  transition:
+    height 260ms var(--qp-ease),
+    opacity 180ms ease,
+    transform 260ms var(--qp-ease);
+}
+
+.qp-card-wrap[data-open="false"] {
+  opacity: 0;
+  transform: translateY(-6px);
+  box-shadow: none;
+}
+
+.qp-card-scroll {
+  height: 100%;
+  overflow: hidden;
   overscroll-behavior: contain;
 }
+
+/* It scrolls only once its content is taller than the room (not while it grows). */
+.qp-card-wrap[data-scroll="true"] .qp-card-scroll {
+  overflow-y: auto;
+}
+
+/* ── the thread ──────────────────────────────────────────────────────────── */
 
 .qp-thread {
   display: flex;
   flex-direction: column;
-  gap: var(--pd-space-lg);
-  padding: var(--pd-space-lg) var(--pd-space-lg) var(--pd-space-xl);
+  gap: 18px;
+  padding: 18px 20px 14px;
   -webkit-user-select: text;
   user-select: text;
 }
@@ -396,7 +506,7 @@ html.qp-root #root {
 }
 
 .qp-user-text {
-  padding: 8px 12px;
+  padding: 8px 14px;
   border-radius: var(--pd-radius-bubble);
   /* The chat's own bubble, so a question looks the same in both places. */
   background: var(--pd-user-bubble-bg);
@@ -415,7 +525,7 @@ html.qp-root #root {
 .qp-user-images img {
   max-width: 180px;
   max-height: 110px;
-  border-radius: var(--pd-radius-md);
+  border-radius: 12px;
   box-shadow: 0 0 0 0.5px var(--pd-border-strong);
   object-fit: cover;
 }
@@ -423,7 +533,7 @@ html.qp-root #root {
 .qp-reply {
   display: flex;
   flex-direction: column;
-  gap: var(--pd-space-sm);
+  gap: 10px;
   min-width: 0;
 }
 
@@ -431,11 +541,17 @@ html.qp-root #root {
   font-size: var(--pd-font-size-body);
 }
 
+/* The chat's quiet action bar, its first glyph on the text's edge. */
 .qp-reply-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding-top: 2px;
+  align-items: center;
+  gap: 8px;
+  margin-left: -6px;
+}
+
+.qp-reply-actions .qp-replace {
+  margin-left: 6px;
 }
 
 .qp-thinking {
@@ -444,57 +560,34 @@ html.qp-root #root {
 }
 
 .qp-artifact-note {
+  margin: 0;
   color: var(--pd-text-muted);
   font-size: var(--pd-font-size-footnote);
 }
 
+/* What the thread needs from the person, and problems in words. */
 .qp-dock {
-  flex: none;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 8px var(--pd-space-md) 10px;
-  border-top: 1px solid var(--pd-border-subtle);
+  padding: 0 12px 12px;
 }
 
-.qp-dock .qp-field {
-  align-items: flex-end;
-  padding: 6px 8px 6px 12px;
-  border: 1px solid var(--pd-border-default);
-  border-radius: var(--pd-radius-lg);
-  background: var(--pd-bg-base);
+.qp-dock:empty {
+  display: none;
 }
 
-.qp-dock .qp-row {
-  padding: 0 2px;
+.qp[data-face="compact"] .qp-dock {
+  padding-top: 12px;
 }
 
-.qp-dock .qp-chips {
-  padding: 0 2px;
-}
-
-.qp-tool-icons {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 0 2px;
-}
-
-/* ── cards ───────────────────────────────────────────────────────────────── */
+/* ── a problem, in words, with its fix ───────────────────────────────────── */
 
 .qp-card {
   display: flex;
   align-items: flex-start;
-  gap: var(--pd-space-md);
-  margin: 0 var(--pd-space-lg) 10px 56px;
-  padding: var(--pd-space-md) var(--pd-space-md) var(--pd-space-md) 14px;
-  border: 1px solid var(--pd-border-default);
-  border-radius: var(--pd-radius-md);
-  background: var(--pd-bg-base);
-}
-
-.qp-dock .qp-card {
-  margin: 0;
+  gap: 10px;
+  padding: 4px 4px 4px 8px;
 }
 
 .qp-card-icon {
@@ -534,31 +627,47 @@ html.qp-root #root {
   flex: none;
 }
 
-/* A module's own Download card (it is a card already: no second frame). */
-.qp-module {
-  margin: 0 var(--pd-space-lg) 10px 56px;
+.qp-note {
+  padding: 4px 8px;
 }
 
-.qp-dock .qp-module {
+.qp-note-body {
   margin: 0;
+  color: var(--pd-text-secondary);
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
 }
 
-/* ── sub-views: the window picker, the palette, recent threads ───────────── */
+/* ── sub-views in the card: the window picker, the palette, recent threads ─ */
+
+.qp-sub {
+  position: relative;
+  padding-bottom: 8px;
+}
+
+.qp .qp-sub-back {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+}
 
 .qp-view-head {
   display: flex;
   align-items: center;
   gap: var(--pd-space-sm);
-  padding: var(--pd-space-lg) var(--pd-space-lg) var(--pd-space-sm);
+  min-height: 32px;
+  padding: 16px 56px 8px 20px;
 }
 
 .qp-view-head h2 {
   flex: 1;
+  margin: 0;
   color: var(--pd-text-primary);
 }
 
 .qp-view-sub {
-  padding: 0 var(--pd-space-lg) var(--pd-space-md);
+  padding: 0 20px var(--pd-space-md);
   color: var(--pd-text-muted);
   font-size: var(--pd-font-size-footnote);
 }
@@ -567,7 +676,7 @@ html.qp-root #root {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--pd-space-md);
-  padding: 0 var(--pd-space-lg) var(--pd-space-lg);
+  padding: 0 20px 12px;
 }
 
 .qp-window {
@@ -575,27 +684,32 @@ html.qp-root #root {
   flex-direction: column;
   gap: 8px;
   padding: 8px;
-  border: 1px solid var(--pd-border-subtle);
-  border-radius: var(--pd-radius-md);
+  border: 0;
+  border-radius: 14px;
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background var(--pd-duration-fast) ease;
 }
 
 .qp-window:hover,
 .qp-window[data-active="true"] {
-  border-color: color-mix(in srgb, var(--pd-accent-primary) 60%, transparent);
-  background: var(--pd-accent-subtle);
+  background: var(--pd-bg-hover);
 }
 
 .qp-window-shot {
   aspect-ratio: 16 / 10;
   width: 100%;
-  border-radius: 6px;
+  border-radius: 9px;
   background: var(--pd-bg-inset);
+  box-shadow: 0 0 0 0.5px var(--pd-border-default);
   object-fit: contain;
+}
+
+.qp-window[data-active="true"] .qp-window-shot {
+  box-shadow: 0 0 0 2px var(--pd-accent-primary);
 }
 
 .qp-window-meta {
@@ -640,12 +754,11 @@ html.qp-root #root {
   display: flex;
   align-items: center;
   gap: var(--pd-space-sm);
-  margin: 0 var(--pd-space-lg) var(--pd-space-sm);
-  padding: 0 var(--pd-space-md);
+  margin: 0 20px 6px;
+  padding: 0 12px;
   height: 36px;
-  border: 1px solid var(--pd-border-default);
-  border-radius: var(--pd-radius-md);
-  background: var(--pd-bg-base);
+  border-radius: 10px;
+  background: var(--pd-bg-inset);
   color: var(--pd-text-muted);
 }
 
@@ -659,15 +772,23 @@ html.qp-root #root {
   font: inherit;
 }
 
+/* The palette's search stays put while its long list scrolls under it. */
+.qp-sub .qp-search {
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+  box-shadow: 0 -8px 0 var(--pd-bg-raised);
+}
+
 /* Rows line up with the search field above them: same edges, icons on one line. */
 .qp-list {
   display: flex;
   flex-direction: column;
-  padding: 0 var(--pd-space-lg) var(--pd-space-md);
+  padding: 0 12px 4px;
 }
 
 .qp-list-section {
-  padding: 10px var(--pd-space-md) 4px;
+  padding: 10px 12px 4px;
   color: var(--pd-text-muted);
   font-size: var(--pd-font-size-caption);
   line-height: var(--pd-leading-caption);
@@ -679,7 +800,7 @@ html.qp-root #root {
   align-items: center;
   gap: 10px;
   min-height: 34px;
-  padding: 0 var(--pd-space-md);
+  padding: 0 12px;
   border: 0;
   border-radius: var(--pd-radius-menu-item);
   background: transparent;
@@ -713,68 +834,25 @@ html.qp-root #root {
 }
 
 .qp-empty {
-  padding: var(--pd-space-xl) var(--pd-space-lg);
+  padding: var(--pd-space-xl) 20px;
   color: var(--pd-text-muted);
   font-size: var(--pd-font-size-footnote);
   text-align: center;
 }
 
-/* While a capture is under way the chip row says so. */
-.qp-capturing {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--pd-text-secondary);
-  font-size: var(--pd-font-size-footnote);
-}
-
-.qp-capturing-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--pd-accent-primary);
-  box-shadow: 0 0 0 3px var(--pd-accent-subtle);
-  animation: qp-pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes qp-pulse {
-  50% {
-    opacity: 0.45;
-  }
+/* A module's own Download card (it is a card already: no second frame). */
+.qp-module {
+  margin: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .qp[data-shown],
+  .qp-card-wrap,
+  .qp .qp-bar .qp-close {
+    transition: none;
+  }
+
   .qp-capturing-dot {
     animation: none;
   }
-}
-
-/* Dropping a file on the panel. */
-.qp-drop {
-  position: absolute;
-  inset: 6px;
-  z-index: 5;
-  display: grid;
-  place-items: center;
-  border: 1.5px dashed color-mix(in srgb, var(--pd-accent-primary) 70%, transparent);
-  border-radius: var(--pd-radius-lg);
-  background: color-mix(in srgb, var(--pd-bg-raised) 88%, transparent);
-  color: var(--pd-text-primary);
-  font-size: var(--pd-font-size-footnote);
-  pointer-events: none;
-}
-
-.qp-dictation .pd-dictation {
-  margin: 0;
-}
-/* Key hints wait for ⌘: held, they show beside every action that has one. */
-.qp-act-key,
-.qp-foot .qp-key {
-  display: none;
-}
-.qp[data-cmd="true"] .qp-act-key {
-  display: inline;
-}
-.qp[data-cmd="true"] .qp-foot .qp-key {
-  display: inline-flex;
 }

@@ -1,20 +1,26 @@
 /**
- * The panel's conversation — the same pi store the chat reads, drawn small:
- * your messages as bubbles, each answer as its activity (the chat's own
- * activity chain) and its words, and under the last answer what you can do with
- * it: copy it, put it where your selection was, or open the thread in Bobble.
+ * The panel's conversation — the same pi store the chat reads, drawn the way
+ * the chat draws it: your messages as the chat's bubbles, each answer as its
+ * activity (the chat's own activity chain) and its words in the chat's prose,
+ * and under the last answer the chat's quiet action bar: copy it, open the
+ * thread in Bobble, and — when the question was about selected text that can
+ * be edited — put the answer where the selection was.
  */
 import type { AssistantMsg, ToolResultMsg } from '@pi-desktop/engine';
 import {
   ActivityChain,
   type ActivityStepData,
   Button,
+  IconButton,
+  IconCheck,
   IconCopy,
   IconExternal,
   IconReplace,
   ShimmerText,
+  Tooltip,
+  useCopyFeedback,
 } from '@pi-desktop/ui';
-import { type JSX, useEffect, useMemo, useRef } from 'react';
+import { type JSX, useMemo } from 'react';
 import {
   type ActivityBlock,
   chainRunningFlags,
@@ -69,6 +75,7 @@ function Reply({
     group.find((m) => m.errorMessage !== undefined)?.errorMessage,
   );
   const lastIndex = segments.length - 1;
+  const { copied, copy } = useCopyFeedback();
   return (
     <div
       className="qp-reply"
@@ -107,6 +114,7 @@ function Reply({
             <Button
               size="sm"
               variant={meta.replaces ? 'accent' : 'secondary'}
+              className="qp-replace"
               data-testid="quick-replace-selection"
               onClick={() => void replaceSelectionWith(text)}
             >
@@ -114,24 +122,33 @@ function Reply({
               Replace selection{meta.app !== undefined ? ` in ${meta.app}` : ''}
             </Button>
           ) : null}
-          <Button
-            size="sm"
-            variant="secondary"
-            data-testid="quick-copy"
-            onClick={() => void copyText(text)}
-          >
-            <IconCopy size={14} />
-            Copy
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            data-testid="quick-open-in-bobble"
-            onClick={() => void openThreadInBobble('')}
-          >
-            <IconExternal size={14} />
-            Open in Bobble
-          </Button>
+          <span className="pd-msg-action-bar">
+            <Tooltip label={copied ? 'Copied' : 'Copy'}>
+              <IconButton
+                size="sm"
+                variant="ghostMuted"
+                aria-label={copied ? 'Copied' : 'Copy'}
+                data-testid="quick-copy"
+                onClick={() => {
+                  void copyText(text);
+                  copy();
+                }}
+              >
+                {copied ? <IconCheck size={17} /> : <IconCopy size={17} />}
+              </IconButton>
+            </Tooltip>
+            <Tooltip label="Open in Bobble" kbd="⌘↩">
+              <IconButton
+                size="sm"
+                variant="ghostMuted"
+                aria-label="Open in Bobble"
+                data-testid="quick-open-in-bobble"
+                onClick={() => void openThreadInBobble('')}
+              >
+                <IconExternal size={17} />
+              </IconButton>
+            </Tooltip>
+          </span>
         </div>
       ) : null}
     </div>
@@ -142,16 +159,9 @@ export function QuickThread(): JSX.Element {
   const messages = usePiStore((s) => s.messages);
   const streaming = usePiStore((s) => s.agent.isStreaming || s.promptInFlight);
   const turns = useMemo(() => quickTurns(messages), [messages]);
-  const endRef = useRef<HTMLDivElement>(null);
   const lastAssistant = turns.map((t) => t.kind).lastIndexOf('assistant');
   const lastUser = turns.map((t) => t.kind).lastIndexOf('user');
   const waiting = streaming && lastUser > lastAssistant;
-
-  // Follow the answer as it arrives.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run on every change to the thread
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages, streaming]);
 
   return (
     <div className="qp-thread" data-testid="quick-thread">
@@ -193,7 +203,6 @@ export function QuickThread(): JSX.Element {
           Thinking
         </ShimmerText>
       ) : null}
-      <div ref={endRef} />
     </div>
   );
 }

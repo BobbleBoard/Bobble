@@ -43,10 +43,12 @@ export const QUICK_ACTION_LABELS: Readonly<Record<QuickAction, string>> = {
 /**
  * THE DEFAULTS, and why.
  *
- * `⌥⇧Space` to summon: next to the ⌘Space and ⌥Space muscle memory without
- * taking either — ⌘Space is Spotlight and ⌥Space is already Alfred's and the
- * ChatGPT launcher's out of the box. No system shortcut uses it, no common app
- * binds it, and the only thing it types is a non-breaking space.
+ * `⌘;` to summon (the user, 2026-10-09: ⌥⇧Space "is pretty awkward"): one
+ * modifier and a home-row key, free of Spotlight's ⌘Space and the launchers'
+ * ⌥Space. What it takes: macOS text apps' "Check Document Now" (Edit ›
+ * Spelling and Grammar), which Settings says beside the key. It replaced
+ * `⌥⇧Space`, which a settings file written before then still carries — the
+ * settings migrate it (quick-panel-settings.ts).
  *
  * `⌥⇧⌘4` to ask about an area: macOS's own area screenshot is ⇧⌘4, so this is
  * "the screenshot you already know, plus ⌥, asked of Bobble". Free by default.
@@ -55,7 +57,7 @@ export const QUICK_ACTION_LABELS: Readonly<Record<QuickAction, string>> = {
  * without asking, and each of the others is one click from the panel anyway.
  */
 export const DEFAULT_HOTKEYS: Readonly<Record<QuickAction, string | null>> = {
-  summon: 'Alt+Shift+Space',
+  summon: 'Command+;',
   region: 'Alt+Shift+Command+4',
   window: null,
   screen: null,
@@ -336,6 +338,10 @@ const SYSTEM: ReadonlyMap<string, string> = new Map(
 const COMMON: ReadonlyMap<string, string> = new Map(
   (
     [
+      [
+        'Command+;',
+        'Text apps also use it to check spelling (Edit › Spelling and Grammar); Bobble gets it first',
+      ],
       ['Alt+Space', 'Alfred and the ChatGPT launcher use it out of the box'],
       ['Shift+Command+Space', 'VS Code uses it to show parameter hints'],
       ['Control+Shift+Space', 'code editors use it for suggestions'],
@@ -346,6 +352,12 @@ const COMMON: ReadonlyMap<string, string> = new Map(
 function isTypingKey(key: string): boolean {
   return /^[A-Z0-9]$/.test(key) || PUNCTUATION.has(key) || key === 'Space';
 }
+
+/**
+ * ⌘ with one of these is not an app's everyday command (⌘; is Check Document
+ * Now, which few reach for by key), so it is warned about, not refused.
+ */
+const CMD_SPARE_KEYS = new Set([';']);
 
 /**
  * Everything wrong with binding `accelerator` to `action`, worst first. Empty
@@ -402,7 +414,8 @@ export function hotkeyConflicts(
     !has('alt') &&
     !has('ctrl') &&
     isTypingKey(parsed.key) &&
-    parsed.key !== 'Space'
+    parsed.key !== 'Space' &&
+    !CMD_SPARE_KEYS.has(parsed.key)
   ) {
     if (has('shift')) {
       out.push({

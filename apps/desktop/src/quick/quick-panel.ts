@@ -19,7 +19,6 @@ import {
   type QuickTextAction,
   replacementText,
 } from '../../electron/quick/context';
-import type { PanelSize } from '../../electron/quick/placement';
 import type { QuickMainAction, QuickResult } from '../../electron/quick/quick-contract';
 import { newSession, sendPrompt, startPi, switchSession } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
@@ -48,29 +47,47 @@ function invoke<K extends Parameters<typeof window.piDesktop.invoke>[0]>(
   return window.piDesktop.invoke(channel, request);
 }
 
-let lastSize: PanelSize = 'compact';
-/** The height last asked for; undefined = the size's full height. */
-let lastHeight: number | undefined;
+/** How long the panel takes to widen or narrow (quick-panel.css `--qp-width-ms`). */
+const WIDTH_MS = 260;
+let narrowing: ReturnType<typeof setTimeout> | null = null;
 
 /**
- * Ask main for a size. Compact, and a thread at its usual size, also say how
- * tall their content is, so the panel hugs it; no height means the size's
- * full height (the palette, Recent, the window picker, large).
+ * Bigger (⌘E) or back. The window is transparent and never resized to its
+ * content (placement.ts), so this is the one frame change: growing, the frame
+ * widens first and the panel then widens inside it; shrinking, the panel
+ * narrows first and the frame follows once it has.
  */
-export function requestSize(size: PanelSize, height?: number): void {
-  const h = height === undefined ? undefined : Math.round(height);
-  const same =
-    size === lastSize &&
-    (h === undefined
-      ? lastHeight === undefined
-      : lastHeight !== undefined && Math.abs(h - lastHeight) < 2);
-  if (same) return;
-  lastSize = size;
-  lastHeight = h;
-  useQuickStore.getState().set({ size });
-  void invoke('quick:resize', h === undefined ? { size } : { size, height: h }).catch(
-    () => undefined,
-  );
+export function setPanelLarge(large: boolean): void {
+  const q = useQuickStore.getState();
+  if ((q.size === 'large') === large) return;
+  if (narrowing !== null) clearTimeout(narrowing);
+  narrowing = null;
+  if (large) {
+    void invoke('quick:resize', { size: 'large' })
+      .catch(() => undefined)
+      .then(() => useQuickStore.getState().set({ size: 'large' }));
+    return;
+  }
+  q.set({ size: 'expanded' });
+  narrowing = setTimeout(() => {
+    narrowing = null;
+    void invoke('quick:resize', { size: 'expanded' }).catch(() => undefined);
+  }, WIDTH_MS + 40);
+}
+
+/** What main was last told about the pointer; main forgets it at every showing. */
+let lastThrough = false;
+
+/** The pointer is over the panel's empty part (true) or over the panel itself. */
+export function setPointerThrough(through: boolean): void {
+  if (through === lastThrough) return;
+  lastThrough = through;
+  void invoke('quick:pointer-through', { through }).catch(() => undefined);
+}
+
+/** Moving the panel by its field's edge (no CSS drag region: one swallows the pointer's moves). */
+export function dragPanel(phase: 'start' | 'move' | 'end', dx = 0, dy = 0): void {
+  void invoke('quick:drag', { phase, dx, dy }).catch(() => undefined);
 }
 
 export function dismiss(): void {
@@ -90,7 +107,7 @@ export async function newThread(): Promise<void> {
     turnMeta: {},
   });
   if (usePiStore.getState().messages.length > 0) await newSession().catch(() => undefined);
-  requestSize('compact');
+  setPanelLarge(false);
 }
 
 /** Continue a thread from the panel's history. */
@@ -98,7 +115,6 @@ export async function openThread(file: string): Promise<void> {
   useQuickStore.getState().set({ view: 'home', contexts: [], attachments: [], problem: null });
   await ensurePi();
   await switchSession(file).catch(() => undefined);
-  requestSize('expanded');
 }
 
 function applyCapture(result: QuickResult, retry: () => void): void {
@@ -220,7 +236,6 @@ export async function sendFromPanel(text: string, action?: QuickTextAction): Pro
     view: 'home',
     lastActivity: Date.now(),
   });
-  requestSize(q.size === 'large' ? 'large' : 'expanded');
   await ensurePi();
   const sending = sendPrompt(display, images, agentMessage === display ? undefined : agentMessage);
   // The echo is appended before sendPrompt's first await: this is its id.
@@ -352,6 +367,7 @@ export function connectQuickPanel(): () => void {
         usePiStore.getState().messages.length > 0;
       if (stale) void newThread();
       const frontChanged = q.front?.pid !== ev.front?.pid;
+      lastThrough = false;
       q.set({
         shown: true,
         summons: q.summons + 1,
@@ -390,6 +406,7 @@ export function connectQuickPanel(): () => void {
   );
   offs.push(
     window.piDesktop.onEvent('quick:revealed', () => {
+      lastThrough = false;
       const q = useQuickStore.getState();
       q.set({ shown: true, summons: q.summons + 1, view: 'home' });
     }),
@@ -410,8 +427,10 @@ export function connectQuickPanel(): () => void {
     }),
   );
   offs.push(
+    // The panel fades out as it is: the view goes home at the next summon, not
+    // mid-fade (a palette swapping for the thread as it faded read as a flash).
     window.piDesktop.onEvent('quick:hidden', () => {
-      useQuickStore.getState().set({ shown: false, view: 'home', capturing: null });
+      useQuickStore.getState().set({ shown: false, capturing: null });
     }),
   );
   offs.push(

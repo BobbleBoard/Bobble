@@ -112,19 +112,80 @@ async function invariants(label) {
   return s;
 }
 
+/*
+ * The panel's window is transparent (placement.ts): a screenshot of it alone is
+ * the panel on nothing. Behind it, for the picture only, a stand-in desktop — a
+ * wallpaper and a document window — so its shadow and edges read as they do
+ * over a real app. Removed after each shot.
+ */
+async function backdrop(pg, mode) {
+  await pg.evaluate((m) => {
+    if (!document.documentElement.classList.contains('qp-root')) return;
+    let el = document.getElementById('probe-desktop');
+    if (el === null) {
+      el = document.createElement('div');
+      el.id = 'probe-desktop';
+      document.body.prepend(el);
+    }
+    const dark = m === 'dark';
+    el.setAttribute(
+      'style',
+      [
+        'position:fixed',
+        'inset:0',
+        'z-index:-1',
+        'pointer-events:none',
+        dark
+          ? 'background:linear-gradient(140deg,#1c2733 0%,#2a2537 55%,#38291f 100%)'
+          : 'background:linear-gradient(140deg,#9fb8d3 0%,#cbbfdc 55%,#efd6c0 100%)',
+      ].join(';'),
+    );
+    el.innerHTML = `<div style="position:absolute;left:-40px;top:150px;width:62%;height:120%;border-radius:12px;background:${
+      dark ? '#232325' : '#fbfbfa'
+    };box-shadow:0 0 0 .5px rgba(0,0,0,.25),0 20px 50px rgba(0,0,0,.25);padding:56px 48px;font:15px/1.6 -apple-system,sans-serif;color:${
+      dark ? '#d8d8dc' : '#2a2a2c'
+    }"><b>Launch checklist</b><br>Ship the build to the beta group.<br>Write the release notes.<br>Check the crash reports from last week.<br>Tell support what changed.</div>`;
+  }, mode);
+}
+
 async function shoot(pg, name) {
   for (const mode of ['light', 'dark']) {
     await pg.evaluate((m) => {
       document.documentElement.setAttribute('data-flavor', 'bobble');
       document.documentElement.setAttribute('data-mode', m);
     }, mode);
+    await backdrop(pg, mode);
     await sleep(220);
     const buf = await pg.screenshot();
     const file = path.join(OUT, `${name}-${mode}.png`);
     writeFileSync(file, buf);
     check(buf.length > 4000, `screenshot ${name}-${mode} came back blank`);
   }
+  await pg.evaluate(() => document.getElementById('probe-desktop')?.remove());
 }
+
+/** One of the + menu's rows: open the menu, choose it. */
+async function act(id) {
+  await panel.click('[data-testid="quick-add-context"]');
+  await panel.waitForSelector(`[data-testid="quick-act-${id}"]`, { timeout: 4000 });
+  await panel.click(`[data-testid="quick-act-${id}"]`);
+  await sleep(120);
+}
+
+/** A panel row behind the + menu that is not context: pin, size, Commands. */
+async function menu(testid) {
+  await panel.click('[data-testid="quick-add-context"]');
+  await panel.waitForSelector(`[data-testid="${testid}"]`, { timeout: 4000 });
+  await panel.click(`[data-testid="${testid}"]`);
+  await sleep(120);
+}
+
+/** The card's drawn height (0 when closed) — what the window would have hugged before. */
+const cardHeight = () =>
+  panel.evaluate(() => {
+    const el = document.querySelector('[data-testid="quick-card"]');
+    return el === null ? -1 : Math.round(el.getBoundingClientRect().height);
+  });
 
 async function press(action) {
   await debug('press', { action });
@@ -212,7 +273,7 @@ try {
     const summon = s.hotkeys.find((h) => h.action === 'summon');
     record(
       'hotkeys planned, none registered in a test run',
-      summon?.accelerator === 'Alt+Shift+Space' &&
+      summon?.accelerator === 'Command+;' &&
         summon?.state === 'test' &&
         s.registeredGlobally.length === 0,
       `${summon?.accelerator}:${summon?.state}`,
@@ -225,37 +286,71 @@ try {
   await panel.waitForSelector('[data-testid="quick-panel"][data-face="compact"]');
   await sleep(300);
   await shoot(panel, '01-summon-compact');
+  const frameAtSummon = (await state()).bounds;
   {
-    // Quiet by default: the key hints wait for ⌘ to be held.
-    const keysShown = () =>
-      panel.$$eval('.qp-act-key', (els) => els.some((e) => getComputedStyle(e).display !== 'none'));
-    record('no key hints until ⌘ is held', !(await keysShown()));
-    await panel.keyboard.down('Meta');
-    await sleep(150);
-    record('holding ⌘ shows the key hints', await keysShown());
-    await shoot(panel, '01b-keys-held');
-    await panel.keyboard.up('Meta');
-    const lead = await panel.$$eval(
-      '[data-testid="quick-attach-row"] .qp-act',
-      (els) => els.length,
+    // One field that works at once: no rows of chips, no foot, no card.
+    const drawn = await panel.evaluate(() => ({
+      buttons: [...document.querySelectorAll('[data-testid="quick-bar"] .qp-field button')].map(
+        (b) => b.getAttribute('aria-label'),
+      ),
+      foot: document.querySelector('[data-testid="quick-foot"]') !== null,
+      row: document.querySelector('[data-testid="quick-attach-row"]') !== null,
+      bar: Math.round(document.querySelector('[data-testid="quick-bar"]').getBoundingClientRect().height),
+      transparent: getComputedStyle(document.body).backgroundColor,
+    }));
+    record(
+      'compact is the field alone: +, the question, mic and send',
+      !drawn.foot && !drawn.row && drawn.buttons.length === 3 && drawn.bar <= 60,
+      `${drawn.buttons.join(', ')} · ${drawn.bar}px`,
     );
-    record('one short row of context, the rest behind More', lead <= 5, `${lead} chips`);
+    record('the card is closed until there is something in it', (await cardHeight()) === 0);
+    record(
+      'the window is transparent (nothing to flash white)',
+      drawn.transparent === 'rgba(0, 0, 0, 0)',
+      drawn.transparent,
+    );
+    // Everything else is one press away, under +.
+    await panel.click('[data-testid="quick-add-context"]');
+    await panel.waitForSelector('[data-testid="quick-add-menu"]');
+    await sleep(250);
+    const rows = await panel.$$eval('[data-testid^="quick-act-"]', (els) =>
+      els.map((e) => e.getAttribute('data-testid').replace('quick-act-', '')),
+    );
+    record(
+      'the + menu holds the window, an area, the screen, the clipboard and acting in the app',
+      ['window', 'pick', 'area', 'screen', 'clipboard', 'use-app'].every((r) => rows.includes(r)),
+      rows.join(', '),
+    );
+    await shoot(panel, '01b-add-menu');
+    await panel.keyboard.press('Escape');
+    await sleep(400);
+    record(
+      'Esc closes the menu, not the panel',
+      (await panel.$('[data-testid="quick-add-menu"]')) === null && (await state()).visible,
+    );
   }
 
   await ask('What is the capital of Portugal?');
   record('ask with no context streams an answer inline', await threadHas('Lisbon'));
   await idle();
+  await sleep(350);
   await shoot(panel, '02-ask-answer');
   {
-    const h = await panel.evaluate(() => window.innerHeight);
-    record('a short answer gets a short panel, not 560px of empty', h < 420, `${h}px`);
-    const tools = await panel.$$eval('[data-testid="quick-head"] button', (els) => els.length);
-    record('the thread header carries four tools (the rest are in ⌘K)', tools <= 4, `${tools}`);
+    const h = await cardHeight();
+    record('a short answer gets a short card', h > 60 && h < 320, `${h}px`);
+    const frame = (await state()).bounds;
+    record(
+      'the window did not resize for the answer (the card grows in CSS)',
+      JSON.stringify(frame) === JSON.stringify(frameAtSummon),
+      `${frame?.width}×${frame?.height}`,
+    );
+    record('no window header over the thread', (await panel.$('[data-testid="quick-head"]')) === null);
     await panel.click('[data-testid="quick-add-context"]');
-    await panel.waitForSelector('[data-testid="quick-dock"] [data-testid="quick-attach-row"]');
+    await panel.waitForSelector('[data-testid="quick-new-thread"]');
     await sleep(250);
-    await shoot(panel, '02b-thread-add-context');
-    await panel.click('[data-testid="quick-add-context"]');
+    await shoot(panel, '02b-thread-add-menu');
+    await panel.keyboard.press('Escape');
+    await sleep(150);
   }
 
   await ask('And how many people live there?');
@@ -279,7 +374,7 @@ try {
 
   // ── 2. the window in front ────────────────────────────────────────────────
   await fresh();
-  await panel.click('[data-testid="quick-act-window"]');
+  await act('window');
   record('"This window" attaches the front window', await chip('window'));
   await sleep(200);
   await shoot(panel, '04-front-window-chip');
@@ -351,9 +446,7 @@ try {
 
   // ── 4. the whole screen ───────────────────────────────────────────────────
   await fresh();
-  if (await panel.$('[data-testid="quick-act-more"]'))
-    await panel.click('[data-testid="quick-act-more"]');
-  await panel.click('[data-testid="quick-act-screen"]');
+  await act('screen');
   record('"Screen" attaches the whole screen', await chip('screen'));
   // Nothing typed: Return asks what the picture shows.
   await panel.press('[data-testid="quick-input"]', 'Enter');
@@ -419,8 +512,8 @@ try {
   await sleep(200);
   await shoot(panel, '14-selection-actions');
   record(
-    'with text selected, its actions replace the context row',
-    (await panel.$('[data-testid="quick-attach-row"]')) === null,
+    'text selected adds a quiet line of suggestions under the field',
+    (await panel.$$('[data-testid="quick-selection-actions"] button')).length === 5,
   );
   await panel.click('[data-testid="quick-text-fix"]');
   record(
@@ -487,7 +580,7 @@ try {
     }),
   );
   await dismissAndSummon();
-  await panel.click('[data-testid="quick-act-use-app"]');
+  await act('use-app');
   record('"Use TextEdit" turns the panel to acting in that app', await chip('app'));
   await ask('Make the title bold');
   record(
@@ -541,7 +634,7 @@ try {
     front: { pid: 5151, name: 'System Settings', bundleId: 'com.apple.systempreferences' },
   });
   await dismissAndSummon();
-  await panel.click('[data-testid="quick-act-use-app"]');
+  await act('use-app');
   await ask('Turn on dark mode');
   record(
     'System Settings is never driven, and the panel says why',
@@ -561,7 +654,7 @@ try {
   await fresh();
   await dismissAndSummon();
   await debug('set-grant', { screen: 'denied' });
-  await panel.click('[data-testid="quick-act-window"]');
+  await act('window');
   record(
     'no Screen Recording: plain words and the pane that fixes it',
     await panel.waitForSelector('[data-testid="quick-problem"][data-kind="screen-recording"]').then(
@@ -586,9 +679,7 @@ try {
   await debug('set-mac', {
     clipboard: { text: 'Design review moved to Friday 10:00, second floor.' },
   });
-  if (await panel.$('[data-testid="quick-act-more"]'))
-    await panel.click('[data-testid="quick-act-more"]');
-  await panel.click('[data-testid="quick-act-clipboard"]');
+  await act('clipboard');
   record('the clipboard comes in as context (from the fake pasteboard)', await chip('clipboard'));
   await ask('What does this say?');
   record('asks about the clipboard', await threadHas('meeting note'));
@@ -601,7 +692,7 @@ try {
     finder: ['/Users/demo/Documents/budget-2026.numbers', '/Users/demo/Documents/offsite-plan.pdf'],
   });
   await dismissAndSummon();
-  await panel.click('[data-testid="quick-act-finder"]');
+  await act('finder');
   record("Finder's selected files come in as context", await chip('files'));
   await sleep(150);
   await shoot(panel, '23-finder-chip');
@@ -619,7 +710,7 @@ try {
     },
   });
   await dismissAndSummon();
-  await panel.click('[data-testid="quick-act-page"]');
+  await act('page');
   record("the browser's page comes in as context", await chip('browser'));
   await sleep(150);
   await shoot(panel, '24-browser-chip');
@@ -720,24 +811,30 @@ try {
   await ask('One more question');
   await idle();
   await panel.keyboard.press('Meta+e');
-  await sleep(300);
+  await sleep(450);
   {
     const s = await state();
+    const w = await panel.evaluate(() =>
+      Math.round(document.querySelector('[data-testid="quick-panel"]').getBoundingClientRect().width),
+    );
     record(
-      '⌘E makes the panel large',
-      s.size === 'large' && s.bounds?.width === 960,
-      `${s.bounds?.width}×${s.bounds?.height}`,
+      '⌘E makes the panel large: the frame widens, the panel widens in it',
+      s.size === 'large' && s.bounds?.width === 1040 && w === 960,
+      `${s.bounds?.width}×${s.bounds?.height}, panel ${w}px`,
     );
   }
   await shoot(panel, '29-large');
   await panel.keyboard.press('Meta+e');
-  await panel.click('[data-testid="quick-pin"]');
+  await sleep(450);
+  record('⌘E again brings the frame back', (await state()).bounds?.width === 760);
+  await menu('quick-pin');
   await sleep(100);
   await debug('blur');
   await sleep(150);
   record('a pinned panel stays when you click elsewhere', (await state()).visible === true);
+  record('pinned shows in the field', (await panel.$('[data-testid="quick-pinned"]')) !== null);
   await shoot(panel, '30-pinned');
-  await panel.click('[data-testid="quick-pin"]');
+  await panel.click('[data-testid="quick-pinned"]');
   await debug('blur');
   record('unpinned, a click elsewhere puts it away', await waitShown(false));
 
@@ -816,7 +913,7 @@ try {
     const s = await page.evaluate(() => window.piDesktop.invoke('settings:get', undefined));
     record(
       '"Use the default" puts the summon key back',
-      s.quickPanel.hotkeys.summon === 'Alt+Shift+Space',
+      s.quickPanel.hotkeys.summon === 'Command+;',
     );
   }
 

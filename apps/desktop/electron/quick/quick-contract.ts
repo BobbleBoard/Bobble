@@ -109,10 +109,17 @@ export type QuickInvokeMap = {
    * away mid-run. Nothing is read from the Mac for it.
    */
   'quick:reveal': { request: undefined; response: { ok: boolean } };
-  /** `height` (compact only): what the content measures, so the panel hugs it. */
+  /** Only `large` changes the frame (placement.ts); compact and expanded share one. */
   'quick:resize': {
-    request: { size: PanelSize; height?: number };
+    request: { size: PanelSize };
     response: { ok: boolean; size: PanelSize };
+  };
+  /** The pointer is over the panel's empty, transparent part: let clicks through. */
+  'quick:pointer-through': { request: { through: boolean }; response: { ok: boolean } };
+  /** Moving the panel by its field's edge: where the pointer has gone since it went down. */
+  'quick:drag': {
+    request: { phase: 'start' | 'move' | 'end'; dx: number; dy: number };
+    response: { ok: boolean };
   };
   /** Pinned: clicking outside does not put it away, and it stays where it was dragged. */
   'quick:set-pinned': { request: { pinned: boolean }; response: { ok: boolean } };
@@ -209,6 +216,8 @@ export const QUICK_INVOKE_CHANNELS = [
   'quick:dismiss',
   'quick:reveal',
   'quick:resize',
+  'quick:pointer-through',
+  'quick:drag',
   'quick:set-pinned',
   'quick:capture',
   'quick:list-windows',

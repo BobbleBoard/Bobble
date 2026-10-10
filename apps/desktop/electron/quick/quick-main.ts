@@ -61,7 +61,6 @@ import {
   globalShortcut,
   type IpcMain,
   type NativeImage,
-  nativeTheme,
   screen,
   type WebContents,
   type WebPreferences,
@@ -138,8 +137,12 @@ let panelLoaded: Promise<void> | null = null;
 let visible = false;
 let pinned = false;
 let size: PanelSize = 'compact';
-/** The compact panel's last measured content height. */
-let fitHeight: number | undefined;
+/** The empty part of the panel lets clicks through (the page says when the pointer is over it). */
+let pointerThrough = false;
+/** Bumped by every showing, so a hide still fading out never hides a panel summoned meanwhile. */
+let showing = 0;
+/** Where the panel was when a drag by its field's edge began. */
+let dragFrom: { x: number; y: number } | null = null;
 /** A capture is under way: losing the keyboard to an overlay is not a dismissal. */
 let busy = 0;
 let quitting = false;
@@ -235,12 +238,14 @@ function createPanel(): BrowserWindow {
     maximizable: false,
     fullscreenable: false,
     skipTaskbar: true,
-    hasShadow: true,
-    roundedCorners: true,
+    // TRANSPARENT, AND NEVER RESIZED TO ITS CONTENT (placement.ts): the page
+    // draws the panel, its rounded corners and its shadow; nothing here can
+    // paint white while the page catches up (the flash of 2026-10-09).
+    transparent: true,
+    backgroundColor: '#00000000',
+    hasShadow: false,
+    roundedCorners: false,
     alwaysOnTop: true,
-    // Painted by the page at once; this only covers the first frame (the
-    // theme's raised surface, which is what the panel paints).
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e21' : '#ffffff',
     webPreferences: { ...deps.webPreferences, backgroundThrottling: false },
   });
   // On every Space and over full-screen apps. Skipping the process-type
@@ -288,6 +293,8 @@ async function ensurePanel(): Promise<BrowserWindow> {
 /** Show the panel (never in a test run, which only marks it shown). */
 function present(): void {
   visible = true;
+  showing += 1;
+  setPointerThrough(false);
   if (panel === null || background()) return;
   // A panel's show() takes the keyboard without activating Bobble.
   panel.show();
@@ -299,10 +306,21 @@ function conceal(): void {
   if (panel !== null && !background() && panel.isVisible()) panel.hide();
 }
 
+/**
+ * Let clicks on the panel's empty, transparent part through to the app behind
+ * (the page says when the pointer is over it; `forward` keeps the pointer's
+ * moves coming so it can say when it is back over the panel).
+ */
+function setPointerThrough(through: boolean): void {
+  pointerThrough = through;
+  if (panel === null || panel.isDestroyed() || background()) return;
+  panel.setIgnoreMouseEvents(through, { forward: true });
+}
+
 function placeOnPointerDisplay(): void {
   if (panel === null || pinned) return;
   const area = displayUnderPointer().workArea;
-  panel.setBounds(resizeInPlace(panelBounds(area, size), size, area, fitHeight), false);
+  panel.setBounds(resizeInPlace(panelBounds(area, size), size, area), false);
 }
 
 function onBlur(): void {
@@ -311,11 +329,20 @@ function onBlur(): void {
   void dismiss('blur');
 }
 
+/** How long the page's fade-out takes (quick-panel.css `.qp[data-shown="false"]`). */
+const FADE_OUT_MS = 140;
+
 async function dismiss(reason: DismissReason): Promise<void> {
   if (!visible) return;
   visible = false;
-  conceal();
+  // The page fades the panel out, THEN the window goes: Esc, ✕, a click
+  // outside and the hotkey again all leave the same way.
   send('quick:hidden', { reason });
+  const shown = showing;
+  if (!background()) await sleep(FADE_OUT_MS);
+  // Summoned again while it faded: it stays.
+  if (showing !== shown) return;
+  conceal();
   const frontmostPid =
     reason === 'escape' && !background()
       ? ((await within(mac.frontApp(ownPids()), FRONT_READ_MS, null))?.pid ?? null)
@@ -808,17 +835,31 @@ const handlers: IpcHandlers<QuickInvokeMap> = {
   },
   'quick:resize': (req) => {
     size = req.size;
-    // No height = the size's full height (and the next opening forgets the old fit).
-    fitHeight = req.height;
+    // Only large changes the frame, and never animated: the page widens the
+    // panel inside a transparent margin (placement.ts).
     if (panel !== null && !panel.isDestroyed()) {
       const area = screen.getDisplayMatching(panel.getBounds()).workArea;
-      const next = resizeInPlace(panel.getBounds(), size, area, req.height);
+      const next = resizeInPlace(panel.getBounds(), size, area);
       const now = panel.getBounds();
-      // Growing to hug the content is not worth an animation; a size change is.
-      const animate = !background() && (next.width !== now.width || req.height === undefined);
-      panel.setBounds(next, animate);
+      if (next.width !== now.width || next.height !== now.height) panel.setBounds(next, false);
     }
     return { ok: true, size };
+  },
+  'quick:pointer-through': (req) => {
+    if (req.through !== pointerThrough) setPointerThrough(req.through);
+    return { ok: true };
+  },
+  'quick:drag': (req) => {
+    if (panel === null || panel.isDestroyed()) return { ok: false };
+    if (req.phase === 'start') {
+      const [x = 0, y = 0] = panel.getPosition();
+      dragFrom = { x, y };
+    } else if (req.phase === 'move' && dragFrom !== null) {
+      panel.setPosition(Math.round(dragFrom.x + req.dx), Math.round(dragFrom.y + req.dy));
+    } else if (req.phase === 'end') {
+      dragFrom = null;
+    }
+    return { ok: true };
   },
   'quick:set-pinned': (req) => {
     pinned = req.pinned;
@@ -943,6 +984,7 @@ const handlers: IpcHandlers<QuickInvokeMap> = {
               return w !== null && !w.isDestroyed();
             })(),
             bounds: panel?.getBounds() ?? null,
+            pointerThrough,
             panelShownOnScreen: panel?.isVisible() ?? false,
             previous,
             hotkeys: hotkeyStatus,

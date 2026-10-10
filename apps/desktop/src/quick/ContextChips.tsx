@@ -1,6 +1,8 @@
 /**
- * What goes with the question: one chip per piece of context, each saying what
- * it is in a few words, with a way to take it off.
+ * What goes with the question, as quiet tokens inside the field: a picture is
+ * its thumbnail (what it is in words on hover), anything else a small label —
+ * each with a way to take it off. Acting in an app is not here: it is the
+ * field's scope token (QuickPanelApp).
  */
 import {
   Glyph,
@@ -67,18 +69,22 @@ function Chip({
   icon,
   label,
   title,
+  picture = false,
   onRemove,
 }: {
   kind: string;
   icon: ReactNode;
   label: string;
   title?: string;
+  /** A thumbnail token: the picture says what it is; the words are on hover. */
+  picture?: boolean;
   onRemove: () => void;
 }): JSX.Element {
   return (
     <span
       className="qp-chip"
       data-kind={kind}
+      data-picture={picture ? 'true' : 'false'}
       data-testid={`quick-chip-${kind}`}
       title={title ?? label}
     >
@@ -110,7 +116,8 @@ export function ContextChips(): JSX.Element | null {
   const front = useQuickStore((s) => s.front);
   const remove = useQuickStore((s) => s.removeContext);
   const removeAttachment = useQuickStore((s) => s.removeAttachment);
-  if (contexts.length === 0 && attachments.length === 0 && capturing === null) return null;
+  const shown = contexts.filter((c) => c.kind !== 'app');
+  if (shown.length === 0 && attachments.length === 0 && capturing === null) return null;
   const iconFor = (c: QuickContext): string | undefined =>
     (c.kind === 'selection' || c.kind === 'app' || c.kind === 'browser') &&
     front?.icon !== undefined
@@ -118,12 +125,18 @@ export function ContextChips(): JSX.Element | null {
       : undefined;
   return (
     <div className="qp-chips" data-testid="quick-chips">
-      {contexts.map((c) => (
+      {shown.map((c) => (
         <Chip
           key={c.id}
           kind={c.kind}
           icon={chipIcon(c, iconFor(c))}
           label={contextLabel(c)}
+          picture={
+            c.kind === 'window' ||
+            c.kind === 'region' ||
+            c.kind === 'screen' ||
+            (c.kind === 'clipboard' && c.image !== undefined)
+          }
           {...(c.kind === 'selection' ? { title: c.text.slice(0, 400) } : {})}
           onRemove={() => remove(c.id)}
         />
@@ -142,6 +155,7 @@ export function ContextChips(): JSX.Element | null {
             )
           }
           label={a.name}
+          picture={a.image !== undefined}
           onRemove={() => removeAttachment(a.id)}
         />
       ))}

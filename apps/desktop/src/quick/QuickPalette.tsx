@@ -43,7 +43,7 @@ import {
   openInMain,
   openThreadInBobble,
   readInto,
-  requestSize,
+  setPanelLarge,
 } from './quick-panel';
 import { useQuickStore } from './quick-store';
 
@@ -98,7 +98,9 @@ export function QuickPalette(): JSX.Element {
   const connectors = useConnectorsStore();
 
   useEffect(() => {
-    inputRef.current?.focus();
+    // Without scrolling: the card is still unfolding, and a focus that scrolls
+    // would open the palette past its own title.
+    inputRef.current?.focus({ preventScroll: true });
     void ensureSessionList();
     if (!useConnectorsStore.getState().loaded)
       void useConnectorsStore
@@ -212,7 +214,7 @@ export function QuickPalette(): JSX.Element {
         hint: '⌘E',
         icon: q.size === 'large' ? <IconShrink size={15} /> : <IconExpand size={15} />,
         run: () => {
-          requestSize(q.size === 'large' ? 'expanded' : 'large');
+          setPanelLarge(q.size !== 'large');
           close();
         },
       },
