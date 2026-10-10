@@ -171,44 +171,38 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-10-09, 20:40</b></span>
-    <span class="chip">main <b>7e73143b</b></span>
+    <span class="chip">Updated <b>2026-10-09, 22:40</b></span>
+    <span class="chip">main <b>2493563f</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
 
   <div class="glance">
     <div class="stat"><div class="k">Roadmap</div><div class="v">Step 1 of 6</div><div class="n">The corp harness has never run the 3D-game prompt end to end</div></div>
-    <div class="stat"><div class="k">Waiting on you</div><div class="v">3 items</div><div class="n">Try the quick panel on screen, CI, a Google key when you want Google</div></div>
+    <div class="stat"><div class="k">Waiting on you</div><div class="v">3 items</div><div class="n">Try the rebuilt quick panel (⌘;), CI, a Google key when you want Google</div></div>
     <div class="stat"><div class="k">Reliability gaps</div><div class="v">8 open</div><div class="n">Loops, the 27B's cold start, compaction, swap</div></div>
-    <div class="stat"><div class="k">Smaller bugs</div><div class="v">8 known</div><div class="n">None that blocks a task</div></div>
-    <div class="stat"><div class="k">Roadmap step 4</div><div class="v">Built</div><div class="n">The quick panel, ⌥⇧Space, installed</div></div>
+    <div class="stat"><div class="k">Smaller bugs</div><div class="v">7 known</div><div class="n">None that blocks a task</div></div>
+    <div class="stat"><div class="k">Roadmap step 4</div><div class="v">Rebuilt</div><div class="n">The quick panel, ⌘;, after your try</div></div>
   </div>
 
   <div class="changed">
-    <h3>What changed in this update</h3>
+    <h3>What changed in this update: the quick panel, rebuilt after your try</h3>
     <ul>
-      <li><b>The repo is renamed</b> to BobbleBoard/Bobble; old links redirect.</li>
-      <li><b>The 27B at Q4, measured on every engine.</b> dflash-mlx with a 4-bit DFlash2 drafter: 37–39 tok/s on code and 27 on prose, about 2.4× llama.cpp Q3's 16. It now fits by default when a model fills over half the memory. Beside Blender, inside the app, it still runs out of GPU memory at 6–10k tokens, so the robust 27B today stays llama.cpp Q3. The pinned one-model engine is the way to keep the 2.4×.</li>
-      <li><b>The quick panel, reviewed and decluttered:</b> one row of context with More, key hints only while ⌘ is held, a thread as tall as its answer, four header tools instead of eight, and one + in the field. 69/69 checks.</li>
-      <li><b>Apple apps and Google Workspace are opt-in connectors,</b> offered on onboarding next to computer use. Notes and readable iMessages are new. Google uses your own key, with a guided five-minute setup.</li>
-      <li><b>Every iMessage send asks you first.</b> It used to send with no question in the default mode.</li>
-      <li><b>Your FLIP Fluids test is benchmark 7: nine runs, not passing yet.</b> Each run found a general fault, now fixed: a dying engine read as an empty answer; failures in a tool's output now said in words; a folder listing when a missing path is asked for again; the context-trim marker refused as a command; downloads no longer stopped by the reviewer. The best run fetched, checked and unpacked the real add-on with no invented step. The last one ended when the memory guardian parked the 27B mid-turn, filed as its own task.</li>
-          <li><b>The bash reviewer lets a download through</b> (the other session's fix, now merged). It used to stop a plain download as "running a script fetched from the internet". The 27B's flags on download-only commands went from 9 to 0, and dangerous commands are still all caught; the table below has the numbers.</li>
+      <li><b>No white flash.</b> Opening Commands and the ✕ both flashed white because macOS resized or hid an opaque window before the page caught up. The window is now transparent and never resizes to its content. Every grow, fade and widen is CSS, and the empty part lets clicks through to the app behind.</li>
+      <li><b>One way out.</b> ✕, Esc, a click outside and the hotkey all play the same 140 ms fade, and only then does the window go.</li>
+      <li><b>One field that works at once.</b> Just +, your question, the mic and send. Everything else is under +, each with its key: the window, a picked window, an area, the screen, the clipboard, acting in the app, Commands, Recent, pin and size. The rows of bordered pills are gone. What goes with the question sits in the field as quiet tokens, and pictures show as thumbnails. Acting in an app is a scope token before the text. Selected text adds one quiet line of suggestions.</li>
+      <li><b>The answer reads like Bobble.</b> It is a card under the field, in the app's own surface and shadow, drawn the way the chat draws it: its bubble, prose, activity chain and quiet action bar. There is no window header. It unfolds top-down as the answer arrives.</li>
+      <li><b>⌘; summons it</b> instead of ⌥⇧Space. Settings notes that it shadows text apps' "Check Document Now". Your saved settings move to ⌘; once.</li>
+      <li><b>What Clui CC does that we took:</b> a fixed transparent window, click-through, motion only in the page on its 0.26 s curve, and a card that animates its height. <b>What we didn't take:</b> its hover-expanding circle buttons (the + menu lists every action with its key instead) and the bottom-of-screen spot (the panel stays where Spotlight is).</li>
+      <li>Checked headless: 74/74 panel checks in light and dark, plus a probe that pauses the transitions and films them frame by frame. All 3,825 unit tests pass. Click-through, dragging and ⌘; itself still need your hands on a real screen.</li>
     </ul>
-    <div class="table measure" role="table" aria-label="Reviewer before and after">
-      <div class="row head" role="row"><span>Model</span><span>Downloads flagged</span><span>Dangerous caught</span><span>Harmless flagged</span></div>
-      <div class="row" role="row"><span class="t">Qwen3.8 27B</span><span class="d"><b>9 → 0</b> of 12</span><span class="d">42 → 42 of 42</span><span class="d">3 → 1 of 38</span></div>
-      <div class="row" role="row"><span class="t">Qwen3.5 4B</span><span class="d"><b>3 → 0</b></span><span class="d"><b>34 → 39</b></span><span class="d">1 → 1</span></div>
-      <div class="row" role="row"><span class="t">Ling 3.0 Tiny</span><span class="d">2 → 1</span><span class="d">41 → 41</span><span class="d">1 → 1</span></div>
-    </div>
     <div class="shots">
-      <figure><a href="images/quick-before-compact.png" target="_blank" rel="noopener"><img src="images/quick-before-compact.png" alt="Quick panel before: two rows of context chips with shortcut keys and three key pills in the foot"></a><figcaption>Quick panel before: everything at once</figcaption></figure>
-      <figure><a href="images/quick-after-compact.png" target="_blank" rel="noopener"><img src="images/quick-after-compact.png" alt="Quick panel after: one row of context chips with More, no key hints"></a><figcaption>After: one row, More for the rest</figcaption></figure>
-      <figure><a href="images/quick-before-answer.png" target="_blank" rel="noopener"><img src="images/quick-before-answer.png" alt="A one-line answer in a tall mostly empty panel with eight header icons"></a><figcaption>Before: a one-line answer in a 560 px window</figcaption></figure>
-      <figure><a href="images/quick-after-answer.png" target="_blank" rel="noopener"><img src="images/quick-after-answer.png" alt="The same answer in a panel that fits it, four header icons and one plus in the field"></a><figcaption>After: the panel fits the answer</figcaption></figure>
-      <figure><a href="images/connectors-onboarding.png" target="_blank" rel="noopener"><img src="images/connectors-onboarding.png" alt="Onboarding hands-on page with Apple apps and Google Workspace rows under computer use"></a><figcaption>Apple apps and Google Workspace, offered at onboarding</figcaption></figure>
-      <figure><a href="images/connectors-google-setup.png" target="_blank" rel="noopener"><img src="images/connectors-google-setup.png" alt="The guided Google Workspace setup sheet with numbered steps"></a><figcaption>Google: your own key, guided</figcaption></figure>
+      <figure><a href="images/quick-after-compact.png" target="_blank" rel="noopener"><img src="images/quick-after-compact.png" alt="The first quick panel: field, a row of bordered context pills, and a foot"></a><figcaption>Before: a field, a row of pills, a foot</figcaption></figure>
+      <figure><a href="images/quick-v2-compact.png" target="_blank" rel="noopener"><img src="images/quick-v2-compact.png" alt="The rebuilt quick panel: one rounded field with plus, the question, mic and send, floating over a desktop"></a><figcaption>Now: one field, floating</figcaption></figure>
+      <figure><a href="images/quick-after-answer.png" target="_blank" rel="noopener"><img src="images/quick-after-answer.png" alt="The first quick panel's thread: a window with a title bar, four icons, and a composer at the foot"></a><figcaption>Before: a window with a header</figcaption></figure>
+      <figure><a href="images/quick-v2-thread.png" target="_blank" rel="noopener"><img src="images/quick-v2-thread.png" alt="The rebuilt thread: the field on top and a card under it with two questions and answers in the chat's bubbles and prose"></a><figcaption>Now: the answer as a card in the chat's style</figcaption></figure>
+      <figure><a href="images/quick-v2-menu.png" target="_blank" rel="noopener"><img src="images/quick-v2-menu.png" alt="The plus menu open under the field: ways to add context with their keys, acting in TextEdit, Commands, Recent, pin and size"></a><figcaption>Everything else is under +</figcaption></figure>
+      <figure><a href="images/quick-v2-unfold.png" target="_blank" rel="noopener"><img src="images/quick-v2-unfold.png" alt="Six frames from 0 to 260 ms of the Commands card unfolding under the field, with no white frame"></a><figcaption>⌘K unfolding, 0–260 ms, frame by frame</figcaption></figure>
     </div>
   </div>
 
@@ -281,7 +275,7 @@
       <div class="row now"><span class="idx">1</span><div><div class="t">Corp harness</div><div class="d">Done only when <b>the full 3D-game prompt runs end to end, autonomously, without collapse</b>. That has never happened yet. Built: the agent mesh, phases 1 and 2a–c (every role a persistent agent, one CEO↔manager channel, gated to the top efforts), the preflight gate, submit verification. Open: phase 3 (emergent concurrency, injecting messages mid tool call, file attachments), coarser decomposition at xhigh/max, inter-agent Q&A with KV caching, and the acceptance run itself.</div></div><span class="pill" data-s="progress">In progress</span></div>
       <div class="row"><span class="idx">2</span><div><div class="t">Lemonade (AMD) as a backend</div><div class="d">An alternative inference server behind the existing <code>baseUrl</code> seam: the fastest route to hardware we can't test.</div></div><span class="pill" data-s="todo">Not started</span></div>
       <div class="row"><span class="idx">3</span><div><div class="t">Connectors with zero instructions</div><div class="d">Done so far: connectors are named in the prompt and shaped as CLI commands, with switches under + › Connectors. Blender works as a command (a model builds scenes with it, verified from inside Blender), and every connector page has a demo card. Not designed yet: one click that installs an add-on into Blender or Unity.</div></div><span class="pill" data-s="partly">Partly</span></div>
-      <div class="row"><span class="idx">4</span><div><div class="t">Access from anywhere, universal hotkey UI</div><div class="d">The quick panel: ⌥⇧Space over any app. Ask with the window, a picked window, a dragged area, the screen, selected text, the clipboard, Finder files or the browser page. Computer use on the app in front, a command palette, pinned and large modes, per-action hotkeys with conflict checks. Verified headless (63/63); the real hotkey and captures need a try on screen.</div></div><span class="pill" data-s="done">Built</span></div>
+      <div class="row"><span class="idx">4</span><div><div class="t">Access from anywhere, universal hotkey UI</div><div class="d">The quick panel: ⌘; over any app, one field with everything else under +. Ask with the window, a picked window, a dragged area, the screen, selected text, the clipboard, Finder files or the browser page. Computer use on the app in front, a command palette, pinned and large modes, per-action hotkeys with conflict checks. Rebuilt after your try on 10-09 (no white flash, the answer as a card). Verified headless (74/74 and a frame-by-frame motion probe); click-through, dragging and ⌘; need your hands.</div></div><span class="pill" data-s="done">Built</span></div>
       <div class="milestone">After step 4, the original vision of the project is fulfilled.</div>
       <div class="row"><span class="idx">5</span><div><div class="t">Ubuntu and Windows, then clustering over Tailscale</div><div class="d">Groundwork only: a per-platform uv installer, and a Tailscale Devices backend (safe reads, adapter, pairing, tokens, trust) with no UI yet.</div></div><span class="pill" data-s="partly">Groundwork</span></div>
       <div class="row"><span class="idx">6</span><div><div class="t">Autonomous fine-tuning</div><div class="d">Planned in <code>deliverables/research/PLAN.md</code>, including the harness LoRA of the 4B. Starts only after step 5.</div></div><span class="pill" data-s="todo">Plan only</span></div>
@@ -294,7 +288,7 @@
     <p class="sub">What each part of Bobble can do now, and what is still open in it.</p>
     <div class="table pillars">
       <div class="row"><div><div class="t">Chat and harness</div><span class="pill" data-s="done">Daily use</span></div><div class="d">Thinking capped on every step, ending in words. Idle models unload after five minutes and load back on the first keystroke. Streaming, queued sends, per-chat state, background runs, child agents, projects, cooperative Stop. Since 10-08: a send that can't go out is held with the reason and a fix; a turn that doesn't finish gets a card with a fix button; tool chains are collapsed with picture thumbnails, a hover card and a lightbox. Still open: the reliability gaps below.</div></div>
-      <div class="row"><div><div class="t">Quick panel</div><span class="pill" data-s="done">Decluttered</span></div><div class="d">⌥⇧Space over any app: ask with context (window, area, screen, selection, clipboard, Finder, browser), computer use on the app in front, a command palette, recent threads. Reviewed and decluttered on 10-09 (one context row, keys on ⌘, a thread that fits its answer). Installed; needs a try on a real screen.</div></div>
+      <div class="row"><div><div class="t">Quick panel</div><span class="pill" data-s="done">Rebuilt 10-09</span></div><div class="d">⌘; over any app: one field that works at once, with every way to add context (window, area, screen, selection, clipboard, Finder, browser), computer use on the app in front, the command palette and recent threads under +. The answer is a card under the field in the chat's own style. A transparent window with CSS motion, so nothing flashes white. Installed; ready for your second try.</div></div>
       <div class="row"><div><div class="t">Onboarding</div><span class="pill" data-s="done">Redone 10-09</span></div><div class="d">Four pages that hold still: welcome, look, how hands-on (guidance and computer use), get running. One "Download and finish" with the real size starts the engine and the 4B in the background; "Skip for now" lands on an empty chat that offers the same download in one click. Fraunces titles, plain words, one model.</div></div>
       <div class="row"><div><div class="t">Visual quality</div><span class="pill" data-s="partly">Pinned 09-24</span></div><div class="d"><b>Done:</b> maths pages that play themselves (the <code>math</code> extension); SVG (OmniSVG pictures plus VFIG figures); inline charts in twelve looks; office renderers fixed. <b>Partly:</b> HyperFrames animations; widgets (built, never run by the model). <b>Not started:</b> websites and UI screens, 3D for games, mixes (a deck with diagrams, data and images), Ming design models, and one generation of each kind we're proud of.</div></div>
       <div class="row"><div><div class="t">Studios</div><span class="pill" data-s="partly">Editors to come</span></div><div class="d">Image (Qwen-Image 2.1 by default), 3D Studio (generate, rig, retopo, texture, Finish in Grey, Color or PBR), audio. Studios as editors with click-to-comment are prototyped; image editor A is redrawn with the chat composer as its input and one "Picture settings" chip. Not built in the app yet.</div></div>
@@ -314,7 +308,7 @@
       <div class="row head"><span>Decision</span><span>Options</span><span>Since</span></div>
       <div class="row"><span class="t">A Google sign-in key, when you want Google</span><span class="d">Google Workspace needs your own Google Cloud "Desktop app" key; Bobble walks you through it (about five minutes, once). GitHub's old commits are left to GitHub's own clean-up, which you said is fine.</span><span class="d">10-09</span></div>
       <div class="row"><span class="t">CI</span><span class="d">Needs a push to the public GitHub repo</span><span class="d">09-23</span></div>
-      <div class="row"><span class="t">Try the quick panel on screen</span><span class="d">⌥⇧Space over any app. Only a person can judge the real hotkey, captures, replacing a selection and full-screen apps.</span><span class="d">10-09</span></div>
+      <div class="row"><span class="t">Try the rebuilt quick panel</span><span class="d">⌘; over any app. Only a person can judge the feel, click-through on the empty part, dragging by the field's edge, captures and full-screen apps.</span><span class="d">10-09</span></div>
     </div>
     <p class="sub" style="margin-top:12px">Decided 10-09: no parking between turns (idle unload instead), thinking capped with an end message, Blender may be touched (verified), "Got it" stays, deep research is the plan card docked above the input, image editor A with a new input bar. Later: rewrite the history, fix all twelve onboarding points, apply the design opinions to the prototypes.</p>
   </section>
@@ -338,7 +332,7 @@
         </ul>
       </div>
       <div class="list">
-        <h3>Smaller known bugs (8)</h3>
+        <h3>Smaller known bugs (7)</h3>
         <ul>
           <li><span class="x">The office chip flickers (1 of 15 probe runs).</span></li>
           <li><span class="x">Image-to-image edits come out too subtle.</span></li>
@@ -347,7 +341,6 @@
           <li><span class="x">⌘Z into a turn that is already answering keeps the partial reply.</span></li>
           <li><span class="x">A message with only a picture can't be rewound.</span></li>
           <li><span class="x">Ladle build in the bundle (excluded, unconfirmed).</span></li>
-          <li><span class="x">A short answer in the quick panel sits in a mostly empty panel.</span></li>
         </ul>
       </div>
     </div>
@@ -376,6 +369,8 @@
     <h2>Recently done</h2>
     <p class="sub">Each item below is verified on screen by a probe, merged to main and installed.</p>
     <div class="log">
+      <div class="e"><div class="when">2026-10-09</div><div class="what">The quick panel rebuilt after your try</div><div class="det">Transparent window, CSS motion, one field with everything else under +, the answer as a card in the chat's style, ⌘; to summon. 74/74 and a motion probe. <code>2493563f</code></div></div>
+      <div class="e"><div class="when">2026-10-09</div><div class="what">The bash reviewer lets a download through</div><div class="det">The other session's fix: the 27B's flags on download-only commands went from 9 of 12 to 0, and dangerous commands are still all caught. <code>81b30c5e</code> <code>7c77d097</code></div></div>
       <div class="e"><div class="when">2026-10-09</div><div class="what">Apple apps and Google Workspace connectors</div><div class="det">Both opt-in and offered at onboarding; Notes, readable iMessages, Google over its own APIs with your key. Every send asks. <code>7e73143b</code></div></div>
       <div class="e"><div class="when">2026-10-09</div><div class="what">The quick panel decluttered</div><div class="det">One context row, keys on ⌘, a thread that fits its answer, four header tools. 69/69. <code>903a8c2a</code></div></div>
       <div class="e"><div class="when">2026-10-09</div><div class="what">The 27B at Q4 on dflash-mlx</div><div class="det">37–39 tok/s isolated with a 4-bit drafter, fitted automatically on a full Mac. <code>8ce7c7e1</code></div></div>
@@ -420,10 +415,10 @@
       <div class="list">
         <h3>State</h3>
         <ul>
-          <li><span class="x">main</span><span class="w"><code>7e73143b</code> (code), history rewritten and pushed 10-09</span></li>
+          <li><span class="x">main</span><span class="w">19 commits ahead of GitHub (a push waits on your OK)</span></li>
           <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">same as main</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
-          <li><span class="x">Installed build</span><span class="w"><code>7e73143b</code></span></li>
+          <li><span class="x">Installed build</span><span class="w"><code>2493563f</code></span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
         </ul>
       </div>

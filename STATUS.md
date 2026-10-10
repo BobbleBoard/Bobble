@@ -1,6 +1,6 @@
 # Bobble — status
 
-Updated: 2026-10-09 20:40 · the repo renamed Bobble; the 27B at Q4 measured (37 tok/s isolated, 2.4×); the quick panel decluttered; Apple apps + Google Workspace as opt-in connectors; every iMessage send asks; the FLIP Fluids test (not passing yet) and the seven harness fixes it found
+Updated: 2026-10-09 22:40 · the quick panel rebuilt after the user's try: no white flash (a transparent window that never resizes), one field with everything else under +, the answer as a card in the chat's own style, ⌘; to summon
 
 ## Where we are (refreshed at the end of every task)
 
@@ -47,13 +47,13 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 | 1 | Corp harness: the full 3D-game prompt end to end, autonomously | in progress. Mesh phases 1 and 2a–c built; phase 3 and the acceptance run open. Never completed end to end |
 | 2 | Lemonade (AMD) backend | not started |
 | 3 | Connectors with zero instructions | partly: CLI connectors, + › Connectors, the Blender command (a model now builds scenes with it, verified from inside Blender), demo cards. One-click injection undesigned |
-| 4 | Access from anywhere / hotkey UI | **built (2026-10-09)**: the quick panel (⌥⇧Space), window/area/screen/selection/clipboard/Finder/browser context, computer use on the app in front, command palette. Verified headless (63/63); the real hotkey, captures and full-screen apps still need a try on screen |
+| 4 | Access from anywhere / hotkey UI | **built, rebuilt 2026-10-09 after the user's try**: the quick panel (⌘;), one field with window/area/screen/selection/clipboard/Finder/browser context and computer use under +, the answer as a card under it, command palette. Verified headless (74/74 + a frame-by-frame motion probe); click-through, dragging and ⌘; need a try on screen |
 | 5 | Ubuntu + Windows, Tailscale clustering | groundwork: uv installer, Devices backend, no UI |
 | 6 | Autonomous fine-tuning | plan only, strictly after 5 |
 
 **Product today.**
 - Chat and harness: in daily use. Thinking is capped on every step and always ends in words; idle models unload after five minutes.
-- Quick panel: new, installed.
+- Quick panel: rebuilt and installed (§ report below); the user tried the first version on screen.
 - Visual quality: math, SVG, charts and office renderers done. HyperFrames and widgets partly. Websites, 3D-for-games and mixes not started.
 - Studios: working; the editors are still to come (image editor A chosen, with a new input bar; deep research as a plan card above the input).
 - Models: working.
@@ -62,33 +62,19 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 - Design language: mostly wired. The Made card and the toolbar are left. The five design prototypes are redrawn in it.
 - Big-push tracks: mostly prototypes or plans.
 
-**Waiting on the user (§2).** A try of the quick panel on a real screen (now decluttered), CI (unblocked), and a Google sign-in key when they want Google Workspace. GitHub's old commits are left to GitHub's own clean-up (the user: fine within about a week).
+**Waiting on the user (§2).** Another try of the rebuilt quick panel (⌘;), CI (unblocked), and a Google sign-in key when they want Google Workspace. GitHub's old commits are left to GitHub's own clean-up (the user: fine within about a week).
 
-**Open (§7, §8).** 8 reliability gaps, 8 smaller bugs.
+**Open (§7, §8).** 8 reliability gaps, 8 smaller bugs (the quick panel's short-answer one is fixed: its card fits the answer).
 
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
-**Changed this update.**
-- **The repo is renamed** to BobbleBoard/Bobble (old URLs redirect).
-- **The 27B at Q4, measured on every engine.**
-  - dflash-mlx with a 4-bit DFlash2 drafter: 37–39 tok/s on code, 27 on prose, prefill 350–380 tok/s. llama.cpp Q3 does 16 tok/s.
-  - Measured alone, it only fits when a model over half the machine's memory gets smaller drafter, prefill and cache settings; those are now applied automatically.
-  - Inside the app, with Blender open, it still runs out of GPU memory at 6–10k tokens of context. The robust 27B today is llama.cpp Q3 at 16 tok/s; the pinned one-model engine is the way to keep the 2.4×.
-- **The quick panel, reviewed and decluttered.**
-  - One row of context with More; key hints only while ⌘ is held.
-  - A thread as tall as its answer (a one-line answer used to sit in a 560 px window).
-  - Four header tools instead of eight, and one + in the field.
-  - 69/69 headless checks.
-- **Apple apps and Google Workspace as opt-in connectors,** offered on onboarding next to computer use; Notes, readable iMessages, names for numbers.
-- **Every iMessage send asks first:** it used to send without a question in the default mode.
-- **The FLIP Fluids test** ("Get flip fluids set up and working in blender…", benchmark 7): nine runs, not passing yet. Each run found a general fault, all fixed:
-  - an engine that died mid-reply looked like an empty answer;
-  - failures were on the page and the model wrote success anyway, so a bash or read result now says its failure in words;
-  - a missing path asked for again now gets its folder's real listing;
-  - the model copied a context-trim marker back as its command, which is now refused;
-  - the reviewer stopped plain downloads (the other session's fix, merged);
-  - the probe's Blender profile is now where `~` says it is.
-  - The best run downloaded, verified and extracted the real add-on with no invented step. The last one died when the memory guardian parked the 27B between two steps (filed as its own task).
+**Changed this update.** The quick panel, rebuilt after the user tried it ("great animations… but").
+- **No white flash.** Opening Commands and the ✕ both flashed white: macOS resized or hid an opaque window before the page caught up. The window is now transparent and never resized to its content. Growing, fading and widening are all CSS, and its empty part lets clicks through to the app behind.
+- **One way out.** ✕, Esc, a click outside and the hotkey all fade the panel for 140 ms, and only then does the window go.
+- **One field that works at once.** Compact is +, the question, the mic and send. Everything else is under +, each with its key: the window, a picked window, an area, the screen, the clipboard, acting in the app, Commands, Recent, pin and size. The rows of bordered pills are gone. Context sits in the field as quiet tokens, and pictures as thumbnails. Acting in an app is a scope token before the text. Selected text adds one quiet line of suggestions.
+- **The answer reads like Bobble.** It sits in a card under the field, in the app's own surface and shadow, drawn the way the chat draws it: its bubble, prose, activity chain and quiet action bar. It has no window header and no title. It unfolds top-down as the answer arrives.
+- **⌘; summons** (was ⌥⇧Space). Settings notes that it shadows text apps' "Check Document Now". A settings file still on the old default moves to ⌘; once.
+- Reference: lcoutodemos/clui-cc (the comparison is in the report below). 74/74 headless checks, plus a probe that pauses the transitions and films them frame by frame.
 
 ## Backlog — everything discussed and not yet done (consolidated 2026-10-08)
 
@@ -173,7 +159,7 @@ Decided 2026-10-09 (the user): the 27B is no longer parked between turns — eve
 - "What time is it" sometimes runs `date` instead of the connector.
 
 ### 8. Smaller known bugs
-The office chip flicker (1 of 15 probe runs) · the composer prime on rapid-mlx works now (a chat-endpoint prime, `0b4c361c`); an attachment prefix on it is unmeasured · a short answer in the quick panel sits in a mostly empty panel · img2img edits are subtle (the instruction editor needs the 3D engine) · a finished card remounts into the chain when the next tool call starts · a picture embedded in the reply shows twice · ⌘Z into a turn already answering keeps the partial reply · an image-only message can't be rewound · the Ladle build in the bundle (excluded `68cf0219`, unconfirmed) · ~60 unused old icon files in the design artifact's storage.
+The office chip flicker (1 of 15 probe runs) · the composer prime on rapid-mlx works now (a chat-endpoint prime, `0b4c361c`); an attachment prefix on it is unmeasured · img2img edits are subtle (the instruction editor needs the 3D engine) · a finished card remounts into the chain when the next tool call starts · a picture embedded in the reply shows twice · ⌘Z into a turn already answering keeps the partial reply · an image-only message can't be rewound · the Ladle build in the bundle (excluded `68cf0219`, unconfirmed) · ~60 unused old icon files in the design artifact's storage.
 
 
 ### 9. Onboarding — DONE 2026-10-09 (the user: "agreed on all your onboarding points, you can fix them as you see necessary")
@@ -191,6 +177,30 @@ All twelve points from the 2026-10-09 walk are done. `tests/e2e/onboarding-look.
 - One primary, "Download and finish · 6.2 GB", next to a quiet "Skip for now". Nothing waits: the engines install and the model downloads in the background. If an engine fails, the model still downloads; it runs on llama.cpp.
 - The empty chat offers the same download in one click and becomes its progress, pause and failure. The tips popover waits until a model is on the Mac.
 - Fraunces titles; teal and neutral colours; card hover no longer looks selected; the app list starts loading on page one, so the grid is full when its page opens.
+
+## Report — 2026-10-09 night: the quick panel rebuilt (the user's try)
+
+The user: opening Commands "shows the whole window as white and then fills it in statically"; the top-right ✕ "flashes white rather than pressing esc which does a clean animation"; the inline pills "feel really weird"; ⌥⇧Space is awkward; "ideally this input bar is just immediately working from a single prompt… then if the user wants more control they can unravel the options"; the thread "looks really generic blocky… just a new window put there". They asked for references, Clui among them.
+
+**What Clui CC does differently** (lcoutodemos/clui-cc, read from its source):
+| | Clui CC | Bobble's panel before | Bobble's panel now |
+|---|---|---|---|
+| Window | Fixed size, transparent, no OS shadow; renderer resize events ignored "to prevent jank" | Opaque, resized by macOS to hug the content, animated | Fixed size per size, transparent, never resized to content |
+| Empty area | Click-through (`setIgnoreMouseEvents` with `forward`), toggled on hover | None: the window was the panel | Same as Clui |
+| Motion | All in the renderer (framer-motion, 0.26 s, ease 0.4/0/0.1/1) | `setBounds(…, animate)` | CSS on Clui's curve; fades on the app's enter/exit curves |
+| Input | A 46 px pill; attach, screenshot and skills as round buttons that expand on hover | Field, a row of labelled pills, a foot | A 56 px field: +, the question, mic, send; the rest under + |
+| Answer | A card above the pill, height animating 0 ↔ auto | A window with a header, title and four tools | A card under the field in the chat's own style; no header |
+| Drag | Manual window drag | CSS drag regions | Manual drag by the field's edge (a CSS drag region would swallow the pointer moves the click-through needs) |
+Not taken: Clui's hover-expanding circle buttons (the + menu lists every action with its key instead) and its placement at the bottom of the screen (the panel stays where Spotlight is).
+
+**Checked.** `quick-panel-probe` 74/74, light and dark. `quick-panel-motion-probe` holds every CSS transition at its first frame and steps through it, for ⌘K unfolding, an answer arriving and ✕ fading; no frame paints white where the desktop is. The 3,825 desktop unit tests pass. Installed (`ship:local`, packaged probes OK) and relaunched in the background.
+
+**Not proven headless** (a probe never shows the window or presses a real global key): click-through on the real screen, dragging, and ⌘; itself.
+
+![Compact: one field](deliverables/status/images/quick-v2-compact.png)
+![Everything else under +](deliverables/status/images/quick-v2-menu.png)
+![A thread in the chat's own style](deliverables/status/images/quick-v2-thread.png)
+![⌘K unfolding, frame by frame](deliverables/status/images/quick-v2-unfold.png)
 
 ## Report — 2026-10-09 evening: rename, the 27B at Q4, the quick panel, Apple + Google connectors, the FLIP Fluids test
 
