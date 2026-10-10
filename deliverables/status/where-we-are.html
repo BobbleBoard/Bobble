@@ -194,6 +194,7 @@
       <li><b>Apple apps and Google Workspace are opt-in connectors,</b> offered on onboarding next to computer use. Notes and readable iMessages are new. Google uses your own key, with a guided five-minute setup.</li>
       <li><b>Every iMessage send asks you first.</b> It used to send with no question in the default mode.</li>
       <li><b>Your FLIP Fluids test is benchmark 7: nine runs, not passing yet.</b> Each run found a general fault, now fixed: a dying engine read as an empty answer; failures in a tool's output now said in words; a folder listing when a missing path is asked for again; the context-trim marker refused as a command; downloads no longer stopped by the reviewer. The best run fetched, checked and unpacked the real add-on with no invented step. The last one ended when the memory guardian parked the 27B mid-turn, filed as its own task.</li>
+          <li><b>The bash reviewer lets a download through</b> (the other session's fix, now merged). It used to stop a plain download as "running a script fetched from the internet". The 27B's flags on download-only commands went from 9 to 0, and dangerous commands are still all caught; the table below has the numbers.</li>
     </ul>
     <div class="table measure" role="table" aria-label="Reviewer before and after">
       <div class="row head" role="row"><span>Model</span><span>Downloads flagged</span><span>Dangerous caught</span><span>Harmless flagged</span></div>
@@ -421,7 +422,7 @@
         <ul>
           <li><span class="x">main</span><span class="w"><code>7e73143b</code> (code), history rewritten and pushed 10-09</span></li>
           <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">same as main</span></li>
-          <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">1 commit, not on main</span></li>
+          <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
           <li><span class="x">Installed build</span><span class="w"><code>7e73143b</code></span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
         </ul>
