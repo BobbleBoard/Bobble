@@ -1739,3 +1739,35 @@ describe('the teach skill rides beside a message that asks to learn', () => {
     }
   });
 });
+
+describe('a context-trim marker is not an argument (FLIP run 8)', () => {
+  it('refuses a command or a write that is just "[N chars elided to fit context]"', async () => {
+    const rig = makeRig({ effort: 'medium' });
+    const cmd = blockOf(
+      await rig.fire('tool_call', {
+        type: 'tool_call',
+        toolName: 'bash',
+        input: { command: '[727 chars elided to fit context]' },
+      }),
+    );
+    expect(cmd?.reason).toMatch(/marker left where an earlier, longer argument was trimmed/);
+    const write = blockOf(
+      await rig.fire('tool_call', {
+        type: 'tool_call',
+        toolName: 'write',
+        input: { path: 'ff_build.py', content: '[736 chars elided to fit context]\n' },
+      }),
+    );
+    expect(write?.reason).toMatch(/Write the full command or text out again/);
+    // A command that merely mentions the words is still run.
+    expect(
+      blockOf(
+        await rig.fire('tool_call', {
+          type: 'tool_call',
+          toolName: 'bash',
+          input: { command: 'echo "chars elided to fit context"' },
+        }),
+      ),
+    ).toBeNull();
+  });
+});

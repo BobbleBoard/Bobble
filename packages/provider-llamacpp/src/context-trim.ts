@@ -206,6 +206,15 @@ export function elidedArgument(chars: number): string {
 }
 const ELIDED = /^\[\d+ chars elided to fit context\]$/;
 
+/**
+ * Whether a string is exactly the marker {@link elidedArgument} leaves. The
+ * harness refuses a NEW call that carries one (a model copied it back as its
+ * command — see harness admitToolCall).
+ */
+export function isElidedArgument(value: string): boolean {
+  return ELIDED.test(value.trim());
+}
+
 /** What an older thought becomes once tool output alone could not make room. */
 export const OVERFLOW_THOUGHT_PLACEHOLDER = '[earlier thinking trimmed to fit context]';
 

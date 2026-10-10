@@ -34,6 +34,7 @@ import type {
   ExtensionContext,
 } from '@mariozechner/pi-coding-agent';
 import { createBashToolDefinition } from '@mariozechner/pi-coding-agent';
+import { isElidedArgument } from '@pi-desktop/provider-llamacpp';
 import { sharedConnectors, sharedTool, sharedToolNames } from '@pi-desktop/tool-bus';
 import { registerCompactionGate } from './compaction-gate.js';
 import { corpToolEnabled, registerCreateHierarchyTool } from './corp/promote-tool.js';
@@ -4185,6 +4186,15 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
    * much as one a tool call writes. `ctx` is null only for a command run before
    * any session event.
    */
+  /** Whether any string in a tool call's arguments is exactly a context-trim marker. */
+  function carriesElidedArgument(value: unknown, depth = 0): boolean {
+    if (typeof value === 'string') return isElidedArgument(value);
+    if (depth >= 3 || value === null || typeof value !== 'object') return false;
+    return Object.values(value as Record<string, unknown>).some((v) =>
+      carriesElidedArgument(v, depth + 1),
+    );
+  }
+
   function admitToolCall(
     event: { readonly toolName: string; readonly input: unknown },
     ctx: ExtensionContext | null,
@@ -4203,6 +4213,25 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      */
     if (forbidden.has(event.toolName)) {
       return { block: true, reason: forbiddenReason(event.toolName) };
+    }
+    /*
+     * A PLACEHOLDER IS NOT AN ARGUMENT.
+     *
+     * MEASURED 2026-10-09, FLIP run 8 (the 27B, a long Blender session): once
+     * the context was trimmed, its own older calls read `[727 chars elided to
+     * fit context]` where the long command had been (context-trim.ts), and it
+     * copied that back as its NEXT command — three times, each answered
+     * "/bin/bash: [727: command not found", and an edit the same way. The
+     * marker means "something long was here"; it is never something to run.
+     */
+    if (carriesElidedArgument(event.input)) {
+      return {
+        block: true,
+        reason:
+          'One of these arguments is "[… chars elided to fit context]": the marker left where an ' +
+          'earlier, longer argument was trimmed from the conversation, not something to run or ' +
+          'write. Write the full command or text out again.',
+      };
     }
     if (ctx !== null) warnIfSmallModelForCapability(event.toolName, event.input, ctx);
     /*
@@ -5209,6 +5238,16 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         };
       }
       return;
+    }
+    /* The read tool's own failure, said the same way (failure-salience.ts): on
+       FLIP run 8 the 27B "looked at" two renders that came back ENOENT and
+       described the splash in them. */
+    if (event.toolName === 'read' && event.isError === true) {
+      const said = event.content.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
+      const note = failureNote(said);
+      if (note !== null) {
+        return { content: [...event.content, { type: 'text' as const, text: `\n\n${note}` }] };
+      }
     }
     if (!TRUNCATE_TOOLS.has(event.toolName)) return;
     let changed = false;

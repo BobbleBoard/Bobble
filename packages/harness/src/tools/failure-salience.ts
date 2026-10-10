@@ -59,6 +59,17 @@ const SIGNATURES: readonly Signature[] = [
     say: (m) => `there is no "${m[1]}" command on this Mac`,
   },
   {
+    // A connector's own word that its app is gone (blender.ts notListeningMessage).
+    test: /\b([A-Z][\w.]+(?: [A-Z][\w.]+)?) isn't open\b/,
+    say: (m) =>
+      `${m[1]} is not running, so nothing you sent it ran; open it again before anything else`,
+  },
+  {
+    // The read tool's own missing file (it is not bash, so no "No such file" line).
+    test: /ENOENT: no such file or directory, (?:access|open|stat) '([^']+)'/,
+    say: (m) => `"${m[1]}" does not exist, so there is nothing there to look at`,
+  },
+  {
     test: /Blender raised an error/,
     say: () => 'Blender raised an error, so that code did not finish',
   },

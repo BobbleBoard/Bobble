@@ -119,3 +119,21 @@ describe('a path asked for again gets what is actually there', () => {
     expect(missingAgainNote('a/b.py', 2, '/x/a', null)).toMatch(/neither does its folder/);
   });
 });
+
+describe('failure salience — the run where Blender went away (FLIP run 8)', () => {
+  it("an app that isn't open: nothing sent to it ran", () => {
+    expect(
+      failuresIn(
+        "Blender isn't open. Open it with `open -a Blender`, give its MCP add-on a few seconds to start listening, then run this again.",
+      ),
+    ).toEqual([
+      'Blender is not running, so nothing you sent it ran; open it again before anything else',
+    ]);
+  });
+
+  it('a picture the read tool could not find is not something to describe', () => {
+    expect(
+      failuresIn("ENOENT: no such file or directory, access '/w/chat/ff_frame40.png'"),
+    ).toEqual(['"/w/chat/ff_frame40.png" does not exist, so there is nothing there to look at']);
+  });
+});
