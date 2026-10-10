@@ -1,6 +1,6 @@
 # Bobble — status
 
-Updated: 2026-10-09 22:40 · the quick panel rebuilt after the user's try: no white flash (a transparent window that never resizes), one field with everything else under +, the answer as a card in the chat's own style, ⌘; to summon
+Updated: 2026-10-09 23:40 · the quick panel: no ✕, every window on screen pickable (ask about it, or Use it), a spring in and a shrink out
 
 ## Where we are (refreshed at the end of every task)
 
@@ -47,7 +47,7 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 | 1 | Corp harness: the full 3D-game prompt end to end, autonomously | in progress. Mesh phases 1 and 2a–c built; phase 3 and the acceptance run open. Never completed end to end |
 | 2 | Lemonade (AMD) backend | not started |
 | 3 | Connectors with zero instructions | partly: CLI connectors, + › Connectors, the Blender command (a model now builds scenes with it, verified from inside Blender), demo cards. One-click injection undesigned |
-| 4 | Access from anywhere / hotkey UI | **built, rebuilt 2026-10-09 after the user's try**: the quick panel (⌘;), one field with window/area/screen/selection/clipboard/Finder/browser context and computer use under +, the answer as a card under it, command palette. Verified headless (74/74 + a frame-by-frame motion probe); click-through, dragging and ⌘; need a try on screen |
+| 4 | Access from anywhere / hotkey UI | **built, rebuilt 2026-10-09 after the user's try**: the quick panel (⌘;), one field with window/area/screen/selection/clipboard/Finder/browser context and computer use under +, every window on screen pickable (ask about it or Use it), the answer as a card under it, command palette. Verified headless (76/76 + a frame-by-frame motion probe); click-through, dragging and ⌘; need a try on screen |
 | 5 | Ubuntu + Windows, Tailscale clustering | groundwork: uv installer, Devices backend, no UI |
 | 6 | Autonomous fine-tuning | plan only, strictly after 5 |
 
@@ -68,13 +68,11 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
-**Changed this update.** The quick panel, rebuilt after the user tried it ("great animations… but").
-- **No white flash.** Opening Commands and the ✕ both flashed white: macOS resized or hid an opaque window before the page caught up. The window is now transparent and never resized to its content. Growing, fading and widening are all CSS, and its empty part lets clicks through to the app behind.
-- **One way out.** ✕, Esc, a click outside and the hotkey all fade the panel for 140 ms, and only then does the window go.
-- **One field that works at once.** Compact is +, the question, the mic and send. Everything else is under +, each with its key: the window, a picked window, an area, the screen, the clipboard, acting in the app, Commands, Recent, pin and size. The rows of bordered pills are gone. Context sits in the field as quiet tokens, and pictures as thumbnails. Acting in an app is a scope token before the text. Selected text adds one quiet line of suggestions.
-- **The answer reads like Bobble.** It sits in a card under the field, in the app's own surface and shadow, drawn the way the chat draws it: its bubble, prose, activity chain and quiet action bar. It has no window header and no title. It unfolds top-down as the answer arrives.
-- **⌘; summons** (was ⌥⇧Space). Settings notes that it shadows text apps' "Check Document Now". A settings file still on the old default moves to ⌘; once.
-- Reference: lcoutodemos/clui-cc (the comparison is in the report below). 74/74 headless checks, plus a probe that pauses the transitions and films them frame by frame.
+**Changed this update.** The quick panel, after the user's notes on the rebuild.
+- **No ✕.** Esc, a click outside and ⌘; put it away.
+- **Every window on screen is pickable** (⌘2, "A window on screen"). Every window is outlined and named at once, with its app's real icon; the label sits at the window's foot, never on its title, and the desktop between windows is dimmed. Click a window to ask about it. "Use <App>" on the window under the pointer hands that app to computer use, and the field shows that app's own icon. The list of windows is still in ⌘K.
+- **It springs in.** It grows from 90% past its full size and settles back over 460 ms. It shrinks to 94% as it fades out over 160 ms. The answer card's height rides the app's spring curve too.
+- 76/76 headless checks; the motion probe films the summon too.
 
 ## Backlog — everything discussed and not yet done (consolidated 2026-10-08)
 
@@ -177,6 +175,19 @@ All twelve points from the 2026-10-09 walk are done. `tests/e2e/onboarding-look.
 - One primary, "Download and finish · 6.2 GB", next to a quiet "Skip for now". Nothing waits: the engines install and the model downloads in the background. If an engine fails, the model still downloads; it runs on llama.cpp.
 - The empty chat offers the same download in one click and becomes its progress, pause and failure. The tips popover waits until a model is on the Mac.
 - Fraunces titles; teal and neutral colours; card hover no longer looks selected; the app list starts loading on page one, so the grid is full when its page opens.
+
+## Report — 2026-10-09 late night: no ✕, every window pickable, a spring
+
+The user: "I don't like the top right X, maybe also have all windows on screen be clickable to select them for screenshot/interaction"; "animation shouldn't just be fade in/fade out it should maybe have a little wobble in or a sizing".
+
+- The ✕ is removed.
+- ⌘2 opens the window overlay with every window outlined and named. Clicking a window asks about it; "Use <App>" works in it.
+- In: a small spring (90% → 101.8% → 99.5% → 100%). Out: a shrink with the fade.
+- Checked: `quick-panel-probe` 76/76 (every window named with its icon, the hovered one offers Use, Use puts Safari in the field). `quick-panel-motion-probe` films the summon, ⌘K, an answer and Esc. 3,825 unit tests pass. Installed.
+- Not proven headless: the overlay over real windows (a probe draws stand-ins).
+
+![Every window named; the one under the pointer offers Use](deliverables/status/images/quick-v3-pick.png)
+![The summon, frame by frame](deliverables/status/images/quick-v3-summon.png)
 
 ## Report — 2026-10-09 night: the quick panel rebuilt (the user's try)
 
