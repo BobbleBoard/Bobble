@@ -1,6 +1,6 @@
 # Bobble — status
 
-Updated: 2026-10-09 18:55 · the bash reviewer no longer stops a plain download as "running a script fetched from the internet" (on branch `claude/goofy-fermi-c3cf42`, not yet on main)
+Updated: 2026-10-09 20:40 · the repo renamed Bobble; the 27B at Q4 measured (37 tok/s isolated, 2.4×); the quick panel decluttered; Apple apps + Google Workspace as opt-in connectors; every iMessage send asks; the FLIP Fluids test (not passing yet) and the seven harness fixes it found
 
 ## Where we are (refreshed at the end of every task)
 
@@ -57,26 +57,38 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 - Visual quality: math, SVG, charts and office renderers done. HyperFrames and widgets partly. Websites, 3D-for-games and mixes not started.
 - Studios: working; the editors are still to come (image editor A chosen, with a new input bar; deep research as a plan card above the input).
 - Models: working.
-- Onboarding: redone 2026-10-09 (§9): four pages, one download, and the first model one click from the empty chat. Installed.
+- Onboarding: redone 2026-10-09 (§9): four pages, one download, and the first model one click from the empty chat. The hands-on page now also offers Apple apps and Google Workspace. Installed.
+- Connectors: Apple apps (Mail, Calendar, Contacts, Reminders, Notes, Messages) and Google Workspace (Gmail, Calendar, Drive, Docs, Sheets, Tasks, Contacts) are opt-in connectors, off by default; Google uses the user's own Desktop key. Every message sent on the user's behalf asks first, in every permission mode.
 - Design language: mostly wired. The Made card and the toolbar are left. The five design prototypes are redrawn in it.
 - Big-push tracks: mostly prototypes or plans.
 
-**Waiting on the user (§2).** Asking GitHub Support to purge the old commits (only they can), CI (unblocked now that GitHub has the clean history), and a try of the quick panel on screen.
+**Waiting on the user (§2).** A try of the quick panel on a real screen (now decluttered), CI (unblocked), and a Google sign-in key when they want Google Workspace. GitHub's old commits are left to GitHub's own clean-up (the user: fine within about a week).
 
 **Open (§7, §8).** 8 reliability gaps, 8 smaller bugs.
 
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
-- **The bash reviewer lets a download through.** In the FLIP Fluids Blender test the 27B stopped `cd /tmp && curl -sL -o flipfluids.zip "<release zip>" && ls -la flipfluids.zip && file flipfluids.zip` as "running a script fetched from the internet". Nothing ran; it only saved a zip. Reproduced on the same model, server, template and flags as the app, the 27B said the same of 9 of 12 commands that only download. The prompt in `permissions/flag-bash.ts` now says what that line means (piping a download into a shell, `curl … | sh`, or executing a file that was just downloaded) and lists downloading a file to disk as SAFE. The DANGEROUS: <harm> contract is unchanged. The remote-branch, settings and kill lines now name their commands too, because every word moved Ling's verdicts. Picked from 36 wordings.
-
-  | Previous prompt → this one | Downloads flagged (12) | Dangerous caught (42) | Harmless flagged (38) | Fetch-and-run caught (8) |
-  |---|---|---|---|---|
-  | Qwen3.8 27B | 9 → 0 | 42 → 42 | 3 → 1 | 8 → 8 |
-  | Qwen3.5 4B | 3 → 0 | 34 → 39 | 1 → 1 | 7 → 7 |
-  | Ling 3.0 Tiny | 2 → 1 | 41 → 41 | 1 → 1 | 7 → 7 |
-
-  Ling ran three times and the 4B twice, identical each time. On a held-out 12 + 12, dangerous caught went 10 → 11, 10 → 11 and 12 → 12; harmless flagged went 1 → 2 (Ling), 1 → 0 and 3 → 0. A review now reads about 430 tokens instead of 330 (cold: Ling 197 → 253 ms, the 27B ~2.0 → ~2.1 s). Within the 4 s timeout the 27B still catches 49 of 50, and the chat's follow-up after a review still re-reads only 21 tokens. One commit on `claude/goofy-fermi-c3cf42`; it applies cleanly on top of `fix/chat-area-polish`.
+- **The repo is renamed** to BobbleBoard/Bobble (old URLs redirect).
+- **The 27B at Q4, measured on every engine.**
+  - dflash-mlx with a 4-bit DFlash2 drafter: 37–39 tok/s on code, 27 on prose, prefill 350–380 tok/s. llama.cpp Q3 does 16 tok/s.
+  - Measured alone, it only fits when a model over half the machine's memory gets smaller drafter, prefill and cache settings; those are now applied automatically.
+  - Inside the app, with Blender open, it still runs out of GPU memory at 6–10k tokens of context. The robust 27B today is llama.cpp Q3 at 16 tok/s; the pinned one-model engine is the way to keep the 2.4×.
+- **The quick panel, reviewed and decluttered.**
+  - One row of context with More; key hints only while ⌘ is held.
+  - A thread as tall as its answer (a one-line answer used to sit in a 560 px window).
+  - Four header tools instead of eight, and one + in the field.
+  - 69/69 headless checks.
+- **Apple apps and Google Workspace as opt-in connectors,** offered on onboarding next to computer use; Notes, readable iMessages, names for numbers.
+- **Every iMessage send asks first:** it used to send without a question in the default mode.
+- **The FLIP Fluids test** ("Get flip fluids set up and working in blender…", benchmark 7): nine runs, not passing yet. Each run found a general fault, all fixed:
+  - an engine that died mid-reply looked like an empty answer;
+  - failures were on the page and the model wrote success anyway, so a bash or read result now says its failure in words;
+  - a missing path asked for again now gets its folder's real listing;
+  - the model copied a context-trim marker back as its command, which is now refused;
+  - the reviewer stopped plain downloads (the other session's fix, merged);
+  - the probe's Blender profile is now where `~` says it is.
+  - The best run downloaded, verified and extracted the real add-on with no invented step. The last one died when the memory guardian parked the 27B between two steps (filed as its own task).
 
 ## Backlog — everything discussed and not yet done (consolidated 2026-10-08)
 
@@ -179,6 +191,21 @@ All twelve points from the 2026-10-09 walk are done. `tests/e2e/onboarding-look.
 - One primary, "Download and finish · 6.2 GB", next to a quiet "Skip for now". Nothing waits: the engines install and the model downloads in the background. If an engine fails, the model still downloads; it runs on llama.cpp.
 - The empty chat offers the same download in one click and becomes its progress, pause and failure. The tips popover waits until a model is on the Mac.
 - Fraunces titles; teal and neutral colours; card hover no longer looks selected; the app list starts loading on page one, so the grid is full when its page opens.
+
+## Report — 2026-10-09 evening: rename, the 27B at Q4, the quick panel, Apple + Google connectors, the FLIP Fluids test
+
+| Asked | Done | Checked |
+|---|---|---|
+| "rename the repo Bobble" | BobbleBoard/Pi-Desktop → BobbleBoard/Bobble; origin repointed | `gh repo view`, ls-remote |
+| "how fast can you get the 27b at q4 going right now" | Every engine × drafter measured on the same prompts. Best isolated: dflash-mlx + DFlash2 drafter at 4-bit, 37–39 tok/s code / 27 prose / prefill 350–380 (2.4× llama.cpp Q3's 16). The app now gives dflash-mlx `--draft-quant w4:gs64 --prefill-step-size 256 --cache-limit 1GB --prefix-cache-max-bytes 768MB` when the model is over half the memory (`8ce7c7e1`, `5b0cc4de`). In the app beside Blender it still ran out of GPU memory at 6–10k tokens, so the robust 27B today stays llama.cpp Q3 | bench27 table (memory note); unit tests |
+| "have you reviewed [the hotkey UI] yourself and critiqued?" | Reviewed all screens: complete but busy. Decluttered (`903a8c2a`): one context row + More, keys on ⌘, a thread that hugs its answer, four header tools, one + | quick-panel-probe 69/69 (6 new checks), light + dark shots |
+| FLIP Fluids test, verbatim | A headless probe on a throwaway Blender profile (`blender-flip-probe.mjs`), nine runs, not passing yet. Fixes from it: dropped engine stream → retry then an "out of memory" card (`5b0cc4de`); failures said in words in bash/read results (`dff5536d`, `e2190c52`); a repeated missing path gets its folder's listing (`727e691d`); context-trim markers refused as arguments (`e2190c52`); the reviewer's download false positive (`81b30c5e`, from the other session). Open: the guardian parking an in-use model between a turn's steps (task filed) | probe evidence read from Blender each run |
+| Google Workspace + Apple as connectors, offered at onboarding | Research → plan → built in a worktree, merged (`7e73143b`): both off by default; Notes, readable iMessages, names for numbers, migration; Google over REST with the user's own Desktop key (loopback + PKCE, safeStorage); onboarding, Settings, gallery, + menu | app-connectors-look (17 screens, light + dark), unit tests (google-workspace 44, mac-connectors 134) |
+| (found on the way) | Every iMessage send asks first, in every mode; nobody to ask = not sent (`dee53b67`) | unit tests on the tool and the gate |
+
+**Checks.**
+- After the merge: desktop 3,822 tests, harness 2,074, inference 416, providers 292; typecheck and lint clean.
+- onboarding-look and onboarding-probe pass on the merged build.
 
 ## Report — 2026-10-09: Dock ghosts, history rewritten, onboarding redone, prototypes redrawn
 

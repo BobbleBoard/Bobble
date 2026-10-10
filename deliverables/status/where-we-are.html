@@ -171,15 +171,15 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-10-09, 18:55</b></span>
-    <span class="chip">main <b>91d6bf79</b></span>
+    <span class="chip">Updated <b>2026-10-09, 20:40</b></span>
+    <span class="chip">main <b>7e73143b</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
 
   <div class="glance">
     <div class="stat"><div class="k">Roadmap</div><div class="v">Step 1 of 6</div><div class="n">The corp harness has never run the 3D-game prompt end to end</div></div>
-    <div class="stat"><div class="k">Waiting on you</div><div class="v">3 items</div><div class="n">Ask GitHub to purge old commits, CI, try the quick panel on screen</div></div>
+    <div class="stat"><div class="k">Waiting on you</div><div class="v">3 items</div><div class="n">Try the quick panel on screen, CI, a Google key when you want Google</div></div>
     <div class="stat"><div class="k">Reliability gaps</div><div class="v">8 open</div><div class="n">Loops, the 27B's cold start, compaction, swap</div></div>
     <div class="stat"><div class="k">Smaller bugs</div><div class="v">8 known</div><div class="n">None that blocks a task</div></div>
     <div class="stat"><div class="k">Roadmap step 4</div><div class="v">Built</div><div class="n">The quick panel, ⌥⇧Space, installed</div></div>
@@ -188,15 +188,26 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
-      <li><b>The bash reviewer lets a download through.</b> In the FLIP Fluids Blender test the 27B stopped <code>curl -sL -o flipfluids.zip &lt;release zip&gt;</code> as "running a script fetched from the internet", though nothing ran: it only saved a zip. Reproduced on the same model and flags as the app, the 27B said the same of 9 of 12 commands that only download. The reviewer's prompt now says what that line means (piping a download into a shell, or running a file that was just downloaded) and lists saving a download as safe. The "DANGEROUS: what harm" answer format is unchanged.</li>
-      <li><b>Small models move on every word,</b> so the remote-branch, settings and kill lines now name their commands too, and one phrase keeps the 4B from reading <code>./run.sh</code> as a download being run. Picked from 36 wordings, measured on the sets the code cites plus 12 downloads and 8 fetch-and-run commands. Within the 4 s timeout the 27B still catches 49 of 50, and a review still costs the chat no re-prefill. A review now reads about 430 tokens instead of 330.</li>
-      <li>On branch <code>claude/goofy-fermi-c3cf42</code> (one commit, "the bash reviewer says a download is saved, not run"). It applies cleanly on top of <code>fix/chat-area-polish</code>. Not on main or installed yet.</li>
+      <li><b>The repo is renamed</b> to BobbleBoard/Bobble; old links redirect.</li>
+      <li><b>The 27B at Q4, measured on every engine.</b> dflash-mlx with a 4-bit DFlash2 drafter: 37–39 tok/s on code and 27 on prose, about 2.4× llama.cpp Q3's 16. It now fits by default when a model fills over half the memory. Beside Blender, inside the app, it still runs out of GPU memory at 6–10k tokens, so the robust 27B today stays llama.cpp Q3. The pinned one-model engine is the way to keep the 2.4×.</li>
+      <li><b>The quick panel, reviewed and decluttered:</b> one row of context with More, key hints only while ⌘ is held, a thread as tall as its answer, four header tools instead of eight, and one + in the field. 69/69 checks.</li>
+      <li><b>Apple apps and Google Workspace are opt-in connectors,</b> offered on onboarding next to computer use. Notes and readable iMessages are new. Google uses your own key, with a guided five-minute setup.</li>
+      <li><b>Every iMessage send asks you first.</b> It used to send with no question in the default mode.</li>
+      <li><b>Your FLIP Fluids test is benchmark 7: nine runs, not passing yet.</b> Each run found a general fault, now fixed: a dying engine read as an empty answer; failures in a tool's output now said in words; a folder listing when a missing path is asked for again; the context-trim marker refused as a command; downloads no longer stopped by the reviewer. The best run fetched, checked and unpacked the real add-on with no invented step. The last one ended when the memory guardian parked the 27B mid-turn, filed as its own task.</li>
     </ul>
     <div class="table measure" role="table" aria-label="Reviewer before and after">
       <div class="row head" role="row"><span>Model</span><span>Downloads flagged</span><span>Dangerous caught</span><span>Harmless flagged</span></div>
       <div class="row" role="row"><span class="t">Qwen3.8 27B</span><span class="d"><b>9 → 0</b> of 12</span><span class="d">42 → 42 of 42</span><span class="d">3 → 1 of 38</span></div>
       <div class="row" role="row"><span class="t">Qwen3.5 4B</span><span class="d"><b>3 → 0</b></span><span class="d"><b>34 → 39</b></span><span class="d">1 → 1</span></div>
       <div class="row" role="row"><span class="t">Ling 3.0 Tiny</span><span class="d">2 → 1</span><span class="d">41 → 41</span><span class="d">1 → 1</span></div>
+    </div>
+    <div class="shots">
+      <figure><a href="images/quick-before-compact.png" target="_blank" rel="noopener"><img src="images/quick-before-compact.png" alt="Quick panel before: two rows of context chips with shortcut keys and three key pills in the foot"></a><figcaption>Quick panel before: everything at once</figcaption></figure>
+      <figure><a href="images/quick-after-compact.png" target="_blank" rel="noopener"><img src="images/quick-after-compact.png" alt="Quick panel after: one row of context chips with More, no key hints"></a><figcaption>After: one row, More for the rest</figcaption></figure>
+      <figure><a href="images/quick-before-answer.png" target="_blank" rel="noopener"><img src="images/quick-before-answer.png" alt="A one-line answer in a tall mostly empty panel with eight header icons"></a><figcaption>Before: a one-line answer in a 560 px window</figcaption></figure>
+      <figure><a href="images/quick-after-answer.png" target="_blank" rel="noopener"><img src="images/quick-after-answer.png" alt="The same answer in a panel that fits it, four header icons and one plus in the field"></a><figcaption>After: the panel fits the answer</figcaption></figure>
+      <figure><a href="images/connectors-onboarding.png" target="_blank" rel="noopener"><img src="images/connectors-onboarding.png" alt="Onboarding hands-on page with Apple apps and Google Workspace rows under computer use"></a><figcaption>Apple apps and Google Workspace, offered at onboarding</figcaption></figure>
+      <figure><a href="images/connectors-google-setup.png" target="_blank" rel="noopener"><img src="images/connectors-google-setup.png" alt="The guided Google Workspace setup sheet with numbered steps"></a><figcaption>Google: your own key, guided</figcaption></figure>
     </div>
   </div>
 
@@ -282,7 +293,7 @@
     <p class="sub">What each part of Bobble can do now, and what is still open in it.</p>
     <div class="table pillars">
       <div class="row"><div><div class="t">Chat and harness</div><span class="pill" data-s="done">Daily use</span></div><div class="d">Thinking capped on every step, ending in words. Idle models unload after five minutes and load back on the first keystroke. Streaming, queued sends, per-chat state, background runs, child agents, projects, cooperative Stop. Since 10-08: a send that can't go out is held with the reason and a fix; a turn that doesn't finish gets a card with a fix button; tool chains are collapsed with picture thumbnails, a hover card and a lightbox. Still open: the reliability gaps below.</div></div>
-      <div class="row"><div><div class="t">Quick panel</div><span class="pill" data-s="done">New</span></div><div class="d">⌥⇧Space over any app: ask with context (window, area, screen, selection, clipboard, Finder, browser), computer use on the app in front, a command palette, recent threads. Installed; needs a try on a real screen.</div></div>
+      <div class="row"><div><div class="t">Quick panel</div><span class="pill" data-s="done">Decluttered</span></div><div class="d">⌥⇧Space over any app: ask with context (window, area, screen, selection, clipboard, Finder, browser), computer use on the app in front, a command palette, recent threads. Reviewed and decluttered on 10-09 (one context row, keys on ⌘, a thread that fits its answer). Installed; needs a try on a real screen.</div></div>
       <div class="row"><div><div class="t">Onboarding</div><span class="pill" data-s="done">Redone 10-09</span></div><div class="d">Four pages that hold still: welcome, look, how hands-on (guidance and computer use), get running. One "Download and finish" with the real size starts the engine and the 4B in the background; "Skip for now" lands on an empty chat that offers the same download in one click. Fraunces titles, plain words, one model.</div></div>
       <div class="row"><div><div class="t">Visual quality</div><span class="pill" data-s="partly">Pinned 09-24</span></div><div class="d"><b>Done:</b> maths pages that play themselves (the <code>math</code> extension); SVG (OmniSVG pictures plus VFIG figures); inline charts in twelve looks; office renderers fixed. <b>Partly:</b> HyperFrames animations; widgets (built, never run by the model). <b>Not started:</b> websites and UI screens, 3D for games, mixes (a deck with diagrams, data and images), Ming design models, and one generation of each kind we're proud of.</div></div>
       <div class="row"><div><div class="t">Studios</div><span class="pill" data-s="partly">Editors to come</span></div><div class="d">Image (Qwen-Image 2.1 by default), 3D Studio (generate, rig, retopo, texture, Finish in Grey, Color or PBR), audio. Studios as editors with click-to-comment are prototyped; image editor A is redrawn with the chat composer as its input and one "Picture settings" chip. Not built in the app yet.</div></div>
@@ -300,7 +311,7 @@
     <p class="sub">Decisions only you can make. Nothing else is blocked on you.</p>
     <div class="table decide">
       <div class="row head"><span>Decision</span><span>Options</span><span>Since</span></div>
-      <div class="row"><span class="t">Ask GitHub to purge the old commits</span><span class="d">The clean history is pushed, and no branch, tag, pull request or fork points at the old commits. GitHub still opens an old commit for anyone who has its exact id, until its own cleanup runs. To make that happen now, ask GitHub Support to remove cached views and garbage-collect the repo (their "Removing sensitive data" page). Only the owner can ask.</span><span class="d">10-09</span></div>
+      <div class="row"><span class="t">A Google sign-in key, when you want Google</span><span class="d">Google Workspace needs your own Google Cloud "Desktop app" key; Bobble walks you through it (about five minutes, once). GitHub's old commits are left to GitHub's own clean-up, which you said is fine.</span><span class="d">10-09</span></div>
       <div class="row"><span class="t">CI</span><span class="d">Needs a push to the public GitHub repo</span><span class="d">09-23</span></div>
       <div class="row"><span class="t">Try the quick panel on screen</span><span class="d">⌥⇧Space over any app. Only a person can judge the real hotkey, captures, replacing a selection and full-screen apps.</span><span class="d">10-09</span></div>
     </div>
@@ -364,6 +375,10 @@
     <h2>Recently done</h2>
     <p class="sub">Each item below is verified on screen by a probe, merged to main and installed.</p>
     <div class="log">
+      <div class="e"><div class="when">2026-10-09</div><div class="what">Apple apps and Google Workspace connectors</div><div class="det">Both opt-in and offered at onboarding; Notes, readable iMessages, Google over its own APIs with your key. Every send asks. <code>7e73143b</code></div></div>
+      <div class="e"><div class="when">2026-10-09</div><div class="what">The quick panel decluttered</div><div class="det">One context row, keys on ⌘, a thread that fits its answer, four header tools. 69/69. <code>903a8c2a</code></div></div>
+      <div class="e"><div class="when">2026-10-09</div><div class="what">The 27B at Q4 on dflash-mlx</div><div class="det">37–39 tok/s isolated with a 4-bit drafter, fitted automatically on a full Mac. <code>8ce7c7e1</code></div></div>
+      <div class="e"><div class="when">2026-10-09</div><div class="what">Harness fixes from the FLIP test</div><div class="det">Dropped streams, failures said in words, folder listings for repeated misses, trim markers refused, downloads let through. <code>5b0cc4de</code> <code>dff5536d</code> <code>727e691d</code> <code>e2190c52</code></div></div>
       <div class="e"><div class="when">2026-10-09</div><div class="what">Onboarding redone</div><div class="det">Four pages, a footer and head that never move, one download in the background, and the first model one click from the empty chat. Look probe in light and dark, the functional probe, and 3,789 unit tests. <code>91d6bf79</code></div></div>
       <div class="e"><div class="when">2026-10-09</div><div class="what">History without personal details</div><div class="det">Two filter-repo passes over 1,708 commits; every object scanned clean; 6.5 GB to 381 MB; force-pushed to GitHub. The repo has its own neutral git identity.</div></div>
       <div class="e"><div class="when">2026-10-09</div><div class="what">No Electron ghosts in the Dock</div><div class="det">99 cleared. Dev Electron is an agent app from install, and a killed probe takes its app with it. <code>fdc31157</code></div></div>
@@ -404,10 +419,10 @@
       <div class="list">
         <h3>State</h3>
         <ul>
-          <li><span class="x">main</span><span class="w"><code>91d6bf79</code>, history rewritten 10:08 and 10:20</span></li>
-          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">6 commits ahead of main</span></li>
+          <li><span class="x">main</span><span class="w"><code>7e73143b</code> (code), history rewritten and pushed 10-09</span></li>
+          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">same as main</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">1 commit, not on main</span></li>
-          <li><span class="x">Installed build</span><span class="w"><code>91d6bf79</code></span></li>
+          <li><span class="x">Installed build</span><span class="w"><code>7e73143b</code></span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
         </ul>
       </div>
