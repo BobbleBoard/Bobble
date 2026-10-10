@@ -185,4 +185,23 @@ describe('a tool `use` cannot reach may be one command away', () => {
     const text = res.content.map((c: { text?: string }) => c.text ?? '').join('\n');
     expect(text).toContain('cannot be called this way');
   });
+
+  it('an old tool name reaches the tool that does that job now', async () => {
+    // The Apple apps became a connector (2026-10-09) and their tools were
+    // renamed; `calendar_list_events` from a routine is `apple calendar list`.
+    const { pi } = fakePi();
+    const registry = captureRegisteredTools(pi);
+    registerUseTool(pi as never, {
+      registry,
+      active: () => [],
+      cliCommandForTool: (name) => (name === 'apple_calendar_list' ? 'apple calendar list' : null),
+      currentName: (name) => (name === 'calendar_list_events' ? 'apple_calendar_list' : name),
+    });
+    const use = registry.get(USE_TOOL_NAME);
+    if (use === undefined) throw new Error('use was not registered');
+    // biome-ignore lint/suspicious/noExplicitAny: minimal execute args for tests.
+    const res: any = await use.execute('id-1', { tool: 'calendar_list_events', args: {} });
+    const text = res.content.map((c: { text?: string }) => c.text ?? '').join('\n');
+    expect(text).toContain('apple calendar list');
+  });
 });

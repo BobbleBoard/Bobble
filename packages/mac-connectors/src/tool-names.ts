@@ -1,5 +1,5 @@
 /**
- * The canonical macOS-connector tool NAMES, in one dependency-free module.
+ * The canonical Apple-apps tool NAMES, in one dependency-free module.
  *
  * These are the single source of truth for the connector tool identifiers. They
  * live apart from {@link ./index.ts} (which pulls in typebox + the AppleScript /
@@ -9,34 +9,126 @@
  * error instead of a silent runtime miss (the same discipline as
  * `@pi-desktop/browser-use/tool-names`).
  *
+ * APPLE APPS IS A CONNECTOR NOW, OFF BY DEFAULT (the user, 2026-10-09: "have the
+ * apple stuffs as a connector aswell, rather than having apple stuffs default").
+ * Every name is `apple_<app>_<verb>`, so in CLI mode the command reads
+ * `apple calendar list` (the harness's pathFor drops the group word). What is
+ * switched on arrives at pi's spawn as {@link APPLE_APPS_ENV}; with nothing on,
+ * only {@link APPLE_STATUS_TOOL} registers, and it says how the user turns the
+ * apps on — a command is reached for where a prompt line is not.
+ *
  * Re-exported from `./index.ts` and exposed as the
  * `@pi-desktop/mac-connectors/tool-names` subpath for cheap name-only imports.
  */
 
-export const CALENDAR_LIST_EVENTS_TOOL = 'calendar_list_events';
-export const CALENDAR_CREATE_EVENT_TOOL = 'calendar_create_event';
-export const REMINDERS_LIST_TOOL = 'reminders_list';
-export const REMINDERS_CREATE_TOOL = 'reminders_create';
-export const CONTACTS_SEARCH_TOOL = 'contacts_search';
-export const MAIL_SEARCH_TOOL = 'mail_search';
-export const MAIL_RECENT_TOOL = 'mail_recent';
-export const MAIL_READ_TOOL = 'mail_read';
-export const MESSAGES_RECENT_TOOL = 'messages_recent';
-export const MESSAGES_SEND_TOOL = 'messages_send';
-
-/** Every tool name this extension registers, in registration order. */
-export const MAC_CONNECTOR_TOOLS = [
-  CALENDAR_LIST_EVENTS_TOOL,
-  CALENDAR_CREATE_EVENT_TOOL,
-  REMINDERS_LIST_TOOL,
-  REMINDERS_CREATE_TOOL,
-  CONTACTS_SEARCH_TOOL,
-  MAIL_SEARCH_TOOL,
-  MAIL_RECENT_TOOL,
-  MAIL_READ_TOOL,
-  MESSAGES_RECENT_TOOL,
-  MESSAGES_SEND_TOOL,
+/** The apps the connector reaches, in the order the UI lists them. */
+export const APPLE_APPS = [
+  'mail',
+  'calendar',
+  'contacts',
+  'reminders',
+  'notes',
+  'messages',
 ] as const;
+export type AppleApp = (typeof APPLE_APPS)[number];
+
+/** The apps that existed before Notes joined — what the migration keeps on. */
+export const APPLE_APPS_BEFORE_NOTES: readonly AppleApp[] = [
+  'mail',
+  'calendar',
+  'contacts',
+  'reminders',
+  'messages',
+];
+
+/**
+ * The env the app sets at every pi spawn: the switched-on apps, comma-separated.
+ * Empty or absent = the connector is off (only `apple status` registers).
+ */
+export const APPLE_APPS_ENV = 'PI_DESKTOP_APPLE_APPS';
+
+export const APPLE_CALENDAR_LIST_TOOL = 'apple_calendar_list';
+export const APPLE_CALENDAR_CREATE_TOOL = 'apple_calendar_create';
+export const APPLE_REMINDERS_LIST_TOOL = 'apple_reminders_list';
+export const APPLE_REMINDERS_CREATE_TOOL = 'apple_reminders_create';
+export const APPLE_CONTACTS_SEARCH_TOOL = 'apple_contacts_search';
+export const APPLE_MAIL_SEARCH_TOOL = 'apple_mail_search';
+export const APPLE_MAIL_READ_TOOL = 'apple_mail_read';
+export const APPLE_NOTES_SEARCH_TOOL = 'apple_notes_search';
+export const APPLE_NOTES_READ_TOOL = 'apple_notes_read';
+export const APPLE_NOTES_CREATE_TOOL = 'apple_notes_create';
+export const APPLE_MESSAGES_CHATS_TOOL = 'apple_messages_chats';
+export const APPLE_MESSAGES_RECENT_TOOL = 'apple_messages_recent';
+export const APPLE_MESSAGES_SEARCH_TOOL = 'apple_messages_search';
+export const APPLE_MESSAGES_SEND_TOOL = 'apple_messages_send';
+/** Always registered: what is on, what macOS still has to allow, how to turn it on. */
+export const APPLE_STATUS_TOOL = 'apple_status';
+
+/** Each app's tools, in registration order. */
+export const APPLE_TOOLS_BY_APP: Readonly<Record<AppleApp, readonly string[]>> = {
+  mail: [APPLE_MAIL_SEARCH_TOOL, APPLE_MAIL_READ_TOOL],
+  calendar: [APPLE_CALENDAR_LIST_TOOL, APPLE_CALENDAR_CREATE_TOOL],
+  contacts: [APPLE_CONTACTS_SEARCH_TOOL],
+  reminders: [APPLE_REMINDERS_LIST_TOOL, APPLE_REMINDERS_CREATE_TOOL],
+  notes: [APPLE_NOTES_SEARCH_TOOL, APPLE_NOTES_READ_TOOL, APPLE_NOTES_CREATE_TOOL],
+  messages: [
+    APPLE_MESSAGES_CHATS_TOOL,
+    APPLE_MESSAGES_RECENT_TOOL,
+    APPLE_MESSAGES_SEARCH_TOOL,
+    APPLE_MESSAGES_SEND_TOOL,
+  ],
+};
+
+/** Every tool name this connector can register, status first. */
+export const APPLE_CONNECTOR_TOOLS: readonly string[] = [
+  APPLE_STATUS_TOOL,
+  ...APPLE_APPS.flatMap((app) => APPLE_TOOLS_BY_APP[app]),
+];
+
+/**
+ * Tools that put something in front of ANOTHER person. Each asks the user every
+ * time (tool-bus confirmOutward); an unattended run forbids them outright.
+ */
+export const APPLE_OUTWARD_TOOLS: readonly string[] = [APPLE_MESSAGES_SEND_TOOL];
+
+/**
+ * THE OLD NAMES STILL WORK. A routine written last month, a model that learned
+ * `calendar_list_events`, a `use({tool:"mail_recent"})` — each resolves to the
+ * tool that does that job now (the harness's `use` and its outward/forbid lists
+ * read this table). `mail_recent` is `apple mail search` with no query.
+ */
+export const LEGACY_APPLE_TOOL_ALIASES: Readonly<Record<string, string>> = {
+  calendar_list_events: APPLE_CALENDAR_LIST_TOOL,
+  calendar_create_event: APPLE_CALENDAR_CREATE_TOOL,
+  reminders_list: APPLE_REMINDERS_LIST_TOOL,
+  reminders_create: APPLE_REMINDERS_CREATE_TOOL,
+  contacts_search: APPLE_CONTACTS_SEARCH_TOOL,
+  mail_search: APPLE_MAIL_SEARCH_TOOL,
+  mail_recent: APPLE_MAIL_SEARCH_TOOL,
+  mail_read: APPLE_MAIL_READ_TOOL,
+  messages_recent: APPLE_MESSAGES_RECENT_TOOL,
+  messages_send: APPLE_MESSAGES_SEND_TOOL,
+};
+
+/** The current name for a tool name, old or new (unknown names come back as given). */
+export function currentAppleToolName(name: string): string {
+  return LEGACY_APPLE_TOOL_ALIASES[name] ?? name;
+}
+
+/**
+ * Read the env list into known apps, in canonical order, without duplicates.
+ * Anything unrecognised is dropped; empty/absent means off.
+ */
+export function parseAppleApps(raw: string | undefined): AppleApp[] {
+  if (raw === undefined) return [];
+  const wanted = new Set(
+    raw
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => s !== ''),
+  );
+  return APPLE_APPS.filter((app) => wanted.has(app));
+}
 
 /** Blender, through Blender Lab's own MCP add-on (blender.ts) — registered only where Blender is installed. */
 export const BLENDER_RUN_TOOL = 'blender_run';

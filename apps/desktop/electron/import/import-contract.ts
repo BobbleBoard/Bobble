@@ -53,6 +53,18 @@ export interface OnboardingChoices {
    * Optional so a record written before the step existed still reads.
    */
   computerUse?: { enabled: boolean; apps: { id: string; name: string }[] };
+  /**
+   * The Apple apps connector (Mail, Calendar, Contacts, Reminders, Notes,
+   * Messages): on or off, and the apps ticked. Optional — an older record
+   * reads as off.
+   */
+  appleApps?: { enabled: boolean; apps: string[] };
+  /**
+   * The Google Workspace connector: whether the person turned it on. Signing
+   * in is its own step (Settings → Extensions → Google Workspace); on but not
+   * signed in reads as "Finish Google setup". Optional — absent reads as off.
+   */
+  googleWorkspace?: { enabled: boolean };
 }
 
 export interface OnboardingState {

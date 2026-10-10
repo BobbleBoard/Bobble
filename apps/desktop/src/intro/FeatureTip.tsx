@@ -19,11 +19,12 @@ import { type JSX, type ReactNode, type RefObject, useEffect, useRef, useState }
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
 import { ConnectorIcon } from '../connectors/ConnectorIcon';
+import { navigate } from '../state/app-nav-store';
 import { useConnectorsStore } from '../state/connectors-store';
 import { placeCard, type Side } from '../tour/tour-steps';
 import { hasSeen, markSeenId } from './intro-store';
 
-export type TipId = 'segment' | 'connectors';
+export type TipId = 'segment' | 'connectors' | 'apple-apps-kept' | 'apple-apps-off';
 
 interface Tip {
   readonly title: string;
@@ -33,7 +34,11 @@ interface Tip {
   /** The side to open on when it has room. */
   readonly side?: Side;
   readonly demo: () => ReactNode;
+  /** A second button, left of "Got it", that takes the person to the thing. */
+  readonly action?: { readonly label: string; readonly run: () => void };
 }
+
+const openExtensions = () => navigate({ kind: 'settings', section: 'connectors' });
 
 const TIPS: Readonly<Record<TipId, Tip>> = {
   segment: {
@@ -48,6 +53,25 @@ const TIPS: Readonly<Record<TipId, Tip>> = {
     hue: 'teal',
     side: 'above',
     demo: () => <ConnectorsDemo />,
+  },
+  /* THE APPLE APPS BECAME A SWITCH (2026-10-09). Shown once, on its own, to an
+     install the migration touched (settings `appleApps.migrated`) — the person
+     had them always on and should hear where the switch went. */
+  'apple-apps-kept': {
+    title: 'Apple apps are a switch now',
+    text: 'They stay on here because a routine of yours uses them. Turn them off, or pick apps, in Settings → Extensions.',
+    hue: 'teal',
+    side: 'above',
+    demo: () => <AppleAppsDemo on />,
+    action: { label: 'Open Settings', run: openExtensions },
+  },
+  'apple-apps-off': {
+    title: 'Apple apps are a switch now',
+    text: 'Mail, Calendar, Messages and the rest are off until you turn them on — here in + or in Settings → Extensions.',
+    hue: 'teal',
+    side: 'above',
+    demo: () => <AppleAppsDemo on={false} />,
+    action: { label: 'Open Settings', run: openExtensions },
   },
 };
 
@@ -134,6 +158,30 @@ export function useFeatureTipAt(id: TipId, selector: string): void {
 }
 const NONE: RefObject<HTMLElement | null> = { current: null };
 
+/**
+ * A tip that opens ON ITS OWN, once, when `when` holds — for news about a
+ * change the person did not make (the Apple apps migration), which no hover
+ * would ever reveal. Beside the control it is about, a moment after it is on
+ * the page; never under `?piE2E` (a probe opens it with `__pi_tip`).
+ */
+export function useOneTimeTip(id: TipId, selector: string, when: boolean): void {
+  useEffect(() => {
+    if (!when || underTest() || hasSeen(`tip:${id}`)) return;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      const el = document.querySelector<HTMLElement>(selector);
+      if (el !== null && useTipStore.getState().open === null) {
+        useTipStore.getState().show(id, el);
+        return;
+      }
+      if (tries++ < 40) timer = setTimeout(look, 250);
+    };
+    timer = setTimeout(look, 1200);
+    return () => clearTimeout(timer);
+  }, [id, selector, when]);
+}
+
 if (underTest()) {
   (window as unknown as { __pi_tip?: (id: TipId, selector: string) => void }).__pi_tip = (
     id,
@@ -208,6 +256,19 @@ export function FeatureTipLayer(): JSX.Element | null {
       <p className="pd-tour-title pd-tip-title">{tip.title}</p>
       <p className="pd-tour-text">{tip.text}</p>
       <div className="pd-tip-foot">
+        {tip.action !== undefined ? (
+          <button
+            type="button"
+            className="pd-tour-btn pd-tour-btn--quiet pd-focusable"
+            data-testid="tip-action"
+            onClick={() => {
+              close();
+              tip.action?.run();
+            }}
+          >
+            {tip.action.label}
+          </button>
+        ) : null}
         <button
           type="button"
           className="pd-tour-btn pd-focusable"
@@ -307,19 +368,54 @@ function ConnectorsDemo(): JSX.Element {
       </div>
       <div className="pd-cdemo-row">
         <span className="pd-cdemo-mark">
-          <ConnectorIcon connector={mark('google-calendar', 'Google Calendar')} size={14} />
+          <ConnectorIcon connector={mark('google-workspace', 'Google Workspace')} size={14} />
         </span>
-        <span className="pd-cdemo-name">Google Calendar</span>
+        <span className="pd-cdemo-name">Google Workspace</span>
         <span className="pd-cdemo-switch pd-cdemo-switch--flip">
           <i />
         </span>
       </div>
       <div className="pd-cdemo-row">
         <span className="pd-cdemo-mark">
-          <ConnectorIcon connector={mark('gmail', 'Gmail')} size={14} />
+          <ConnectorIcon connector={mark('apple-apps', 'Apple apps')} size={14} />
         </span>
-        <span className="pd-cdemo-name">Gmail</span>
+        <span className="pd-cdemo-name">Apple apps</span>
         <span className="pd-cdemo-switch" data-on="true">
+          <i />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The Apple apps tip's demo: the + menu's Connectors rows in small, with the
+ * Apple apps row's switch where the migration left it (on, or turning on).
+ */
+function AppleAppsDemo({ on }: { readonly on: boolean }): JSX.Element {
+  const catalog = useConnectorsStore((s) => s.catalog);
+  const mark = (id: string, name: string) =>
+    catalog.find((c) => c.id === id) ?? { icon: '', iconSvg: undefined, name };
+  return (
+    <div className="pd-cdemo">
+      <div className="pd-cdemo-row">
+        <span className="pd-cdemo-mark">
+          <ConnectorIcon connector={mark('apple-apps', 'Apple apps')} size={14} />
+        </span>
+        <span className="pd-cdemo-name">Apple apps</span>
+        <span
+          className={`pd-cdemo-switch${on ? '' : ' pd-cdemo-switch--flip'}`}
+          {...(on ? { 'data-on': 'true' } : {})}
+        >
+          <i />
+        </span>
+      </div>
+      <div className="pd-cdemo-row">
+        <span className="pd-cdemo-mark">
+          <ConnectorIcon connector={mark('google-workspace', 'Google Workspace')} size={14} />
+        </span>
+        <span className="pd-cdemo-name">Google Workspace</span>
+        <span className="pd-cdemo-switch">
           <i />
         </span>
       </div>

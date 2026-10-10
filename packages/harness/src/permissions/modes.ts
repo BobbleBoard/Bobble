@@ -56,7 +56,11 @@ export interface EvaluateInput {
  * Tools that ask the person themselves, every time (tool-bus confirmOutward):
  * the gate lets them through in every mode so nobody is asked twice.
  */
-export const SELF_CONFIRMING_TOOLS: ReadonlySet<string> = new Set(['messages_send']);
+export const SELF_CONFIRMING_TOOLS: ReadonlySet<string> = new Set([
+  'messages_send',
+  'apple_messages_send',
+  'google_mail_send',
+]);
 
 export function evaluateToolCall(input: EvaluateInput): ToolCallDecision {
   if (SELF_CONFIRMING_TOOLS.has(input.toolName)) return { action: 'allow' };

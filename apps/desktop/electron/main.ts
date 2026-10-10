@@ -25,6 +25,7 @@ import {
 import { chatActivity } from './activity/chat-activity';
 import { registerAfmIpc } from './afm/afm-main';
 import { resolveBundledPackageAsset } from './app-paths';
+import { registerAppleAppsIpc } from './apple/apple-apps-main';
 import type { AttachmentsInvokeMap } from './attachments/attachments-contract';
 import { attachmentsHandlers } from './attachments/attachments-main';
 import { isBackgroundMode, isHiddenMode } from './background-mode';
@@ -1081,6 +1082,11 @@ function registerAppIpc(): void {
     // manager the studio's Download card presses.
     modules: () => genModulesRef,
   });
+
+  // The Apple apps connector: its switch reaches every pi spawn as
+  // PI_DESKTOP_APPLE_APPS, plus the Full Disk Access check, "Allow now" and the
+  // Privacy & Security panes. Registered before the first spawn.
+  registerAppleAppsIpc(ipcMain, allowSender);
 
   // Skills: bundled catalog + install/remove into ~/.pi/agent/skills (the dir
   // the pi engine auto-discovers skills from); copies from app resources.

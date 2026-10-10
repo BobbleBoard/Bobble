@@ -118,6 +118,31 @@ describe('the command surface is derived, not hand-written', () => {
     const empty = buildCli([{ name: 'ghost', summary: 'x', tools: ['nope'] }], TOOLS);
     expect(empty.groups).toHaveLength(0);
   });
+
+  it('a switched-off connector keeps its status command, and its line says OFF', () => {
+    // The Apple apps connector off: only `apple_status` registers.
+    const spec = {
+      name: 'apple',
+      summary: 'Mail, Calendar and the rest.',
+      offSummary: 'Apple apps — OFF; `apple status` says how to turn it on.',
+      tools: ['apple_status', 'apple_calendar_list'],
+    };
+    const off = buildCli([spec], [{ name: 'apple_status', description: 'status' }]);
+    expect(off.groups[0]?.summary).toMatch(/OFF/);
+    expect(off.groups[0]?.commands.map((c) => c.path.join(' '))).toEqual(['status']);
+    const on = buildCli(
+      [spec],
+      [
+        { name: 'apple_status', description: 'status' },
+        { name: 'apple_calendar_list', description: 'events' },
+      ],
+    );
+    expect(on.groups[0]?.summary).toBe('Mail, Calendar and the rest.');
+    expect(on.groups[0]?.commands.map((c) => c.path.join(' '))).toEqual([
+      'status',
+      'calendar list',
+    ]);
+  });
 });
 
 describe('parseArgv', () => {

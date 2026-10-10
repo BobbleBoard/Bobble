@@ -7,6 +7,7 @@
 import type { CanvasState } from '@pi-desktop/browser-use/protocol';
 import type { IpcClient, IpcEventMap, IpcInvokeMap } from '@pi-desktop/shared';
 import { AFM_INVOKE_CHANNELS, type AfmInvokeMap } from './afm/afm-contract';
+import { APPLE_INVOKE_CHANNELS, type AppleInvokeMap } from './apple/apple-contract';
 import {
   ATTACHMENTS_INVOKE_CHANNELS,
   type AttachmentsInvokeMap,
@@ -1277,6 +1278,7 @@ export type AppInvokeMap = CoreInvokeMap &
   CanvasInvokeMap &
   ProjectInvokeMap &
   ConnectorsInvokeMap &
+  AppleInvokeMap &
   SkillsInvokeMap &
   ImportInvokeMap &
   GenCatalogInvokeMap &
@@ -1324,6 +1326,7 @@ export const APP_INVOKE_CHANNELS = [
   ...CANVAS_INVOKE_CHANNELS,
   ...PROJECT_INVOKE_CHANNELS,
   ...CONNECTORS_INVOKE_CHANNELS,
+  ...APPLE_INVOKE_CHANNELS,
   ...SKILLS_INVOKE_CHANNELS,
   ...IMPORT_INVOKE_CHANNELS,
   ...GEN_CATALOG_INVOKE_CHANNELS,

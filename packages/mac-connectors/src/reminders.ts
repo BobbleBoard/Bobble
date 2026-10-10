@@ -94,10 +94,16 @@ export async function runRemindersList(
   params: RemindersListParams,
   opts: RunOsascriptOptions = {},
 ): Promise<RemindersListOutcome> {
-  const outcome = await runOsascript(runner, listBody(), buildListArgs(params), 'reminders_list', {
-    ...opts,
-    timeoutMs: opts.timeoutMs ?? REMINDERS_TIMEOUT_MS,
-  });
+  const outcome = await runOsascript(
+    runner,
+    listBody(),
+    buildListArgs(params),
+    'apple reminders list',
+    {
+      ...opts,
+      timeoutMs: opts.timeoutMs ?? REMINDERS_TIMEOUT_MS,
+    },
+  );
   if (outcome.error !== undefined) {
     return { reminders: [], truncated: outcome.truncated, error: outcome.error };
   }
@@ -142,7 +148,7 @@ export function buildCreateArgs(
     const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? `${dueRaw}T09:00:00` : dueRaw;
     const parsed = new Date(dateOnly);
     if (Number.isNaN(parsed.getTime())) {
-      return { error: `reminders_create: could not parse due date "${params.due}"` };
+      return { error: `apple reminders create: could not parse due date "${params.due}"` };
     }
     const p = (n: number, w = 2): string => String(n).padStart(w, '0');
     due =
@@ -165,11 +171,11 @@ export async function runRemindersCreate(
   opts: RunOsascriptOptions = {},
 ): Promise<RemindersCreateOutcome> {
   if (params.title.trim().length === 0) {
-    return { created: false, error: 'reminders_create: a non-empty title is required.' };
+    return { created: false, error: 'apple reminders create: a non-empty title is required.' };
   }
   const built = buildCreateArgs(params);
   if ('error' in built) return { created: false, error: built.error };
-  const outcome = await runOsascript(runner, createBody(), built.args, 'reminders_create', {
+  const outcome = await runOsascript(runner, createBody(), built.args, 'apple reminders create', {
     ...opts,
     timeoutMs: opts.timeoutMs ?? REMINDERS_TIMEOUT_MS,
   });

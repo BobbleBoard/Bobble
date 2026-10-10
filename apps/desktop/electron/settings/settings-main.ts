@@ -23,6 +23,7 @@ import { createLogger, type IpcHandlers, registerIpcHandlers } from '@pi-desktop
 import type { IpcMain } from 'electron';
 import type { OnboardingChoices } from '../import/import-contract';
 import { macOverlay } from '../mac/overlay-controller';
+import { migrateAppleApps } from './apple-apps-migration';
 import type { DesktopSettings, McpMode, SettingsInvokeMap } from './settings-contract';
 import {
   clampSettings,
@@ -38,6 +39,7 @@ const HOME = os.homedir();
 const SETTINGS_PATH = path.join(HOME, '.pi', 'desktop', 'settings.json');
 const ONBOARDING_PATH = path.join(HOME, '.pi', 'desktop', 'onboarding.json');
 const MCP_REGISTRY_PATH = path.join(HOME, '.pi', 'desktop', 'mcp-connectors.json');
+const SCHEDULED_TASKS_PATH = path.join(HOME, '.pi', 'desktop', 'scheduled-tasks.json');
 /** Dedicated sidecar the pi child reads for live per-request sampling overrides
  * (provider-llamacpp's advanced-params hook). Kept SEPARATE from settings.json so
  * the hot request path parses a tiny file, never the whole (key-bearing) doc. */
@@ -241,7 +243,23 @@ export function applySettingsEnvFromDisk(): void {
    */
   const wanted = effectiveMcpMode(settings.mcpMode, settings.toolInterface);
   if (readMcpMode() !== wanted) applyMcpMode(wanted);
-  if (safeRead(SETTINGS_PATH) === null) return;
+  const raw = safeRead(SETTINGS_PATH);
+  if (raw === null) return;
+  /*
+   * THE APPLE APPS BECAME A SWITCH (2026-10-09), once, before the first spawn:
+   * a document written before the switch existed keeps the apps on only where a
+   * scheduled routine uses them (see apple-apps-migration.ts). Written, so it
+   * happens once; the renderer's one-time tip reads `appleApps.migrated`.
+   */
+  try {
+    const appleApps = migrateAppleApps(JSON.parse(raw), safeRead(SCHEDULED_TASKS_PATH));
+    if (appleApps !== null) {
+      writeSettingsPatch({ appleApps });
+      log.info('apple apps: migrated to a switch', { decided: appleApps.migrated });
+    }
+  } catch {
+    // A corrupt settings.json re-seeds elsewhere; nothing to migrate from it.
+  }
   applySearchEnv(settings);
   // Seed the sampling sidecar so the FIRST pi child already sees a persisted
   // custom sampling profile (mtime-cached in the provider). A no-op-equivalent

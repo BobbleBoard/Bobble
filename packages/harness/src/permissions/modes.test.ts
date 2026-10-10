@@ -306,7 +306,9 @@ describe('registerPermissions — the chat folder, end to end (2026-10-01 studen
 describe('a tool that asks the person itself is not asked about twice', () => {
   it('messages_send passes the gate in every mode (it confirms every send itself)', () => {
     for (const mode of ['bypass', 'reviewer', 'review-all'] as const) {
-      expect(evaluateToolCall({ mode, toolName: 'messages_send' })).toEqual({ action: 'allow' });
+      for (const toolName of ['messages_send', 'apple_messages_send', 'google_mail_send']) {
+        expect(evaluateToolCall({ mode, toolName })).toEqual({ action: 'allow' });
+      }
     }
     // Everything else in review-all is still asked about.
     expect(evaluateToolCall({ mode: 'review-all', toolName: 'write' }).action).toBe('confirm');

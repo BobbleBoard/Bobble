@@ -34,6 +34,17 @@ export function forbiddenTools(env: NodeJS.ProcessEnv = process.env): ReadonlySe
 }
 
 /**
+ * Tools that put something in front of another person — every connector's
+ * send, under its current and its old name. An unattended run forbids them all
+ * (pi-main createScheduledRunBridge), and their refusal points at the draft.
+ */
+export const OUTWARD_TOOLS: ReadonlySet<string> = new Set([
+  'messages_send',
+  'apple_messages_send',
+  'google_mail_send',
+]);
+
+/**
  * The refusal a blocked call gets back.
  *
  * Says what it cannot do AND what it can, because a model told only "no" will
@@ -42,8 +53,8 @@ export function forbiddenTools(env: NodeJS.ProcessEnv = process.env): ReadonlySe
  * at the useful half rather than just closing the door.
  */
 export function forbiddenReason(toolName: string): string {
-  if (toolName === 'messages_send') {
-    return 'Sending messages is off for an unattended run. Write the draft into your answer instead — the user will send it themselves.';
+  if (OUTWARD_TOOLS.has(toolName)) {
+    return 'Sending messages and mail is off for an unattended run. Write the draft into your answer instead — the user will send it themselves.';
   }
   /*
    * A "no" with no "instead" is how a refusal becomes a loop — this module's own

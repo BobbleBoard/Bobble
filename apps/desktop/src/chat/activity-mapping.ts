@@ -379,7 +379,55 @@ const TOOL_REGISTRY: Record<string, ToolResolution> = {
   brave_search: { kind: 'search' },
   google: { kind: 'search' },
   search_web: { kind: 'search' },
-  // macOS Calendar
+  /* The Apple apps connector (2026-10-09: a connector, off by default). Each
+     app keeps its own neutral glyph in the row; the old names below stay so a
+     chat saved before the rename still reads right. */
+  apple_status: connectorTool('apple-apps', 'Apple apps', [
+    'Checking Apple apps',
+    'Checked Apple apps',
+  ]),
+  apple_calendar_list: connectorTool('mac-calendar', 'Calendar', [
+    'Reading the calendar',
+    'Read the calendar',
+  ]),
+  apple_calendar_create: connectorTool('mac-calendar', 'Calendar', [
+    'Creating an event',
+    'Created an event',
+  ]),
+  apple_mail_search: connectorTool('mac-mail', 'Mail', ['Searching Mail', 'Searched Mail']),
+  apple_mail_read: connectorTool('mac-mail', 'Mail', ['Reading a message', 'Read a message']),
+  apple_messages_chats: connectorTool('mac-messages', 'Messages', [
+    'Reading conversations',
+    'Read conversations',
+  ]),
+  apple_messages_recent: connectorTool('mac-messages', 'Messages', [
+    'Reading messages',
+    'Read messages',
+  ]),
+  apple_messages_search: connectorTool('mac-messages', 'Messages', [
+    'Searching messages',
+    'Searched messages',
+  ]),
+  apple_messages_send: connectorTool('mac-messages', 'Messages', [
+    'Sending a message',
+    'Sent a message',
+  ]),
+  apple_contacts_search: connectorTool('mac-contacts', 'Contacts', [
+    'Searching Contacts',
+    'Searched Contacts',
+  ]),
+  apple_reminders_list: connectorTool('mac-reminders', 'Reminders', [
+    'Reading reminders',
+    'Read reminders',
+  ]),
+  apple_reminders_create: connectorTool('mac-reminders', 'Reminders', [
+    'Setting a reminder',
+    'Set a reminder',
+  ]),
+  apple_notes_search: connectorTool('mac-notes', 'Notes', ['Searching Notes', 'Searched Notes']),
+  apple_notes_read: connectorTool('mac-notes', 'Notes', ['Reading a note', 'Read a note']),
+  apple_notes_create: connectorTool('mac-notes', 'Notes', ['Writing a note', 'Wrote a note']),
+  // macOS Calendar (the names before the Apple apps connector)
   calendar_create_event: connectorTool('mac-calendar', 'Calendar', [
     'Creating an event',
     'Created an event',
@@ -419,6 +467,7 @@ const TOOL_REGISTRY: Record<string, ToolResolution> = {
 
 /** Tool-name prefix (before the first `_`/`.`) → its macOS connector identity. */
 const CONNECTOR_PREFIXES: Record<string, { id: string; name: string }> = {
+  apple: { id: 'apple-apps', name: 'Apple apps' },
   calendar: { id: 'mac-calendar', name: 'Calendar' },
   mail: { id: 'mac-mail', name: 'Mail' },
   messages: { id: 'mac-messages', name: 'Messages' },

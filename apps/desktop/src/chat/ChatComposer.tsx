@@ -25,7 +25,7 @@ import {
 } from '@pi-desktop/ui';
 import type { SerializedEditorState } from 'lexical';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useFeatureTipAt } from '../intro/FeatureTip';
+import { useFeatureTipAt, useOneTimeTip } from '../intro/FeatureTip';
 import { ExpandedScrim } from '../media/ExpandedScrim';
 import { ModuleCard } from '../media/ModuleCard';
 import { usePictureViewer } from '../media/picture-viewer';
@@ -49,7 +49,11 @@ import {
 } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
 import { assessCurrentSend, useQueueExplainer } from '../state/running-chats';
-import { corpForceEnabled, productionHarnessEnabled } from '../state/settings-store';
+import {
+  corpForceEnabled,
+  productionHarnessEnabled,
+  useSettingsStore,
+} from '../state/settings-store';
 import { useThemeStore } from '../store/theme';
 import { AttachedFileCard } from './AttachedFileCard';
 import { ComposerBar } from './ComposerBar';
@@ -1109,8 +1113,8 @@ export function ChatComposer({
          * connectors or reference specific capabilities."
          *
          * A capability is the app's own bundling of tools the way a person asks
-         * for them ("personal" is calendar + mail + reminders + contacts +
-         * messages), so `/personal` is a reference in the same sense `/gmail`
+         * for them ("apple" is mail + calendar + contacts + reminders + notes +
+         * messages), so `/apple` is a reference in the same sense `/gmail`
          * is. The list is the harness's own — imported from the module that
          * defines it rather than restated here, so it cannot drift.
          */
@@ -1317,6 +1321,14 @@ export function ChatComposer({
   const connectorsEntry = useConnectorsMenuEntry();
   // The first time the pointer rests on +, its pop-out says the connectors live there.
   useFeatureTipAt('connectors', '[aria-label="Add to message"]');
+  /* The Apple apps became a switch (2026-10-09): an install the migration
+     touched hears it once, beside the + whose Connectors list holds it. */
+  const appleMigrated = useSettingsStore((s) => s.settings.appleApps.migrated);
+  useOneTimeTip(
+    appleMigrated === 'kept-on' ? 'apple-apps-kept' : 'apple-apps-off',
+    '[aria-label="Add to message"]',
+    appleMigrated !== null,
+  );
   const extraMenuEntries = [
     connectorsEntry,
     ...composerMenuEntries((glyph) => <Glyph name={glyph} size={16} />),

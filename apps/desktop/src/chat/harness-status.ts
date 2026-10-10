@@ -310,7 +310,10 @@ export interface ThreadStatusView {
 export const CAPABILITY_LABEL: Record<string, string> = {
   browser: 'the browser',
   'computer-use': 'computer use',
+  apple: 'your Apple apps',
+  // The name before the Apple apps became a connector, for an older session.
   personal: 'your calendar & mail',
+  google: 'your Google account',
   'web-research': 'web research',
   generation: 'media generation',
   connectors: 'connectors',

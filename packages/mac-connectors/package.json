@@ -4,10 +4,11 @@
   "private": true,
   "type": "module",
   "license": "GPL-3.0-or-later",
-  "description": "pi extension: macOS app connectors (Calendar, Reminders, Contacts, Mail, Messages) via osascript + chat.db.",
+  "description": "pi extension: the Apple apps connector (Mail, Calendar, Contacts, Reminders, Notes, Messages) via osascript + chat.db, off unless switched on; and Blender.",
   "exports": {
     ".": "./src/index.ts",
-    "./tool-names": "./src/tool-names.ts"
+    "./tool-names": "./src/tool-names.ts",
+    "./osascript": "./src/osascript.ts"
   },
   "scripts": {
     "lint": "biome check .",

@@ -60,7 +60,7 @@ export function registerCapabilityTool(pi: ExtensionAPI, opts: CapabilityToolOpt
           `argument to see what is available, or with a name to switch that group on: ${names}. ` +
           'The tools join your list from your NEXT reply onward — they are not callable in the ' +
           'same reply that turns them on. Turn on only what the task actually needs.',
-    promptSnippet: 'Turn on a group of tools (browser, computer-use, personal, …)',
+    promptSnippet: 'Turn on a group of tools (browser, computer-use, apple, …)',
     parameters: Type.Object({
       name: Type.Optional(
         Type.String({
