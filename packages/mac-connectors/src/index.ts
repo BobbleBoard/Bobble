@@ -31,7 +31,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import type { AgentToolResult, ExtensionAPI } from '@mariozechner/pi-coding-agent';
-import { shareTool } from '@pi-desktop/tool-bus';
+import { confirmOutward, outwardRefusal, shareTool } from '@pi-desktop/tool-bus';
 import { Type } from '@sinclair/typebox';
 import {
   blenderExecute,
@@ -575,7 +575,22 @@ export function registerMacConnectors(pi: ExtensionAPI, options: MacConnectorsOp
       to: Type.String({ description: 'Recipient phone number or email (iMessage).' }),
       text: Type.String({ description: 'Message body to send.' }),
     }),
-    async execute(_id, params, signal): Promise<AgentToolResult<MessagesSendDetails>> {
+    async execute(
+      _id,
+      params,
+      signal,
+      _onUpdate,
+      ctx,
+    ): Promise<AgentToolResult<MessagesSendDetails>> {
+      // Asked every time, whatever the permission mode (tool-bus confirmOutward).
+      const answer = await confirmOutward(ctx, {
+        title: `Send this iMessage to ${params.to}?`,
+        body: params.text,
+      });
+      if (answer !== 'yes') {
+        const err = outwardRefusal(answer, 'this iMessage');
+        return textResult(err, { sent: false, error: err });
+      }
       const outcome = await runMessagesSend(osa, params, { signal, platform });
       if (!outcome.sent) {
         const err = outcome.error ?? 'messages_send: unknown failure.';

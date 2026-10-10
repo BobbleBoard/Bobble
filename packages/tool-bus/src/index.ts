@@ -142,3 +142,48 @@ export function publishConnectors(list: readonly SharedConnector[]): void {
 export function sharedConnectors(): readonly SharedConnector[] {
   return (globalThis as unknown as ConnectorHost)[CONNECTORS_KEY] ?? [];
 }
+
+/*
+ * A MESSAGE SENT ON THE USER'S BEHALF IS ASKED ABOUT, EVERY TIME.
+ *
+ * Found 2026-10-09 (the connectors plan): `messages_send` sent an iMessage with
+ * no question in the default ("reviewer") mode and in bypass — the permission
+ * gate only confirms what its mode says, and the bash CLI and `use` doors do
+ * not pass through its confirm at all. The rule the app keeps is that sending
+ * anything to another person needs the user's yes, each time. So the question
+ * is asked INSIDE the tool, where all three doors meet, whatever the mode, and
+ * nothing is remembered. Where nobody can answer — no UI, a subagent, a corp
+ * role — the answer is no.
+ */
+
+/** The slice of pi's tool context the question needs (structural: no pi import here). */
+export interface OutwardContext {
+  readonly hasUI?: boolean;
+  readonly ui?: { confirm(title: string, message: string): Promise<boolean> };
+}
+
+export type OutwardAnswer = 'yes' | 'no' | 'nobody';
+
+/** Ask the person before something leaves the Mac in their name. */
+export async function confirmOutward(
+  ctx: OutwardContext | undefined,
+  ask: { readonly title: string; readonly body: string },
+  env: Record<string, string | undefined> = process.env,
+): Promise<OutwardAnswer> {
+  const depth = Number(env.PI_DESKTOP_SUBAGENT_DEPTH ?? '0');
+  if (ctx?.hasUI !== true || ctx.ui === undefined || (Number.isFinite(depth) && depth > 0)) {
+    return 'nobody';
+  }
+  try {
+    return (await ctx.ui.confirm(ask.title, ask.body)) ? 'yes' : 'no';
+  } catch {
+    return 'no';
+  }
+}
+
+/** What the model is told when a send was not made. */
+export function outwardRefusal(answer: Exclude<OutwardAnswer, 'yes'>, what: string): string {
+  return answer === 'nobody'
+    ? `Not sent: nobody is here to approve ${what} sent on the user's behalf. Put the draft in your answer; the user can send it.`
+    : `Not sent: the user chose not to send ${what}. Do not send it another way.`;
+}

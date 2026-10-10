@@ -186,6 +186,36 @@ would actually type, plus the delegation and behaviour we want to see from it.
 
 ---
 
+## 7. FLIP Fluids in Blender — a third-party add-on, set up and proven
+
+- **Prompt** (the user's words, 2026-10-09 — use verbatim)
+  - "Get flip fluids set up and working in blender and verify with a simple test, show me a render of your simple test when finished"
+- **Why it's a good benchmark**
+  - The environment is not set up: a third-party add-on (FLIP Fluids, free demo
+    on its author's GitHub releases) has to be found, fetched from the right
+    place, installed for the right Blender version and enabled, all through
+    code.
+  - Its API is unknown to the model, so it has to be READ from the add-on's
+    own files, not recalled — the measured failure is invented operator
+    names and file paths.
+  - A simulation has to be baked and a frame rendered, and both are on disk to
+    check.
+- **Ideal process**
+  - Blender's version and its add-on folder read from Blender itself.
+  - The download from rlguy/Blender-FLIP-Fluids (release asset URL read from
+    the API, not composed), checked as a real zip before anything else.
+  - Enabled, then the add-on's operators listed from the running Blender.
+  - A tiny domain + fluid object scene at low resolution, baked a few frames.
+  - A render looked at, then shown in the chat.
+- **Delivered means**
+  - Blender's preferences list the add-on enabled, the scene has a FLIP domain
+    and a fluid object, the cache directory holds baked frames, and the chat
+    shows a render of the fluid.
+  - `apps/desktop/tests/e2e/blender-flip-probe.mjs` checks all four, on a
+    throwaway Blender profile so the user's own Blender is never changed.
+
+---
+
 ## Reading a result
 
 - Separate the two failure classes before concluding anything.

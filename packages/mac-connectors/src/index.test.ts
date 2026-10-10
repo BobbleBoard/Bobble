@@ -122,3 +122,67 @@ describe('registerMacConnectors', () => {
     expect(details.count).toBe(4);
   });
 });
+
+describe('messages_send asks every time (tool-bus confirmOutward)', () => {
+  const sendTool = (calls: string[]) =>
+    collectPi({
+      platform: 'darwin',
+      osascript: {
+        async run(scriptLines: readonly string[]) {
+          calls.push(scriptLines.join('\n'));
+          return { stdout: 'OK', stderr: '', exitCode: 0, timedOut: false, truncated: false };
+        },
+      },
+    }).get('messages_send') as AnyTool;
+  const askCtx = (answer: boolean, asked: string[]) =>
+    ({
+      hasUI: true,
+      ui: {
+        async confirm(title: string, body: string) {
+          asked.push(`${title} | ${body}`);
+          return answer;
+        },
+      },
+    }) as unknown as ExtensionContext;
+
+  it('sends only after the person says yes, and shows them the exact text', async () => {
+    const calls: string[] = [];
+    const asked: string[] = [];
+    const res = await sendTool(calls).execute(
+      'c',
+      { to: '+15550100', text: 'Running ten minutes late' },
+      undefined,
+      undefined,
+      askCtx(true, asked),
+    );
+    expect(asked).toEqual(['Send this iMessage to +15550100? | Running ten minutes late']);
+    expect(calls.length).toBe(1);
+    expect((res.details as { sent: boolean }).sent).toBe(true);
+  });
+
+  it('a no sends nothing and says so', async () => {
+    const calls: string[] = [];
+    const res = await sendTool(calls).execute(
+      'c',
+      { to: '+15550100', text: 'hi' },
+      undefined,
+      undefined,
+      askCtx(false, []),
+    );
+    expect(calls.length).toBe(0);
+    expect(JSON.stringify(res.content)).toMatch(/Not sent: the user chose not to send/);
+  });
+
+  it('with nobody to ask (no UI), nothing is sent', async () => {
+    const calls: string[] = [];
+    const res = await sendTool(calls).execute(
+      'c',
+      { to: '+15550100', text: 'hi' },
+      undefined,
+      undefined,
+      {} as unknown as ExtensionContext,
+    );
+    expect(calls.length).toBe(0);
+    expect(JSON.stringify(res.content)).toMatch(/nobody is here to approve/);
+  });
+});

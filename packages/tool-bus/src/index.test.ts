@@ -76,3 +76,32 @@ describe('connector roster', () => {
     ]);
   });
 });
+
+describe('confirmOutward', () => {
+  it('asks when a person can answer, and passes their answer on', async () => {
+    const { confirmOutward } = await import('./index.js');
+    const ui = (v: boolean) => ({ hasUI: true, ui: { confirm: async () => v } });
+    expect(await confirmOutward(ui(true), { title: 't', body: 'b' }, {})).toBe('yes');
+    expect(await confirmOutward(ui(false), { title: 't', body: 'b' }, {})).toBe('no');
+  });
+
+  it('is "nobody" with no UI, or inside a subagent, and never asks', async () => {
+    const { confirmOutward } = await import('./index.js');
+    let asked = 0;
+    const ui = {
+      hasUI: true,
+      ui: {
+        confirm: async () => {
+          asked++;
+          return true;
+        },
+      },
+    };
+    expect(await confirmOutward(undefined, { title: 't', body: 'b' }, {})).toBe('nobody');
+    expect(await confirmOutward({ hasUI: false }, { title: 't', body: 'b' }, {})).toBe('nobody');
+    expect(
+      await confirmOutward(ui, { title: 't', body: 'b' }, { PI_DESKTOP_SUBAGENT_DEPTH: '1' }),
+    ).toBe('nobody');
+    expect(asked).toBe(0);
+  });
+});

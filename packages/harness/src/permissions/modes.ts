@@ -52,7 +52,14 @@ export interface EvaluateInput {
  * Pure permission policy. Decides allow / block / confirm for one tool call.
  * No UI, no async — the caller turns `confirm` into an actual dialog.
  */
+/**
+ * Tools that ask the person themselves, every time (tool-bus confirmOutward):
+ * the gate lets them through in every mode so nobody is asked twice.
+ */
+export const SELF_CONFIRMING_TOOLS: ReadonlySet<string> = new Set(['messages_send']);
+
 export function evaluateToolCall(input: EvaluateInput): ToolCallDecision {
+  if (SELF_CONFIRMING_TOOLS.has(input.toolName)) return { action: 'allow' };
   switch (input.mode) {
     case 'bypass':
       return { action: 'allow' };
