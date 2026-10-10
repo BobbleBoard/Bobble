@@ -305,7 +305,7 @@ const GOOGLE_WORKSPACE_DESCRIPTION =
 export const APPLE_APPS_CONNECTOR: KnownConnector = {
   id: 'apple-apps',
   name: 'Apple apps',
-  icon: '🖥️',
+  icon: '',
   category: 'comms',
   description: APPLE_APPS_DESCRIPTION,
   kind: 'app',
@@ -336,7 +336,7 @@ export const APPLE_APPS_CONNECTOR: KnownConnector = {
   template: {
     id: 'apple-apps',
     name: 'Apple apps',
-    icon: '🖥️',
+    icon: '',
     description: APPLE_APPS_DESCRIPTION,
     command: '',
   },
@@ -345,7 +345,7 @@ export const APPLE_APPS_CONNECTOR: KnownConnector = {
 export const GOOGLE_WORKSPACE_CONNECTOR: KnownConnector = {
   id: 'google-workspace',
   name: 'Google Workspace',
-  icon: '🗂️',
+  icon: '',
   category: 'comms',
   description: GOOGLE_WORKSPACE_DESCRIPTION,
   kind: 'app',
@@ -374,7 +374,7 @@ export const GOOGLE_WORKSPACE_CONNECTOR: KnownConnector = {
   template: {
     id: 'google-workspace',
     name: 'Google Workspace',
-    icon: '🗂️',
+    icon: '',
     description: GOOGLE_WORKSPACE_DESCRIPTION,
     command: '',
   },

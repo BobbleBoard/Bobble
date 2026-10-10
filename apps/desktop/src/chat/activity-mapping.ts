@@ -427,6 +427,64 @@ const TOOL_REGISTRY: Record<string, ToolResolution> = {
   apple_notes_search: connectorTool('mac-notes', 'Notes', ['Searching Notes', 'Searched Notes']),
   apple_notes_read: connectorTool('mac-notes', 'Notes', ['Reading a note', 'Read a note']),
   apple_notes_create: connectorTool('mac-notes', 'Notes', ['Writing a note', 'Wrote a note']),
+  /* The Google Workspace connector: Gmail, Calendar and Drive rows wear their
+     own official marks; the rest the Google mark. */
+  google_status: connectorTool('google-workspace', 'Google Workspace', [
+    'Checking Google Workspace',
+    'Checked Google Workspace',
+  ]),
+  google_mail_search: connectorTool('gmail', 'Gmail', ['Searching Gmail', 'Searched Gmail']),
+  google_mail_read: connectorTool('gmail', 'Gmail', ['Reading an email', 'Read an email']),
+  google_mail_draft: connectorTool('gmail', 'Gmail', ['Drafting an email', 'Drafted an email']),
+  google_mail_send: connectorTool('gmail', 'Gmail', ['Sending an email', 'Sent an email']),
+  google_calendar_list: connectorTool('google-calendar', 'Google Calendar', [
+    'Reading the calendar',
+    'Read the calendar',
+  ]),
+  google_calendar_create: connectorTool('google-calendar', 'Google Calendar', [
+    'Creating an event',
+    'Created an event',
+  ]),
+  google_drive_search: connectorTool('google-drive', 'Google Drive', [
+    'Searching Drive',
+    'Searched Drive',
+  ]),
+  google_drive_read: connectorTool('google-drive', 'Google Drive', [
+    'Reading a file',
+    'Read a file',
+  ]),
+  google_drive_download: connectorTool('google-drive', 'Google Drive', [
+    'Downloading a file',
+    'Downloaded a file',
+  ]),
+  google_drive_upload: connectorTool('google-drive', 'Google Drive', [
+    'Uploading a file',
+    'Uploaded a file',
+  ]),
+  google_docs_append: connectorTool('google-workspace', 'Google Docs', [
+    'Adding to a Doc',
+    'Added to a Doc',
+  ]),
+  google_sheets_read: connectorTool('google-workspace', 'Google Sheets', [
+    'Reading a Sheet',
+    'Read a Sheet',
+  ]),
+  google_sheets_write: connectorTool('google-workspace', 'Google Sheets', [
+    'Writing to a Sheet',
+    'Wrote to a Sheet',
+  ]),
+  google_tasks_list: connectorTool('google-workspace', 'Google Tasks', [
+    'Reading tasks',
+    'Read tasks',
+  ]),
+  google_tasks_add: connectorTool('google-workspace', 'Google Tasks', [
+    'Adding a task',
+    'Added a task',
+  ]),
+  google_contacts_search: connectorTool('google-workspace', 'Google Contacts', [
+    'Searching Contacts',
+    'Searched Contacts',
+  ]),
   // macOS Calendar (the names before the Apple apps connector)
   calendar_create_event: connectorTool('mac-calendar', 'Calendar', [
     'Creating an event',
@@ -468,6 +526,7 @@ const TOOL_REGISTRY: Record<string, ToolResolution> = {
 /** Tool-name prefix (before the first `_`/`.`) → its macOS connector identity. */
 const CONNECTOR_PREFIXES: Record<string, { id: string; name: string }> = {
   apple: { id: 'apple-apps', name: 'Apple apps' },
+  google: { id: 'google-workspace', name: 'Google Workspace' },
   calendar: { id: 'mac-calendar', name: 'Calendar' },
   mail: { id: 'mac-mail', name: 'Mail' },
   messages: { id: 'mac-messages', name: 'Messages' },
