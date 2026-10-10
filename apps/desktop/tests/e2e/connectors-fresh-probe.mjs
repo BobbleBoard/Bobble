@@ -57,7 +57,7 @@ try {
   await page.waitForTimeout(300);
   check(
     await page.$(
-      '[data-testid="connectors-installed-list"] [data-testid="connector-card-mac-calendar"]',
+      '[data-testid="connectors-installed-list"] [data-testid="connector-card-video-editing"]',
     ),
     'open, the built-ins are listed',
   );

@@ -8,7 +8,7 @@
  *
  * The set spans two provenance tiers (this distinction drives the gallery
  * sections — see connector-sections.ts):
- *   - Video editing + the macOS connectors are genuinely OURS (`firstParty:true`)
+ *   - Video editing is genuinely OURS (`firstParty:true`)
  *     — the "By us" section.
  *   - HyperFrames is HeyGen's official tool (github.com/heygen-com/hyperframes),
  *     bundled/preinstalled but NOT authored by us. It is `firstParty:false` +
@@ -20,14 +20,9 @@
  * (its runtime tool is `motion_graphics_render`); Video editing is a typed
  * ffmpeg façade (`video_edit` / `extract_frames` / `probe`).
  *
- * {@link MAC_CONNECTORS} surface the first-party macOS integrations that ship in
- * the `@pi-desktop/mac-connectors` pi extension (always loaded via `-e`, so their
- * calendar/mail/messages/contacts/reminders tools are ALWAYS live). They were
- * previously invisible in the gallery — a user had no way to discover that the
- * agent can read their Calendar or Mail — so they are exposed here as
- * `kind:'builtin'` "Preinstalled" cards. Their tool NAMES mirror
- * `@pi-desktop/mac-connectors/tool-names` (kept as literals so the registry does
- * not take a dependency on a specific connector extension).
+ * The Apple apps and Google Workspace connectors are not here: they are
+ * {@link APP_CONNECTORS} (`kind:'app'`) — first-party, switched on and off,
+ * never a server. The five always-on `mac-*` cards they replace are gone.
  *
  * Merged to the FRONT of {@link KNOWN_CONNECTORS} so they cross the connectors
  * IPC in `catalog` and land first in their sections.
@@ -47,34 +42,6 @@ const DATA_VISUALS_DESCRIPTION =
   'scatter, donut — as an interactive card (hover values, chart/table toggle, open in the canvas), ' +
   'with the SVG written into the project. Pure, on-device, no model weights.';
 
-/** One first-party macOS connector card: an always-on `kind:'builtin'` gallery
- * entry for a `@pi-desktop/mac-connectors` app surface. `command:''` (never a
- * server); a static tool list drives the detail view. */
-function macConnector(
-  card: Pick<KnownConnector, 'id' | 'name' | 'icon' | 'category' | 'description' | 'tools'>,
-): KnownConnector {
-  return {
-    ...card,
-    kind: 'builtin',
-    // Authored by us (the mac-connectors pi extension) → the "By us" section.
-    firstParty: true,
-    official: true,
-    template: {
-      id: card.id,
-      name: card.name,
-      icon: card.icon,
-      description: card.description,
-      command: '',
-    },
-  };
-}
-
-/**
- * The first-party macOS connectors, surfaced so the calendar/mail/messages/
- * contacts/reminders tools (always live via the `@pi-desktop/mac-connectors`
- * extension) are DISCOVERABLE in the gallery. Tool names mirror
- * `@pi-desktop/mac-connectors/tool-names`.
- */
 /**
  * OmniSVG — a MODEL connector (`kind:'model'`). The user: "add a connector that's
  * for this model ... the connector can just be called OmniSVG, for making svgs,
@@ -115,70 +82,6 @@ export const OMNISVG_CONNECTOR: KnownConnector = {
     command: '',
   },
 };
-
-export const MAC_CONNECTORS: KnownConnector[] = [
-  macConnector({
-    id: 'mac-calendar',
-    name: 'Calendar',
-    icon: '📅',
-    category: 'meetings',
-    description: 'Read and create events in your macOS Calendar.',
-    tools: [
-      { name: 'calendar_list_events', description: 'List Calendar events in a date range.' },
-      { name: 'calendar_create_event', description: 'Create an event in Calendar.' },
-    ],
-  }),
-  macConnector({
-    id: 'mac-mail',
-    name: 'Mail',
-    icon: '📧',
-    category: 'comms',
-    description: 'Search, list, and read messages in macOS Mail.',
-    tools: [
-      { name: 'mail_search', description: 'Search Mail messages by subject or unread state.' },
-      { name: 'mail_recent', description: 'List the newest messages in a Mail mailbox.' },
-      { name: 'mail_read', description: 'Read the full body of one Mail message by id.' },
-    ],
-  }),
-  macConnector({
-    id: 'mac-messages',
-    name: 'Messages',
-    icon: '💬',
-    category: 'comms',
-    description: 'Read recent iMessage/SMS conversations and send messages.',
-    tools: [
-      {
-        name: 'messages_recent',
-        description: 'Read recent iMessage/SMS (needs Full Disk Access).',
-      },
-      { name: 'messages_send', description: 'Send an iMessage to a number or email.' },
-    ],
-  }),
-  macConnector({
-    id: 'mac-contacts',
-    name: 'Contacts',
-    icon: '👤',
-    category: 'comms',
-    description: 'Search people, emails, and phone numbers in macOS Contacts.',
-    tools: [
-      {
-        name: 'contacts_search',
-        description: 'Search Contacts people by name (emails, phones, org).',
-      },
-    ],
-  }),
-  macConnector({
-    id: 'mac-reminders',
-    name: 'Reminders',
-    icon: '☑️',
-    category: 'project',
-    description: 'List and create reminders in macOS Reminders.',
-    tools: [
-      { name: 'reminders_list', description: 'List reminders from Reminders.' },
-      { name: 'reminders_create', description: 'Create a reminder in Reminders.' },
-    ],
-  }),
-];
 
 /**
  * The built-in connectors. Each has an empty `template.command` sentinel (it
@@ -308,7 +211,6 @@ export const BUILTIN_CONNECTORS: KnownConnector[] = [
       command: '',
     },
   },
-  ...MAC_CONNECTORS,
 ];
 
 /** Ids of the built-in connectors (stable set). */
@@ -381,3 +283,102 @@ export const BOBBLE_3D_CONNECTOR: KnownConnector = {
  * engine's own presence. Merged beside the model connectors.
  */
 export const MODULE_CONNECTORS: KnownConnector[] = [BOBBLE_3D_CONNECTOR];
+
+const APPLE_APPS_DESCRIPTION =
+  'Mail, Calendar, Contacts, Reminders, Notes and Messages on this Mac — read them, add to them, ' +
+  'and send a message only after you say yes. Everything stays on this Mac.';
+
+const GOOGLE_WORKSPACE_DESCRIPTION =
+  'Gmail, Calendar, Drive, Docs, Sheets, Tasks and Contacts in your Google account. You sign in ' +
+  'once with your own key; Bobble talks to Google straight from this Mac.';
+
+/**
+ * THE APP CONNECTORS (`kind:'app'`) — the user (2026-10-09): "have a google
+ * workspace connector and have the apple stuffs as a connector aswell, rather
+ * than having apple stuffs default". First-party, off by default, switched from
+ * onboarding, Settings → Extensions, this gallery or the composer's + menu.
+ * Never a server and never in the registry: their state is a setting
+ * (`appleApps` / `googleWorkspace`), read at pi's spawn — plus, for Google, a
+ * sign-in. Their tools are commands (`apple …`, `google …`); the static lists
+ * below are what the detail view shows.
+ */
+export const APPLE_APPS_CONNECTOR: KnownConnector = {
+  id: 'apple-apps',
+  name: 'Apple apps',
+  icon: '🖥️',
+  category: 'comms',
+  description: APPLE_APPS_DESCRIPTION,
+  kind: 'app',
+  firstParty: true,
+  official: true,
+  popular: true,
+  tools: [
+    {
+      name: 'apple calendar list | create',
+      description: 'Calendar events, and new ones on your own calendar.',
+    },
+    { name: 'apple reminders list | create', description: 'Reminders, and new ones.' },
+    { name: 'apple contacts search', description: 'People, with their emails and numbers.' },
+    {
+      name: 'apple mail search | read',
+      description: 'Mail by subject, sender or unread; one message whole.',
+    },
+    {
+      name: 'apple notes search | read | create',
+      description: 'Notes (a locked note is listed, never read).',
+    },
+    {
+      name: 'apple messages chats | recent | search',
+      description: 'Conversations by name, recent and unread messages (needs Full Disk Access).',
+    },
+    { name: 'apple messages send', description: 'An iMessage — you are asked first, every time.' },
+  ],
+  template: {
+    id: 'apple-apps',
+    name: 'Apple apps',
+    icon: '🖥️',
+    description: APPLE_APPS_DESCRIPTION,
+    command: '',
+  },
+};
+
+export const GOOGLE_WORKSPACE_CONNECTOR: KnownConnector = {
+  id: 'google-workspace',
+  name: 'Google Workspace',
+  icon: '🗂️',
+  category: 'comms',
+  description: GOOGLE_WORKSPACE_DESCRIPTION,
+  kind: 'app',
+  firstParty: true,
+  official: true,
+  popular: true,
+  tools: [
+    {
+      name: 'google mail search | read | draft',
+      description: 'Gmail by search, one message or thread, drafts.',
+    },
+    { name: 'google mail send', description: 'An email — you are asked first, every time.' },
+    {
+      name: 'google calendar list | create',
+      description: 'Events; one with invitees asks you before Google emails them.',
+    },
+    {
+      name: 'google drive search | read | download | upload',
+      description: 'Files: Docs as Markdown, Sheets as CSV; uploads are shared with nobody.',
+    },
+    { name: 'google docs append', description: 'Add text to the end of a Doc.' },
+    { name: 'google sheets read | write', description: 'A range as CSV; write or append rows.' },
+    { name: 'google tasks list | add', description: 'Google Tasks.' },
+    { name: 'google contacts search', description: 'People in your Google Contacts.' },
+  ],
+  template: {
+    id: 'google-workspace',
+    name: 'Google Workspace',
+    icon: '🗂️',
+    description: GOOGLE_WORKSPACE_DESCRIPTION,
+    command: '',
+  },
+};
+
+/** The app connectors, merged beside the model and module connectors. */
+export const APP_CONNECTORS: KnownConnector[] = [APPLE_APPS_CONNECTOR, GOOGLE_WORKSPACE_CONNECTOR];

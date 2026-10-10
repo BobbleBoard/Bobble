@@ -28,8 +28,10 @@
  *   minimal  base pi — the recommended engine for this host, the fast-tier
  *            checkpoint (qwen3.5-4b today), no modules, no connectors.
  *   default  + the balanced tier when it fits, the image and audio modules,
- *            and the connectors that cost no download (the Mac's own calendar,
- *            mail, messages, contacts, reminders are always there).
+ *            and the connectors that cost no download. (The Apple apps and
+ *            Google Workspace are not a preset's to turn on: they reach the
+ *            person's own mail and messages, so they are their own switches on
+ *            the hands-on page, off until the person says so.)
  *   max      + the intelligent tier when it fits, every wired engine for the
  *            host, every generation module (video/3D on ComfyUI, the 3D engine
  *            where it can build), and every connector, including the ones that

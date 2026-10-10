@@ -1,0 +1,422 @@
+/**
+ * THE TWO APP CONNECTOR ROWS — Apple apps and Google Workspace — drawn the same
+ * on onboarding's hands-on page, in Settings → Extensions and in the Connectors
+ * page's detail (the user, 2026-10-09: "these two can be offered along with
+ * computer use during onboarding"). The anatomy is ComputerUseStep's: a title,
+ * one muted line, and an On/Off control on the right; what On reveals sits
+ * under it. In a connector's detail the page header already carries the name
+ * and the switch, so only what On reveals is drawn (`variant="detail"`).
+ *
+ * Controlled: each row takes its setting and an onChange, so onboarding can
+ * hold a draft (written on finish) while Settings writes through at once.
+ * Nothing here is a macOS permission: "Allow now" raises Automation's
+ * questions on purpose, and Full Disk Access is something the person turns on
+ * in System Settings — said in plain words, with the button to get there.
+ */
+import { APPLE_APPS, type AppleApp } from '@pi-desktop/mac-connectors/tool-names';
+import { Button, IconApps, IconCheck, SegmentedControl } from '@pi-desktop/ui';
+import { type JSX, useEffect, useState } from 'react';
+import type { AppleAccessResult } from '../../electron/apple/apple-contract';
+import type { AppleAppsSettings } from '../../electron/settings/features/apple-apps-settings';
+import type { GoogleWorkspaceSettings } from '../../electron/settings/features/google-workspace-settings';
+import { useAppIconStore } from '../chat/app-icons';
+import { cx } from '../onboarding/cx';
+import { useSettingsStore } from '../state/settings-store';
+import {
+  APPLE_APP_BUNDLES,
+  APPLE_APP_LABELS,
+  APPLE_APPS_ID,
+  appleStatusLine,
+  GOOGLE_WORKSPACE_ID,
+  googleStatusLine,
+  listWords,
+  setAppleApps,
+  setGoogleWorkspace,
+  useAppConnectorsStore,
+} from './app-connectors';
+
+type Variant = 'onboarding' | 'settings' | 'detail';
+
+function OnOff({
+  label,
+  on,
+  onChange,
+  testid,
+}: {
+  label: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+  testid: string;
+}): JSX.Element {
+  return (
+    // Its own box that never shrinks: a long line beside it wraps instead.
+    <div className="shrink-0">
+      <SegmentedControl
+        aria-label={label}
+        data-testid={testid}
+        value={on ? 'on' : 'off'}
+        onValueChange={(v) => onChange(v === 'on')}
+        options={[
+          { value: 'on', label: 'On' },
+          { value: 'off', label: 'Off' },
+        ]}
+      />
+    </div>
+  );
+}
+
+function RowHead({
+  title,
+  line,
+  control,
+}: {
+  title: string;
+  line: string;
+  control: JSX.Element;
+}): JSX.Element {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0 flex-1">
+        <span className="block text-body font-medium text-text-primary">{title}</span>
+        <span className="mt-0.5 block text-footnote text-text-muted">{line}</span>
+      </div>
+      {control}
+    </div>
+  );
+}
+
+/** A line of text with an action at its end; the text wraps, the action never does. */
+function LineWithAction({
+  children,
+  action,
+  testid,
+}: {
+  children: string;
+  action?: JSX.Element | null;
+  testid?: string;
+}): JSX.Element {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <p className="min-w-0 flex-1 text-footnote text-text-muted" data-testid={testid}>
+        {children}
+      </p>
+      {action ? <div className="shrink-0">{action}</div> : null}
+    </div>
+  );
+}
+
+/** One app as a tile: its real icon (a neutral glyph until it loads), its name, ticked or not. */
+function AppTile({
+  app,
+  on,
+  onToggle,
+}: {
+  app: AppleApp;
+  on: boolean;
+  onToggle: () => void;
+}): JSX.Element {
+  const bundle = APPLE_APP_BUNDLES[app];
+  const icon = useAppIconStore((s) => s.icons[bundle]);
+  useEffect(() => {
+    useAppIconStore.getState().ensure(bundle);
+  }, [bundle]);
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      data-testid={`apple-app-${app}`}
+      title={APPLE_APP_LABELS[app]}
+      onClick={onToggle}
+      className={cx(
+        'pd-focusable relative flex min-w-0 flex-col items-center gap-1.5 rounded-lg px-1 pt-2.5 pb-2 text-caption transition-colors',
+        on
+          ? 'bg-accent-subtle text-text-primary'
+          : 'text-text-muted hover:bg-bg-hover hover:text-text-secondary',
+      )}
+    >
+      {on ? (
+        <span
+          className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent-primary text-text-on-accent"
+          aria-hidden="true"
+        >
+          <IconCheck size={10} />
+        </span>
+      ) : null}
+      <span className="flex h-9 w-9 items-center justify-center">
+        {typeof icon === 'string' ? (
+          <img
+            src={icon}
+            alt=""
+            width={36}
+            height={36}
+            className={cx(!on && 'opacity-45 grayscale')}
+          />
+        ) : (
+          <span
+            className={cx(
+              'flex h-8 w-8 items-center justify-center rounded-lg',
+              on ? 'bg-bg-raised text-accent-primary' : 'bg-bg-inset',
+            )}
+          >
+            <IconApps size={16} />
+          </span>
+        )}
+      </span>
+      <span className="max-w-full truncate">{APPLE_APP_LABELS[app]}</span>
+    </button>
+  );
+}
+
+/** The result of "Allow now", in words. Pure. */
+export function allowNowLine(results: readonly AppleAccessResult[]): string {
+  const ok = results.filter((r) => r.ok).map((r) => APPLE_APP_LABELS[r.app]);
+  const no = results.filter((r) => !r.ok).map((r) => APPLE_APP_LABELS[r.app]);
+  if (no.length === 0) return ok.length > 0 ? `Allowed: ${listWords(ok)}.` : 'Nothing to ask.';
+  return (
+    `${ok.length > 0 ? `Allowed: ${listWords(ok)}. ` : ''}macOS said no for ${listWords(no)} — ` +
+    'turn them on in System Settings › Privacy & Security › Automation, under Bobble.'
+  );
+}
+
+export function AppleAppsRow({
+  value,
+  onChange,
+  variant,
+}: {
+  value: AppleAppsSettings;
+  onChange: (next: AppleAppsSettings) => void;
+  variant: Variant;
+}): JSX.Element {
+  const status = useAppConnectorsStore((s) => s.apple);
+  const refresh = useAppConnectorsStore((s) => s.refresh);
+  const [asking, setAsking] = useState(false);
+  const [allowed, setAllowed] = useState<string | null>(null);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const toggleApp = (app: AppleApp) => {
+    const has = value.apps.includes(app);
+    const apps = APPLE_APPS.filter((a) => (a === app ? !has : value.apps.includes(a)));
+    onChange({ ...value, apps });
+  };
+  const allowNow = async () => {
+    setAsking(true);
+    try {
+      const r = await window.piDesktop.invoke('apple:check-access', { apps: value.apps });
+      setAllowed(allowNowLine(r.results));
+    } finally {
+      setAsking(false);
+    }
+  };
+  const fda = status?.messagesHistory;
+
+  return (
+    <div className="flex flex-col gap-3" data-testid="app-row-apple">
+      {variant === 'detail' ? null : (
+        <RowHead
+          title="Apple apps"
+          line="Mail, Calendar, Contacts, Reminders, Notes and Messages on this Mac."
+          control={
+            <OnOff
+              label="Apple apps"
+              on={value.enabled}
+              onChange={(on) =>
+                onChange({
+                  ...value,
+                  enabled: on,
+                  apps: on && value.apps.length === 0 ? [...APPLE_APPS] : value.apps,
+                })
+              }
+              testid="apple-apps-switch"
+            />
+          }
+        />
+      )}
+      {value.enabled ? (
+        <div className="flex flex-col gap-3" data-testid="apple-apps-detail">
+          <fieldset className="m-0 grid grid-cols-6 gap-1.5 border-0 p-0">
+            <legend className="sr-only">Apple apps Bobble may use</legend>
+            {APPLE_APPS.map((app) => (
+              <AppTile
+                key={app}
+                app={app}
+                on={value.apps.includes(app)}
+                onToggle={() => toggleApp(app)}
+              />
+            ))}
+          </fieldset>
+          <LineWithAction
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={asking || value.apps.length === 0}
+                onClick={() => void allowNow()}
+                data-testid="apple-allow-now"
+              >
+                {asking ? 'Asking…' : 'Allow now'}
+              </Button>
+            }
+          >
+            {allowed ?? 'macOS asks once for each app, the first time Bobble uses it.'}
+          </LineWithAction>
+          {value.apps.includes('messages') ? (
+            <LineWithAction
+              testid="apple-fda-line"
+              action={
+                fda === 'readable' || fda === 'no-database' ? null : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      void window.piDesktop.invoke('apple:open-pane', { pane: 'full-disk-access' })
+                    }
+                    data-testid="apple-open-fda"
+                  >
+                    Open System Settings
+                  </Button>
+                )
+              }
+            >
+              {fda === 'readable'
+                ? 'Messages history: Full Disk Access is on.'
+                : fda === 'no-database'
+                  ? 'Messages has not been set up on this Mac yet, so there is no history to read.'
+                  : 'To read past messages, turn on Full Disk Access for Bobble in System Settings. It also lets commands Bobble runs read your other files.'}
+            </LineWithAction>
+          ) : null}
+          <p className="text-footnote text-text-muted">
+            Bobble always asks you before it sends a message.
+          </p>
+        </div>
+      ) : variant === 'detail' ? (
+        <p className="text-footnote text-text-muted">
+          Off. Turn it on with the switch above, then choose the apps.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function GoogleWorkspaceRow({
+  value,
+  onChange,
+  variant,
+}: {
+  value: GoogleWorkspaceSettings;
+  onChange: (next: GoogleWorkspaceSettings) => void;
+  variant: Variant;
+}): JSX.Element {
+  const status = useAppConnectorsStore((s) => s.google);
+  const refresh = useAppConnectorsStore((s) => s.refresh);
+  const openSetup = useAppConnectorsStore((s) => s.openGoogleSetup);
+  const signOut = useAppConnectorsStore((s) => s.signOut);
+  const busy = useAppConnectorsStore((s) => s.googleBusy);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  const signedIn = status?.signedIn === true;
+
+  return (
+    <div className="flex flex-col gap-3" data-testid="app-row-google">
+      {variant === 'detail' ? null : (
+        <RowHead
+          title="Google Workspace"
+          line="Gmail, Calendar, Drive, Docs, Sheets, Tasks and Contacts in Google."
+          control={
+            <OnOff
+              label="Google Workspace"
+              on={value.enabled}
+              onChange={(on) => onChange({ ...value, enabled: on })}
+              testid="google-workspace-switch"
+            />
+          }
+        />
+      )}
+      {value.enabled ? (
+        <div data-testid="google-workspace-detail">
+          <LineWithAction
+            action={
+              <div className="flex items-center gap-2">
+                {signedIn && variant !== 'onboarding' ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy !== null}
+                    onClick={() => void signOut()}
+                    data-testid="google-sign-out"
+                  >
+                    Sign out
+                  </Button>
+                ) : null}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={openSetup}
+                  data-testid="google-set-up"
+                >
+                  {signedIn ? 'Change' : status?.hasClient === true ? 'Finish setup' : 'Set up now'}
+                </Button>
+              </div>
+            }
+          >
+            {signedIn
+              ? `Signed in as ${status?.account ?? 'your Google account'}.${
+                  (status?.missing.length ?? 0) > 0
+                    ? ' Google did not allow every service — Change to fix it.'
+                    : ''
+                }`
+              : status?.hasClient === true
+                ? 'Your sign-in key is added. Sign in once; Bobble then talks to Google straight from this Mac.'
+                : variant === 'onboarding'
+                  ? 'The first time takes about 5 minutes: you make your own Google sign-in key. Set it up now, or later in Settings → Extensions.'
+                  : 'The first time takes about 5 minutes: you make your own Google sign-in key, then sign in once. Bobble talks to Google straight from this Mac.'}
+          </LineWithAction>
+        </div>
+      ) : variant === 'detail' ? (
+        <p className="text-footnote text-text-muted">
+          Off. Turn it on with the switch above, then set up your sign-in.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The status line for an app connector's card or detail, or null for any other id. */
+export function useAppStatusLine(id: string | null): string | null {
+  const apple = useSettingsStore((s) => s.settings.appleApps);
+  const google = useSettingsStore((s) => s.settings.googleWorkspace);
+  const appleStatus = useAppConnectorsStore((s) => s.apple);
+  const googleStatus = useAppConnectorsStore((s) => s.google);
+  if (id === APPLE_APPS_ID) return appleStatusLine(apple, appleStatus);
+  if (id === GOOGLE_WORKSPACE_ID) return googleStatusLine(google, googleStatus);
+  return null;
+}
+
+/**
+ * The Connectors page's detail body for an app connector: what the row reveals
+ * when on (apps and permissions, or the sign-in), live against the setting —
+ * the page header above already carries the name and the switch.
+ */
+export function AppConnectorDetail({ id }: { id: string }): JSX.Element | null {
+  const apple = useSettingsStore((s) => s.settings.appleApps);
+  const google = useSettingsStore((s) => s.settings.googleWorkspace);
+  return (
+    <div data-testid="connector-app-detail">
+      {id === APPLE_APPS_ID ? (
+        <AppleAppsRow
+          value={apple}
+          onChange={(next) => void setAppleApps({ enabled: next.enabled, apps: next.apps })}
+          variant="detail"
+        />
+      ) : id === GOOGLE_WORKSPACE_ID ? (
+        <GoogleWorkspaceRow
+          value={google}
+          onChange={(next) => void setGoogleWorkspace({ enabled: next.enabled })}
+          variant="detail"
+        />
+      ) : null}
+    </div>
+  );
+}

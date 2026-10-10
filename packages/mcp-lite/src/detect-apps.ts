@@ -16,7 +16,12 @@
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { BUILTIN_CONNECTORS, MODEL_CONNECTORS, MODULE_CONNECTORS } from './builtin-connectors';
+import {
+  APP_CONNECTORS,
+  BUILTIN_CONNECTORS,
+  MODEL_CONNECTORS,
+  MODULE_CONNECTORS,
+} from './builtin-connectors';
 import { CONNECTOR_ICON_SVGS } from './connector-icons';
 import type { McpMode, McpServerConfig } from './registry';
 
@@ -72,7 +77,7 @@ export interface KnownConnector {
    * that is always on and never spawns a server). Absent ⇒ `'mcp'`. A builtin is
    * not necessarily authored by us — see {@link firstParty}.
    */
-  kind?: 'mcp' | 'builtin' | 'model' | 'module';
+  kind?: 'mcp' | 'builtin' | 'model' | 'module' | 'app';
   /**
    * For `kind:'model'`: the catalog id of the model this connector IS. Such a
    * connector never runs a server and never enters the registry — installing it
@@ -95,6 +100,11 @@ export interface KnownConnector {
    * module".
    */
   moduleId?: string;
+  /*
+   * `kind:'app'` — a first-party connector to the person's own apps or
+   * accounts (Apple apps, Google Workspace): switched on and off as a setting,
+   * read at pi's spawn, never a server, never in the registry.
+   */
   /**
    * Authored by us (Pi Desktop) — drives the gallery's "By us" section. Distinct
    * from both {@link official} (the vendor's own server, e.g. GitHub's) and
@@ -507,64 +517,6 @@ const CATALOG_BASE: KnownConnector[] = [
       env: { FIGMA_API_KEY: '' },
     }),
   },
-  {
-    id: 'google-drive',
-    name: 'Google Drive',
-    icon: '📂',
-    description: 'Search and read files in Google Drive (OAuth).',
-    homepage: 'https://github.com/modelcontextprotocol/servers-archived',
-    category: 'files',
-    official: false,
-    requiresEnv: ['GDRIVE_CREDENTIALS_PATH'],
-    template: tmpl({
-      id: 'google-drive',
-      name: 'Google Drive',
-      icon: '📂',
-      description: 'Search and read files in Google Drive (OAuth).',
-      command: 'npx',
-      args: ['-y', '@isaacphi/mcp-gdrive'],
-      env: { GDRIVE_CREDENTIALS_PATH: '' },
-    }),
-  },
-  {
-    id: 'gmail',
-    name: 'Gmail',
-    icon: '📧',
-    description: 'Read, search, and send Gmail (OAuth).',
-    homepage: 'https://github.com/GongRzhe/Gmail-MCP-Server',
-    category: 'comms',
-    official: false,
-    requiresEnv: ['GMAIL_CREDENTIALS_PATH'],
-    template: tmpl({
-      id: 'gmail',
-      name: 'Gmail',
-      icon: '📧',
-      description: 'Read, search, and send Gmail (OAuth).',
-      command: 'npx',
-      args: ['-y', '@gongrzhe/server-gmail-autoauth-mcp'],
-      env: { GMAIL_CREDENTIALS_PATH: '' },
-    }),
-  },
-  {
-    id: 'google-calendar',
-    name: 'Google Calendar',
-    icon: '📅',
-    description: 'Read and manage Google Calendar events (OAuth).',
-    homepage: 'https://github.com/nspady/google-calendar-mcp',
-    category: 'meetings',
-    official: false,
-    requiresEnv: ['GOOGLE_OAUTH_CREDENTIALS'],
-    template: tmpl({
-      id: 'google-calendar',
-      name: 'Google Calendar',
-      icon: '📅',
-      description: 'Read and manage Google Calendar events (OAuth).',
-      command: 'npx',
-      args: ['-y', '@cocal/google-calendar-mcp'],
-      env: { GOOGLE_OAUTH_CREDENTIALS: '' },
-    }),
-  },
-
   // ── Data / BI ──────────────────────────────────────────────────────────────
   {
     id: 'tableau',
@@ -769,6 +721,7 @@ export const KNOWN_CONNECTORS: KnownConnector[] = [
   ...BUILTIN_CONNECTORS,
   ...MODEL_CONNECTORS,
   ...MODULE_CONNECTORS,
+  ...APP_CONNECTORS,
   ...CATALOG_BASE,
 ].map((c) => ({ ...c, iconSvg: CONNECTOR_ICON_SVGS[c.id] ?? c.iconSvg }));
 

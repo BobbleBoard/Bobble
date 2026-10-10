@@ -56,14 +56,14 @@ writeFileSync(
       mode: 'bash-cli',
       servers: [
         {
-          id: 'google-calendar',
-          name: 'Google Calendar',
+          id: 'slack',
+          name: 'Slack',
           enabled: true,
           command: process.execPath,
           args: [fakeServer],
-          env: { GOOGLE_OAUTH_CREDENTIALS: path.join(home, 'oauth-placeholder.json') },
+          env: { SLACK_MCP_XOXP_TOKEN: 'fake-placeholder' },
         },
-        { id: 'gmail', name: 'Gmail', enabled: true, command: 'true' },
+        { id: 'github', name: 'GitHub', enabled: true, command: 'true' },
         { id: 'notion', name: 'Notion', enabled: false, command: 'true' },
       ],
     },
@@ -217,7 +217,7 @@ try {
   );
 
   // A connector's own page, scrolled to Try it: where its demo would play.
-  await page.click('[data-testid="connector-tile-google-calendar"]');
+  await page.click('[data-testid="connector-tile-slack"]');
   await sleep(2500);
   await page.evaluate(() =>
     document.querySelector('[data-testid="connector-try"]')?.scrollIntoView({ block: 'center' }),

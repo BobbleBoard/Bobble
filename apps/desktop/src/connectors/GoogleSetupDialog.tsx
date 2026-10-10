@@ -1,0 +1,383 @@
+/**
+ * SETTING UP GOOGLE WORKSPACE — the person brings their own sign-in key.
+ *
+ * Why their own: a Bobble-owned Google client would need Google's verification
+ * and a yearly security assessment for the Gmail and Drive read scopes (the
+ * plan's open question 1, answered "bring your own for v1"). So this sheet
+ * walks them through making a "Desktop app" key in their own Google Cloud
+ * project — about five minutes, once — each step with the button that opens
+ * the exact Google page, then signs in in their own browser (Google refuses
+ * embedded sign-in) and says who is connected.
+ *
+ * Every failure is said in words with its fix: a Web key ("make a Desktop app
+ * key"), a cancelled consent, a five-minute wait with no answer. Mounted once
+ * (App); any surface opens it through the app-connectors store.
+ */
+import { enableApisUrl } from '@pi-desktop/google-workspace/scopes';
+import {
+  GOOGLE_SERVICES,
+  type GoogleAccess,
+  type GoogleService,
+} from '@pi-desktop/google-workspace/tool-names';
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  IconCheck,
+  IconExternal,
+  SegmentedControl,
+  Spinner,
+} from '@pi-desktop/ui';
+import { type DragEvent, type JSX, type ReactNode, useEffect, useRef, useState } from 'react';
+import { cx } from '../onboarding/cx';
+import { useSettingsStore } from '../state/settings-store';
+import { GOOGLE_SERVICE_LABELS, listWords, useAppConnectorsStore } from './app-connectors';
+
+const LINK = {
+  project: 'https://console.cloud.google.com/projectcreate',
+  audience: 'https://console.cloud.google.com/auth/audience',
+  clients: 'https://console.cloud.google.com/auth/clients',
+} as const;
+
+function Step({
+  n,
+  done,
+  title,
+  folded = false,
+  children,
+}: {
+  n: number;
+  done: boolean;
+  title: string;
+  /** A finished step shows its title only — the sheet stays short once a key is in. */
+  folded?: boolean;
+  children: ReactNode;
+}): JSX.Element {
+  return (
+    <li className="flex gap-3" data-testid={`google-step-${n}`} data-done={done}>
+      <span
+        className={cx(
+          'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-caption font-medium tabular-nums',
+          done ? 'bg-accent-primary text-text-on-accent' : 'bg-bg-inset text-text-secondary',
+        )}
+        aria-hidden="true"
+      >
+        {done ? <IconCheck size={12} /> : n}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-body font-medium text-text-primary">{title}</p>
+        {folded ? null : (
+          <div className="mt-1 flex flex-col gap-2 text-footnote text-text-muted">{children}</div>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function OpenLink({ url, children, testid }: { url: string; children: ReactNode; testid: string }) {
+  const openLink = useAppConnectorsStore((s) => s.openLink);
+  // The wrapper carries the optical offset (`.pd-btn` resets its own margin),
+  // so the ghost button's label lines up with the step's text.
+  return (
+    <span className="-ml-2.5 self-start">
+      <Button variant="ghost" size="sm" onClick={() => openLink(url)} data-testid={testid}>
+        {children}
+        <IconExternal size={14} />
+      </Button>
+    </span>
+  );
+}
+
+export function GoogleSetupDialog(): JSX.Element | null {
+  const open = useAppConnectorsStore((s) => s.googleSetupOpen);
+  const close = useAppConnectorsStore((s) => s.closeGoogleSetup);
+  const status = useAppConnectorsStore((s) => s.google);
+  const error = useAppConnectorsStore((s) => s.googleError);
+  const busy = useAppConnectorsStore((s) => s.googleBusy);
+  const setClient = useAppConnectorsStore((s) => s.setGoogleClient);
+  const clearClient = useAppConnectorsStore((s) => s.clearGoogleClient);
+  const signIn = useAppConnectorsStore((s) => s.signIn);
+  const cancelSignIn = useAppConnectorsStore((s) => s.cancelSignIn);
+  const signOut = useAppConnectorsStore((s) => s.signOut);
+  const settings = useSettingsStore((s) => s.settings.googleWorkspace);
+  const [services, setServices] = useState<GoogleService[]>(settings.services);
+  const [access, setAccess] = useState<GoogleAccess>(settings.access);
+  const [dragging, setDragging] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  // Mounted once, at the app's root: learn the sign-in state for every surface.
+  useEffect(() => {
+    void useAppConnectorsStore.getState().refresh();
+  }, []);
+
+  // A fresh open starts from what Settings holds.
+  useEffect(() => {
+    if (open) {
+      setServices(settings.services);
+      setAccess(settings.access);
+    }
+  }, [open, settings.services, settings.access]);
+
+  const hasClient = status?.hasClient === true;
+  const signedIn = status?.signedIn === true;
+  const signingIn = busy === 'sign-in';
+
+  const readFile = async (file: File | undefined) => {
+    if (file === undefined) return;
+    await setClient(await file.text());
+  };
+  const onDrop = (e: DragEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    setDragging(false);
+    void readFile(e.dataTransfer.files[0]);
+  };
+  const toggle = (s: GoogleService) =>
+    setServices((cur) =>
+      GOOGLE_SERVICES.filter((x) => (x === s ? !cur.includes(s) : cur.includes(x))),
+    );
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => (o ? undefined : close())}>
+      <DialogContent
+        data-testid="google-setup"
+        className="pdc-dialog"
+        style={{ width: 'min(600px, calc(100vw - 32px))' }}
+      >
+        <DialogHeader>
+          <div className="min-w-0">
+            <DialogTitle>Set up Google Workspace</DialogTitle>
+            <DialogDescription>
+              {signedIn
+                ? `Connected as ${status?.account ?? 'your Google account'}.`
+                : 'About five minutes, once. You make your own Google sign-in key, so your mail and files go straight from Google to this Mac.'}
+            </DialogDescription>
+          </div>
+        </DialogHeader>
+        <DialogBody>
+          <ol className="m-0 flex list-none flex-col gap-5 p-0">
+            <Step n={1} done={hasClient} folded={hasClient} title="Make a Google Cloud project">
+              <p>Any name will do. It is yours; nothing is shared with Bobble.</p>
+              <OpenLink url={LINK.project} testid="google-open-project">
+                Open Google Cloud
+              </OpenLink>
+            </Step>
+            <Step n={2} done={hasClient} folded={hasClient} title="Turn on the Google APIs">
+              <p>
+                One page turns on Gmail, Calendar, Drive, Docs, Sheets, Tasks and People for that
+                project.
+              </p>
+              <OpenLink
+                url={enableApisUrl(services.length > 0 ? services : [...GOOGLE_SERVICES])}
+                testid="google-open-apis"
+              >
+                Turn on the APIs
+              </OpenLink>
+            </Step>
+            <Step n={3} done={hasClient} folded={hasClient} title="Let yourself sign in">
+              <p>
+                In Google Auth Platform → Audience choose External, then press Publish app (or add
+                yourself as a test user — Google then signs Bobble out every 7 days). A company
+                account can choose Internal instead.
+              </p>
+              <OpenLink url={LINK.audience} testid="google-open-audience">
+                Open Audience
+              </OpenLink>
+            </Step>
+            <Step n={4} done={hasClient} title="Make a Desktop app key and bring it here">
+              {hasClient ? null : (
+                <>
+                  <p>
+                    In Clients press Create client, choose{' '}
+                    <strong className="text-text-secondary">Desktop app</strong>, then download its
+                    JSON and drop it below.
+                  </p>
+                  <OpenLink url={LINK.clients} testid="google-open-clients">
+                    Open Clients
+                  </OpenLink>
+                </>
+              )}
+              {hasClient ? (
+                <div
+                  className="flex items-center justify-between gap-3 rounded-lg bg-bg-inset px-3 py-2"
+                  data-testid="google-key-added"
+                >
+                  <span className="text-text-secondary">
+                    Key added
+                    {status?.projectId !== undefined ? ` · project ${status.projectId}` : ''}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void clearClient()}
+                    data-testid="google-remove-key"
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className={cx(
+                    'pd-focusable flex h-16 w-full items-center justify-center rounded-lg border border-dashed text-footnote transition-colors',
+                    dragging
+                      ? 'border-border-focus bg-accent-subtle text-text-primary'
+                      : 'border-border-default bg-bg-inset text-text-muted hover:text-text-secondary',
+                  )}
+                  onClick={() => fileRef.current?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragging(true);
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={onDrop}
+                  data-testid="google-key-drop"
+                >
+                  {busy === 'client' ? (
+                    <Spinner size={16} />
+                  ) : (
+                    'Drop the key’s .json here, or click to choose it'
+                  )}
+                </button>
+              )}
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  void readFile(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+                data-testid="google-key-file"
+              />
+              {hasClient ? null : error !== null ? (
+                <p className="text-status-danger-fg" role="alert" data-testid="google-setup-error">
+                  {error}
+                </p>
+              ) : null}
+            </Step>
+            <Step n={5} done={signedIn} title="Sign in">
+              <fieldset className="m-0 flex flex-wrap gap-x-4 gap-y-2 border-0 p-0">
+                <legend className="sr-only">Google services</legend>
+                {GOOGLE_SERVICES.map((s) => (
+                  <span key={s} className="flex items-center gap-2 text-text-secondary">
+                    <Checkbox
+                      id={`google-service-${s}`}
+                      checked={services.includes(s)}
+                      onCheckedChange={() => toggle(s)}
+                      data-testid={`google-service-${s}`}
+                    />
+                    <label htmlFor={`google-service-${s}`}>{GOOGLE_SERVICE_LABELS[s]}</label>
+                  </span>
+                ))}
+              </fieldset>
+              <div className="flex flex-col items-start gap-1.5">
+                <SegmentedControl
+                  aria-label="What Bobble may do"
+                  data-testid="google-access"
+                  value={access}
+                  onValueChange={(v) => setAccess(v === 'read' ? 'read' : 'read-write')}
+                  options={[
+                    { value: 'read', label: 'Read only' },
+                    { value: 'read-write', label: 'Read and write' },
+                  ]}
+                />
+                <span>
+                  {access === 'read'
+                    ? 'Bobble can read; it never changes anything.'
+                    : 'Drafts, events and uploads too. Sending always asks you first.'}
+                </span>
+              </div>
+              <p>
+                Your browser opens Google’s page. It says “Google hasn’t verified this app” — that
+                is expected, because the key is your own: choose Advanced, then continue.
+              </p>
+              {hasClient ? (
+                error !== null ? (
+                  <p
+                    className="text-status-danger-fg"
+                    role="alert"
+                    data-testid="google-setup-error"
+                  >
+                    {error}
+                  </p>
+                ) : null
+              ) : null}
+              {signedIn && (status?.missing.length ?? 0) > 0 ? (
+                <p className="text-status-warning-fg" data-testid="google-missing">
+                  Google did not allow{' '}
+                  {listWords((status?.missing ?? []).map((m) => GOOGLE_SERVICE_LABELS[m]))}. Sign in
+                  again and leave those boxes ticked on Google’s page.
+                </p>
+              ) : null}
+            </Step>
+          </ol>
+        </DialogBody>
+        <DialogFooter>
+          {signedIn ? (
+            <>
+              <Button
+                variant="ghost"
+                className="pd-dialog-footer-aside"
+                disabled={busy !== null}
+                onClick={() => void signOut()}
+                data-testid="google-setup-sign-out"
+              >
+                Sign out
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={services.length === 0 || signingIn}
+                onClick={() => void signIn(services, access)}
+                data-testid="google-sign-in"
+              >
+                {signingIn ? 'Waiting for Google…' : 'Sign in again'}
+              </Button>
+              <Button variant="primary" onClick={close} data-testid="google-setup-close">
+                Done
+              </Button>
+            </>
+          ) : (
+            <>
+              {signingIn ? (
+                <>
+                  <span
+                    className="pd-dialog-footer-aside flex items-center gap-2 text-footnote text-text-muted"
+                    data-testid="google-waiting"
+                  >
+                    <Spinner size={14} /> Waiting for Google in your browser…
+                  </span>
+                  <Button
+                    variant="ghost"
+                    onClick={() => void cancelSignIn()}
+                    data-testid="google-cancel-sign-in"
+                  >
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                <Button variant="ghost" onClick={close} data-testid="google-setup-close">
+                  Later
+                </Button>
+              )}
+              <Button
+                variant="primary"
+                disabled={!hasClient || services.length === 0 || signingIn}
+                onClick={() => void signIn(services, access)}
+                data-testid="google-sign-in"
+              >
+                Sign in with Google
+              </Button>
+            </>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

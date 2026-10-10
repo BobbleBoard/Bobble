@@ -32,9 +32,10 @@ import { installedServer, useConnectorsStore } from '../state/connectors-store';
 import { usePiStore } from '../state/pi-slice';
 import { useSettingsStore } from '../state/settings-store';
 import { useSkillsStore } from '../state/skills-store';
+import { type AppConnectorState, setAppConnector, useAppConnectorStates } from './app-connectors';
 
 /**
- * - builtin      always on, never a process (the mac-* tools, HyperFrames…)
+ * - builtin      always on, never a process (HyperFrames, Video editing…)
  * - on           installed and enabled
  * - off          installed, switched off by the user
  * - needs-setup  installed but a key / folder placeholder is still unfilled,
@@ -117,8 +118,16 @@ function connectorState(
   server: McpServerConfig | undefined,
   installedModels: ReadonlySet<string> = new Set(),
   moduleConnectors: Readonly<Record<string, ModuleConnectorState>> = {},
+  appConnectors: Readonly<Record<string, AppConnectorState>> = {},
 ): ItemState {
   if (c.kind === 'builtin') return 'builtin';
+  /* An app connector (Apple apps, Google Workspace) is a setting: off reads as
+     "not added" (its row offers +), on is on, and Google switched on without a
+     sign-in needs its setup — the same three words the + menu uses. */
+  if (c.kind === 'app') {
+    const a = appConnectors[c.id] ?? 'off';
+    return a === 'off' ? 'available' : a;
+  }
   /* A model connector is never in the registry; its files are its install. */
   if (c.kind === 'model') return installedModels.has(c.id) ? 'on' : 'available';
   /* A module connector is on when its engine is here AND it was turned on —
@@ -303,18 +312,6 @@ const KEY_HELP: Record<string, KeyHelp> = {
     url: 'https://github.com/coddingtonbear/obsidian-local-rest-api',
   },
   postgres: { text: 'A connection string, like postgresql://user:pass@localhost:5432/db' },
-  'google-drive': {
-    text: 'The path to an OAuth credentials JSON from Google Cloud Console',
-    url: 'https://console.cloud.google.com/apis/credentials',
-  },
-  gmail: {
-    text: 'The path to an OAuth credentials JSON from Google Cloud Console',
-    url: 'https://console.cloud.google.com/apis/credentials',
-  },
-  'google-calendar': {
-    text: 'The path to an OAuth credentials JSON from Google Cloud Console',
-    url: 'https://console.cloud.google.com/apis/credentials',
-  },
 };
 
 export function keyHelp(c: KnownConnector): KeyHelp | undefined {
@@ -337,18 +334,12 @@ const REACH_LINE: Record<string, string> = {
   notion: 'Signs in with your Notion token',
   slack: 'Signs in with your Slack user token',
   figma: 'Signs in with your Figma API key',
-  'google-drive': 'Reads Google Drive with your credentials',
-  gmail: 'Reads and sends Gmail with your credentials',
-  'google-calendar': 'Signs in to Google Calendar with OAuth',
   tableau: 'Signs in to Tableau with your access token',
   'brave-search': 'Searches the web with your Brave API key',
   spotify: 'Signs in with your Spotify app credentials',
   discord: 'Signs in with your Discord bot token',
-  'mac-calendar': 'Reads and creates events in Calendar',
-  'mac-mail': 'Reads mail in Mail',
-  'mac-messages': 'Reads and sends iMessages',
-  'mac-contacts': 'Reads Contacts',
-  'mac-reminders': 'Reads and creates Reminders',
+  'apple-apps': 'Your Mac’s Mail, Calendar, Notes and Messages',
+  'google-workspace': 'Your Google account, signed in from this Mac',
   hyperframes: 'Renders video on this Mac (ffmpeg + headless Chrome)',
   'video-editing': 'Edits video files with ffmpeg',
   memory: 'Keeps a knowledge graph in a local file',
@@ -474,9 +465,6 @@ const EXAMPLE_PROMPT: Record<string, string> = {
   linear: 'What is assigned to me in Linear this cycle? Group it by priority.',
   slack: 'Summarise what happened in #general this week.',
   figma: 'Describe the layout of the selected Figma frame and suggest a component structure.',
-  'google-drive': 'Find the latest budget spreadsheet in my Drive and summarise the totals.',
-  gmail: 'Show me unread emails from this week and draft replies to the urgent ones.',
-  'google-calendar': 'What is on my calendar tomorrow? Find a free hour for a call.',
   tableau: 'List the dashboards on my Tableau site and pull the sales-by-region numbers.',
   obsidian: 'Search my vault for notes about the migration and write a summary note.',
   'brave-search': 'Search the web for the latest MCP spec changes and summarise them.',
@@ -485,11 +473,8 @@ const EXAMPLE_PROMPT: Record<string, string> = {
   spotify: 'Play my Focus playlist and tell me what is playing.',
   discord: 'Post a summary of today’s changes to the #updates channel.',
   zoom: 'List my upcoming Zoom meetings and pull the transcript of yesterday’s standup.',
-  'mac-calendar': 'What is on my calendar this week? Add lunch with Sam on Friday at noon.',
-  'mac-mail': 'Find the email from the accountant about invoices and summarise it.',
-  'mac-messages': 'Text Sam that I am running ten minutes late.',
-  'mac-contacts': 'What is Sam’s phone number?',
-  'mac-reminders': 'Remind me to call the dentist tomorrow at 9.',
+  'apple-apps': 'What is on my calendar this week, and did Sam text me about Friday?',
+  'google-workspace': 'Show me unread Gmail from this week and draft replies to the urgent ones.',
   hyperframes: 'Make a ten-second animated title card that says “Launch day”.',
   'video-editing': 'Trim the first five seconds off intro.mp4 and export it as a GIF.',
   'skill:code-review': 'Review the diff in this repo for bugs before I open the PR.',
@@ -688,9 +673,6 @@ export function categoryOf(item: Item): string {
  * server is the vendor's own; the exception is worth a sentence.
  */
 const VENDOR: Record<string, string> = {
-  'google-drive': 'Google',
-  gmail: 'Google',
-  'google-calendar': 'Google',
   blender: 'the Blender Foundation',
   unity: 'Unity',
   postgres: 'PostgreSQL',
@@ -1126,6 +1108,7 @@ export function useCatalog(): Catalog {
   const catalog = useConnectorsStore((s) => s.catalog);
   const installedModels = useConnectorsStore((s) => s.installedModels);
   const moduleConnectors = useConnectorsStore((s) => s.moduleConnectors);
+  const appConnectors = useAppConnectorStates();
   const recommended = useConnectorsStore((s) => s.recommended);
   const detected = useConnectorsStore((s) => s.detected);
   const loaded = useConnectorsStore((s) => s.loaded);
@@ -1167,7 +1150,7 @@ export function useCatalog(): Catalog {
         description: c.description,
         connector: c,
         server,
-        state: connectorState(c, server, installedModelIds, moduleConnectors),
+        state: connectorState(c, server, installedModelIds, moduleConnectors, appConnectors),
         reason: reasons.get(c.id),
         failure: server !== undefined ? failureOf(server) : undefined,
       };
@@ -1216,6 +1199,7 @@ export function useCatalog(): Catalog {
     catalog,
     installedModels,
     moduleConnectors,
+    appConnectors,
     recommended,
     detected,
     loaded,
@@ -1282,6 +1266,10 @@ export function useActions(): Actions {
          * studio first") became an unhandled rejection and the button just did
          * nothing (2026-10-08 audit). Now it is a toast in words, with Try again.
          */
+        if (item.connector.kind === 'app') {
+          await setAppConnector(item.id, true);
+          return;
+        }
         try {
           await install(item.id);
         } catch (error) {
@@ -1304,12 +1292,18 @@ export function useActions(): Actions {
       },
       setOn: async (item, on) => {
         if (item.kind === 'skill') return toggleSkill(item.skill.id, on);
+        if (item.kind === 'connector' && item.connector.kind === 'app') {
+          return setAppConnector(item.id, on);
+        }
         const id = item.kind === 'custom' ? item.server.id : item.id;
         await setEnabled(id, on);
         if (on) warmAfter(fetchTools, id);
       },
       remove: (item) => {
         if (item.kind === 'skill') return toggleSkill(item.skill.id, false);
+        if (item.kind === 'connector' && item.connector.kind === 'app') {
+          return setAppConnector(item.id, false);
+        }
         const id = item.kind === 'custom' ? item.server.id : item.id;
         forgetTools(id);
         return remove(id);

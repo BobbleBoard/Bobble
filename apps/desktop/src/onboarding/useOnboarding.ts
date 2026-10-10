@@ -12,6 +12,14 @@ import type {
   GenerationCapabilities,
   OnboardingChoices,
 } from '../../electron/import/import-contract';
+import {
+  type AppleAppsSettings,
+  DEFAULT_APPLE_APPS_SETTINGS,
+} from '../../electron/settings/features/apple-apps-settings';
+import {
+  DEFAULT_GOOGLE_WORKSPACE_SETTINGS,
+  type GoogleWorkspaceSettings,
+} from '../../electron/settings/features/google-workspace-settings';
 import type { ComputerUseSettings } from '../../electron/settings/settings-contract';
 import { loadInstalledApps } from '../computer-use/AppGrid';
 import { useSettingsStore } from '../state/settings-store';
@@ -58,6 +66,10 @@ interface OnboardingStore {
   capabilities: GenerationCapabilities;
   /** Computer use on/off + the apps allowed without asking (the app grid). */
   computerUse: ComputerUseSettings;
+  /** The Apple apps connector: off by default, all six ticked for when it goes on. */
+  appleApps: AppleAppsSettings;
+  /** The Google Workspace connector: off by default; signing in is its own sheet. */
+  googleWorkspace: GoogleWorkspaceSettings;
 
   load: () => Promise<void>;
   setSource: (source: SourceChoice) => void;
@@ -67,6 +79,8 @@ interface OnboardingStore {
   setExperience: (level: ExperienceLevel) => void;
   toggleCapability: (key: keyof GenerationCapabilities) => void;
   setComputerUse: (next: ComputerUseSettings) => void;
+  setAppleApps: (next: AppleAppsSettings) => void;
+  setGoogleWorkspace: (next: GoogleWorkspaceSettings) => void;
   /** The pages this person walks: the import page only when there is something to bring. */
   steps: () => OnboardingStepId[];
   next: () => void;
@@ -133,6 +147,10 @@ export const useOnboardingStore = create<OnboardingStore>((set, get) => ({
   // On by default with nothing pre-approved — the step is where a person
   // ticks the apps they are happy to hand over, or switches the whole thing off.
   computerUse: { enabled: true, apps: [] },
+  // Both OFF (the user, 2026-10-09: "rather than having apple stuffs default
+  // these two can be offered along with computer use during onboarding").
+  appleApps: { ...DEFAULT_APPLE_APPS_SETTINGS },
+  googleWorkspace: { ...DEFAULT_GOOGLE_WORKSPACE_SETTINGS },
 
   load: async () => {
     // Start the slow lookups now so their pages open full: the computer-use
@@ -209,6 +227,8 @@ export const useOnboardingStore = create<OnboardingStore>((set, get) => ({
   toggleCapability: (key) =>
     set((s) => ({ capabilities: { ...s.capabilities, [key]: !s.capabilities[key] } })),
   setComputerUse: (computerUse) => set({ computerUse }),
+  setAppleApps: (appleApps) => set({ appleApps }),
+  setGoogleWorkspace: (googleWorkspace) => set({ googleWorkspace }),
 
   steps: () => {
     const s = get();
@@ -270,11 +290,17 @@ export const useOnboardingStore = create<OnboardingStore>((set, get) => ({
         capabilities: s.capabilities,
         importedSessionCount,
         computerUse: s.computerUse,
+        appleApps: { enabled: s.appleApps.enabled, apps: s.appleApps.apps },
+        googleWorkspace: { enabled: s.googleWorkspace.enabled },
       };
       await window.piDesktop.invoke('onboarding:complete', { choices });
       // The standing policy lives in settings. A first run seeds it from the
       // choices; a redo (settings already exist) needs it written outright.
-      await useSettingsStore.getState().update({ computerUse: s.computerUse });
+      await useSettingsStore.getState().update({
+        computerUse: s.computerUse,
+        appleApps: { enabled: s.appleApps.enabled, apps: s.appleApps.apps },
+        googleWorkspace: { enabled: s.googleWorkspace.enabled },
+      });
     } finally {
       set({ finishing: false });
       onDone();

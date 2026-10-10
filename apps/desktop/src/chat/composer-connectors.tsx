@@ -7,24 +7,30 @@
  * icon". So: Browse connectors, Manage connectors, a rule, then one row per
  * installed connector — its real mark, its name, a switch.
  *
- * What a switch can turn: an MCP server in the registry (its `enabled`) and a
- * module connector whose engine is on this Mac (Bobble 3D, its setting). The
- * built-ins are always on and have nothing to switch; a model connector's
- * "off" deletes its files, which is not a switch.
+ * What a switch can turn: the two app connectors (Apple apps, Google
+ * Workspace — their settings), an MCP server in the registry (its `enabled`)
+ * and a module connector whose engine is on this Mac (Bobble 3D, its setting).
+ * The built-ins are always on and have nothing to switch; a model connector's
+ * "off" deletes its files, which is not a switch. Google switched on without a
+ * sign-in is not a switch either: its row reads "Finish Google setup" and opens
+ * the sheet.
  *
- * A SWITCH APPLIES TO THIS CHAT. pi reads the registry when a session starts,
- * so a flip used to wait for the next chat. Here the chat's own session is
- * re-opened once the person stops flipping (debounced) and once no reply is
- * running — never under a reply. The prompt changes with it (connectors are
- * named there), so the next message reads the prompt once; that is the cost of
- * the model knowing what it now has.
+ * A SWITCH APPLIES TO THIS CHAT (../connectors/apply-to-chat.ts): the chat's own
+ * session is re-opened once the person stops flipping and no reply is running.
  */
 import { type AddMenuEntry, IconCompass, IconConnector, IconSettings } from '@pi-desktop/ui';
 import { useEffect, useMemo } from 'react';
+import {
+  APPLE_APPS_ID,
+  GOOGLE_WORKSPACE_ID,
+  setAppConnector,
+  useAppConnectorStates,
+  useAppConnectorsStore,
+} from '../connectors/app-connectors';
+import { applyToThisChat } from '../connectors/apply-to-chat';
 import { ConnectorIcon } from '../connectors/ConnectorIcon';
 import { navigate } from '../state/app-nav-store';
 import { useConnectorsStore } from '../state/connectors-store';
-import { usePiStore } from '../state/pi-slice';
 
 /** One switchable connector as the menu shows it. */
 export interface SwitchableConnector {
@@ -33,7 +39,9 @@ export interface SwitchableConnector {
   readonly on: boolean;
   readonly icon?: string;
   readonly iconSvg?: string;
-  readonly kind: 'server' | 'module';
+  readonly kind: 'server' | 'module' | 'app';
+  /** An app connector that is on but cannot work yet (Google with no sign-in). */
+  readonly needsSetup?: boolean;
 }
 
 /** The installed, switchable connectors, in registry order then modules. Pure. */
@@ -42,8 +50,26 @@ export function switchableConnectors(
     ReturnType<typeof useConnectorsStore.getState>,
     'registry' | 'catalog' | 'moduleConnectors'
   >,
+  apps: Readonly<Record<string, 'on' | 'off' | 'needs-setup'>> = {},
 ): SwitchableConnector[] {
   const byId = new Map(state.catalog.map((c) => [c.id, c]));
+  /* The app connectors first: they are the person's own apps and accounts,
+     and they are there whether or not anything was installed. */
+  const appRows = [APPLE_APPS_ID, GOOGLE_WORKSPACE_ID]
+    .filter((id) => apps[id] !== undefined)
+    .map((id): SwitchableConnector => {
+      const known = byId.get(id);
+      const st = apps[id];
+      return {
+        id,
+        name: known?.name ?? (id === APPLE_APPS_ID ? 'Apple apps' : 'Google Workspace'),
+        on: st !== 'off',
+        kind: 'app',
+        ...(st === 'needs-setup' ? { needsSetup: true } : {}),
+        ...(known?.iconSvg !== undefined ? { iconSvg: known.iconSvg } : {}),
+        ...(known?.icon !== undefined ? { icon: known.icon } : {}),
+      };
+    });
   const servers = state.registry.servers.map((srv): SwitchableConnector => {
     const known = byId.get(srv.id);
     const iconSvg = known?.iconSvg;
@@ -70,44 +96,18 @@ export function switchableConnectors(
         ...(known?.icon !== undefined ? { icon: known.icon } : {}),
       };
     });
-  return [...servers, ...modules];
-}
-
-/* ── applying a flip to this chat ─────────────────────────────────────────── */
-
-const SETTLE_MS = 800;
-let applyTimer: ReturnType<typeof setTimeout> | null = null;
-let waitingForIdle: (() => void) | null = null;
-
-/** Re-open this chat's session so pi reads the registry again — when it is quiet. */
-function applyToThisChat(): void {
-  if (applyTimer !== null) clearTimeout(applyTimer);
-  applyTimer = setTimeout(() => {
-    applyTimer = null;
-    const busy = () => {
-      const s = usePiStore.getState();
-      return s.agent.isStreaming || s.promptInFlight;
-    };
-    const run = async () => {
-      const sessionFile = usePiStore.getState().session?.sessionFile;
-      const { restartPi } = await import('../state/pi-connect');
-      await restartPi(sessionFile !== undefined ? { sessionPath: sessionFile } : undefined);
-    };
-    if (!busy()) {
-      void run();
-      return;
-    }
-    if (waitingForIdle !== null) return;
-    waitingForIdle = usePiStore.subscribe(() => {
-      if (busy()) return;
-      waitingForIdle?.();
-      waitingForIdle = null;
-      void run();
-    });
-  }, SETTLE_MS);
+  return [...appRows, ...servers, ...modules];
 }
 
 async function flip(c: SwitchableConnector): Promise<void> {
+  if (c.kind === 'app') {
+    if (c.needsSetup === true) {
+      useAppConnectorsStore.getState().openGoogleSetup();
+      return;
+    }
+    await setAppConnector(c.id, !c.on);
+    return;
+  }
   const store = useConnectorsStore.getState();
   if (c.kind === 'server') {
     await store.setEnabled(c.id, !c.on);
@@ -125,11 +125,12 @@ export function useConnectorsMenuEntry(): AddMenuEntry {
   const registry = useConnectorsStore((s) => s.registry);
   const catalog = useConnectorsStore((s) => s.catalog);
   const moduleConnectors = useConnectorsStore((s) => s.moduleConnectors);
+  const apps = useAppConnectorStates();
   useEffect(() => {
     if (!loaded) void useConnectorsStore.getState().load();
   }, [loaded]);
   return useMemo(() => {
-    const list = switchableConnectors({ registry, catalog, moduleConnectors });
+    const list = switchableConnectors({ registry, catalog, moduleConnectors }, apps);
     const children: AddMenuEntry[] = [
       {
         key: 'connectors-browse',
@@ -146,25 +147,36 @@ export function useConnectorsMenuEntry(): AddMenuEntry {
         onSelect: () => navigate({ kind: 'view', view: 'connectors' }),
       },
       ...(list.length > 0 ? [{ key: 'connectors-rule', label: '', separator: true } as const] : []),
-      ...list.map(
-        (c): AddMenuEntry => ({
-          key: `connector-${c.id}`,
-          label: c.name,
-          icon: (
-            <ConnectorIcon
-              connector={{
-                name: c.name,
-                icon: c.icon ?? '',
-                ...(c.iconSvg !== undefined ? { iconSvg: c.iconSvg } : {}),
-              }}
-              size={16}
-            />
-          ),
-          switchOn: c.on,
-          testid: `add-connector-${c.id}`,
-          onSelect: () => void flip(c),
-        }),
-      ),
+      ...list.map((c): AddMenuEntry => {
+        const icon = (
+          <ConnectorIcon
+            key={c.id}
+            connector={{
+              name: c.name,
+              icon: c.icon ?? '',
+              ...(c.iconSvg !== undefined ? { iconSvg: c.iconSvg } : {}),
+            }}
+            size={16}
+          />
+        );
+        // On but not signed in: not a switch — the row is the way to finish.
+        return c.needsSetup === true
+          ? {
+              key: `connector-${c.id}`,
+              label: 'Finish Google setup',
+              icon,
+              testid: `add-connector-${c.id}`,
+              onSelect: () => void flip(c),
+            }
+          : {
+              key: `connector-${c.id}`,
+              label: c.name,
+              icon,
+              switchOn: c.on,
+              testid: `add-connector-${c.id}`,
+              onSelect: () => void flip(c),
+            };
+      }),
     ];
     return {
       key: 'connectors',
@@ -173,5 +185,5 @@ export function useConnectorsMenuEntry(): AddMenuEntry {
       testid: 'add-connectors',
       children,
     };
-  }, [registry, catalog, moduleConnectors]);
+  }, [registry, catalog, moduleConnectors, apps]);
 }
