@@ -295,7 +295,9 @@ try {
       ),
       foot: document.querySelector('[data-testid="quick-foot"]') !== null,
       row: document.querySelector('[data-testid="quick-attach-row"]') !== null,
-      bar: Math.round(document.querySelector('[data-testid="quick-bar"]').getBoundingClientRect().height),
+      bar: Math.round(
+        document.querySelector('[data-testid="quick-bar"]').getBoundingClientRect().height,
+      ),
       transparent: getComputedStyle(document.body).backgroundColor,
     }));
     record(
@@ -344,7 +346,10 @@ try {
       JSON.stringify(frame) === JSON.stringify(frameAtSummon),
       `${frame?.width}×${frame?.height}`,
     );
-    record('no window header over the thread', (await panel.$('[data-testid="quick-head"]')) === null);
+    record(
+      'no window header over the thread',
+      (await panel.$('[data-testid="quick-head"]')) === null,
+    );
     await panel.click('[data-testid="quick-add-context"]');
     await panel.waitForSelector('[data-testid="quick-new-thread"]');
     await sleep(250);
@@ -456,7 +461,8 @@ try {
 
   // ── 5. a window you pick: from the list, and by clicking it ───────────────
   await fresh();
-  await panel.keyboard.press('Meta+2');
+  await panel.keyboard.press('Meta+k');
+  await panel.click('[data-testid="quick-palette-row-window-list"]');
   await panel.waitForSelector('[data-testid="quick-window"]', { timeout: 10_000 });
   {
     const tiles = await panel.$$eval('[data-testid="quick-window"]', (els) =>
@@ -479,27 +485,72 @@ try {
   record('asks about the picked window', await threadHas('Quarterly report'));
   await idle();
 
+  // ⌘2: every window on screen outlined and named at once, each clickable.
   await fresh();
   await panel.keyboard.press('Meta+2');
-  await panel.waitForSelector('[data-testid="quick-pick-on-screen"]');
-  await panel.click('[data-testid="quick-pick-on-screen"]');
   const pick = await overlayPage('pick');
   await pick.waitForFunction(() => window.__pdRegion !== undefined);
+  // Icons arrive after the overlay is up.
+  await pick
+    .waitForFunction(() => document.querySelectorAll('.chip img').length >= 3, null, {
+      timeout: 4000,
+    })
+    .catch(() => undefined);
+  {
+    const chips = await pick.$$eval('.chip', (els) =>
+      els.map((e) => ({
+        name: e.querySelector('.name')?.textContent,
+        icon: !!e.querySelector('img'),
+      })),
+    );
+    record(
+      'every window on screen is named at once, with its app icon',
+      chips.length === 3 && chips.every((c) => c.icon),
+      chips.map((c) => c.name).join(', '),
+    );
+    const buf = await pick.screenshot();
+    writeFileSync(path.join(OUT, '12-pick-overlay-all.png'), buf);
+  }
   await pick.mouse.move(110, 700);
   await sleep(200);
   {
     const buf = await pick.screenshot();
-    writeFileSync(path.join(OUT, '12-pick-overlay-hover.png'), buf);
+    writeFileSync(path.join(OUT, '12b-pick-overlay-hover.png'), buf);
   }
-  const hovered = await pick.textContent('#hoverLabel');
-  record('click-to-pick lights the window under the pointer', hovered === 'Notes', hovered ?? '');
+  const hovered = await pick.textContent('.chip.on .name').catch(() => null);
+  record(
+    'the window under the pointer lights up and offers Use',
+    hovered === 'Notes' && (await pick.isVisible('.chip.on .use')),
+    hovered ?? '',
+  );
   await pick.mouse.down();
   await pick.mouse.up();
-  record('clicking a window attaches it', await chip('window'));
+  record('clicking a window attaches a picture of it', await chip('window'));
   await ask('Summarize this window');
   record('asks about the clicked window', await threadHas('grocery list'));
   await idle();
   await shoot(panel, '13-picked-window-answer');
+
+  // "Use" on a window's label: Bobble works IN that app instead.
+  await fresh();
+  await panel.keyboard.press('Meta+2');
+  const pickUse = await overlayPage('pick');
+  await pickUse.waitForFunction(() => window.__pdRegion !== undefined);
+  await pickUse.mouse.move(1200, 600);
+  await sleep(200);
+  await pickUse.click('.chip.on .use');
+  record(
+    'Use on a window hands its app to computer use (the scope token)',
+    await panel
+      .waitForSelector('[data-testid="quick-chip-app"]:has-text("Safari")', { timeout: 6000 })
+      .then(
+        () => true,
+        () => false,
+      ),
+  );
+  await sleep(200);
+  await shoot(panel, '13b-use-picked-app');
+  await panel.click('[data-testid="quick-chip-app"] button');
 
   // ── 6. selected text, read before the panel opens ─────────────────────────
   await fresh();
@@ -815,7 +866,9 @@ try {
   {
     const s = await state();
     const w = await panel.evaluate(() =>
-      Math.round(document.querySelector('[data-testid="quick-panel"]').getBoundingClientRect().width),
+      Math.round(
+        document.querySelector('[data-testid="quick-panel"]').getBoundingClientRect().width,
+      ),
     );
     record(
       '⌘E makes the panel large: the frame widens, the panel widens in it',

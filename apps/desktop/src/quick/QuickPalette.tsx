@@ -145,8 +145,15 @@ export function QuickPalette(): JSX.Element {
       {
         id: 'pick',
         section: 'Ask about',
-        label: 'A window you pick',
+        label: 'A window on screen',
         hint: '⌘2',
+        icon: <IconPickWindow size={15} />,
+        run: () => void captureInto('pick'),
+      },
+      {
+        id: 'window-list',
+        section: 'Ask about',
+        label: 'A window, from a list',
         icon: <IconPickWindow size={15} />,
         run: () => q.set({ view: 'windows' }),
       },

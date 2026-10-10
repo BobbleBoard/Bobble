@@ -201,7 +201,6 @@ interface ContextAction {
  */
 function useContextActions(): { attach: ContextAction[]; act: ContextAction | null } {
   const front = useQuickStore((s) => s.front);
-  const set = useQuickStore((s) => s.set);
   const acting = useQuickStore((s) => s.contexts.some((c) => c.kind === 'app'));
   const hasPage = useQuickStore((s) => s.contexts.some((c) => c.kind === 'browser'));
   const hasFiles = useQuickStore((s) => s.contexts.some((c) => c.kind === 'files'));
@@ -236,9 +235,11 @@ function useContextActions(): { attach: ContextAction[]; act: ContextAction | nu
     {
       id: 'pick',
       icon: <IconPickWindow size={15} />,
-      label: 'A window you pick',
+      label: 'A window on screen',
       keys: '⌘2',
-      run: () => set({ view: 'windows' }),
+      // Every window on screen outlined and named: click one to ask about it,
+      // or Use it to have Bobble work there (region-overlay.ts).
+      run: () => void captureInto('pick'),
     },
     {
       id: 'area',
@@ -664,7 +665,7 @@ function QuickPanel(): JSX.Element {
       else if (k === 'y') run(() => q.set({ view: q.view === 'history' ? 'home' : 'history' }));
       else if (k === 'enter' || k === 'o') run(() => void openThreadInBobble(q.text));
       else if (k === '1') run(() => void captureInto('front-window'));
-      else if (k === '2') run(() => q.set({ view: 'windows' }));
+      else if (k === '2') run(() => void captureInto('pick'));
       else if (k === '3') run(() => void captureInto('region'));
       else if (k === '4') run(() => void captureInto('screen'));
       else if (k === 'e') run(() => setPanelLarge(q.size !== 'large'));
@@ -718,13 +719,17 @@ function QuickPanel(): JSX.Element {
         ? 'Ask a follow-up'
         : 'Ask Bobble anything';
 
+  // A window picked on screen brings its own app's icon; "Do something in" the app in front uses its.
+  const scopeIcon =
+    actingIn?.icon ?? (actingIn !== null && front?.pid === actingIn.pid ? front.icon : undefined);
+
   const field = (
     <div className="qp-field">
       <AddMenu hasThread={hasThread} />
       {actingIn !== null ? (
         <span className="qp-scope" data-testid="quick-chip-app" title={`Using ${actingIn.app}`}>
-          {front?.icon !== undefined ? (
-            <img src={front.icon} alt="" />
+          {scopeIcon !== undefined ? (
+            <img src={scopeIcon} alt="" />
           ) : (
             <Glyph name="computerUse" size={14} />
           )}
@@ -907,15 +912,6 @@ function QuickPanel(): JSX.Element {
           onPointerUp={onBarPointerUp}
           onPointerCancel={onBarPointerUp}
         >
-          <Tool
-            label="Close"
-            keys="esc"
-            onClick={() => dismiss()}
-            testid="quick-close"
-            className="qp-close"
-          >
-            <IconClose size={10} />
-          </Tool>
           <ContextChips />
           {field}
           {dictationLine}

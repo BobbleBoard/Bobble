@@ -6,12 +6,14 @@
  * pressing esc which does a clean animation". Both were the window: an opaque
  * frame resized (or hidden) by macOS before the page caught up. Now the window
  * is transparent and never resized to its content; every grow and fade is a
- * CSS transition — which a probe can PAUSE and SEEK, so each frame of it is a
- * picture, deterministically:
+ * CSS transition or animation — which a probe can PAUSE and SEEK, so each
+ * frame of it is a picture, deterministically:
  *
+ *   0. the summon: the panel springs in (grows past its size, settles back —
+ *      the user asked for "a little wobble in or a sizing", not a plain fade);
  *   1. ⌘K from the compact field: the card unfolding under it;
  *   2. an answer's card growing as it arrives;
- *   3. ✕ on a thread: the panel fading out (main hides the window after it).
+ *   3. Esc on a thread: the panel shrinking as it fades (main hides the window after).
  *
  * Every frame is checked for a white flash: no pixel row of the frame may be
  * an unbroken run of near-white across the panel's width where the stand-in
@@ -191,11 +193,32 @@ const reset = async () => {
   }
   // Home, whatever the last film left open.
   await panel.evaluate(() => window.__quick_store?.getState().set({ view: 'home' }));
-  if ((await panel.$('[data-testid="quick-palette"]')) !== null) await panel.keyboard.press('Escape');
+  if ((await panel.$('[data-testid="quick-palette"]')) !== null)
+    await panel.keyboard.press('Escape');
   await sleep(500);
 };
 
 try {
+  // 0. The summon: the panel springs in.
+  await film(
+    'summon',
+    {
+      prepare: async () => {
+        await reset();
+        await panel.keyboard.press('Escape');
+        await panel.waitForSelector('[data-testid="quick-panel"][data-shown="false"]');
+        await sleep(400);
+      },
+      act: async () => {
+        await panel.evaluate(() =>
+          window.piDesktop.invoke('quick:debug', { op: 'press', params: { action: 'summon' } }),
+        );
+        await panel.waitForSelector('[data-testid="quick-panel"][data-shown="true"]');
+      },
+    },
+    8,
+  );
+
   // 1. ⌘K from the compact field: the card unfolds; the window does not move.
   await film('commands', {
     prepare: async () => {
@@ -220,20 +243,18 @@ try {
     },
   });
 
-  // 3. ✕ on the thread: the same fade as Esc, then the window goes.
+  // 3. Esc on the thread: it shrinks as it fades, then the window goes.
   await film('close', {
     prepare: async () => {
       await reset();
-      await panel.hover('[data-testid="quick-bar"]');
-      await sleep(300);
     },
     act: async () => {
-      await panel.click('[data-testid="quick-close"]');
+      await panel.keyboard.press('Escape');
       await panel.waitForSelector('[data-testid="quick-panel"][data-shown="false"]');
     },
   });
   const s = await panel.evaluate(() => window.piDesktop.invoke('quick:debug', { op: 'state' }));
-  check(s.result.visible === false, '✕ put the panel away');
+  check(s.result.visible === false, 'Esc put the panel away');
   check(s.result.panelShownOnScreen === false, 'the panel was shown on screen');
 } catch (e) {
   check(false, `motion probe ran to the end — ${String(e).slice(0, 400)}`);

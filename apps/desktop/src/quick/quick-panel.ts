@@ -164,6 +164,7 @@ export function attachFrontApp(): boolean {
     app: front.name,
     pid: front.pid,
     ...(front.bundleId !== undefined ? { bundleId: front.bundleId } : {}),
+    ...(front.icon !== undefined ? { icon: front.icon } : {}),
   });
   return true;
 }

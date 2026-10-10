@@ -104,6 +104,8 @@ export type QuickContext =
       readonly app: string;
       readonly pid: number;
       readonly bundleId?: string;
+      /** Its icon (a data URL), for the field's scope token. */
+      readonly icon?: string;
     };
 
 export type QuickContextKind = QuickContext['kind'];

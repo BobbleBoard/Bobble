@@ -51,7 +51,8 @@ html.qp-root #root {
   line-height: var(--pd-leading-body);
   -webkit-user-select: none;
   user-select: none;
-  transform-origin: 50% 0;
+  /* The spring grows and settles around the field's middle. */
+  transform-origin: 50% 28px;
 }
 
 html[data-mode="dark"] .qp {
@@ -61,24 +62,59 @@ html[data-mode="dark"] .qp {
     0 22px 44px -14px rgba(0, 0, 0, 0.6);
 }
 
-/* Arriving and leaving. */
+/*
+ * Arriving and leaving (the user, 2026-10-09: "shouldn't just be fade in/fade
+ * out… a little wobble in or a sizing"). In: it grows from 90% past its size and
+ * settles back, a small spring. Out: it shrinks a little as it fades — 160 ms,
+ * which main waits for before hiding the window (quick-main.ts FADE_OUT_MS).
+ */
+.qp {
+  transition: width var(--qp-width-ms) var(--qp-ease);
+}
+
 .qp[data-shown="true"] {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 160ms var(--pd-easing-enter),
-    transform 280ms var(--pd-easing-enter),
-    width var(--qp-width-ms) var(--qp-ease);
+  animation: qp-in 460ms both;
 }
 
 .qp[data-shown="false"] {
-  opacity: 0;
-  transform: translateY(-6px) scale(0.985);
   pointer-events: none;
-  transition:
-    opacity 140ms var(--pd-easing-exit),
-    transform 140ms var(--pd-easing-exit),
-    width var(--qp-width-ms) var(--qp-ease);
+  animation: qp-out 160ms var(--pd-easing-exit) both;
+}
+
+@keyframes qp-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.9);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  42% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.018);
+    animation-timing-function: ease-in-out;
+  }
+  68% {
+    transform: translateY(-1px) scale(0.995);
+    animation-timing-function: ease-in-out;
+  }
+  86% {
+    transform: translateY(0) scale(1.003);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes qp-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.94);
+  }
 }
 
 /* ── the field ───────────────────────────────────────────────────────────── */
@@ -201,37 +237,6 @@ html[data-mode="dark"] .qp {
 .qp .qp-tool-on {
   background: var(--pd-accent-subtle);
   color: var(--pd-accent-primary);
-}
-
-/* Close: the corner of the field, while the pointer is on the panel. */
-.qp .qp-bar .qp-close {
-  position: absolute;
-  top: -7px;
-  left: -7px;
-  z-index: 3;
-  width: 22px;
-  height: 22px;
-  min-width: 0;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--pd-bg-raised);
-  box-shadow: var(--pd-shadow-hairline), var(--pd-shadow-sm);
-  color: var(--pd-text-secondary);
-  opacity: 0;
-  transform: scale(0.8);
-  transition:
-    opacity var(--pd-duration-fast) ease,
-    transform var(--pd-duration-fast) var(--pd-easing-press);
-}
-
-.qp:has(.qp-bar:hover, .qp-card-wrap:hover) .qp-bar .qp-close,
-.qp .qp-bar .qp-close:focus-visible {
-  opacity: 1;
-  transform: none;
-}
-
-.qp .qp-bar .qp-close:hover {
-  color: var(--pd-text-primary);
 }
 
 /* ── what goes with the question: tokens inside the field ────────────────── */
@@ -462,15 +467,16 @@ html[data-mode="dark"] .qp {
   border-radius: var(--qp-radius);
   background: var(--pd-bg-raised);
   box-shadow: var(--qp-shadow);
+  /* A small spring: the card settles a few pixels past its height and back. */
   transition:
-    height 260ms var(--qp-ease),
+    height 420ms var(--pd-easing-spring),
     opacity 180ms ease,
-    transform 260ms var(--qp-ease);
+    transform 420ms var(--pd-easing-spring);
 }
 
 .qp-card-wrap[data-open="false"] {
   opacity: 0;
-  transform: translateY(-6px);
+  transform: translateY(-8px) scale(0.98);
   box-shadow: none;
 }
 
@@ -846,9 +852,11 @@ html[data-mode="dark"] .qp {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qp[data-shown],
-  .qp-card-wrap,
-  .qp .qp-bar .qp-close {
+  .qp[data-shown] {
+    animation-duration: 1ms;
+  }
+
+  .qp-card-wrap {
     transition: none;
   }
 

@@ -103,6 +103,7 @@ import {
   displayForPoint,
   isClickNotDrag,
   localToGlobal,
+  type ScreenWindow,
 } from './region-math';
 import { type OverlayMode, type OverlayRun, openRegionOverlays } from './region-overlay';
 
@@ -330,7 +331,7 @@ function onBlur(): void {
 }
 
 /** How long the page's fade-out takes (quick-panel.css `.qp[data-shown="false"]`). */
-const FADE_OUT_MS = 140;
+const FADE_OUT_MS = 170;
 
 async function dismiss(reason: DismissReason): Promise<void> {
   if (!visible) return;
@@ -553,6 +554,20 @@ async function captureScreen(): Promise<QuickResult> {
   }
 }
 
+/** Each app's icon, by name, for the window picker's labels (one read per app, never slow). */
+async function appIconsFor(windows: readonly ScreenWindow[]): Promise<Record<string, string>> {
+  const apps = new Map<string, number>();
+  for (const w of windows) if (w.layer === 0 && !apps.has(w.app)) apps.set(w.app, w.pid);
+  const read = await Promise.all(
+    [...apps].map(
+      async ([name, pid]) => [name, await within(mac.appIcon({ pid, name }), 600, null)] as const,
+    ),
+  );
+  const out: Record<string, string> = {};
+  for (const [name, icon] of read) if (icon !== null) out[name] = icon;
+  return out;
+}
+
 async function captureWithOverlay(mode: OverlayMode): Promise<QuickResult> {
   if (capture.grant() !== 'granted') return noScreenRecording();
   if (picking) return { ok: false, cancelled: true };
@@ -581,12 +596,31 @@ async function captureWithOverlay(mode: OverlayMode): Promise<QuickResult> {
         : {}),
     });
     if (pickCancelled) overlay.close();
+    // The apps' icons follow the overlay up, never in its way.
+    const run = overlay;
+    void appIconsFor(windows).then((icons) => run.setIcons(icons));
     const answer = await overlay.answer;
     overlay = null;
     if (answer.kind === 'cancel') return { ok: false, cancelled: true };
     if (answer.kind === 'window') {
       const w = windows.find((x) => x.windowId === answer.windowId);
       return captureWindowById(answer.windowId, w?.app ?? 'the window');
+    }
+    // "Use" on a window's label: somewhere to act, as "Do something in" the app in front is.
+    if (answer.kind === 'use') {
+      const w = windows.find((x) => x.windowId === answer.windowId);
+      if (w === undefined) return { ok: false, cancelled: true };
+      const icon = await within(mac.appIcon({ pid: w.pid, name: w.app }), FRONT_READ_MS, null);
+      return {
+        ok: true,
+        context: {
+          kind: 'app',
+          id: `app-${w.pid}`,
+          app: w.app,
+          pid: w.pid,
+          ...(icon !== null ? { icon } : {}),
+        },
+      };
     }
     const display = displays.find((d) => d.id === answer.displayId);
     if (display === undefined || isClickNotDrag(answer.rect)) return { ok: false, cancelled: true };
