@@ -25,6 +25,7 @@ describe('the feature settings groups (W0-A pre-wire)', () => {
       'editor',
       'quickPanel',
       'appleApps',
+      'googleWorkspace',
     ]);
     for (const key of FEATURE_SETTINGS_KEYS) expect(FEATURE_SETTINGS[key].key).toBe(key);
   });

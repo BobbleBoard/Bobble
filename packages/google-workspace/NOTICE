@@ -1,0 +1,46 @@
+@pi-desktop/google-workspace
+============================
+
+This package is Bobble's own TypeScript connector to Google's REST APIs. It
+does not include, install or run google_workspace_mcp. Some of its helper
+logic was ported (rewritten in TypeScript) from that project:
+
+  - the per-service OAuth scope map and the read-only / read-write split
+    (auth/scopes.py) -> src/scopes.ts
+  - Gmail body extraction: breadth-first walk of the MIME parts, preferring
+    text/plain and falling back to HTML when the plain part is empty or a
+    placeholder (gmail/gmail_tools.py: _extract_message_bodies,
+    _format_body_content, _html_to_text) -> src/mime.ts, src/html-text.ts
+  - reply threading: "Re:" subject, In-Reply-To and References headers
+    (gmail/gmail_tools.py: _prepare_gmail_message) -> src/mime.ts
+  - all-day vs timed event boundaries, an all-day end being exclusive
+    (gcalendar/calendar_helpers.py: parse_event_boundary) -> src/api/calendar.ts
+  - Drive file-type names to Google MIME types (gdrive/drive_helpers.py)
+    -> src/api/drive.ts
+  - Google Docs JSON to Markdown: headings, bold/italic/strikethrough, code
+    fonts, links, nested and ordered lists, checklists, tables, tabs
+    (gdocs/docs_markdown.py) -> src/docs-markdown.ts
+
+google_workspace_mcp — https://github.com/taylorwilsdon/google_workspace_mcp
+
+MIT License
+
+Copyright (c) 2025 Taylor Wilsdon
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -54,6 +54,7 @@ import { createGenModules } from './gen/gen-modules-main';
 import { pausables, startGuardian } from './gen/guardian-main';
 import { genWorkerCandidates, resolveGenWorkerScript } from './gen/worker-path';
 import { registerGen3dIpc, setComfy3dRunner, setGen3dAdmission } from './gen3d/gen3d-main';
+import { registerGoogleIpc } from './google/google-main';
 import { registerHelpIpc } from './help/help-main';
 import { registerImportIpc } from './import/import-main';
 import { idleUnloadMs, startIdleUnload } from './inference/idle-unload';
@@ -1087,6 +1088,9 @@ function registerAppIpc(): void {
   // PI_DESKTOP_APPLE_APPS, plus the Full Disk Access check, "Allow now" and the
   // Privacy & Security panes. Registered before the first spawn.
   registerAppleAppsIpc(ipcMain, allowSender);
+  // The Google Workspace connector: the person's own sign-in key, the loopback
+  // sign-in, the token bridge for the pi children, and its env for every spawn.
+  registerGoogleIpc(ipcMain, allowSender);
 
   // Skills: bundled catalog + install/remove into ~/.pi/agent/skills (the dir
   // the pi engine auto-discovers skills from); copies from app resources.

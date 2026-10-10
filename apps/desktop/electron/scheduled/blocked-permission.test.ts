@@ -46,3 +46,19 @@ describe('blockedPermissionError', () => {
     expect(msg).toMatch(/next run/);
   });
 });
+
+describe('the Google Workspace connector', () => {
+  it('a sign-in that died, or an API that is off, fails the run with where to fix it', () => {
+    expect(
+      blockedPermission(
+        'Google signed Bobble out. Sign in again in Settings → Extensions → Google Workspace.',
+      ),
+    ).toMatch(/Google sign-in/);
+    expect(
+      blockedPermission(
+        "The Gmail API is turned off in the Google Cloud project behind Bobble's sign-in key. Turn it on here: https://console.developers.google.com/x — then try again.",
+      ),
+    ).toMatch(/Google API/);
+    expect(blockedPermission('No messages match.')).toBeNull();
+  });
+});

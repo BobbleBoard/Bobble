@@ -52,6 +52,7 @@ import {
   type Gen3dEventMap,
   type Gen3dInvokeMap,
 } from './gen3d/gen3d-contract';
+import { GOOGLE_INVOKE_CHANNELS, type GoogleInvokeMap } from './google/google-contract';
 import { HELP_INVOKE_CHANNELS, type HelpEventMap, type HelpInvokeMap } from './help/help-contract';
 import { IMPORT_INVOKE_CHANNELS, type ImportInvokeMap } from './import/import-contract';
 import {
@@ -1279,6 +1280,7 @@ export type AppInvokeMap = CoreInvokeMap &
   ProjectInvokeMap &
   ConnectorsInvokeMap &
   AppleInvokeMap &
+  GoogleInvokeMap &
   SkillsInvokeMap &
   ImportInvokeMap &
   GenCatalogInvokeMap &
@@ -1327,6 +1329,7 @@ export const APP_INVOKE_CHANNELS = [
   ...PROJECT_INVOKE_CHANNELS,
   ...CONNECTORS_INVOKE_CHANNELS,
   ...APPLE_INVOKE_CHANNELS,
+  ...GOOGLE_INVOKE_CHANNELS,
   ...SKILLS_INVOKE_CHANNELS,
   ...IMPORT_INVOKE_CHANNELS,
   ...GEN_CATALOG_INVOKE_CHANNELS,

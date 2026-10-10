@@ -46,6 +46,7 @@ import { computerUse } from './capabilities/computer-use.js';
 import { connectors } from './capabilities/connectors.js';
 import { diagram } from './capabilities/diagram.js';
 import { generation } from './capabilities/generation.js';
+import { google } from './capabilities/google.js';
 import { math } from './capabilities/math.js';
 import { memory } from './capabilities/memory.js';
 import { office } from './capabilities/office.js';
@@ -80,6 +81,7 @@ export const CAPABILITIES: readonly Capability[] = [
   computerUse,
   chrome,
   apple,
+  google,
   webResearch,
   generation,
   svg,
