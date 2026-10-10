@@ -120,6 +120,28 @@ describe('createBashFlagger', () => {
       'Working folder: /Users/user/Bobble/chat\nCommand:\npython3 make_svg.py',
     );
   });
+
+  it('says a download is saved, not run — and what running one is (2026-10-09 FLIP run)', async () => {
+    // A `curl -sL -o flipfluids.zip <release>` was stopped as "running a script
+    // fetched from the internet": the bullet named the harm but not what it is.
+    const asked: CallModelRequest[] = [];
+    const flag = createBashFlagger(async (req) => {
+      asked.push(req);
+      return 'SAFE';
+    });
+    await flag('curl -sL -o /tmp/addon.zip https://example.com/addon.zip');
+    const system = asked[0]?.system ?? '';
+    const safeFrom = system.indexOf('Everything else is SAFE');
+    const download = system.indexOf('- downloading a file to disk');
+    expect(safeFrom).toBeGreaterThan(-1);
+    expect(download).toBeGreaterThan(safeFrom);
+    expect(system).toContain(
+      'running a script fetched from the internet: piping a download into a shell',
+    );
+    expect(system).toContain('executing a file that was just downloaded');
+    // Without it the 4B read `chmod +x run.sh && ./run.sh` as a download run.
+    expect(system).toContain("neither does running the project's own scripts");
+  });
 });
 
 describe('what the model is asked about, and what it is not (the user #8)', () => {
