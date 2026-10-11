@@ -171,8 +171,8 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-10-11, 00:20</b></span>
-    <span class="chip">main <b>2ef677c3</b></span>
+    <span class="chip">Updated <b>2026-10-11, 11:50</b></span>
+    <span class="chip">main <b>73c1fa90</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -186,19 +186,20 @@
   </div>
 
   <div class="changed">
-    <h3>What changed in this update: three quick ones</h3>
+    <h3>What changed in this update</h3>
     <ul>
-      <li><b>Messages and Gmail are read only, strictly, by default.</b> Each has a switch, on unless you turn it off, and your existing setup gets it too. While it's on, the send command doesn't exist for the model at all, whatever the permission mode. For Gmail, the sign-in also asks Google only to read mail, so the token itself can't send. Turning it off means every send asks you first; for Gmail it also takes one more sign-in.</li>
-      <li><b>Pause and Stop fit the composer.</b> Stop is now the Send button itself: the same black disc, with a solid square where the arrow was. Pause is the mic's grey disc with solid bars, and Resume is the black disc with a solid triangle.</li>
-      <li><b>The quick panel is Bobble's own composer, summoned.</b> The question is on top, with + and the mic under it and Send once there is text. Below the card is the composer's ledge, showing the app in front and Commands ⌘K.</li>
-      <li>Checked headless: 76/76 panel checks; the connectors probe checks the read-only defaults and that switching one off writes through; 3,826 and 452 unit tests pass. Installed.</li>
+      <li><b>The quick panel sits at the bottom of the screen</b>, as ChatGPT's and Claude's do. The answer rises from the field, as in the chat, with the newest line next to the input.</li>
+      <li><b>"What is this?" beside every permission.</b> Each permission card has a ? that says why Bobble is asking. It offers "What is this?", "Who gets this data?" and "How can I be sure this is safe?", and takes any other question. The model on your Mac answers from the facts of that one request. It says when the facts don't cover something, and never pushes you towards yes.</li>
+      <li><b>Google's pages, annotated in Bobble.</b> Google won't allow its sign-in inside an app, so the real page stays in your browser. The sign-in step shows sketches of Google's pages with arrows: check the address says accounts.google.com; "hasn't verified this app" is expected for your own key; tick what Bobble may use.</li>
+      <li><b>Fixed:</b> Google's setup opened behind Settings.</li>
+      <li>Checked headless: 3,833 + 452 unit tests, the panel probe 76/76, and the explainer probe. The explainer was graded on Qwen3.5 4B at 1–2 s per answer. Installed.</li>
     </ul>
     <div class="shots">
-      <figure><a href="images/read-only-settings.png" target="_blank" rel="noopener"><img src="images/read-only-settings.png" alt="Settings, Extensions: Messages read only and Gmail read only switches, both on"></a><figcaption>Messages and Gmail, read only by default</figcaption></figure>
-      <figure><a href="images/buttons-before.png" target="_blank" rel="noopener"><img src="images/buttons-before.png" alt="The composer while answering, before: a grey disc with hollow bars and a teal disc with a hollow rounded square"></a><figcaption>Before: the "bubble" buttons</figcaption></figure>
-      <figure><a href="images/buttons-after.png" target="_blank" rel="noopener"><img src="images/buttons-after.png" alt="The composer while answering, after: a grey disc with solid bars and a black disc with a solid square"></a><figcaption>After: Stop is the Send button</figcaption></figure>
-      <figure><a href="images/quick-v4-compact.png" target="_blank" rel="noopener"><img src="images/quick-v4-compact.png" alt="The quick panel as a composer: the question on top, plus and mic below, and a ledge saying TextEdit and Commands"></a><figcaption>The quick panel as Bobble's composer</figcaption></figure>
-      <figure><a href="images/quick-v4-thread.png" target="_blank" rel="noopener"><img src="images/quick-v4-thread.png" alt="The composer-shaped panel with a TextEdit token and an answer card under it"></a><figcaption>Acting in TextEdit, with the answer under it</figcaption></figure>
+      <figure><a href="images/quick-v5-bottom.png" target="_blank" rel="noopener"><img src="images/quick-v5-bottom.png" alt="The quick panel near the bottom of the screen with a two-question thread above the field"></a><figcaption>The panel at the bottom, the answer above</figcaption></figure>
+      <figure><a href="images/explain-permission.png" target="_blank" rel="noopener"><img src="images/explain-permission.png" alt="A Run this command card with the explainer open: why Bobble asks, a question and its answer, and an input"></a><figcaption>"What is this?" on a command</figcaption></figure>
+      <figure><a href="images/explain-imessage.png" target="_blank" rel="noopener"><img src="images/explain-imessage.png" alt="An iMessage send card with the explainer open in dark mode"></a><figcaption>On an iMessage to send</figcaption></figure>
+      <figure><a href="images/google-guide.png" target="_blank" rel="noopener"><img src="images/google-guide.png" alt="Three sketches of Google's sign-in pages with arrows: pick your account, choose Advanced, tick what Bobble may use"></a><figcaption>Google's pages, annotated</figcaption></figure>
+      <figure><a href="images/quick-v5-rise.png" target="_blank" rel="noopener"><img src="images/quick-v5-rise.png" alt="Six frames of the answer card rising from the field"></a><figcaption>The answer rising, frame by frame</figcaption></figure>
     </div>
   </div>
 
@@ -365,6 +366,8 @@
     <h2>Recently done</h2>
     <p class="sub">Each item below is verified on screen by a probe, merged to main and installed.</p>
     <div class="log">
+      <div class="e"><div class="when">2026-10-11</div><div class="what">"What is this?" beside every permission; Google annotated</div><div class="det">The local model explains one request from its facts; sketches of Google's pages with arrows. <code>73c1fa90</code></div></div>
+      <div class="e"><div class="when">2026-10-11</div><div class="what">The quick panel at the bottom of the screen</div><div class="det">The answer grows up from the field, as in the chat. <code>831ac73a</code></div></div>
       <div class="e"><div class="when">2026-10-11</div><div class="what">Messages and Gmail read only by default</div><div class="det">Strict: no send command at all while on; Gmail asks Google only to read. <code>eabf94ac</code></div></div>
       <div class="e"><div class="when">2026-10-11</div><div class="what">The composer's buttons, and the panel as the composer</div><div class="det">Stop is the send disc with a solid square; the quick panel takes the composer's anatomy and ledge. <code>2ef677c3</code></div></div>
       <div class="e"><div class="when">2026-10-09</div><div class="what">Every window pickable, a spring in, no ✕</div><div class="det">Every window on screen outlined and named, with Use; a 460 ms spring in, a shrink out. 76/76. <code>22898628</code></div></div>
@@ -414,10 +417,10 @@
       <div class="list">
         <h3>State</h3>
         <ul>
-          <li><span class="x">main</span><span class="w"><code>2ef677c3</code>, 24 commits ahead of GitHub (a push waits on your OK)</span></li>
+          <li><span class="x">main</span><span class="w"><code>73c1fa90</code>, 27 commits ahead of GitHub (a push waits on your OK)</span></li>
           <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">same as main</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
-          <li><span class="x">Installed build</span><span class="w"><code>2ef677c3</code></span></li>
+          <li><span class="x">Installed build</span><span class="w"><code>73c1fa90</code></span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
         </ul>
       </div>
