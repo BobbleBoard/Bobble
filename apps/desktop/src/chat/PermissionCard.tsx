@@ -16,6 +16,12 @@
 
 import { Button } from '@pi-desktop/ui';
 import { type JSX, useId } from 'react';
+import { topicForPermission } from '../../electron/explain/explain-topic';
+import {
+  PermissionHelpPanel,
+  PermissionHelpToggle,
+  usePermissionHelp,
+} from '../permissions/PermissionHelp';
 
 /** What the model wants to do, decoded from the harness's sentinel. */
 export interface PermissionRequest {
@@ -105,6 +111,7 @@ export function PermissionCard({
 }): JSX.Element {
   const preview = previewFor(request.toolName, request.args);
   const titleId = useId();
+  const help = usePermissionHelp();
   return (
     <section
       role="dialog"
@@ -124,7 +131,19 @@ export function PermissionCard({
           {titleFor(request.toolName)}
         </h2>
         {request.reason !== '' ? <p className="pd-ask-card-reason">{request.reason}</p> : null}
+        <PermissionHelpToggle open={help.open} onToggle={help.toggle} />
       </div>
+      {help.open ? (
+        <PermissionHelpPanel
+          topic={topicForPermission(
+            request.toolName,
+            request.reason,
+            request.args,
+            titleFor(request.toolName),
+          )}
+          onClose={help.close}
+        />
+      ) : null}
       {preview.path !== undefined ? (
         <p className="pd-field-label" data-testid="permission-path">
           {preview.path}

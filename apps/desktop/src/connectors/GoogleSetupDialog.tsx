@@ -35,9 +35,16 @@ import {
   Spinner,
 } from '@pi-desktop/ui';
 import { type DragEvent, type JSX, type ReactNode, useEffect, useRef, useState } from 'react';
+import { topicForGoogleSignIn } from '../../electron/explain/explain-topic';
 import { cx } from '../onboarding/cx';
+import {
+  PermissionHelpPanel,
+  PermissionHelpToggle,
+  usePermissionHelp,
+} from '../permissions/PermissionHelp';
 import { useSettingsStore } from '../state/settings-store';
 import { GOOGLE_SERVICE_LABELS, listWords, useAppConnectorsStore } from './app-connectors';
+import { GoogleConsentGuide } from './GoogleConsentGuide';
 
 const LINK = {
   project: 'https://console.cloud.google.com/projectcreate',
@@ -127,6 +134,15 @@ export function GoogleSetupDialog(): JSX.Element | null {
   const hasClient = status?.hasClient === true;
   const signedIn = status?.signedIn === true;
   const signingIn = busy === 'sign-in';
+  const help = usePermissionHelp();
+  // What Google's page will list, in the person's words.
+  const askedFor = services.map((s) =>
+    s === 'mail' && (settings.mailReadOnly || access === 'read')
+      ? 'Gmail (read only)'
+      : access === 'read'
+        ? `${GOOGLE_SERVICE_LABELS[s]} (read only)`
+        : GOOGLE_SERVICE_LABELS[s],
+  );
 
   const readFile = async (file: File | undefined) => {
     if (file === undefined) return;
@@ -294,10 +310,19 @@ export function GoogleSetupDialog(): JSX.Element | null {
                     : 'Drafts, events and uploads too. Sending always asks you first.'}
                 </span>
               </div>
-              <p>
-                Your browser opens Google’s page. It says “Google hasn’t verified this app” — that
-                is expected, because the key is your own: choose Advanced, then continue.
-              </p>
+              <GoogleConsentGuide services={askedFor} live={signingIn} />
+              <div className="flex flex-col gap-2">
+                <span className="flex items-center gap-1.5 text-text-secondary">
+                  <PermissionHelpToggle open={help.open} onToggle={help.toggle} />
+                  Questions about what Google will ask? Ask here.
+                </span>
+                {help.open ? (
+                  <PermissionHelpPanel
+                    topic={topicForGoogleSignIn(askedFor, settings.mailReadOnly)}
+                    onClose={help.close}
+                  />
+                ) : null}
+              </div>
               {hasClient ? (
                 error !== null ? (
                   <p

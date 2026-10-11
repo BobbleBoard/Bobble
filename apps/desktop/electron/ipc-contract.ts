@@ -37,6 +37,7 @@ import {
   type EditorEventMap,
   type EditorInvokeMap,
 } from './editor/editor-contract';
+import { EXPLAIN_INVOKE_CHANNELS, type ExplainInvokeMap } from './explain/explain-contract';
 import { DIAGRAM_INVOKE_CHANNELS, type DiagramInvokeMap } from './gen/diagram-contract';
 import {
   GEN_CATALOG_INVOKE_CHANNELS,
@@ -1281,6 +1282,7 @@ export type AppInvokeMap = CoreInvokeMap &
   ConnectorsInvokeMap &
   AppleInvokeMap &
   GoogleInvokeMap &
+  ExplainInvokeMap &
   SkillsInvokeMap &
   ImportInvokeMap &
   GenCatalogInvokeMap &
@@ -1330,6 +1332,7 @@ export const APP_INVOKE_CHANNELS = [
   ...CONNECTORS_INVOKE_CHANNELS,
   ...APPLE_INVOKE_CHANNELS,
   ...GOOGLE_INVOKE_CHANNELS,
+  ...EXPLAIN_INVOKE_CHANNELS,
   ...SKILLS_INVOKE_CHANNELS,
   ...IMPORT_INVOKE_CHANNELS,
   ...GEN_CATALOG_INVOKE_CHANNELS,

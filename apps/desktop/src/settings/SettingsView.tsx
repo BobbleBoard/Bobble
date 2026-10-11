@@ -93,7 +93,10 @@ export function SettingsView({
   }, [query]);
 
   return (
-    <div className="pd-settings-enter fixed inset-0 z-50 flex items-center justify-center p-6">
+    // z-40, the app dialogs' own layer (packages/ui dialog.css): a dialog opened FROM
+    // Settings (Google's setup) is a portal at the end of <body>, so at equal z it
+    // draws over this; at z-50 it opened behind Settings, out of reach.
+    <div className="pd-settings-enter fixed inset-0 z-40 flex items-center justify-center p-6">
       {/*
        * The backdrop is a real BUTTON sitting behind the panel, not a div with a
        * click handler. Same dismissal, but it is reachable and announced, and it

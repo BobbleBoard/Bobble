@@ -22,6 +22,12 @@
  */
 import { Button, type QuestionAnswer, QuestionCard, type QuestionOption } from '@pi-desktop/ui';
 import { type JSX, useId } from 'react';
+import { topicForConfirm } from '../../electron/explain/explain-topic';
+import {
+  PermissionHelpPanel,
+  PermissionHelpToggle,
+  usePermissionHelp,
+} from '../permissions/PermissionHelp';
 import { respondUi } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
 import { PermissionCard } from './PermissionCard';
@@ -110,6 +116,7 @@ function ConfirmCard({
   onConfirm: () => void;
 }): JSX.Element {
   const titleId = useId();
+  const help = usePermissionHelp();
   return (
     <section
       role="dialog"
@@ -131,7 +138,11 @@ function ConfirmCard({
         {message !== undefined && message !== '' ? (
           <p className="pd-ask-card-reason">{message}</p>
         ) : null}
+        <PermissionHelpToggle open={help.open} onToggle={help.toggle} />
       </div>
+      {help.open ? (
+        <PermissionHelpPanel topic={topicForConfirm(title, message)} onClose={help.close} />
+      ) : null}
       <div className="pd-ask-card-actions">
         <Button variant="ghost" onClick={onCancel}>
           Cancel

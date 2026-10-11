@@ -42,6 +42,7 @@ import { registerConnectorsIpc } from './connectors/connectors-main';
 import { registerCorpIpc } from './corp/corp-main';
 import { registerDevicesIpc } from './devices/devices-main';
 import { registerEditorIpc } from './editor/editor-main';
+import { registerExplainIpc } from './explain/explain-main';
 import { fsHandlers } from './fs-handlers';
 import {
   disposeGen,
@@ -1091,6 +1092,9 @@ function registerAppIpc(): void {
   // The Google Workspace connector: the person's own sign-in key, the loopback
   // sign-in, the token bridge for the pi children, and its env for every spawn.
   registerGoogleIpc(ipcMain, allowSender);
+  // "What is this?" beside every permission: the small local model explains
+  // one permission from its own facts (explain/explain-topic.ts).
+  registerExplainIpc(ipcMain, allowSender);
 
   // Skills: bundled catalog + install/remove into ~/.pi/agent/skills (the dir
   // the pi engine auto-discovers skills from); copies from app resources.

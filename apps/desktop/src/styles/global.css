@@ -6828,10 +6828,13 @@ body[data-media-expanded="true"] .pd-studio-compose {
 }
 
 .pd-ask-card-head {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  /* Room for the "?" in its corner. */
+  padding-right: 34px;
 }
 
 .pd-ask-card-title {
@@ -6846,6 +6849,379 @@ body[data-media-expanded="true"] .pd-studio-compose {
   color: var(--pd-text-secondary);
   font-size: var(--pd-font-size-footnote);
   line-height: var(--pd-leading-footnote);
+}
+
+/*
+ * "?" — WHAT IS THIS? (the user, 2026-10-11): a quiet circle in the card's
+ * corner; open, an inset panel with why Bobble is asking, three questions most
+ * people have, and a field for any other, answered by the model on this Mac
+ * (src/permissions/PermissionHelp.tsx).
+ */
+.pd-ask-card .pd-explain-toggle {
+  position: absolute;
+  top: -3px;
+  right: -6px;
+  color: var(--pd-text-muted);
+}
+
+.pd-ask-card .pd-explain-toggle[data-on="true"] {
+  background: var(--pd-accent-subtle);
+  color: var(--pd-accent-primary);
+}
+
+.pd-explain {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 10px;
+  border-radius: 12px;
+  background: var(--pd-bg-inset);
+  animation: pd-ask-in var(--pd-duration-base) var(--pd-easing-enter);
+}
+
+.pd-explain-why {
+  margin: 0;
+  color: var(--pd-text-primary);
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+}
+
+.pd-explain-turns {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pd-explain-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pd-explain-q {
+  align-self: flex-end;
+  max-width: 85%;
+  margin: 0;
+  padding: 5px 11px;
+  border-radius: var(--pd-radius-bubble);
+  background: var(--pd-user-bubble-bg);
+  color: var(--pd-user-bubble-fg);
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+}
+
+.pd-explain-a {
+  margin: 0;
+  color: var(--pd-text-secondary);
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+}
+
+.pd-explain-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pd-text-muted);
+}
+
+.pd-explain-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pd-explain-chip {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pd-bg-raised);
+  box-shadow: var(--pd-shadow-hairline);
+  color: var(--pd-text-secondary);
+  font: inherit;
+  font-size: var(--pd-font-size-footnote);
+  cursor: pointer;
+  transition:
+    background var(--pd-duration-fast) ease,
+    color var(--pd-duration-fast) ease;
+}
+
+.pd-explain-chip:hover:not(:disabled) {
+  color: var(--pd-text-primary);
+}
+
+.pd-explain-chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pd-explain-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 4px 0 12px;
+  border-radius: 999px;
+  background: var(--pd-bg-raised);
+  box-shadow: var(--pd-shadow-hairline);
+}
+
+.pd-explain-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--pd-text-primary);
+  font: inherit;
+  font-size: var(--pd-font-size-footnote);
+}
+
+.pd-explain-field input::placeholder {
+  color: var(--pd-text-placeholder);
+}
+
+.pd-explain-note {
+  margin: 0;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+}
+
+/*
+ * What Google will show, as sketches with arrows (src/connectors/
+ * GoogleConsentGuide.tsx): neutral wireframes, no marks — where to look.
+ */
+.pd-gsketch {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--pd-bg-inset);
+  transition: box-shadow var(--pd-duration-base) ease;
+}
+
+.pd-gsketch[data-live="true"] {
+  box-shadow: 0 0 0 1.5px var(--pd-accent-primary);
+}
+
+.pd-gsketch-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: var(--pd-text-primary);
+  font-size: var(--pd-font-size-footnote);
+  font-weight: var(--pd-font-weight-semibold);
+}
+
+.pd-gsketch-tag {
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+  font-weight: normal;
+}
+
+.pd-gsketch-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pd-gsketch-steps > li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pd-gsketch-steps p {
+  margin: 0;
+  color: var(--pd-text-secondary);
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+}
+
+.pd-gsketch-steps b {
+  color: var(--pd-text-primary);
+  font-weight: var(--pd-font-weight-semibold);
+}
+
+.pd-gsketch-steps code {
+  font-size: 0.95em;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--pd-bg-raised);
+}
+
+.pd-gsketch-browser {
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--pd-bg-raised);
+  box-shadow: var(--pd-shadow-hairline), var(--pd-shadow-sm);
+}
+
+.pd-gsketch-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 18px;
+  padding: 0 6px;
+  background: var(--pd-bg-inset);
+}
+
+.pd-gsketch-address {
+  flex: 1;
+  overflow: hidden;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--pd-bg-raised);
+  color: var(--pd-text-secondary);
+  font-size: 9px;
+  line-height: 12px;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pd-gsketch-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 104px;
+  padding: 9px 10px;
+}
+
+.pd-gsketch-line {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--pd-border-default);
+}
+
+.pd-gsketch-line[data-strong="true"] {
+  height: 6px;
+  background: var(--pd-border-strong);
+}
+
+.pd-gsketch-account {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.pd-gsketch-account > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pd-gsketch-avatar {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--pd-border-default);
+}
+
+.pd-gsketch-warn {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--pd-hue-sun-tint, var(--pd-bg-inset));
+  color: var(--pd-hue-sun-ink, var(--pd-text-secondary));
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.pd-gsketch-link {
+  align-self: flex-start;
+  margin-top: 2px;
+  color: var(--pd-text-link, var(--pd-accent-primary));
+  font-size: 10px;
+  text-decoration: underline;
+}
+
+.pd-gsketch-check {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  color: var(--pd-text-secondary);
+  font-size: 9px;
+  line-height: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pd-gsketch-box {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--pd-border-strong);
+}
+
+.pd-gsketch-button {
+  align-self: flex-end;
+  margin-top: auto;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--pd-border-strong);
+  color: var(--pd-bg-raised);
+  font-size: 9px;
+}
+
+/* What to do: ringed in the accent, an arrow at it. */
+.pd-gsketch [data-pick="true"] {
+  box-shadow: 0 0 0 1.5px var(--pd-accent-primary);
+  border-radius: 5px;
+}
+
+.pd-gsketch-check[data-pick="true"] {
+  box-shadow: none;
+}
+
+.pd-gsketch-check[data-pick="true"] .pd-gsketch-box {
+  box-shadow: inset 0 0 0 1.5px var(--pd-accent-primary);
+}
+
+.pd-gsketch-callout {
+  position: absolute;
+  right: 6px;
+  width: 34px;
+  height: 24px;
+  pointer-events: none;
+}
+
+.pd-gsketch-callout[data-at="account"] {
+  top: 26px;
+}
+
+.pd-gsketch-callout[data-at="advanced"] {
+  bottom: 18px;
+  right: 18px;
+}
+
+.pd-gsketch-callout[data-at="checks"] {
+  top: 22px;
+}
+
+.pd-gsketch-arrow {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--pd-accent-primary);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* A little card: the command or the change scrolls inside it. */
