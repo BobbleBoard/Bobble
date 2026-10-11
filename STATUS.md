@@ -1,6 +1,6 @@
 # Bobble — status
 
-Updated: 2026-10-09 23:40 · the quick panel: no ✕, every window on screen pickable (ask about it, or Use it), a spring in and a shrink out
+Updated: 2026-10-11 00:20 · Messages and Gmail read only by default (strict); pause and stop in the composer's own language; the quick panel is Bobble's composer, summoned
 
 ## Where we are (refreshed at the end of every task)
 
@@ -68,11 +68,17 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
-**Changed this update.** The quick panel, after the user's notes on the rebuild.
-- **No ✕.** Esc, a click outside and ⌘; put it away.
-- **Every window on screen is pickable** (⌘2, "A window on screen"). Every window is outlined and named at once, with its app's real icon; the label sits at the window's foot, never on its title, and the desktop between windows is dimmed. Click a window to ask about it. "Use <App>" on the window under the pointer hands that app to computer use, and the field shows that app's own icon. The list of windows is still in ⌘K.
-- **It springs in.** It grows from 90% past its full size and settles back over 460 ms. It shrinks to 94% as it fades out over 160 ms. The answer card's height rides the app's spring curve too.
-- 76/76 headless checks; the motion probe films the summon too.
+**Changed this update.** Three quick ones from the user.
+- **Messages and Gmail are read only, strictly, by default.** A "read only" switch on each, on unless the user turns it off; existing installs get it too.
+  - On: the send command does not exist for the model at all, in any permission mode, and `status` says why.
+  - For Gmail, the sign-in also asks Google only to read mail, so the token itself cannot send. Turning it off needs one more sign-in.
+  - Off: sends exist, and every one still asks. Apple Mail only reads already.
+- **Pause and stop fit the composer.** The teal disc with a hairline square read as a "bubble". Stop is now the send button itself: the same black disc, with a solid square where the arrow was. Pause is the mic's grey disc with solid bars; Resume is the black disc with a solid triangle.
+- **The quick panel is Bobble's composer, summoned** (the one-line bar "feels generic"). It has the chat composer's anatomy:
+  - the question on top;
+  - + and the mic's grey disc under it, and the black send disc once there is something to send;
+  - the composer's ledge tucked under the card, showing the app in front and Commands ⌘K.
+- 76/76 panel checks; the connectors look probe checks the read-only defaults and that switching one off writes through; 3,826 + 452 unit tests pass; installed.
 
 ## Backlog — everything discussed and not yet done (consolidated 2026-10-08)
 
@@ -175,6 +181,16 @@ All twelve points from the 2026-10-09 walk are done. `tests/e2e/onboarding-look.
 - One primary, "Download and finish · 6.2 GB", next to a quiet "Skip for now". Nothing waits: the engines install and the model downloads in the background. If an engine fails, the model still downloads; it runs on llama.cpp.
 - The empty chat offers the same download in one click and becomes its progress, pause and failure. The tips popover waits until a model is on the Mac.
 - Fraunces titles; teal and neutral colours; card hover no longer looks selected; the app list starts loading on page one, so the grid is full when its page opens.
+
+## Report — 2026-10-11: read only by default, the buttons, the panel's field
+
+The user: "I don't know that I like that input bar UI it feels generic"; the pause and stop buttons "feeling out of place, 'bubble' feeling"; "a strict by default read only toggle on messages and emails specifically would be much needed".
+
+![Messages and Gmail, read only by default](deliverables/status/images/read-only-settings.png)
+![Pause and stop before](deliverables/status/images/buttons-before.png)
+![Pause and stop after](deliverables/status/images/buttons-after.png)
+![The quick panel as Bobble's composer](deliverables/status/images/quick-v4-compact.png)
+![A thread under it](deliverables/status/images/quick-v4-thread.png)
 
 ## Report — 2026-10-09 late night: no ✕, every window pickable, a spring
 

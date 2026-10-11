@@ -171,8 +171,8 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-10-09, 23:40</b></span>
-    <span class="chip">main <b>22898628</b></span>
+    <span class="chip">Updated <b>2026-10-11, 00:20</b></span>
+    <span class="chip">main <b>2ef677c3</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -186,17 +186,19 @@
   </div>
 
   <div class="changed">
-    <h3>What changed in this update: the quick panel, after your notes</h3>
+    <h3>What changed in this update: three quick ones</h3>
     <ul>
-      <li><b>No ✕.</b> Esc, a click outside and ⌘; put it away.</li>
-      <li><b>Every window on screen is pickable.</b> Press ⌘2 or choose "A window on screen" from the + menu. Every window is outlined and named at once, with its app's real icon; labels sit at the window's foot, never on its title. Click a window to ask about it. "Use Safari" on the window under the pointer has Bobble work in Safari instead, and the field shows Safari's own icon. The list of windows is still in ⌘K.</li>
-      <li><b>A spring in, a shrink out.</b> It grows from 90% past its full size and settles back over 460 ms. It shrinks to 94% as it fades out. The answer card's height rides the same spring.</li>
-      <li>Checked headless: 76/76 panel checks, a motion probe that films the summon, ⌘K, an answer and Esc frame by frame, and 3,825 unit tests. The overlay over your real windows still needs your eyes.</li>
+      <li><b>Messages and Gmail are read only, strictly, by default.</b> Each has a switch, on unless you turn it off, and your existing setup gets it too. While it's on, the send command doesn't exist for the model at all, whatever the permission mode. For Gmail, the sign-in also asks Google only to read mail, so the token itself can't send. Turning it off means every send asks you first; for Gmail it also takes one more sign-in.</li>
+      <li><b>Pause and Stop fit the composer.</b> Stop is now the Send button itself: the same black disc, with a solid square where the arrow was. Pause is the mic's grey disc with solid bars, and Resume is the black disc with a solid triangle.</li>
+      <li><b>The quick panel is Bobble's own composer, summoned.</b> The question is on top, with + and the mic under it and Send once there is text. Below the card is the composer's ledge, showing the app in front and Commands ⌘K.</li>
+      <li>Checked headless: 76/76 panel checks; the connectors probe checks the read-only defaults and that switching one off writes through; 3,826 and 452 unit tests pass. Installed.</li>
     </ul>
     <div class="shots">
-      <figure><a href="images/quick-v3-pick.png" target="_blank" rel="noopener"><img src="images/quick-v3-pick.png" alt="Three windows each outlined and labelled with their app icon and name; the Notes window under the pointer is tinted teal with a Use Notes button"></a><figcaption>Every window named; the one under the pointer offers Use</figcaption></figure>
-      <figure><a href="images/quick-v3-summon.png" target="_blank" rel="noopener"><img src="images/quick-v3-summon.png" alt="Eight frames of the field appearing: small, a touch larger than its size, then settled"></a><figcaption>The summon, 0–460 ms</figcaption></figure>
-      <figure><a href="images/quick-v2-thread.png" target="_blank" rel="noopener"><img src="images/quick-v2-thread.png" alt="The field with a card under it holding two questions and answers"></a><figcaption>The answer as a card (unchanged)</figcaption></figure>
+      <figure><a href="images/read-only-settings.png" target="_blank" rel="noopener"><img src="images/read-only-settings.png" alt="Settings, Extensions: Messages read only and Gmail read only switches, both on"></a><figcaption>Messages and Gmail, read only by default</figcaption></figure>
+      <figure><a href="images/buttons-before.png" target="_blank" rel="noopener"><img src="images/buttons-before.png" alt="The composer while answering, before: a grey disc with hollow bars and a teal disc with a hollow rounded square"></a><figcaption>Before: the "bubble" buttons</figcaption></figure>
+      <figure><a href="images/buttons-after.png" target="_blank" rel="noopener"><img src="images/buttons-after.png" alt="The composer while answering, after: a grey disc with solid bars and a black disc with a solid square"></a><figcaption>After: Stop is the Send button</figcaption></figure>
+      <figure><a href="images/quick-v4-compact.png" target="_blank" rel="noopener"><img src="images/quick-v4-compact.png" alt="The quick panel as a composer: the question on top, plus and mic below, and a ledge saying TextEdit and Commands"></a><figcaption>The quick panel as Bobble's composer</figcaption></figure>
+      <figure><a href="images/quick-v4-thread.png" target="_blank" rel="noopener"><img src="images/quick-v4-thread.png" alt="The composer-shaped panel with a TextEdit token and an answer card under it"></a><figcaption>Acting in TextEdit, with the answer under it</figcaption></figure>
     </div>
   </div>
 
@@ -363,6 +365,8 @@
     <h2>Recently done</h2>
     <p class="sub">Each item below is verified on screen by a probe, merged to main and installed.</p>
     <div class="log">
+      <div class="e"><div class="when">2026-10-11</div><div class="what">Messages and Gmail read only by default</div><div class="det">Strict: no send command at all while on; Gmail asks Google only to read. <code>eabf94ac</code></div></div>
+      <div class="e"><div class="when">2026-10-11</div><div class="what">The composer's buttons, and the panel as the composer</div><div class="det">Stop is the send disc with a solid square; the quick panel takes the composer's anatomy and ledge. <code>2ef677c3</code></div></div>
       <div class="e"><div class="when">2026-10-09</div><div class="what">Every window pickable, a spring in, no ✕</div><div class="det">Every window on screen outlined and named, with Use; a 460 ms spring in, a shrink out. 76/76. <code>22898628</code></div></div>
       <div class="e"><div class="when">2026-10-09</div><div class="what">The quick panel rebuilt after your try</div><div class="det">Transparent window, CSS motion, one field with everything else under +, the answer as a card in the chat's style, ⌘; to summon. 74/74 and a motion probe. <code>2493563f</code></div></div>
       <div class="e"><div class="when">2026-10-09</div><div class="what">The bash reviewer lets a download through</div><div class="det">The other session's fix: the 27B's flags on download-only commands went from 9 of 12 to 0, and dangerous commands are still all caught. <code>81b30c5e</code> <code>7c77d097</code></div></div>
@@ -410,10 +414,10 @@
       <div class="list">
         <h3>State</h3>
         <ul>
-          <li><span class="x">main</span><span class="w"><code>22898628</code>, 21 commits ahead of GitHub (a push waits on your OK)</span></li>
+          <li><span class="x">main</span><span class="w"><code>2ef677c3</code>, 24 commits ahead of GitHub (a push waits on your OK)</span></li>
           <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">same as main</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
-          <li><span class="x">Installed build</span><span class="w"><code>22898628</code></span></li>
+          <li><span class="x">Installed build</span><span class="w"><code>2ef677c3</code></span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
         </ul>
       </div>
