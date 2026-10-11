@@ -6989,239 +6989,348 @@ body[data-media-expanded="true"] .pd-studio-compose {
 }
 
 /*
- * What Google will show, as sketches with arrows (src/connectors/
- * GoogleConsentGuide.tsx): neutral wireframes, no marks — where to look.
+ * What Google will show (src/connectors/GoogleConsentGuide.tsx): one step per
+ * row, a fine sketch beside its words. Real words at a small size, hairline
+ * edges, one ringed target and a fine arrow per sketch; no Google marks.
  */
-.pd-gsketch {
+.pd-gs {
   margin: 0;
-  padding: 12px;
+  padding: 12px 12px 4px;
   border-radius: 12px;
   background: var(--pd-bg-inset);
   transition: box-shadow var(--pd-duration-base) ease;
 }
 
-.pd-gsketch[data-live="true"] {
+.pd-gs[data-live="true"] {
   box-shadow: 0 0 0 1.5px var(--pd-accent-primary);
 }
 
-.pd-gsketch-head {
+.pd-gs-head {
   display: flex;
   align-items: baseline;
+  justify-content: space-between;
   gap: 8px;
   margin-bottom: 10px;
   color: var(--pd-text-primary);
   font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
   font-weight: var(--pd-font-weight-semibold);
 }
 
-.pd-gsketch-tag {
+.pd-gs-tag {
   color: var(--pd-text-muted);
   font-size: var(--pd-font-size-caption);
   font-weight: normal;
 }
 
-.pd-gsketch-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+.pd-gs-steps {
+  display: flex;
+  flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.pd-gsketch-steps > li {
+.pd-gs-step {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--pd-border-subtle);
+}
+
+.pd-gs-step:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.pd-gs-words {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 3px;
   min-width: 0;
 }
 
-.pd-gsketch-steps p {
+.pd-gs-title {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
   margin: 0;
+  color: var(--pd-text-primary);
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+  font-weight: var(--pd-font-weight-semibold);
+}
+
+.pd-gs-n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--pd-accent-subtle);
+  color: var(--pd-accent-primary);
+  font-size: 10px;
+  font-weight: var(--pd-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-1px);
+}
+
+.pd-gs-body {
+  margin: 0;
+  padding-left: 23px;
   color: var(--pd-text-secondary);
   font-size: var(--pd-font-size-caption);
   line-height: var(--pd-leading-caption);
 }
 
-.pd-gsketch-steps b {
+.pd-gs-body b {
   color: var(--pd-text-primary);
   font-weight: var(--pd-font-weight-semibold);
 }
 
-.pd-gsketch-steps code {
-  font-size: 0.95em;
+.pd-gs-body code {
   padding: 0 3px;
   border-radius: 4px;
   background: var(--pd-bg-raised);
+  color: var(--pd-text-primary);
+  font-family: var(--pd-font-mono);
+  font-size: 0.92em;
 }
 
-.pd-gsketch-browser {
+/* The sketch: a small browser window. */
+.pd-gs-browser {
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 7px;
   background: var(--pd-bg-raised);
-  box-shadow: var(--pd-shadow-hairline), var(--pd-shadow-sm);
+  box-shadow:
+    var(--pd-shadow-hairline),
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    0 4px 10px -4px rgba(0, 0, 0, 0.12);
 }
 
-.pd-gsketch-bar {
+.pd-gs-chrome {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 18px;
+  height: 17px;
   padding: 0 6px;
-  background: var(--pd-bg-inset);
+  border-bottom: 1px solid var(--pd-border-subtle);
+  background: var(--pd-bg-base);
 }
 
-.pd-gsketch-address {
+.pd-gs-lights {
+  display: flex;
+  gap: 2.5px;
+}
+
+.pd-gs-lights i {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: var(--pd-border-strong);
+  opacity: 0.7;
+}
+
+.pd-gs-address {
   flex: 1;
-  overflow: hidden;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--pd-bg-raised);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  height: 11px;
+  border-radius: 3px;
+  background: var(--pd-bg-inset);
   color: var(--pd-text-secondary);
-  font-size: 9px;
-  line-height: 12px;
-  text-align: center;
+  font-size: 7.5px;
+  line-height: 1;
   white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
-.pd-gsketch-page {
+.pd-gs-lock {
+  flex: none;
+  width: 6px;
+  height: 7px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+}
+
+.pd-gs-page {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  min-height: 104px;
-  padding: 9px 10px;
+  min-height: 92px;
+  padding: 8px 9px 7px;
+  color: var(--pd-text-primary);
 }
 
-.pd-gsketch-line {
-  display: block;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--pd-border-default);
+.pd-gs-h {
+  margin: 0;
+  font-size: 8.5px;
+  line-height: 11px;
+  font-weight: var(--pd-font-weight-semibold);
 }
 
-.pd-gsketch-line[data-strong="true"] {
-  height: 6px;
-  background: var(--pd-border-strong);
+.pd-gs-sub {
+  margin: 1px 0 5px;
+  color: var(--pd-text-muted);
+  font-size: 6.5px;
+  line-height: 9px;
 }
 
-.pd-gsketch-account {
+.pd-gs-account {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px;
-  border-radius: 6px;
+  gap: 5px;
+  padding: 3px 4px;
+  border-top: 1px solid var(--pd-border-subtle);
 }
 
-.pd-gsketch-account > span {
+.pd-gs-account > span {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: 3px;
+  min-width: 0;
 }
 
-.pd-gsketch-avatar {
+.pd-gs-account b {
+  font-size: 7px;
+  line-height: 9px;
+  font-weight: var(--pd-font-weight-semibold);
+}
+
+.pd-gs-account em {
+  color: var(--pd-text-muted);
+  font-size: 6.5px;
+  font-style: normal;
+  line-height: 8px;
+}
+
+.pd-gs-avatar {
   flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--pd-border-default);
-}
-
-.pd-gsketch-warn {
   display: grid;
   place-items: center;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--pd-hue-teal-tint, var(--pd-accent-subtle));
+  color: var(--pd-hue-teal-ink, var(--pd-accent-primary));
+  font-size: 7px;
+  font-style: normal;
+  font-weight: var(--pd-font-weight-semibold);
+}
+
+.pd-gs-avatar[data-tone="2"] {
+  background: var(--pd-hue-sun-tint, var(--pd-bg-inset));
+  color: var(--pd-hue-sun-ink, var(--pd-text-secondary));
+}
+
+.pd-gs-warn {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  margin-bottom: 4px;
   border-radius: 50%;
   background: var(--pd-hue-sun-tint, var(--pd-bg-inset));
   color: var(--pd-hue-sun-ink, var(--pd-text-secondary));
-  font-size: 9px;
-  font-weight: 700;
 }
 
-.pd-gsketch-link {
-  align-self: flex-start;
-  margin-top: 2px;
-  color: var(--pd-text-link, var(--pd-accent-primary));
-  font-size: 10px;
-  text-decoration: underline;
-}
-
-.pd-gsketch-check {
+.pd-gs-actions {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 5px;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.pd-gs-link {
+  color: var(--pd-text-link, var(--pd-accent-primary));
+  font-size: 7px;
+  text-decoration: underline;
+  text-underline-offset: 1.5px;
+}
+
+.pd-gs-link[data-muted="true"] {
+  color: var(--pd-text-muted);
+  text-decoration: none;
+}
+
+.pd-gs-btn {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--pd-text-primary);
+  color: var(--pd-bg-raised);
+  font-size: 7px;
+  line-height: 9px;
+  font-weight: var(--pd-font-weight-semibold);
+}
+
+.pd-gs-checks {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 5px;
+}
+
+.pd-gs-check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   overflow: hidden;
   color: var(--pd-text-secondary);
-  font-size: 9px;
-  line-height: 12px;
+  font-size: 6.8px;
+  line-height: 9px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.pd-gsketch-box {
+.pd-gs-check i {
   flex: none;
-  width: 9px;
-  height: 9px;
+  width: 7px;
+  height: 7px;
   border-radius: 2px;
-  box-shadow: inset 0 0 0 1px var(--pd-border-strong);
+  box-shadow: inset 0 0 0 1px var(--pd-accent-primary);
 }
 
-.pd-gsketch-button {
-  align-self: flex-end;
-  margin-top: auto;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: var(--pd-border-strong);
-  color: var(--pd-bg-raised);
-  font-size: 9px;
-}
-
-/* What to do: ringed in the accent, an arrow at it. */
-.pd-gsketch [data-pick="true"] {
-  box-shadow: 0 0 0 1.5px var(--pd-accent-primary);
+/* The one thing to press: a fine accent ring with a soft halo. */
+.pd-gs [data-target="true"] {
   border-radius: 5px;
+  box-shadow:
+    0 0 0 1.25px var(--pd-accent-primary),
+    0 0 0 4px var(--pd-accent-subtle);
 }
 
-.pd-gsketch-check[data-pick="true"] {
-  box-shadow: none;
+.pd-gs-account[data-target="true"] {
+  border-top-color: transparent;
 }
 
-.pd-gsketch-check[data-pick="true"] .pd-gsketch-box {
-  box-shadow: inset 0 0 0 1.5px var(--pd-accent-primary);
-}
-
-.pd-gsketch-callout {
+/* …and a fine arrow at it, from the side with room. */
+.pd-gs-pointer {
   position: absolute;
-  right: 6px;
-  width: 34px;
-  height: 24px;
-  pointer-events: none;
-}
-
-.pd-gsketch-callout[data-at="account"] {
-  top: 26px;
-}
-
-.pd-gsketch-callout[data-at="advanced"] {
-  bottom: 18px;
-  right: 18px;
-}
-
-.pd-gsketch-callout[data-at="checks"] {
-  top: 22px;
-}
-
-.pd-gsketch-arrow {
-  width: 100%;
-  height: 100%;
+  top: 50%;
+  right: 5px;
+  width: 22px;
+  height: 10px;
+  transform: translateY(-50%);
   fill: none;
   stroke: var(--pd-accent-primary);
-  stroke-width: 2;
+  stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.pd-gs-actions .pd-gs-pointer[data-side="left"] {
+  position: static;
+  margin-left: auto;
+  transform: rotate(180deg);
 }
 
 /* A little card: the command or the change scrolls inside it. */
