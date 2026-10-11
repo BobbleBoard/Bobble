@@ -17,9 +17,11 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  IconPauseSolid,
+  IconStopSolid,
   Spinner,
 } from '@pi-desktop/ui';
-import { IconPause, IconStop } from '../settings/icons';
+
 import { pausePi, stopRunningForQueue } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
 import { type RunningChat, useQueueExplainer, useRunningChats } from '../state/running-chats';
@@ -59,10 +61,10 @@ function RunningChatRow({
         <span className="truncate text-footnote text-text-muted">{runningMetaText(chat)}</span>
       </div>
       <Button size="sm" variant="ghost" onClick={() => onPause(chat)} data-testid="modal-pause">
-        <IconPause size={13} /> Pause
+        <IconPauseSolid size={13} /> Pause
       </Button>
       <Button size="sm" variant="danger" onClick={() => onStop(chat)} data-testid="modal-stop">
-        <IconStop size={13} /> Stop
+        <IconStopSolid size={13} /> Stop
       </Button>
     </div>
   );

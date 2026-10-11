@@ -52,7 +52,7 @@ html.qp-root #root {
   -webkit-user-select: none;
   user-select: none;
   /* The spring grows and settles around the field's middle. */
-  transform-origin: 50% 28px;
+  transform-origin: 50% 44px;
 }
 
 html[data-mode="dark"] .qp {
@@ -117,49 +117,41 @@ html[data-mode="dark"] .qp {
   }
 }
 
-/* ── the field ───────────────────────────────────────────────────────────── */
+/*
+ * ── the field: Bobble's own composer, summoned ──────────────────────────────
+ *
+ * The chat composer's anatomy and measures (packages/ui composer.css,
+ * global.css .pd-composer-bar): the question on top (16/24, 14px 16px), a
+ * tools row under it (6px 10px 8px) with + and the mic's grey disc on the
+ * left and the black send disc on the right, and the LEDGE — a quieter strip
+ * tucked under the card's rounded foot, inset 14px — that the chat uses for
+ * its project and effort, here for the app in front and ⌘K.
+ */
 
-.qp-bar {
+.qp-composer {
   position: relative;
   flex: none;
   display: flex;
   flex-direction: column;
-  padding: 8px;
-  border-radius: var(--qp-radius);
+}
+
+.qp-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--pd-radius-surface);
   background: var(--pd-bg-raised);
   box-shadow: var(--qp-shadow);
 }
 
-.qp-field {
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  min-height: 40px;
-}
-
-.qp-field > .pd-icon-btn,
-.qp-field-actions > .pd-icon-btn {
-  flex: none;
-  width: 32px;
-  height: 32px;
-  margin: 4px 0;
-}
-
-.qp .qp-plus {
-  color: var(--pd-text-secondary);
-}
-
-.qp .qp-plus[data-state="open"] {
-  background: var(--pd-bg-hover);
-  color: var(--pd-text-primary);
-}
-
 .qp-input {
-  flex: 1;
-  min-width: 0;
-  min-height: 40px;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
   max-height: 168px;
-  padding: 8px 6px;
+  padding: 14px 16px 6px;
   border: 0;
   outline: none;
   resize: none;
@@ -176,33 +168,38 @@ html[data-mode="dark"] .qp {
   color: var(--pd-text-placeholder);
 }
 
-.qp-field-actions {
-  flex: none;
+.qp-tools {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
+  padding: 6px 10px 8px;
 }
 
-.qp-field-actions [data-testid="quick-mic"] {
-  color: var(--pd-text-secondary);
+.qp-tools-spacer {
+  flex: 1;
 }
 
-/* Send waits, quietly, until there is something to send. */
-.qp-field-actions .pd-btn--accent[data-ready="false"] {
-  --pd-btn-bg: var(--pd-bg-inset);
-  --pd-btn-fg: var(--pd-text-muted);
+.qp-tools > .pd-icon-btn,
+.qp .qp-plus {
+  flex: none;
+  width: 28px;
+  height: 28px;
 }
 
-/* Acting in an app: the scope the question is asked in, before the text. */
+.qp .qp-plus[data-state="open"] {
+  background: var(--pd-bg-hover);
+}
+
+/* Acting in an app: the mode's token, where the chat puts a mode's chip. */
 .qp-scope {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  margin: 6px 2px 6px 0;
+  height: 26px;
+  margin-left: 2px;
   padding: 0 4px 0 7px;
-  border-radius: 9px;
+  border-radius: 999px;
   background: var(--pd-accent-subtle);
   color: var(--pd-text-primary);
   font-size: var(--pd-font-size-footnote);
@@ -222,7 +219,7 @@ html[data-mode="dark"] .qp {
   width: 18px;
   height: 18px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: transparent;
   color: var(--pd-text-muted);
   cursor: pointer;
@@ -231,6 +228,72 @@ html[data-mode="dark"] .qp {
 .qp-scope-remove:hover {
   background: var(--pd-bg-hover);
   color: var(--pd-text-primary);
+}
+
+/* The ledge: tucked behind the card's rounded foot, the strip below it showing. */
+.qp-ledge {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: calc(-1 * var(--pd-radius-surface)) 14px 0;
+  padding: calc(var(--pd-radius-surface) + 5px) 8px 6px 14px;
+  border-radius: 0 0 var(--pd-radius-surface) var(--pd-radius-surface);
+  /* Opaque: the chat's ledge is the sidebar's translucent grey over the app;
+     here the desktop would show through it. The app's base is the same step. */
+  background: var(--pd-bg-base);
+  box-shadow: var(--pd-shadow-hairline), var(--pd-shadow-sm);
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+}
+
+.qp-ledge-app {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pd-text-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.qp-ledge-app img {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.qp-ledge-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pd-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.qp-ledge-btn:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+
+.qp-ledge-btn kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--pd-bg-raised);
+  box-shadow: var(--pd-shadow-hairline);
+  color: var(--pd-text-secondary);
+  font: inherit;
+  font-size: 11px;
 }
 
 /* A toggle that is on (Pin): the accent, quietly. */
@@ -246,7 +309,7 @@ html[data-mode="dark"] .qp {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  padding: 2px 4px 6px;
+  padding: 12px 12px 0;
 }
 
 .qp-chip {
@@ -385,7 +448,7 @@ html[data-mode="dark"] .qp {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
-  padding: 2px 0 0 34px;
+  padding: 2px 7px 0;
 }
 
 .qp-suggest-item {
@@ -422,7 +485,7 @@ html[data-mode="dark"] .qp {
 }
 
 .qp-dictation {
-  padding: 2px 4px 2px 34px;
+  padding: 2px 12px;
 }
 
 .qp-dictation .pd-dictation {

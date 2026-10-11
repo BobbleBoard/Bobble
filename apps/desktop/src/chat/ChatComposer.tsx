@@ -21,6 +21,9 @@ import {
   IconArrowUp,
   IconButton,
   IconClose,
+  IconPauseSolid,
+  IconPlaySolid,
+  IconStopSolid,
   Spinner,
 } from '@pi-desktop/ui';
 import type { SerializedEditorState } from 'lexical';
@@ -29,7 +32,7 @@ import { useFeatureTipAt, useOneTimeTip } from '../intro/FeatureTip';
 import { ExpandedScrim } from '../media/ExpandedScrim';
 import { ModuleCard } from '../media/ModuleCard';
 import { usePictureViewer } from '../media/picture-viewer';
-import { IconMic, IconPause, IconPlay, IconStop } from '../settings/icons';
+import { IconMic } from '../settings/icons';
 import { useConnectorsStore } from '../state/connectors-store';
 import { abortCorpTask } from '../state/corp-connect';
 import { useCorpStore } from '../state/corp-store';
@@ -1903,9 +1906,11 @@ export function ChatComposer({
             <div className="pd-composer-footer-spacer" />
             <ComposerFooter piModels={piModels} onOpenModels={onOpenModels} />
             {isBusy ? (
-              // Streaming: Pause (left) + a SQUARE Stop (right). The Stop's
-              // per-flavor look (bobble = blue button, white square) comes from
-              // the primary variant + .pd-stop-btn.
+              // Streaming: Pause (left) + Stop (right), in the composer's own
+              // button language (the user, 2026-10-10: the teal disc with a
+              // hairline square read as a "bubble"). Stop IS the send button,
+              // same disc, a solid square where the arrow was; Pause is the
+              // mic's grey disc with solid bars.
               <div className="flex items-center gap-1.5">
                 {!corpRunning ? (
                   <IconButton
@@ -1915,17 +1920,17 @@ export function ChatComposer({
                     onClick={() => pauseBusy()}
                     data-testid="composer-pause"
                   >
-                    <IconPause size={16} />
+                    <IconPauseSolid size={15} />
                   </IconButton>
                 ) : null}
                 <IconButton
                   aria-label={corpRunning ? 'Stop — halt all agents' : 'Stop'}
-                  variant="accent"
+                  variant="primary"
                   circle
                   onClick={() => stopBusy()}
                   data-testid="composer-stop"
                 >
-                  <IconStop size={16} />
+                  <IconStopSolid size={15} />
                 </IconButton>
               </div>
             ) : pausedChat !== null ? (
@@ -1935,12 +1940,12 @@ export function ChatComposer({
                 <span className="mr-0.5 text-caption text-text-muted">Paused</span>
                 <IconButton
                   aria-label="Resume this reply"
-                  variant="accent"
+                  variant="primary"
                   circle
                   onClick={() => void resumePausedChat()}
                   data-testid="composer-resume"
                 >
-                  <IconPlay size={16} />
+                  <IconPlaySolid size={15} />
                 </IconButton>
                 <IconButton
                   aria-label="Discard — don't resume this reply"

@@ -55,7 +55,7 @@ import {
   IconQuill,
   IconShrink,
   IconSpellCheck,
-  IconStop,
+  IconStopSolid,
   IconTranslate,
   ToastProvider,
   Tooltip,
@@ -439,7 +439,7 @@ function Card({
   useLayoutEffect(() => {
     const el = inner.current;
     const panel = wrap.current?.parentElement;
-    const bar = panel?.querySelector<HTMLElement>('.qp-bar');
+    const bar = panel?.querySelector<HTMLElement>('.qp-composer');
     if (el === null || panel == null || bar == null) return;
     const measure = () => {
       const h = Math.ceil(el.getBoundingClientRect().height);
@@ -549,6 +549,7 @@ function QuickPanel(): JSX.Element {
     return app?.kind === 'app' ? app : null;
   });
   const summons = useQuickStore((s) => s.summons);
+  const attachedCount = useQuickStore((s) => s.contexts.length + s.attachments.length);
   const talkRequests = useQuickStore((s) => s.talkRequests);
   const set = useQuickStore((s) => s.set);
   const removeContext = useQuickStore((s) => s.removeContext);
@@ -723,9 +724,73 @@ function QuickPanel(): JSX.Element {
   const scopeIcon =
     actingIn?.icon ?? (actingIn !== null && front?.pid === actingIn.pid ? front.icon : undefined);
 
-  const field = (
-    <div className="qp-field">
+  /*
+   * THE FIELD IS BOBBLE'S OWN COMPOSER, SUMMONED (the user, 2026-10-10: the
+   * one-line bar "feels generic … the default if you put a demo of an access
+   * from anywhere input bar"). The same anatomy as the chat's: the question on
+   * top; under it + and the mic's grey disc on the left, a mode's token after
+   * them, the black send disc on the right; and the composer's ledge tucked
+   * under the card, saying which app is in front.
+   */
+  const input = (
+    <textarea
+      ref={inputRef}
+      className="qp-input"
+      rows={1}
+      value={text}
+      placeholder={placeholder}
+      aria-label="Ask Bobble"
+      data-testid="quick-input"
+      onChange={(e) => {
+        markInputActivity('key');
+        set({ text: e.target.value });
+        const el = e.target;
+        el.style.height = 'auto';
+        el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
+      }}
+      onPaste={() => markInputActivity('paste')}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          if (!busy) void send();
+        }
+      }}
+    />
+  );
+
+  const tools = (
+    <div className="qp-tools">
       <AddMenu hasThread={hasThread} />
+      <Tooltip label={listening ? 'Stop listening' : 'Talk, or hold to talk'}>
+        <IconButton
+          aria-label={listening ? 'Stop listening' : 'Talk'}
+          variant="secondary"
+          circle
+          data-testid="quick-mic"
+          data-listening={listening ? 'true' : 'false'}
+          onPointerDown={() => {
+            holding.current = false;
+            holdTimer.current = setTimeout(() => {
+              holding.current = true;
+              if (!listening) {
+                markInputActivity('talk');
+                dictation.start();
+              }
+            }, 350);
+          }}
+          onPointerUp={() => {
+            if (holdTimer.current !== null) clearTimeout(holdTimer.current);
+            if (holding.current) {
+              holding.current = false;
+              dictation.stop();
+              return;
+            }
+            talk();
+          }}
+        >
+          <IconMic size={14} />
+        </IconButton>
+      </Tooltip>
       {actingIn !== null ? (
         <span className="qp-scope" data-testid="quick-chip-app" title={`Using ${actingIn.app}`}>
           {scopeIcon !== undefined ? (
@@ -744,99 +809,69 @@ function QuickPanel(): JSX.Element {
           </button>
         </span>
       ) : null}
-      <textarea
-        ref={inputRef}
-        className="qp-input"
-        rows={1}
-        value={text}
-        placeholder={placeholder}
-        aria-label="Ask Bobble"
-        data-testid="quick-input"
-        onChange={(e) => {
-          markInputActivity('key');
-          set({ text: e.target.value });
-          const el = e.target;
-          el.style.height = 'auto';
-          el.style.height = `${Math.min(el.scrollHeight, 168)}px`;
-        }}
-        onPaste={() => markInputActivity('paste')}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            if (!busy) void send();
-          }
-        }}
-      />
-      <div className="qp-field-actions">
-        {pinned ? (
-          <Tool
-            on
-            label="Pinned: stays open. Click to unpin"
-            keys="⌘⇧P"
-            onClick={() => {
-              set({ pinned: false });
-              void window.piDesktop.invoke('quick:set-pinned', { pinned: false });
-            }}
-            testid="quick-pinned"
-          >
-            <IconPin size={15} />
-          </Tool>
-        ) : null}
-        <Tooltip label={listening ? 'Stop listening' : 'Talk, or hold to talk'}>
-          <IconButton
-            aria-label={listening ? 'Stop listening' : 'Talk'}
-            size="sm"
-            circle
-            data-testid="quick-mic"
-            data-listening={listening ? 'true' : 'false'}
-            onPointerDown={() => {
-              holding.current = false;
-              holdTimer.current = setTimeout(() => {
-                holding.current = true;
-                if (!listening) {
-                  markInputActivity('talk');
-                  dictation.start();
-                }
-              }, 350);
-            }}
-            onPointerUp={() => {
-              if (holdTimer.current !== null) clearTimeout(holdTimer.current);
-              if (holding.current) {
-                holding.current = false;
-                dictation.stop();
-                return;
-              }
-              talk();
-            }}
-          >
-            <IconMic size={16} />
-          </IconButton>
-        </Tooltip>
-        {busy ? (
-          <IconButton
-            aria-label="Stop"
-            variant="secondary"
-            circle
-            size="sm"
-            data-testid="quick-stop"
-            onClick={() => void abortPi()}
-          >
-            <IconStop size={13} />
-          </IconButton>
+      <span className="qp-tools-spacer" />
+      {pinned ? (
+        <Tool
+          on
+          label="Pinned: stays open. Click to unpin"
+          keys="⌘⇧P"
+          onClick={() => {
+            set({ pinned: false });
+            void window.piDesktop.invoke('quick:set-pinned', { pinned: false });
+          }}
+          testid="quick-pinned"
+        >
+          <IconPin size={15} />
+        </Tool>
+      ) : null}
+      {busy ? (
+        // The send disc, a solid square where the arrow was — as in the chat.
+        <IconButton
+          aria-label="Stop"
+          variant="primary"
+          circle
+          data-testid="quick-stop"
+          onClick={() => void abortPi()}
+        >
+          <IconStopSolid size={15} />
+        </IconButton>
+      ) : text.trim() !== '' || attachedCount > 0 ? (
+        // As in the chat: send appears once there is something to send.
+        <IconButton
+          aria-label="Ask"
+          variant="primary"
+          circle
+          data-testid="quick-send"
+          onClick={() => void send()}
+        >
+          <IconArrowUp size={17} />
+        </IconButton>
+      ) : null}
+    </div>
+  );
+
+  // The ledge: which app is in front (what "this window" means), and ⌘K.
+  const otherApp = front !== null && front.isBobble !== true ? front : null;
+  const ledge = (
+    <div className="qp-ledge" data-testid="quick-ledge">
+      <span className="qp-ledge-app" data-testid="quick-ledge-app">
+        {otherApp !== null ? (
+          <>
+            {otherApp.icon !== undefined ? <img src={otherApp.icon} alt="" /> : null}
+            {otherApp.name}
+          </>
         ) : (
-          <IconButton
-            aria-label="Ask"
-            variant="accent"
-            circle
-            size="sm"
-            data-testid="quick-send"
-            data-ready={text.trim() !== '' ? 'true' : 'false'}
-            onClick={() => void send()}
-          >
-            <IconArrowUp size={15} />
-          </IconButton>
+          'Bobble'
         )}
-      </div>
+      </span>
+      <button
+        type="button"
+        className="qp-ledge-btn pd-focusable"
+        onClick={() => set({ view: 'palette' })}
+        data-testid="quick-ledge-commands"
+      >
+        Commands <kbd>⌘K</kbd>
+      </button>
     </div>
   );
 
@@ -905,22 +940,25 @@ function QuickPanel(): JSX.Element {
         onDrop={onDrop}
       >
         <div
-          className="qp-bar"
-          data-testid="quick-bar"
+          className="qp-composer"
           onPointerDown={onBarPointerDown}
           onPointerMove={onBarPointerMove}
           onPointerUp={onBarPointerUp}
           onPointerCancel={onBarPointerUp}
         >
-          <ContextChips />
-          {field}
-          {dictationLine}
-          <SelectionActions onAction={(a) => void send(a)} />
-          {dragging ? (
-            <div className="qp-drop" data-testid="quick-drop">
-              Drop to ask about it
-            </div>
-          ) : null}
+          <div className="qp-bar" data-testid="quick-bar">
+            <ContextChips />
+            {input}
+            <SelectionActions onAction={(a) => void send(a)} />
+            {dictationLine}
+            {tools}
+            {dragging ? (
+              <div className="qp-drop" data-testid="quick-drop">
+                Drop to ask about it
+              </div>
+            ) : null}
+          </div>
+          {ledge}
         </div>
         <Card testid="quick-card" showing={view} follow={sub === null && face === 'thread'}>
           {sub !== null ? (

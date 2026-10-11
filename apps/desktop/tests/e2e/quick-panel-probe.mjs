@@ -290,7 +290,7 @@ try {
   {
     // One field that works at once: no rows of chips, no foot, no card.
     const drawn = await panel.evaluate(() => ({
-      buttons: [...document.querySelectorAll('[data-testid="quick-bar"] .qp-field button')].map(
+      buttons: [...document.querySelectorAll('[data-testid="quick-bar"] .qp-tools button')].map(
         (b) => b.getAttribute('aria-label'),
       ),
       foot: document.querySelector('[data-testid="quick-foot"]') !== null,
@@ -301,8 +301,12 @@ try {
       transparent: getComputedStyle(document.body).backgroundColor,
     }));
     record(
-      'compact is the field alone: +, the question, mic and send',
-      !drawn.foot && !drawn.row && drawn.buttons.length === 3 && drawn.bar <= 60,
+      "compact is Bobble's composer: the question, then + and mic (send once there is text), and the ledge",
+      !drawn.foot &&
+        !drawn.row &&
+        drawn.buttons.length === 2 &&
+        drawn.bar <= 100 &&
+        (await panel.$('[data-testid="quick-ledge"]')) !== null,
       `${drawn.buttons.join(', ')} · ${drawn.bar}px`,
     );
     record('the card is closed until there is something in it', (await cardHeight()) === 0);

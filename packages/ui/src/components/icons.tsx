@@ -435,6 +435,46 @@ export function IconPause(props: IconProps) {
   return <Huge icon={PauseIcon} {...props} />;
 }
 
+/*
+ * THE TRANSPORT GLYPHS, SOLID — stop, pause, play as filled shapes, the way every
+ * player and every chat app draws them. The outline set (1px Hugeicons) drew a
+ * hairline rounded square inside a filled disc, which read as a bubble, not a
+ * button (the user, 2026-10-10: "they're feeling out of place, 'bubble'
+ * feeling"). Plain geometry, no brand: a square, two bars, a triangle.
+ */
+
+/** Stop, solid: the square in the send button's place while an answer runs. */
+export function IconStopSolid(props: IconProps) {
+  return (
+    <Svg24 {...props} stroke="none">
+      <rect x="6.5" y="6.5" width="11" height="11" rx="2.25" fill="currentColor" />
+    </Svg24>
+  );
+}
+
+/** Pause, solid: two bars. */
+export function IconPauseSolid(props: IconProps) {
+  return (
+    <Svg24 {...props} stroke="none">
+      <rect x="6.75" y="5.75" width="3.75" height="12.5" rx="1.4" fill="currentColor" />
+      <rect x="13.5" y="5.75" width="3.75" height="12.5" rx="1.4" fill="currentColor" />
+    </Svg24>
+  );
+}
+
+/** Play, solid: a softened triangle, nudged right to sit optically centred. */
+export function IconPlaySolid(props: IconProps) {
+  return (
+    <Svg24 {...props} stroke="none">
+      <path
+        d="M9 6.6c0-.94 1.02-1.52 1.83-1.04l7.55 4.45c.8.47.8 1.62 0 2.09l-7.55 4.45C10.02 17.03 9 16.45 9 15.51z"
+        transform="translate(-0.6 0.95)"
+        fill="currentColor"
+      />
+    </Svg24>
+  );
+}
+
 /** The processor. */
 export function IconCpu(props: IconProps) {
   return <Huge icon={CpuIcon} {...props} />;
