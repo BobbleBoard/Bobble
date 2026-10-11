@@ -2,8 +2,11 @@
  * WHERE THE QUICK PANEL APPEARS, AND HOW BIG ITS WINDOW IS.
  *
  * On the display under the pointer — the one the person is looking at, which on
- * a two-display desk is not necessarily the main one — horizontally centred and
- * a fifth of the way down, where Spotlight puts its field.
+ * a two-display desk is not necessarily the main one — horizontally centred,
+ * NEAR THE BOTTOM (the user, 2026-10-11: "putting the input bar at the bottom
+ * of the screen now rather than centered like spotlight, this is actually how
+ * oai/anthropic have done it … chat appears up like in the regular app"). The
+ * field's foot is the anchor; the answer grows UP from it, as a chat does.
  *
  * THE WINDOW NEVER RESIZES TO ITS CONTENT (review 2026-10-09). It used to hug
  * the field and grow, animated, as a thread arrived; an opaque window resized by
@@ -51,24 +54,30 @@ export const PANEL_SIZES: Readonly<Record<PanelSize, { width: number; height: nu
   large: frameFor(PANEL_CONTENT.large),
 };
 
-/** How far down the work area the visible panel's top sits. */
-const TOP_FRACTION = 0.2;
+/** How far above the work area's bottom the field's foot sits: a tenth of it, 56–140pt. */
+export function bottomGap(workArea: Rect): number {
+  return Math.round(Math.min(140, Math.max(56, workArea.height * 0.1)));
+}
 /** The visible panel never comes closer to a work-area edge than this. */
 const MARGIN = 16;
 
-/** The shortest the frame is cut to before it moves up instead (the field and a useful card). */
+/** The shortest the frame is cut to before it moves down instead (the field and a useful card). */
 const MIN_FRAME_HEIGHT = 360;
 
 /**
- * The frame's size on a work area, its top at `y`: the visible panel kept
- * MARGIN inside it. A frame that would run off the bottom is CUT, not moved —
- * the field stays where it is and the card's tallest is shorter — down to
- * MIN_FRAME_HEIGHT, below which clampFrame moves it up.
+ * The frame's size on a work area, its BOTTOM at `bottom`: the visible panel
+ * kept MARGIN inside it. A frame that would run off the top is CUT, not moved —
+ * the field stays where it is and the answer's tallest is shorter — down to
+ * MIN_FRAME_HEIGHT, below which clampFrame moves it.
  */
-function fitFrame(workArea: Rect, size: PanelSize, y: number): { width: number; height: number } {
+function fitFrame(
+  workArea: Rect,
+  size: PanelSize,
+  bottom: number,
+): { width: number; height: number } {
   const want = PANEL_SIZES[size];
   const roomW = workArea.width - MARGIN * 2 + PANEL_INSET.side * 2;
-  const roomH = workArea.y + workArea.height - MARGIN + PANEL_INSET.bottom - y;
+  const roomH = bottom - (workArea.y + MARGIN - PANEL_INSET.top);
   return {
     width: Math.max(320, Math.min(want.width, roomW)),
     height: Math.max(Math.min(MIN_FRAME_HEIGHT, want.height), Math.min(want.height, roomH)),
@@ -90,22 +99,24 @@ function clampFrame(frame: Rect, workArea: Rect): Rect {
 
 /** The panel's frame for a size on a display's work area. */
 export function panelBounds(workArea: Rect, size: PanelSize): Rect {
-  const y = Math.round(workArea.y + workArea.height * TOP_FRACTION) - PANEL_INSET.top;
-  const { width, height } = fitFrame(workArea, size, y);
+  const bottom = workArea.y + workArea.height - bottomGap(workArea) + PANEL_INSET.bottom;
+  const { width, height } = fitFrame(workArea, size, bottom);
   const x = Math.round(workArea.x + (workArea.width - width) / 2);
-  return clampFrame({ x, y, width, height }, workArea);
+  return clampFrame({ x, y: bottom - height, width, height }, workArea);
 }
 
 /**
  * The frame for a new size, keeping the panel where the person left it.
  *
- * Its top and horizontal centre stay put (a dragged, pinned panel is exactly
- * where they want it, and the page keeps the panel centred in the frame, so it
- * widens evenly to both sides); near the bottom the frame is cut shorter, and
- * only a panel with no room left under it is moved up.
+ * Its BOTTOM and horizontal centre stay put — the field does not move (a
+ * dragged, pinned panel is exactly where they want it, and the page keeps the
+ * panel centred in the frame, so it widens evenly to both sides); near the
+ * top the frame is cut shorter, and only a panel with no room left above it
+ * is moved down.
  */
 export function resizeInPlace(current: Rect, size: PanelSize, workArea: Rect): Rect {
-  const { width, height } = fitFrame(workArea, size, current.y);
+  const bottom = current.y + current.height;
+  const { width, height } = fitFrame(workArea, size, bottom);
   const cx = current.x + current.width / 2;
-  return clampFrame({ x: Math.round(cx - width / 2), y: current.y, width, height }, workArea);
+  return clampFrame({ x: Math.round(cx - width / 2), y: bottom - height, width, height }, workArea);
 }

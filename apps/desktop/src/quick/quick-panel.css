@@ -51,8 +51,9 @@ html.qp-root #root {
   line-height: var(--pd-leading-body);
   -webkit-user-select: none;
   user-select: none;
-  /* The spring grows and settles around the field's middle. */
-  transform-origin: 50% 44px;
+  /* The spring grows and settles around the field, at the panel's foot. */
+  justify-content: flex-end;
+  transform-origin: 50% calc(100% - 60px);
 }
 
 html[data-mode="dark"] .qp {
@@ -84,16 +85,16 @@ html[data-mode="dark"] .qp {
 @keyframes qp-in {
   0% {
     opacity: 0;
-    transform: translateY(-12px) scale(0.9);
+    transform: translateY(14px) scale(0.9);
     animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
   }
   42% {
     opacity: 1;
-    transform: translateY(2px) scale(1.018);
+    transform: translateY(-2px) scale(1.018);
     animation-timing-function: ease-in-out;
   }
   68% {
-    transform: translateY(-1px) scale(0.995);
+    transform: translateY(1px) scale(0.995);
     animation-timing-function: ease-in-out;
   }
   86% {
@@ -113,7 +114,7 @@ html[data-mode="dark"] .qp {
   }
   to {
     opacity: 0;
-    transform: translateY(-6px) scale(0.94);
+    transform: translateY(8px) scale(0.94);
   }
 }
 
@@ -530,6 +531,8 @@ html[data-mode="dark"] .qp {
   border-radius: var(--qp-radius);
   background: var(--pd-bg-raised);
   box-shadow: var(--qp-shadow);
+  /* It rises from the field below it. */
+  transform-origin: 50% 100%;
   /* A small spring: the card settles a few pixels past its height and back. */
   transition:
     height 420ms var(--pd-easing-spring),
@@ -539,7 +542,7 @@ html[data-mode="dark"] .qp {
 
 .qp-card-wrap[data-open="false"] {
   opacity: 0;
-  transform: translateY(-8px) scale(0.98);
+  transform: translateY(10px) scale(0.98);
   box-shadow: none;
 }
 

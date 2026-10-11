@@ -320,7 +320,7 @@ function AddMenu({ hasThread }: { hasThread: boolean }): JSX.Element {
       </Tooltip>
       <DropdownMenuContent
         align="start"
-        side="bottom"
+        side="top"
         sideOffset={10}
         className="qp-menu"
         data-testid="quick-add-menu"
@@ -426,8 +426,8 @@ function Card({
   /** What the card is showing: a new view starts at its top. */
   showing: string;
   /**
-   * A thread: once it is taller than the room, keep its newest line in view.
-   * Until then it unfolds from the top — the question first, then the answer.
+   * A thread: its newest line stays beside the field, at the card's foot, as
+   * the card grows up — the chat's own order, oldest at the top.
    */
   follow: boolean;
 }): JSX.Element {
@@ -463,8 +463,9 @@ function Card({
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el === null) return;
-    if (!scrolls) el.scrollTop = 0;
-    else if (follow) el.scrollTop = el.scrollHeight;
+    // A thread keeps its newest line beside the field (the card grows up from
+    // it, so the words already there stay put); anything else starts at its top.
+    el.scrollTop = follow ? el.scrollHeight : scrolls ? el.scrollTop : 0;
   }, [scrolls, follow, height]);
   return (
     <div
@@ -939,27 +940,7 @@ function QuickPanel(): JSX.Element {
         }}
         onDrop={onDrop}
       >
-        <div
-          className="qp-composer"
-          onPointerDown={onBarPointerDown}
-          onPointerMove={onBarPointerMove}
-          onPointerUp={onBarPointerUp}
-          onPointerCancel={onBarPointerUp}
-        >
-          <div className="qp-bar" data-testid="quick-bar">
-            <ContextChips />
-            {input}
-            <SelectionActions onAction={(a) => void send(a)} />
-            {dictationLine}
-            {tools}
-            {dragging ? (
-              <div className="qp-drop" data-testid="quick-drop">
-                Drop to ask about it
-              </div>
-            ) : null}
-          </div>
-          {ledge}
-        </div>
+        {/* The answer above the field, growing up from it, as in the chat. */}
         <Card testid="quick-card" showing={view} follow={sub === null && face === 'thread'}>
           {sub !== null ? (
             <div className="qp-sub">
@@ -986,6 +967,27 @@ function QuickPanel(): JSX.Element {
             </>
           )}
         </Card>
+        <div
+          className="qp-composer"
+          onPointerDown={onBarPointerDown}
+          onPointerMove={onBarPointerMove}
+          onPointerUp={onBarPointerUp}
+          onPointerCancel={onBarPointerUp}
+        >
+          <div className="qp-bar" data-testid="quick-bar">
+            <ContextChips />
+            {input}
+            <SelectionActions onAction={(a) => void send(a)} />
+            {dictationLine}
+            {tools}
+            {dragging ? (
+              <div className="qp-drop" data-testid="quick-drop">
+                Drop to ask about it
+              </div>
+            ) : null}
+          </div>
+          {ledge}
+        </div>
       </div>
     </div>
   );
