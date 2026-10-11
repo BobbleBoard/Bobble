@@ -135,6 +135,12 @@ function snapper(page, check) {
     );
     const fdaLine = await page.textContent('[data-testid="apple-fda-line"]');
     check(/Full Disk Access/.test(fdaLine ?? ''), 'the Full Disk Access line says what it is for');
+    // Strict read only, on by default (the user, 2026-10-10).
+    check(
+      (await page.getAttribute('[data-testid="apple-messages-read-only"]', 'data-state')) ===
+        'checked',
+      'Messages is read only by default',
+    );
     await page.click('[data-testid="apple-allow-now"]');
     await sleep(500);
     const allowed = await page.evaluate(
@@ -268,6 +274,11 @@ function snapper(page, check) {
       !settings.googleWorkspace?.services?.includes('tasks'),
       'the services ticked at sign-in reached settings',
     );
+    check(
+      settings.appleApps?.messagesReadOnly === true &&
+        settings.googleWorkspace?.mailReadOnly === true,
+      `Messages and Gmail land read only (${settings.appleApps?.messagesReadOnly}, ${settings.googleWorkspace?.mailReadOnly})`,
+    );
 
     // Settings → Extensions.
     await page.click('[data-testid="profile-button"]');
@@ -295,7 +306,35 @@ function snapper(page, check) {
       await controlsInside('[data-testid="settings-app-connectors"]'),
       'the On/Off controls sit inside the Settings card',
     );
+    check(
+      (await page.getAttribute(
+        '[data-testid="settings-app-connectors"] [data-testid="google-mail-read-only"]',
+        'data-state',
+      )) === 'checked',
+      'Gmail is read only in Settings',
+    );
     await snap('09-settings-extensions');
+    // Turning Messages' read only off writes through, and says what that means.
+    await page.click(
+      '[data-testid="settings-app-connectors"] [data-testid="apple-messages-read-only"]',
+    );
+    await sleep(500);
+    check(
+      JSON.parse(readFileSync(path.join(home, '.pi', 'desktop', 'settings.json'), 'utf8')).appleApps
+        ?.messagesReadOnly === false,
+      'Messages read only off persists',
+    );
+    check(
+      /asks you every time/.test(
+        (await page.textContent('[data-testid="apple-messages-read-only-row"]')) ?? '',
+      ),
+      'off says every send still asks',
+    );
+    await snap('09b-settings-messages-may-send');
+    await page.click(
+      '[data-testid="settings-app-connectors"] [data-testid="apple-messages-read-only"]',
+    );
+    await sleep(400);
 
     // Off from Settings writes through.
     await page.click(

@@ -28,11 +28,15 @@ import {
   runOsascript,
   systemOsascriptRunner,
 } from '@pi-desktop/mac-connectors/osascript';
-import { APPLE_APPS_ENV, type AppleApp } from '@pi-desktop/mac-connectors/tool-names';
+import {
+  APPLE_APPS_ENV,
+  APPLE_READ_ONLY_ENV,
+  type AppleApp,
+} from '@pi-desktop/mac-connectors/tool-names';
 import { createLogger, type IpcHandlers, registerIpcHandlers } from '@pi-desktop/shared';
 import { type IpcMain, shell } from 'electron';
 import { registerPiEnvContributor } from '../pi/pi-env';
-import { appleAppsEnvValue } from '../settings/features/apple-apps-settings';
+import { appleAppsEnvValue, appleReadOnlyEnvValue } from '../settings/features/apple-apps-settings';
 import { readSettings } from '../settings/settings-main';
 import type {
   AppleAccessResult,
@@ -145,6 +149,7 @@ export function registerAppleAppsIpc(
 ): void {
   registerPiEnvContributor(() => ({
     [APPLE_APPS_ENV]: appleAppsEnvValue(readSettings().appleApps),
+    [APPLE_READ_ONLY_ENV]: appleReadOnlyEnvValue(readSettings().appleApps),
   }));
   registerIpcHandlers<AppleInvokeMap>(ipcMain, handlers, { allowSender });
 }

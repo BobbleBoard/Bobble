@@ -13,8 +13,9 @@ import { parseRows } from './api/sheets.js';
 import { apiErrorText, signedOutText } from './errors.js';
 import { GoogleClient, googleId } from './http.js';
 import { type GoogleWorkspaceOptions, insideWorkspace, registerGoogleWorkspace } from './index.js';
+import { missingServices, scopesFor } from './scopes.js';
 import { b64u, fakeGoogle, type Route } from './test-fetch.js';
-import { GOOGLE_CONNECTOR_TOOLS } from './tool-names.js';
+import { GOOGLE_CONNECTOR_TOOLS, googleToolsFor, parseGoogleReadOnly } from './tool-names.js';
 
 // biome-ignore lint/suspicious/noExplicitAny: tool params/details vary per tool.
 type AnyTool = ToolDefinition<any, any, any>;
@@ -139,9 +140,44 @@ describe('what registers', () => {
       state: 'on',
       services: ['mail', 'calendar', 'drive', 'docs', 'sheets', 'tasks', 'contacts'],
       access: 'read-write',
+      // Gmail sending switched on (it is read only by default — see below).
+      readOnly: [],
       client: g,
     });
     expect(new Set(all.keys())).toEqual(new Set(GOOGLE_CONNECTOR_TOOLS));
+  });
+  it('Gmail is read only by default: read-write access still registers no draft or send', () => {
+    const { g } = client([]);
+    const names = [
+      ...tools({
+        state: 'on',
+        services: ['mail', 'calendar'],
+        access: 'read-write',
+        client: g,
+      }).keys(),
+    ];
+    expect(names).toContain('google_mail_read');
+    expect(names).not.toContain('google_mail_draft');
+    expect(names).not.toContain('google_mail_send');
+    // Other services still write at read-write.
+    expect(names).toContain('google_calendar_create');
+    expect(parseGoogleReadOnly(undefined)).toEqual(['mail']);
+    expect(parseGoogleReadOnly('')).toEqual([]);
+    expect(parseGoogleReadOnly('mail,drive')).toEqual(['mail']);
+    expect(googleToolsFor(['mail'], 'read-write', ['mail'])).toEqual([
+      'google_mail_search',
+      'google_mail_read',
+    ]);
+  });
+  it('a read-only Gmail signs in asking Google only to read mail', () => {
+    const ro = scopesFor(['mail'], 'read-write', ['mail']);
+    expect(ro.some((sc) => sc.endsWith('gmail.readonly'))).toBe(true);
+    expect(ro.some((sc) => sc.endsWith('gmail.compose'))).toBe(false);
+    expect(scopesFor(['mail'], 'read-write').some((sc) => sc.endsWith('gmail.compose'))).toBe(true);
+    // A grant of reading alone is enough while read only; sending needs one more sign-in.
+    const grant = ['openid', ...ro];
+    expect(missingServices(grant, ['mail'], 'read-write', ['mail'])).toEqual([]);
+    expect(missingServices(grant, ['mail'], 'read-write')).toEqual(['mail']);
   });
   it('reads the services from the env main publishes', () => {
     const { g } = client([]);
@@ -160,7 +196,7 @@ describe('what registers', () => {
 describe('Gmail', () => {
   it('search lists headers with the id to read', async () => {
     const { g, seen } = client(GMAIL);
-    const t = tools({ state: 'on', services: ['mail'], client: g });
+    const t = tools({ state: 'on', services: ['mail'], readOnly: [], client: g });
     const out = text(await run(t.get('google_mail_search'), { query: 'from:sam' }));
     expect(out).toContain('[1] Dinner (unread)');
     expect(out).toContain('from Sam Rivera <sam@example.com>');
@@ -171,7 +207,7 @@ describe('Gmail', () => {
   it('send with no yes never reaches the send endpoint', async () => {
     for (const ctx of [{}, askCtx(false, [])]) {
       const { g, seen } = client(GMAIL);
-      const t = tools({ state: 'on', services: ['mail'], client: g });
+      const t = tools({ state: 'on', services: ['mail'], readOnly: [], client: g });
       const res = await run(
         t.get('google_mail_send'),
         { to: 'jo@example.com', subject: 'Hi', body: 'Hello' },
@@ -185,7 +221,7 @@ describe('Gmail', () => {
   it('a yes sends exactly once, after showing the recipients and exact text; a reply is threaded', async () => {
     const { g, seen } = client(GMAIL);
     const asked: string[] = [];
-    const t = tools({ state: 'on', services: ['mail'], client: g });
+    const t = tools({ state: 'on', services: ['mail'], readOnly: [], client: g });
     const res = await run(
       t.get('google_mail_send'),
       { to: 'sam@example.com', body: 'Yes, six works.', reply_to: 'm1' },
@@ -209,7 +245,7 @@ describe('Gmail', () => {
   it('a draft is saved without asking; sending it asks with the draft’s own words', async () => {
     const { g, seen } = client(GMAIL);
     const asked: string[] = [];
-    const t = tools({ state: 'on', services: ['mail'], client: g });
+    const t = tools({ state: 'on', services: ['mail'], readOnly: [], client: g });
     expect(
       text(
         await run(t.get('google_mail_draft'), {

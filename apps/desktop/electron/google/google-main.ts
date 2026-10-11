@@ -32,6 +32,7 @@ import { missingServices, scopesFor } from '@pi-desktop/google-workspace/scopes'
 import {
   GOOGLE_ACCESS_ENV,
   GOOGLE_ENV,
+  GOOGLE_READ_ONLY_ENV,
   GOOGLE_SOCK_ENV,
   GOOGLE_STATE_ENV,
   GOOGLE_TOKEN_ENV,
@@ -77,10 +78,19 @@ async function uiStatus(): Promise<GoogleUiStatus> {
     ...(a !== undefined ? { account: a.email } : {}),
     services: a?.services ?? [],
     access: a?.access ?? 'read-write',
-    missing: a !== undefined ? missingServices(a.scopes, a.services, a.access) : [],
+    missing: a !== undefined ? missingServices(a.scopes, a.services, a.access, readOnlyNow()) : [],
     protection: await b.protection(),
     signingIn: pending !== null,
   };
+}
+
+/**
+ * The services kept to reading (the strict default: Gmail). A read-only Gmail
+ * asks Google only to read mail at sign-in, and needs no more than that to be
+ * usable; turning it off needs one more sign-in, which grants sending.
+ */
+function readOnlyNow(): GoogleService[] {
+  return readSettings().googleWorkspace.mailReadOnly ? ['mail'] : [];
 }
 
 /** The services a pi spawn may use: ticked in Settings, asked for and granted at sign-in. */
@@ -93,9 +103,13 @@ export function usableServices(
         access: 'read' | 'read-write';
       }
     | undefined,
+  /** Services kept to reading: reading is all they need granted. */
+  readOnly: readonly GoogleService[] = [],
 ): GoogleService[] {
   if (account === undefined) return [];
-  const missing = new Set(missingServices(account.scopes, account.services, account.access));
+  const missing = new Set(
+    missingServices(account.scopes, account.services, account.access, readOnly),
+  );
   return ticked.filter((s) => account.services.includes(s) && !missing.has(s));
 }
 
@@ -117,9 +131,9 @@ function bridgeStatus(): GoogleStatusResult {
   return {
     state: 'on',
     account: account.email,
-    services: usableServices(settings.services, account),
+    services: usableServices(settings.services, account, readOnlyNow()),
     access: account.access,
-    missing: missingServices(account.scopes, account.services, account.access),
+    missing: missingServices(account.scopes, account.services, account.access, readOnlyNow()),
   };
 }
 
@@ -236,7 +250,7 @@ const handlers: IpcHandlers<GoogleInvokeMap> = {
         await s.setAccount({
           email: 'you@example.com',
           refreshToken: 'probe-refresh-token',
-          scopes: scopesFor(req.services, req.access),
+          scopes: scopesFor(req.services, req.access, readOnlyNow()),
           services: req.services,
           access: req.access,
           connectedAt: Date.now(),
@@ -254,6 +268,7 @@ const handlers: IpcHandlers<GoogleInvokeMap> = {
           },
           req.services,
           req.access,
+          readOnlyNow(),
         );
       }
       m.reset();
@@ -307,6 +322,7 @@ export function registerGoogleIpc(
       [GOOGLE_STATE_ENV]: status?.state ?? 'off',
       [GOOGLE_ENV]: status?.state === 'on' ? status.services.join(',') : '',
       [GOOGLE_ACCESS_ENV]: status?.access ?? settings.access,
+      [GOOGLE_READ_ONLY_ENV]: readOnlyNow().join(','),
       ...(settings.enabled && bridge !== null
         ? { [GOOGLE_SOCK_ENV]: bridge.socket, [GOOGLE_TOKEN_ENV]: bridge.token }
         : {}),

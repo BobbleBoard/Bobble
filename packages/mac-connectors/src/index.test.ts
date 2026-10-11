@@ -17,6 +17,7 @@ import {
   APPLE_MESSAGES_SEND_TOOL,
   APPLE_STATUS_TOOL,
   type MacConnectorsOptions,
+  parseAppleReadOnly,
   registerMacConnectors,
 } from './index.js';
 import { type SqliteProcessResult, type SqliteRunner, systemSqliteRunner } from './messages.js';
@@ -108,8 +109,8 @@ describe('Apple apps is a connector, off unless switched on', () => {
     ]);
   });
 
-  it('with everything on, every tool registers', () => {
-    const tools = collectPi({ platform: 'darwin', apps: APPLE_APPS });
+  it('with everything on and sending switched on, every tool registers', () => {
+    const tools = collectPi({ platform: 'darwin', apps: APPLE_APPS, readOnly: [] });
     expect(new Set(tools.keys())).toEqual(new Set(APPLE_CONNECTOR_TOOLS));
   });
 
@@ -117,6 +118,7 @@ describe('Apple apps is a connector, off unless switched on', () => {
     const tools = collectPi({
       platform: 'darwin',
       apps: ['calendar', 'messages'],
+      readOnly: [],
       sqlite: deniedSqlite(),
     });
     const out = text(await run(tools.get(APPLE_STATUS_TOOL) as AnyTool, {}));
@@ -224,6 +226,8 @@ describe('apple messages send asks every time (tool-bus confirmOutward)', () => 
     collectPi({
       platform: 'darwin',
       apps: ['messages'],
+      // Sending switched on (the default is read only — see the test below).
+      readOnly: [],
       addressBook: book,
       sqlite: deniedSqlite(),
       osascript: {
@@ -296,5 +300,45 @@ describe('apple messages send asks every time (tool-bus confirmOutward)', () => 
     );
     expect(calls[0]?.script).toContain('send (item 2 of argv) to chat id (item 1 of argv)');
     expect(calls[0]?.args).toEqual(['iMessage;+;chat900001', 'tent is packed']);
+  });
+});
+
+describe('Messages is read only by default (the user, 2026-10-10)', () => {
+  const tools = (options: MacConnectorsOptions) =>
+    collectPi({
+      platform: 'darwin',
+      apps: ['messages', 'mail'],
+      sqlite: deniedSqlite(),
+      ...options,
+    });
+
+  it('with no setting at all, there is no send command — only reading', () => {
+    const saved = process.env.PI_DESKTOP_APPLE_READ_ONLY;
+    delete process.env.PI_DESKTOP_APPLE_READ_ONLY;
+    try {
+      const names = [...tools({}).keys()];
+      expect(names).not.toContain(APPLE_MESSAGES_SEND_TOOL);
+      expect(names).toContain('apple_messages_recent');
+      expect(names).toContain('apple_mail_read');
+    } finally {
+      if (saved !== undefined) process.env.PI_DESKTOP_APPLE_READ_ONLY = saved;
+    }
+  });
+
+  it('the env the app sets decides: "messages" keeps it read only, empty turns sending on', () => {
+    expect(parseAppleReadOnly('messages')).toEqual(['messages']);
+    expect(parseAppleReadOnly('')).toEqual([]);
+    expect(parseAppleReadOnly(undefined)).toEqual(['messages']);
+    // Only apps that can send are governed.
+    expect(parseAppleReadOnly('mail,calendar')).toEqual([]);
+    expect([...tools({ readOnly: [] }).keys()]).toContain(APPLE_MESSAGES_SEND_TOOL);
+  });
+
+  it('status says Messages is read only, and where to change it', async () => {
+    const status = tools({ readOnly: ['messages'] }).get('apple_status') as AnyTool;
+    const r = await status.execute('s', {}, undefined, undefined, undefined as never);
+    const text = (r.content[0] as { text: string }).text;
+    expect(text).toMatch(/Messages is READ ONLY/);
+    expect(text).toMatch(/Settings → Extensions → Apple apps/);
   });
 });

@@ -44,12 +44,20 @@ export function ConnectorsPanel({ onOpenConnectors }: { onOpenConnectors?: () =>
         >
           <AppleAppsRow
             value={appleApps}
-            onChange={(next) => void setAppleApps({ enabled: next.enabled, apps: next.apps })}
+            onChange={(next) =>
+              void setAppleApps({
+                enabled: next.enabled,
+                apps: next.apps,
+                messagesReadOnly: next.messagesReadOnly,
+              })
+            }
             variant="settings"
           />
           <GoogleWorkspaceRow
             value={googleWorkspace}
-            onChange={(next) => void setGoogleWorkspace({ enabled: next.enabled })}
+            onChange={(next) =>
+              void setGoogleWorkspace({ enabled: next.enabled, mailReadOnly: next.mailReadOnly })
+            }
             variant="settings"
           />
         </div>

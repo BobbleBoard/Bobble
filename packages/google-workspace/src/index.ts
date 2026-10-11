@@ -77,6 +77,7 @@ import {
   GOOGLE_MAIL_READ_TOOL,
   GOOGLE_MAIL_SEARCH_TOOL,
   GOOGLE_MAIL_SEND_TOOL,
+  GOOGLE_READ_ONLY_ENV,
   GOOGLE_SERVICE_NAMES,
   GOOGLE_SHEETS_READ_TOOL,
   GOOGLE_SHEETS_WRITE_TOOL,
@@ -88,6 +89,7 @@ import {
   GOOGLE_TOKEN_ENV,
   type GoogleAccess,
   type GoogleService,
+  parseGoogleReadOnly,
   parseGoogleServices,
 } from './tool-names.js';
 
@@ -113,6 +115,8 @@ export interface GoogleWorkspaceOptions {
   /** Ticked services; default from PI_DESKTOP_GOOGLE (empty = none registered). */
   readonly services?: readonly GoogleService[];
   readonly access?: GoogleAccess;
+  /** Services kept to reading; default from PI_DESKTOP_GOOGLE_READ_ONLY (absent = Gmail). */
+  readonly readOnly?: readonly GoogleService[];
   /** `off` | `setup` | `on`; default from PI_DESKTOP_GOOGLE_STATE. */
   readonly state?: 'off' | 'setup' | 'on';
   /** The API client (test seam); default: real fetch + the bridge's tokens. */
@@ -150,6 +154,7 @@ export function statusText(
     access?: GoogleAccess;
     missing?: readonly GoogleService[];
     needs?: string;
+    readOnly?: readonly GoogleService[];
   },
 ): string {
   if (state === 'off') {
@@ -174,6 +179,11 @@ export function statusText(
   if ((detail?.missing ?? []).length > 0) {
     lines.push(
       `Google did not grant: ${(detail?.missing ?? []).map((s) => GOOGLE_SERVICE_NAMES[s]).join(', ')} — the user signs in again in ${SETTINGS_PLACE} and leaves those boxes ticked.`,
+    );
+  }
+  if ((detail?.readOnly ?? []).includes('mail') && (detail?.services ?? []).includes('mail')) {
+    lines.push(
+      `Gmail is READ ONLY: there is no draft or send command. Write the email in your answer; the user can send it, or turn off "Read only" for Gmail in ${SETTINGS_PLACE}.`,
     );
   }
   lines.push('Sending mail, or an event that invites people, always asks the user first.');
@@ -235,6 +245,7 @@ export function registerGoogleWorkspace(
   const services = options.services ?? parseGoogleServices(env[GOOGLE_ENV]);
   const access: GoogleAccess =
     options.access ?? (env[GOOGLE_ACCESS_ENV] === 'read' ? 'read' : 'read-write');
+  const readOnly = options.readOnly ?? parseGoogleReadOnly(env[GOOGLE_READ_ONLY_ENV]);
   const rawState = options.state ?? env[GOOGLE_STATE_ENV];
   const state: 'off' | 'setup' | 'on' =
     rawState === 'on' && services.length > 0
@@ -262,7 +273,7 @@ export function registerGoogleWorkspace(
       if (state !== 'on' || bridge === null) return result(statusText(state), { ok: true, state });
       try {
         const s = await bridgeStatus(bridge);
-        return result(statusText(s.state, s), { ok: true, state: s.state });
+        return result(statusText(s.state, { ...s, readOnly }), { ok: true, state: s.state });
       } catch (error) {
         return fail(error);
       }
@@ -287,6 +298,8 @@ export function registerGoogleWorkspace(
   const g = client;
 
   // ── Gmail ─────────────────────────────────────────────────────────────────
+  // Read only (the strict default): no draft, no send, whatever `access` says.
+  const mailWrite = write && !readOnly.includes('mail');
   if (on.has('mail')) {
     shareTool(pi, {
       name: GOOGLE_MAIL_SEARCH_TOOL,
@@ -350,7 +363,7 @@ export function registerGoogleWorkspace(
       },
     });
 
-    if (write) {
+    if (mailWrite) {
       shareTool(pi, {
         name: GOOGLE_MAIL_DRAFT_TOOL,
         label: 'Draft Gmail message',

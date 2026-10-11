@@ -31,6 +31,15 @@ export const GOOGLE_ENV = 'PI_DESKTOP_GOOGLE';
 export const GOOGLE_STATE_ENV = 'PI_DESKTOP_GOOGLE_STATE';
 /** `read` | `read-write`. */
 export const GOOGLE_ACCESS_ENV = 'PI_DESKTOP_GOOGLE_ACCESS';
+/**
+ * READ ONLY, STRICTLY, BY DEFAULT (the user, 2026-10-10: "a strict by default
+ * read only toggle on messages and emails specifically"): the services whose
+ * writes are OFF whatever `access` says — Gmail's drafts and sends are never
+ * registered, and the sign-in asks Google only to read mail, so the token
+ * itself cannot send. ABSENT means the strict default (Gmail read only); empty
+ * means Gmail follows `access`.
+ */
+export const GOOGLE_READ_ONLY_ENV = 'PI_DESKTOP_GOOGLE_READ_ONLY';
 /** The bridge into main that hands out short-lived access tokens. */
 export const GOOGLE_SOCK_ENV = 'PI_GOOGLE_SOCK';
 export const GOOGLE_TOKEN_ENV = 'PI_GOOGLE_TOKEN';
@@ -77,12 +86,25 @@ export const GOOGLE_TOOLS_BY_SERVICE: Readonly<
   contacts: { read: [GOOGLE_CONTACTS_SEARCH_TOOL], write: [] },
 };
 
-/** The tools a set of services registers at an access level. */
-export function googleToolsFor(services: readonly GoogleService[], access: GoogleAccess): string[] {
+/** The services a read-only switch governs: the ones that put words in front of someone. */
+export const GOOGLE_SENDING_SERVICES: readonly GoogleService[] = ['mail'];
+
+/** The tools a set of services registers at an access level, read-only services kept to reading. */
+export function googleToolsFor(
+  services: readonly GoogleService[],
+  access: GoogleAccess,
+  readOnly: readonly GoogleService[] = [],
+): string[] {
   return services.flatMap((s) => [
     ...GOOGLE_TOOLS_BY_SERVICE[s].read,
-    ...(access === 'read-write' ? GOOGLE_TOOLS_BY_SERVICE[s].write : []),
+    ...(access === 'read-write' && !readOnly.includes(s) ? GOOGLE_TOOLS_BY_SERVICE[s].write : []),
   ]);
+}
+
+/** The read-only services from the env — the strict default (Gmail) when it is absent. */
+export function parseGoogleReadOnly(raw: string | undefined): GoogleService[] {
+  if (raw === undefined) return [...GOOGLE_SENDING_SERVICES];
+  return parseGoogleServices(raw).filter((s) => GOOGLE_SENDING_SERVICES.includes(s));
 }
 
 /** Every tool name this connector can register, status first. */

@@ -24,12 +24,19 @@ export interface GoogleWorkspaceSettings {
   services: GoogleService[];
   /** Read only, or read and write (drafts, events, uploads; sends always ask). */
   access: GoogleAccess;
+  /**
+   * Gmail READ ONLY, strictly, whatever `access` says (the user, 2026-10-10: "a
+   * strict by default read only toggle on messages and emails"). On: no draft
+   * or send command, and the sign-in asks Google only to read mail. ON BY DEFAULT.
+   */
+  mailReadOnly: boolean;
 }
 
 export const DEFAULT_GOOGLE_WORKSPACE_SETTINGS: GoogleWorkspaceSettings = {
   enabled: false,
   services: [...GOOGLE_SERVICES],
   access: 'read-write',
+  mailReadOnly: true,
 };
 
 export function clampGoogleWorkspaceSettings(raw: unknown): GoogleWorkspaceSettings {
@@ -40,6 +47,7 @@ export function clampGoogleWorkspaceSettings(raw: unknown): GoogleWorkspaceSetti
       ? GOOGLE_SERVICES.filter((s) => (o.services as unknown[]).includes(s))
       : [...DEFAULT_GOOGLE_WORKSPACE_SETTINGS.services],
     access: o.access === 'read' ? 'read' : 'read-write',
+    mailReadOnly: bool(o.mailReadOnly, DEFAULT_GOOGLE_WORKSPACE_SETTINGS.mailReadOnly),
   };
 }
 

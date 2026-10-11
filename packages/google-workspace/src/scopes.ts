@@ -69,10 +69,22 @@ const COVERS: Readonly<Record<string, readonly string[]>> = {
   [SCOPE.tasks]: [SCOPE.tasksRead],
 };
 
+/** What one service needs at an access level; a read-only service only ever reads. */
+function needs(
+  s: GoogleService,
+  access: GoogleAccess,
+  readOnly: readonly GoogleService[],
+): readonly string[] {
+  return access === 'read-write' && !readOnly.includes(s) ? WRITE[s] : READ[s];
+}
+
 /** The scopes to ask for, base included, without duplicates. */
-export function scopesFor(services: readonly GoogleService[], access: GoogleAccess): string[] {
-  const map = access === 'read-write' ? WRITE : READ;
-  return [...new Set([...BASE_SCOPES, ...services.flatMap((s) => map[s])])];
+export function scopesFor(
+  services: readonly GoogleService[],
+  access: GoogleAccess,
+  readOnly: readonly GoogleService[] = [],
+): string[] {
+  return [...new Set([...BASE_SCOPES, ...services.flatMap((s) => needs(s, access, readOnly))])];
 }
 
 /** Does what Google granted cover what a service needs? */
@@ -87,9 +99,9 @@ export function missingServices(
   granted: readonly string[],
   services: readonly GoogleService[],
   access: GoogleAccess,
+  readOnly: readonly GoogleService[] = [],
 ): GoogleService[] {
-  const map = access === 'read-write' ? WRITE : READ;
-  return services.filter((s) => !covers(granted, map[s]));
+  return services.filter((s) => !covers(granted, needs(s, access, readOnly)));
 }
 
 /** The Google API (service name) each service calls — what "turn on the API" means. */

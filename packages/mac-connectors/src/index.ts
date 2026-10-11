@@ -85,6 +85,7 @@ import {
   APPLE_NOTES_CREATE_TOOL,
   APPLE_NOTES_READ_TOOL,
   APPLE_NOTES_SEARCH_TOOL,
+  APPLE_READ_ONLY_ENV,
   APPLE_REMINDERS_CREATE_TOOL,
   APPLE_REMINDERS_LIST_TOOL,
   APPLE_STATUS_TOOL,
@@ -93,6 +94,7 @@ import {
   BLENDER_RUN_TOOL,
   BLENDER_SCENE_TOOL,
   parseAppleApps,
+  parseAppleReadOnly,
 } from './tool-names.js';
 
 export * from './address-book.js';
@@ -119,6 +121,8 @@ export interface MacConnectorsOptions {
   readonly blenderApp?: string | null;
   /** The switched-on apps; default: read from `PI_DESKTOP_APPLE_APPS` (absent = off). */
   readonly apps?: readonly AppleApp[];
+  /** The read-only apps; default: read from `PI_DESKTOP_APPLE_READ_ONLY` (absent = Messages). */
+  readonly readOnly?: readonly AppleApp[];
   /** The Contacts view (test seam); default: one built on the runners above. */
   readonly addressBook?: AddressBook;
   /** The chat.db path (test seam); default: ~/Library/Messages/chat.db. */
@@ -233,6 +237,9 @@ export function registerMacConnectors(pi: ExtensionAPI, options: MacConnectorsOp
   const sqlite = options.sqlite ?? systemSqliteRunner();
   const platform = options.platform;
   const apps = new Set<AppleApp>(options.apps ?? parseAppleApps(process.env[APPLE_APPS_ENV]));
+  const readOnly = new Set<AppleApp>(
+    options.readOnly ?? parseAppleReadOnly(process.env[APPLE_READ_ONLY_ENV]),
+  );
   const book = options.addressBook ?? new AddressBook({ sqlite, osascript: osa });
   const db = new ChatDb(sqlite, {
     ...(platform !== undefined ? { platform } : {}),
@@ -272,7 +279,13 @@ export function registerMacConnectors(pi: ExtensionAPI, options: MacConnectorsOp
             ? `Messages history: not readable yet — ${probe.error ?? 'unknown error'}`
             : 'Messages history: readable (Full Disk Access is on).',
         );
-        lines.push('Sending a message always asks the user first, every time.');
+        lines.push(
+          readOnly.has('messages')
+            ? 'Messages is READ ONLY: sending is switched off, so there is no send command. Draft the ' +
+                'message in your answer; the user can send it, or turn off "Read only" for Messages in ' +
+                'Settings → Extensions → Apple apps.'
+            : 'Sending a message always asks the user first, every time.',
+        );
       }
       return textResult(lines.join('\n'), { on });
     },
@@ -788,6 +801,8 @@ export function registerMacConnectors(pi: ExtensionAPI, options: MacConnectorsOp
       },
     });
 
+    // Read only (the strict default): no send command at all.
+    if (readOnly.has('messages')) return;
     shareTool(pi, {
       name: APPLE_MESSAGES_SEND_TOOL,
       label: 'Send message',

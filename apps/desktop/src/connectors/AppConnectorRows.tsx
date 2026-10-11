@@ -14,7 +14,7 @@
  * in System Settings — said in plain words, with the button to get there.
  */
 import { APPLE_APPS, type AppleApp } from '@pi-desktop/mac-connectors/tool-names';
-import { Button, IconApps, IconCheck, SegmentedControl } from '@pi-desktop/ui';
+import { Button, IconApps, IconCheck, SegmentedControl, Switch } from '@pi-desktop/ui';
 import { type JSX, useEffect, useState } from 'react';
 import type { AppleAccessResult } from '../../electron/apple/apple-contract';
 import type { AppleAppsSettings } from '../../electron/settings/features/apple-apps-settings';
@@ -81,6 +81,47 @@ function RowHead({
         <span className="mt-0.5 block text-footnote text-text-muted">{line}</span>
       </div>
       {control}
+    </div>
+  );
+}
+
+/**
+ * READ ONLY, A STRICT SWITCH, ON BY DEFAULT (the user, 2026-10-10: "a strict by
+ * default read only toggle on messages and emails specifically"). On, the send
+ * command does not exist for the model at all; off, it exists and every send
+ * still asks first.
+ */
+function ReadOnlyRow({
+  what,
+  on,
+  onChange,
+  onLine,
+  offLine,
+  testid,
+}: {
+  what: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+  onLine: string;
+  offLine: string;
+  testid: string;
+}): JSX.Element {
+  return (
+    <div
+      className="flex items-center justify-between gap-4 rounded-lg bg-bg-inset px-3 py-2.5"
+      data-testid={`${testid}-row`}
+      data-on={on ? 'true' : 'false'}
+    >
+      <div className="min-w-0 flex-1">
+        <span className="block text-footnote font-medium text-text-primary">{what}: read only</span>
+        <span className="mt-0.5 block text-footnote text-text-muted">{on ? onLine : offLine}</span>
+      </div>
+      <Switch
+        checked={on}
+        onCheckedChange={(v) => onChange(v === true)}
+        aria-label={`${what} read only`}
+        data-testid={testid}
+      />
     </div>
   );
 }
@@ -286,9 +327,21 @@ export function AppleAppsRow({
                   : 'To read past messages, turn on Full Disk Access for Bobble in System Settings. It also lets commands Bobble runs read your other files.'}
             </LineWithAction>
           ) : null}
-          <p className="text-footnote text-text-muted">
-            Bobble always asks you before it sends a message.
-          </p>
+          {value.apps.includes('messages') ? (
+            <ReadOnlyRow
+              what="Messages"
+              on={value.messagesReadOnly}
+              onChange={(on) => onChange({ ...value, messagesReadOnly: on })}
+              onLine="Bobble reads your chats but cannot send a message. A reply it writes is yours to send."
+              offLine="Bobble may send a message, and asks you every time, showing the exact text."
+              testid="apple-messages-read-only"
+            />
+          ) : null}
+          {value.apps.includes('mail') ? (
+            <p className="text-footnote text-text-muted" data-testid="apple-mail-read-only-line">
+              Mail is read only: Bobble searches and reads it, and never sends.
+            </p>
+          ) : null}
         </div>
       ) : variant === 'detail' ? (
         <p className="text-footnote text-text-muted">
@@ -373,6 +426,22 @@ export function GoogleWorkspaceRow({
                   ? 'The first time takes about 5 minutes: you make your own Google sign-in key. Set it up now, or later in Settings → Extensions.'
                   : 'The first time takes about 5 minutes: you make your own Google sign-in key, then sign in once. Bobble talks to Google straight from this Mac.'}
           </LineWithAction>
+          {value.services.includes('mail') ? (
+            <div className="mt-3">
+              <ReadOnlyRow
+                what="Gmail"
+                on={value.mailReadOnly}
+                onChange={(on) => onChange({ ...value, mailReadOnly: on })}
+                onLine="Bobble reads your mail but cannot draft or send, and Google is only asked to let it read."
+                offLine={
+                  signedIn
+                    ? 'Bobble may draft and send, asking you every time. Sign in once more (Change) to let Google allow sending.'
+                    : 'Bobble may draft and send, asking you every time.'
+                }
+                testid="google-mail-read-only"
+              />
+            </div>
+          ) : null}
         </div>
       ) : variant === 'detail' ? (
         <p className="text-footnote text-text-muted">
@@ -407,13 +476,21 @@ export function AppConnectorDetail({ id }: { id: string }): JSX.Element | null {
       {id === APPLE_APPS_ID ? (
         <AppleAppsRow
           value={apple}
-          onChange={(next) => void setAppleApps({ enabled: next.enabled, apps: next.apps })}
+          onChange={(next) =>
+            void setAppleApps({
+              enabled: next.enabled,
+              apps: next.apps,
+              messagesReadOnly: next.messagesReadOnly,
+            })
+          }
           variant="detail"
         />
       ) : id === GOOGLE_WORKSPACE_ID ? (
         <GoogleWorkspaceRow
           value={google}
-          onChange={(next) => void setGoogleWorkspace({ enabled: next.enabled })}
+          onChange={(next) =>
+            void setGoogleWorkspace({ enabled: next.enabled, mailReadOnly: next.mailReadOnly })
+          }
           variant="detail"
         />
       ) : null}

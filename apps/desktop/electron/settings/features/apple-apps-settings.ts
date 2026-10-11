@@ -28,12 +28,20 @@ export interface AppleAppsSettings {
    * on: kept them on (a routine uses them) or turned them off. Null otherwise.
    */
   migrated: 'kept-on' | 'turned-off' | null;
+  /**
+   * Messages READ ONLY, strictly (the user, 2026-10-10: "a strict by default read
+   * only toggle on messages and emails"). On: there is no send command at all —
+   * Bobble reads chats and searches them, and puts a reply in its answer for the
+   * person to send. ON BY DEFAULT. (Mail only reads already.)
+   */
+  messagesReadOnly: boolean;
 }
 
 export const DEFAULT_APPLE_APPS_SETTINGS: AppleAppsSettings = {
   enabled: false,
   apps: [...APPLE_APPS],
   migrated: null,
+  messagesReadOnly: true,
 };
 
 export function clampAppleAppsSettings(raw: unknown): AppleAppsSettings {
@@ -45,7 +53,13 @@ export function clampAppleAppsSettings(raw: unknown): AppleAppsSettings {
     enabled: bool(o.enabled, DEFAULT_APPLE_APPS_SETTINGS.enabled),
     apps,
     migrated: o.migrated === 'kept-on' || o.migrated === 'turned-off' ? o.migrated : null,
+    messagesReadOnly: bool(o.messagesReadOnly, DEFAULT_APPLE_APPS_SETTINGS.messagesReadOnly),
   };
+}
+
+/** The env value for a pi spawn: the apps kept read only (empty = Messages may send, asking). */
+export function appleReadOnlyEnvValue(s: AppleAppsSettings): string {
+  return s.messagesReadOnly ? 'messages' : '';
 }
 
 /** The env value for a pi spawn: the ticked apps when on, empty when off. */

@@ -45,6 +45,8 @@ export async function runSignIn(
   deps: SignInDeps,
   services: readonly GoogleService[],
   access: GoogleAccess,
+  /** Services kept to reading: Google is asked only to read them. */
+  readOnly: readonly GoogleService[] = [],
 ): Promise<SignInResult> {
   const client = await deps.store.client();
   if (client === null) throw new Error('Add your Google sign-in key first (step 4 above).');
@@ -56,7 +58,7 @@ export async function runSignIn(
   const url = buildAuthUrl({
     clientId: client.clientId,
     redirectUri: handle.redirectUri,
-    scopes: scopesFor(services, access),
+    scopes: scopesFor(services, access, readOnly),
     state,
     challenge,
   });
@@ -88,7 +90,7 @@ export async function runSignIn(
     access,
     connectedAt: (deps.now ?? Date.now)(),
   });
-  return { account, missing: missingServices(tokens.scopes, services, access) };
+  return { account, missing: missingServices(tokens.scopes, services, access, readOnly) };
 }
 
 /** Access tokens for the pi children, from the sealed refresh token. */

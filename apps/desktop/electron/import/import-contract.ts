@@ -58,13 +58,13 @@ export interface OnboardingChoices {
    * Messages): on or off, and the apps ticked. Optional — an older record
    * reads as off.
    */
-  appleApps?: { enabled: boolean; apps: string[] };
+  appleApps?: { enabled: boolean; apps: string[]; messagesReadOnly?: boolean };
   /**
    * The Google Workspace connector: whether the person turned it on. Signing
    * in is its own step (Settings → Extensions → Google Workspace); on but not
    * signed in reads as "Finish Google setup". Optional — absent reads as off.
    */
-  googleWorkspace?: { enabled: boolean };
+  googleWorkspace?: { enabled: boolean; mailReadOnly?: boolean };
 }
 
 export interface OnboardingState {

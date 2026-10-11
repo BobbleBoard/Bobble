@@ -603,7 +603,14 @@ export function seedFromOnboarding(
     ...(choices.appleApps === undefined ? {} : { appleApps: choices.appleApps }),
     ...(choices.googleWorkspace === undefined
       ? {}
-      : { googleWorkspace: { enabled: choices.googleWorkspace.enabled } }),
+      : {
+          googleWorkspace: {
+            enabled: choices.googleWorkspace.enabled,
+            ...(choices.googleWorkspace.mailReadOnly !== undefined
+              ? { mailReadOnly: choices.googleWorkspace.mailReadOnly }
+              : {}),
+          },
+        }),
     ...(mcpMode === null ? {} : { mcpMode }),
   });
 }

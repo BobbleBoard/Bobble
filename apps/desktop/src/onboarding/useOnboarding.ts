@@ -290,16 +290,30 @@ export const useOnboardingStore = create<OnboardingStore>((set, get) => ({
         capabilities: s.capabilities,
         importedSessionCount,
         computerUse: s.computerUse,
-        appleApps: { enabled: s.appleApps.enabled, apps: s.appleApps.apps },
-        googleWorkspace: { enabled: s.googleWorkspace.enabled },
+        appleApps: {
+          enabled: s.appleApps.enabled,
+          apps: s.appleApps.apps,
+          messagesReadOnly: s.appleApps.messagesReadOnly,
+        },
+        googleWorkspace: {
+          enabled: s.googleWorkspace.enabled,
+          mailReadOnly: s.googleWorkspace.mailReadOnly,
+        },
       };
       await window.piDesktop.invoke('onboarding:complete', { choices });
       // The standing policy lives in settings. A first run seeds it from the
       // choices; a redo (settings already exist) needs it written outright.
       await useSettingsStore.getState().update({
         computerUse: s.computerUse,
-        appleApps: { enabled: s.appleApps.enabled, apps: s.appleApps.apps },
-        googleWorkspace: { enabled: s.googleWorkspace.enabled },
+        appleApps: {
+          enabled: s.appleApps.enabled,
+          apps: s.appleApps.apps,
+          messagesReadOnly: s.appleApps.messagesReadOnly,
+        },
+        googleWorkspace: {
+          enabled: s.googleWorkspace.enabled,
+          mailReadOnly: s.googleWorkspace.mailReadOnly,
+        },
       });
     } finally {
       set({ finishing: false });

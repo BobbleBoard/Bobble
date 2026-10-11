@@ -69,7 +69,13 @@ export function migrateAppleApps(
   }
   if ('appleApps' in rawSettings) return null;
   if (routinesUseAppleApps(scheduledTasksJson)) {
-    return { enabled: true, apps: [...APPLE_APPS_BEFORE_NOTES], migrated: 'kept-on' };
+    return {
+      enabled: true,
+      apps: [...APPLE_APPS_BEFORE_NOTES],
+      migrated: 'kept-on',
+      // Kept on, and still read only: an unattended routine can never send anyway.
+      messagesReadOnly: true,
+    };
   }
   return { ...DEFAULT_APPLE_APPS_SETTINGS, enabled: false, migrated: 'turned-off' };
 }

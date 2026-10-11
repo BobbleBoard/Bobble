@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { migrateAppleApps, routinesUseAppleApps } from './apple-apps-migration';
 import {
   appleAppsEnvValue,
+  appleReadOnlyEnvValue,
   clampAppleAppsSettings,
   DEFAULT_APPLE_APPS_SETTINGS,
 } from './features/apple-apps-settings';
@@ -24,6 +25,7 @@ describe('appleApps settings', () => {
       enabled: false,
       apps: ['mail', 'calendar', 'contacts', 'reminders', 'notes', 'messages'],
       migrated: null,
+      messagesReadOnly: true,
     });
     expect(DEFAULT_SETTINGS.appleApps).toEqual(DEFAULT_APPLE_APPS_SETTINGS);
     expect(clampSettings({}).appleApps.enabled).toBe(false);
@@ -31,13 +33,25 @@ describe('appleApps settings', () => {
   it('clamps an untrusted value: unknown apps dropped, canonical order kept', () => {
     expect(
       clampAppleAppsSettings({ enabled: true, apps: ['notes', 'safari', 'mail'], migrated: 'x' }),
-    ).toEqual({ enabled: true, apps: ['mail', 'notes'], migrated: null });
+    ).toEqual({ enabled: true, apps: ['mail', 'notes'], migrated: null, messagesReadOnly: true });
   });
   it('the env a pi spawn gets: the ticked apps when on, empty when off', () => {
-    expect(appleAppsEnvValue({ enabled: true, apps: ['calendar', 'notes'], migrated: null })).toBe(
+    const s = { migrated: null, messagesReadOnly: true } as const;
+    expect(appleAppsEnvValue({ ...s, enabled: true, apps: ['calendar', 'notes'] })).toBe(
       'calendar,notes',
     );
-    expect(appleAppsEnvValue({ enabled: false, apps: ['calendar'], migrated: null })).toBe('');
+    expect(appleAppsEnvValue({ ...s, enabled: false, apps: ['calendar'] })).toBe('');
+  });
+  it('Messages is read only unless the person turns that off — even for a file from before', () => {
+    expect(clampAppleAppsSettings({ enabled: true, apps: ['messages'] }).messagesReadOnly).toBe(
+      true,
+    );
+    expect(
+      clampAppleAppsSettings({ enabled: true, apps: ['messages'], messagesReadOnly: false })
+        .messagesReadOnly,
+    ).toBe(false);
+    expect(appleReadOnlyEnvValue(clampAppleAppsSettings({}))).toBe('messages');
+    expect(appleReadOnlyEnvValue(clampAppleAppsSettings({ messagesReadOnly: false }))).toBe('');
   });
   it('onboarding carries the choice into the first settings document', () => {
     const base = {
@@ -52,7 +66,12 @@ describe('appleApps settings', () => {
     };
     expect(seedFromOnboarding(base, null).appleApps.enabled).toBe(false);
     const on = seedFromOnboarding({ ...base, appleApps: { enabled: true, apps: ['mail'] } }, null);
-    expect(on.appleApps).toEqual({ enabled: true, apps: ['mail'], migrated: null });
+    expect(on.appleApps).toEqual({
+      enabled: true,
+      apps: ['mail'],
+      migrated: null,
+      messagesReadOnly: true,
+    });
   });
 });
 
@@ -66,6 +85,7 @@ describe('the one-time migration from "always on"', () => {
       enabled: true,
       apps: ['mail', 'calendar', 'contacts', 'reminders', 'messages'],
       migrated: 'kept-on',
+      messagesReadOnly: true,
     });
   });
   it('turns them off otherwise — and says so, for the tip', () => {

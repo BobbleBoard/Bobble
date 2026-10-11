@@ -130,6 +130,26 @@ export function parseAppleApps(raw: string | undefined): AppleApp[] {
   return APPLE_APPS.filter((app) => wanted.has(app));
 }
 
+/**
+ * READ ONLY, STRICTLY, BY DEFAULT (the user, 2026-10-10: "a strict by default
+ * read only toggle on messages and emails specifically would be much needed").
+ * The apps whose sending is OFF: their send command is never registered, so no
+ * model can reach it, whatever the permission mode. The app sets it at every
+ * pi spawn from Settings; ABSENT means the strict default (Messages read only),
+ * so a pi started any other way can read but never send. Empty = sending on
+ * (still asked about every time — tool-bus confirmOutward).
+ */
+export const APPLE_READ_ONLY_ENV = 'PI_DESKTOP_APPLE_READ_ONLY';
+
+/** The apps a read-only switch governs: the ones that can send. (Mail only reads today.) */
+export const APPLE_SENDING_APPS: readonly AppleApp[] = ['messages'];
+
+/** The read-only apps from the env — the strict default when it is absent. */
+export function parseAppleReadOnly(raw: string | undefined): AppleApp[] {
+  if (raw === undefined) return [...APPLE_SENDING_APPS];
+  return parseAppleApps(raw).filter((a) => APPLE_SENDING_APPS.includes(a));
+}
+
 /** Blender, through Blender Lab's own MCP add-on (blender.ts) — registered only where Blender is installed. */
 export const BLENDER_RUN_TOOL = 'blender_run';
 export const BLENDER_SCENE_TOOL = 'blender_scene';
