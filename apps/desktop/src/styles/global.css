@@ -6994,6 +6994,8 @@ body[data-media-expanded="true"] .pd-studio-compose {
  * edges, one ringed target and a fine arrow per sketch; no Google marks.
  */
 .pd-gs {
+  /* No word left alone on a line (the user, 2026-10-12, on a title that wrapped one word). */
+  text-wrap: pretty;
   margin: 0;
   padding: 12px 12px 4px;
   border-radius: 12px;
@@ -7007,20 +7009,22 @@ body[data-media-expanded="true"] .pd-studio-compose {
 
 .pd-gs-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+
+.pd-gs-head-title {
   color: var(--pd-text-primary);
   font-size: var(--pd-font-size-footnote);
   line-height: var(--pd-leading-footnote);
   font-weight: var(--pd-font-weight-semibold);
 }
 
-.pd-gs-tag {
-  color: var(--pd-text-muted);
+.pd-gs-head-sub {
+  color: var(--pd-text-secondary);
   font-size: var(--pd-font-size-caption);
-  font-weight: normal;
+  line-height: var(--pd-leading-caption);
 }
 
 .pd-gs-steps {
@@ -7054,7 +7058,7 @@ body[data-media-expanded="true"] .pd-studio-compose {
 
 .pd-gs-title {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 7px;
   margin: 0;
   color: var(--pd-text-primary);
@@ -7065,17 +7069,18 @@ body[data-media-expanded="true"] .pd-studio-compose {
 
 .pd-gs-n {
   flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--pd-accent-subtle);
-  color: var(--pd-accent-primary);
-  font-size: 10px;
+  align-self: center;
+}
+
+.pd-gs-n circle {
+  fill: var(--pd-accent-subtle);
+}
+
+.pd-gs-n text {
+  fill: var(--pd-accent-primary);
+  font-size: 9.5px;
   font-weight: var(--pd-font-weight-semibold);
   font-variant-numeric: tabular-nums;
-  transform: translateY(-1px);
 }
 
 .pd-gs-body {
@@ -7212,32 +7217,44 @@ body[data-media-expanded="true"] .pd-studio-compose {
 
 .pd-gs-avatar {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: var(--pd-hue-teal-tint, var(--pd-accent-subtle));
-  color: var(--pd-hue-teal-ink, var(--pd-accent-primary));
+}
+
+.pd-gs-avatar circle {
+  fill: var(--pd-hue-teal-tint, var(--pd-accent-subtle));
+}
+
+.pd-gs-avatar text {
+  fill: var(--pd-hue-teal-ink, var(--pd-accent-primary));
   font-size: 7px;
-  font-style: normal;
   font-weight: var(--pd-font-weight-semibold);
 }
 
-.pd-gs-avatar[data-tone="2"] {
-  background: var(--pd-hue-sun-tint, var(--pd-bg-inset));
-  color: var(--pd-hue-sun-ink, var(--pd-text-secondary));
+.pd-gs-avatar-2 circle {
+  fill: var(--pd-hue-sun-tint, var(--pd-bg-inset));
+}
+
+.pd-gs-avatar-2 text {
+  fill: var(--pd-hue-sun-ink, var(--pd-text-secondary));
 }
 
 .pd-gs-warn {
-  display: inline-grid;
-  place-items: center;
-  width: 15px;
-  height: 15px;
-  margin-bottom: 4px;
-  border-radius: 50%;
-  background: var(--pd-hue-sun-tint, var(--pd-bg-inset));
-  color: var(--pd-hue-sun-ink, var(--pd-text-secondary));
+  flex: none;
+  margin-bottom: 5px;
+}
+
+.pd-gs-warn > circle:first-child {
+  fill: var(--pd-hue-sun-tint, var(--pd-bg-inset));
+}
+
+.pd-gs-warn path {
+  fill: none;
+  stroke: var(--pd-hue-sun-ink, var(--pd-text-secondary));
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.pd-gs-warn-dot {
+  fill: var(--pd-hue-sun-ink, var(--pd-text-secondary));
 }
 
 .pd-gs-actions {

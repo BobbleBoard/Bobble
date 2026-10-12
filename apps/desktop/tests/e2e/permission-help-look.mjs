@@ -188,10 +188,28 @@ try {
   check(
     /accounts\.google\.com/.test(guide ?? '') &&
       /Google hasn’t verified this app/.test(guide ?? '') &&
-      /Choose what Bobble can access/.test(guide ?? ''),
+      /Tick what Bobble may use/.test(guide ?? ''),
     'the guide shows the three pages, the address to check and what to do',
   );
   await shoot('5-google-guide', '[data-testid="google-consent-guide"]');
+  // Every glyph in a circle, cropped tight, for a centring check (marks-*.png).
+  for (const mode of ['light', 'dark']) {
+    await page.evaluate((m) => document.documentElement.setAttribute('data-mode', m), mode);
+    await sleep(200);
+    const boxes = await page.evaluate(() =>
+      [...document.querySelectorAll('.pd-gs-n, .pd-gs-avatar, .pd-gs-warn')].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height, cls: el.getAttribute('class') };
+      }),
+    );
+    for (const [i, b] of boxes.entries()) {
+      writeFileSync(
+        path.join(OUT, `marks-${mode}-${i}.png`),
+        await page.screenshot({ clip: { x: b.x, y: b.y, width: b.width, height: b.height } }),
+      );
+    }
+    check(boxes.length === 6, `six marks to check (${boxes.length})`);
+  }
   await page.click('[role="dialog"] [data-testid="permission-help"]');
   await page.waitForSelector('[data-testid="permission-help-panel"]', { timeout: 4000 });
   await page.click('[data-testid="permission-help-chip"] >> text=How can I be sure this is safe?');

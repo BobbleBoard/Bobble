@@ -16,7 +16,6 @@
  * Sketches, not copies: no Google marks, the wording abridged, and labelled as
  * sketches. They show where to look; the page that counts opens in the browser.
  */
-import { IconWarning } from '@pi-desktop/ui';
 import type { JSX, ReactNode } from 'react';
 
 /** A browser window, small: traffic lights, the address with its padlock, the page. */
@@ -39,6 +38,56 @@ function Browser({ children }: { children: ReactNode }): JSX.Element {
       </div>
       <div className="pd-gs-page">{children}</div>
     </div>
+  );
+}
+
+/**
+ * A glyph in a circle, centred by geometry: SVG with the text anchored at the
+ * circle's middle (`dominant-baseline: central`), so a letter or digit sits
+ * dead centre whatever the font's ascent says. The first version centred these
+ * with CSS and the letters sat low and to one side (the user, 2026-10-12).
+ */
+function Disc({
+  size,
+  label,
+  className,
+}: {
+  size: number;
+  label: string;
+  className: string;
+}): JSX.Element {
+  const r = size / 2;
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      aria-hidden="true"
+    >
+      <circle cx={r} cy={r} r={r} />
+      {/* Capitals ride above the font's central line: lift them half a pixel
+          (measured: the letters' ink sat 0.5px low; digits sit true). */}
+      <text
+        x={r}
+        y={/[A-Z]/.test(label) ? r - 0.5 : r}
+        textAnchor="middle"
+        dominantBaseline="central"
+      >
+        {label}
+      </text>
+    </svg>
+  );
+}
+
+/** The warning mark: a circle with an exclamation drawn on its exact centre line. */
+function WarnDisc(): JSX.Element {
+  return (
+    <svg className="pd-gs-warn" width="15" height="15" viewBox="0 0 15 15" aria-hidden="true">
+      <circle cx="7.5" cy="7.5" r="7.5" />
+      <path d="M7.5 4v4.4" />
+      <circle className="pd-gs-warn-dot" cx="7.5" cy="10.9" r="0.95" />
+    </svg>
   );
 }
 
@@ -68,7 +117,7 @@ function Step({
       {sketch}
       <div className="pd-gs-words">
         <p className="pd-gs-title">
-          <span className="pd-gs-n">{n}</span>
+          <Disc size={16} label={String(n)} className="pd-gs-n" />
           {title}
         </p>
         <p className="pd-gs-body">{children}</p>
@@ -94,8 +143,14 @@ export function GoogleConsentGuide({
       data-testid="google-consent-guide"
     >
       <figcaption className="pd-gs-head">
-        <span>{live ? 'Now, in your browser' : 'What you’ll see in your browser'}</span>
-        <span className="pd-gs-tag">Sketches of Google’s pages</span>
+        <span className="pd-gs-head-title">
+          {live ? 'Now, in your browser' : 'Sign in opens Google’s page in your browser'}
+        </span>
+        <span className="pd-gs-head-sub">
+          {live
+            ? 'Bobble finishes on its own as soon as you press Continue there.'
+            : 'Click Sign in with Google below and it opens straight away. Bobble finishes on its own once you press Continue there.'}
+        </span>
       </figcaption>
       <ol className="pd-gs-steps">
         <Step
@@ -106,7 +161,7 @@ export function GoogleConsentGuide({
               <p className="pd-gs-h">Choose an account</p>
               <p className="pd-gs-sub">to continue to your project</p>
               <div className="pd-gs-account" data-target="true">
-                <i className="pd-gs-avatar">Y</i>
+                <Disc size={13} label="Y" className="pd-gs-avatar" />
                 <span>
                   <b>You</b>
                   <em>you@gmail.com</em>
@@ -114,9 +169,7 @@ export function GoogleConsentGuide({
                 <Pointer />
               </div>
               <div className="pd-gs-account">
-                <i className="pd-gs-avatar" data-tone="2">
-                  W
-                </i>
+                <Disc size={13} label="W" className="pd-gs-avatar pd-gs-avatar-2" />
                 <span>
                   <b>Work</b>
                   <em>you@work.com</em>
@@ -130,12 +183,10 @@ export function GoogleConsentGuide({
         </Step>
         <Step
           n={2}
-          title="“Google hasn’t verified this app”"
+          title="The “not verified” warning"
           sketch={
             <Browser>
-              <span className="pd-gs-warn">
-                <IconWarning size={11} />
-              </span>
+              <WarnDisc />
               <p className="pd-gs-h">Google hasn’t verified this app</p>
               <p className="pd-gs-sub">You’ve been given access to an app that’s being tested.</p>
               <div className="pd-gs-actions">
@@ -153,7 +204,7 @@ export function GoogleConsentGuide({
         </Step>
         <Step
           n={3}
-          title="Choose what Bobble can access"
+          title="Tick what Bobble may use"
           sketch={
             <Browser>
               <p className="pd-gs-h">Your project wants access to your account</p>
@@ -176,7 +227,7 @@ export function GoogleConsentGuide({
             </Browser>
           }
         >
-          Tick what you want Bobble to use. Anything you leave unticked stays private.
+          Anything you leave unticked stays private. To change it later, sign in again.
         </Step>
       </ol>
     </figure>
