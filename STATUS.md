@@ -1,6 +1,6 @@
 # Bobble — status
 
-Updated: 2026-10-11 12:30 · Google's guide redrawn finely (one step per row, real words, one ringed target each); the quick panel at the bottom of the screen (answers grow up); "What is this?" beside every permission, answered by the local model; Google's pages annotated in Bobble; Google's setup no longer opens behind Settings
+Updated: 2026-10-12 · the Google guide's marks centred by geometry and its flow said in words; the quick panel at the bottom of the screen (answers grow up); "What is this?" beside every permission, answered by the local model; Google's pages annotated in Bobble; Google's setup no longer opens behind Settings
 
 ## Where we are (refreshed at the end of every task)
 
@@ -79,6 +79,7 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
   - check the address says accounts.google.com;
   - "Google hasn't verified this app" is expected for your own key;
   - tick what Bobble may use.
+- **The Google guide, fixed again** after the user found marks off-centre in their circles (avatars, the warning), a redundant label, and no word on what happens on click. The marks are now drawn as SVG on the circle's centre and measured within ¼px. The heading says Sign in opens Google's page straight away and Bobble finishes on its own. No titles wrap a single word.
 - **The Google guide, redrawn** after the user called the first one coarse: one step per row with the sketch beside its words, real small text in place of grey bars, and one ringed target with a fine arrow per sketch. The explainer stays a closed ? until clicked.
 - **Google's setup opened behind Settings** (Settings sat a layer above every dialog); fixed.
 - 3,833 + 452 unit tests; the panel probe 76/76; the explainer probe. Installed. The machine crashed during a full test run (no panic report was saved); test workers are now capped at 4.
