@@ -11,7 +11,9 @@
  * Then (same day): the first version "seems pretty coarse". So: one step per
  * row, the sketch beside its words rather than three cramped columns; the
  * sketches carry real words at a small size instead of grey bars, hairline
- * edges, and ONE ringed target each with a fine arrow at it.
+ * edges, and ONE ringed target each. No arrows: the ring already says "this
+ * one", and an arrow beside it said it twice (the user, 2026-10-12: "do we
+ * need arrows here at all?").
  *
  * Sketches, not copies: no Google marks, the wording abridged, and labelled as
  * sketches. They show where to look; the page that counts opens in the browser.
@@ -91,16 +93,6 @@ function WarnDisc(): JSX.Element {
   );
 }
 
-/** A fine arrow pointing left at what to press, laid at the end of its row. */
-function Pointer({ side = 'right' }: { side?: 'right' | 'left' }): JSX.Element {
-  return (
-    <svg className="pd-gs-pointer" data-side={side} viewBox="0 0 26 12" aria-hidden="true">
-      <path d="M25 6H5" />
-      <path d="M9.5 1.8L4.2 6l5.3 4.2" />
-    </svg>
-  );
-}
-
 function Step({
   n,
   title,
@@ -166,7 +158,6 @@ export function GoogleConsentGuide({
                   <b>You</b>
                   <em>you@gmail.com</em>
                 </span>
-                <Pointer />
               </div>
               <div className="pd-gs-account">
                 <Disc size={13} label="W" className="pd-gs-avatar pd-gs-avatar-2" />
@@ -191,7 +182,6 @@ export function GoogleConsentGuide({
               <p className="pd-gs-sub">You’ve been given access to an app that’s being tested.</p>
               <div className="pd-gs-actions">
                 <span className="pd-gs-link">Advanced</span>
-                <Pointer side="left" />
                 <span className="pd-gs-btn" data-target="true">
                   Continue
                 </span>
@@ -216,7 +206,6 @@ export function GoogleConsentGuide({
                     {s}
                   </span>
                 ))}
-                <Pointer />
               </div>
               <div className="pd-gs-actions">
                 <span className="pd-gs-link" data-muted="true">

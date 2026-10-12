@@ -7317,37 +7317,29 @@ body[data-media-expanded="true"] .pd-studio-compose {
   box-shadow: inset 0 0 0 1px var(--pd-accent-primary);
 }
 
-/* The one thing to press: a fine accent ring with a soft halo. */
+/* The one thing to press: a fine accent ring with a soft halo. The ring takes
+   the element's OWN shape — a radius here overrode the pill button, so the two
+   Continue buttons differed (the user, 2026-10-12). 1.5px = whole pixels at 2x. */
 .pd-gs [data-target="true"] {
-  border-radius: 5px;
   box-shadow:
-    0 0 0 1.25px var(--pd-accent-primary),
+    0 0 0 1.5px var(--pd-accent-primary),
     0 0 0 4px var(--pd-accent-subtle);
 }
 
-.pd-gs-account[data-target="true"] {
+/* No arrows: the ring alone says "this one" (the user, 2026-10-12). */
+.pd-gs-account[data-target="true"],
+.pd-gs-checks[data-target="true"] {
+  border-radius: 5px;
+}
+
+/* No divider either side of the ringed row: the line ran under its halo. */
+.pd-gs-account[data-target="true"],
+.pd-gs-account[data-target="true"] + .pd-gs-account {
   border-top-color: transparent;
 }
 
-/* …and a fine arrow at it, from the side with room. */
-.pd-gs-pointer {
-  position: absolute;
-  top: 50%;
-  right: 5px;
-  width: 22px;
-  height: 10px;
-  transform: translateY(-50%);
-  fill: none;
-  stroke: var(--pd-accent-primary);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.pd-gs-actions .pd-gs-pointer[data-side="left"] {
-  position: static;
-  margin-left: auto;
-  transform: rotate(180deg);
+.pd-gs-account[data-target="true"] + .pd-gs-account {
+  margin-top: 4px;
 }
 
 /* A little card: the command or the change scrolls inside it. */

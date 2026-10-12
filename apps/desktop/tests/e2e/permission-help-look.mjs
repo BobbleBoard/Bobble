@@ -191,6 +191,25 @@ try {
       /Tick what Bobble may use/.test(guide ?? ''),
     'the guide shows the three pages, the address to check and what to do',
   );
+  // The two Continue buttons share one shape (a ring rule once overrode the
+  // ringed one's radius), and each page marks ONE thing, with a ring only.
+  const shape = await page.evaluate(() => ({
+    radii: [...document.querySelectorAll('.pd-gs-btn')].map(
+      (b) => getComputedStyle(b).borderTopLeftRadius,
+    ),
+    rings: [...document.querySelectorAll('.pd-gs-browser')].map(
+      (b) => b.querySelectorAll('[data-target="true"]').length,
+    ),
+    arrows: document.querySelectorAll('.pd-gs-pointer').length,
+  }));
+  check(
+    shape.radii.length === 2 && shape.radii[0] === shape.radii[1],
+    `both Continue buttons are the same shape (${shape.radii.join(' / ')})`,
+  );
+  check(
+    shape.rings.join() === '1,1,1' && shape.arrows === 0,
+    `one ring per page, no arrows (${shape.rings.join()}; ${shape.arrows})`,
+  );
   await shoot('5-google-guide', '[data-testid="google-consent-guide"]');
   // Every glyph in a circle, cropped tight, for a centring check (marks-*.png).
   for (const mode of ['light', 'dark']) {
