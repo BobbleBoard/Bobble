@@ -5269,13 +5269,13 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     if (event.toolName === 'bash') {
       const said = content.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
       const notes: string[] = [];
-      const note = failureNote(said);
-      if (note !== null) notes.push(note);
-      /* …and a missing path asked for AGAIN gets its folder's real listing. */
       const input = ((event as { input?: unknown }).input ?? lastCallInput?.input) as
         | { command?: unknown }
         | undefined;
       const cmd = typeof input?.command === 'string' ? input.command : '';
+      const note = failureNote(said, cmd);
+      if (note !== null) notes.push(note);
+      /* …and a missing path asked for AGAIN gets its folder's real listing. */
       const home = process.env.HOME ?? homedir();
       const cwd = workingDirOf(cmd, liveRoot(), home);
       for (const missing of missingPaths(said)) {

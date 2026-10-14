@@ -100,11 +100,38 @@ export function failuresIn(output: string): string[] {
 }
 
 /**
+ * A SEARCH THAT FOUND NOTHING HAS ANSWERED.
+ *
+ * grep (and rg, ag, ugrep) exit 1 when the pattern is not there. That is the
+ * answer, not a failure — but the note above said "the command exited with
+ * code 1. Whatever depended on that did not happen", and MEASURED 2026-10-14
+ * (FLIP run 11, the 27B): fifteen greps for a function the add-on does not
+ * contain, each answered that way, then an invented "the file is UTF-16 and
+ * confusing grep" and a dozen Python scripts re-reading a 7 KB ASCII file.
+ * The model read "grep failed", not "it is not there".
+ *
+ * True when the command ends in a search tool (its exit code is the
+ * pipeline's) and the only thing wrong in the output is that exit 1.
+ */
+const SEARCH_LAST = /(?:^|[|;&]\s*|&&\s*)(?:grep|egrep|fgrep|rg|ag|ugrep)\b[^|;&]*$/;
+export function isEmptySearch(output: string, command: string): boolean {
+  if (!/Command exited with code 1\b/.test(output)) return false;
+  const facts = failuresIn(output);
+  return facts.length === 1 && SEARCH_LAST.test(command.trim());
+}
+
+/**
  * The sentence appended to a bash result that reports a failure, or null.
  * Short on purpose: it states what the output says and asks for nothing but
- * that the next step start from it.
+ * that the next step start from it. `command` is the bash command, when known.
  */
-export function failureNote(output: string): string | null {
+export function failureNote(output: string, command = ''): string | null {
+  if (isEmptySearch(output, command)) {
+    return (
+      '[What this output says: the search found no match — exit code 1 is how grep says ' +
+      '"not there". The search worked; what you looked for is not in what you searched.]'
+    );
+  }
   const facts = failuresIn(output);
   if (facts.length === 0) return null;
   return (

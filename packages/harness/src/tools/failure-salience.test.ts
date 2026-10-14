@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failureNote, failuresIn } from './failure-salience.js';
+import { failureNote, failuresIn, isEmptySearch } from './failure-salience.js';
 
 describe('failure salience — the measured FLIP Fluids run, line for line', () => {
   it('a 404 download is an error page, not the file', () => {
@@ -135,5 +135,30 @@ describe('failure salience — the run where Blender went away (FLIP run 8)', ()
     expect(
       failuresIn("ENOENT: no such file or directory, access '/w/chat/ff_frame40.png'"),
     ).toEqual(['"/w/chat/ff_frame40.png" does not exist, so there is nothing there to look at']);
+  });
+});
+
+describe('failure salience — a search that found nothing has answered (FLIP run 11)', () => {
+  const empty = '(no output)\n\nCommand exited with code 1';
+  it('grep with no match is "not there", never "did not happen"', () => {
+    const note = failureNote(
+      empty,
+      'grep -rn "def is_blender_version_4_5_or_later" extract/flip_fluids_addon/',
+    );
+    expect(note).toMatch(/the search found no match/);
+    expect(note).not.toMatch(/did not happen/);
+    expect(isEmptySearch(empty, 'cd x && grep -c foo bar.py')).toBe(true);
+    expect(isEmptySearch(empty, 'rg needle src')).toBe(true);
+  });
+  it('a search that is not last, a real error, or another exit code keeps the plain note', () => {
+    // The pipeline's exit is the last command's: here it is not grep's.
+    expect(isEmptySearch(empty, 'grep foo x | wc -l; false')).toBe(false);
+    // grep exit 2 is a real error (a bad path, a bad pattern).
+    expect(isEmptySearch('Command exited with code 2', 'grep foo nope/')).toBe(false);
+    // A missing path is its own fact, said as before.
+    const missing = 'grep: nope/: No such file or directory\n\nCommand exited with code 2';
+    expect(failureNote(missing, 'grep -r foo nope/')).toMatch(/"nope\/" does not exist/);
+    // Not a search at all.
+    expect(failureNote(empty, 'python3 build.py')).toMatch(/did not happen/);
   });
 });
