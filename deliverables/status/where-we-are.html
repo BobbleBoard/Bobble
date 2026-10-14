@@ -171,8 +171,8 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-10-12</b></span>
-    <span class="chip">main <b>f5720fa9</b></span>
+    <span class="chip">Updated <b>2026-10-14</b></span>
+    <span class="chip">main <b>b528a263</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -191,6 +191,12 @@
       <li><b>The quick panel sits at the bottom of the screen</b>, as ChatGPT's and Claude's do. The answer rises from the field, as in the chat, with the newest line next to the input.</li>
       <li><b>"What is this?" beside every permission.</b> Each permission card has a ? that says why Bobble is asking. It offers "What is this?", "Who gets this data?" and "How can I be sure this is safe?", and takes any other question. The model on your Mac answers from the facts of that one request. It says when the facts don't cover something, and never pushes you towards yes.</li>
       <li><b>Google's pages, annotated in Bobble.</b> Google won't allow its sign-in inside an app, so the real page stays in your browser. The sign-in step shows sketches of Google's pages with arrows: check the address says accounts.google.com; "hasn't verified this app" is expected for your own key; tick what Bobble may use.</li>
+      <li><b>FLIP Fluids, overnight (runs 10–22):</b> fourteen harness fixes, each from a run: the install verb (FLIP now installs and enables), <code>blender api</code> to look up an add-on's operators, code run as if from the 3D viewport, the shell's folder carried into every bridged command, whole old steps trimmed when a 12k window fills, room kept for the answer, a severe swap treated as a thrash, and the root cause of the "readreadread" degeneration (a +6 logit bias on the word "read" on every request).</li>
+      <li><b>A memory-guard unload mid-task no longer ends the task</b> (the FLIP Fluids blocker): the model's next request waits for as long as Bobble holds it unloaded, and the vision switch never restarts the engine under a running task. Checked before/after on the 4B.</li>
+      <li><b>LFM2.5-24B-A2B tested</b> on the FLIP task: about 6× faster per step than the 27B (115 tool calls in 11 min) and it got FLIP installed, but sloppier: mistyped paths, repeats, an invented URL. It now gets Liquid's own sampling, and a reply the engine cannot parse is retried once.</li>
+      <li><b>Image models compared</b> (1024², one prompt and seed): FLUX.2 klein 22 s with exact text and the best picture; Z-Image-Turbo 44 s; FLUX.1-schnell 28 s (deleted, superseded); Qwen-Image 2.1, the default, 95 s and garbled text here. Worth deciding whether klein should be the default.</li>
+      <li><b>Disk:</b> 69 GB of redundant image weights freed, each still on Hugging Face and unread by the app. Six MLX models (~26 GB) also went missing tonight, not deleted by this session; all are on Hugging Face.</li>
+      <li><b>Idea saved:</b> tune the small decision model to catch prompt injections in what tools bring back.</li>
       <li><b>The Google guide, simplified:</b> one ring per page and no arrows, since the ring already marks the one thing to press. Both Continue buttons are now the same pill (the ring had squared one off).</li>
       <li><b>The Google guide, fixed again:</b> the letters and the warning mark now sit exactly centred in their circles, measured to within a quarter of a pixel. The heading says what happens: Sign in opens Google's page straight away, and Bobble finishes on its own. No title wraps a single word onto its own line.</li>
       <li><b>The Google guide, redrawn</b> after you called it coarse. Each step is a row with its sketch beside the words, real small text replaces the grey bars, and each sketch has one ringed target with a fine arrow. The explainer stays closed, just a ?, until you click it.</li>
@@ -198,6 +204,8 @@
       <li>Checked headless: 3,833 + 452 unit tests, the panel probe 76/76, and the explainer probe. The explainer was graded on Qwen3.5 4B at 1–2 s per answer. Installed.</li>
     </ul>
     <div class="shots">
+      <figure><a href="images/image-models-1024.png" target="_blank" rel="noopener"><img src="images/image-models-1024.png" alt="Four pictures of a reading nook with a sleeping ginger cat and an OPEN LATE chalkboard, one per image model, with their times"></a><figcaption>Image models, side by side</figcaption></figure>
+      <figure><a href="images/park-after-fixed.png" target="_blank" rel="noopener"><img src="images/park-after-fixed.png" alt="A chat where both bash steps finished after the model was unloaded and reloaded mid-task"></a><figcaption>A mid-task unload no longer ends the task</figcaption></figure>
       <figure><a href="images/quick-v5-bottom.png" target="_blank" rel="noopener"><img src="images/quick-v5-bottom.png" alt="The quick panel near the bottom of the screen with a two-question thread above the field"></a><figcaption>The panel at the bottom, the answer above</figcaption></figure>
       <figure><a href="images/explain-permission.png" target="_blank" rel="noopener"><img src="images/explain-permission.png" alt="A Run this command card with the explainer open: why Bobble asks, a question and its answer, and an input"></a><figcaption>"What is this?" on a command</figcaption></figure>
       <figure><a href="images/explain-imessage.png" target="_blank" rel="noopener"><img src="images/explain-imessage.png" alt="An iMessage send card with the explainer open in dark mode"></a><figcaption>On an iMessage to send</figcaption></figure>
@@ -420,10 +428,10 @@
       <div class="list">
         <h3>State</h3>
         <ul>
-          <li><span class="x">main</span><span class="w"><code>f5720fa9</code>, 33 commits ahead of GitHub (a push waits on your OK)</span></li>
+          <li><span class="x">main</span><span class="w"><code>b528a263</code>, 56 commits ahead of GitHub (a push waits on your OK)</span></li>
           <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">same as main</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
-          <li><span class="x">Installed build</span><span class="w"><code>f5720fa9</code></span></li>
+          <li><span class="x">Installed build</span><span class="w"><code>f5720fa9</code> (tonight's fixes are on main, not yet installed)</span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
         </ul>
       </div>
