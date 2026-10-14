@@ -60,9 +60,12 @@
 }
 
 /* Bobble: a hairline divider on the sidebar's right edge, marking the boundary
- * with the chat area (the user). Inset shadow so it adds no layout width. */
+ * with the chat area (the user). Inset shadow so it adds no layout width.
+ * The border's default step, not the sidebar's own 5% one: at 5% the edge was
+ * there to a meter and not to the eye (the user, 2026-10-14: the left side
+ * "devoid of … clear borders/divides"). */
 :root[data-flavor="bobble"] .pd-sidebar {
-  box-shadow: inset -1px 0 0 0 var(--pd-sidebar-border, var(--pd-border-subtle));
+  box-shadow: inset -1px 0 0 0 var(--pd-border-default);
 }
 
 .pd-sidebar-scroll {
@@ -255,6 +258,28 @@
 :root[data-flavor="bobble"] .pd-sidebar-row--lead .pd-sidebar-row-meta {
   font-weight: var(--pd-font-weight-regular);
 }
+/*
+ * THE ROW YOU ARE ON wears the accent's wash, not the grey every hover wears.
+ * The sidebar stays quiet — colour belongs to the content — but where you are
+ * is the one thing on it worth a colour (the user, 2026-10-14: "the entire left
+ * side … devoid of color"). The text stays the rows' primary ink.
+ */
+:root[data-flavor="bobble"] .pd-sidebar-row[data-selected="true"],
+:root[data-flavor="bobble"] .pd-sidebar-row[aria-current="page"],
+:root[data-flavor="bobble"] .pd-child-row[data-selected="true"] {
+  background: color-mix(in srgb, var(--pd-accent-primary) 16%, transparent);
+}
+/* A studio's glyph in its design-language hue (Pill.tsx hueForOutput): sun for
+ * pictures, pink for things that move. The label keeps the rows' ink. */
+:root[data-flavor="bobble"] .pd-sidebar-row[data-hue="sun"] .pd-sidebar-row-icon {
+  color: var(--pd-hue-sun-ink);
+}
+:root[data-flavor="bobble"] .pd-sidebar-row[data-hue="pink"] .pd-sidebar-row-icon {
+  color: var(--pd-hue-pink-ink);
+}
+:root[data-flavor="bobble"] .pd-sidebar-row[data-hue="teal"] .pd-sidebar-row-icon {
+  color: var(--pd-hue-teal-ink);
+}
 /* Mac density (tokens.ts, bobbleLayout): 13px text in the 28px rows, and
  * section breaks a step tighter so the groups still read as groups at that
  * size. The Size sliders (Settings › Interface) scale all of it. */
@@ -263,6 +288,27 @@
 }
 :root[data-flavor="bobble"] .pd-sidebar-section {
   padding-top: calc(12px * var(--pd-sidebar-scale, 1));
+}
+/*
+ * THE GROUPS ARE DIVIDED, NOT ONLY SPACED (the user, 2026-10-14: the left side
+ * "devoid of … clear borders/divides"). A hairline over each section label,
+ * inset to the labels' own left edge, so Workspace, Modalities, Projects and
+ * Chats read as four groups rather than one long list. Shot against more space
+ * alone (22px): the space read as an accident of layout, the line as structure.
+ */
+:root[data-flavor="bobble"] .pd-sidebar .pd-sidebar-section {
+  position: relative;
+  margin-top: calc(10px * var(--pd-sidebar-scale, 1));
+  padding-top: calc(11px * var(--pd-sidebar-scale, 1));
+}
+:root[data-flavor="bobble"] .pd-sidebar .pd-sidebar-section::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 8px;
+  right: 8px;
+  height: 1px;
+  background: var(--pd-border-subtle);
 }
 :root[data-flavor="bobble"] .pd-sidebar-section-header {
   height: calc(22px * var(--pd-sidebar-scale, 1));

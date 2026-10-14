@@ -38,6 +38,7 @@ import {
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SessionSummary } from '../../electron/ipc-contract';
 import type { ChatProject } from '../../electron/settings/settings-contract';
+import { hueForOutput } from '../models/Pill';
 import { useRouteViewsVersion } from '../route-views';
 import { IconMoon, IconSun } from '../settings/icons';
 import type { SettingsSection } from '../settings/SettingsView';
@@ -1423,6 +1424,7 @@ export function SessionSidebar({
                   }
                   selected={place.kind === 'studio' && place.studio === '3d'}
                   data-testid="modality-3d"
+                  data-hue={hueForOutput('3d')}
                   data-installed={module3d.installed}
                   title={
                     module3d.installed
@@ -1449,6 +1451,7 @@ export function SessionSidebar({
                   label="Image"
                   selected={place.kind === 'studio' && place.studio === 'image'}
                   data-testid="modality-image"
+                  data-hue={hueForOutput('image')}
                   title="Image Studio"
                   onClick={() => setModalityView('image')}
                 />
@@ -1459,6 +1462,7 @@ export function SessionSidebar({
                   label="Video"
                   selected={place.kind === 'studio' && place.studio === 'video'}
                   data-testid="modality-video"
+                  data-hue={hueForOutput('video')}
                   title="Video Studio"
                   onClick={() => setModalityView('video')}
                 />
@@ -1469,6 +1473,7 @@ export function SessionSidebar({
                   label="Audio"
                   selected={place.kind === 'studio' && place.studio === 'audio'}
                   data-testid="modality-audio"
+                  data-hue={hueForOutput('audio')}
                   title="Audio Studio"
                   onClick={() => setModalityView('audio')}
                 />
