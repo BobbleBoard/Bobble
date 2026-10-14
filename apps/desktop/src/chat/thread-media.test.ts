@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clockTime, humanSize, mediaFromToolResult, pdFilePath } from './thread-media';
+import { clockTime, mediaFromToolResult, pdFilePath } from './thread-media';
 
 /**
  * The strings under test are VERBATIM from the generate tools in
@@ -239,13 +239,6 @@ describe('a HyperFrames animation is one card', () => {
 });
 
 describe('card formatting', () => {
-  it('reads sizes the way a person would', () => {
-    expect(humanSize(512)).toBe('512 B');
-    expect(humanSize(208_640)).toBe('204 KB');
-    expect(humanSize(5_400_000)).toBe('5.1 MB');
-    expect(humanSize(undefined)).toBe('');
-  });
-
   it('formats a transport clock', () => {
     expect(clockTime(0)).toBe('0:00');
     expect(clockTime(4.45)).toBe('0:04');

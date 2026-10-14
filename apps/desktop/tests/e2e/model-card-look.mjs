@@ -366,9 +366,10 @@ try {
     cards.every((c) => c.stripBelow === true && Math.abs((c.stripW ?? 0) - (c.frameW ?? 0)) <= 6),
     `the strip sits under the viewport, as wide as it: ${cards.map((c) => `${c.stripBelow}/${c.stripW}`)}`,
   );
+  // No caption bar under a card (the user, 2026-10-14): the name is its label.
   check(
-    cards.every((c) => c.caption?.startsWith('3D')),
-    `the caption says 3D and the size: ${cards.map((c) => c.caption)}`,
+    cards.every((c) => c.caption === null),
+    `no caption bar under the card: ${cards.map((c) => c.caption)}`,
   );
   const rows = await page.evaluate(() =>
     [...document.querySelectorAll('.pd-chain-step .pd-chain-step-label')].map((r) => r.textContent),

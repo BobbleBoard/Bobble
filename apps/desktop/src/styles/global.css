@@ -3073,6 +3073,19 @@ h2.text-heading {
   outline: 2px solid var(--pd-accent-primary);
   outline-offset: 2px;
 }
+/* Unseen until it decodes, then in (media-load.ts): a reply never shows the
+   broken-picture glyph with its alt text beside it. */
+.pd-prose .pd-md-image-open[data-load]:not([data-load="ready"]) {
+  display: none;
+}
+.pd-prose .pd-md-image-open[data-load="ready"] {
+  animation: pd-media-arrive var(--pd-duration-slow) var(--pd-easing-standard) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-prose .pd-md-image-open[data-load="ready"] {
+    animation: none;
+  }
+}
 .pd-prose img.pd-md-image[src$=".svg"],
 .pd-prose img.pd-md-image[src*=".svg?"] {
   min-width: 96px;
@@ -4395,37 +4408,40 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
   transform: scale(0.97);
 }
 
-/* ── the caption ─────────────────────────────────────────────────────────── */
-
-.pd-media-caption {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-  padding-inline: 2px;
+/* ── while the file loads ─────────────────────────────────────────────────
+ *
+ * NEVER DRAWN BROKEN (MediaCard presenceOf; the user, 2026-10-14: "this sort
+ * of unloaded render should never happen"). A card whose file has not loaded
+ * takes no room; a clip, sound or mesh on its first look keeps its room unseen
+ * while main answers; a picture the waiting card just showed holds its box
+ * with nothing in it until this copy decodes. There is no caption bar under
+ * any card: the name is the card's label and tooltip.
+ */
+.pd-media-card[data-presence="hidden"] {
+  display: none;
 }
-/* The NAME is the reveal control: a file you cannot find again is a file you
-   did not really get, and this is the smallest place to put that. */
-.pd-media-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.8125rem;
-  color: var(--pd-text-secondary);
-  cursor: pointer;
-  border-radius: 5px;
+.pd-media-card[data-presence="reserved"] {
+  visibility: hidden;
 }
-.pd-media-name:hover {
-  color: var(--pd-text-primary);
-  text-decoration: underline;
+.pd-media-card[data-presence="holding"] .pd-media-image {
+  opacity: 0;
 }
-.pd-media-meta {
-  flex: none;
-  font-size: 0.6875rem;
-  color: var(--pd-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+.pd-media-card[data-arrive="fade"] {
+  animation: pd-media-arrive var(--pd-duration-slow) var(--pd-easing-standard) both;
+}
+@keyframes pd-media-arrive {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-media-card[data-arrive="fade"] {
+    animation: none;
+  }
+}
+/* A row of cards none of which is on screen takes no room either. */
+.pd-thread-media:not(:has(> .pd-media-card:not([data-presence="hidden"]))) {
+  display: none;
 }
 
 /* ── video ───────────────────────────────────────────────────────────────── */

@@ -24,3 +24,24 @@ export function rememberShape(path: string, aspect: number): void {
 export function shapeOf(path: string): number | undefined {
   return SHAPES.get(path);
 }
+
+/*
+ * …AND THAT IT WAS THERE AT ALL. The waiting card has just shown this file, so
+ * the finished card that replaces it need not ask main whether it exists
+ * (use-media-load): asking would hold the card unseen for the length of the
+ * question — a blink at the swap.
+ */
+const SHOWN = new Set<string>();
+
+export function rememberShown(path: string): void {
+  SHOWN.delete(path);
+  SHOWN.add(path);
+  if (SHOWN.size > CAP) {
+    const oldest = SHOWN.values().next().value;
+    if (oldest !== undefined) SHOWN.delete(oldest);
+  }
+}
+
+export function wasShown(path: string): boolean {
+  return SHOWN.has(path);
+}

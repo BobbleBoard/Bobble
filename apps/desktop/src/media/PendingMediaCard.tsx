@@ -58,7 +58,7 @@ import type { ThreadMediaItem } from '../chat/thread-media';
 import { subscribeToDenoise } from '../chat/useDenoisePreview';
 import { showsInViewedChat } from '../state/chat-jobs';
 import { ModelSurface } from './ModelSurface';
-import { rememberShape } from './media-shapes';
+import { rememberShape, rememberShown } from './media-shapes';
 import {
   finish,
   type ProgressEstimate,
@@ -228,6 +228,7 @@ function RevealSurface({
   onAspect?: (aspect: number) => void;
 }): JSX.Element {
   const src = pdFileUrl(item.path);
+  rememberShown(item.path);
   if (item.kind === 'video') return <VideoSurface src={src} large={false} testid="pending-video" />;
   if (item.kind === 'model') return <ModelSurface src={src} testid="pending-model" />;
   /* Audio has no picture to uncover: the sweep clears the blocks and the

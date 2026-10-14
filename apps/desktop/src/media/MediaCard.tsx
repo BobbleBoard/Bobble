@@ -31,19 +31,20 @@ import {
   IconStudio3d,
   useCopyFeedback,
 } from '@pi-desktop/ui';
-import { type JSX, type MouseEvent, useEffect, useMemo, useState } from 'react';
+import { type JSX, type MouseEvent, useMemo, useRef, useState } from 'react';
 import { pdFileUrl } from '../chat/canvas/file-preview';
 import { ThreadAudio } from '../chat/ThreadAudio';
-import { humanSize, type ThreadMediaItem } from '../chat/thread-media';
+import type { ThreadMediaItem } from '../chat/thread-media';
 import { useModalityStore } from '../state/modality-store';
 import { studioFor, useStudioHandoff } from '../state/studio-handoff';
 import { ExpandedScrim } from './ExpandedScrim';
 import { ModelControls } from './ModelControls';
 import { ModelSurface } from './ModelSurface';
-import { copyFile, exportFile, revealFile, startFileDrag } from './media-actions';
-import { shapeOf } from './media-shapes';
+import { copyFile, exportFile, startFileDrag } from './media-actions';
+import { shapeOf, wasShown } from './media-shapes';
 import { createModelView, type ModelView } from './model-view';
 import { ImageViewer } from './picture-viewer';
+import { type MediaLoad, useMediaLoad } from './use-media-load';
 import { VideoSurface } from './VideoSurface';
 
 /*
@@ -57,27 +58,32 @@ function Surface({
   item,
   large,
   view,
+  load,
 }: {
   item: ThreadMediaItem;
   large: boolean;
   /** A 3D card's controls state — shared by its frame and its expanded stage. */
   view?: ModelView;
+  /** The card's picture, still loading or tried again (use-media-load). */
+  load?: MediaLoad;
 }): JSX.Element {
   const src = pdFileUrl(item.path);
   /* A picture the waiting card just swept in has a known shape: hold its box
      until this copy decodes, so the handover has no frame at the empty size
      (see media-shapes). */
   const known = item.kind === 'image' ? shapeOf(item.path) : undefined;
-  const [decoded, setDecoded] = useState(known === undefined);
+  const decoded = load === undefined || load.state === 'ready';
   if (item.kind === 'image') {
     return (
       <img
+        key={load?.attempt ?? 0}
         className="pd-media-image"
         data-testid="media-image"
-        src={src}
+        src={load?.src ?? src}
         alt={item.name}
         draggable={false}
-        onLoad={() => setDecoded(true)}
+        onLoad={load?.onLoad}
+        onError={load?.onError}
         style={
           decoded || known === undefined
             ? undefined
@@ -237,13 +243,46 @@ function Expanded({
 
 export interface MediaCardProps {
   readonly item: ThreadMediaItem;
-  /** Bytes, when the caller already knows. Fetched otherwise. */
-  readonly bytes?: number;
 }
 
-export function MediaCard({ item }: MediaCardProps): JSX.Element {
+/**
+ * HOW MUCH OF THE CARD IS ON SCREEN while its file loads.
+ *
+ * `holding`: a picture the waiting card just showed — its box, at its shape,
+ * until this copy decodes (the handover). `reserved`: a clip, sound or mesh on
+ * its first look — the space, unseen, for the moment main takes to answer.
+ * `hidden`: anything else not yet loaded, and every retry. The card never
+ * shows a broken picture or a frame with nothing in it.
+ */
+function presenceOf(
+  item: ThreadMediaItem,
+  load: MediaLoad,
+): 'shown' | 'holding' | 'reserved' | 'hidden' {
+  if (load.state === 'ready') return 'shown';
+  if (load.state !== 'loading' || load.attempt > 0) return 'hidden';
+  if (item.kind === 'image') return shapeOf(item.path) !== undefined ? 'holding' : 'hidden';
+  return 'reserved';
+}
+
+export function MediaCard({ item }: MediaCardProps): JSX.Element | null {
   const [open, setOpen] = useState(false);
-  const [bytes, setBytes] = useState<number | undefined>(undefined);
+  /*
+   * NEVER DRAWN BROKEN (the user, 2026-10-14): "if it will never be loadable,
+   * why should it be there at all". A picture is mounted unseen and shown once
+   * it has decoded; anything else asks main first. A file that is not there,
+   * or not a picture, leaves no card; one that may yet arrive is tried again
+   * (media-load.ts).
+   */
+  const load = useMediaLoad(
+    item.path,
+    item.kind === 'image' ? 'element' : 'probe',
+    wasShown(item.path),
+  );
+  const presence = presenceOf(item, load);
+  /* Arriving from nothing, the card fades in; taking over from the waiting
+     card's box it does not, or the handover would blink. */
+  const wasHidden = useRef(false);
+  if (presence === 'hidden') wasHidden.current = true;
   /*
    * A 3D CARD'S FEW CONTROLS (model-view.ts) — made once per card, so the
    * strip under the viewport and the expanded stage show the same shading,
@@ -253,20 +292,6 @@ export function MediaCard({ item }: MediaCardProps): JSX.Element {
     () => (item.kind === 'model' ? createModelView() : undefined),
     [item.kind],
   );
-
-  /*
-   * Size is read from the served response rather than passed in: the tool result
-   * only ever named the path, and a caption that says "1.2 MB" is doing the job
-   * a caption exists for while one that says nothing is a filename.
-   */
-  useEffect(() => {
-    const ac = new AbortController();
-    fetch(pdFileUrl(item.path), { signal: ac.signal })
-      .then((r) => r.blob())
-      .then((b) => setBytes(b.size))
-      .catch(() => undefined);
-    return () => ac.abort();
-  }, [item.path]);
 
   /*
    * A SOUND IS A STRIP, AND A STRIP HAS NO CORNERS TO SPARE.
@@ -294,6 +319,7 @@ export function MediaCard({ item }: MediaCardProps): JSX.Element {
           setOpen(true);
         }
       : undefined;
+  if (load.state === 'gone') return null;
   const frame = (
     /*
       Drag is a pointer gesture by nature, which is what the a11y rule warns
@@ -310,16 +336,30 @@ export function MediaCard({ item }: MediaCardProps): JSX.Element {
       data-opens={openOnClick !== undefined ? 'true' : undefined}
       title={
         openOnClick !== undefined
-          ? `Click to open · drag to save · ${item.path}`
-          : `Drag to save · ${item.path}`
+          ? `${item.name} · Click to open · drag to save`
+          : `${item.name} · Drag to save`
       }
     >
-      <Surface item={item} large={false} {...(modelView ? { view: modelView } : {})} />
+      <Surface item={item} large={false} load={load} {...(modelView ? { view: modelView } : {})} />
       {beside ? null : <Controls item={item} onExpand={() => setOpen(true)} />}
     </div>
   );
+  /*
+   * NO CAPTION BAR (the user, 2026-10-14: "the bottom bar on any image or card
+   * like this shouldn't be here"). The name and "IMAGE · 21 KB" under every
+   * card was chrome saying what the card already shows; the name stays as the
+   * card's label and its tooltip, and Export is in the corner.
+   */
   return (
-    <figure className="pd-media-card" data-kind={item.kind} data-testid="media-card">
+    <figure
+      className="pd-media-card"
+      data-kind={item.kind}
+      data-testid="media-card"
+      data-load={load.state}
+      data-presence={presence}
+      data-arrive={presence === 'shown' && wasHidden.current ? 'fade' : undefined}
+      aria-label={item.name}
+    >
       {beside ? (
         <div className="pd-media-strip">
           {frame}
@@ -331,23 +371,8 @@ export function MediaCard({ item }: MediaCardProps): JSX.Element {
         frame
       )}
       {/* The user: "below the card itself show some basic controls" — the strip
-          sits between the viewport and the caption, as wide as the frame. */}
+          sits under the viewport, as wide as the frame. */}
       {modelView !== undefined ? <ModelControls view={modelView} /> : null}
-      <figcaption className="pd-media-caption">
-        <button
-          type="button"
-          className="pd-media-name pd-focusable"
-          data-testid="media-reveal"
-          title={`Show in Finder · ${item.path}`}
-          onClick={() => revealFile(item.path)}
-        >
-          {item.name}
-        </button>
-        <span className="pd-media-meta">
-          {item.kind === 'model' ? '3D' : item.kind}
-          {bytes !== undefined ? ` · ${humanSize(bytes)}` : ''}
-        </span>
-      </figcaption>
       {open && item.kind === 'image' ? (
         <ImageViewer item={item} onClose={() => setOpen(false)} />
       ) : open ? (

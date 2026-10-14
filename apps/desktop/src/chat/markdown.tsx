@@ -28,9 +28,9 @@
 import { Markdown as UiMarkdown, widenUrlTransform } from '@pi-desktop/ui';
 import { type ComponentPropsWithoutRef, createContext, useContext } from 'react';
 import { usePictureViewer } from '../media/picture-viewer';
+import { useMediaLoad } from '../media/use-media-load';
 import { usePiStore } from '../state/pi-slice';
 import { baseName } from './attached-files';
-import { pdFileUrl } from './canvas/file-preview';
 import { CITATION_COMPONENTS, useCitationRehype } from './sources/citation-markdown';
 import { pdFilePath } from './thread-media';
 
@@ -89,10 +89,23 @@ function LocalImage({
         ? (pdFilePath(src) ?? null)
         : localImagePath(src, cwd)
       : null;
+  /* Never drawn broken: unseen until it decodes, left out when it will not
+     (media-load.ts — the same rule as a media card). */
+  const load = useMediaLoad(local ?? '', 'element');
   if (local !== null && shownAsCard.has(local)) return null;
-  const resolved = local === null || served ? src : pdFileUrl(local);
-  const img = <img {...rest} src={resolved} alt={alt ?? ''} className="pd-md-image" />;
-  if (local === null) return img;
+  if (local === null) return <img {...rest} src={src} alt={alt ?? ''} className="pd-md-image" />;
+  if (load.state === 'gone') return null;
+  const img = (
+    <img
+      {...rest}
+      key={load.attempt}
+      src={load.src}
+      alt={alt ?? ''}
+      className="pd-md-image"
+      onLoad={load.onLoad}
+      onError={load.onError}
+    />
+  );
   const onCanvas = () => {
     void Promise.all([import('../state/canvas-store'), import('./canvas/file-tabs')]).then(
       ([canvas, tabs]) => tabs.openFileInCanvas(canvas.getCanvasController() as never, local, cwd),
@@ -118,6 +131,7 @@ function LocalImage({
         onClick={open}
         title={inViewer ? 'Open' : 'Open on the canvas'}
         data-local-path={local}
+        data-load={load.state}
       >
         {img}
       </button>
