@@ -271,7 +271,18 @@ export function distinguishingKey(name: string, others: readonly string[]): stri
     // no longer competing for the next token.
     const stillWith = rivals.filter((r) => segs.slice(0, i).every((s, j) => r[j] === s));
     if (stillWith.some((r) => r[i] === segs[i])) continue; // not yet distinguishing
-    const key = i === 0 ? segs.join('_') : `_${segs.slice(i).join('_')}`;
+    /*
+     * NEVER A WHOLE NAME — ONLY A TAIL. A logit bias applies to every token of
+     * the reply, not just the tool name: `_click` is a token prose never
+     * writes, but `read` is a plain word. MEASURED 2026-10-14 (FLIP Fluids
+     * runs 14, 15 and 19, the 27B in bash-CLI mode, whose tools are bash, read,
+     * write and edit): `logit_bias: [["read", 6]]` on every request after the
+     * model mentioned reading — then `read <file>` sent as a shell command,
+     * "read_only home=…" garbage, and finally "readreadread…" to the output
+     * limit. A first segment is the whole name, so there is no safe key.
+     */
+    if (i === 0) return null;
+    const key = `_${segs.slice(i).join('_')}`;
     /*
      * A tail can be ambiguous ACROSS families: `mac_snapshot` and
      * `browser_snapshot` both end `_snapshot`, so biasing that tail lifts both

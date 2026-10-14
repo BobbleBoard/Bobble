@@ -83,8 +83,10 @@ describe('distinguishingKey', () => {
     expect(distinguishingKey('browser_click', ALL)).toBe('_click');
   });
 
-  it('returns the whole name when it diverges at the first segment', () => {
-    expect(distinguishingKey('bash', ALL)).toBe('bash');
+  it('never biases a whole name — a logit bias reaches every token of the reply (FLIP run 19)', () => {
+    // `read` +6 on every request ended in "readreadread…" to the output limit.
+    expect(distinguishingKey('bash', ALL)).toBeNull();
+    expect(distinguishingKey('read', ['bash', 'read', 'write', 'edit'])).toBeNull();
   });
 
   it('refuses a tail shared across families', () => {
@@ -95,16 +97,12 @@ describe('distinguishingKey', () => {
     ).toBeNull();
   });
 
-  it('takes the whole name when the FIRST segment is already the fork', () => {
-    // mac_snapshot vs browser_snapshot share a tail but diverge at token 1, so
-    // `mac` is what decides it — biasing the full name is right here.
-    expect(distinguishingKey('mac_snapshot', ['mac_snapshot', 'browser_snapshot'])).toBe(
-      'mac_snapshot',
-    );
+  it('has no key when the FIRST segment is the fork (biasing `mac` would lift every "mac" in the reply)', () => {
+    expect(distinguishingKey('mac_snapshot', ['mac_snapshot', 'browser_snapshot'])).toBeNull();
   });
 
   it('has no key when the name stands alone', () => {
-    expect(distinguishingKey('only_one', ['only_one'])).toBe('only_one');
+    expect(distinguishingKey('only_one', ['only_one'])).toBeNull();
   });
 });
 
