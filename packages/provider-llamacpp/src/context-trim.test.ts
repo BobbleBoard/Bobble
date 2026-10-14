@@ -5,6 +5,7 @@ import {
   dropStaleScreenshots,
   elidedArgument,
   estimateTokens,
+  isElidedArgument,
   OVERFLOW_THOUGHT_PLACEHOLDER,
   OVERFLOW_TRIM_PLACEHOLDER,
   parseContextOverflow,
@@ -157,8 +158,14 @@ describe('trimContextForOverflow', () => {
       const call = m.content.find((b) => b.type === 'toolCall');
       return call?.type === 'toolCall' ? call.arguments : {};
     };
-    // The oldest write's bulk is gone, its path kept and its size said.
-    expect(argsAt(1)).toEqual({ path: 'a.svg', content: elidedArgument(svg.length) });
+    // The oldest write's bulk is gone, its path kept, its START kept and the rest's size said.
+    expect(argsAt(1)).toEqual({ path: 'a.svg', content: elidedArgument(svg.length, svg) });
+    const kept = (argsAt(1) as { content: string }).content;
+    expect(kept.startsWith(svg.slice(0, 160))).toBe(true);
+    expect(kept).toMatch(
+      new RegExp(`… \\[${svg.length - 160} more chars elided to fit context\\]$`),
+    );
+    expect(isElidedArgument(kept)).toBe(true);
     // The step the model is on stays whole; the person's words are never touched.
     expect(argsAt(5)).toEqual({ path: 'a.svg', content: svg });
     expect(context.messages[0]).toEqual(messages[0]);

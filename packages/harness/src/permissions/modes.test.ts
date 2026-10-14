@@ -117,6 +117,32 @@ function ctxWith(
 }
 const answers = (a: 'once' | 'session' | 'deny') => vi.fn(async () => a);
 
+describe('registerPermissions — a call refused anyway is never put to the person', () => {
+  it('refuses before any review or card (FLIP run 11: a trim marker as the command)', async () => {
+    const { pi, fire } = fakePi();
+    const flagBash = vi.fn(async () => 'elided and cannot be verified');
+    registerPermissions(pi, {
+      initialMode: 'reviewer',
+      flagBash,
+      refusedAnyway: (_t, input) =>
+        JSON.stringify(input).includes('chars elided to fit context')
+          ? 'write it out again'
+          : undefined,
+    });
+    const ask = answers('once');
+    const r = await fire(
+      bashEvent('rm -rf /tmp/x; [701 chars elided to fit context]'),
+      ctxWith(ask),
+    );
+    expect(r).toEqual({ block: true, reason: 'write it out again' });
+    expect(ask).not.toHaveBeenCalled();
+    expect(flagBash).not.toHaveBeenCalled();
+    // Anything else goes through the gate as before.
+    await fire(bashEvent('rm -rf /'), ctxWith(ask));
+    expect(ask).toHaveBeenCalledOnce();
+  });
+});
+
 describe('registerPermissions — the session grant', () => {
   it('stops asking about the same call once allowed for the chat', async () => {
     const { pi, fire } = fakePi();

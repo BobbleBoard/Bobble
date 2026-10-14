@@ -200,19 +200,33 @@ export function dropStaleScreenshots(context: Context, keep = KEEP_RECENT_SHOTS)
   };
 }
 
-/** What a tool call's long argument becomes: its size, so the model knows what it wrote. */
-export function elidedArgument(chars: number): string {
-  return `[${chars} chars elided to fit context]`;
+/**
+ * What a tool call's long argument becomes: its START, then how much more there
+ * was — so the model can still recall what it ran, and the pattern it sees in
+ * its own history is "a real command, cut short", never a bare marker.
+ *
+ * MEASURED: a bare `[701 chars elided to fit context]` in place of an older
+ * command was copied back as the NEXT command — three times in FLIP run 8, twice
+ * in run 11 (2026-10-14), one of those put to the person as a reviewer card. A
+ * model imitates its own transcript; the transcript must not show a marker
+ * standing alone where a command goes.
+ */
+export const ELIDED_HEAD_CHARS = 160;
+export function elidedArgument(chars: number, head = ''): string {
+  const kept = head.slice(0, ELIDED_HEAD_CHARS);
+  return kept === ''
+    ? `[${chars} chars elided to fit context]`
+    : `${kept}… [${chars - kept.length} more chars elided to fit context]`;
 }
-const ELIDED = /^\[\d+ chars elided to fit context\]$/;
+const ELIDED = /\[\d+ (?:more )?chars elided to fit context\]/;
 
 /**
- * Whether a string is exactly the marker {@link elidedArgument} leaves. The
- * harness refuses a NEW call that carries one (a model copied it back as its
- * command — see harness admitToolCall).
+ * Whether a string carries the marker {@link elidedArgument} leaves, anywhere in
+ * it (a model may copy the cut-short head too). The harness refuses a NEW call
+ * that carries one — see harness admitToolCall.
  */
 export function isElidedArgument(value: string): boolean {
-  return ELIDED.test(value.trim());
+  return ELIDED.test(value);
 }
 
 /** What an older thought becomes once tool output alone could not make room. */
@@ -228,7 +242,7 @@ function elideArguments(
 ): { value: unknown; freed: number; count: number } | null {
   if (typeof value === 'string') {
     if (value.length <= ARG_KEEP_CHARS || ELIDED.test(value)) return null;
-    const placeholder = elidedArgument(value.length);
+    const placeholder = elidedArgument(value.length, value);
     return {
       value: placeholder,
       freed: estimateTokens(value) - estimateTokens(placeholder),

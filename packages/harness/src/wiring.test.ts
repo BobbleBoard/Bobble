@@ -1759,6 +1759,17 @@ describe('a context-trim marker is not an argument (FLIP run 8)', () => {
       }),
     );
     expect(write?.reason).toMatch(/Write the full command or text out again/);
+    // The cut-short form the trim leaves now (a head, then the rest's size), copied back.
+    const head = blockOf(
+      await rig.fire('tool_call', {
+        type: 'tool_call',
+        toolName: 'bash',
+        input: {
+          command: "cat > ff.py << 'EOF'\nimport bpy… [541 more chars elided to fit context]",
+        },
+      }),
+    );
+    expect(head?.reason).toMatch(/marker left where an earlier, longer argument was trimmed/);
     // A command that merely mentions the words is still run.
     expect(
       blockOf(

@@ -69,7 +69,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -443,6 +443,21 @@ export async function launchApp(name, options = {}) {
    */
   const throwaway = isThrowawayHome(home);
   mkdirSync(path.join(home, '.pi', 'agent', 'sessions', 'proj'), { recursive: true });
+  /*
+   * HUB MODELS FOR A PROBE. A model downloaded from the hub is registered in
+   * `~/.pi/desktop/hf-models.json`, which a throwaway home does not have, so a
+   * probe could never pin one (`MODEL=<hub id>`). `PI_PROBE_HUB_MODELS` names a
+   * JSON array of those entries; they are merged into this home's file. The
+   * weights themselves come from the real library (`realCache`).
+   */
+  if (process.env.PI_PROBE_HUB_MODELS) {
+    const file = path.join(home, '.pi', 'desktop', 'hf-models.json');
+    mkdirSync(path.dirname(file), { recursive: true });
+    const have = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+    const add = JSON.parse(readFileSync(process.env.PI_PROBE_HUB_MODELS, 'utf8'));
+    const ids = new Set(add.map((m) => m.id));
+    writeFileSync(file, JSON.stringify([...have.filter((m) => !ids.has(m.id)), ...add], null, 2));
+  }
 
   // A probe slot for as long as this app is up (see holdProbeSlot).
   const releaseSlot = await holdProbeSlot(name);

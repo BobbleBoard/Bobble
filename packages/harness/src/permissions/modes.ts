@@ -100,6 +100,16 @@ export interface RegisterPermissionsOptions {
   readonly flagBash?: BashFlagger;
   /** Notified whenever a call is blocked (for status/telemetry). */
   readonly onBlock?: (info: { readonly toolName: string; readonly reason: string }) => void;
+  /**
+   * A call the harness refuses whatever the person would say (a trim marker
+   * copied back as a command, say): refused here, BEFORE any review or card.
+   * This gate's handler runs first, so without it such a call reached the
+   * reviewer and a person was asked about a command that could never run.
+   * MEASURED 2026-10-14 (FLIP run 11): `[701 chars elided to fit context]` as
+   * a bash command → "flagged by model … elided and cannot be verified" →
+   * a card. Returns the refusal reason, or undefined to go on.
+   */
+  readonly refusedAnyway?: (toolName: string, input: unknown) => string | undefined;
 }
 
 /**
@@ -131,6 +141,11 @@ export function registerPermissions(
   });
 
   pi.on('tool_call', async (event: ToolCallEvent, ctx) => {
+    const refusal = opts.refusedAnyway?.(event.toolName, event.input);
+    if (refusal !== undefined) {
+      opts.onBlock?.({ toolName: event.toolName, reason: refusal });
+      return { block: true, reason: refusal };
+    }
     // Resolve a scary reason for bash up front (rules + optional model hook).
     let scaryReason: string | null | undefined;
     if (mode === 'reviewer' && isToolCallEventType('bash', event)) {

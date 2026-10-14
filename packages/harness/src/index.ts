@@ -36,6 +36,13 @@ import type {
 import { createBashToolDefinition } from '@mariozechner/pi-coding-agent';
 import { currentAppleToolName } from '@pi-desktop/mac-connectors/tool-names';
 import { isElidedArgument } from '@pi-desktop/provider-llamacpp';
+
+/** The refusal for a call that carries a context-trim marker (see admitToolCall). */
+const ELIDED_ARGUMENT_REFUSAL =
+  'One of these arguments carries "[… chars elided to fit context]": the marker left where an ' +
+  'earlier, longer argument was trimmed from the conversation, not something to run or write. ' +
+  'Write the full command or text out again.';
+
 import { sharedConnectors, sharedTool, sharedToolNames } from '@pi-desktop/tool-bus';
 import { registerCompactionGate } from './compaction-gate.js';
 import { corpToolEnabled, registerCreateHierarchyTool } from './corp/promote-tool.js';
@@ -2935,6 +2942,9 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   // by the small model (fail-open to the regex result).
   runtime.permission = registerPermissions(pi, {
     initialMode: runtime.config.mode,
+    // Refused whatever the person would say, so never put to them (admitToolCall).
+    refusedAnyway: (_tool, input) =>
+      carriesElidedArgument(input) ? ELIDED_ARGUMENT_REFUSAL : undefined,
     ...(callModel !== undefined
       ? {
           flagBash: createBashFlagger(callModel, {
@@ -4188,7 +4198,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
    * much as one a tool call writes. `ctx` is null only for a command run before
    * any session event.
    */
-  /** Whether any string in a tool call's arguments is exactly a context-trim marker. */
+  /** Whether any string in a tool call's arguments carries a context-trim marker. */
   function carriesElidedArgument(value: unknown, depth = 0): boolean {
     if (typeof value === 'string') return isElidedArgument(value);
     if (depth >= 3 || value === null || typeof value !== 'object') return false;
@@ -4227,13 +4237,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * marker means "something long was here"; it is never something to run.
      */
     if (carriesElidedArgument(event.input)) {
-      return {
-        block: true,
-        reason:
-          'One of these arguments is "[… chars elided to fit context]": the marker left where an ' +
-          'earlier, longer argument was trimmed from the conversation, not something to run or ' +
-          'write. Write the full command or text out again.',
-      };
+      return { block: true, reason: ELIDED_ARGUMENT_REFUSAL };
     }
     if (ctx !== null) warnIfSmallModelForCapability(event.toolName, event.input, ctx);
     /*
