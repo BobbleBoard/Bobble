@@ -362,3 +362,60 @@ except Exception as e:
     result["preferences_saved"] = str(e)[:200]
 `;
 }
+
+/**
+ * `blender api <word>`: what the RUNNING Blender knows by that word — its
+ * operators (with their arguments and enum values) and the properties on
+ * objects and scenes (with their fields). Any add-on, as installed.
+ *
+ * MEASURED 2026-10-14 (FLIP Fluids runs 13–18, the 27B): with the add-on
+ * enabled, the model went looking for its API in source files under a random
+ * temp path it then mistyped (an extra 0 in a 60-character folder name), or
+ * guessed operators that do not exist (`bpy.ops.fluid.add_domain`). The add-on
+ * had registered all of it in this Blender: `Object.flip_fluid.object_type`,
+ * `bpy.ops.flip_fluid_operators.*`. Asking Blender is one command.
+ */
+export function apiCode(term: string): string {
+  return `
+import bpy
+term = ${JSON.stringify(term.toLowerCase())}
+def enum_values(p):
+    try:
+        return "|".join(i.identifier for i in p.enum_items)[:160]
+    except Exception:
+        return ""
+def describe(p):
+    s = p.identifier + ":" + p.type
+    if p.type == "ENUM":
+        s += "[" + enum_values(p) + "]"
+    return s
+ops = []
+for mod_name in dir(bpy.ops):
+    if mod_name.startswith("_") or len(ops) >= 40:
+        continue
+    mod = getattr(bpy.ops, mod_name)
+    for op_name in dir(mod):
+        full = mod_name + "." + op_name
+        if op_name.startswith("_") or term not in full.lower() or len(ops) >= 40:
+            continue
+        try:
+            rna = getattr(mod, op_name).get_rna_type()
+            args = [describe(p) for p in rna.properties if p.identifier != "rna_type"][:14]
+            ops.append({"call": "bpy.ops." + full + "()", "about": (rna.description or "")[:110], "args": args})
+        except Exception as e:
+            ops.append({"call": "bpy.ops." + full + "()", "error": str(e)[:80]})
+props = []
+for owner in (bpy.types.Object, bpy.types.Scene, bpy.types.World, bpy.types.Material, bpy.types.Mesh):
+    for p in owner.bl_rna.properties:
+        if term in p.identifier.lower():
+            e = {"property": owner.__name__ + "." + p.identifier, "type": p.type}
+            ft = getattr(p, "fixed_type", None)
+            if p.type == "POINTER" and ft is not None:
+                e["fields"] = [describe(q) for q in ft.properties if q.identifier != "rna_type"][:30]
+            props.append(e)
+result["operators"] = ops
+result["properties"] = props
+if not ops and not props:
+    result["note"] = "Nothing in this Blender is named like " + repr(term) + ". Is the add-on enabled? (blender run with bpy.context.preferences.addons.keys())"
+`;
+}

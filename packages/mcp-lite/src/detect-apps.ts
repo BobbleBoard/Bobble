@@ -613,6 +613,10 @@ const CATALOG_BASE: KnownConnector[] = [
       { name: 'blender run', description: 'Run Python (bpy) inside Blender.' },
       { name: 'blender render', description: 'Render a still from the scene camera to a PNG.' },
       { name: 'blender install', description: 'Install and enable an add-on from a .zip.' },
+      {
+        name: 'blender api',
+        description: 'Look up operators and properties in the running Blender.',
+      },
     ],
     template: {
       id: 'blender',

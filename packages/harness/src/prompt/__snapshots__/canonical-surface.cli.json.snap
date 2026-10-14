@@ -95,6 +95,11 @@
    "parameters": "{\"type\":\"object\",\"required\":[\"command\"],\"properties\":{\"command\":{\"description\":\"Bash command to execute\",\"type\":\"string\"},\"timeout\":{\"description\":\"Timeout in seconds (optional, no default timeout)\",\"type\":\"number\"},\"background\":{\"type\":\"boolean\",\"description\":\"Run this in the background and return immediately. Use it for anything that does not finish on its own — a server, a watcher, a GUI. Output goes to a log file whose path comes back in the result.\"}}}"
   },
   {
+   "name": "blender_api",
+   "description": "blender_api tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
    "name": "blender_install",
    "description": "blender_install tool",
    "parameters": "{\"type\":\"object\",\"properties\":{}}"

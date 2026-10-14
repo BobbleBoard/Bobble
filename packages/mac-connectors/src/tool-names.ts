@@ -155,9 +155,11 @@ export const BLENDER_RUN_TOOL = 'blender_run';
 export const BLENDER_SCENE_TOOL = 'blender_scene';
 export const BLENDER_RENDER_TOOL = 'blender_render';
 export const BLENDER_INSTALL_TOOL = 'blender_install';
+export const BLENDER_API_TOOL = 'blender_api';
 export const BLENDER_TOOLS = [
   BLENDER_SCENE_TOOL,
   BLENDER_RUN_TOOL,
   BLENDER_RENDER_TOOL,
   BLENDER_INSTALL_TOOL,
+  BLENDER_API_TOOL,
 ] as const;

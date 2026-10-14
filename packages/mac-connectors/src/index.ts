@@ -40,6 +40,7 @@ import { confirmOutward, outwardRefusal, shareTool } from '@pi-desktop/tool-bus'
 import { Type } from '@sinclair/typebox';
 import { AddressBook } from './address-book.js';
 import {
+  apiCode,
   blenderExecute,
   findBlenderApp,
   formatReply,
@@ -92,6 +93,7 @@ import {
   APPLE_REMINDERS_LIST_TOOL,
   APPLE_STATUS_TOOL,
   type AppleApp,
+  BLENDER_API_TOOL,
   BLENDER_INSTALL_TOOL,
   BLENDER_RENDER_TOOL,
   BLENDER_RUN_TOOL,
@@ -1016,6 +1018,23 @@ export function registerBlenderTools(pi: ExtensionAPI, options: MacConnectorsOpt
         );
       }
       const r = await run(installCode(file), 180_000, signal);
+      return textResult(r.text, { isError: r.isError });
+    },
+  });
+
+  shareTool(pi, {
+    name: BLENDER_API_TOOL,
+    label: 'Blender API',
+    description:
+      'What the open Blender knows by a word: its operators (with arguments and enum values) ' +
+      'and the properties on objects and scenes (with their fields) — any add-on, as installed. ' +
+      'Ask it before guessing an add-on’s Python API.',
+    promptSnippet: 'Look up operators and properties in the running Blender',
+    parameters: Type.Object({
+      term: Type.String({ description: 'A word to look up, e.g. "flip" or "fluid".' }),
+    }),
+    async execute(_id, params, signal): Promise<AgentToolResult<{ isError: boolean }>> {
+      const r = await run(apiCode(params.term), 60_000, signal);
       return textResult(r.text, { isError: r.isError });
     },
   });

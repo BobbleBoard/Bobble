@@ -118,7 +118,13 @@ describe('registerBlenderTools', () => {
   it('registers scene, run and render where it is', () => {
     const r = registrar();
     registerBlenderTools(r.pi, { platform: 'darwin', blenderApp: '/Applications/Blender.app' });
-    expect(r.names).toEqual(['blender_scene', 'blender_run', 'blender_install', 'blender_render']);
+    expect(r.names).toEqual([
+      'blender_scene',
+      'blender_run',
+      'blender_install',
+      'blender_api',
+      'blender_render',
+    ]);
   });
 });
 
@@ -168,5 +174,16 @@ describe('a Blender error leads with what went wrong (FLIP run 16)', () => {
     expect(text).not.toContain('exec(code, namespace)');
     expect(text).toContain('File "<string>", line 5');
     expect(blenderErrorText('something odd')).toBe('Blender raised an error:\nsomething odd');
+  });
+});
+
+describe('blender api (FLIP runs 13–18)', () => {
+  it('asks the running Blender for operators and properties by a word', async () => {
+    const { apiCode } = await import('./blender.js');
+    const code = apiCode('FLIP');
+    expect(code).toContain('term = "flip"');
+    expect(code).toContain('get_rna_type()');
+    expect(code).toContain('bpy.types.Object, bpy.types.Scene');
+    expect(code).toContain('result["operators"] = ops');
   });
 });
