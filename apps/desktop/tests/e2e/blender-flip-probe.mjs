@@ -122,6 +122,18 @@ const SOURCE = path.join(SUPPORT, VERSION);
  * elsewhere, and the model's (correct) copy into ~/…/addons landed where this
  * Blender never looked.
  */
+/*
+ * NO STALE HOMES. A run that was stopped leaves its throwaway home (with its
+ * Blender profile and an installed FLIP) in the temp dir, and the next run's
+ * model found THAT one with `find /var/folders … | head -1` and read the wrong
+ * add-on (2026-10-14, run 22). One probe of this kind runs at a time, so every
+ * earlier home of this name is a leftover.
+ */
+for (const d of readdirSync(tmpdir())) {
+  if (/^pd-home-blender-flip-|^pd-blender-flip-/.test(d)) {
+    rmSync(path.join(tmpdir(), d), { recursive: true, force: true });
+  }
+}
 const home = probeHome('blender-flip');
 const PROFILE = path.join(home, 'Library', 'Application Support', 'Blender', VERSION);
 rmSync(PROFILE, { recursive: true, force: true });
