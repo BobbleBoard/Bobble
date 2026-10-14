@@ -1020,7 +1020,17 @@ export function registerBlenderTools(pi: ExtensionAPI, options: MacConnectorsOpt
         );
       }
       const r = await run(installCode(file), 180_000, signal);
-      return textResult(r.text, { isError: r.isError });
+      /* THE NEXT STEP, NAMED AT THE MOMENT IT IS NEEDED. MEASURED (FLIP Fluids
+         run 22, the 27B): installed in one call, then twelve calls reading the
+         add-on's source through a mistyped temp path — `blender api` unused. */
+      const enabled = (r.reply?.result as { enabled_now?: unknown } | undefined)?.enabled_now;
+      const added = Array.isArray(enabled) ? enabled.map(String) : [];
+      const word = added[0]?.split('.').at(-1)?.split('_')[0];
+      const next =
+        !r.isError && word !== undefined && word !== ''
+          ? `\n\n[Next: \`blender api ${word}\` lists the operators and properties it added, with their arguments — use those rather than reading its source.]`
+          : '';
+      return textResult(r.text + next, { isError: r.isError });
     },
   });
 
