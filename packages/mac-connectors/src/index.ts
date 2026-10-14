@@ -880,6 +880,23 @@ export function registerMacConnectors(pi: ExtensionAPI, options: MacConnectorsOp
  * without it has no `blender` line in its prompt and no command that cannot
  * work.
  */
+/**
+ * RELATIVE PATHS MEAN THE CHAT'S FOLDER, INSIDE BLENDER TOO.
+ *
+ * Code sent to Blender runs in Blender's process, whose working directory is
+ * `/` — so `os.path.abspath("flip_fluids.zip")` was `/flip_fluids.zip` though
+ * the model had just downloaded the zip into its folder. MEASURED 2026-10-14
+ * (FLIP Fluids run 11, the 27B): "ZIP: /flip_fluids.zip exists: False", the
+ * install never ran, and the next forty calls chased what followed from it.
+ * Every run now starts in the chat's folder, and a script run from a file
+ * knows its own `__file__`.
+ */
+export function blenderPreamble(cwd: string, file?: string): string {
+  const lines = ['import os as _bobble_os', `_bobble_os.chdir(${JSON.stringify(cwd)})`];
+  if (file !== undefined) lines.push(`__file__ = ${JSON.stringify(file)}`);
+  return `${lines.join('\n')}\n`;
+}
+
 export function registerBlenderTools(pi: ExtensionAPI, options: MacConnectorsOptions = {}): void {
   const platform = options.platform ?? process.platform;
   const app = options.blenderApp === undefined ? findBlenderApp() : options.blenderApp;
@@ -915,8 +932,8 @@ export function registerBlenderTools(pi: ExtensionAPI, options: MacConnectorsOpt
     description:
       'Run Python (bpy) inside the open Blender. Put what you want back in the `result` dict ' +
       "(`result['count'] = len(bpy.data.objects)`); print() output comes back too, and an " +
-      'error comes back as its traceback. For more than a few lines write a .py file and pass ' +
-      'it as file.',
+      'error comes back as its traceback. Relative paths in the code mean the working folder. ' +
+      'For more than a few lines write a .py file and pass it as file.',
     promptSnippet: 'Run Python inside the open Blender',
     parameters: Type.Object({
       code: Type.Optional(Type.String({ description: 'Python to run in Blender (bpy).' })),
@@ -932,11 +949,10 @@ export function registerBlenderTools(pi: ExtensionAPI, options: MacConnectorsOpt
       ctx,
     ): Promise<AgentToolResult<{ isError: boolean }>> {
       let code = params.code ?? '';
+      const cwd = ctx?.cwd ?? process.cwd();
+      let file: string | undefined;
       if (params.file !== undefined && params.file.trim() !== '') {
-        const file = path.resolve(
-          ctx?.cwd ?? process.cwd(),
-          params.file.replace(/^~(?=$|\/)/, homedir()),
-        );
+        file = path.resolve(cwd, params.file.replace(/^~(?=$|\/)/, homedir()));
         try {
           code = await readFile(file, 'utf8');
         } catch {
@@ -946,7 +962,7 @@ export function registerBlenderTools(pi: ExtensionAPI, options: MacConnectorsOpt
       if (code.trim() === '') {
         return textResult('Nothing to run: pass code, or a .py file as file.', { isError: true });
       }
-      const r = await run(code, 120_000, signal);
+      const r = await run(blenderPreamble(cwd, file) + code, 120_000, signal);
       return textResult(r.text, { isError: r.isError });
     },
   });

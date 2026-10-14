@@ -121,3 +121,16 @@ describe('registerBlenderTools', () => {
     expect(r.names).toEqual(['blender_scene', 'blender_run', 'blender_render']);
   });
 });
+
+describe('blender run starts in the chat folder (FLIP run 11)', () => {
+  it('changes Blender to the working folder first, and names a file script', async () => {
+    const { blenderPreamble } = await import('./index.js');
+    const pre = blenderPreamble('/Users/x/Bobble/get flip "fluids"', '/Users/x/Bobble/ff.py');
+    expect(pre).toBe(
+      'import os as _bobble_os\n' +
+        '_bobble_os.chdir("/Users/x/Bobble/get flip \\"fluids\\"")\n' +
+        '__file__ = "/Users/x/Bobble/ff.py"\n',
+    );
+    expect(blenderPreamble('/w')).toBe('import os as _bobble_os\n_bobble_os.chdir("/w")\n');
+  });
+});
