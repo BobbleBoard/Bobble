@@ -118,7 +118,7 @@ describe('registerBlenderTools', () => {
   it('registers scene, run and render where it is', () => {
     const r = registrar();
     registerBlenderTools(r.pi, { platform: 'darwin', blenderApp: '/Applications/Blender.app' });
-    expect(r.names).toEqual(['blender_scene', 'blender_run', 'blender_render']);
+    expect(r.names).toEqual(['blender_scene', 'blender_run', 'blender_install', 'blender_render']);
   });
 });
 
@@ -132,5 +132,19 @@ describe('blender run starts in the chat folder (FLIP run 11)', () => {
         '__file__ = "/Users/x/Bobble/ff.py"\n',
     );
     expect(blenderPreamble('/w')).toBe('import os as _bobble_os\n_bobble_os.chdir("/w")\n');
+  });
+});
+
+describe('blender install (FLIP runs 11 and 13)', () => {
+  it('installs a 4.2+ extension through the user repository and enables it', async () => {
+    const { installCode } = await import('./blender.js');
+    const code = installCode('/Users/x/Bobble/flip fluids.zip');
+    expect(code).toContain('path = "/Users/x/Bobble/flip fluids.zip"');
+    expect(code).toContain('bpy.ops.extensions.package_install_files(');
+    expect(code).toContain('repo="user_default", enable_on_install=True');
+    // An older add-on still has its own path, enabled by module name.
+    expect(code).toContain('bpy.ops.preferences.addon_install(filepath=path, overwrite=True)');
+    expect(code).toContain('bpy.ops.preferences.addon_enable(module=m)');
+    expect(code).toContain('result["enabled_now"]');
   });
 });

@@ -22,6 +22,7 @@ export const blender: Capability = {
   guidance:
     'Read the scene first. Change it with Python — a few lines inline, more as a .py file — ' +
     'and after a change render a quick picture and look at it before saying it is done. If ' +
-    'Blender is not open, open it with `open -a Blender` and run the command again.',
+    'Blender is not open, open it with `open -a Blender` and run the command again. An ' +
+    'add-on from a .zip goes in with blender_install, not Python.',
   tools: [...BLENDER_TOOLS],
 };

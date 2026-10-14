@@ -270,3 +270,60 @@ export const RENDER_TIMEOUT_MS: Record<RenderLook, number> = {
   eevee: 300_000,
   cycles: 900_000,
 };
+
+/**
+ * `blender install`: an add-on or extension from a .zip (or a single .py),
+ * installed the way THIS Blender wants it, enabled, and the preferences saved.
+ *
+ * MEASURED 2026-10-14 (FLIP Fluids runs 11 and 13, the 27B on Blender 5.2):
+ * the model reached for `bpy.ops.extensions.install`, `bpy.extensions` and a
+ * legacy `addon_install` + `addon_enable(module="flip_fluids_addon")` — none of
+ * which exist or work for a 4.2+ extension — and never got the add-on
+ * enabled in either run. Blender 4.2+ installs an extension (a zip carrying
+ * `blender_manifest.toml`) with `extensions.package_install_files` into the
+ * user repository, where it is enabled as `bl_ext.user_default.<id>`; an older
+ * add-on (`bl_info`) still goes through `preferences.addon_install`. This
+ * picks the right one and says which add-ons are enabled afterwards.
+ */
+export function installCode(file: string): string {
+  return `
+import bpy, os, zipfile
+path = ${JSON.stringify(file)}
+result["file"] = path
+if not os.path.isfile(path):
+    raise FileNotFoundError("No such file: " + path)
+prefs = bpy.context.preferences
+before = set(prefs.addons.keys())
+names = []
+if zipfile.is_zipfile(path):
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+if any(n.endswith("blender_manifest.toml") for n in names):
+    r = bpy.ops.extensions.package_install_files(
+        filepath=path, repo="user_default", enable_on_install=True, overwrite=True
+    )
+    result["installed_as"] = "extension (it has a blender_manifest.toml), into the user repository"
+else:
+    r = bpy.ops.preferences.addon_install(filepath=path, overwrite=True)
+    if names:
+        tops = sorted({n.split("/")[0] for n in names if n.strip("/")})
+        modules = [t[:-3] if t.endswith(".py") else t for t in tops]
+    else:
+        modules = [os.path.splitext(os.path.basename(path))[0]]
+    for m in modules:
+        try:
+            bpy.ops.preferences.addon_enable(module=m)
+        except Exception as e:
+            result.setdefault("enable_errors", []).append(m + ": " + str(e)[:200])
+    result["installed_as"] = "legacy add-on (bl_info)"
+result["operator"] = str(r)
+after = set(prefs.addons.keys())
+result["enabled_now"] = sorted(after - before)
+result["enabled_add_ons"] = sorted(k for k in after if k not in ("bl_pkg",))
+try:
+    bpy.ops.wm.save_userpref()
+    result["preferences_saved"] = True
+except Exception as e:
+    result["preferences_saved"] = str(e)[:200]
+`;
+}

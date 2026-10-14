@@ -42,6 +42,7 @@ import {
   blenderExecute,
   findBlenderApp,
   formatReply,
+  installCode,
   RENDER_TIMEOUT_MS,
   type RenderLook,
   renderCode,
@@ -90,6 +91,7 @@ import {
   APPLE_REMINDERS_LIST_TOOL,
   APPLE_STATUS_TOOL,
   type AppleApp,
+  BLENDER_INSTALL_TOOL,
   BLENDER_RENDER_TOOL,
   BLENDER_RUN_TOOL,
   BLENDER_SCENE_TOOL,
@@ -963,6 +965,35 @@ export function registerBlenderTools(pi: ExtensionAPI, options: MacConnectorsOpt
         return textResult('Nothing to run: pass code, or a .py file as file.', { isError: true });
       }
       const r = await run(blenderPreamble(cwd, file) + code, 120_000, signal);
+      return textResult(r.text, { isError: r.isError });
+    },
+  });
+
+  shareTool(pi, {
+    name: BLENDER_INSTALL_TOOL,
+    label: 'Blender Install',
+    description:
+      'Install an add-on or extension into the open Blender from a .zip (or a .py) and enable ' +
+      'it: a 4.2+ extension (with blender_manifest.toml) goes into the user repository, an older ' +
+      'add-on through the add-on installer. Says which add-ons are enabled afterwards.',
+    promptSnippet: 'Install and enable a Blender add-on from a zip',
+    parameters: Type.Object({
+      file: Type.String({
+        description: 'The .zip or .py to install (relative to the working folder).',
+      }),
+    }),
+    async execute(
+      _id,
+      params,
+      signal,
+      _onUpdate,
+      ctx,
+    ): Promise<AgentToolResult<{ isError: boolean }>> {
+      const file = path.resolve(
+        ctx?.cwd ?? process.cwd(),
+        params.file.replace(/^~(?=$|\/)/, homedir()),
+      );
+      const r = await run(installCode(file), 180_000, signal);
       return textResult(r.text, { isError: r.isError });
     },
   });

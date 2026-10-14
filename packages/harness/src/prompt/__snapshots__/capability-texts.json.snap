@@ -173,11 +173,12 @@
   {
    "name": "blender",
    "summary": "The user's own Blender, when they name it: read the open scene, run Python (bpy) in it, and render a picture of it.",
-   "guidance": "Read the scene first. Change it with Python — a few lines inline, more as a .py file — and after a change render a quick picture and look at it before saying it is done. If Blender is not open, open it with `open -a Blender` and run the command again.",
+   "guidance": "Read the scene first. Change it with Python — a few lines inline, more as a .py file — and after a change render a quick picture and look at it before saying it is done. If Blender is not open, open it with `open -a Blender` and run the command again. An add-on from a .zip goes in with blender_install, not Python.",
    "tools": [
     "blender_scene",
     "blender_run",
-    "blender_render"
+    "blender_render",
+    "blender_install"
    ]
   },
   {
@@ -273,8 +274,8 @@
   },
   {
    "name": "blender",
-   "schemas": "\"blender\" is on, and takes effect on your NEXT reply: blender_scene, blender_run, blender_render.\n\nThey are NOT callable in this reply — calling one now returns \"tool not found\". Finish this reply with what you can already do, or stop and say what you are about to do with them; they will be in your tool list from your next reply onward, and stay there.\n\nRead the scene first. Change it with Python — a few lines inline, more as a .py file — and after a change render a quick picture and look at it before saying it is done. If Blender is not open, open it with `open -a Blender` and run the command again.",
-   "cli": "\"blender\" is available NOW, as `blender` — it always was, and it stays. Run `blender --help` to see what it does.\n\nNothing is pending and nothing changed: these are commands, not a tool list, so use them in THIS reply rather than stopping to announce them.\n\nRead the scene first. Change it with Python — a few lines inline, more as a .py file — and after a change render a quick picture and look at it before saying it is done. If Blender is not open, open it with `open -a Blender` and run the command again.",
+   "schemas": "\"blender\" is on, and takes effect on your NEXT reply: blender_scene, blender_run, blender_render, blender_install.\n\nThey are NOT callable in this reply — calling one now returns \"tool not found\". Finish this reply with what you can already do, or stop and say what you are about to do with them; they will be in your tool list from your next reply onward, and stay there.\n\nRead the scene first. Change it with Python — a few lines inline, more as a .py file — and after a change render a quick picture and look at it before saying it is done. If Blender is not open, open it with `open -a Blender` and run the command again. An add-on from a .zip goes in with blender_install, not Python.",
+   "cli": "\"blender\" is available NOW, as `blender` — it always was, and it stays. Run `blender --help` to see what it does.\n\nNothing is pending and nothing changed: these are commands, not a tool list, so use them in THIS reply rather than stopping to announce them.\n\nRead the scene first. Change it with Python — a few lines inline, more as a .py file — and after a change render a quick picture and look at it before saying it is done. If Blender is not open, open it with `open -a Blender` and run the command again. An add-on from a .zip goes in with blender_install, not Python.",
    "none": "The \"blender\" capability is not available in this build — none of its tools are installed. Say so plainly rather than pretending to use it."
   },
   {
@@ -368,6 +369,7 @@
   "blender_scene": "blender",
   "blender_run": "blender",
   "blender_render": "blender",
+  "blender_install": "blender",
   "mcp_list": "connectors",
   "mcp_schema": "connectors",
   "mcp_call": "connectors"
@@ -555,11 +557,12 @@
   {
    "name": "blender",
    "summary": "The user's own Blender, when they name it: read the open scene, run Python (bpy) in it, and render a picture of it.",
-   "guidance": "Read the scene first. Change it with Python — a few lines inline, more as a .py file — and after a change render a quick picture and look at it before saying it is done. If Blender is not open, open it with `open -a Blender` and run the command again.",
+   "guidance": "Read the scene first. Change it with Python — a few lines inline, more as a .py file — and after a change render a quick picture and look at it before saying it is done. If Blender is not open, open it with `open -a Blender` and run the command again. An add-on from a .zip goes in with blender_install, not Python.",
    "tools": [
     "blender_scene",
     "blender_run",
-    "blender_render"
+    "blender_render",
+    "blender_install"
    ]
   },
   {
