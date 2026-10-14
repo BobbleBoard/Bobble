@@ -67,6 +67,16 @@ const pending = new Map<
 /** Last status the supervisor broadcast — the source of the utility endpoint the
  * pi child points its reliability engine at (task #54). */
 let lastStatus: LlmStatus | null = null;
+/** When the chat model last became ready to answer (loaded, or back from a park). */
+let readySince: number | undefined;
+/**
+ * How long the chat model has been up and answering, in ms — undefined while
+ * none is (loading, parked, stopped). The memory guard's load grace reads it
+ * (gen/guardian-main.ts `chatReadyForMs`).
+ */
+export function chatReadyForMs(): number | undefined {
+  return readySince === undefined ? undefined : Date.now() - readySince;
+}
 /** The last park written to the engine-state file; null = not written yet this run. */
 let lastParked: string | undefined | null = null;
 
@@ -388,6 +398,16 @@ function ensureChild(): UtilityProcess {
       const before = lastStatus?.launchMode;
       const sawBefore = lastStatus?.visionReady;
       const reasonBefore = lastStatus?.blindReason;
+      const up = (st: LlmStatus | null): boolean =>
+        st !== null && st.phase === 'ready' && st.serverRunning && st.parked === undefined;
+      if (!up(message.status)) readySince = undefined;
+      else if (
+        !up(lastStatus) ||
+        lastStatus?.model?.id !== message.status.model?.id ||
+        lastStatus?.baseUrl !== message.status.baseUrl
+      ) {
+        readySince = Date.now();
+      }
       lastStatus = message.status;
       if (
         message.status.launchMode !== before ||

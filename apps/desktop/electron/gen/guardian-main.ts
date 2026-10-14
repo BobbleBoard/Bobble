@@ -94,6 +94,16 @@ export interface GuardianMainOptions {
    * pressure still parks it: the machine comes first.
    */
   readonly chatInUse?: () => boolean;
+  /**
+   * How long the chat model has been loaded and answering (ms), or undefined
+   * when none is. A model's own load pages ~13 GB in: on a 24 GB Mac beside
+   * Blender that reads as "swapping hard" for its first seconds. MEASURED
+   * 2026-10-13 (FLIP Fluids run 11): the 27B parked ONE second after it
+   * loaded and was woken ten seconds later by the send, a reload and a cold
+   * prompt for nothing. Inside {@link LOAD_GRACE_MS} a swap reading alone
+   * does not park it; the system's own critical pressure still does.
+   */
+  readonly chatReadyForMs?: () => number | undefined;
   /** Tell the app. Every change of verdict, and every shed. */
   readonly announce: (event: {
     verdict: GuardianVerdict;
@@ -124,6 +134,9 @@ export interface GuardianMain {
 }
 
 const TOTAL_GB = totalmem() / 1024 ** 3;
+
+/** How long a freshly loaded chat model is not parked for swapping alone. */
+export const LOAD_GRACE_MS = 90_000;
 
 /**
  * THE PROBE'S LIVE SEAM. `PI_GUARDIAN_PROBE_FILE` names a JSON file read on
@@ -227,7 +240,19 @@ export function startGuardian(opts: GuardianMainOptions): GuardianMain {
             // 27B is by itself on this Mac.
             const memoryOnly =
               !/swapping|stalled|critical/.test(reason) && probeOverrides().thrash !== true;
+            const readyFor = opts.chatReadyForMs?.();
+            const settling =
+              readyFor !== undefined && readyFor < LOAD_GRACE_MS && !/critical/.test(reason);
             if (
+              stopped.length === 0 &&
+              ended.length === 0 &&
+              opts.parkChatModel !== undefined &&
+              settling
+            ) {
+              log(
+                `KEEP the chat model (loaded ${Math.round(readyFor / 1000)}s ago — its own load reads as swapping): ${reason}`,
+              );
+            } else if (
               stopped.length === 0 &&
               ended.length === 0 &&
               opts.parkChatModel !== undefined &&

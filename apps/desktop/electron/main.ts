@@ -60,6 +60,7 @@ import { registerHelpIpc } from './help/help-main';
 import { registerImportIpc } from './import/import-main';
 import { idleUnloadMs, startIdleUnload } from './inference/idle-unload';
 import {
+  chatReadyForMs,
   getInferenceUtility,
   getLoadedModel,
   heavyJobEco,
@@ -887,6 +888,7 @@ function registerAppIpc(): void {
       chatInUse: () =>
         chatActivity.snapshot().busy ||
         (idleUnloadRef !== null && idleUnloadRef.state().idleForMs < idleUnloadMs()),
+      chatReadyForMs,
       announce: (event) => {
         const wc = mainWindow?.webContents ?? null;
         if (wc !== null && !wc.isDestroyed()) events.send(wc, 'gen:guardian', event);

@@ -15,6 +15,7 @@ const readings: {
   memoryFree?: number;
   memoryFreeNow?: number;
   memory?: 'normal' | 'warn' | 'critical';
+  swapIoPerSec?: number;
 }[] = [];
 vi.mock('@pi-desktop/inference', async (importOriginal) => {
   const real = await importOriginal<typeof import('@pi-desktop/inference')>();
@@ -27,7 +28,7 @@ vi.mock('@pi-desktop/inference', async (importOriginal) => {
   };
 });
 
-import { guardRun, pausables, startGuardian } from './guardian-main';
+import { guardRun, LOAD_GRACE_MS, pausables, startGuardian } from './guardian-main';
 
 describe('the memory guard in main', () => {
   it('pauses, resumes, and terminates the runs registered with it', async () => {
@@ -262,6 +263,52 @@ describe('a chat in use is not parked for full memory alone', () => {
     }
     readings.push({ memoryFree: 0.02 });
     expect(await g.refresh()).toBe('shed');
+    await new Promise((r) => setTimeout(r, 500));
+    expect(parks).toBe(2);
+    g.stop();
+  });
+});
+
+describe('a freshly loaded chat model is not parked for swapping alone', () => {
+  it('keeps it through the load grace, parks it for critical pressure, and after the grace', async () => {
+    let parks = 0;
+    let readyFor: number | undefined = 1_000;
+    const lines: string[] = [];
+    const g = startGuardian({
+      queue: () => null,
+      mode: () => 'auto',
+      reserveGB: () => undefined,
+      parkChatModel: async () => {
+        parks += 1;
+        return { ok: true };
+      },
+      chatInUse: () => true,
+      chatReadyForMs: () => readyFor,
+      announce: () => {},
+      log: (l) => lines.push(l),
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    // Its own load: the swap reading the 27B makes beside Blender.
+    readings.push({ memoryFree: 0.09, swapIoPerSec: 18_000 });
+    await g.refresh();
+    await new Promise((r) => setTimeout(r, 500));
+    expect(parks).toBe(0);
+    expect(lines.some((l) => /KEEP the chat model \(loaded 1s ago/.test(l))).toBe(true);
+
+    // The system's own critical verdict outranks the grace.
+    readings.push({ memory: 'critical' });
+    await g.refresh();
+    await new Promise((r) => setTimeout(r, 500));
+    expect(parks).toBe(1);
+
+    // Past the grace, a real thrash parks it as before.
+    readyFor = LOAD_GRACE_MS + 1;
+    for (let i = 0; i < 12; i += 1) {
+      readings.push({ memoryFree: 0.8 });
+      await g.refresh();
+    }
+    readings.push({ memoryFree: 0.09, swapIoPerSec: 18_000 });
+    await g.refresh();
     await new Promise((r) => setTimeout(r, 500));
     expect(parks).toBe(2);
     g.stop();
