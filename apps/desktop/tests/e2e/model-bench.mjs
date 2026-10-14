@@ -44,6 +44,7 @@ import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright-core';
+import { probeHome, REAL_CACHE, REAL_LIBRARY } from './harness.mjs';
 
 const require = createRequire(import.meta.url);
 const electronBinary = require('electron');
@@ -69,19 +70,30 @@ if (MODEL === undefined || OUT === undefined) {
 mkdirSync(OUT, { recursive: true });
 
 /*
- * PIN THE MODEL WHERE THE APP READS IT. Model selection is NOT in Electron's
- * userData — it lives in ~/.pi/desktop/settings.json and is shared by every
- * launch regardless of --user-data-dir, which is why a probe with a fresh
- * profile still runs whatever was last chosen by hand.
+ * A THROWAWAY HOME, THE REAL WEIGHTS. This used to pin the model by rewriting
+ * the person's own ~/.pi/desktop/settings.json (and restoring it at the end —
+ * unless the run died first) and to work in their real ~/Bobble. A probe never
+ * writes the person's settings: the home is a fresh one, the weights and
+ * engines come from the real library and cache (harness REAL_LIBRARY /
+ * REAL_CACHE), and a hub-downloaded model is registered for this home only
+ * (PI_PROBE_HUB_MODELS, as launchApp does).
  */
-const settingsPath = path.join(homedir(), '.pi/desktop/settings.json');
-const settingsBackup = readFileSync(settingsPath, 'utf8');
-const settings = JSON.parse(settingsBackup);
-settings.modelSelection = { mode: 'model', modelId: MODEL };
-writeFileSync(settingsPath, JSON.stringify(settings, null, 2));
-console.log(`[bench] pinned ${MODEL}`);
+const home = probeHome('model-bench');
+const settingsPath = path.join(home, '.pi/desktop/settings.json');
+mkdirSync(path.dirname(settingsPath), { recursive: true });
+writeFileSync(
+  settingsPath,
+  JSON.stringify({ userMode: 'power', modelSelection: { mode: 'model', modelId: MODEL } }, null, 2),
+);
+if (process.env.PI_PROBE_HUB_MODELS) {
+  writeFileSync(
+    path.join(home, '.pi/desktop/hf-models.json'),
+    readFileSync(process.env.PI_PROBE_HUB_MODELS, 'utf8'),
+  );
+}
+console.log(`[bench] pinned ${MODEL} in a throwaway home (${home})`);
 
-const workRoot = path.join(homedir(), 'Bobble');
+const workRoot = path.join(home, 'Bobble');
 const listWork = () => {
   try {
     return execFileSync(
@@ -99,7 +111,15 @@ const userDataDir = mkdtempSync(path.join(tmpdir(), 'pi-bench-udd-'));
 const app = await electron.launch({
   executablePath: electronBinary,
   args: [appRoot, `--user-data-dir=${userDataDir}`],
-  env: { ...process.env, PI_E2E: '1', PI_E2E_BACKGROUND: '1' },
+  env: {
+    ...process.env,
+    HOME: home,
+    HF_HOME: path.join(homedir(), '.cache', 'huggingface'),
+    PI_DESKTOP_CACHE_DIR: REAL_CACHE,
+    PI_DESKTOP_MODELS_DIR: REAL_LIBRARY,
+    PI_E2E: '1',
+    PI_E2E_BACKGROUND: '1',
+  },
 });
 const mainLog = [];
 app
@@ -339,7 +359,6 @@ try {
 } finally {
   writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ model: MODEL, results }, null, 2));
   writeFileSync(path.join(OUT, 'main.log'), mainLog.join('\n'));
-  writeFileSync(settingsPath, settingsBackup);
   await app.close().catch(() => undefined);
   console.log(`\n[bench] ${results.length} tasks → ${OUT}`);
 }
