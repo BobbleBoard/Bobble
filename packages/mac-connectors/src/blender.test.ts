@@ -208,3 +208,17 @@ describe('blender run hints at the moment of the mistake (FLIP run 20)', () => {
     expect(runHint('bpy.ops.mesh.primitive_cube_add()', 'result: {}', false)).toBe('');
   });
 });
+
+describe('blender run executes as if from the 3D viewport (FLIP run 21)', () => {
+  it('wraps the code in a VIEW_3D temp_override, falling back to a plain run', async () => {
+    const { inViewContext } = await import('./blender.js');
+    const wrapped = inViewContext(
+      'bpy.ops.flip_fluid_operators.add_quick_liquid()\nresult["ok"] = 1',
+    );
+    expect(wrapped).toContain(
+      '_bobble_code = "bpy.ops.flip_fluid_operators.add_quick_liquid()\\nresult[\\"ok\\"] = 1"',
+    );
+    expect(wrapped).toContain('temp_override(**_bobble_ctx)');
+    expect(wrapped).toContain('exec(compile(_bobble_code, "<string>", "exec"), globals())');
+  });
+});

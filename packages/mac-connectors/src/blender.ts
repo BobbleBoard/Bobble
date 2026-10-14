@@ -449,3 +449,34 @@ export function runHint(code: string, replyText: string, isError: boolean): stri
   }
   return hints.length > 0 ? `\n\n[${hints.join(' ')}]` : '';
 }
+
+/**
+ * CODE RUNS AS IF FROM THE 3D VIEWPORT. The add-on executes code from a timer,
+ * where `bpy.context` has no area — so every operator that polls for a
+ * viewport fails. MEASURED 2026-10-14 (FLIP Fluids run 21, the 27B): it found
+ * `flip_fluid_operators.add_quick_liquid()` with `blender api`, ran it, and got
+ * "flip_fluid_add.poll() failed, context is incorrect" — the domain made, the
+ * liquid not. The model's code now runs inside `temp_override` for the open
+ * window's VIEW_3D area (its own text, compiled as "<string>", so a
+ * traceback's line numbers are the model's), and as before when there is none.
+ */
+export function inViewContext(code: string): string {
+  return `
+import bpy as _bobble_bpy
+_bobble_code = ${JSON.stringify(code)}
+_bobble_ctx = None
+for _w in _bobble_bpy.context.window_manager.windows:
+    for _a in _w.screen.areas:
+        if _a.type == "VIEW_3D":
+            _r = next((r for r in _a.regions if r.type == "WINDOW"), None)
+            _bobble_ctx = dict(window=_w, screen=_w.screen, area=_a, region=_r)
+            break
+    if _bobble_ctx is not None:
+        break
+if _bobble_ctx is not None:
+    with _bobble_bpy.context.temp_override(**_bobble_ctx):
+        exec(compile(_bobble_code, "<string>", "exec"), globals())
+else:
+    exec(compile(_bobble_code, "<string>", "exec"), globals())
+`;
+}

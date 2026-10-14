@@ -45,6 +45,7 @@ import {
   findBlenderApp,
   formatReply,
   installCode,
+  inViewContext,
   RENDER_TIMEOUT_MS,
   type RenderLook,
   renderCode,
@@ -968,7 +969,7 @@ export function registerBlenderTools(pi: ExtensionAPI, options: MacConnectorsOpt
       if (code.trim() === '') {
         return textResult('Nothing to run: pass code, or a .py file as file.', { isError: true });
       }
-      const r = await run(blenderPreamble(cwd, file) + code, 120_000, signal);
+      const r = await run(blenderPreamble(cwd, file) + inViewContext(code), 120_000, signal);
       return textResult(r.text + runHint(code, r.text, r.isError), { isError: r.isError });
     },
   });
