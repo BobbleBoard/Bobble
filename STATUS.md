@@ -1,6 +1,6 @@
 # Bobble — status
 
-Updated: 2026-10-12 · the Google guide: one ring per page, no arrows, both Continue buttons the same pill; its marks centred by geometry and its flow said in words; the quick panel at the bottom of the screen (answers grow up); "What is this?" beside every permission, answered by the local model; Google's pages annotated in Bobble; Google's setup no longer opens behind Settings
+Updated: 2026-10-14 · the FLIP Fluids night: 22 commits from 16 runs, FLIP now installs on the 27B and LFM2.5; LFM2.5-24B-A2B measured (~6× faster per step, sloppier); 60 GB of redundant image weights freed; a memory-guard park between a task's steps no longer ends the task (the FLIP Fluids blocker); LFM2.5-24B-A2B checked as a candidate; the Google guide: one ring per page, no arrows, both Continue buttons the same pill; its marks centred by geometry and its flow said in words; the quick panel at the bottom of the screen (answers grow up); "What is this?" beside every permission, answered by the local model; Google's pages annotated in Bobble; Google's setup no longer opens behind Settings
 
 ## Where we are (refreshed at the end of every task)
 
@@ -79,6 +79,47 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
   - check the address says accounts.google.com;
   - "Google hasn't verified this app" is expected for your own key;
   - tick what Bobble may use.
+- **A memory-guard park mid-task no longer ends the task** (`a07dc19d`), the blocker from FLIP Fluids run 9. The guard may still park the model when the Mac swaps hard; the model's next request now waits for as long as the app holds it parked (it said "engine not running" after 3 minutes), and the vision switch never relaunches the server under a running task or onto a parked model (that is how the resume found "no server"). `park-midturn-probe.mjs` replays it on the 4B: before, the "engine was not running" card; after, both steps finish. FLIP run 10 waits for the charger (battery 9%).
+- **FLIP Fluids runs 11–12 (unattended night, 2026-10-14).** Run 11 showed the mid-task unload fix working live: the guard unloaded the 27B at 4.5 min, reloaded it 61 s later, and the task went on. It also surfaced four more harness bugs, each fixed and committed:
+  - the guard unloaded a model 1 s after it loaded, because its own page-in reads as swapping (`df52275d`: a 90 s load grace, critical pressure still unloads);
+  - the context trim left a bare "[701 chars elided to fit context]" where long commands had been, and the model sent it back as its next command 7 times, one of them put to the person as a card (`fae99ece`: keep the command's first 160 characters, catch the marker anywhere, refuse before any review);
+  - a grep that found nothing was annotated "did not happen", and the model invented an encoding theory (`610216dd`: "the search found no match");
+  - `blender run` executed in Blender's working directory `/`, so the model's relative paths missed and the add-on never installed (`4d2d975c`: every run starts in the chat's folder).
+
+  Runs 12 and 13 found three more:
+  - the model guessed Blender 5.2's extension API (`bpy.ops.extensions.install`, `bpy.extensions`), all errors (`229e7503`: a `blender install <zip>` verb that installs an extension or a legacy add-on the right way and enables it, verified headless on Blender 5.2);
+  - on the memory-tight ~12k window the prompt reached 12.2k tokens, and two replies were cut off at the window's end, one mid-command, ending the task (`df6c5376`: both providers keep a quarter of the window for the reply and trim before sending; MLX had no trimming at all);
+  - `model-bench.mjs` rewrote the person's real settings.json (`d2e75a51`: a throwaway home).
+
+  Runs 14 and 15 found the rest:
+  - the model found `blender install` at once, but the probe refused it (fixed: a person who asked for FLIP would allow it);
+  - `read <file>` as a bash command hits the shell builtin (`d4ae35a0`: said in words);
+  - a tool behind the bash-CLI bridge got the workspace ROOT as its folder, not the chat folder `pwd` shows, so `blender install flip_fluids.zip` missed. The model invented a sandbox and a made-up home folder, then degenerated into garbled commands (`cc0f9a9f`: the shell's folder travels with every bridged command).
+
+  Runs 16 to 18:
+  - **Run 18 (llama.cpp Q3) enabled FLIP Fluids** (`bl_ext.user_default.flip_fluids_addon`): 1 of the 4 checks now passes.
+  - Blender errors led with the add-on server's own frames, so the model read a FileNotFoundError as "a bug in blender install" (`f3f7ab9c`: the exception leads; `blender install` checks the file and lists what is there).
+  - **Run 17 (MLX 4-bit + DSpark) also installed it**, but thrashed beside Blender (30–40k swap pages/s for 20 min, a decode round a minute) while the free figure read 33–53% (`6dc32137`: a severe swap counts as a thrash after ~2 min).
+  - On a 12k window, 55 steps did not fit even with all output trimmed (`325cbee7`: whole older steps go, in blocks of 8, with a note of what they ran).
+  - The model learned the add-on's API by grepping a mistyped temp path (`d37046ed`: `blender api <word>` asks the running Blender; "flip" returns `flip_fluid_operators.add_quick_liquid()`).
+  - Missing from the library: 6 MLX models (~26 GB, incl. the 27B's DFlash2 drafter), not deleted by this session; all on HF (`deliverables/autonomous-2026-10-13/missing-mlx-models.txt`).
+
+  Runs 19 to 21:
+  - **Root cause of the "readreadread…" degeneration (run 19) and the `read`-garbage in runs 14–15:** the intent-bias feature put `logit_bias [["read", 6]]` on every request, and a logit bias reaches EVERY token of the reply (`983dd085`: bias only a `_tail` key, never a whole plain name). This affected every bash-CLI chat, not just this test.
+  - The model wrote its own installer despite `blender install` in the list (`58220ac9`: a failing installer or missing operator gets the right command named in the result).
+  - **Run 21 used `blender api flip`**, found `add_quick_liquid()`, and hit "poll() failed, context is incorrect": code ran from a timer with no 3D viewport (`e5e1c5f2`: `blender run` executes inside a VIEW_3D temp_override).
+
+  Runs 22–26:
+  - Step dropping protects the task's leading user messages (`42a07b7c`).
+  - The FLIP probe clears stale homes (`aaa65423`) and answers as the person would (`3ae9f5ee`; it had answered "Something else…" then "Skip" to a proper install question).
+  - **Where it stands:** the add-on installs and enables on both models (runs 17, 18, 22, 24). No run has yet built, baked and rendered the scene. Run 26 shows the 27B Q3's own limits: the source tree fetched instead of the release, a made-up path, and "installed and enabled" claimed against its own checks.
+  - Full run table: `deliverables/flip-2026-10-13/REPORT.md`.
+
+  An outside watchdog (`scripts/oom-watchdog.mjs`) guards every unattended run.
+- **Image models, side by side** (1024², the same prompt and seed, wall time including load): FLUX.2 klein **22 s**, exact "OPEN LATE" text and the best composition; FLUX.1-schnell 28 s, two signs; Z-Image-Turbo 44 s, exact text; Qwen-Image 2.1 (the default) 95 s, garbled "OPEN". One prompt, not a verdict, but klein is 4× faster and was better here; worth deciding whether it should be the default. FLUX.1-schnell (9 GB) deleted as superseded by klein (`deliverables/autonomous-2026-10-13/images/image-models-1024.png`).
+- **Disk:** 69 GB freed (Qwen-Image 2.1's leftover full weights, a duplicate Mage-Flow, an unused ComfyUI GGUF, a partial download, FLUX.1-schnell), each verified still on Hugging Face and unread by the app (`deliverables/autonomous-2026-10-13/deletions.log`).
+- **LFM2.5-24B-A2B** (the user's find), tested on the FLIP task beside the 27B: the first-party QAD Q4_0 (13.58 GB, `lfm2moe`, 4 of 64 experts active) runs on the pinned llama.cpp b10603 and fits beside Blender. It is **~6× faster per step** (115 tool calls in 11 min; the 27B makes 30–57 in 20–27 min) and enabled FLIP Fluids in run 24, but it is sloppier: mistyped paths, repeated commands, an invented download URL. At the app's Qwen-tuned temperature 0.8 it broke llama.cpp's LFM2 tool-call parser once, which ended a task (`4773d6c9`: Liquid's own sampling for LFM2, and a cooler retry of an unparseable reply). Promising as a fast worker; not yet as reliable as the 27B for multi-step planning.
+- **Idea noted — tune the decision model to catch prompt injections** (the user): d1-3B judging what tools bring back, beside the bash reviewer. Backlog, not started.
 - **The Google guide, simplified**: one ring per page and no arrows (the user: "do we need arrows here at all?" — the ring already marks the one thing to press). The ringed Continue had lost its pill shape to the ring rule's radius; both Continue buttons now match. The probe checks one shape for both and one ring per page.
 - **The Google guide, fixed again** after the user found marks off-centre in their circles (avatars, the warning), a redundant label, and no word on what happens on click. The marks are now drawn as SVG on the circle's centre and measured within ¼px. The heading says Sign in opens Google's page straight away and Bobble finishes on its own. No titles wrap a single word.
 - **The Google guide, redrawn** after the user called the first one coarse: one step per row with the sketch beside its words, real small text in place of grey bars, and one ringed target with a fine arrow per sketch. The explainer stays a closed ? until clicked.
