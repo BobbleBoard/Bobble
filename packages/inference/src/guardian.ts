@@ -118,6 +118,8 @@ export interface GuardianLimits {
    * burst is given this many readings before it is called a thrash.
    */
   readonly hotReadingsWithRoom: number;
+  /** Swap I/O (pages/s) so heavy the free figure is not believed: it counts as no room. */
+  readonly severeSwapPagesPerSec: number;
 }
 
 /*
@@ -182,6 +184,7 @@ export function limitsFor(mode: PowerMode): GuardianLimits {
      */
     hotReadings: 8,
     hotReadingsWithRoom: 40,
+    severeSwapPagesPerSec: 15_000,
   };
 }
 
@@ -285,11 +288,21 @@ export function judge(reading: GuardianReading, limits: GuardianLimits): Guardia
     return { verdict: 'pause', reason: `${pct}% of memory is free` };
   }
   if (swapping) {
+    /*
+     * A SEVERE SWAP HAS NO ROOM, WHATEVER THE FREE FIGURE SAYS. The room
+     * allowance (`hotReadingsWithRoom`, ~10 minutes) is for a load burst on a
+     * machine with memory to spare. MEASURED 2026-10-14 (FLIP Fluids run 17:
+     * the 27B MLX 4-bit + its DSpark drafter beside Blender): 30–40k pages/s
+     * for over twenty minutes, a decode round every 50–64 s, while the free
+     * figure read 33–53% — MLX's wired GPU memory is not in it. At this rate
+     * the burst is the machine, so it escalates on the no-room clock.
+     */
+    const severe = (reading.swapIoPerSec ?? 0) >= limits.severeSwapPagesPerSec;
     return {
       verdict: 'hold',
-      reason: `the machine is swapping (${Math.round(reading.swapIoPerSec ?? 0)} pages/s)`,
+      reason: `the machine is swapping${severe ? ' hard' : ''} (${Math.round(reading.swapIoPerSec ?? 0)} pages/s)`,
       hot: true,
-      room: true,
+      room: !severe,
     };
   }
   if (reading.memory === 'warn') {

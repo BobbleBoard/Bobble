@@ -179,6 +179,23 @@ describe('settle', () => {
     expect(AUTO.hotReadingsWithRoom).toBeGreaterThan(AUTO.hotReadings);
   });
 
+  it('a severe swap has no room, whatever the free figure says (FLIP run 17)', () => {
+    // 35,000 pages/s with 45% "free" (MLX's wired memory is not in that figure).
+    const j = judge({ sources: ['test'], memoryFree: 0.45, swapIoPerSec: 35_000 }, AUTO);
+    expect(j.verdict).toBe('hold');
+    expect(j.hot).toBe(true);
+    expect(j.room).toBe(false);
+    expect(j.reason).toMatch(/swapping hard/);
+    // So it escalates on the short clock: about two minutes, not ten.
+    let hotStreak = 0;
+    for (let i = 1; i < AUTO.hotReadings; i++)
+      hotStreak = settle(j, 'hold', 0, AUTO, hotStreak).hotStreak;
+    expect(settle(j, 'hold', 0, AUTO, hotStreak).verdict).toBe('shed');
+    // An ordinary burst with memory to spare keeps the long allowance.
+    const burst = judge({ sources: ['test'], memoryFree: 0.45, swapIoPerSec: 5_000 }, AUTO);
+    expect(burst.room).toBe(true);
+  });
+
   it('a burst that ends resets the count', () => {
     const hot = { verdict: 'hold' as const, reason: 'swapping', hot: true };
     const a = settle(hot, 'calm', 0, AUTO, 0);
