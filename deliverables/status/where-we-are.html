@@ -172,7 +172,7 @@
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
     <span class="chip">Updated <b>2026-10-14</b></span>
-    <span class="chip">main <b>61137459</b></span>
+    <span class="chip">main <b>ad6957ed</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -191,6 +191,7 @@
       <li><b>The quick panel sits at the bottom of the screen</b>, as ChatGPT's and Claude's do. The answer rises from the field, as in the chat, with the newest line next to the input.</li>
       <li><b>"What is this?" beside every permission.</b> Each permission card has a ? that says why Bobble is asking. It offers "What is this?", "Who gets this data?" and "How can I be sure this is safe?", and takes any other question. The model on your Mac answers from the facts of that one request. It says when the facts don't cover something, and never pushes you towards yes.</li>
       <li><b>Google's pages, annotated in Bobble.</b> Google won't allow its sign-in inside an app, so the real page stays in your browser. The sign-in step shows sketches of Google's pages with arrows: check the address says accounts.google.com; "hasn't verified this app" is expected for your own key; tick what Bobble may use.</li>
+      <li><b>Cleaner pictures and a clearer sidebar:</b> a picture never shows broken (one that cannot load leaves no card; a slow one appears when ready), no caption bar under cards, a sidebar with a real edge and dividers, coloured studio icons, a tinted active chat, and a stronger teal.</li>
       <li><b>An Overview panel</b> beside the canvas, like the Claude desktop app's: environment (folder, git branch, model, effort, how much the reviewer asks, switches for vision, computer use and full access), context used, the chat's outputs, its changes and what is running. A list icon at the top right opens it.</li>
       <li><b>FLIP Fluids, overnight (runs 10–22):</b> fourteen harness fixes, each from a run: the install verb (FLIP now installs and enables), <code>blender api</code> to look up an add-on's operators, code run as if from the 3D viewport, the shell's folder carried into every bridged command, whole old steps trimmed when a 12k window fills, room kept for the answer, a severe swap treated as a thrash, and the root cause of the "readreadread" degeneration (a +6 logit bias on the word "read" on every request).</li>
       <li><b>A memory-guard unload mid-task no longer ends the task</b> (the FLIP Fluids blocker): the model's next request waits for as long as Bobble holds it unloaded, and the vision switch never restarts the engine under a running task. Checked before/after on the 4B.</li>
@@ -205,6 +206,7 @@
       <li>Checked headless: 3,833 + 452 unit tests, the panel probe 76/76, and the explainer probe. The explainer was graded on Qwen3.5 4B at 1–2 s per answer. Installed.</li>
     </ul>
     <div class="shots">
+      <figure><a href="images/sidebar-before-after.png" target="_blank" rel="noopener"><img src="images/sidebar-before-after.png" alt="The dark sidebar before and after: dividers between groups, coloured studio icons, a teal active chat"></a><figcaption>The sidebar, before and after</figcaption></figure>
       <figure><a href="images/overview-with-canvas.png" target="_blank" rel="noopener"><img src="images/overview-with-canvas.png" alt="The chat, a markdown file in the canvas, and the Overview panel's cards side by side"></a><figcaption>The Overview panel beside the canvas</figcaption></figure>
       <figure><a href="images/image-models-1024.png" target="_blank" rel="noopener"><img src="images/image-models-1024.png" alt="Four pictures of a reading nook with a sleeping ginger cat and an OPEN LATE chalkboard, one per image model, with their times"></a><figcaption>Image models, side by side</figcaption></figure>
       <figure><a href="images/park-after-fixed.png" target="_blank" rel="noopener"><img src="images/park-after-fixed.png" alt="A chat where both bash steps finished after the model was unloaded and reloaded mid-task"></a><figcaption>A mid-task unload no longer ends the task</figcaption></figure>
@@ -433,7 +435,7 @@
           <li><span class="x">main</span><span class="w"><code>38bf80c1</code>, 58 commits ahead of GitHub (a push waits on your OK)</span></li>
           <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">same as main</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
-          <li><span class="x">Installed build</span><span class="w"><code>61137459</code>, with the Overview panel</span></li>
+          <li><span class="x">Installed build</span><span class="w"><code>ad6957ed</code></span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
         </ul>
       </div>
