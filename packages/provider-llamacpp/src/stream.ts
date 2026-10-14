@@ -512,6 +512,10 @@ async function readBody(res: Response): Promise<AsyncIterable<Uint8Array>> {
 
 /** Flatten a `Headers` object to a plain record for pi's `onResponse` hook. Best-
  * effort: a mock/non-standard headers object degrades to an empty record. */
+/** The engine's word for a reply its tool-call parser could not read. */
+export const MALFORMED_OUTPUT =
+  /does not match the expected[\w -]*format|failed to parse (?:the )?(?:tool|output|response)/i;
+
 /** How long a request waits for a parked or restarting server (see fetchWhenBack). */
 export const SERVER_RETURN_WAIT_MS = 180_000;
 export const SERVER_RETURN_POLL_MS = 500;
@@ -966,6 +970,8 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
         let sendContext = pruned.context;
         /** The body that got through (after any trimming) — what a stalled attempt sends again. */
         let sentBody: Record<string, unknown> | undefined;
+        /** One cooler resend for output the engine could not parse (MALFORMED_OUTPUT). */
+        let parseRetried = false;
         const open = async (signal: AbortSignal): Promise<Response> => {
           if (sentBody !== undefined) {
             // A stalled attempt, sent again as it was: the hooks already ran on it.
@@ -1100,6 +1106,29 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
             break;
           } catch (error) {
             const stall = watch?.stalled;
+            /*
+             * OUTPUT THE ENGINE COULD NOT PARSE IS ONE BAD SAMPLE, NOT THE END OF
+             * THE TASK. MEASURED 2026-10-14 (FLIP Fluids run 23, LFM2.5-24B-A2B):
+             * "The model produced output that does not match the expected
+             * peg-native format" — llama.cpp's tool-call parser refused one
+             * reply, and the whole turn ended. Sent again once, cooler.
+             */
+            if (
+              stall === undefined &&
+              !parseRetried &&
+              sentBody !== undefined &&
+              options?.signal?.aborted !== true &&
+              MALFORMED_OUTPUT.test(error instanceof Error ? error.message : String(error))
+            ) {
+              parseRetried = true;
+              const t = typeof sentBody.temperature === 'number' ? sentBody.temperature : 0.8;
+              sentBody = { ...sentBody, temperature: Math.round(Math.min(0.3, t / 2) * 100) / 100 };
+              process.stderr.write(
+                `[pi-llm] the engine could not parse the model's output — sending it again once, cooler (temperature ${String(sentBody.temperature)})\n`,
+              );
+              restart();
+              continue;
+            }
             if (stall === undefined || options?.signal?.aborted === true) throw error;
             const retrying = attempt <= STALL_RETRIES;
             process.stderr.write(`${stallLogLine(stall, attempt, retrying)}\n`);

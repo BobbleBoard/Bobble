@@ -137,3 +137,21 @@ describe('the user’s own thinking cap', () => {
     expect(body.thinking_budget_tokens).toBeUndefined();
   });
 });
+
+describe('applyFamilySampling (FLIP run 23)', () => {
+  it("gives LFM2 Liquid's own sampling where the app's defaults stood, and keeps what the person set", async () => {
+    const { applyFamilySampling } = await import('./advanced-hook.js');
+    const lfm = applyFamilySampling({
+      model: 'liquidai-lfm2-5-24b-a2b-gguf-qad-q4-0',
+      temperature: 0.8,
+      min_p: 0,
+      repeat_penalty: 1,
+    });
+    expect(lfm).toMatchObject({ temperature: 0.3, min_p: 0.15, repeat_penalty: 1.05 });
+    const mine = applyFamilySampling({ model: 'lfm2.5-1.2b', temperature: 0.55, min_p: 0 });
+    expect(mine.temperature).toBe(0.55);
+    expect(mine.min_p).toBe(0.15);
+    const qwen = applyFamilySampling({ model: 'qwen3.8-27b-mtp', temperature: 0.8 });
+    expect(qwen.temperature).toBe(0.8);
+  });
+});

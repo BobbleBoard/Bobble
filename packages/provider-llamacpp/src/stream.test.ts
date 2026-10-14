@@ -853,6 +853,35 @@ describe('createLlamaCppStream — context-overflow recovery', () => {
     expect(msgs.filter((m) => m.role === 'tool')[0]?.content).toBe('A'.repeat(40_000));
   });
 
+  it('sends a reply the engine could not parse again once, cooler (FLIP run 23)', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    let calls = 0;
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(init.body as string));
+      calls += 1;
+      async function* body(): AsyncGenerator<Uint8Array> {
+        const enc = new TextEncoder();
+        if (calls === 1) {
+          yield enc.encode(
+            `data: ${JSON.stringify({ error: { code: 500, message: 'The model produced output that does not match the expected peg-native format' } })}\n\n`,
+          );
+          return;
+        }
+        yield enc.encode(
+          `data: ${JSON.stringify({ choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] })}\n\n`,
+        );
+        yield enc.encode('data: [DONE]\n\n');
+      }
+      return { ok: true, status: 200, headers: new Headers(), body: body() } as unknown as Response;
+    }) as unknown as typeof fetch;
+    const { final } = await consume(
+      createLlamaCppStream({ fetchImpl })(makeModel(), emptyContext()),
+    );
+    expect(final.stopReason).toBe('stop');
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]?.temperature).toBeLessThanOrEqual(0.3);
+  });
+
   it('never dumps the raw HTTP/JSON blob — a clean message on unrecoverable overflow', async () => {
     // No tool results to trim → recovery can't help → clean, short message.
     const { fetchImpl } = overflowThenOk(99, OVERFLOW_BODY);

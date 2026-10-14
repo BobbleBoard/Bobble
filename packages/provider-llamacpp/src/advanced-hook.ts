@@ -90,6 +90,39 @@ export function applySamplingOverride(
 }
 
 /**
+ * A MODEL FAMILY'S OWN SAMPLING, WHERE THE PERSON KEPT THE APP'S DEFAULTS.
+ *
+ * The app's defaults (temperature 0.8, top-p 0.9, top-k 50, min-p 0, no
+ * repeat penalty, DRY on the server) were tuned to break Qwen's repetition
+ * grooves. LiquidAI's LFM2 cards recommend temperature 0.3, min-p 0.15 and a
+ * 1.05 repetition penalty. MEASURED 2026-10-14 (FLIP Fluids run 23,
+ * LFM2.5-24B-A2B on llama.cpp): at 0.8 it once wrote a tool call as text in
+ * another model's XML, then produced output llama.cpp's LFM2 parser rejected
+ * ("does not match the expected peg-native format") and the task ended.
+ * Only a field still at the app default is replaced — a value the person set
+ * is theirs.
+ */
+const APP_DEFAULT_SAMPLING = { temperature: 0.8, min_p: 0, repeat_penalty: 1 } as const;
+const FAMILY_SAMPLING: ReadonlyArray<{
+  readonly match: RegExp;
+  readonly set: Partial<Record<keyof typeof APP_DEFAULT_SAMPLING, number>>;
+}> = [{ match: /lfm2/i, set: { temperature: 0.3, min_p: 0.15, repeat_penalty: 1.05 } }];
+
+export function applyFamilySampling(body: Record<string, unknown>): Record<string, unknown> {
+  const model = typeof body.model === 'string' ? body.model : '';
+  const family = FAMILY_SAMPLING.find((f) => f.match.test(model));
+  if (family === undefined) return body;
+  for (const [key, value] of Object.entries(family.set) as [
+    keyof typeof APP_DEFAULT_SAMPLING,
+    number,
+  ][]) {
+    const now = body[key];
+    if (now === undefined || now === APP_DEFAULT_SAMPLING[key]) body[key] = value;
+  }
+  return body;
+}
+
+/**
  * Pull the ground truth out of an OpenAI-shaped chat body. Returns null when the
  * payload isn't a chat body (e.g. a non-llamacpp provider) so the hook stays a
  * safe no-op there.
@@ -161,6 +194,7 @@ export function registerAdvancedParamsHook(
     if (typeof payload !== 'object' || payload === null) return payload;
     const body = payload as Record<string, unknown>;
     applySamplingOverride(body, readSampling());
+    applyFamilySampling(body);
     const gt = extractGroundTruth(body);
     // Diagnostic (off by default): with PI_ADV_DEBUG_TOOLS set to a file path,
     // append the ACTIVE tool names the model is actually being sent each request.
