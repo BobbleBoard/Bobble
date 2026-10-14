@@ -1143,15 +1143,20 @@ const bobbleLight: ThemeTokens = {
   },
   /*
    * THE ACCENT IS TEAL — the design language's (2026-10-07): the mark's own
-   * teal, at its ink step so white text on it holds 5.9:1. System blue now
-   * belongs to the agent's cursor and its status pill alone (agent-cursor.ts),
-   * so a blue thing on screen is always Bobble at work.
+   * teal, at its ink step. System blue now belongs to the agent's cursor and
+   * its status pill alone (agent-cursor.ts), so a blue thing on screen is
+   * always Bobble at work.
+   *
+   * Fully saturated and a step lighter since 2026-10-14 (the user: "the accent
+   * color could use a little more saturation/brightness"): #0a7272 was 84%
+   * saturated with a grey in it. #007d7d holds white text at 5.0:1 and reads
+   * at 4.6:1 as text on the page, both over AA; the hover step keeps 4.6:1.
    */
   accent: {
-    primary: '#0a7272', // teal-ink — the ONLY accent in the chrome
-    hover: '#0b7d7d',
-    active: '#075e5e',
-    subtle: '#0a72721a',
+    primary: '#007d7d', // teal — the ONLY accent in the chrome
+    hover: '#008282',
+    active: '#006767',
+    subtle: '#007d7d1f',
   },
   status: {
     info: { bg: '#e8f2fd', fg: '#0058b0', border: '#a7cdf7', solid: '#007aff' },
@@ -1253,13 +1258,15 @@ const bobbleDark: ThemeTokens = {
     focus: '#5ddcdb',
   },
   /* A mid teal, not the mark's neon #2bd0d0: a column of filled Download
-     buttons in that shade was the loudest thing on the Models page. Dark ink
-     on it holds 5.2:1, and as text on graphite it holds 5.9:1. */
+     buttons in that shade was the loudest thing on the Models page.
+     Fully saturated since 2026-10-14 (was #16a3a3, 76%), at the same lightness:
+     a switch's white knob holds 3:1 against it, which a brighter teal would
+     lose. Dark ink on it holds 5.3:1, and as text on graphite it holds 6.1:1. */
   accent: {
-    primary: '#16a3a3', // teal (dark) — the design language's accent
-    hover: '#1fb3b3',
-    active: '#128f8f',
-    subtle: '#16a3a329',
+    primary: '#00a6a6', // teal (dark) — the design language's accent
+    hover: '#00b1b1',
+    active: '#009a9a',
+    subtle: '#00a6a62e',
   },
   status: {
     info: { bg: '#0a84ff24', fg: '#6cb2ff', border: '#0a84ff66', solid: '#0a84ff' },

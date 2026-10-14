@@ -1208,6 +1208,10 @@
   background: var(--pd-text-link);
   box-shadow: none;
 }
+/* …including Bobble's accent fill (controls.css). */
+:where(:root[data-flavor="bobble"]) .tp-toggle[data-on="true"] {
+  background: var(--pd-accent-primary);
+}
 .tp-toggle:disabled {
   opacity: 0.5;
 }

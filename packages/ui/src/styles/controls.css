@@ -29,6 +29,17 @@
   box-shadow: none;
 }
 
+/*
+ * BOBBLE FILLS AN ON-STATE WITH ITS ACCENT. The link teal above is a TEXT
+ * colour, and in dark mode a pale one (#5ddcdb), so a switch drawn in it read
+ * pastel with the white knob nearly lost in it (the user, 2026-10-14). `:where`
+ * keeps this at the base rule's weight, so a switch that means something else
+ * when on (Full access, red) still says so.
+ */
+:where(:root[data-flavor="bobble"]) .pd-switch[data-state="checked"] {
+  background: var(--pd-accent-primary);
+}
+
 .pd-switch:disabled {
   opacity: 0.5;
   pointer-events: none;
@@ -92,6 +103,11 @@
   background: var(--pd-text-link);
   box-shadow: none;
   color: var(--pd-text-on-accent);
+}
+
+:where(:root[data-flavor="bobble"]) .pd-checkbox[data-state="checked"],
+:where(:root[data-flavor="bobble"]) .pd-checkbox[data-state="indeterminate"] {
+  background: var(--pd-accent-primary);
 }
 
 .pd-checkbox:disabled {
