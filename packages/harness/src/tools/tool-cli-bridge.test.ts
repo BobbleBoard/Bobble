@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -173,6 +173,40 @@ describe('the installed shell', () => {
         timeout: 15_000,
       });
       expect(stdout).toContain('media');
+    } finally {
+      handle.dispose();
+    }
+  });
+
+  it("a command's working folder reaches the tool (FLIP run 15)", async () => {
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    const shimDir = mkdtempSync(path.join(tmpdir(), 'toolcli-cwd-'));
+    const workDir = mkdtempSync(path.join(tmpdir(), 'toolcli-work-'));
+    dirs.push(shimDir, workDir);
+    const seen: (string | undefined)[] = [];
+    const h: ToolCliHost = {
+      ...host(),
+      call: async (_name, _args, _signal, cwd) => {
+        seen.push(cwd);
+        return { text: 'ok', isError: false };
+      },
+    };
+    const handle = registerToolCli(h, {
+      shimDir,
+      socketPath: path.join(shimDir, 's.sock'),
+      env,
+      execPath: process.execPath,
+    });
+    try {
+      await run(path.join(shimDir, 'media'), ['generate', 'image', 'a fox'], {
+        env: { ...env, ELECTRON_RUN_AS_NODE: '1' },
+        cwd: workDir,
+        timeout: 15_000,
+      });
+      // macOS reports /private/var/… for a /var/… temp dir: compare real paths.
+      expect(seen.map((d) => (d === undefined ? d : realpathSync(d)))).toEqual([
+        realpathSync(workDir),
+      ]);
     } finally {
       handle.dispose();
     }

@@ -1782,3 +1782,24 @@ describe('a context-trim marker is not an argument (FLIP run 8)', () => {
     ).toBeNull();
   });
 });
+
+describe('withCwd — a tool context with the shell folder swapped in (FLIP run 15)', () => {
+  it('answers cwd from the shell and everything else from the real context, methods bound', async () => {
+    const { withCwd } = await import('./index.js');
+    class Ctx {
+      #secret = 'kept';
+      readonly cwd = '/workspace-root';
+      readonly hasUI = true;
+      reveal(): string {
+        return this.#secret;
+      }
+    }
+    const real = new Ctx();
+    const ctx = withCwd(real, '/workspace-root/chat-folder');
+    expect(ctx?.cwd).toBe('/workspace-root/chat-folder');
+    expect(ctx?.hasUI).toBe(true);
+    expect(ctx?.reveal()).toBe('kept');
+    expect(withCwd(real, undefined)).toBe(real);
+    expect(withCwd(undefined, '/x')).toBeUndefined();
+  });
+});

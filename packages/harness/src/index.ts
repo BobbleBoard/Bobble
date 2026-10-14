@@ -37,6 +37,25 @@ import { createBashToolDefinition } from '@mariozechner/pi-coding-agent';
 import { currentAppleToolName } from '@pi-desktop/mac-connectors/tool-names';
 import { isElidedArgument } from '@pi-desktop/provider-llamacpp';
 
+/**
+ * pi's tool context with `cwd` swapped for the shell's — everything else read
+ * from the real context, its methods bound to it (it may keep private state).
+ * See tool-cli-bridge.ts `handle` for why a command's folder must travel.
+ */
+export function withCwd<T extends object>(
+  ctx: T | undefined,
+  cwd: string | undefined,
+): T | undefined {
+  if (ctx === undefined || cwd === undefined) return ctx;
+  return new Proxy(ctx, {
+    get(target, prop) {
+      if (prop === 'cwd') return cwd;
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+}
+
 /** The refusal for a call that carries a context-trim marker (see admitToolCall). */
 const ELIDED_ARGUMENT_REFUSAL =
   'One of these arguments carries "[… chars elided to fit context]": the marker left where an ' +
@@ -2462,7 +2481,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       {
         tools: cliVisibleTools,
         groups: () => toolCliGroups(),
-        call: async (name, args, signal) => {
+        call: async (name, args, signal, cwd) => {
           const target = cliRunnable(name);
           if (target === undefined) {
             return { text: `${name}: not registered in this build.`, isError: true };
@@ -2496,7 +2515,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
             args,
             signal,
             undefined,
-            runtime.currentCtx ?? undefined,
+            withCwd(runtime.currentCtx ?? undefined, cwd),
           )) as {
             content?: { type: string; text?: string; data?: string; mimeType?: string }[];
             isError?: boolean;

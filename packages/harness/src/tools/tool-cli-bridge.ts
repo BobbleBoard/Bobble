@@ -56,6 +56,8 @@ export interface ToolCliHost {
     name: string,
     args: Record<string, unknown>,
     signal?: AbortSignal,
+    /** The shell's working folder when the command ran — what its relative paths mean. */
+    cwd?: string,
   ) => Promise<{ text: string; isError: boolean }>;
 }
 
@@ -453,7 +455,7 @@ if (!sock) { console.error('tool bridge not available in this shell'); process.e
 const c = net.createConnection(sock);
 let buf = '';
 const timer = setTimeout(() => { console.error('tool bridge timed out'); process.exit(3); }, ${timeoutMs});
-c.on('connect', () => c.write(JSON.stringify({ token, argv }) + '\\n'));
+c.on('connect', () => c.write(JSON.stringify({ token, argv, cwd: process.cwd() }) + '\\n'));
 c.on('data', (d) => {
   buf += d.toString();
   const nl = buf.indexOf('\\n');
@@ -673,6 +675,7 @@ export async function dispatchToolCli(
   host: ToolCliHost,
   argv: readonly string[],
   signal?: AbortSignal,
+  cwd?: string,
 ): Promise<{ text: string; isError: boolean }> {
   const cli: CliModel = buildCli(host.groups(), host.tools());
   const res = resolveCli(cli, argv);
@@ -687,7 +690,7 @@ export async function dispatchToolCli(
   if (res.kind === 'text') return { text: speakCommands(res.text), isError: false };
   if (res.kind === 'error') return { text: speakCommands(res.text), isError: true };
   try {
-    const r = await host.call(res.tool, res.args, signal);
+    const r = await host.call(res.tool, res.args, signal, cwd);
     const note = res.unread === undefined ? '' : unreadFlagsNote(cli, res.tool, res.unread);
     return { ...r, text: speakCommands(r.text, res.tool) + note };
   } catch (e) {
@@ -722,7 +725,7 @@ function handle(socket: net.Socket, host: ToolCliHost, token: string): void {
     if (nl < 0) return;
     const line = buffer.slice(0, nl);
     buffer = buffer.slice(nl + 1);
-    let req: { token?: string; argv?: unknown } = {};
+    let req: { token?: string; argv?: unknown; cwd?: unknown } = {};
     try {
       req = JSON.parse(line);
     } catch {
@@ -734,7 +737,17 @@ function handle(socket: net.Socket, host: ToolCliHost, token: string): void {
       return;
     }
     const argv = Array.isArray(req.argv) ? req.argv.map((a) => String(a)) : [];
-    void dispatchToolCli(host, argv, stopped.signal).then(
+    /*
+     * THE SHELL'S FOLDER TRAVELS WITH THE COMMAND. A tool behind the bridge got
+     * pi's own context, whose cwd is the workspace ROOT — not the chat folder a
+     * bash command starts in, nor where a `cd …&&` moved it. MEASURED
+     * 2026-10-14 (FLIP Fluids run 15): `pwd` said …/Bobble/get-flip-fluids-set-up,
+     * Blender's chdir said …/Bobble, `blender install flip_fluids.zip` missed,
+     * and the model concluded Blender was in a "sandbox" and invented a home
+     * folder. Relative paths now mean what `pwd` says.
+     */
+    const cwd = typeof req.cwd === 'string' && req.cwd !== '' ? req.cwd : undefined;
+    void dispatchToolCli(host, argv, stopped.signal, cwd).then(
       (r) => answer(`${JSON.stringify(r)}\n`),
       (e) => answer(`${JSON.stringify({ text: String(e), isError: true })}\n`),
     );
