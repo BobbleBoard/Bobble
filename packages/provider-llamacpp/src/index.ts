@@ -92,7 +92,13 @@ export default function activate(pi: ExtensionAPI): void {
 }
 
 export * from './advanced-hook.js';
-export { isElidedArgument, streamErrorMessage } from './context-trim.js';
+export {
+  isElidedArgument,
+  replyReserveTokens,
+  requestChars,
+  streamErrorMessage,
+  trimContextForOverflow,
+} from './context-trim.js';
 export * from './engine-held.js';
 export * from './live-tps.js';
 export * from './repair.js';

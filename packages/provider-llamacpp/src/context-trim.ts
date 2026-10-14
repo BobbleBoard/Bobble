@@ -54,6 +54,30 @@ export interface ContextOverflow {
   readonly nPromptTokens: number;
 }
 
+/**
+ * HEADROOM FOR THE ANSWER, BEFORE THE REQUEST GOES.
+ *
+ * Trimming used to start only when the server REFUSED a prompt as too long.
+ * A prompt that fits but fills the window is not refused: the server takes it
+ * and the reply runs out of room. MEASURED 2026-10-14 (FLIP Fluids run 13, the
+ * 27B on a memory-tight ~12k window): the prompt grew to 12.2k tokens, the
+ * thinking budget fell to 512, and two replies in a row ended at
+ * `stopReason: length` — the first cut off inside a bash command ("unexpected
+ * EOF"), the second inside a sentence — and the task ended there.
+ *
+ * So a quarter of the window (2k–8k tokens) is kept for the reply: thinking,
+ * words and a tool call. A prompt estimated past the rest is trimmed first,
+ * the same oldest-first way an overflow is.
+ */
+export function replyReserveTokens(window: number): number {
+  return Math.min(8_192, Math.max(REPLY_MARGIN_TOKENS, Math.round(window * 0.25)));
+}
+
+/** The characters of a request that become prompt tokens: its messages and tools. */
+export function requestChars(body: Record<string, unknown>): number {
+  return JSON.stringify({ m: body.messages ?? [], t: body.tools ?? [] }).length;
+}
+
 /** ~token count of a string (chars / {@link CHARS_PER_TOKEN}, rounded up). Pure. */
 export function estimateTokens(text: string): number {
   return Math.ceil(text.length / CHARS_PER_TOKEN);

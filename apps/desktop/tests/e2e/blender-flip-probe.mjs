@@ -420,6 +420,19 @@ result['baked_files'] = len(baked)
   await run('osascript', ['-e', 'tell application "Blender" to quit']).catch(() => {});
   for (let i = 0; i < 30 && (await blenderRunning()); i += 1) await sleep(500);
   log(`blender ${(await blenderRunning()) ? 'STILL RUNNING' : 'closed'}`);
+  // The pi session itself (every message, thought and stop reason): the
+  // throwaway home goes with finish(), and run 12 ended with no word why.
+  try {
+    const sessions = path.join(home, '.pi', 'agent', 'sessions');
+    for (const dir of readdirSync(sessions)) {
+      for (const f of readdirSync(path.join(sessions, dir))) {
+        if (f.endsWith('.jsonl'))
+          cpSync(path.join(sessions, dir, f), path.join(OUT, `session-${f}`));
+      }
+    }
+  } catch (e) {
+    log(`session not saved: ${String(e).slice(0, 120)}`);
+  }
   const appLog = existsSync(APP_LOG) ? readFileSync(APP_LOG, 'utf8') : '';
   writeFileSync(
     path.join(OUT, 'blender-lines.txt'),

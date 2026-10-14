@@ -35,6 +35,8 @@ import {
   MAX_OVERFLOW_RETRIES,
   parseContextOverflow,
   REPLY_MARGIN_TOKENS,
+  replyReserveTokens,
+  requestChars,
   streamErrorMessage,
   trimContextForOverflow,
 } from './context-trim.js';
@@ -634,6 +636,13 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
     healthFor: (url) => `${url.replace(/\/v1\/chat\/completions$/, '')}/health`,
   });
 
+  /*
+   * Tokens per request character, from the server's own count of the last
+   * prompt (prompt_n + cache_n over the chars sent). It calibrates the
+   * headroom check (replyReserveTokens) to this model's tokenizer and template.
+   */
+  let tokensPerChar: number | undefined;
+
   return (model, context, options) => {
     const stream = createAssistantMessageEventStream();
 
@@ -667,6 +676,8 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
        */
       const finalizedTools = new Set<ToolCall>();
       let lastTimings: LlamaCppTimings | undefined;
+      /** The prompt characters of the request this reply answers (tokensPerChar). */
+      let sentChars = 0;
       let finishReason: 'stop' | 'length' | 'toolUse' = 'stop';
 
       /**
@@ -753,10 +764,9 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
             }
             if (chunk.timings !== undefined) {
               lastTimings = chunk.timings;
-              tapUsage('llamacpp', {
-                prompt: (chunk.timings.prompt_n ?? 0) + (chunk.timings.cache_n ?? 0),
-                cached: chunk.timings.cache_n,
-              });
+              const promptTokens = (chunk.timings.prompt_n ?? 0) + (chunk.timings.cache_n ?? 0);
+              tapUsage('llamacpp', { prompt: promptTokens, cached: chunk.timings.cache_n });
+              if (sentChars > 0 && promptTokens > 0) tokensPerChar = promptTokens / sentChars;
             }
             if (chunk.usage != null) {
               output.usage.input = chunk.usage.prompt_tokens ?? output.usage.input;
@@ -984,6 +994,25 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
             if (replaced !== null && typeof replaced === 'object') {
               body = replaced as Record<string, unknown>;
             }
+            /* HEADROOM FOR THE ANSWER (replyReserveTokens): checked once, before
+               the first send; a prompt that would leave the reply too little of the
+               window is trimmed now instead of being cut off mid-answer. */
+            const window = model.contextWindow;
+            if (attempt === 0 && window > 0) {
+              const estimate = Math.ceil(requestChars(body) * (tokensPerChar ?? 0.25));
+              const room = window - replyReserveTokens(window);
+              if (estimate > room) {
+                const trim = trimContextForOverflow(sendContext, estimate - room);
+                if (trim.trimmedCount > 0) {
+                  sendContext = trim.context;
+                  // eslint-disable-next-line no-console
+                  console.log(
+                    `[pi-ctx] headroom: ~${estimate}/${window} tok leaves the reply under ${window - room} — trimmed ~${trim.removedTokens} tok from ${trim.trimmedCount} item(s) before sending`,
+                  );
+                  continue;
+                }
+              }
+            }
             tapRequest(body, 'llamacpp');
             const res = await fetchWhenBack(`${model.baseUrl}/chat/completions`, {
               method: 'POST',
@@ -1006,6 +1035,7 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
             );
             if (res.ok) {
               sentBody = body;
+              sentChars = requestChars(body);
               return res;
             }
 

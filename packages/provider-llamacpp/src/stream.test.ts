@@ -829,6 +829,30 @@ describe('createLlamaCppStream — context-overflow recovery', () => {
     expect(retryMsgs.some((m) => m.role === 'user' && m.content === 'explore the repo')).toBe(true);
   });
 
+  it('keeps room for the answer: a prompt that would fill a small window is trimmed BEFORE it is sent (FLIP run 13)', async () => {
+    // Never refused: the server would take it and the reply would run out of room.
+    const { fetchImpl, bodies } = overflowThenOk(0, OVERFLOW_BODY);
+    const model = { ...makeModel(), contextWindow: 12_288 };
+    const stream = createLlamaCppStream({ fetchImpl })(model, overflowContext());
+    const { final } = await consume(stream);
+    expect(final.stopReason).toBe('stop');
+    // ONE request, already trimmed: ~20k tokens of prompt against 12k − a 3k reply reserve.
+    expect(bodies).toHaveLength(1);
+    const msgs = (bodies[0] as { messages: { role: string; content: unknown }[] }).messages;
+    expect(msgs.filter((m) => m.role === 'tool')[0]?.content).toBe(
+      '[earlier tool output trimmed to fit context]',
+    );
+    expect(msgs.some((m) => m.role === 'user' && m.content === 'explore the repo')).toBe(true);
+  });
+
+  it('leaves a prompt with room to answer alone', async () => {
+    const { fetchImpl, bodies } = overflowThenOk(0, OVERFLOW_BODY);
+    const stream = createLlamaCppStream({ fetchImpl })(makeModel(), overflowContext());
+    await consume(stream);
+    const msgs = (bodies[0] as { messages: { role: string; content: unknown }[] }).messages;
+    expect(msgs.filter((m) => m.role === 'tool')[0]?.content).toBe('A'.repeat(40_000));
+  });
+
   it('never dumps the raw HTTP/JSON blob — a clean message on unrecoverable overflow', async () => {
     // No tool results to trim → recovery can't help → clean, short message.
     const { fetchImpl } = overflowThenOk(99, OVERFLOW_BODY);

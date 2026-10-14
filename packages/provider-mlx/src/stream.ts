@@ -42,6 +42,8 @@ import {
   rapidMlxWorkCounter,
   reconstructToolCallFromContent,
   repairToolCallArguments,
+  replyReserveTokens,
+  requestChars,
   resolveUnknownToolName,
   SERVER_RETURN_POLL_MS,
   SERVER_RETURN_WAIT_MS,
@@ -58,6 +60,7 @@ import {
   type ToolSchemaLike,
   tapRequest,
   tapUsage,
+  trimContextForOverflow,
   type UnknownToolResolver,
   validateAgainstSchema,
   watchStream,
@@ -355,9 +358,13 @@ export function createMlxStream(deps: MlxStreamDeps = {}): MlxStreamFn {
     healthFor: (url) => url.replace(/\/chat\/completions$/, '/models'),
     label: 'pi-mlx',
   });
+  /** Tokens per request character, from the engine's own prompt count (headroom below). */
+  let tokensPerChar: number | undefined;
 
   return (model, context, options) => {
     const stream = createAssistantMessageEventStream();
+    /** The prompt characters of the request this reply answers. */
+    let sentChars = 0;
 
     const output: AssistantMessage = {
       role: 'assistant',
@@ -471,6 +478,9 @@ export function createMlxStream(deps: MlxStreamDeps = {}): MlxStreamFn {
             }
             if (chunk.usage != null) {
               output.usage.input = chunk.usage.prompt_tokens ?? output.usage.input;
+              if (sentChars > 0 && (chunk.usage.prompt_tokens ?? 0) > 0) {
+                tokensPerChar = (chunk.usage.prompt_tokens ?? 0) / sentChars;
+              }
               output.usage.output = chunk.usage.completion_tokens ?? output.usage.output;
               const cached = chunk.usage.prompt_tokens_details?.cached_tokens;
               if (typeof cached === 'number') output.usage.cacheRead = cached;
@@ -657,6 +667,25 @@ export function createMlxStream(deps: MlxStreamDeps = {}): MlxStreamFn {
          * nothing.
          */
         let body = buildChatCompletionsRequest(model, context, options);
+        /* HEADROOM FOR THE ANSWER (provider-llamacpp replyReserveTokens): MLX had no
+           trimming at all, so a conversation that filled the window ended in a
+           reply cut off mid-thought or mid-call. Trimmed before it goes. */
+        const window = model.contextWindow;
+        if (window > 0) {
+          const estimate = Math.ceil(requestChars(body) * (tokensPerChar ?? 0.25));
+          const room = window - replyReserveTokens(window);
+          if (estimate > room) {
+            const trim = trimContextForOverflow(context, estimate - room);
+            if (trim.trimmedCount > 0) {
+              body = buildChatCompletionsRequest(model, trim.context, options);
+              // eslint-disable-next-line no-console
+              console.log(
+                `[pi-mlx] headroom: ~${estimate}/${window} tok leaves the reply under ${window - room} — trimmed ~${trim.removedTokens} tok from ${trim.trimmedCount} item(s) before sending`,
+              );
+            }
+          }
+        }
+        sentChars = requestChars(body);
         const replaced = await options?.onPayload?.(body, model);
         if (replaced !== null && replaced !== undefined && typeof replaced === 'object') {
           body = replaced as typeof body;
