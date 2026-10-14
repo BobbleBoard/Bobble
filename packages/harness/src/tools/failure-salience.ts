@@ -55,6 +55,14 @@ const SIGNATURES: readonly Signature[] = [
     say: (m) => `"${m[1]}" does not exist`,
   },
   {
+    // The shell's own `read` (a variable reader), handed a file to read. MEASURED
+    // 2026-10-14 (FLIP run 14, the 27B): `read /tmp/…/x.py` as a bash command,
+    // three times — the file tool's name, run as the shell builtin.
+    test: /read: `([^']+)': not a valid identifier/,
+    say: (m) =>
+      `"read" in bash is the shell's variable reader, not a file reader; to see ${m[1]}, run cat ${m[1]} (or use the read tool)`,
+  },
+  {
     test: /([\w.-]+): command not found/,
     say: (m) => `there is no "${m[1]}" command on this Mac`,
   },

@@ -162,3 +162,11 @@ describe('failure salience — a search that found nothing has answered (FLIP ru
     expect(failureNote(empty, 'python3 build.py')).toMatch(/did not happen/);
   });
 });
+
+describe('failure salience — the shell builtin read, handed a file (FLIP run 14)', () => {
+  it('says to cat the file instead', () => {
+    const out =
+      "/bin/bash: line 0: read: `/tmp/ff_src/x.py': not a valid identifier\n\nCommand exited with code 1";
+    expect(failureNote(out, 'read /tmp/ff_src/x.py')).toMatch(/run cat \/tmp\/ff_src\/x\.py/);
+  });
+});

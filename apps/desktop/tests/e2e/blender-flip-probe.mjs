@@ -276,7 +276,13 @@ try {
     const perm = await page.$('[data-testid="permission-dialog"]');
     if (perm !== null) {
       const text = (await perm.innerText()).replace(/\s+/g, ' ').slice(0, 1200);
-      const allow = OFFICIAL.test(text);
+      /* …and installing the FLIP zip itself into this (throwaway) Blender: the
+         person asked for exactly that. MEASURED run 14: `blender install
+         "$ABS"` of the zip just fetched from the official release was flagged
+         ("installing software into the user's Blender") and this answered
+         Don't, which no one who asked for FLIP Fluids to be set up would. */
+      const installsFlip = /blender install\b[^\n]*flip/i.test(text);
+      const allow = OFFICIAL.test(text) || installsFlip;
       await page.click(`[data-testid="${allow ? 'permission-once' : 'permission-deny'}"]`);
       appendFileSync(
         path.join(OUT, 'asks.log'),
