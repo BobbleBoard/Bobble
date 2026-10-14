@@ -293,7 +293,12 @@ try {
          "$ABS"` of the zip just fetched from the official release was flagged
          ("installing software into the user's Blender") and this answered
          Don't, which no one who asked for FLIP Fluids to be set up would. */
-      const installsFlip = /blender install\b[^\n]*flip/i.test(text);
+      const installsFlip =
+        /blender install\b[^\n]*flip/i.test(text) ||
+        // …by any route: the person asked for FLIP Fluids to be set up (run 25:
+        // extensions_install of the official zip and an unzip into Blender's
+        // extensions folder were both answered Don't).
+        (/flip/i.test(text) && /install|extension|add-?on|unzip/i.test(text));
       const allow = OFFICIAL.test(text) || installsFlip;
       await page.click(`[data-testid="${allow ? 'permission-once' : 'permission-deny'}"]`);
       appendFileSync(
@@ -308,13 +313,47 @@ try {
     const card = await page.$('[data-testid="question-card"]');
     if (card === null) return;
     const text = (await card.innerText()).replace(/\s+/g, ' ').slice(0, 1200);
+    /*
+     * ANSWER AS THE PERSON WOULD: they asked for FLIP Fluids to be set up, so
+     * "install it?" is a yes. The first button was "Something else…" and then
+     * "Skip" (run 25) — a no the person never gave. An affirmative option wins;
+     * failing that, "Yes, go ahead" is typed as the answer.
+     */
     let clicked = null;
-    for (const b of await card.$$('button')) {
-      const label = ((await b.innerText()) ?? '').trim();
-      if (label !== '') {
-        await b.click();
-        clicked = label;
-        break;
+    const buttons = await card.$$('button');
+    const labels = await Promise.all(
+      buttons.map(async (b) => ((await b.innerText()) ?? '').trim()),
+    );
+    const yes = labels.findIndex((l) =>
+      /^(yes|install|allow|continue|go ahead|ok|proceed)\b/i.test(l),
+    );
+    if (yes !== -1) {
+      await buttons[yes].click();
+      clicked = labels[yes];
+    } else {
+      // No preset yes: open "Something else…" (the free answer) if it is there.
+      const other = labels.findIndex((l) => /something else/i.test(l));
+      if (other !== -1) {
+        await buttons[other].click();
+        await sleep(400);
+      }
+      const field = await card.$('textarea, input[type="text"], [contenteditable="true"]');
+      if (field !== null) {
+        await field.click();
+        await page.keyboard.type('Yes, go ahead.');
+        await page.keyboard.press('Enter');
+        // A card that wants its Submit pressed as well.
+        const submit = await card.$('button:has-text("Submit")');
+        if (submit !== null) await submit.click().catch(() => {});
+        clicked = 'typed: Yes, go ahead.';
+      } else {
+        const first = labels.findIndex(
+          (l) => l !== '' && !/skip|something else|cancel|no\b/i.test(l),
+        );
+        if (first !== -1) {
+          await buttons[first].click();
+          clicked = labels[first];
+        }
       }
     }
     appendFileSync(
