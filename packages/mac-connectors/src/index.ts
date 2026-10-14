@@ -31,7 +31,7 @@
  * the whole surface unit-tests without touching real apps or data.
  */
 
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -1001,6 +1001,18 @@ export function registerBlenderTools(pi: ExtensionAPI, options: MacConnectorsOpt
       /* A file that is not there is said here, with what IS there — not left to a
          traceback from inside Blender (FLIP run 16: the model read one as a bug
          in this command and never installed the zip it had downloaded). */
+      /* A FOLDER IS NOT AN ADD-ON PACKAGE. MEASURED (FLIP Fluids run 26, the 27B):
+         `blender install /tmp/Blender-FLIP-Fluids-main` — the source tree, which
+         lacks the compiled engine — then "blender install is for Blender builds". */
+      if (existsSync(file) && statSync(file).isDirectory()) {
+        return textResult(
+          `${file} is a folder. Install from the add-on's release .zip (a GitHub release asset, ` +
+            'or the zip a site offers to download): a source checkout often lacks the parts that ' +
+            'are built for a release, such as a compiled engine. A folder of plain Python holding ' +
+            'blender_manifest.toml or __init__.py can be zipped first and installed from that zip.',
+          { isError: true },
+        );
+      }
       if (!existsSync(file)) {
         const dir = path.dirname(file);
         let near: string[] = [];
