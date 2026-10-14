@@ -367,8 +367,127 @@ export function trimContextForOverflow(context: Context, tokensToRemove: number)
     if (changed) out[i] = { ...msg, content };
   }
 
+  // Last: whole older steps, when the model's own carried text is the bulk.
+  if (removed < tokensToRemove) {
+    const dropped = dropOldestSteps(out, tokensToRemove - removed);
+    if (dropped !== null) {
+      removed += dropped.freed;
+      trimmedCount += dropped.steps;
+      out.splice(0, out.length, ...dropped.messages);
+    }
+  }
+
   if (trimmedCount === 0) return { context, removedTokens: 0, trimmedCount: 0 };
   return { context: { ...context, messages: out }, removedTokens: removed, trimmedCount };
+}
+
+/** Steps are dropped this many at a time, so the cut stays put across requests. */
+export const STEP_DROP_BLOCK = 8;
+/** What stands where older steps were dropped (followed by what they ran). */
+export const DROPPED_STEPS_NOTE = '[Earlier steps trimmed to fit context.';
+
+function messageTokens(m: Message): number {
+  return estimateTokens(JSON.stringify(m.content ?? ''));
+}
+
+/**
+ * THE LAST STAGE: WHOLE OLDER STEPS.
+ *
+ * MEASURED 2026-10-14 (FLIP Fluids run 18, the 27B on a 12,288-token window):
+ * 49 tool results already placeholders and 9 long arguments cut, and the
+ * prompt still filled the window — 54 of the model's own steps, each a
+ * command under 400 characters, plus an 11.5k-character system prompt. A
+ * 55-step task cannot fit a 12k window however its OUTPUT is trimmed; the
+ * reply ran out of room and the task ended.
+ *
+ * So the oldest steps after the first user message go whole — an assistant
+ * call with every result that answers it, never half of a pair — in blocks of
+ * {@link STEP_DROP_BLOCK} so the cut point (and with it the prompt cache) stays
+ * put while the conversation grows. In their place one short assistant note
+ * says what they ran, so the model knows they happened. The first user message
+ * (the task), every later user message and the latest steps stay.
+ */
+function dropOldestSteps(
+  messages: Message[],
+  tokensToRemove: number,
+): { messages: Message[]; freed: number; steps: number } | null {
+  const firstUser = messages.findIndex((m) => m.role === 'user');
+  if (firstUser === -1) return null;
+  // Steps: an assistant message and the tool results that follow it.
+  const steps: { start: number; end: number; tokens: number; ran: string[] }[] = [];
+  let lastAssistant = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i]?.role === 'assistant') {
+      lastAssistant = i;
+      break;
+    }
+  }
+  for (let i = firstUser + 1; i < lastAssistant; ) {
+    const m = messages[i];
+    if (m?.role === 'user') break; // never past a later thing the person said
+    if (m?.role !== 'assistant') {
+      i += 1;
+      continue;
+    }
+    if (typeof m.content !== 'object') {
+      i += 1;
+      continue;
+    }
+    const ran = m.content
+      .filter((b) => b.type === 'toolCall')
+      .map((b) => {
+        const a = b.type === 'toolCall' ? b.arguments : {};
+        const first = Object.values(a ?? {}).find((v) => typeof v === 'string') as
+          | string
+          | undefined;
+        const head = (first ?? '').replace(/\s+/g, ' ').slice(0, 70);
+        return `${b.type === 'toolCall' ? b.name : ''}: ${head}`;
+      });
+    let end = i + 1;
+    while (end < messages.length && messages[end]?.role === 'toolResult') end += 1;
+    let tokens = 0;
+    for (let k = i; k < end; k++) tokens += messageTokens(messages[k] as Message);
+    steps.push({ start: i, end, tokens, ran });
+    i = end;
+  }
+  if (steps.length === 0) return null;
+  // How many to drop: enough to free the target, rounded UP to a whole block.
+  let freed = 0;
+  let n = 0;
+  while (n < steps.length && freed < tokensToRemove) {
+    freed += steps[n]?.tokens ?? 0;
+    n += 1;
+  }
+  n = Math.min(steps.length, Math.ceil(n / STEP_DROP_BLOCK) * STEP_DROP_BLOCK);
+  freed = steps.slice(0, n).reduce((t, st) => t + st.tokens, 0);
+  if (n === 0) return null;
+  const from = steps[0]?.start ?? 0;
+  const to = steps[n - 1]?.end ?? from;
+  const ran = steps.slice(0, n).flatMap((st) => st.ran);
+  const shown = ran.slice(-12);
+  const noteText =
+    `${DROPPED_STEPS_NOTE} ${n} of them ran ${ran.length} command(s)` +
+    (shown.length > 0 ? `; the last few: ${shown.map((r) => `\n- ${r}`).join('')}` : '') +
+    ']';
+  const note = {
+    role: 'assistant',
+    content: [{ type: 'text', text: noteText }],
+    api: 'openai-completions',
+    provider: 'trim',
+    model: 'trim',
+    usage: {
+      input: 0,
+      output: 0,
+      cacheRead: 0,
+      cacheWrite: 0,
+      totalTokens: 0,
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+    },
+    stopReason: 'stop',
+    timestamp: 0,
+  } as unknown as Message;
+  const next = [...messages.slice(0, from), note, ...messages.slice(to)];
+  return { messages: next, freed: Math.max(0, freed - estimateTokens(noteText)), steps: n };
 }
 
 /**

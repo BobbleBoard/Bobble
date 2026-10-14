@@ -169,14 +169,28 @@ describe('trimContextForOverflow', () => {
     // The step the model is on stays whole; the person's words are never touched.
     expect(argsAt(5)).toEqual({ path: 'a.svg', content: svg });
     expect(context.messages[0]).toEqual(messages[0]);
-    // A second pass with nothing left to reclaim but thoughts takes the thoughts.
-    const again = trimContextForOverflow(context, 50_000);
-    const first = again.context.messages[1];
+    // The older thoughts went with them (a thought is read before the call it leads to)…
+    const first = context.messages[1];
     expect(
       first?.role === 'assistant' && first.content[0]?.type === 'thinking'
         ? first.content[0].thinking
         : '',
     ).toBe(OVERFLOW_THOUGHT_PLACEHOLDER);
+    const again = { context };
+    // …and when even that is not enough, whole older steps go (FLIP run 18),
+    // a note in their place, the task and the step the model is on kept.
+    const last = trimContextForOverflow(again.context, 50_000);
+    const roles = last.context.messages.map((m) => m.role);
+    expect(roles[0]).toBe('user');
+    expect(last.context.messages[0]).toEqual(messages[0]);
+    const note = last.context.messages[1];
+    expect(
+      note?.role === 'assistant' && note.content[0]?.type === 'text' ? note.content[0].text : '',
+    ).toMatch(/^\[Earlier steps trimmed to fit context\. 2 of them ran 2 command\(s\)/);
+    // The step the model is on (w3 and its result) is still there, whole.
+    expect(roles.slice(-2)).toEqual(['assistant', 'toolResult']);
+    // Never half a pair: no tool result is left without its call.
+    expect(roles[2]).toBe('assistant');
   });
 });
 
@@ -304,5 +318,62 @@ describe('what dropping stale screenshots is worth', () => {
       .map((c) => c.text ?? '')
       .join(' ');
     for (let i = 0; i < 12; i += 1) expect(texts).toContain(`look ${i}`);
+  });
+});
+
+describe('dropping whole steps (FLIP run 18)', () => {
+  const step = (i: number): Message[] => [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'toolCall',
+          id: `c${i}`,
+          name: 'bash',
+          arguments: { command: `echo step ${i} ${'x'.repeat(300)}` },
+        },
+      ],
+      api: 'openai-completions',
+      provider: 'llamacpp',
+      model: 'm',
+      usage: {
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      },
+      stopReason: 'toolUse',
+      timestamp: 0,
+    } as Message,
+    {
+      role: 'toolResult',
+      toolCallId: `c${i}`,
+      toolName: 'bash',
+      content: [{ type: 'text', text: 'ok' }],
+      isError: false,
+      timestamp: 0,
+    } as Message,
+  ];
+  const convo = (n: number): Context => ({
+    systemPrompt: 'test',
+    messages: [
+      { role: 'user', content: 'set it up', timestamp: 0 },
+      ...Array.from({ length: n }, (_, i) => step(i)).flat(),
+    ],
+  });
+  it('drops a whole block of steps, so the cut stays put as the conversation grows', () => {
+    const a = trimContextForOverflow(convo(20), 150).context.messages;
+    const b = trimContextForOverflow(convo(21), 160).context.messages;
+    const noteOf = (ms: Message[]) => {
+      const m = ms[1];
+      return m?.role === 'assistant' && m.content[0]?.type === 'text' ? m.content[0].text : '';
+    };
+    // Three steps would have been enough; a block of eight went.
+    expect(noteOf(a)).toMatch(/^\[Earlier steps trimmed to fit context\. 8 of them ran 8 command/);
+    // One step later, the same cut: everything up to step 8 is identical.
+    expect(noteOf(b)).toBe(noteOf(a));
+    expect(b.slice(0, a.length - 1)).toEqual(a.slice(0, a.length - 1));
   });
 });
