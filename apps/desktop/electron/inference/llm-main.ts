@@ -67,6 +67,8 @@ const pending = new Map<
 /** Last status the supervisor broadcast — the source of the utility endpoint the
  * pi child points its reliability engine at (task #54). */
 let lastStatus: LlmStatus | null = null;
+/** The last park written to the engine-state file; null = not written yet this run. */
+let lastParked: string | undefined | null = null;
 
 /**
  * The OpenAI-compatible endpoint of the currently-running local model, or null
@@ -163,6 +165,30 @@ function writeUtilityState(): void {
     writeFileSync(utilityStateFilePath(), utility === null ? '{}' : JSON.stringify(utility));
   } catch {
     // Best effort — the env snapshot remains the fallback.
+  }
+}
+
+/**
+ * Whether the app is holding the chat model PARKED on purpose — for the
+ * providers inside pi (provider-llamacpp/engine-held.ts). A request that meets
+ * a parked server waits for it; without this it waited three minutes and then
+ * failed, though the memory guard was still holding the model and would bring
+ * it back (the FLIP Fluids test, run 9). `{"parked":true,"reason":…}` or `{}`.
+ */
+export function engineStateFilePath(): string {
+  return path.join(app.getPath('userData'), 'engine-state.json');
+}
+
+function writeEngineState(status: { parked?: string; parkedReason?: string } | null): void {
+  try {
+    writeFileSync(
+      engineStateFilePath(),
+      status?.parked !== undefined
+        ? JSON.stringify({ parked: true, reason: status.parkedReason ?? 'parked' })
+        : '{}',
+    );
+  } catch {
+    // Best effort — without it a request waits the plain three minutes.
   }
 }
 
@@ -374,6 +400,13 @@ function ensureChild(): UtilityProcess {
       // flip: "the server just came up" is exactly the transition a pi child
       // that started first needs to hear about.
       writeUtilityState();
+      if (
+        lastParked === null ||
+        (message.status.parked !== undefined) !== (lastParked !== undefined)
+      ) {
+        writeEngineState(message.status);
+      }
+      lastParked = message.status.parked;
       broadcast('llm:status', message.status);
       return;
     }

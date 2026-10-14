@@ -35,6 +35,7 @@ export type TurnFix =
 
 export type TurnProblemKind =
   | 'engine-away'
+  | 'memory-held'
   | 'memory'
   | 'too-long'
   | 'stalled'
@@ -64,6 +65,8 @@ export const FIX_LABEL: Readonly<Record<TurnFix, string>> = {
   'new-chat': 'Continue in a new chat',
 };
 
+/** provider-llamacpp's ENGINE_HELD_MESSAGE: the guard still holding the model parked. */
+const MEMORY_HELD = /unloaded the model to keep your Mac responsive/i;
 const ENGINE_AWAY =
   /fetch failed|ECONNREFUSED|ECONNRESET|UND_ERR_SOCKET|socket hang up|other side closed|network ?error|connect(ion)? refused|terminated/i;
 const MEMORY =
@@ -84,6 +87,17 @@ export function describeTurnProblem(raw: string | undefined): TurnProblem | null
   if (detail === '' || isAbortMessage(detail)) return null;
   const said = cleanErrorText(detail);
 
+  if (MEMORY_HELD.test(detail)) {
+    return {
+      kind: 'memory-held',
+      title:
+        'Bobble unloaded the model to keep your Mac responsive, and the memory has not come back yet.',
+      body: 'Closing other apps frees some up; then try again. A smaller model needs less of it.',
+      fix: 'retry',
+      also: ['smaller-model'],
+      detail,
+    };
+  }
   if (MEMORY.test(detail)) {
     return {
       kind: 'memory',

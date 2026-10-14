@@ -26,6 +26,15 @@ describe('describeTurnProblem — every error a turn can end in gets a cause and
     expect(p?.also).toContain('smaller-model');
   });
 
+  it('a model the memory guard still holds parked says so, never "engine not running"', async () => {
+    const { ENGINE_HELD_MESSAGE } = await import('@pi-desktop/provider-llamacpp');
+    const p = describeTurnProblem(ENGINE_HELD_MESSAGE);
+    expect(p?.kind).toBe('memory-held');
+    expect(p?.title).toMatch(/keep your Mac responsive/);
+    expect(p?.fix).toBe('retry');
+    expect(p?.also).toContain('smaller-model');
+  });
+
   it("an engine that died mid-reply (provider-mlx's dropped request) reads as out of memory", async () => {
     const { ENGINE_DROPPED_MESSAGE } = await import('@pi-desktop/provider-mlx');
     const p = describeTurnProblem(ENGINE_DROPPED_MESSAGE);

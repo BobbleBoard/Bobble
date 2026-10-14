@@ -30,6 +30,7 @@ import { registerGen3dBridge } from '../gen3d/gen3d-bridge';
 import { model3dReady, run3dJob, runImageJob, runStage3dJob } from '../gen3d/gen3d-main';
 import { detectHarnesses } from '../inference/harness-main';
 import {
+  engineStateFilePath,
   getInferenceUtility,
   getInferenceVisionReady,
   utilityStateFilePath,
@@ -233,6 +234,7 @@ function buildPiEnv(cwd: string | undefined): Record<string, string | undefined>
     // …and the live file, which children re-read. The env value above is a
     // spawn-time snapshot and a subagent outlives it — see serverCanSeeImages.
     PI_DESKTOP_VISION_FILE: visionStateFilePath(),
+    PI_DESKTOP_ENGINE_FILE: engineStateFilePath(),
     ...(cwd !== undefined ? { PI_DESKTOP_WORKSPACE_ROOT: cwd } : {}),
     ...(utility !== null
       ? { PI_DESKTOP_UTILITY_BASE_URL: utility.baseUrl, PI_DESKTOP_UTILITY_MODEL: utility.model }

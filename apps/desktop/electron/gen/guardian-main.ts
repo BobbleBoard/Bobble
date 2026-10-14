@@ -20,6 +20,7 @@
  * absolutely never happen". The two jetsam reports from the same day are in
  * /Library/Logs/DiagnosticReports; both name a 6 GB python worker.
  */
+import { readFileSync } from 'node:fs';
 import { totalmem } from 'node:os';
 import {
   createGuardian,
@@ -124,6 +125,28 @@ export interface GuardianMain {
 
 const TOTAL_GB = totalmem() / 1024 ** 3;
 
+/**
+ * THE PROBE'S LIVE SEAM. `PI_GUARDIAN_PROBE_FILE` names a JSON file read on
+ * every reading — `{ "shedFree": 0.99, "thrash": true }` makes an ordinary
+ * reading shed AND count as a thrash (which may park a chat model in use), and
+ * an empty `{}` lets the machine calm again. The env seams below are fixed for
+ * the run; this one changes mid-turn, which is what a park BETWEEN a turn's
+ * steps needs (park-midturn-probe.mjs). Absent or unreadable: nothing.
+ */
+function probeOverrides(): { shedFree?: number; thrash?: boolean } {
+  const file = process.env.PI_GUARDIAN_PROBE_FILE;
+  if (file === undefined || file === '') return {};
+  try {
+    const o = JSON.parse(readFileSync(file, 'utf8')) as { shedFree?: unknown; thrash?: unknown };
+    return {
+      ...(typeof o.shedFree === 'number' && o.shedFree > 0 ? { shedFree: o.shedFree } : {}),
+      ...(o.thrash === true ? { thrash: true } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
 export function startGuardian(opts: GuardianMainOptions): GuardianMain {
   const log = opts.log ?? ((line: string) => console.log(`[pi-guardian] ${line}`));
   /*
@@ -154,8 +177,10 @@ export function startGuardian(opts: GuardianMainOptions): GuardianMain {
       const shed = Number(process.env.PI_GUARDIAN_SHED_FREE);
       const hold = Number(process.env.PI_GUARDIAN_HOLD_FREE);
       const pause = Number(process.env.PI_GUARDIAN_PAUSE_FREE);
+      const live = probeOverrides();
       return {
         ...limits,
+        ...(live.shedFree !== undefined ? { shedFree: live.shedFree } : {}),
         ...(Number.isFinite(shed) && shed > 0 ? { shedFree: shed } : {}),
         ...(Number.isFinite(hold) && hold > 0 ? { holdFree: hold } : {}),
         ...(Number.isFinite(pause) && pause > 0 ? { pauseFree: pause } : {}),
@@ -200,7 +225,8 @@ export function startGuardian(opts: GuardianMainOptions): GuardianMain {
             // A thrash (swapping, the app stalling) or the system's own critical
             // verdict is real; anything else is memory being full, which the
             // 27B is by itself on this Mac.
-            const memoryOnly = !/swapping|stalled|critical/.test(reason);
+            const memoryOnly =
+              !/swapping|stalled|critical/.test(reason) && probeOverrides().thrash !== true;
             if (
               stopped.length === 0 &&
               ended.length === 0 &&

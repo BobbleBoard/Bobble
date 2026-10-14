@@ -572,6 +572,10 @@ export const useLlmStore = create<LlmStoreState>((set, get) => ({
 }));
 
 let connected = false;
+/** A vision switch is waiting for quiet (see the `llm:vision-wanted` handler). */
+let visionSwitchPending = false;
+/** How long the chat must stay quiet, with the model up, before vision switches on. */
+const VISION_QUIET_MS = 3000;
 
 /** Attach the llm event stream to the store (call once at renderer boot). */
 export function connectLlm(): void {
@@ -607,6 +611,9 @@ export function connectLlm(): void {
    * turn simply never produced a token.
    */
   window.piDesktop.onEvent('llm:vision-wanted', () => {
+    // One waiter: wants raised at several agent_ends of one long task are one switch.
+    if (visionSwitchPending) return;
+    visionSwitchPending = true;
     void (async () => {
       /*
        * TRULY IDLE, NOT MERELY AT agent_end. Main raises this on pi's agent_end,
@@ -617,27 +624,43 @@ export function connectLlm(): void {
        * pi respawned mid-nudge → a red "fetch failed" under a reply that had
        * already finished. Wait for the store to report nothing streaming and
        * nothing in flight, and for that to hold a moment, before switching.
+       *
+       * NO DEADLINE THAT SWITCHES ANYWAY, AND NEVER ONTO A PARKED SERVER. This
+       * gave up after 60 s and relaunched regardless — over a long task still
+       * running, or over a model the memory guard had parked to keep the Mac
+       * responsive (the relaunch throws the parked launch away and starts a
+       * bigger one into a machine already short of memory; the guard's resume
+       * then finds no server). MEASURED 2026-10-09, the FLIP Fluids test, run 9:
+       * the 27B parked between two steps, "resume chat model: no server", the
+       * turn dead. The switch now waits for a real quiet with the model up; a
+       * long task simply finishes first.
        */
       const { usePiStore } = await import('./pi-slice');
-      const idle = () => {
+      const quiet = () => {
         const s = usePiStore.getState();
+        const llm = useLlmStore.getState().status;
         return (
           !s.agent.isStreaming &&
           !s.promptInFlight &&
-          !s.messages.some((m) => m.kind === 'assistant' && m.isStreaming === true)
+          !s.messages.some((m) => m.kind === 'assistant' && m.isStreaming === true) &&
+          llm.parked === undefined &&
+          llm.phase === 'ready'
         );
       };
-      const deadline = Date.now() + 60_000;
       let quietSince: number | null = null;
-      while (Date.now() < deadline) {
-        if (idle()) {
-          quietSince ??= Date.now();
-          if (Date.now() - quietSince >= 1500) break;
-        } else quietSince = null;
-        await new Promise((r) => setTimeout(r, 250));
+      try {
+        while (true) {
+          if (quiet()) {
+            quietSince ??= Date.now();
+            if (Date.now() - quietSince >= VISION_QUIET_MS) break;
+          } else quietSince = null;
+          await new Promise((r) => setTimeout(r, 250));
+        }
+        const { ensureVisionMode } = await import('./local-model');
+        await ensureVisionMode();
+      } finally {
+        visionSwitchPending = false;
       }
-      const { ensureVisionMode } = await import('./local-model');
-      await ensureVisionMode();
     })();
   });
   window.piDesktop.onEvent('llm:download-progress', (p) =>

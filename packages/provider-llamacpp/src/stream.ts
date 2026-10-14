@@ -38,6 +38,12 @@ import {
   streamErrorMessage,
   trimContextForOverflow,
 } from './context-trim.js';
+import {
+  ENGINE_HELD_MAX_MS,
+  ENGINE_HELD_MESSAGE,
+  type EngineHold,
+  readEngineHold,
+} from './engine-held.js';
 import { createLiveTpsReporter } from './live-tps.js';
 import {
   type RepairRung,
@@ -540,20 +546,43 @@ export function createFetchWhenBack(
     /** The health URL for a request URL. */
     readonly healthFor: (url: string) => string;
     readonly label?: string;
+    /**
+     * Is the app holding the server parked on purpose (engine-held.ts)? While
+     * it is, the wait runs on past `waitMs`, up to `heldMaxMs`: the memory
+     * guard brings the model back when memory returns, and a turn waiting for
+     * that is not an error. Defaults to reading `PI_DESKTOP_ENGINE_FILE`.
+     */
+    readonly held?: () => EngineHold;
+    readonly heldMaxMs?: number;
   },
 ): typeof fetch {
+  const held = opts.held ?? (() => readEngineHold());
+  const heldMaxMs = opts.heldMaxMs ?? ENGINE_HELD_MAX_MS;
   return (async (url: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     try {
       return await doFetch(url, init);
     } catch (error) {
       if (!isConnectionRefused(error) || opts.waitMs <= 0) throw error;
       const health = opts.healthFor(String(url));
-      const deadline = Date.now() + opts.waitMs;
+      const start = Date.now();
+      const deadline = start + opts.waitMs;
+      const label = opts.label ?? 'pi-llm';
+      let sawHold = false;
       // eslint-disable-next-line no-console
       console.log(
-        `[${opts.label ?? 'pi-llm'}] server not answering — waiting up to ${Math.round(opts.waitMs / 1000)}s for it to come back`,
+        `[${label}] server not answering — waiting up to ${Math.round(opts.waitMs / 1000)}s for it to come back`,
       );
-      while (Date.now() < deadline) {
+      while (true) {
+        const now = Date.now();
+        const hold = held();
+        if (hold.parked && !sawHold) {
+          sawHold = true;
+          // eslint-disable-next-line no-console
+          console.log(
+            `[${label}] the app parked the model (${hold.reason ?? 'parked'}) — waiting for it to come back`,
+          );
+        }
+        if (now >= deadline && !(hold.parked && now - start < heldMaxMs)) break;
         if (init?.signal?.aborted === true) throw error;
         await new Promise<void>((resolve) => setTimeout(resolve, opts.pollMs));
         try {
@@ -563,6 +592,8 @@ export function createFetchWhenBack(
           // still away
         }
       }
+      // Still parked by the app at the end: say THAT, not "fetch failed".
+      if (held().parked) throw new Error(ENGINE_HELD_MESSAGE, { cause: error });
       throw error;
     }
   }) as typeof fetch;
