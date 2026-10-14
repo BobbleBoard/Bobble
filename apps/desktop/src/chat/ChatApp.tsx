@@ -19,6 +19,7 @@ import type { Model } from '@pi-desktop/engine';
 import {
   IconButton,
   IconGears,
+  IconListBullet,
   IconSidebar,
   MainSurface,
   OpenUrlProvider,
@@ -43,6 +44,7 @@ import {
 } from '../state/corp-connect';
 import { useCorpStore } from '../state/corp-store';
 import { useModalityStore } from '../state/modality-store';
+import { useOverviewStore } from '../state/overview-store';
 import {
   getModels,
   newSession,
@@ -76,6 +78,7 @@ import { GuardianBanner } from './GuardianBanner';
 import { useHarnessTitleSync } from './harness-title';
 import { InputNeededBanner } from './InputNeededBanner';
 import { ModuleNotice } from './ModuleNotice';
+import { OverviewPanel } from './overview/OverviewPanel';
 import { SessionSidebar } from './SessionSidebar';
 import { StageAnnouncer } from './StageAnnouncer';
 import { useSiteIcon } from './site-icons';
@@ -86,11 +89,14 @@ import { WhyQueuedModal } from './WhyQueuedModal';
 import { WindowDropOverlay } from './WindowDropOverlay';
 
 /**
- * Round-8 #11/#16: the chat top-right holds EXACTLY ONE control — the canvas
+ * Round-8 #11/#16: the chat top-right held EXACTLY ONE control — the canvas
  * open/close toggle — and only while the canvas is CLOSED (panel icon → open).
  * Once the canvas is open, its own top-right carries the toggle (an X), so this
- * one hides: there is never a duplicate toggle and never a terminal icon here.
- * Rendered INSIDE `<CanvasProvider>` so it can reach the shared open state.
+ * one hides: there is never a duplicate canvas toggle and never a terminal icon
+ * here. Rendered INSIDE `<CanvasProvider>` so it can reach the shared open state.
+ *
+ * The one addition since: the user asked on 2026-10-14 for the OVERVIEW panel's
+ * list toggle, first in the cluster beside the canvas toggle (OverviewToggle).
  */
 /**
  * The studio's two openers, in the two places the app already puts them.
@@ -170,6 +176,25 @@ function CanvasTopBarControls() {
 }
 
 /**
+ * The overview panel's toggle (chat/overview/OverviewPanel.tsx): a list icon,
+ * lit while the panel is open — the same pressed look every top-bar toggle has.
+ */
+function OverviewToggle() {
+  const open = useOverviewStore((s) => s.open);
+  const toggle = useOverviewStore((s) => s.toggle);
+  return (
+    <IconButton
+      aria-label={open ? 'Hide overview' : 'Show overview'}
+      aria-pressed={open}
+      data-testid="overview-toggle"
+      onClick={toggle}
+    >
+      <IconListBullet />
+    </IconButton>
+  );
+}
+
+/**
  * Power-user only (userMode === 'power'): the brain/gear entry to the advanced
  * parameters panel (sampling + reasoning knobs + the live ground-truth context).
  * Hidden entirely in simple ('user') mode, so a normal install never sees it.
@@ -233,6 +258,9 @@ export function ChatApp({
    * than after a number somebody typed once. See chrome-corner.ts.
    */
   const chromeCornerRef = useRef<HTMLDivElement | null>(null);
+  /* The chat column: the overview panel reads its width to decide whether it
+     can dock beside it or has to float (overview/OverviewPanel.tsx). */
+  const chatSurfaceRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const zone = chromeCornerRef.current;
     if (zone === null) return;
@@ -723,7 +751,7 @@ export function ChatApp({
               />
             </div>
 
-            <MainSurface className="flex min-w-0 flex-1 flex-col">
+            <MainSurface ref={chatSurfaceRef} className="flex min-w-0 flex-1 flex-col">
               <TopBar
                 // The rail always hosts the traffic lights now, so the top bar never
                 // needs to inset for them — EXCEPT when the sidebar is COLLAPSED to the
@@ -806,9 +834,10 @@ export function ChatApp({
                   />
                 }
                 right={
-                  // The canvas toggle (round-8 #11/#16) plus, for power users only,
-                  // the brain/gear advanced-params entry to its left. In simple mode
-                  // the top-right is exactly the canvas toggle, unchanged.
+                  // The overview toggle (the user, 2026-10-14) first, then — for
+                  // power users only — the brain/gear advanced-params entry, then
+                  // the canvas toggle (round-8 #11/#16). A content route (the hub,
+                  // Scheduled) has no overview to show, so it has no toggle.
                   //
                   <div className="flex items-center gap-2">
                     {/* In a studio the canvas has nothing to show and the chat's
@@ -823,6 +852,7 @@ export function ChatApp({
                       <StudioTopBarControls />
                     ) : (
                       <>
+                        {contentOverride === undefined ? <OverviewToggle /> : null}
                         <AdvancedParamsButton />
                         <CanvasTopBarControls />
                       </>
@@ -1013,6 +1043,11 @@ export function ChatApp({
             <CanvasErrorBoundary>
               <CanvasTabsPanel suppressed={contentOverride !== undefined} />
             </CanvasErrorBoundary>
+
+            {/* RIGHTMOST, after the canvas, so the canvas stays beside the
+                conversation; suppressed behind a full-surface route the same
+                way the canvas is. */}
+            <OverviewPanel suppressed={contentOverride !== undefined} chatRef={chatSurfaceRef} />
 
             {/* No composer on screen (a studio, the hub, a subagent): the same
                 card floats at the window's foot instead. */}

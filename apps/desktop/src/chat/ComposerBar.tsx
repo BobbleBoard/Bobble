@@ -29,10 +29,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@pi-desktop/ui';
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { assignChat, createProject, useChatOrg } from '../state/chat-org';
-import { useCorpStore } from '../state/corp-store';
-import { useLlmStore } from '../state/llm-store';
 import { restartPi } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
 import { useProjectStore } from '../state/project-store';
@@ -43,16 +41,13 @@ import {
   useVisibleProjects,
 } from '../state/visible-projects';
 import {
-  type ContextGaugeView,
   EFFORT_STEP_COUNT,
   effortSliderView,
   levelForIndex,
-  resolveContextGauge,
-  stickyContextGauge,
   usesSandbox,
 } from './composer-bar-logic';
-import { useHarnessStatus } from './harness-status';
 import { InstructionsChip } from './InstructionsChip';
+import { useContextGauge } from './use-context-gauge';
 
 /** LEFT: the relocated project (working-folder) chip, slimmed for the bar. When
  * the selected project folder is MISSING and pi fell back to the conversation
@@ -256,38 +251,11 @@ function ProjectRegion() {
  * harness hasn't reported a percent yet. This is why the ring is no longer stuck.
  */
 function ContextRegion() {
-  const messages = usePiStore((s) => s.messages);
-  const contextWindow = useLlmStore((s) => s.status.model?.contextWindow ?? 0);
-  // While the local server is loading the model, show a "Loading model…" label
-  // right here (left of Effort, by the selector) so the input bar reflects that
-  // the model is warming up (the user) — it takes over from the context ring, which
-  // has nothing to show pre-first-turn anyway.
-  // Same rule as the thread indicator: the label holds until the system prompt is
-  // RESIDENT, not merely until llama-server answers — those are seconds apart and
-  // the gap is exactly where a "loaded" model still made you wait.
-  const harnessPercent = useHarnessStatus()?.contextPercent;
-  // During a corp run, pi's own harness sits idle — the ring fills from the
-  // RUN's real context usage instead (threaded off the live worker transcript).
-  const corpTaskId = useCorpStore((s) => s.taskId);
-  const corpPercent = useCorpStore((s) => s.contextPercent);
-  const contextPercent = corpTaskId !== null && corpPercent !== null ? corpPercent : harnessPercent;
-  const fresh = resolveContextGauge({ contextPercent, messages, contextWindow });
-
-  // Hold the last non-null value across a momentary null so the ring renders
-  // reliably during a turn and doesn't flicker to empty — a model swap zeroes the
-  // launched window for a frame, and the harness status can be briefly cleared
-  // between turns. Reset when the THREAD identity changes (new / switched session,
-  // keyed on the first message id — empty on a brand-new chat) so a fresh
-  // conversation starts empty instead of inheriting the previous thread's fill.
-  const threadKey = messages.length === 0 ? '' : (messages[0]?.id ?? '');
-  const stickyRef = useRef<{ key: string; gauge: ContextGaugeView | null }>({
-    key: threadKey,
-    gauge: null,
-  });
-  if (stickyRef.current.key !== threadKey) stickyRef.current = { key: threadKey, gauge: null };
-  const gauge = stickyContextGauge(fresh, stickyRef.current.gauge);
-  stickyRef.current.gauge = gauge;
-
+  // The reading — harness percent first, the corp run's usage during a run,
+  // the window math as a fallback, held across a momentary null — is shared
+  // with the overview panel's Context card (use-context-gauge.ts), so the two
+  // never disagree.
+  const { gauge, contextWindow } = useContextGauge();
   if (gauge === null) return null;
   return (
     <ContextGaugeTooltip

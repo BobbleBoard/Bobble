@@ -491,8 +491,17 @@ function EngineRow({
  * or which engine took the launch so it could, or exactly why it cannot. A
  * change relaunches the model (the projector / lane is a launch argument), and
  * a reply in flight is paused first so it can be resumed.
+ *
+ * A hook so the engine menu's row and the overview panel's quick switch
+ * relaunch the same way and say the same thing.
  */
-export function VisionRow({ onNote }: { onNote: (text: string | null) => void }) {
+export function useVisionSwitch(onNote?: (text: string | null) => void): {
+  loadVision: boolean;
+  sees: boolean;
+  switching: boolean;
+  line: string;
+  setVision: (on: boolean) => Promise<void>;
+} {
   const loadVision = useSettingsStore((s) => s.settings.loadVision !== false);
   const update = useSettingsStore((s) => s.update);
   const relaunch = useLlmStore((s) => s.relaunch);
@@ -519,8 +528,8 @@ export function VisionRow({ onNote }: { onNote: (text: string | null) => void })
             : status.blindReason === 'projector'
               ? 'The vision projector could not be loaded.'
               : 'Cannot read images right now.';
-  const onChange = async (on: boolean): Promise<void> => {
-    onNote(null);
+  const setVision = async (on: boolean): Promise<void> => {
+    onNote?.(null);
     setSwitching(true);
     try {
       await update({ loadVision: on });
@@ -530,12 +539,17 @@ export function VisionRow({ onNote }: { onNote: (text: string | null) => void })
       if (status.serverRunning || status.phase === 'starting') {
         if (busyTurn) await pausePi();
         const r = await relaunch();
-        if (!r.success) onNote(r.error ?? 'could not relaunch the model');
+        if (!r.success) onNote?.(r.error ?? 'could not relaunch the model');
       }
     } finally {
       setSwitching(false);
     }
   };
+  return { loadVision, sees, switching, line, setVision };
+}
+
+export function VisionRow({ onNote }: { onNote: (text: string | null) => void }) {
+  const { loadVision, sees, switching, line, setVision } = useVisionSwitch(onNote);
   return (
     <div
       className="pd-engine-vision"
@@ -555,7 +569,7 @@ export function VisionRow({ onNote }: { onNote: (text: string | null) => void })
         disabled={switching}
         aria-label="Load vision"
         data-testid="engine-vision-switch"
-        onCheckedChange={(v) => void onChange(v)}
+        onCheckedChange={(v) => void setVision(v)}
       />
     </div>
   );

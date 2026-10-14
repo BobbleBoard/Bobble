@@ -1,0 +1,152 @@
+/**
+ * THE OVERVIEW — a narrow column of cards on the far right of the chat.
+ *
+ * The user (2026-10-14): "there's this new sidebar sort of 'overview' thing
+ * showing attachments and stats and such and quick controls on the right
+ * panel now, it's separate from the canvas … let's see what we can do with
+ * it". Five cards, each its own component and each built only from what the
+ * chat really did or what is really set: Environment, Context, Outputs,
+ * Changes, Background.
+ *
+ * RIGHTMOST, after the canvas, so the canvas stays next to the conversation it
+ * belongs to. Its width slides from 0 like the canvas rail and the studio
+ * rail. It never squeezes the chat below a readable width: when docking would
+ * (a narrow window, the canvas open), it floats over the right edge instead
+ * (overview-logic `overviewPlacement`). Hidden behind a full-surface route —
+ * a studio, the Model hub — exactly as the canvas is.
+ */
+import {
+  type CSSProperties,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { TOP_BAR_HEIGHT } from '../../../electron/window-chrome';
+import { useOverviewStore } from '../../state/overview-store';
+import { usePiStore } from '../../state/pi-slice';
+import { useProjectStore } from '../../state/project-store';
+import { useHarnessStatus } from '../harness-status';
+import { BackgroundCard } from './BackgroundCard';
+import { ChangesCard } from './ChangesCard';
+import { ContextCard } from './ContextCard';
+import { EnvironmentCard } from './EnvironmentCard';
+import { OutputsCard } from './OutputsCard';
+import { OVERVIEW_WIDTH, overviewPlacement } from './overview-logic';
+
+/** Longer than the width transition, so the cards stay through the slide out. */
+const EXIT_MS = 400;
+
+/**
+ * Dock or float, decided from the chat column's width — re-read whenever it
+ * changes (a window resize, the canvas or the sidebar sliding).
+ */
+function usePlacement(
+  chatRef: RefObject<HTMLElement | null>,
+  panelRef: RefObject<HTMLElement | null>,
+): 'dock' | 'overlay' {
+  const [placement, setPlacement] = useState<'dock' | 'overlay'>('dock');
+  useLayoutEffect(() => {
+    const chat = chatRef.current;
+    const panel = panelRef.current;
+    if (chat === null || panel === null) return;
+    const decide = (): void => {
+      const docked = panel.dataset.placement !== 'overlay';
+      setPlacement(
+        overviewPlacement({
+          mainWidth: chat.getBoundingClientRect().width,
+          panelLayoutWidth: docked ? panel.getBoundingClientRect().width : 0,
+        }),
+      );
+    };
+    decide();
+    const ro = new ResizeObserver(decide);
+    ro.observe(chat);
+    window.addEventListener('resize', decide);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', decide);
+    };
+  }, [chatRef, panelRef]);
+  return placement;
+}
+
+export function OverviewPanel({
+  suppressed,
+  chatRef,
+}: {
+  /** A full-surface route is up (a studio, the hub): no overview beside it. */
+  suppressed: boolean;
+  /** The chat column, whose width decides between docking and floating. */
+  chatRef: RefObject<HTMLElement | null>;
+}) {
+  const open = useOverviewStore((s) => s.open);
+  const setOpen = useOverviewStore((s) => s.setOpen);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const placement = usePlacement(chatRef, panelRef);
+
+  // The cards stay mounted through the slide out, then go — a closed panel
+  // keeps no subscriptions to a streaming chat.
+  const [mounted, setMounted] = useState(open);
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      return;
+    }
+    const t = window.setTimeout(() => setMounted(false), EXIT_MS);
+    return () => window.clearTimeout(t);
+  }, [open]);
+
+  // Floating over the chat, Escape puts it away, like any other overlay.
+  useEffect(() => {
+    if (!open || placement !== 'overlay') return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && !e.defaultPrevented) setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, placement, setOpen]);
+
+  const workspaceRoot = useHarnessStatus()?.workspaceRoot ?? null;
+  const piCwd = usePiStore((s) => s.session?.cwd ?? undefined);
+  const activePath = useProjectStore((s) => s.activePath);
+  /* Relative paths resolve where the tools resolved them (the canvas's rule). */
+  const cwd = workspaceRoot ?? piCwd;
+  const folder = workspaceRoot ?? activePath;
+
+  if (suppressed) return null;
+  return (
+    <aside
+      ref={panelRef}
+      className="pd-overview"
+      data-testid="overview-panel"
+      data-open={open ? 'true' : 'false'}
+      data-placement={placement}
+      aria-label="Overview"
+      inert={!open}
+      style={
+        {
+          '--pd-overview-w': `${OVERVIEW_WIDTH}px`,
+          '--pd-overview-top': `${TOP_BAR_HEIGHT}px`,
+        } as CSSProperties
+      }
+    >
+      <div className="pd-overview-inner">
+        {/* The top bar's band, kept clear and draggable like the bar beside it. */}
+        <div className="pd-overview-drag" aria-hidden />
+        <div className="pd-overview-scroll">
+          {mounted ? (
+            <>
+              <EnvironmentCard />
+              <ContextCard />
+              <OutputsCard cwd={cwd} />
+              <ChangesCard cwd={cwd} folder={folder} />
+              <BackgroundCard />
+            </>
+          ) : null}
+        </div>
+      </div>
+    </aside>
+  );
+}

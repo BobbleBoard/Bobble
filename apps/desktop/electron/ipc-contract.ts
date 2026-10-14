@@ -331,6 +331,16 @@ export type FsInvokeMap = {
     /** `label` is the path with `~` collapsed — main knows HOME, the renderer does not. */
     response: { files: Array<{ path: string; label: string; bytes: number }> };
   };
+  /**
+   * The git branch a folder is on, read from `.git/HEAD` (git-branch.ts) — no
+   * `git` binary, no network. `branch` is null outside a repository; a
+   * detached HEAD is its short sha with `detached` set. The chat's overview
+   * panel shows it beside the folder.
+   */
+  'fs:git-branch': {
+    request: { path: string };
+    response: { branch: string | null; detached: boolean };
+  };
   'fs:export-session': {
     request: {
       file: string;
@@ -353,6 +363,7 @@ export const FS_INVOKE_CHANNELS = [
   'fs:delete-session',
   'fs:export-session',
   'fs:project-instructions',
+  'fs:git-branch',
 ] as const satisfies readonly (keyof FsInvokeMap)[];
 
 // ---------------------------------------------------------------------------

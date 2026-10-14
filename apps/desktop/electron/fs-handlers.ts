@@ -14,6 +14,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { dialog } from 'electron';
 import { messageSummary } from '../src/chat/attached-files';
+import { readGitBranch } from './git-branch';
 import type { FsInvokeMap, FsTreeNode, SessionSummary } from './ipc-contract';
 import { activeProjectFullAccess } from './project/project-main';
 import { sandboxBaseDir } from './sandbox';
@@ -1028,4 +1029,5 @@ export const fsHandlers: {
   'fs:delete-session': (req) => deleteSession(req.file, req.chain ?? []),
   'fs:export-session': (req) => exportSession(req),
   'fs:project-instructions': (req) => projectInstructions(req.cwd),
+  'fs:git-branch': (req) => readGitBranch(req.path),
 };

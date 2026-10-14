@@ -329,6 +329,22 @@ function classifyWrite(
  * `running` is true until a tool result for that call id arrives.
  */
 export function detectFileWrites(messages: ChatMsg[], cwd: string | undefined): FileWriteEvent[] {
+  const byPath = new Map<string, FileWriteEvent>();
+  for (const write of allFileWrites(messages, cwd)) byPath.set(write.path, write);
+  return [...byPath.values()];
+}
+
+/**
+ * EVERY write call, oldest→newest, one event per call — not one per path.
+ *
+ * {@link detectFileWrites} keeps only a path's latest write, which is what a
+ * canvas tab wants; a count of what a chat changed needs each edit, or a file
+ * edited three times reports only its last hunk (the overview's Changes card).
+ */
+export function allFileWrites(
+  messages: readonly ChatMsg[],
+  cwd: string | undefined,
+): FileWriteEvent[] {
   const completed = new Set<string>();
   const failed = new Set<string>();
   /** The absolute path the tool itself said it wrote, by call id. */
@@ -341,7 +357,7 @@ export function detectFileWrites(messages: ChatMsg[], cwd: string | undefined): 
       if (at !== undefined) reported.set(m.toolCallId, at);
     }
   }
-  const byPath = new Map<string, FileWriteEvent>();
+  const out: FileWriteEvent[] = [];
   for (const m of messages) {
     if (m.kind !== 'assistant') continue;
     for (const block of m.blocks) {
@@ -369,7 +385,7 @@ export function detectFileWrites(messages: ChatMsg[], cwd: string | undefined): 
       // …said relative to the working folder since 2026-09-17, so it resolves
       // against the same root the call's own path does.
       const path = resolvePath(cwd, reported.get(block.id) ?? write.path);
-      byPath.set(path, {
+      out.push({
         callId: block.id,
         path,
         filename: basename(path),
@@ -388,5 +404,5 @@ export function detectFileWrites(messages: ChatMsg[], cwd: string | undefined): 
       });
     }
   }
-  return [...byPath.values()];
+  return out;
 }

@@ -50,6 +50,7 @@ import File02Icon from '@hugeicons/core-free-icons/File02Icon';
 import FireIcon from '@hugeicons/core-free-icons/FireIcon';
 import FlashIcon from '@hugeicons/core-free-icons/FlashIcon';
 import FolderAddIcon from '@hugeicons/core-free-icons/FolderAddIcon';
+import GitBranchIcon from '@hugeicons/core-free-icons/GitBranchIcon';
 import GitCompareIcon from '@hugeicons/core-free-icons/GitCompareIcon';
 import Globe02Icon from '@hugeicons/core-free-icons/Globe02Icon';
 import HierarchySquare02Icon from '@hugeicons/core-free-icons/HierarchySquare02Icon';
@@ -287,6 +288,11 @@ export function IconWaveform(props: IconProps) {
 
 export function IconDiff(props: IconProps) {
   return <Huge icon={GitCompareIcon} {...props} />;
+}
+
+/** A git branch: the line a folder's work is on. */
+export function IconGitBranch(props: IconProps) {
+  return <Huge icon={GitBranchIcon} {...props} />;
 }
 
 export function IconMic(props: IconProps) {
