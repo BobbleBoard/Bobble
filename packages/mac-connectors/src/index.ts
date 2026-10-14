@@ -48,6 +48,7 @@ import {
   RENDER_TIMEOUT_MS,
   type RenderLook,
   renderCode,
+  runHint,
   SCENE_CODE,
 } from './blender.js';
 import { type CalendarEvent, runCalendarCreateEvent, runCalendarListEvents } from './calendar.js';
@@ -968,7 +969,7 @@ export function registerBlenderTools(pi: ExtensionAPI, options: MacConnectorsOpt
         return textResult('Nothing to run: pass code, or a .py file as file.', { isError: true });
       }
       const r = await run(blenderPreamble(cwd, file) + code, 120_000, signal);
-      return textResult(r.text, { isError: r.isError });
+      return textResult(r.text + runHint(code, r.text, r.isError), { isError: r.isError });
     },
   });
 

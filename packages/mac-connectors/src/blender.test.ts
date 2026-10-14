@@ -187,3 +187,24 @@ describe('blender api (FLIP runs 13–18)', () => {
     expect(code).toContain('result["operators"] = ops');
   });
 });
+
+describe('blender run hints at the moment of the mistake (FLIP run 20)', () => {
+  it('points an installer script at blender install, and a missing operator at blender api', async () => {
+    const { runHint } = await import('./blender.js');
+    expect(
+      runHint(
+        'for e in bpy.context.preferences.extensions: pass',
+        "Blender raised TypeError: 'PreferencesExtensions' object is not iterable",
+        true,
+      ),
+    ).toMatch(/blender install <file\.zip>.*blender api <word>/s);
+    expect(
+      runHint(
+        'bpy.ops.fluid.add_domain()',
+        'Calling operator "bpy.ops.fluid.add_domain" error, could not be found',
+        true,
+      ),
+    ).toMatch(/blender api <word>/);
+    expect(runHint('bpy.ops.mesh.primitive_cube_add()', 'result: {}', false)).toBe('');
+  });
+});

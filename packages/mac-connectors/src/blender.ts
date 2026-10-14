@@ -419,3 +419,33 @@ if not ops and not props:
     result["note"] = "Nothing in this Blender is named like " + repr(term) + ". Is the add-on enabled? (blender run with bpy.context.preferences.addons.keys())"
 `;
 }
+
+/**
+ * A HINT AT THE MOMENT OF THE MISTAKE. The command list shows `install` and
+ * `api` once, at the start; a model that then writes its own installer or
+ * guesses an operator is past that by the time it fails. MEASURED 2026-10-14
+ * (FLIP Fluids run 20, the 27B): it read the list, wrote ff_install.py against
+ * `PreferencesExtensions` (not iterable) three times. A sentence in the failing
+ * result is what moves a small model (pi-desktop's moment-of-action finding).
+ */
+export function runHint(code: string, replyText: string, isError: boolean): string {
+  if (!isError) return '';
+  const hints: string[] = [];
+  if (
+    /addon_install|addon_enable|package_install|extensions\.(install|repos)|PreferencesExtensions|bpy\.extensions/.test(
+      code + replyText,
+    )
+  ) {
+    hints.push(
+      'To install and enable an add-on from a .zip, `blender install <file.zip>` does it in one step.',
+    );
+  }
+  if (
+    /could not be found|has no attribute|is not iterable|unrecognized|No module named/.test(
+      replyText,
+    )
+  ) {
+    hints.push('`blender api <word>` lists the operators and properties this Blender really has.');
+  }
+  return hints.length > 0 ? `\n\n[${hints.join(' ')}]` : '';
+}
