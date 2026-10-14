@@ -363,6 +363,29 @@ describe('dropping whole steps (FLIP run 18)', () => {
       ...Array.from({ length: n }, (_, i) => step(i)).flat(),
     ],
   });
+  it("protects the task's leading user messages and keeps a later one in place (FLIP run 22)", () => {
+    const messages: Message[] = [
+      { role: 'user', content: 'set it up', timestamp: 0 },
+      { role: 'user', content: 'Working folder: `x`', timestamp: 0 },
+      ...Array.from({ length: 10 }, (_, i) => step(i)).flat(),
+      { role: 'user', content: 'You have only been reading; act.', timestamp: 0 },
+      ...Array.from({ length: 4 }, (_, i) => step(10 + i)).flat(),
+    ];
+    const out = trimContextForOverflow({ systemPrompt: 't', messages }, 150).context.messages;
+    expect(out[0]).toEqual(messages[0]);
+    expect(out[1]).toEqual(messages[1]);
+    const note = out[2];
+    expect(
+      note?.role === 'assistant' && note.content[0]?.type === 'text' ? note.content[0].text : '',
+    ).toMatch(/^\[Earlier steps trimmed to fit context\. 8 of them/);
+    // The nudge is still there, and still before the steps that followed it.
+    const nudgeAt = out.findIndex(
+      (m) => m.role === 'user' && m.content === 'You have only been reading; act.',
+    );
+    expect(nudgeAt).toBeGreaterThan(2);
+    expect(out.slice(nudgeAt + 1).filter((m) => m.role === 'assistant')).toHaveLength(4);
+  });
+
   it('drops a whole block of steps, so the cut stays put as the conversation grows', () => {
     const a = trimContextForOverflow(convo(20), 150).context.messages;
     const b = trimContextForOverflow(convo(21), 160).context.messages;

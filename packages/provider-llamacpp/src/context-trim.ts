@@ -411,8 +411,17 @@ function dropOldestSteps(
   messages: Message[],
   tokensToRemove: number,
 ): { messages: Message[]; freed: number; steps: number } | null {
-  const firstUser = messages.findIndex((m) => m.role === 'user');
-  if (firstUser === -1) return null;
+  /*
+   * The task is the LEADING run of user messages — the ask and the notes the app
+   * puts beside it ("Working folder: …"). MEASURED (FLIP run 22): the first
+   * version stopped at the first user message after the ask, which was that
+   * note, so it dropped nothing and the turn ended "too long … even after
+   * trimming". A later user message (a person's words or a harness nudge) is
+   * kept where it is; the steps around it can still go.
+   */
+  let begin = messages.findIndex((m) => m.role === 'user');
+  if (begin === -1) return null;
+  while (begin < messages.length && messages[begin]?.role === 'user') begin += 1;
   // Steps: an assistant message and the tool results that follow it.
   const steps: { start: number; end: number; tokens: number; ran: string[] }[] = [];
   let lastAssistant = -1;
@@ -422,15 +431,10 @@ function dropOldestSteps(
       break;
     }
   }
-  for (let i = firstUser + 1; i < lastAssistant; ) {
+  for (let i = begin; i < lastAssistant; ) {
     const m = messages[i];
-    if (m?.role === 'user') break; // never past a later thing the person said
-    if (m?.role !== 'assistant') {
-      i += 1;
-      continue;
-    }
-    if (typeof m.content !== 'object') {
-      i += 1;
+    if (m?.role !== 'assistant' || typeof m.content !== 'object') {
+      i += 1; // a user message or a stray result: kept in place
       continue;
     }
     const ran = m.content
@@ -461,8 +465,6 @@ function dropOldestSteps(
   n = Math.min(steps.length, Math.ceil(n / STEP_DROP_BLOCK) * STEP_DROP_BLOCK);
   freed = steps.slice(0, n).reduce((t, st) => t + st.tokens, 0);
   if (n === 0) return null;
-  const from = steps[0]?.start ?? 0;
-  const to = steps[n - 1]?.end ?? from;
   const ran = steps.slice(0, n).flatMap((st) => st.ran);
   const shown = ran.slice(-12);
   const noteText =
@@ -486,7 +488,16 @@ function dropOldestSteps(
     stopReason: 'stop',
     timestamp: 0,
   } as unknown as Message;
-  const next = [...messages.slice(0, from), note, ...messages.slice(to)];
+  // Out go the dropped steps; the note stands where the first of them was, and
+  // any user message between them stays in its place.
+  const gone = new Set<number>();
+  for (const st of steps.slice(0, n)) for (let k = st.start; k < st.end; k++) gone.add(k);
+  const first = steps[0]?.start ?? 0;
+  const next: Message[] = [];
+  messages.forEach((m, k) => {
+    if (k === first) next.push(note);
+    if (!gone.has(k)) next.push(m);
+  });
   return { messages: next, freed: Math.max(0, freed - estimateTokens(noteText)), steps: n };
 }
 
