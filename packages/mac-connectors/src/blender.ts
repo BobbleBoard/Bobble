@@ -190,10 +190,45 @@ export function blenderExecute(
 }
 
 /** A reply as text the model reads: result, printed output, or the traceback. */
+/**
+ * A BLENDER ERROR LEADS WITH WHAT WENT WRONG.
+ *
+ * The traceback opens with the add-on's own frames (`mcp_to_blender_server.py`,
+ * `exec(code, namespace)`) and ends with the line that matters. MEASURED
+ * 2026-10-14 (FLIP Fluids run 16, the 27B): `blender install /tmp/flipfluids.py`
+ * ended "FileNotFoundError: No such file: /tmp/flipfluids.py", and the model
+ * read the reply as "the blender install helper has an importlib.resources
+ * bug" — then never installed the zip it HAD downloaded. The exception line
+ * comes first now, then the traceback with the add-on's frames taken out.
+ */
+export function blenderErrorText(message: string): string {
+  const lines = message.trim().split('\n');
+  const exception = [...lines].reverse().find((l) => /^\s*\w[\w.]*(Error|Exception)\b/.test(l));
+  const kept: string[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? '';
+    if (/mcp_to_blender_server\.py/.test(line)) {
+      // The frame line, its source line and any caret marks under it.
+      while (
+        i + 1 < lines.length &&
+        /^\s{4,}\S/.test(lines[i + 1] ?? '') &&
+        !/^\s*File "/.test(lines[i + 1] ?? '')
+      )
+        i += 1;
+      continue;
+    }
+    kept.push(line);
+  }
+  const body = kept.join('\n').trim();
+  return exception !== undefined
+    ? `Blender raised ${exception.trim()}\n\n${body}`
+    : `Blender raised an error:\n${body}`;
+}
+
 export function formatReply(reply: BlenderReply): { text: string; isError: boolean } {
   const parts: string[] = [];
   const isError = reply.status === 'error';
-  if (isError) parts.push(`Blender raised an error:\n${(reply.message ?? '').trim()}`);
+  if (isError) parts.push(blenderErrorText(reply.message ?? ''));
   else if (reply.result !== undefined && Object.keys(reply.result).length > 0) {
     parts.push(`result: ${JSON.stringify(reply.result, null, 2)}`);
   } else parts.push('Done (the code put nothing in `result`).');

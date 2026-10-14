@@ -31,6 +31,7 @@
  * the whole surface unit-tests without touching real apps or data.
  */
 
+import { existsSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -993,6 +994,27 @@ export function registerBlenderTools(pi: ExtensionAPI, options: MacConnectorsOpt
         ctx?.cwd ?? process.cwd(),
         params.file.replace(/^~(?=$|\/)/, homedir()),
       );
+      /* A file that is not there is said here, with what IS there — not left to a
+         traceback from inside Blender (FLIP run 16: the model read one as a bug
+         in this command and never installed the zip it had downloaded). */
+      if (!existsSync(file)) {
+        const dir = path.dirname(file);
+        let near: string[] = [];
+        try {
+          near = readdirSync(dir)
+            .filter((f) => /\.(zip|py)$/i.test(f))
+            .slice(0, 12);
+        } catch {
+          // the folder itself is missing — said below
+        }
+        return textResult(
+          `No such file: ${file}. ` +
+            (near.length > 0
+              ? `Add-on files in ${dir}: ${near.join(', ')}.`
+              : `There is no .zip or .py in ${dir}.`),
+          { isError: true },
+        );
+      }
       const r = await run(installCode(file), 180_000, signal);
       return textResult(r.text, { isError: r.isError });
     },

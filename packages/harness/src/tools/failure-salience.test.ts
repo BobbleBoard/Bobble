@@ -170,3 +170,11 @@ describe('failure salience — the shell builtin read, handed a file (FLIP run 1
     expect(failureNote(out, 'read /tmp/ff_src/x.py')).toMatch(/run cat \/tmp\/ff_src\/x\.py/);
   });
 });
+
+describe('failure salience — Blender names its exception (FLIP run 16)', () => {
+  it('says which exception, not just "an error"', () => {
+    expect(failuresIn('Blender raised FileNotFoundError: No such file: /tmp/x.py\n\n…')).toEqual([
+      'Blender raised FileNotFoundError: No such file: /tmp/x.py, so that code did not finish',
+    ]);
+  });
+});

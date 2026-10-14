@@ -78,8 +78,10 @@ const SIGNATURES: readonly Signature[] = [
     say: (m) => `"${m[1]}" does not exist, so there is nothing there to look at`,
   },
   {
-    test: /Blender raised an error/,
-    say: () => 'Blender raised an error, so that code did not finish',
+    // The connector leads with the exception now ("Blender raised FileNotFoundError: …").
+    test: /Blender raised (?:an error|(\w[\w.]*(?:Error|Exception)\b[^\n]*))/,
+    say: (m) =>
+      `Blender raised ${m[1] !== undefined ? m[1].slice(0, 200) : 'an error'}, so that code did not finish`,
   },
   {
     test: /Traceback \(most recent call last\):[\s\S]*?\n(\w*(?:Error|Exception)[^\n]*)/,

@@ -148,3 +148,25 @@ describe('blender install (FLIP runs 11 and 13)', () => {
     expect(code).toContain('result["enabled_now"]');
   });
 });
+
+describe('a Blender error leads with what went wrong (FLIP run 16)', () => {
+  it('puts the exception first and drops the add-on server frames', async () => {
+    const { blenderErrorText } = await import('./blender.js');
+    const raw = [
+      'Traceback (most recent call last):',
+      '  File "/x/extensions/lab_blender_org/mcp/mcp_to_blender_server.py", line 230, in _execute_code',
+      '    exec(code, namespace)',
+      '    ~~~~^^^^^^^^^^^^^^^^^',
+      '  File "<string>", line 5, in <module>',
+      'FileNotFoundError: No such file: /tmp/flipfluids.py',
+    ].join('\n');
+    const text = blenderErrorText(raw);
+    expect(text.split('\n')[0]).toBe(
+      'Blender raised FileNotFoundError: No such file: /tmp/flipfluids.py',
+    );
+    expect(text).not.toContain('mcp_to_blender_server');
+    expect(text).not.toContain('exec(code, namespace)');
+    expect(text).toContain('File "<string>", line 5');
+    expect(blenderErrorText('something odd')).toBe('Blender raised an error:\nsomething odd');
+  });
+});
