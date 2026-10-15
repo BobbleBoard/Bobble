@@ -11647,36 +11647,239 @@ body[data-media-expanded="true"] .pd-studio-compose {
 .pd-overview-context .pd-overview-note {
   padding: 0;
 }
-.pd-overview-meter {
-  height: 4px;
+/* "62% used" and "7.6k / 12.3k" on one line, the counts muted. */
+.pd-ctx-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pd-ctx-used {
+  font-weight: var(--pd-font-weight-medium);
+  color: var(--pd-text-primary);
+}
+.pd-ctx-used[data-tone="warn"] {
+  color: var(--pd-status-warning-fg);
+}
+.pd-ctx-used[data-tone="danger"] {
+  color: var(--pd-status-danger-fg);
+}
+.pd-ctx-counts {
+  color: var(--pd-text-muted);
+}
+
+/* THE BAR — the window, left to right: the request's parts, the free track,
+   and the reply's reserve hatched at the far end. Each part keeps a sliver of
+   width so a small one is still seen, and a hairline of the card's ground
+   between neighbours so two parts never read as one. */
+.pd-ctx-bar {
+  position: relative;
+  display: flex;
+  height: 6px;
   overflow: hidden;
   border-radius: var(--pd-radius-full);
   background: var(--pd-bg-track);
 }
-.pd-overview-meter-fill {
-  display: block;
+.pd-ctx-seg {
+  flex: none;
+  min-width: 4px;
   height: 100%;
-  border-radius: inherit;
-  background: var(--pd-accent-primary);
+  box-shadow: inset -1.5px 0 0 var(--pd-bg-raised);
   transition: width var(--pd-duration-base) var(--pd-easing-standard);
 }
-.pd-overview-meter[data-tone="warn"] .pd-overview-meter-fill {
+.pd-ctx-reserve {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  box-shadow: inset 1.5px 0 0 var(--pd-bg-raised);
+  transition: width var(--pd-duration-base) var(--pd-easing-standard);
+}
+/* One fill before there is a breakdown, amber and red as it fills. */
+.pd-ctx-seg--fill {
+  min-width: 0;
+  box-shadow: none;
+  background: var(--pd-accent-primary);
+}
+.pd-ctx-seg--fill[data-tone="warn"] {
   background: var(--pd-status-warning-solid);
 }
-.pd-overview-meter[data-tone="danger"] .pd-overview-meter-fill {
+.pd-ctx-seg--fill[data-tone="danger"] {
   background: var(--pd-status-danger-solid);
 }
-.pd-overview-details {
+/* The conversation in the accent; Bobble's instructions in sun, the tool
+   schemas in pink — the design language's hues; the rarer parts in status
+   hues. */
+.pd-overview-context [data-part="messages"] {
+  --pd-ctx-color: var(--pd-accent-primary);
+}
+.pd-overview-context [data-part="system"] {
+  --pd-ctx-color: var(--pd-hue-sun);
+}
+.pd-overview-context [data-part="tools"] {
+  --pd-ctx-color: var(--pd-hue-pink);
+}
+.pd-overview-context [data-part="skills"] {
+  --pd-ctx-color: var(--pd-status-info-solid);
+}
+.pd-overview-context [data-part="notes"] {
+  --pd-ctx-color: var(--pd-status-success-solid);
+}
+.pd-ctx-seg[data-part],
+.pd-ctx-swatch[data-part] {
+  background: var(--pd-ctx-color);
+}
+.pd-ctx-reserve,
+.pd-ctx-swatch[data-part="reserve"] {
+  background:
+    repeating-linear-gradient(-45deg, var(--pd-text-muted) 0 1px, transparent 1px 3.5px),
+    var(--pd-bg-track);
+}
+.pd-ctx-swatch[data-part="free"] {
+  background: var(--pd-bg-track);
+  box-shadow: inset 0 0 0 1px var(--pd-border-strong);
+}
+
+.pd-ctx-details {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+}
+/* THE LEGEND — a colour square, the part, its tokens (muted) and its share of
+   the window. One grid, each row a subgrid of it, so the number columns are as
+   wide as their widest figure and every row lines up. */
+.pd-ctx-legend,
+.pd-ctx-tools {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto auto;
+  column-gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pd-ctx-tools {
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+}
+.pd-ctx-row,
+.pd-ctx-tool {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.pd-ctx-row,
+.pd-ctx-group-head,
+.pd-ctx-tool {
+  display: grid;
+  align-items: center;
+  min-height: 22px;
   font-size: var(--pd-font-size-caption);
   line-height: var(--pd-leading-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--pd-text-primary);
+}
+.pd-ctx-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.pd-ctx-label,
+.pd-ctx-tool-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-ctx-tokens,
+.pd-ctx-share {
+  text-align: right;
+  white-space: nowrap;
+}
+.pd-ctx-tokens {
+  color: var(--pd-text-muted);
+}
+.pd-ctx-share {
+  color: var(--pd-text-primary);
+}
+/* Under Messages: who wrote it, quieter and stepped in. */
+.pd-ctx-row[data-level="child"] {
+  min-height: 20px;
+}
+.pd-ctx-row[data-level="child"] .pd-ctx-label {
+  padding-left: 12px;
   color: var(--pd-text-secondary);
 }
-.pd-overview-details p {
+.pd-ctx-row[data-level="child"] .pd-ctx-share {
+  color: var(--pd-text-secondary);
+}
+/* Each tool: a disclosure under the legend, its rows indented under the label. */
+.pd-ctx-group {
+  display: flex;
+  flex-direction: column;
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--pd-border-subtle);
+}
+.pd-ctx-group-head {
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  width: 100%;
+  margin: 0 -4px;
+  padding: 0 4px;
+  box-sizing: content-box;
+  border: 0;
+  border-radius: var(--pd-radius-sm);
+  background: transparent;
+  font: inherit;
+  font-size: var(--pd-font-size-caption);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-ctx-group-head:hover {
+  background: var(--pd-bg-hover);
+}
+.pd-ctx-group-head .pd-overview-chevron {
+  justify-content: center;
+  width: 8px;
+}
+.pd-ctx-tool-name {
+  grid-column: 2;
+  font-family: var(--pd-font-mono);
+  color: var(--pd-text-secondary);
+}
+/* Where trimming stands, and Compact. */
+.pd-ctx-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--pd-border-subtle);
+}
+.pd-ctx-status {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
-  text-wrap: pretty;
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--pd-text-muted);
+  text-wrap: balance;
+}
+/* Amber: trimming is the app keeping the reply whole, not a fault. Red only
+   beside a red headline (past nine tenths), so the card speaks in one tone. */
+.pd-ctx-status[data-tone="soon"],
+.pd-ctx-status[data-tone="trimming"] {
+  color: var(--pd-status-warning-fg);
+}
+.pd-ctx-status[data-red] {
+  color: var(--pd-status-danger-fg);
+}
+.pd-ctx-compact {
+  flex: none;
 }
 
 .pd-overview-changes {
@@ -11716,7 +11919,8 @@ body[data-media-expanded="true"] .pd-studio-compose {
 @media (prefers-reduced-motion: reduce) {
   .pd-overview,
   .pd-overview-chevron,
-  .pd-overview-meter-fill {
+  .pd-ctx-seg,
+  .pd-ctx-reserve {
     transition: none;
   }
 }

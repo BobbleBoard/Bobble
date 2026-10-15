@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./repair": "./src/repair.ts",
+    "./context-trim": "./src/context-trim.ts",
     "./resume": "./src/resume-completion.ts",
     "./prefill": "./src/prefill-completion.ts",
     "./live-tps": "./src/live-tps.ts"

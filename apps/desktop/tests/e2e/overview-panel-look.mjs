@@ -21,6 +21,9 @@
  *   6. the toggle hides it again;
  *   7. the Context bar's amber and red, cropped (6-context-82, 6-context-94).
  *
+ * No ground-truth request is seeded here, so the Context card shows its one
+ * fill; context-breakdown-look.mjs covers the breakdown.
+ *
  * Shots go to SHOT_DIR (default deliverables/overview-panel). Build first
  * (`pnpm exec vite build` in apps/desktop) — the app runs from dist.
  */
@@ -196,7 +199,7 @@ const panelState = () =>
       model: text('[data-testid="overview-model"]'),
       effort: text('[data-testid="overview-effort"]'),
       permission: text('[data-testid="overview-permission"]'),
-      context: text('[data-testid="overview-context"] .pd-overview-card-meta'),
+      context: text('[data-testid="overview-context-percent"]'),
       tokens: text('[data-testid="overview-context-tokens"]'),
       changes: text('[data-testid="overview-changes-stat"]'),
       outputs: [...document.querySelectorAll('[data-testid="overview-output"]')].map((r) =>
@@ -331,8 +334,8 @@ try {
     open.permission === 'Asks before risky commands',
     `permission in words (${open.permission})`,
   );
-  check(open.context === '62%', `context percent (${open.context})`);
-  check(open.tokens === '7,619 of 12,288 tokens', `token counts (${open.tokens})`);
+  check(open.context === '62% used', `context percent (${open.context})`);
+  check(open.tokens === '7.6k / 12.3k', `token counts (${open.tokens})`);
   check(/^\+\d+\s*−\d+\s*6 files$/.test(open.changes ?? ''), `changes stat (${open.changes})`);
   check(open.outputs.length === 5, `five outputs before Show more (${open.outputs.length})`);
   check(open.outputs[0]?.startsWith('fox-under-oak.png') === true, 'the newest output first');
@@ -365,8 +368,8 @@ try {
     outputs: document.querySelectorAll('[data-testid="overview-output"]').length,
   }));
   check(
-    /trims older steps/.test(expanded.details ?? ''),
-    'the context details say what happens when it fills',
+    /left before trimming/.test(expanded.details ?? ''),
+    'the context details say how far trimming is',
   );
   check(expanded.outputs === 7, `Show more lists all seven (${expanded.outputs})`);
   await shoot('3-panel-expanded', '[data-testid="overview-panel"]');
@@ -395,9 +398,18 @@ try {
     await sleep(300);
     const seen = await page.evaluate(
       () =>
-        document.querySelector('[data-testid="overview-context"] .pd-overview-meter')?.dataset.tone,
+        document.querySelector('[data-testid="overview-context"] .pd-ctx-seg--fill')?.dataset.tone,
     );
     check(seen === tone, `${pct}% reads as ${tone} (${seen})`);
+    // Trimming has started at both; the line is red only beside a red headline.
+    const line = await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="overview-context-trim"]');
+      return { text: el?.textContent ?? null, red: el?.hasAttribute('data-red') ?? null };
+    });
+    check(
+      line.text === 'Older steps are being trimmed to fit' && line.red === (tone === 'danger'),
+      `${pct}%: the trimming line, in the headline's tone (${JSON.stringify(line)})`,
+    );
     await shoot(`6-context-${pct}`, '[data-testid="overview-context"]');
   }
   await setPercent(62);
