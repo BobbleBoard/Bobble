@@ -2362,19 +2362,11 @@ h2.text-heading {
   max-width: 130px;
 }
 
-/* The user #13 — the folder chip's per-conversation SANDBOX state. When the selected
- * project folder is missing and pi fell back to the conversation sandbox, the chip
- * reads "Sandbox" (see ProjectRegion) in a subtle warning tint instead of the
- * stale project name. Placed AFTER the base chip rules so it wins at equal
- * specificity; tokens only. */
-.pd-project-picker--sandbox .pd-project-chip,
-.pd-project-picker--sandbox .pd-project-chip .pd-project-chip-icon {
-  color: var(--pd-status-warning-fg);
-}
-.pd-project-picker--sandbox .pd-project-chip:hover {
-  background: var(--pd-status-warning-bg);
-  color: var(--pd-status-warning-fg);
-}
+/* The folder chip's sandbox state takes the base chip's muted ink. It wore a
+ * warning tint while it read "Sandbox" (a missing folder, the user #13); since
+ * the two labels became one, "No project" (ComposerBar), it is the state of
+ * every new chat, and amber on the default said "something is wrong" to every
+ * first message (MEASURED 2026-10-14: the only warm hue in the window at rest). */
 
 /*
  * FULL ACCESS — the one mode in the app that can touch anything on the machine.
@@ -2448,13 +2440,18 @@ h2.text-heading {
   /* fill both ends so a paused/interrupted animation can never leave it invisible */
   animation: pd-chat-dot-pop 0.28s var(--pd-easing-standard) both;
 }
+/* Finished unseen: the accent, the colour of the agent's own work (a running
+   chat's spinner), not the system blue that appeared nowhere else in the app.
+   Buttons you press stay ink (Send, Stop); teal is news from the agent.
+   Waiting on you: the warning SOLID; the warning text ink drew a 5px brown dot
+   in light mode. */
 .pd-chat-dot--finished {
-  background: var(--pd-status-info-solid);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pd-status-info-solid) 26%, transparent);
+  background: var(--pd-accent-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pd-accent-primary) 24%, transparent);
 }
 .pd-chat-dot--needs-input {
-  background: var(--pd-status-warning-fg);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pd-status-warning-fg) 22%, transparent);
+  background: var(--pd-status-warning-solid);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pd-status-warning-solid) 26%, transparent);
 }
 @keyframes pd-chat-dot-pop {
   from {
@@ -2655,7 +2652,10 @@ h2.text-heading {
   align-items: center;
   line-height: 0;
 }
+/* A chat at work is the one thing in the rail that is happening: its spinner
+   in the accent, so the colour on the rail is always an event. */
 .pd-chatrow-spinner {
+  color: var(--pd-accent-primary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3419,19 +3419,19 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
 }
 .pd-task-tray-dot[data-tone="done"],
 .pd-task-dot[data-tone="done"] {
-  background: var(--pd-status-info-solid);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pd-status-info-solid) 26%, transparent);
+  background: var(--pd-accent-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pd-accent-primary) 24%, transparent);
 }
 .pd-task-tray-dot[data-tone="needs-input"],
 .pd-task-dot[data-tone="needs-input"] {
-  background: var(--pd-status-warning-fg);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pd-status-warning-fg) 22%, transparent);
+  background: var(--pd-status-warning-solid);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pd-status-warning-solid) 26%, transparent);
 }
 .pd-task-tray-dot[data-tone="failed"],
 .pd-task-dot[data-tone="failed"] {
   /* Something to look at, not an alarm: amber like the failure toasts. */
-  background: var(--pd-status-warning-fg);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pd-status-warning-fg) 22%, transparent);
+  background: var(--pd-status-warning-solid);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pd-status-warning-solid) 26%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
   .pd-task-tray-button {
@@ -11699,11 +11699,13 @@ body[data-media-expanded="true"] .pd-studio-compose {
   box-shadow: inset 1.5px 0 0 var(--pd-bg-raised);
   transition: width var(--pd-duration-base) var(--pd-easing-standard);
 }
-/* One fill before there is a breakdown, amber and red as it fills. */
+/* One fill before there is a breakdown: ink while there is room, amber and red
+   as it fills, like the composer's gauge. A teal bar at 41% said nothing a
+   grey one does not; the colour is kept for when the window needs you. */
 .pd-ctx-seg--fill {
   min-width: 0;
   box-shadow: none;
-  background: var(--pd-accent-primary);
+  background: var(--pd-text-muted);
 }
 .pd-ctx-seg--fill[data-tone="warn"] {
   background: var(--pd-status-warning-solid);

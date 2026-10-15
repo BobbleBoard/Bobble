@@ -259,26 +259,20 @@
   font-weight: var(--pd-font-weight-regular);
 }
 /*
- * THE ROW YOU ARE ON wears the accent's wash, not the grey every hover wears.
- * The sidebar stays quiet — colour belongs to the content — but where you are
- * is the one thing on it worth a colour (the user, 2026-10-14: "the entire left
- * side … devoid of color"). The text stays the rows' primary ink.
+ * THE ROW YOU ARE ON is a step darker in ink, not a colour.
+ *
+ * For one day it wore a 16% accent wash and the studios wore their hues; the
+ * user (2026-10-14): "the color's added currently without much purpose." It
+ * had none to give: the label already says Image, and "where you are" is not
+ * news. The rail at rest is ink only, so the colour that does appear on it
+ * (a chat running, finished unseen, or waiting on you: the row's meta) is an
+ * event. Its own fill, a clear step above the 4% hover wash (the shared
+ * --pd-bg-selected sat at ~6%, close enough to hover to need the tint).
  */
 :root[data-flavor="bobble"] .pd-sidebar-row[data-selected="true"],
 :root[data-flavor="bobble"] .pd-sidebar-row[aria-current="page"],
 :root[data-flavor="bobble"] .pd-child-row[data-selected="true"] {
-  background: color-mix(in srgb, var(--pd-accent-primary) 16%, transparent);
-}
-/* A studio's glyph in its design-language hue (Pill.tsx hueForOutput): sun for
- * pictures, pink for things that move. The label keeps the rows' ink. */
-:root[data-flavor="bobble"] .pd-sidebar-row[data-hue="sun"] .pd-sidebar-row-icon {
-  color: var(--pd-hue-sun-ink);
-}
-:root[data-flavor="bobble"] .pd-sidebar-row[data-hue="pink"] .pd-sidebar-row-icon {
-  color: var(--pd-hue-pink-ink);
-}
-:root[data-flavor="bobble"] .pd-sidebar-row[data-hue="teal"] .pd-sidebar-row-icon {
-  color: var(--pd-hue-teal-ink);
+  background: color-mix(in srgb, var(--pd-text-primary) 9%, transparent);
 }
 /* Mac density (tokens.ts, bobbleLayout): 13px text in the 28px rows, and
  * section breaks a step tighter so the groups still read as groups at that

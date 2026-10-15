@@ -111,15 +111,19 @@
   color: var(--pd-status-danger-fg);
 }
 
+/* A gauge, not a spinner (2026-10-14 design review): a partial arc with round
+ * caps on a track you could barely see read as "loading" in the composer's
+ * ledge. The full track in the strong border step, and square ends, so it
+ * reads as an amount of a whole. */
 .pd-gauge-track {
   fill: none;
-  stroke: var(--pd-bg-active);
+  stroke: var(--pd-border-strong);
 }
 
 .pd-gauge-arc {
   fill: none;
   stroke: currentColor;
-  stroke-linecap: round;
+  stroke-linecap: butt;
   transition: stroke-dashoffset var(--pd-duration-base) var(--pd-easing-standard);
 }
 
