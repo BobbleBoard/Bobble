@@ -1,0 +1,58 @@
+{
+ "code/ar": {
+  "tokens": 512,
+  "s": 15.1,
+  "tps": 33.9,
+  "nfe": 512,
+  "tok_per_forward": 1.0
+ },
+ "code/diffusion": {
+  "tokens": 440,
+  "s": 36.4,
+  "tps": 12.1,
+  "nfe": null,
+  "tok_per_forward": null
+ },
+ "code/spec": {
+  "tokens": 512,
+  "s": 17.9,
+  "tps": 28.6,
+  "nfe": 221,
+  "tok_per_forward": 2.32
+ },
+ "code/spec+lora": {
+  "tokens": 512,
+  "s": 17.6,
+  "tps": 29.1,
+  "nfe": 209,
+  "tok_per_forward": 2.45
+ },
+ "prose/ar": {
+  "tokens": 395,
+  "s": 11.5,
+  "tps": 34.4,
+  "nfe": 396,
+  "tok_per_forward": 1.0
+ },
+ "prose/diffusion": {
+  "tokens": 306,
+  "s": 36.4,
+  "tps": 8.4,
+  "nfe": null,
+  "tok_per_forward": null
+ },
+ "prose/spec": {
+  "tokens": 350,
+  "s": 14.7,
+  "tps": 23.8,
+  "nfe": 189,
+  "tok_per_forward": 1.85
+ },
+ "prose/spec+lora": {
+  "tokens": 350,
+  "s": 14.7,
+  "tps": 23.8,
+  "nfe": 189,
+  "tok_per_forward": 1.85
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "code": {
+  "tokens": 1024,
+  "s": 23.4,
+  "tps": 43.7,
+  "steps": 49.0,
+  "tok_per_step": 20.9,
+  "canvas": 1024.0,
+  "work": 12544.0,
+  "tail": "aps each captured unit to its equivalent value in seconds.\n4.  **Error Handling**: It raises a `ValueError` if the string does not match the expected structural"
+ },
+ "prose": {
+  "tokens": 332,
+  "s": 4.5,
+  "tps": 73.8,
+  "steps": 20.0,
+  "tok_per_step": 16.6,
+  "canvas": 512.0,
+  "work": 5120.0,
+  "tail": "e because blue light is being bounced around everywhere, and it turns red at sunset because the red waves are the only strong enough to make the long trip!<eos>"
+ },
+ "math": {
+  "tokens": 165,
+  "s": 1.6,
+  "tps": 100.9,
+  "steps": 7.0,
+  "tok_per_step": 23.57,
+  "canvas": 256.0,
+  "work": 1792.0,
+  "tail": " the total for both months.**\nAdd the April sales sales and the May sales together:\n$48 + 24 = 72$\n\n**Final Answer:**\nNatalia sold **72 clips** altogether.<eos>"
+ }
+}

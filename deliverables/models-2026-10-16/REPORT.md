@@ -19,11 +19,19 @@ Every number here was measured on the 24 GB M5 Pro, headless, with nothing else 
   - Rich, exact text; adds native 4K and multi-reference editing.
   - FLUX.2 klein (22 s) stays the speed pick.
 - **Diffusion LLMs, tested against your request:**
-
-  | Model | Tool calls | Speed | Fit |
-  |---|---|---|---|
-  | **LLaDA2.2-mini** | 18/30 correct; misses on escaping-heavy writes | the whole 30-call set in 24 s, sub-second calls | fine |
-  | **DiffusionGemma 26B-A4B** (Q3) | 8/10, 0 wrong | 6 tok/s on long answers (every block hit the 47-step maximum on this Metal build) | Q3 fits; Q4 runs out of GPU memory on 24 GB |
+  - **DiffusionGemma 26B-A4B on MLX (mlx-vlm)** is the diffusion find:
+    - 44 / 74 / 101 tok/s on code / prose / math at 4-bit, with 16–32 tokens per denoising step;
+    - 22–23/30 correct on the strict tool test (1 malformed), at about 1.3 s per call;
+    - peak memory 17.7 GB, so it runs alone but not beside Blender.
+  - Its **ORL** version (yifanyu, 15 October) converts and runs on the same runtime.
+    - It averaged about 10–20% more tokens per step, with equal tool accuracy.
+    - It came out ahead of base in every comparison but one (math in the first base run).
+    - See the addendum.
+  - On llama.cpp's diffusion runner the same model managed only 5–8 tokens per step. Those first numbers were the runner, not the model.
+  - **LLaDA2.2-mini**: the whole 30-call set in 24 s, but 18/30 correct (escaping breaks).
+  - **Nemotron-Labs-Diffusion 14B** (autoregressive, diffusion and self-speculation in one model):
+    - self-speculation helps only a little on a Mac (39 against 34 tok/s at block 4);
+    - tool calls are unstable at temperature 1.0 (12/30), 8/10 greedy.
 
 - **Nemotron:**
   - **Dory 4B** (looped) calls tools cleanly (7/10, 0 malformed), but decode on NVIDIA's llama.cpp PR is slow: 16.6 / 10.6 / 6.2 tok/s at 1 / 2 / 4 loops.
@@ -67,8 +75,12 @@ Ten tasks across read, bash, edit and write, including escaping-heavy writes (qu
 | **Ternary Bonsai 2 27B** | 30 | **26** | 4 | 0 | 0 | 3.2 min |
 | Dory 4B, 2 loops | 10 | 7 | 2 | 1 | 0 | 8.2 min |
 | **LLaDA2.2-mini** (diffusion, 16B-A1.4B, MLX 4-bit) | 30 | 18 | 3 | 8 | 1 | **0.4 min** |
-| **DiffusionGemma 26B-A4B** (diffusion), Q3_K_M | 10 | 8 | 2 | 0 | 0 | 2.1 min* |
-| DiffusionGemma, Q4_K_M | 10 | 2 | 0 | 0 | 0 (8 garbage/empty) | Metal out of memory |
+| DiffusionGemma 26B-A4B (diffusion), llama.cpp Q3_K_M | 10 | 8 | 2 | 0 | 0 | 2.1 min* |
+| DiffusionGemma, llama.cpp Q4_K_M | 10 | 2 | 0 | 0 | 0 (8 garbage/empty) | Metal out of memory |
+| **DiffusionGemma 26B-A4B, MLX 4-bit** (temperature 1.0) | 30 | 23 | 6 | 0 | 1 | 0.8 min |
+| **DiffusionGemma-ORL, MLX 4-bit** (temperature 1.0) | 30 | 22 | 6 | 1 | 1 | 0.8 min |
+| Nemotron-Labs-Diffusion 14B, MLX 4-bit, self-spec (temperature 1.0) | 30 | 12 | 2 | 8 | 4 (+4 no call) | 2.2 min |
+| Nemotron-Labs-Diffusion 14B, greedy | 10 | 8 | 0 | 2 | 0 | 0.3 min |
 
 \*The diffusion runner has no server, so each call reloads the 13 GB model.
 
@@ -121,11 +133,59 @@ Notes:
 | **Meta Muse Spark Open** (816B-A42B) | Two M5 Ultra Mac Studios | Not local for us |
 | Also new | RedHat Gemma-4-31B DFlash2 speculator; NVIDIA ARDY-SOMA (Kimodo-compatible root); MOSS-Image (CUDA quickstart); Mistral Timestral (time series); unsloth LTX-2.5 GGUF | – |
 
+
+## Addendum: the ORL collection, and diffusion on MLX (later on 16 October)
+
+The user pointed at `yifanyu/QwenDLM-4B-ORL` and its collections.
+
+**What is runnable here:**
+
+| Model | Architecture | Engine the authors use | On this Mac |
+|---|---|---|---|
+| QwenDLM-4B / -ORL | SDAR block diffusion (Qwen3) | dlmrt: CUDA graphs, Triton, DeepGEMM, FlashInfer; Linux only | **no runtime**: no SDAR in MLX or llama.cpp |
+| I-DLM-8B / -32B (April) | SDAR | SGLang (CUDA) | no runtime |
+| LLaDA2.1-mini-ORL | LLaDA2 MoE + a new self-conditioning path | dlmrt / SGLang | the MLX LLaDA port would need code for self-conditioning |
+| **DiffusionGemma-26B-A4B-it-ORL** | **identical to Google's** (same config, same tensors, plus an explicit lm_head) | dlmrt / patched vLLM | **runs**: converted with `mlx_vlm.convert -q` to the same recipe as mlx-community's base 4-bit (236 layers at 8-bit) |
+
+**dlmrt** is where the authors' headline speeds come from (1,000+ tok/s on an H100). It is CUDA-only. What does carry over is ORL's training, which makes each block finish in fewer denoising steps.
+
+**DiffusionGemma, base against ORL, MLX 4-bit, temperature 0.** Tokens per second, with tokens per denoising step in brackets:
+
+| Prompt | Base (run 1) | Base (run 2) | ORL |
+|---|---|---|---|
+| Code, 1,024 tokens | 2.3 (23.8)† | 43.7 (20.9) | **46.8 (22.8)** |
+| Prose, ~320 tokens | 69.4 (15.6) | 73.8 (16.6) | **79.6 (18.4)** |
+| Math (GSM8K-style) | 135.1 (32.4) | 100.9 (23.6) | 121.2 (29.0) |
+
+†Run 1's first prompt paid the one-time load of 15 GB of weights.
+
+- ORL averages about 10–20% more tokens per step, close to the paper's 15–25%. Single prompts are noisy.
+- **Tokens per step on MLX (16–32) match the paper's 23–30.** llama.cpp's PR runner reached only 5–8, so its earlier 6 tok/s was the runner.
+- Tool calls (strict, 30 each): base 22–23 correct, 6–7 explore, 1 malformed; ORL 22–23 correct, 1 malformed.
+  - Both malformed calls were a dropped closing `<|"|>` string delimiter, a diffusion-style error.
+  - About 1.3 s per call. Peak 17.7 GB.
+
+**Nemotron-Labs-Diffusion** (NVIDIA, January to May; 3B / 8B / 14B instruct + VL). One model with three modes: autoregressive, diffusion, and **self-speculation** (diffusion drafts, autoregressive verifies; lossless; an optional LoRA drafter). Run through mlx-vlm 0.7.8:
+
+| | Autoregressive | Diffusion | Self-spec | Self-spec + LoRA |
+|---|---|---|---|---|
+| 3B 4-bit, code / prose tok/s | 85 / 93 | 33 / 23 | 103 / 61 | **109** / 57 |
+| 14B 4-bit (7.3 GB), code / prose tok/s | 34 / 34 | 12 / 8 | 29 / 24 | 29 / 24 |
+
+- On a Mac, a speculative pass over a 32-token block costs real compute, unlike on NVIDIA's CUDA kernels.
+- At 14B, a 4-token block is the only win: **39 tok/s against 34** (1.66 tokens per pass). Blocks of 8–32 run at ~30 tok/s.
+- Tools: 12/30 at temperature 1.0 (format drift, `</think>` loops), the same in autoregressive mode; 8/10 greedy.
+- The NVIDIA DGX Spark figure (8B, 112 against 42 tok/s) does not carry over to Metal today.
+
+**Net for Bobble:**
+- **DiffusionGemma on MLX is a real speed option**: Gemma-4-class tool use at about 1 s a call and 45–100 tok/s.
+- It is held back by memory: 17.7 GB peak, too much beside Blender on 24 GB.
+- It would need an MLX engine path in the app (rapid-mlx does not serve diffusion models; mlx-vlm does).
+
 ## What was not settled
 
 - **Bonsai in long agent runs.** It needs an in-app run on Prism's llama-server, for example the FLIP Fluids prompt beside Blender, where its 7 GB footprint should also allow a ~32k window instead of Q3's 12k.
 - **Dory's speed.** The PR implementation is slow; the architecture is not proven slow.
-- **DiffusionGemma on MLX** (mlx-community 4-bit) may decode faster than llama.cpp's Metal diffusion runner. Not tried.
 
 ## Files
 

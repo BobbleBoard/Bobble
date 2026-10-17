@@ -1,0 +1,32 @@
+{
+ "code": {
+  "tokens": 1024,
+  "s": 21.9,
+  "tps": 46.8,
+  "steps": 45.0,
+  "tok_per_step": 22.76,
+  "canvas": 1024.0,
+  "work": 11520.0,
+  "tail": "pturing groups `(?P<name>...)`. This allows us to extract values directly into a dictionary using `groupdict()`.\n2.  **The 'T' Separator**: ISO8601 requires a `"
+ },
+ "prose": {
+  "tokens": 312,
+  "s": 3.9,
+  "tps": 79.6,
+  "steps": 17.0,
+  "tok_per_step": 18.35,
+  "canvas": 512.0,
+  "work": 4352.0,
+  "tail": "ike a giant filter: during the day, it scatters the blue light everywhere, but at sunset, it filters out the blue and leaves only the fiery reds to show!<turn|>"
+ },
+ "math": {
+  "tokens": 174,
+  "s": 1.4,
+  "tps": 121.2,
+  "steps": 6.0,
+  "tok_per_step": 29.0,
+  "canvas": 256.0,
+  "work": 1536.0,
+  "tail": "he April sales and the May sales together:\n$48 \\text{ (April)} + 24 \\text{ (May)} = 72$\n\n**Answer:**\nNatalia sold **72 clips** altogether in April and May.<eos>"
+ }
+}

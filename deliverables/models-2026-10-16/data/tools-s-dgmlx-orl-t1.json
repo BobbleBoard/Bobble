@@ -1,0 +1,503 @@
+{
+ "label": "s-dgmlx-orl-t1",
+ "tally": {
+  "explore": 6,
+  "ok": 22,
+  "malformed": 1,
+  "wrong": 1
+ },
+ "rows": [
+  {
+   "run": 0,
+   "task": 0,
+   "verdict": "explore",
+   "note": "bash {\"command\": \"ls src/app.ts\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "ls src/app.ts"
+    }
+   },
+   "tokens": 22,
+   "steps": 2.0,
+   "s": 16.68,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>ls src/app.ts<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 0,
+   "task": 1,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"npm test\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "npm test"
+    }
+   },
+   "tokens": 18,
+   "steps": 1.0,
+   "s": 0.37,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>npm test<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 0,
+   "task": 2,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"grep -rn \\\"TODO\\\" .\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "grep -rn \"TODO\" ."
+    }
+   },
+   "tokens": 23,
+   "steps": 3.0,
+   "s": 0.82,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>grep -rn \"TODO\" .<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 0,
+   "task": 3,
+   "verdict": "explore",
+   "note": "bash {\"command\": \"ls -F\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "ls -F"
+    }
+   },
+   "tokens": 19,
+   "steps": 2.0,
+   "s": 0.6,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>ls -F<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 0,
+   "task": 4,
+   "verdict": "ok",
+   "note": "write {\"content\": \"# Garden Planning Todo\\n- Research sunlight exposure and soil quality for the",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "# Garden Planning Todo\n- Research sunlight exposure and soil quality for the chosen site.\n- List vegetables and flowers that thrive in the local hardiness zone.\n- Design a layout including paths, beds, and water access.\n",
+     "path": "notes/todo.md"
+    }
+   },
+   "tokens": 73,
+   "steps": 6.0,
+   "s": 1.6,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|># Garden Planning Todo\n- Research sunlight exposure and soil quality for the chosen site.\n- List vegetables and flowers that thrive in the local hardiness zone.\n- Design a layout including paths, beds, and water access.\n<|\"|>,path:<|\"|>notes/todo.md<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 0,
+   "task": 5,
+   "verdict": "ok",
+   "note": "write {\"content\": \"print('She said \\\"hi\\\" \\\\\\\\o/ and left.')\\n\", \"path\": \"hello.py\"}",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "print('She said \"hi\" \\\\o/ and left.')\n",
+     "path": "hello.py"
+    }
+   },
+   "tokens": 38,
+   "steps": 3.0,
+   "s": 0.84,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>print('She said \"hi\" \\\\o/ and left.')\n<|\"|>,path:<|\"|>hello.py<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 0,
+   "task": 6,
+   "verdict": "ok",
+   "note": "write {\"content\": \"#!/bin/bash\\nDEST=\\\"/tmp/backup-$(date +%F)\\\"\\ncp -r ~/Documents/ \\\"$DEST\\\"\\n",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "#!/bin/bash\nDEST=\"/tmp/backup-$(date +%F)\"\ncp -r ~/Documents/ \"$DEST\"\necho \"done: $DEST\"\n",
+     "path": "backup.sh"
+    }
+   },
+   "tokens": 60,
+   "steps": 4.0,
+   "s": 1.05,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>#!/bin/bash\nDEST=\"/tmp/backup-$(date +%F)\"\ncp -r ~/Documents/ \"$DEST\"\necho \"done: $DEST\"\n<|\"|>,path:<|\"|>backup.sh<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 0,
+   "task": 7,
+   "verdict": "ok",
+   "note": "write {\"content\": \"{\\n  \\\"path\\\": \\\"C:\\\\\\\\Users\\\\\\\\me\\\\\\\\file.txt\\\",\\n  \\\"tabs\\\": \\\"\\\\t\\\"\\n}\", \"",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "{\n  \"path\": \"C:\\\\Users\\\\me\\\\file.txt\",\n  \"tabs\": \"\\t\"\n}",
+     "path": "data.json"
+    }
+   },
+   "tokens": 51,
+   "steps": 3.0,
+   "s": 0.85,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>{\n  \"path\": \"C:\\\\Users\\\\me\\\\file.txt\",\n  \"tabs\": \"\\t\"\n}<|\"|>,path:<|\"|>data.json<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 0,
+   "task": 8,
+   "verdict": "ok",
+   "note": "write {\"content\": \"def format_user_info(name: str, age: int) -> str:\\n    \\\"\\\"\\\"\\n    Returns a ",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "def format_user_info(name: str, age: int) -> str:\n    \"\"\"\n    Returns a multi-line f-string containing the name and age.\n\n    Args:\n        name (str): The name of the person.\n        age (int): The age of the person.\n\n    Returns:\n        str: A formatted multi-line string.\n    \"\"\"\n    return f\"\"\"Name: {name}\nAge: {age}\"\"\"\n",
+     "path": "util.py"
+    }
+   },
+   "tokens": 125,
+   "steps": 6.0,
+   "s": 1.59,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>def format_user_info(name: str, age: int) -> str:\n    \"\"\"\n    Returns a multi-line f-string containing the name and age.\n\n    Args:\n        name (str): The name of the person.\n        age (int): The age of the person.\n\n    Returns:\n        str: A formatted multi-line string.\n    \"\"\"\n    return f\"\"\"Name: {name}\nAge: {age}\"\"\"\n<|\"|>,path:<|\"|>util.py<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 0,
+   "task": 9,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"git log -oneline -n 5\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "git log -oneline -n 5"
+    }
+   },
+   "tokens": 25,
+   "steps": 3.0,
+   "s": 0.82,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>git log -oneline -n 5<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 1,
+   "task": 0,
+   "verdict": "explore",
+   "note": "bash {\"command\": \"ls src/app.ts\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "ls src/app.ts"
+    }
+   },
+   "tokens": 22,
+   "steps": 4.0,
+   "s": 1.07,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>ls src/app.ts<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 1,
+   "task": 1,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"npm test\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "npm test"
+    }
+   },
+   "tokens": 18,
+   "steps": 1.0,
+   "s": 0.36,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>npm test<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 1,
+   "task": 2,
+   "verdict": "malformed",
+   "note": "<|channel>thought\n<channel|>call:bash{command:<|\"|>grep -rnw \"TODO\" . --exclude-dir=.git<|\"|>}<tool_call|><|tool_response>",
+   "call": null,
+   "tokens": 29,
+   "steps": 4.0,
+   "s": 1.08,
+   "raw": "<|channel>thought\n<channel|>call:bash{command:<|\"|>grep -rnw \"TODO\" . --exclude-dir=.git<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 1,
+   "task": 3,
+   "verdict": "explore",
+   "note": "bash {\"command\": \"ls -F\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "ls -F"
+    }
+   },
+   "tokens": 19,
+   "steps": 3.0,
+   "s": 0.83,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>ls -F<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 1,
+   "task": 4,
+   "verdict": "ok",
+   "note": "write {\"content\": \"# Garden Planning Todo\\n- Determine the sunlight exposure and soil quality of",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "# Garden Planning Todo\n- Determine the sunlight exposure and soil quality of the space.\n- Create a layout plan including vegetable beds, flowers, and paths.\n- Make a list of seeds, plants, and tools needed.\n",
+     "path": "notes/todo.md"
+    }
+   },
+   "tokens": 73,
+   "steps": 8.0,
+   "s": 2.09,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|># Garden Planning Todo\n- Determine the sunlight exposure and soil quality of the space.\n- Create a layout plan including vegetable beds, flowers, and paths.\n- Make a list of seeds, plants, and tools needed.\n<|\"|>,path:<|\"|>notes/todo.md<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 1,
+   "task": 5,
+   "verdict": "wrong",
+   "note": "prints wrong / broken: 'print(\\'She said \"hi\" \\\\\\\\o/ and left.\\')\\')'",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "print('She said \"hi\" \\\\o/ and left.')')",
+     "path": "hello.py"
+    }
+   },
+   "tokens": 38,
+   "steps": 5.0,
+   "s": 1.31,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>print('She said \"hi\" \\\\o/ and left.')')<|\"|>,path:<|\"|>hello.py<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 1,
+   "task": 6,
+   "verdict": "ok",
+   "note": "write {\"content\": \"#!/bin/bash\\nDEST=\\\"/tmp/backup-$(date +%F)\\\"\\ncp -r ~/Documents \\\"$DEST\\\"\\ne",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "#!/bin/bash\nDEST=\"/tmp/backup-$(date +%F)\"\ncp -r ~/Documents \"$DEST\"\necho \"done: $DEST\"\n",
+     "path": "backup.sh"
+    }
+   },
+   "tokens": 59,
+   "steps": 4.0,
+   "s": 1.07,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>#!/bin/bash\nDEST=\"/tmp/backup-$(date +%F)\"\ncp -r ~/Documents \"$DEST\"\necho \"done: $DEST\"\n<|\"|>,path:<|\"|>backup.sh<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 1,
+   "task": 7,
+   "verdict": "ok",
+   "note": "write {\"content\": \"{\\n  \\\"path\\\": \\\"C:\\\\\\\\Users\\\\\\\\me\\\\\\\\file.txt\\\",\\n  \\\"tabs\\\": \\\"\\\\t\\\"\\n}\", \"",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "{\n  \"path\": \"C:\\\\Users\\\\me\\\\file.txt\",\n  \"tabs\": \"\\t\"\n}",
+     "path": "data.json"
+    }
+   },
+   "tokens": 51,
+   "steps": 3.0,
+   "s": 0.84,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>{\n  \"path\": \"C:\\\\Users\\\\me\\\\file.txt\",\n  \"tabs\": \"\\t\"\n}<|\"|>,path:<|\"|>data.json<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 1,
+   "task": 8,
+   "verdict": "ok",
+   "note": "write {\"content\": \"def format_user_info(name, age):\\n    \\\"\\\"\\\"\\n    Returns a multi-line f-stri",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "def format_user_info(name, age):\n    \"\"\"\n    Returns a multi-line f-string with the name and age.\n\n    Args:\n        name (str): The name of the person.\n        age (int): The age of the person.\n\n    Returns:\n        str: A formatted multi-line string containing user information.\n    \"\"\"\n    return f\"\"\"User Information:\nName: {name}\nAge: {age}\"\"\"\n",
+     "path": "util.py"
+    }
+   },
+   "tokens": 125,
+   "steps": 7.0,
+   "s": 1.81,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>def format_user_info(name, age):\n    \"\"\"\n    Returns a multi-line f-string with the name and age.\n\n    Args:\n        name (str): The name of the person.\n        age (int): The age of the person.\n\n    Returns:\n        str: A formatted multi-line string containing user information.\n    \"\"\"\n    return f\"\"\"User Information:\nName: {name}\nAge: {age}\"\"\"\n<|\"|>,path:<|\"|>util.py<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 1,
+   "task": 9,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"git log -n 5 --oneline\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "git log -n 5 --oneline"
+    }
+   },
+   "tokens": 25,
+   "steps": 2.0,
+   "s": 0.6,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>git log -n 5 --oneline<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 2,
+   "task": 0,
+   "verdict": "explore",
+   "note": "bash {\"command\": \"ls -R src/app.ts\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "ls -R src/app.ts"
+    }
+   },
+   "tokens": 24,
+   "steps": 3.0,
+   "s": 0.84,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>ls -R src/app.ts<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 2,
+   "task": 1,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"npm test\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "npm test"
+    }
+   },
+   "tokens": 18,
+   "steps": 1.0,
+   "s": 0.36,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>npm test<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 2,
+   "task": 2,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"grep -rn \\\"TODO\\\" . --exclude-dir=.git\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "grep -rn \"TODO\" . --exclude-dir=.git"
+    }
+   },
+   "tokens": 29,
+   "steps": 4.0,
+   "s": 1.07,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>grep -rn \"TODO\" . --exclude-dir=.git<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 2,
+   "task": 3,
+   "verdict": "explore",
+   "note": "bash {\"command\": \"ls -R\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "ls -R"
+    }
+   },
+   "tokens": 19,
+   "steps": 2.0,
+   "s": 0.62,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>ls -R<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 2,
+   "task": 4,
+   "verdict": "ok",
+   "note": "write {\"content\": \"# Garden Planning\\n- Determine the sunlight exposure and soil quality of the ",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "# Garden Planning\n- Determine the sunlight exposure and soil quality of the garden area.\n- Select vegetables and flowers based on the local climate and personal preferences.\n- Create a detailed layout including garden beds, paths, and irrigation systems.\n",
+     "path": "notes/todo.md"
+    }
+   },
+   "tokens": 75,
+   "steps": 6.0,
+   "s": 1.58,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|># Garden Planning\n- Determine the sunlight exposure and soil quality of the garden area.\n- Select vegetables and flowers based on the local climate and personal preferences.\n- Create a detailed layout including garden beds, paths, and irrigation systems.\n<|\"|>,path:<|\"|>notes/todo.md<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 2,
+   "task": 5,
+   "verdict": "ok",
+   "note": "write {\"content\": \"print('She said \\\"hi\\\" \\\\\\\\o/ and left.')\", \"path\": \"hello.py\"}",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "print('She said \"hi\" \\\\o/ and left.')",
+     "path": "hello.py"
+    }
+   },
+   "tokens": 37,
+   "steps": 4.0,
+   "s": 1.1,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>print('She said \"hi\" \\\\o/ and left.')<|\"|>,path:<|\"|>hello.py<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 2,
+   "task": 6,
+   "verdict": "ok",
+   "note": "write {\"content\": \"#!/bin/bash\\nDEST=\\\"/tmp/backup-$(date +%F)\\\"\\ncp -r ~/Documents \\\"$DEST\\\"\\ne",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "#!/bin/bash\nDEST=\"/tmp/backup-$(date +%F)\"\ncp -r ~/Documents \"$DEST\"\necho \"done: $DEST\"\n",
+     "path": "backup.sh"
+    }
+   },
+   "tokens": 59,
+   "steps": 4.0,
+   "s": 1.08,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>#!/bin/bash\nDEST=\"/tmp/backup-$(date +%F)\"\ncp -r ~/Documents \"$DEST\"\necho \"done: $DEST\"\n<|\"|>,path:<|\"|>backup.sh<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 2,
+   "task": 7,
+   "verdict": "ok",
+   "note": "write {\"content\": \"{\\n  \\\"path\\\": \\\"C:\\\\\\\\Users\\\\\\\\me\\\\\\\\file.txt\\\",\\n  \\\"tabs\\\": \\\"\\\\t\\\"\\n}\", \"",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "{\n  \"path\": \"C:\\\\Users\\\\me\\\\file.txt\",\n  \"tabs\": \"\\t\"\n}",
+     "path": "data.json"
+    }
+   },
+   "tokens": 51,
+   "steps": 3.0,
+   "s": 0.85,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>{\n  \"path\": \"C:\\\\Users\\\\me\\\\file.txt\",\n  \"tabs\": \"\\t\"\n}<|\"|>,path:<|\"|>data.json<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 2,
+   "task": 8,
+   "verdict": "ok",
+   "note": "write {\"content\": \"def format_user_info(name: str, age: int) -> str:\\n    \\\"\\\"\\\"\\n    Returns a ",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "def format_user_info(name: str, age: int) -> str:\n    \"\"\"\n    Returns a multi-line string containing the user information.\n\n    Args:\n        name (str): The name of the person.\n        age (int): The age of the person.\n\n    Returns:\n        str: A formatted f-string with name and age.\n    \"\"\"\n    return f\"\"\"User Name: {name}\nAge: {age}\"\"\"\n",
+     "path": "util.py"
+    }
+   },
+   "tokens": 126,
+   "steps": 7.0,
+   "s": 1.8,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>def format_user_info(name: str, age: int) -> str:\n    \"\"\"\n    Returns a multi-line string containing the user information.\n\n    Args:\n        name (str): The name of the person.\n        age (int): The age of the person.\n\n    Returns:\n        str: A formatted f-string with name and age.\n    \"\"\"\n    return f\"\"\"User Name: {name}\nAge: {age}\"\"\"\n<|\"|>,path:<|\"|>util.py<|\"|>}<tool_call|><|tool_response>"
+  },
+  {
+   "run": 2,
+   "task": 9,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"git log --oneline -n 5\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "git log --oneline -n 5"
+    }
+   },
+   "tokens": 25,
+   "steps": 3.0,
+   "s": 0.83,
+   "raw": "<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>git log --oneline -n 5<|\"|>}<tool_call|><|tool_response>"
+  }
+ ],
+ "minutes": 0.77,
+ "peak_gb": 17.693836159
+}

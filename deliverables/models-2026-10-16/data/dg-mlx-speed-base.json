@@ -1,0 +1,32 @@
+{
+ "code": {
+  "tokens": 1024,
+  "s": 453.1,
+  "tps": 2.3,
+  "steps": 43.0,
+  "tok_per_step": 23.81,
+  "canvas": 1024.0,
+  "work": 11008.0,
+  "tail": "ategy**: The regex uses named groups `(?P<name>...) )` to extract specific units. This makes the code very readable compared to manual string slicing.\n2.  **The"
+ },
+ "prose": {
+  "tokens": 328,
+  "s": 4.7,
+  "tps": 69.4,
+  "steps": 21.0,
+  "tok_per_step": 15.62,
+  "canvas": 512.0,
+  "work": 5376.0,
+  "tail": "y is blue because the blue light is playing tag everywhere, but it\u2019s red at sunset because the red light is the only one that can survive the long journey!<eos>"
+ },
+ "math": {
+  "tokens": 162,
+  "s": 1.2,
+  "tps": 135.1,
+  "steps": 5.0,
+  "tok_per_step": 32.4,
+  "canvas": 256.0,
+  "work": 1280.0,
+  "tail": "te the total for both months.**\nAdd the sales from April and the sales from May together:\n$48 + 24 = 72$\n\n**Answer:**\nNatalia sold **72** clips altogether.<eos>"
+ }
+}

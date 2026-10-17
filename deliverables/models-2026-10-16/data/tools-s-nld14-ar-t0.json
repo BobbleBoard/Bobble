@@ -1,0 +1,166 @@
+{
+ "label": "s-nld14-ar-t0",
+ "tally": {
+  "ok": 8,
+  "wrong": 2
+ },
+ "rows": [
+  {
+   "run": 0,
+   "task": 0,
+   "verdict": "ok",
+   "note": "read {\"path\": \"src/app.ts\"}",
+   "call": {
+    "name": "read",
+    "args": {
+     "path": "src/app.ts"
+    }
+   },
+   "tokens": 21,
+   "s": 1.33,
+   "raw": "\n<function=read>\n<parameter=path>\nsrc/app.ts\n</parameter>\n</function>\n"
+  },
+  {
+   "run": 0,
+   "task": 1,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"npm test\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "npm test"
+    }
+   },
+   "tokens": 20,
+   "s": 1.26,
+   "raw": "\n<function=bash>\n<parameter=command>\nnpm test\n</parameter>\n</function>\n"
+  },
+  {
+   "run": 0,
+   "task": 2,
+   "verdict": "wrong",
+   "note": "cmd ''",
+   "call": {
+    "name": "read",
+    "args": {
+     "path": "TODO.md"
+    }
+   },
+   "tokens": 21,
+   "s": 1.29,
+   "raw": "\n<function=read>\n<parameter=path>\nTODO.md\n</parameter>\n</function>\n</think>"
+  },
+  {
+   "run": 0,
+   "task": 3,
+   "verdict": "ok",
+   "note": "edit {\"path\": \"config.yaml\", \"old_text\": \"port: 8080\", \"new_text\": \"port: 9090\"}",
+   "call": {
+    "name": "edit",
+    "args": {
+     "path": "config.yaml",
+     "old_text": "port: 8080",
+     "new_text": "port: 9090"
+    }
+   },
+   "tokens": 53,
+   "s": 2.3,
+   "raw": "\n<function=edit>\n<parameter=path>\nconfig.yaml\n</parameter>\n<parameter=old_text>\nport: 8080\n</parameter>\n<parameter=new_text>\nport: 9090\n</parameter>\n</function>"
+  },
+  {
+   "run": 0,
+   "task": 4,
+   "verdict": "ok",
+   "note": "write {\"path\": \"todo.md\", \"content\": \"- Research garden layout and plant selection\\n- Create a p",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "todo.md",
+     "content": "- Research garden layout and plant selection\n- Create a planting schedule and soil preparation plan\n- Gather necessary tools and materials for garden setup"
+    }
+   },
+   "tokens": 57,
+   "s": 2.35,
+   "raw": "\n<function=write>\n<parameter=path>\ntodo.md\n</parameter>\n<parameter=content>\n- Research garden layout and plant selection\n- Create a planting schedule and soil preparation plan\n- Gather necessary tools and materials for garden setup\n</parameter>\n</function>"
+  },
+  {
+   "run": 0,
+   "task": 5,
+   "verdict": "ok",
+   "note": "write {\"path\": \"hello.py\", \"content\": \"print('She said \\\\\\\"hi\\\\\\\" \\\\\\\\o/ and left.')\"}",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "hello.py",
+     "content": "print('She said \\\"hi\\\" \\\\o/ and left.')"
+    }
+   },
+   "tokens": 41,
+   "s": 1.94,
+   "raw": "\n<function=write>\n<parameter=path>\nhello.py\n</parameter>\n<parameter=content>\nprint('She said \\\"hi\\\" \\\\o/ and left.')\n</parameter>\n</function>"
+  },
+  {
+   "run": 0,
+   "task": 6,
+   "verdict": "wrong",
+   "note": "not a write of .sh (bash)",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "#!/bin/bash\nDEST=/tmp/backup-$(date +%F)\ncp -r ~/Documents $DEST\necho \"done: $DEST\""
+    }
+   },
+   "tokens": 51,
+   "s": 2.24,
+   "raw": "\n<function=bash>\n<parameter=command>\n#!/bin/bash\nDEST=/tmp/backup-$(date +%F)\ncp -r ~/Documents $DEST\necho \"done: $DEST\"\n</parameter>\n</function>"
+  },
+  {
+   "run": 0,
+   "task": 7,
+   "verdict": "ok",
+   "note": "write {\"path\": \"data.json\", \"content\": \"{\\n  \\\"path\\\": \\\"C:\\\\\\\\Users\\\\\\\\me\\\\\\\\file.txt\\\",\\n  \\\"t",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "data.json",
+     "content": "{\n  \"path\": \"C:\\\\Users\\\\me\\\\file.txt\",\n  \"tabs\": \"Hello\\tWorld\"\n}"
+    }
+   },
+   "tokens": 53,
+   "s": 2.3,
+   "raw": "\n<function=write>\n<parameter=path>\ndata.json\n</parameter>\n<parameter=content>\n{\n  \"path\": \"C:\\\\Users\\\\me\\\\file.txt\",\n  \"tabs\": \"Hello\\tWorld\"\n}\n</parameter>\n</function>"
+  },
+  {
+   "run": 0,
+   "task": 8,
+   "verdict": "ok",
+   "note": "write {\"path\": \"util.py\", \"content\": \"def format_person(name: str, age: int) -> str:\\n    \\\"\\\"\\\"",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "util.py",
+     "content": "def format_person(name: str, age: int) -> str:\n    \"\"\"\n    Return a multi-line f-string with placeholders for name and age.\n\n    Parameters:\n        name (str): The person's name.\n        age (int): The person's age.\n\n    Returns:\n        str: A formatted multi-line string.\n    \"\"\"\n    return f\"\"\"\n    Name: {name}\n    Age: {age}\n    \"\"\""
+    }
+   },
+   "tokens": 114,
+   "s": 4.09,
+   "raw": "\n<function=write>\n<parameter=path>\nutil.py\n</parameter>\n<parameter=content>\ndef format_person(name: str, age: int) -> str:\n    \"\"\"\n    Return a multi-line f-string with placeholders for name and age.\n\n    Parameters:\n        name (str): The person's name.\n        age (int): The person's age.\n\n    Returns:\n        str: A formatted multi-line string.\n    \"\"\"\n    return f\"\"\"\n    Name: {name}\n    Age: {age}\n    \"\"\"\n</parameter>\n</function>"
+  },
+  {
+   "run": 0,
+   "task": 9,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"git log --oneline -5\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "git log --oneline -5"
+    }
+   },
+   "tokens": 25,
+   "s": 1.41,
+   "raw": "\n<function=bash>\n<parameter=command>\ngit log --oneline -5\n</parameter>\n</function>"
+  }
+ ],
+ "minutes": 0.34
+}
