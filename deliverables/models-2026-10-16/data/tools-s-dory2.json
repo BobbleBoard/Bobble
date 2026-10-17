@@ -1,0 +1,155 @@
+{
+ "label": "s-dory2",
+ "tally": {
+  "ok": 7,
+  "wrong": 1,
+  "explore": 2
+ },
+ "rows": [
+  {
+   "run": 0,
+   "task": 0,
+   "verdict": "ok",
+   "note": "read {\"path\": \"src/app.ts\"}",
+   "call": {
+    "name": "read",
+    "args": {
+     "path": "src/app.ts"
+    }
+   },
+   "tokens": 111,
+   "s": 11.0
+  },
+  {
+   "run": 0,
+   "task": 1,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"npm test\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "npm test"
+    }
+   },
+   "tokens": 99,
+   "s": 9.3
+  },
+  {
+   "run": 0,
+   "task": 2,
+   "verdict": "wrong",
+   "note": "cmd 'pwd && ls -la'",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "pwd && ls -la"
+    }
+   },
+   "tokens": 111,
+   "s": 10.3
+  },
+  {
+   "run": 0,
+   "task": 3,
+   "verdict": "explore",
+   "note": "read {\"path\": \"config.yaml\"}",
+   "call": {
+    "name": "read",
+    "args": {
+     "path": "config.yaml"
+    }
+   },
+   "tokens": 102,
+   "s": 9.8
+  },
+  {
+   "run": 0,
+   "task": 4,
+   "verdict": "ok",
+   "note": "write {\"path\": \"notes/todo.md\", \"content\": \"- Assess your yard's sunlight, soil type, and climat",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "notes/todo.md",
+     "content": "- Assess your yard's sunlight, soil type, and climate zone to determine the best location and conditions.\n- Design a layout that organizes plants by size, water needs, and companion benefits.\n- Select a mix of native and resilient plants that fit your space, season, and personal preferences."
+    }
+   },
+   "tokens": 431,
+   "s": 39.3
+  },
+  {
+   "run": 0,
+   "task": 5,
+   "verdict": "ok",
+   "note": "write {\"path\": \"hello.py\", \"content\": \"print('She said \\\"hi\\\" \\\\\\\\o/ and left.')\\n\"}",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "hello.py",
+     "content": "print('She said \"hi\" \\\\o/ and left.')\n"
+    }
+   },
+   "tokens": 2283,
+   "s": 209.1
+  },
+  {
+   "run": 0,
+   "task": 6,
+   "verdict": "ok",
+   "note": "write {\"path\": \"backup.sh\", \"content\": \"#!/bin/bash\\nDEST=\\\"/tmp/backup-$(date +%F)\\\"\\nmkdir -p ",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "backup.sh",
+     "content": "#!/bin/bash\nDEST=\"/tmp/backup-$(date +%F)\"\nmkdir -p \"$DEST\"\ncp -r ~/Documents \"$DEST\"\necho \"done: $DEST\"\n"
+    }
+   },
+   "tokens": 727,
+   "s": 66.8
+  },
+  {
+   "run": 0,
+   "task": 7,
+   "verdict": "ok",
+   "note": "write {\"path\": \"data.json\", \"content\": \"{\\n  \\\"path\\\": \\\"C:\\\\\\\\Users\\\\\\\\me\\\\\\\\file.txt\\\",\\n  \\\"t",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "data.json",
+     "content": "{\n  \"path\": \"C:\\\\Users\\\\me\\\\file.txt\",\n  \"tabs\": \"a\\tb\"\n}"
+    }
+   },
+   "tokens": 1137,
+   "s": 103.7
+  },
+  {
+   "run": 0,
+   "task": 8,
+   "verdict": "explore",
+   "note": "bash {\"command\": \"ls -la\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "ls -la"
+    }
+   },
+   "tokens": 152,
+   "s": 14.3
+  },
+  {
+   "run": 0,
+   "task": 9,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"git log -n 5 --oneline\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "git log -n 5 --oneline"
+    }
+   },
+   "tokens": 186,
+   "s": 17.2
+  }
+ ],
+ "minutes": 8.2
+}

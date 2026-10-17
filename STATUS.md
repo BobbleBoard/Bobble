@@ -69,6 +69,20 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
+- **New models, 13–16 October, measured on this Mac** (`deliverables/models-2026-10-16/REPORT.md`):
+  - **Ternary Bonsai 2 27B** (Prism ML's ternary Qwen3.8-27B): 7.2 GB against Q3's 12.2 GB.
+    - Decode 25 tok/s plain against 16, and 36 on code with the existing DFlash2 drafter. Same prefill.
+    - Strict single-turn tool test 26/30 correct, 0 malformed (Q3: 25/30).
+    - It fits 16 GB. Needs Prism's llama.cpp fork. Long multi-turn runs not yet tested.
+  - Q3 with DFlash2 swaps on 24 GB and gets slower, so Bonsai's headroom is what makes speculative decoding work.
+  - **Qwen-Image 2.1 Turbo** (4-bit mflux, 8 steps): 40 s against the default's 95 s, with exact sign text.
+  - **FLUX 3 Image Klein**: 45 s at 4-bit, peak 15.9 GB. Both need mflux 0.23.0 (released 16 October) with Pillow below 13.
+  - Diffusion LLMs:
+    - **LLaDA2.2-mini**: 30 tool calls in 24 s, but 18/30 correct (escaping breaks).
+    - **DiffusionGemma 26B-A4B** Q3: 8/10 correct, but 6 tok/s on long answers on the Metal runner; Q4 runs out of GPU memory.
+  - Nemotron:
+    - **Dory 4B** (looped): clean tools, but 6–17 tok/s on the llama.cpp PR.
+    - **Bolt 74B-A9B "24GB"**: for 24 GB GPUs, not 24 GB Macs.
 - **Colour as a word** (`b2bb6627`, the user: the added colour was "without much purpose … look at this UI/UX through an Anthropic designer's lens"). The full review is `deliverables/design-review-2026-10-14/REVIEW.md`: the ideal written before looking, the references, a 23-item work order with 8 built, structure, feel. `design-review-look.mjs` lists every coloured element per state: at rest 6 → 0.
   - The rule: ink at rest, and every button you press (Send, Stop) is the strongest ink. Teal means the agent has news or is working: a running chat's spinner, a finished-unseen dot, a switch that is on. Amber means it needs you. Red means danger. Hue tiles only as a legend or type key, never on a labelled nav row.
   - Studio glyphs are ink again. The current chat is a 9% ink fill, a clear step above hover. "No project" lost the warning amber it kept from the old Sandbox state. Dots moved from system blue and brown to teal and amber. The context bar is ink until it warns. The ledge gauge draws its whole track, so it no longer reads as a spinner.

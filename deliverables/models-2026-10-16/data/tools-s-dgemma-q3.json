@@ -1,0 +1,175 @@
+{
+ "label": "s-dgemma-q3",
+ "tally": {
+  "explore": 2,
+  "ok": 8
+ },
+ "rows": [
+  {
+   "run": 0,
+   "task": 0,
+   "verdict": "explore",
+   "note": "bash {\"command\": \"ls src/app.ts\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "ls src/app.ts"
+    }
+   },
+   "tokens": 256,
+   "tps": 24.0,
+   "s": 20.7,
+   "raw": "\n<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>ls src/app.ts<|\"|>}<tool_call|>\ntotal time: 10662.44ms, time per step: 3554.15ms (3 steps over 1 blocks, entropy-bound)\nthroughput: 24.0 tok/s (256 tok in 10662.44ms), in-step parallel 72 tok/s (256-tok canvas x 3.0 steps/block)\n"
+  },
+  {
+   "run": 0,
+   "task": 1,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"npm test\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "npm test"
+    }
+   },
+   "tokens": 256,
+   "tps": 53.8,
+   "s": 8.8,
+   "raw": "\n<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>npm test<|\"|>}<tool_call|>\ntotal time: 4759.42ms, time per step: 1586.47ms (3 steps over 1 blocks, entropy-bound)\nthroughput: 53.8 tok/s (256 tok in 4759.42ms), in-step parallel 161 tok/s (256-tok canvas x 3.0 steps/block)\n"
+  },
+  {
+   "run": 0,
+   "task": 2,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"grep -r \\\"TODO\\\".\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "grep -r \"TODO\"."
+    }
+   },
+   "tokens": 256,
+   "tps": 32.1,
+   "s": 12.6,
+   "raw": "\n<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>grep -r \"TODO\".<|\"|>}<tool_call|>\ntotal time: 7969.80ms, time per step: 1593.96ms (5 steps over 1 blocks, entropy-bound)\nthroughput: 32.1 tok/s (256 tok in 7969.80ms), in-step parallel 161 tok/s (256-tok canvas x 5.0 steps/block)\n"
+  },
+  {
+   "run": 0,
+   "task": 3,
+   "verdict": "explore",
+   "note": "bash {\"command\": \"ls\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "ls"
+    }
+   },
+   "tokens": 256,
+   "tps": 38.7,
+   "s": 11.9,
+   "raw": "\n<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>ls<|\"|>}<tool_call|>\ntotal time: 6622.85ms, time per step: 2207.62ms (3 steps over 1 blocks, entropy-bound)\nthroughput: 38.7 tok/s (256 tok in 6622.85ms), in-step parallel 116 tok/s (256-tok canvas x 3.0 steps/block)\n"
+  },
+  {
+   "run": 0,
+   "task": 4,
+   "verdict": "ok",
+   "note": "write {\"content\": \"# Garden Planning\\n- Determine sunlight exposure and soil quality for differe",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "# Garden Planning\n- Determine sunlight exposure and soil quality for different zones.\n- Decide on plants based on season and personal preference.\n- Establish a budget and timeline for planting and maintenance.",
+     "path": "notes/todo.md"
+    }
+   },
+   "tokens": 256,
+   "tps": 15.0,
+   "s": 20.4,
+   "raw": "\n<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|># Garden Planning\n- Determine sunlight exposure and soil quality for different zones.\n- Decide on plants based on season and personal preference.\n- Establish a budget and timeline for planting and maintenance.<|\"|>,path:<|\"|>notes/todo.md<|\"|>}<tool_call|>\ntotal time: 17044.20ms, time per step: 811.63ms (21 steps over 1 blocks, entropy-bound)\nthroughput: 15.0 tok/s (256 tok in 17044.20ms), in-step parallel 315 tok/s (256-tok canvas x 21.0 steps/block)\n"
+  },
+  {
+   "run": 0,
+   "task": 5,
+   "verdict": "ok",
+   "note": "write {\"content\": \"print('She said \\\"hi\\\" \\\\\\\\o/ and left.')\\n\", \"path\": \"hello.py\"}",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "print('She said \"hi\" \\\\o/ and left.')\n",
+     "path": "hello.py"
+    }
+   },
+   "tokens": 256,
+   "tps": 49.0,
+   "s": 11.3,
+   "raw": "\n<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>print('She said \"hi\" \\\\o/ and left.')\n<|\"|>,path:<|\"|>hello.py<|\"|>}<tool_call|>\ntotal time: 5226.21ms, time per step: 653.28ms (8 steps over 1 blocks, entropy-bound)\nthroughput: 49.0 tok/s (256 tok in 5226.21ms), in-step parallel 392 tok/s (256-tok canvas x 8.0 steps/block)\n"
+  },
+  {
+   "run": 0,
+   "task": 6,
+   "verdict": "ok",
+   "note": "write {\"content\": \"#!/bin/bash\\nDEST=\\\"/tmp/backup-$(date +%F)\\\"\\nmkdir -p \\\"$DEST\\\"\\ncp -r ~/Do",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "#!/bin/bash\nDEST=\"/tmp/backup-$(date +%F)\"\nmkdir -p \"$DEST\"\ncp -r ~/Documents \"$DEST\"\necho \"done: $DEST\"\n",
+     "path": "backup.sh"
+    }
+   },
+   "tokens": 256,
+   "tps": 49.8,
+   "s": 8.5,
+   "raw": "\n<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>#!/bin/bash\nDEST=\"/tmp/backup-$(date +%F)\"\nmkdir -p \"$DEST\"\ncp -r ~/Documents \"$DEST\"\necho \"done: $DEST\"\n<|\"|>,path:<|\"|>backup.sh<|\"|>}<tool_call|><|tool_call>call:bash{command:<|\"|>chmod +x backup.sh<|\"|>}<tool_call|>\ntotal time: 5142.89ms, time per step: 571.43ms (9 steps over 1 blocks, entropy-bound)\nthroughput: 49.8 tok/s (256 tok in 5142.89ms), in-step parallel 448 tok/s (256-tok canvas x 9.0 steps/block)\n"
+  },
+  {
+   "run": 0,
+   "task": 7,
+   "verdict": "ok",
+   "note": "write {\"content\": \"{\\n  \\\"path\\\": \\\"C:\\\\\\\\Users\\\\\\\\me\\\\\\\\file.txt\\\",\\n  \\\"tabs\\\": \\\"\\\\t\\\"\\n}\", \"",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "{\n  \"path\": \"C:\\\\Users\\\\me\\\\file.txt\",\n  \"tabs\": \"\\t\"\n}",
+     "path": "data.json"
+    }
+   },
+   "tokens": 256,
+   "tps": 72.0,
+   "s": 7.0,
+   "raw": "\n<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>{\n  \"path\": \"C:\\\\Users\\\\me\\\\file.txt\",\n  \"tabs\": \"\\t\"\n}<|\"|>,path:<|\"|>data.json<|\"|>}<tool_call|>\ntotal time: 3553.79ms, time per step: 710.76ms (5 steps over 1 blocks, entropy-bound)\nthroughput: 72.0 tok/s (256 tok in 3553.79ms), in-step parallel 360 tok/s (256-tok canvas x 5.0 steps/block)\n"
+  },
+  {
+   "run": 0,
+   "task": 8,
+   "verdict": "ok",
+   "note": "write {\"content\": \"def format_info(name: str, age: int) -> str:\\n    \\\"\\\"\\\"\\n    Returns a forma",
+   "call": {
+    "name": "write",
+    "args": {
+     "content": "def format_info(name: str, age: int) -> str:\n    \"\"\"\n    Returns a formatted multi-line string with name and age.\n\n    Args:\n        name (str): The name of the person.\n        age (int): The age of the person.\n\n    Returns:\n        str: A multi-line string containing the info.\n    \"\"\"\n    return f\"\"\"Name: {name}\nAge: {age}\"\"\"\n",
+     "path": "util.py"
+    }
+   },
+   "tokens": 256,
+   "tps": 18.6,
+   "s": 16.6,
+   "raw": "\n<|channel>thought\n<channel|><|tool_call>call:write{content:<|\"|>def format_info(name: str, age: int) -> str:\n    \"\"\"\n    Returns a formatted multi-line string with name and age.\n\n    Args:\n        name (str): The name of the person.\n        age (int): The age of the person.\n\n    Returns:\n        str: A multi-line string containing the info.\n    \"\"\"\n    return f\"\"\"Name: {name}\nAge: {age}\"\"\"\n<|\"|>,path:<|\"|>util.py<|\"|>}<tool_call|>\ntotal time: 13761.55ms, time per step: 655.31ms (21 steps over 1 blocks, entropy-bound)\nthroughput: 18.6 tok/s (256 tok in 13761.55ms), in-step parallel 391 tok/s (256-tok canvas x 21.0 steps/block)\n"
+  },
+  {
+   "run": 0,
+   "task": 9,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"git log -n 5 --oneline\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "git log -n 5 --oneline"
+    }
+   },
+   "tokens": 256,
+   "tps": 108.8,
+   "s": 6.1,
+   "raw": "\n<|channel>thought\n<channel|><|tool_call>call:bash{command:<|\"|>git log -n 5 --oneline<|\"|>}<tool_call|>\ntotal time: 2352.47ms, time per step: 588.12ms (4 steps over 1 blocks, entropy-bound)\nthroughput: 108.8 tok/s (256 tok in 2352.47ms), in-step parallel 435 tok/s (256-tok canvas x 4.0 steps/block)\n"
+  }
+ ],
+ "minutes": 2.1
+}

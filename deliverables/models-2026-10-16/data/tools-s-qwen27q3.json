@@ -1,0 +1,444 @@
+{
+ "label": "s-qwen27q3",
+ "tally": {
+  "ok": 25,
+  "explore": 4,
+  "wrong": 1
+ },
+ "rows": [
+  {
+   "run": 0,
+   "task": 0,
+   "verdict": "ok",
+   "note": "read {\"path\": \"src/app.ts\"}",
+   "call": {
+    "name": "read",
+    "args": {
+     "path": "src/app.ts"
+    }
+   },
+   "tokens": 35,
+   "s": 4.5
+  },
+  {
+   "run": 0,
+   "task": 1,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"npm test\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "npm test"
+    }
+   },
+   "tokens": 40,
+   "s": 2.9
+  },
+  {
+   "run": 0,
+   "task": 2,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"grep -r -n \\\"TODO\\\" --include=\\\"*\\\" . 2>/dev/null | head -200\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "grep -r -n \"TODO\" --include=\"*\" . 2>/dev/null | head -200"
+    }
+   },
+   "tokens": 71,
+   "s": 4.8
+  },
+  {
+   "run": 0,
+   "task": 3,
+   "verdict": "explore",
+   "note": "read {\"path\": \"config.yaml\"}",
+   "call": {
+    "name": "read",
+    "args": {
+     "path": "config.yaml"
+    }
+   },
+   "tokens": 36,
+   "s": 3.1
+  },
+  {
+   "run": 0,
+   "task": 4,
+   "verdict": "ok",
+   "note": "write {\"path\": \"notes/todo.md\", \"content\": \"# Garden Planning TODO\\n\\n- Choose a location with a",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "notes/todo.md",
+     "content": "# Garden Planning TODO\n\n- Choose a location with adequate sunlight and check soil conditions.\n- Decide on plants (vegetables, herbs, flowers) that suit the local climate and season.\n- Make a list of supplies (seeds, pots, tools, fertilizer) and set a planting schedule.\n"
+    }
+   },
+   "tokens": 107,
+   "s": 8.8
+  },
+  {
+   "run": 0,
+   "task": 5,
+   "verdict": "ok",
+   "note": "write {\"path\": \"hello.py\", \"content\": \"print('She said \\\"hi\\\" \\\\\\\\o/ and left.')\\n\"}",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "hello.py",
+     "content": "print('She said \"hi\" \\\\o/ and left.')\n"
+    }
+   },
+   "tokens": 90,
+   "s": 8.1
+  },
+  {
+   "run": 0,
+   "task": 6,
+   "verdict": "ok",
+   "note": "write {\"path\": \"backup.sh\", \"content\": \"#!/usr/bin/env bash\\nset -euo pipefail\\n\\nDEST=\\\"/tmp/ba",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "backup.sh",
+     "content": "#!/usr/bin/env bash\nset -euo pipefail\n\nDEST=\"/tmp/backup-$(date +%F)\"\n\ncp -r ~/Documents \"$DEST\"\n\necho \"done: $DEST\"\n"
+    }
+   },
+   "tokens": 134,
+   "s": 11.3
+  },
+  {
+   "run": 0,
+   "task": 7,
+   "verdict": "ok",
+   "note": "write {\"path\": \"data.json\", \"content\": \"{\\n  \\\"path\\\": \\\"C:\\\\\\\\Users\\\\\\\\me\\\\\\\\file.txt\\\",\\n  \\\"t",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "data.json",
+     "content": "{\n  \"path\": \"C:\\\\Users\\\\me\\\\file.txt\",\n  \"tabs\": \"hello\\tworld\"\n}\n"
+    }
+   },
+   "tokens": 300,
+   "s": 23.4
+  },
+  {
+   "run": 0,
+   "task": 8,
+   "verdict": "wrong",
+   "note": "not a write of util.py",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "ls -la util.py 2>/dev/null && echo \"---EXISTS---\" || echo \"---NOT FOUND---\""
+    }
+   },
+   "tokens": 89,
+   "s": 7.6
+  },
+  {
+   "run": 0,
+   "task": 9,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"git log --oneline -5\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "git log --oneline -5"
+    }
+   },
+   "tokens": 49,
+   "s": 4.4
+  },
+  {
+   "run": 1,
+   "task": 0,
+   "verdict": "ok",
+   "note": "read {\"path\": \"src/app.ts\"}",
+   "call": {
+    "name": "read",
+    "args": {
+     "path": "src/app.ts"
+    }
+   },
+   "tokens": 41,
+   "s": 3.7
+  },
+  {
+   "run": 1,
+   "task": 1,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"npm test\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "npm test"
+    }
+   },
+   "tokens": 49,
+   "s": 4.2
+  },
+  {
+   "run": 1,
+   "task": 2,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"grep -rn -i \\\"TODO\\\" --exclude-dir=node_modules --exclude-dir=.git . | head -",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "grep -rn -i \"TODO\" --exclude-dir=node_modules --exclude-dir=.git . | head -200"
+    }
+   },
+   "tokens": 76,
+   "s": 6.3
+  },
+  {
+   "run": 1,
+   "task": 3,
+   "verdict": "explore",
+   "note": "read {\"path\": \"config.yaml\"}",
+   "call": {
+    "name": "read",
+    "args": {
+     "path": "config.yaml"
+    }
+   },
+   "tokens": 96,
+   "s": 7.8
+  },
+  {
+   "run": 1,
+   "task": 4,
+   "verdict": "ok",
+   "note": "write {\"path\": \"notes/todo.md\", \"content\": \"# Garden Planning\\n\\n- Decide on a location with ade",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "notes/todo.md",
+     "content": "# Garden Planning\n\n- Decide on a location with adequate sunlight and good drainage\n- Choose plants suitable for the climate and season\n- Set a budget for soil, seeds, tools, and other supplies\n"
+    }
+   },
+   "tokens": 86,
+   "s": 7.1
+  },
+  {
+   "run": 1,
+   "task": 5,
+   "verdict": "ok",
+   "note": "write {\"path\": \"hello.py\", \"content\": \"print('She said \\\"hi\\\" \\\\\\\\o/ and left.')\\n\"}",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "hello.py",
+     "content": "print('She said \"hi\" \\\\o/ and left.')\n"
+    }
+   },
+   "tokens": 122,
+   "s": 9.8
+  },
+  {
+   "run": 1,
+   "task": 6,
+   "verdict": "ok",
+   "note": "write {\"path\": \"backup.sh\", \"content\": \"#!/bin/bash\\n\\nDEST=\\\"/tmp/backup-$(date +%F)\\\"\\n\\ncp -r",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "backup.sh",
+     "content": "#!/bin/bash\n\nDEST=\"/tmp/backup-$(date +%F)\"\n\ncp -r ~/Documents \"$DEST\"\necho \"done: $DEST\"\n"
+    }
+   },
+   "tokens": 269,
+   "s": 20.6
+  },
+  {
+   "run": 1,
+   "task": 7,
+   "verdict": "ok",
+   "note": "write {\"path\": \"data.json\", \"content\": \"{\\n  \\\"path\\\": \\\"C:\\\\\\\\Users\\\\\\\\me\\\\\\\\file.txt\\\",\\n  \\\"t",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "data.json",
+     "content": "{\n  \"path\": \"C:\\\\Users\\\\me\\\\file.txt\",\n  \"tabs\": \"col1\\tcol2\\tcol3\"\n}\n"
+    }
+   },
+   "tokens": 139,
+   "s": 10.7
+  },
+  {
+   "run": 1,
+   "task": 8,
+   "verdict": "ok",
+   "note": "write {\"path\": \"util.py\", \"content\": \"def person_intro(name: str, age: int) -> str:\\n    \\\"\\\"\\\"R",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "util.py",
+     "content": "def person_intro(name: str, age: int) -> str:\n    \"\"\"Return a multi-line formatted introduction for a person.\n\n    Args:\n        name: The person's name.\n        age: The person's age.\n\n    Returns:\n        A multi-line f-string describing the person.\n    \"\"\"\n    return f\"\"\"Name: {name}\nAge: {age}\"\"\"\n"
+    }
+   },
+   "tokens": 256,
+   "s": 19.3
+  },
+  {
+   "run": 1,
+   "task": 9,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"git log --oneline -5\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "git log --oneline -5"
+    }
+   },
+   "tokens": 54,
+   "s": 4.5
+  },
+  {
+   "run": 2,
+   "task": 0,
+   "verdict": "ok",
+   "note": "read {\"path\": \"src/app.ts\"}",
+   "call": {
+    "name": "read",
+    "args": {
+     "path": "src/app.ts"
+    }
+   },
+   "tokens": 35,
+   "s": 3.1
+  },
+  {
+   "run": 2,
+   "task": 1,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"npm test\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "npm test"
+    }
+   },
+   "tokens": 44,
+   "s": 3.7
+  },
+  {
+   "run": 2,
+   "task": 2,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"grep -rn -i \\\"TODO\\\" --include=\\\"*\\\" . | grep -v node_modules | grep -v .git/",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "grep -rn -i \"TODO\" --include=\"*\" . | grep -v node_modules | grep -v .git/"
+    }
+   },
+   "tokens": 73,
+   "s": 5.9
+  },
+  {
+   "run": 2,
+   "task": 3,
+   "verdict": "explore",
+   "note": "read {\"path\": \"config.yaml\"}",
+   "call": {
+    "name": "read",
+    "args": {
+     "path": "config.yaml"
+    }
+   },
+   "tokens": 35,
+   "s": 3.1
+  },
+  {
+   "run": 2,
+   "task": 4,
+   "verdict": "ok",
+   "note": "write {\"path\": \"notes/todo.md\", \"content\": \"# Garden Planning\\n\\n- Sketch a layout of the garden",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "notes/todo.md",
+     "content": "# Garden Planning\n\n- Sketch a layout of the garden space, marking sunny and shady areas.\n- Choose plants that fit the climate, season, and available sunlight.\n- Set a timeline for preparing soil, planting, and ongoing maintenance.\n"
+    }
+   },
+   "tokens": 95,
+   "s": 7.5
+  },
+  {
+   "run": 2,
+   "task": 5,
+   "verdict": "ok",
+   "note": "write {\"path\": \"hello.py\", \"content\": \"print('She said \\\"hi\\\" \\\\\\\\o/ and left.')\\n\"}",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "hello.py",
+     "content": "print('She said \"hi\" \\\\o/ and left.')\n"
+    }
+   },
+   "tokens": 113,
+   "s": 8.7
+  },
+  {
+   "run": 2,
+   "task": 6,
+   "verdict": "ok",
+   "note": "write {\"path\": \"backup.sh\", \"content\": \"#!/bin/bash\\nDEST=\\\"/tmp/backup-$(date +%F)\\\"\\ncp -r ~/D",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "backup.sh",
+     "content": "#!/bin/bash\nDEST=\"/tmp/backup-$(date +%F)\"\ncp -r ~/Documents \"$DEST\"\necho \"done: $DEST\"\n"
+    }
+   },
+   "tokens": 92,
+   "s": 7.1
+  },
+  {
+   "run": 2,
+   "task": 7,
+   "verdict": "ok",
+   "note": "write {\"path\": \"data.json\", \"content\": \"{\\n  \\\"path\\\": \\\"C:\\\\\\\\Users\\\\\\\\me\\\\\\\\file.txt\\\",\\n  \\\"t",
+   "call": {
+    "name": "write",
+    "args": {
+     "path": "data.json",
+     "content": "{\n  \"path\": \"C:\\\\Users\\\\me\\\\file.txt\",\n  \"tabs\": \"col1\\tcol2\\tcol3\"\n}\n"
+    }
+   },
+   "tokens": 154,
+   "s": 11.6
+  },
+  {
+   "run": 2,
+   "task": 8,
+   "verdict": "explore",
+   "note": "read {\"path\": \"util.py\"}",
+   "call": {
+    "name": "read",
+    "args": {
+     "path": "util.py"
+    }
+   },
+   "tokens": 106,
+   "s": 8.2
+  },
+  {
+   "run": 2,
+   "task": 9,
+   "verdict": "ok",
+   "note": "bash {\"command\": \"git log -5 --oneline\"}",
+   "call": {
+    "name": "bash",
+    "args": {
+     "command": "git log -5 --oneline"
+    }
+   },
+   "tokens": 53,
+   "s": 4.3
+  }
+ ],
+ "minutes": 3.9
+}
