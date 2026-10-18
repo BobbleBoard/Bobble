@@ -58,11 +58,64 @@
   height: 44px;
   border: 1px solid var(--pd-border-subtle);
   border-radius: var(--pd-radius-md);
-  /* The family's colour is set inline (file-type.ts); this is the fallback
-   * for a thumbnail, whose image covers it; the glyph colour rides inline too. */
-  background: var(--pd-bg-hover);
+  /* An OPAQUE well, so the page can be filled with the same colour and hide the
+   * sheet that fans out behind it on hover (a translucent hover wash would let
+   * the back sheet show through the front). */
+  --pd-file-page-fill: color-mix(in srgb, var(--pd-text-primary) 4%, var(--pd-bg-raised));
+  background: var(--pd-file-page-fill);
   color: var(--pd-text-secondary);
   overflow: hidden;
+  transition: color var(--pd-duration-base) var(--pd-easing-standard);
+}
+
+/*
+ * THE PAGE ANSWERS THE POINTER. The user's reference (2026-10-17): a document
+ * card that, on hover, shows a second sheet behind it — the "there is a file
+ * here" of a stack. So: the back sheet fans out to the left and the page lifts
+ * a hair, both pivoting on the page's foot, and the ink deepens. Small on
+ * purpose; it is a row in a conversation, not a toy.
+ */
+.pd-file-glyph .pd-file-page-sheet {
+  fill: var(--pd-file-page-fill, none);
+}
+.pd-present-thumb .pd-file-glyph {
+  overflow: visible;
+}
+.pd-present-thumb .pd-file-page-back,
+.pd-present-thumb .pd-file-page-front {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition:
+    transform 260ms var(--pd-easing-spring, cubic-bezier(0.34, 1.4, 0.64, 1)),
+    opacity 180ms var(--pd-easing-standard);
+}
+.pd-present-thumb .pd-file-page-back {
+  opacity: 0;
+}
+.pd-present-card:hover .pd-present-thumb,
+.pd-present-main:focus-visible .pd-present-thumb {
+  color: var(--pd-text-primary);
+}
+.pd-present-card:hover .pd-file-page-back,
+.pd-present-main:focus-visible .pd-file-page-back {
+  opacity: 0.55;
+  transform: translate(-1.6px, 0.2px) rotate(-9deg);
+}
+.pd-present-card:hover .pd-file-page-front,
+.pd-present-main:focus-visible .pd-file-page-front {
+  transform: translate(0.5px, -0.9px) rotate(2deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-present-thumb .pd-file-page-back,
+  .pd-present-thumb .pd-file-page-front {
+    transition: opacity 180ms var(--pd-easing-standard);
+  }
+  .pd-present-card:hover .pd-file-page-back,
+  .pd-present-main:focus-visible .pd-file-page-back,
+  .pd-present-card:hover .pd-file-page-front,
+  .pd-present-main:focus-visible .pd-file-page-front {
+    transform: none;
+  }
 }
 
 .pd-present-thumb-img {
@@ -171,10 +224,9 @@
   filter: brightness(1.05);
 }
 
-/* The tile's glyph is white on colour at 22px: a touch heavier than the
- * rail's 1.25px line, as its family shapes were (1.7 units) before the page
- * with the extension on it took their place. The token is pixels now, so
- * this is the whole override. */
+/* The page is ink on a quiet well at 32px: the outline a touch heavier than
+ * the rail's line so it holds at card size, as in the round-2 sheets (1.25px
+ * at 40). The token is pixels, so this is the whole override. */
 .pd-present-thumb {
-  --pd-icon-stroke: 1.6;
+  --pd-icon-stroke: 1.25;
 }

@@ -1,5 +1,7 @@
 /**
- * THE FILE GLYPH — a page with its extension written on it, in strokes.
+ * THE FILE GLYPH. Until 2026-10-17 a page with its extension written on it in
+ * strokes; now a page with a mark of its content (see below). The stroked
+ * alphabet stays exported for anything that still sets a label.
  *
  * The user (2026-09-20): "all files with specific types [use this icon] … replace
  * XML text based on file type procedurally, e.g. WAV". So the letters are not
@@ -186,37 +188,167 @@ export function layoutLabel(label: string): { readonly letters: string[]; readon
   return { letters, page: shiftPath(PAGE, edge - 19) };
 }
 
+/*
+ * THE PAGE WITH A MARK OF WHAT IS ON IT — the file glyph since 2026-10-17.
+ *
+ * The user, choosing from the round-2 candidates: "I actually like these on
+ * their own better than C itself, after all they don't need the file format in
+ * the icon". So the page carries a small ink drawing of its content (lines of
+ * text, a grid, a chart, code brackets, hills and a sun…) and no letters; the
+ * extension is already written beside every icon that has room for words.
+ *
+ * The sheet is today's page exactly ({@link PAGE}), closed at the lower right
+ * where the letters used to break out — its own bottom-left corner mirrored
+ * about the page's centre line, which is the Hugeicons file outline it was cut
+ * from. The marks are drawn in a 16 × 10 box and placed in the open page below
+ * the fold; the round-2 sheets measured every one of them clear of the
+ * outline and the fold at 40, 20 and 16 px (deliverables/file-icons-2026-10-17).
+ */
+
+/** Today's page outline, closed. */
+export const PAGE_SHEET =
+  'M19 11C19 10.1825 19 9.4306 18.8478 9.06306C18.6955 8.69552 18.4065 8.40649 17.8284 7.82843L13.0919 3.09188C12.593 2.593 12.3436 2.34355 12.0345 2.19575C11.9702 2.165 11.9044 2.13772 11.8372 2.11401C11.5141 2 11.1614 2 10.4558 2C7.21082 2 5.58831 2 4.48933 2.88607C4.26731 3.06508 4.06508 3.26731 3.88607 3.48933C3 4.58831 3 6.21082 3 9.45584V14C3 17.7712 3 19.6569 4.17157 20.8284C5.34315 22 7.22876 22 11 22C14.77124 22 16.65685 22 17.82843 20.8284C19 19.6569 19 17.7712 19 14V11Z';
+
+/** The fold. */
+export const PAGE_FOLD =
+  'M12 2.5V3C12 5.82843 12 7.24264 12.8787 8.12132C13.7574 9 15.1716 9 18 9H18.5';
+
+/** What is drawn on the page. */
+export type PageMark =
+  | 'text'
+  | 'markdown'
+  | 'document'
+  | 'pdf'
+  | 'sheet'
+  | 'table'
+  | 'slides'
+  | 'code'
+  | 'data'
+  | 'page'
+  | 'vector'
+  | 'image'
+  | 'audio'
+  | 'video'
+  | 'model3d'
+  | 'archive'
+  | 'none';
+
+/** Each mark in its 16 × 10 box (1px strokes, round caps — the glyph set's idiom). */
+export const PAGE_MARKS: Readonly<Record<PageMark, string>> = {
+  text: 'M0.5 1H15.5M0.5 5H15.5M0.5 9H10',
+  markdown: 'M0.5 1H7.5M3.6 5H15.5M3.6 9H12M0.8 5H0.81M0.8 9H0.81',
+  document: 'M3 0.6H13M3 2.1H13M0.5 5.6H15.5M0.5 9.1H15.5',
+  pdf: 'M1.7 0.5H14.3C15 0.5 15.5 1 15.5 1.7V4.8C15.5 5.5 15 6 14.3 6H1.7C1 6 0.5 5.5 0.5 4.8V1.7C0.5 1 1 0.5 1.7 0.5ZM0.5 9.2H11',
+  sheet:
+    'M1.7 0.5H14.3C15 0.5 15.5 1 15.5 1.7V8.3C15.5 9 15 9.5 14.3 9.5H1.7C1 9.5 0.5 9 0.5 8.3V1.7C0.5 1 1 0.5 1.7 0.5ZM5.5 0.5V9.5M10.5 0.5V9.5M0.5 5H15.5',
+  table: 'M0.5 1H4M6.5 1H10M12.5 1H15.5M0.5 5H4M6.5 5H10M12.5 5H15.5M0.5 9H4M6.5 9H10M12.5 9H15.5',
+  slides: 'M0.5 9.5H15.5M3.5 7.5V4.5M8 7.5V1M12.5 7.5V3',
+  code: 'M4.5 1L0.5 5L4.5 9M11.5 1L15.5 5L11.5 9M9.5 0.5L6.5 9.5',
+  data: 'M5 0.5C3.6 0.5 3.4 1.2 3.4 2.4V3.6C3.4 4.5 2.9 5 1.8 5C2.9 5 3.4 5.5 3.4 6.4V7.6C3.4 8.8 3.6 9.5 5 9.5M11 0.5C12.4 0.5 12.6 1.2 12.6 2.4V3.6C12.6 4.5 13.1 5 14.2 5C13.1 5 12.6 5.5 12.6 6.4V7.6C12.6 8.8 12.4 9.5 11 9.5M8 5H8.01',
+  page: 'M1.7 0.5H14.3C15 0.5 15.5 1 15.5 1.7V8.3C15.5 9 15 9.5 14.3 9.5H1.7C1 9.5 0.5 9 0.5 8.3V1.7C0.5 1 1 0.5 1.7 0.5ZM0.5 3.5H15.5M3 6.5H9',
+  vector: 'M2 8.5C5 1.5 11 8.5 14 1.5M0.8 7.3H3.2V9.7H0.8ZM12.8 0.3H15.2V2.7H12.8Z',
+  image:
+    'M0.5 9.5L5.5 4L9 7.5L11.5 5.5L15.5 9.5ZM12.5 0.6A1.4 1.4 0 1 1 12.5 3.4A1.4 1.4 0 1 1 12.5 0.6Z',
+  audio: 'M1 4V6M4 2.5V7.5M7 0.5V9.5M10 3V7M13 1.5V8.5M15.5 4V6',
+  video: 'M5.5 1.2L12 5L5.5 8.8Z',
+  model3d: 'M8 0.5L12.3 2.75V7.25L8 9.5L3.7 7.25V2.75ZM3.7 2.75L8 5L12.3 2.75M8 5V9.5',
+  archive:
+    'M6.5 0.5H8M8 2H9.5M6.5 3.5H8M8 5H9.5M7.3 6.5H8.7C9.1 6.5 9.5 6.9 9.5 7.3V8.7C9.5 9.1 9.1 9.5 8.7 9.5H7.3C6.9 9.5 6.5 9.1 6.5 8.7V7.3C6.5 6.9 6.9 6.5 7.3 6.5Z',
+  none: '',
+};
+
+const MARK_BY_EXT: Readonly<Record<string, PageMark>> = (() => {
+  const out: Record<string, PageMark> = {};
+  const put = (mark: PageMark, exts: string) => {
+    for (const e of exts.split(' ')) out[e] = mark;
+  };
+  put('text', 'txt log text rtf');
+  put('markdown', 'md markdown mdx');
+  put('document', 'docx doc odt pages');
+  put('pdf', 'pdf');
+  put('sheet', 'xlsx xlsm xls numbers ods');
+  put('table', 'csv tsv');
+  put('slides', 'pptx ppt key odp');
+  put(
+    'code',
+    'py ts tsx js jsx mjs cjs css scss sh zsh bash rb go rs c h cpp hpp java swift kt gd sql lua php',
+  );
+  put('data', 'json jsonl yaml yml toml xml ini env');
+  put('page', 'html htm');
+  put('vector', 'svg');
+  put('image', 'png jpg jpeg gif webp bmp tif tiff heic avif');
+  put('audio', 'mp3 wav flac ogg m4a aac aiff');
+  put('video', 'mp4 mov webm mkv avi m4v');
+  put('model3d', 'glb gltf obj stl fbx ply usdz');
+  put('archive', 'zip tar gz tgz 7z rar dmg');
+  return out;
+})();
+
+/** The mark for an extension (with or without its dot); a blank page when unknown. */
+export function pageMarkFor(ext: string | undefined): PageMark {
+  return MARK_BY_EXT[(ext ?? '').replace(/^\./, '').toLowerCase()] ?? 'none';
+}
+
+/**
+ * Where the mark sits, in the page's grid: the open page below the fold, one
+ * padding clear of the outline and the fold (the round-2 C geometry at 20px).
+ */
+const MARK_TRANSFORM = 'translate(5.2 11.215) scale(0.725)';
+
 export interface FileGlyphProps extends SVGProps<SVGSVGElement> {
   /** The extension, with or without its dot. */
   readonly ext?: string;
   readonly size?: number;
+  /**
+   * Draw a second sheet behind the page, hidden at rest — the file card fans it
+   * out on hover (present-card.css). Off everywhere a glyph is only a label.
+   */
+  readonly stack?: boolean;
 }
 
-/** A page with the extension on it; a plain page when there is none. */
-export function FileGlyph({ ext, size = 16, className, style, ...rest }: FileGlyphProps) {
-  const label = fileLabel(ext);
-  const { letters, page } = layoutLabel(label);
+/** A page with a small drawing of what is on it; a blank page when unknown. */
+export function FileGlyph({
+  ext,
+  size = 16,
+  stack = false,
+  className,
+  style,
+  ...rest
+}: FileGlyphProps) {
+  const mark = pageMarkFor(ext);
+  const d = PAGE_MARKS[mark];
   return (
     <svg
       width={size}
       height={size}
       style={{ ...style, '--pd-icon-base': size } as CSSProperties}
-      viewBox="0 0 24 24"
+      // Centred on the page (x 3–19), 24 units tall like every glyph in the set.
+      viewBox="-1 0 24 24"
       fill="none"
       stroke="currentColor"
       strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={clsx('pd-icon pd-glyph pd-file-glyph', className)}
-      data-ext={label.toLowerCase()}
+      data-ext={(ext ?? '').replace(/^\./, '').toLowerCase()}
+      data-mark={mark}
       aria-hidden="true"
       {...rest}
     >
-      <path d={page} vectorEffect="non-scaling-stroke" />
-      {letters.map((d, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: a fixed layout, never reordered
-        <path key={i} d={d} vectorEffect="non-scaling-stroke" />
-      ))}
+      {stack ? (
+        <g className="pd-file-page-back">
+          <path className="pd-file-page-sheet" d={PAGE_SHEET} vectorEffect="non-scaling-stroke" />
+        </g>
+      ) : null}
+      <g className="pd-file-page-front">
+        <path className="pd-file-page-sheet" d={PAGE_SHEET} vectorEffect="non-scaling-stroke" />
+        <path d={PAGE_FOLD} vectorEffect="non-scaling-stroke" />
+        {d === '' ? null : (
+          <g className="pd-file-page-mark" transform={MARK_TRANSFORM}>
+            <path d={d} vectorEffect="non-scaling-stroke" />
+          </g>
+        )}
+      </g>
     </svg>
   );
 }

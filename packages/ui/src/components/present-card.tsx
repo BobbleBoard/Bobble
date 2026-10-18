@@ -1,3 +1,4 @@
+import { FileGlyph } from './file-glyph.tsx';
 import { fileTypeOf } from './file-type.ts';
 import { FileTypeGlyph } from './file-type-glyph.tsx';
 import { IconFolder } from './icons.tsx';
@@ -149,26 +150,25 @@ export const PresentCard = forwardRef<HTMLDivElement, PresentCardProps>(function
         onClick={onActivate === undefined ? undefined : () => onActivate(item)}
       >
         {/*
-         * THE TILE IS THE FILE'S COLOUR. The user: "more color and unique icons
-         * for file types, not just the generic and not anything that just has
-         * the generic with 'pptx' under it." A deck is vermilion with a chart,
-         * a document blue with lines, a sheet green with a grid — read before
-         * the name is, the way every file browser does it.
+         * THE TILE IS THE PAGE ITSELF, IN INK. It used to be the file's colour
+         * (a vermilion deck, a green sheet); the user then chose the page with a
+         * mark of its content over every coloured candidate (2026-10-17): "they
+         * don't need the file format in the icon". On hover a second sheet fans
+         * out behind it and the page lifts — the "there is a file here, open it"
+         * of the reference they gave (present-card.css).
          */}
         <span
           className="pd-present-thumb"
           data-family={type.family}
-          /* The glyph is white on every tile, whatever the flavour's on-accent
-           * colour is — these are the file's colours, not the theme's. */
-          style={
-            item.thumbnailUrl === undefined ? { background: type.color, color: '#fff' } : undefined
-          }
+          data-thumb={item.thumbnailUrl !== undefined ? 'image' : 'page'}
           aria-hidden
         >
           {item.thumbnailUrl !== undefined ? (
             <img className="pd-present-thumb-img" src={item.thumbnailUrl} alt="" />
+          ) : type.family === 'folder' ? (
+            <FileTypeGlyph family="folder" size={24} />
           ) : (
-            <FileTypeGlyph family={type.family} ext={fileExtOf(item.path)} />
+            <FileGlyph ext={fileExtOf(item.path)} size={32} stack />
           )}
         </span>
         <span className="pd-present-text">
