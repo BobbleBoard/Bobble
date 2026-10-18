@@ -33,7 +33,35 @@ const LIFT_LIGHT =
 const LIFT_DARK =
   'inset 0 0.5px 0 rgba(255,255,255,0.10), 0 0 0 0.5px rgba(255,255,255,0.11), 0 2px 4px rgba(0,0,0,0.5), 0 14px 30px -8px rgba(0,0,0,0.62), 0 34px 52px -20px rgba(0,0,0,0.7)';
 const lift = `.qp{--qp-shadow:${LIFT_LIGHT}} html[data-mode="dark"] .qp{--qp-shadow:${LIFT_DARK}}`;
-const CANDIDATES = process.env.ONLY_SHIPPED
+/* D′ (the user, 2026-10-17): "D with the 'commands ⌘K' and the app shown in the
+   bar itself, with the drop down to A upon pressing command K" — A's own radius
+   (18px) and shadow; while the card is closed the app and ⌘K sit in the tools
+   row and the ledge is away; once the card opens (⌘K, a thread) A's ledge drops
+   back down under the field. */
+const PRIME = `.qp[data-face="compact"] .qp-ledge{display:none}
+  .qp-inline-ctx{display:none;align-items:center;flex:none;color:var(--pd-text-muted);font-size:12px;line-height:16px}
+  .qp[data-face="compact"] .qp-inline-ctx{display:inline-flex}
+  .qp-inline-ctx .qp-ledge-app{padding:0 6px}
+  .qp-inline-ctx .qp-ic-sep{width:1px;height:14px;background:var(--pd-border-default);margin:0 4px}
+  .qp-inline-ctx .qp-ledge-btn{margin-left:0}`;
+const PRIME_JS = () => {
+  if (document.querySelector('.qp-inline-ctx') !== null) return;
+  const ledge = document.querySelector('.qp-ledge');
+  const spacer = document.querySelector('.qp-tools-spacer');
+  if (ledge === null || spacer === null) return;
+  const box = document.createElement('span');
+  box.className = 'qp-inline-ctx';
+  const appEl = ledge.querySelector('.qp-ledge-app')?.cloneNode(true);
+  const btn = ledge.querySelector('.qp-ledge-btn')?.cloneNode(true);
+  const sep = document.createElement('span');
+  sep.className = 'qp-ic-sep';
+  if (appEl) box.append(appEl);
+  box.append(sep);
+  if (btn) box.append(btn);
+  spacer.after(box);
+};
+const ONLY = process.env.CANDS ? new Set(process.env.CANDS.split(',')) : null;
+const ALL = process.env.ONLY_SHIPPED
   ? { S: '' }
   : {
       A: '',
@@ -43,7 +71,9 @@ const CANDIDATES = process.env.ONLY_SHIPPED
     .qp-bar{box-shadow:none;border-radius:var(--pd-radius-surface) var(--pd-radius-surface) 0 0;background:transparent}
     .qp-ledge{margin:0;padding:7px 10px 8px 16px;background:transparent;border-radius:0 0 var(--pd-radius-surface) var(--pd-radius-surface);box-shadow:inset 0 0.5px 0 var(--pd-border-subtle)}`,
       D: `${lift} .qp-ledge{display:none} .qp-bar{border-radius:26px}`,
+      P: PRIME,
     };
+const CANDIDATES = Object.fromEntries(Object.entries(ALL).filter(([k]) => ONLY === null || ONLY.has(k)));
 
 const home = probeHome('quick-float');
 writeFileSync(
@@ -106,9 +136,26 @@ try {
           },
           { m: mode, url: data[bg], css },
         );
+        if (cand === 'P') await panel.evaluate(PRIME_JS);
         await panel.mouse.move(2, 2);
         await sleep(350);
         writeFileSync(path.join(OUT, `float-${cand}-${bg}-${mode}.png`), await panel.screenshot());
+        if (cand === 'P' && (bg === 'photo' || bg === 'gradient')) {
+          // ⌘K: the card opens with Commands and A's ledge drops back down.
+          await panel.keyboard.press('Meta+k');
+          await sleep(700);
+          writeFileSync(path.join(OUT, `float-Pk-${bg}-${mode}.png`), await panel.screenshot());
+          await panel.keyboard.press('Escape');
+          await sleep(500);
+          const shown = await panel.$('[data-testid="quick-panel"][data-shown="true"]');
+          if (shown === null) {
+            await page.evaluate(() =>
+              window.piDesktop.invoke('quick:debug', { op: 'press', params: { action: 'summon' } }),
+            );
+            await panel.waitForSelector('[data-testid="quick-panel"][data-shown="true"]');
+            await sleep(500);
+          }
+        }
       }
     }
   }

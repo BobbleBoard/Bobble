@@ -30,7 +30,11 @@ import {
   DialogHeader,
   DialogTitle,
   IconCheck,
+  IconCopy,
   IconExternal,
+  IconGlobe,
+  IconLock,
+  IconMonitor,
   SegmentedControl,
   Spinner,
 } from '@pi-desktop/ui';
@@ -50,7 +54,17 @@ const LINK = {
   project: 'https://console.cloud.google.com/projectcreate',
   audience: 'https://console.cloud.google.com/auth/audience',
   clients: 'https://console.cloud.google.com/auth/clients',
+  connections: 'https://myaccount.google.com/connections',
 } as const;
+
+/**
+ * The name the person gives their key. Google's sign-in page says "<this> wants
+ * access to your Google Account" and lists the key's own (their own) email as
+ * the developer — so the "app" Google asks about reads as what it is: them, on
+ * this Mac (the user, 2026-10-17: make sure it is never "wrongly implied that
+ * this data is going somewhere else").
+ */
+export const SUGGESTED_APP_NAME = 'Bobble on this Mac';
 
 function Step({
   n,
@@ -98,6 +112,129 @@ function OpenLink({ url, children, testid }: { url: string; children: ReactNode;
         <IconExternal size={14} />
       </Button>
     </span>
+  );
+}
+
+/** The name to type, with a copy button (the person's click, never a probe's). */
+function NameChip(): JSX.Element {
+  const [copied, setCopied] = useState(false);
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-bg-inset py-0.5 pr-0.5 pl-2 align-middle">
+      <strong className="font-medium text-text-primary">{SUGGESTED_APP_NAME}</strong>
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label={copied ? 'Copied' : 'Copy the name'}
+        data-testid="google-copy-name"
+        onClick={() => {
+          void navigator.clipboard?.writeText(SUGGESTED_APP_NAME).then(() => setCopied(true));
+        }}
+      >
+        {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
+      </Button>
+    </span>
+  );
+}
+
+/**
+ * WHERE THE DATA GOES, said before Google's page says anything. Everyone has
+ * seen "<app> wants access to your Google Account" a hundred times and knows
+ * what it means: that company gets your data. Here the app is the person's own
+ * key and the only place the data goes is this Mac — each line below is a fact
+ * of the code (loopback sign-in, safeStorage, no server), not a reassurance.
+ */
+function DataPath({ compact }: { compact: boolean }): JSX.Element {
+  if (compact) {
+    return (
+      <p className="flex items-center gap-2 text-text-secondary" data-testid="google-data-path">
+        <IconLock size={14} />
+        Connected on this Mac only. Nothing reaches Bobble’s makers or anyone else.
+      </p>
+    );
+  }
+  return (
+    <section
+      className="flex flex-col gap-2.5 rounded-lg bg-bg-inset px-4 py-3"
+      data-testid="google-data-path"
+      aria-label="Where your Google data goes"
+    >
+      <p className="m-0 font-medium text-text-primary">
+        Your data goes from Google to this Mac, and nowhere else.
+      </p>
+      <div className="flex items-center gap-2 text-text-primary" aria-hidden="true">
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-bg-raised px-2 py-1 shadow-[var(--pd-shadow-hairline)]">
+          <IconGlobe size={14} />
+          Google
+        </span>
+        <span className="text-text-muted">⟶</span>
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-bg-raised px-2 py-1 shadow-[var(--pd-shadow-hairline)]">
+          <IconMonitor size={14} />
+          This Mac
+        </span>
+      </div>
+      <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-text-secondary">
+        <li>
+          Google’s page will say <b>{SUGGESTED_APP_NAME}</b> wants access. That is the key you make
+          here, and the developer it lists is your own email.
+        </li>
+        <li>
+          Signing in finishes on this Mac, and the pass Google gives back stays in its Keychain.
+          Bobble has no server, so nothing reaches Bobble’s makers or anyone else.
+        </li>
+        <li>You can take access back at any time, in Bobble or in your Google Account.</li>
+      </ul>
+      <OpenLink url={LINK.connections} testid="google-open-connections">
+        Your Google Account’s connected apps
+      </OpenLink>
+    </section>
+  );
+}
+
+/**
+ * The way with no Google page at all: Gmail and Google Calendar already in the
+ * Mac's own Mail and Calendar apps can be read through them (the Apple apps
+ * connector), so nothing is granted to anything new.
+ */
+function NoSignInRoute(): JSX.Element {
+  const apple = useSettingsStore((s) => s.settings.appleApps);
+  const update = useSettingsStore((s) => s.update);
+  const on = apple.enabled && apple.apps.includes('mail') && apple.apps.includes('calendar');
+  return (
+    <p
+      className="flex flex-col items-start gap-1.5 text-text-secondary"
+      data-testid="google-no-sign-in"
+    >
+      <span>
+        <b className="text-text-primary">Rather not sign in to Google?</b> If your Gmail and Google
+        Calendar are already in the Mac’s Mail and Calendar apps, Bobble can read them there,
+        without a Google sign-in.
+      </span>
+      {on ? (
+        <span className="flex items-center gap-1.5" data-testid="google-no-sign-in-on">
+          <IconCheck size={13} />
+          On: ask about your mail or calendar in any chat.
+        </span>
+      ) : (
+        <span className="-ml-2.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="google-use-mac-apps"
+            onClick={() =>
+              void update({
+                appleApps: {
+                  ...apple,
+                  enabled: true,
+                  apps: [...new Set([...apple.apps, 'mail', 'calendar'] as const)],
+                },
+              })
+            }
+          >
+            Read them through Mail and Calendar
+          </Button>
+        </span>
+      )}
+    </p>
   );
 }
 
@@ -171,11 +308,13 @@ export function GoogleSetupDialog(): JSX.Element | null {
             <DialogDescription>
               {signedIn
                 ? `Connected as ${status?.account ?? 'your Google account'}.`
-                : 'About five minutes, once. You make your own Google sign-in key, so your mail and files go straight from Google to this Mac.'}
+                : 'About five minutes, once. You make your own Google key, so the app Google asks you about is you, on this Mac.'}
             </DialogDescription>
           </div>
         </DialogHeader>
         <DialogBody>
+          <DataPath compact={signedIn} />
+          {signedIn ? null : <NoSignInRoute />}
           <ol className="m-0 flex list-none flex-col gap-5 p-0">
             <Step n={1} done={hasClient} folded={hasClient} title="Make a Google Cloud project">
               <p>Any name will do. It is yours; nothing is shared with Bobble.</p>
@@ -195,11 +334,18 @@ export function GoogleSetupDialog(): JSX.Element | null {
                 Turn on the APIs
               </OpenLink>
             </Step>
-            <Step n={3} done={hasClient} folded={hasClient} title="Let yourself sign in">
+            <Step
+              n={3}
+              done={hasClient}
+              folded={hasClient}
+              title="Name it, and let yourself sign in"
+            >
               <p>
-                In Google Auth Platform → Audience choose External, then press Publish app (or add
-                yourself as a test user — Google then signs Bobble out every 7 days). A company
-                account can choose Internal instead.
+                In Google Auth Platform press Get started. For the app name type <NameChip /> and
+                choose your own email: Google’s sign-in page shows both, so it is plain the app is
+                you. Then under Audience choose External and press Publish app (or add yourself as a
+                test user — Google then signs Bobble out every 7 days). A company account can choose
+                Internal instead.
               </p>
               <OpenLink url={LINK.audience} testid="google-open-audience">
                 Open Audience

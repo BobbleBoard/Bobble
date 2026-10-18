@@ -199,6 +199,9 @@ export function topicForGoogleSignIn(
         ? 'Gmail is read only: Bobble asks Google only to READ mail, so it cannot send or draft email even by mistake.'
         : 'Gmail may draft and send; every send still asks the person first.',
       'The sign-in key is the person’s own, made in their own Google Cloud project — which is why Google says “Google hasn’t verified this app”. That is expected for a personal key.',
+      'Google’s page names the app asking for access: the name the person gave their own key (Bobble suggests “Bobble on this Mac”), and the developer email it shows is the person’s own. No company receives the access; the app is the person’s key, used on this Mac.',
+      'The sign-in finishes on this Mac (Google returns to an address on this Mac, 127.0.0.1); there is no Bobble server anywhere in the path.',
+      'Another way with no Google sign-in at all: if the Gmail and Google Calendar accounts are already in the Mac’s own Mail and Calendar apps, Bobble can read them through those apps instead.',
       'Google already holds this data. Bobble’s requests go from this Mac to Google’s servers, and what Bobble reads comes back to this Mac only; Bobble’s makers never receive any of it.',
       'The sign-in token is kept on this Mac, sealed by macOS’s keychain protection; it is never sent to Bobble’s makers or anyone else.',
       'Access can be taken back any time: Sign out in Bobble’s Settings → Extensions, or remove it at myaccount.google.com/permissions.',

@@ -151,7 +151,7 @@ export function GoogleConsentGuide({
           sketch={
             <Browser>
               <p className="pd-gs-h">Choose an account</p>
-              <p className="pd-gs-sub">to continue to your project</p>
+              <p className="pd-gs-sub">to continue to Bobble on this Mac</p>
               <div className="pd-gs-account" data-target="true">
                 <Disc size={13} label="Y" className="pd-gs-avatar" />
                 <span>
@@ -189,15 +189,15 @@ export function GoogleConsentGuide({
             </Browser>
           }
         >
-          Expected: the key is your own, not a published app. Choose <b>Continue</b> — or{' '}
-          <b>Advanced</b>, then go on to your project.
+          Expected: the key is your own, not a published app, so Google has nothing to verify.
+          Choose <b>Continue</b> — or <b>Advanced</b>, then go on to Bobble on this Mac.
         </Step>
         <Step
           n={3}
           title="Tick what Bobble may use"
           sketch={
             <Browser>
-              <p className="pd-gs-h">Your project wants access to your account</p>
+              <p className="pd-gs-h">Bobble on this Mac wants access to your Google Account</p>
               <p className="pd-gs-sub">Select what it can access</p>
               <div className="pd-gs-checks" data-target="true">
                 {rows.map((s) => (
@@ -216,7 +216,8 @@ export function GoogleConsentGuide({
             </Browser>
           }
         >
-          Anything you leave unticked stays private. To change it later, sign in again.
+          That name is the key you made: you, on this Mac. Anything you leave unticked stays
+          private; to change it later, sign in again.
         </Step>
       </ol>
     </figure>
