@@ -18,9 +18,9 @@ import {
 describe('the path the agent meant', () => {
   it('undoes run 11’s mangling — the whole absolute path, minus its leading slash', () => {
     const cwd = '/private/tmp/runs/abc-123/work/mesh11/ws';
-    expect(
-      unmanglePath(cwd, 'private/tmp/runs/abc-123/work/mesh11/ws/src/cli.py'),
-    ).toBe('src/cli.py');
+    expect(unmanglePath(cwd, 'private/tmp/runs/abc-123/work/mesh11/ws/src/cli.py')).toBe(
+      'src/cli.py',
+    );
   });
 
   it('undoes run 9’s mangling — only the tail of the path', () => {

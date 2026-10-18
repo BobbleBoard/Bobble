@@ -310,7 +310,7 @@ try {
     `   TTFT ${ttft}ms; engine read ${turnUsage ? turnUsage.prompt - turnUsage.cached : '?'} of ${turnUsage?.prompt ?? '?'} prompt tokens`,
   );
   table.push([
-    'type for ' + TYPE_MS / 1000 + 's, then Enter',
+    `type for ${TYPE_MS / 1000}s, then Enter`,
     `TTFT ${ttft}ms`,
     turnUsage
       ? `read ${turnUsage.prompt - turnUsage.cached}/${turnUsage.prompt} tokens`

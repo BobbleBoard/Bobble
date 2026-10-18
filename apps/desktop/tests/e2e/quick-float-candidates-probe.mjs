@@ -73,7 +73,9 @@ const ALL = process.env.ONLY_SHIPPED
       D: `${lift} .qp-ledge{display:none} .qp-bar{border-radius:26px}`,
       P: PRIME,
     };
-const CANDIDATES = Object.fromEntries(Object.entries(ALL).filter(([k]) => ONLY === null || ONLY.has(k)));
+const CANDIDATES = Object.fromEntries(
+  Object.entries(ALL).filter(([k]) => ONLY === null || ONLY.has(k)),
+);
 
 const home = probeHome('quick-float');
 writeFileSync(

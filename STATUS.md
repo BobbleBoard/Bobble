@@ -62,18 +62,40 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 - Design language: mostly wired. The Made card and the toolbar are left. The five design prototypes are redrawn in it.
 - Big-push tracks: mostly prototypes or plans.
 
-**Waiting on the user (§2).** Another try of the rebuilt quick panel (⌘;), CI (unblocked), and a Google sign-in key when they want Google Workspace. GitHub's old commits are left to GitHub's own clean-up (the user: fine within about a week).
+**Waiting on the user (§2).** Another try of the rebuilt quick panel (⌘;) and a word on its D′ idea; a file-type icon family from the candidates; CI (unblocked). GitHub's old commits are left to GitHub's own clean-up (the user: fine within about a week).
 
 **Open (§7, §8).** 8 reliability gaps, 8 smaller bugs (the quick panel's short-answer one is fixed: its card fits the answer).
 
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
+- **Models that bring their own engine** (the user: "add to the engine catalogs and adding the model to the recommended … just note right there on download"):
+  - **Ternary Bonsai 2 27B** is on Recommended, with "Comes with its own engine: Prism ML’s llama.cpp, 12 MB." on its Download.
+    - The engine is Prism's release binary, pinned by sha256 and fetched with the weights. Every Prism GGUF goes to it by its `prism.*` metadata, so a hub download is covered too.
+    - Verified in the app from Quick Download onwards: weights, projector, drafters and engine installed; it started on Prism's build; it answered, wrote a file through a tool, and remembered it.
+    - Prefill: turn 1 96% cached after a normal pause, later turns 97–99%, first token 0.26–0.88 s. Decode 26 tok/s on a long reply with the app's exact flags.
+  - **K2 Horizon** is on Recommended too ("built on first start": its fork has no release).
+  - **DiffusionGemma 26B-A4B** runs in the app on mlx-vlm's own server (pinned 0.7.8).
+    - It downloads into the library on the job bar (not 16 GB unannounced at first launch). Verified: download, launch, answer, tool call, recall.
+    - On 24 GB it fills the machine (6–7% free), so mlx-vlm's prefix cache cannot keep a checkpoint and each turn re-reads the prompt: first token 4.6–8 s.
+    - The cache is on with a small budget. Measured directly with memory to spare: turn-2 prefill 1.47 → 0.13 s.
+  - **Fixed along the way:**
+    - An MLX server started through `uv` outlived the app when killed (its Python child survived), holding 16 GB. Servers now run in their own process group, and the launch reaper also catches mlx-vlm.
+    - A Recommended row now shows its bar the moment Download is pressed.
+  - **Settings → Engines** lists the Prism and K2 builds as engines a model brought, never offered for other models.
+  - **Qwen-Image 2.1 Turbo** is in the image catalog on mflux 0.23 (its own release beside the pin, with Pillow below 13).
+  - Probes: `engine-variant-probe.mjs`, `diffusion-engine-probe.mjs`.
+- **Google without setting up Google** (the user: "we can't be asking a user to set up a google anything … not asking anyone to follow a tutorial").
+  - Google is read through the Mac's own Mail, Calendar and Contacts. The account goes in with Apple's sign-in (System Settings → Internet Accounts, one button), and Bobble names the account it finds in Mail.
+  - Switching Google on ticks Mail, Calendar and Contacts.
+  - The own-key steps moved under a closed "Advanced". Probe: `app-connectors-look.mjs`.
+- **Quick panel field back to A** (`38c279ca`): the tucked ledge, the original shadow and the 18px corners. The judge-picked "one piece" was reverted at the user's word. Their D′ idea (the app and Commands ⌘K inline, the ledge dropping on ⌘K) is prototyped, not shipped (`deliverables/quick-panel-polish-2026-10-17/cmp-A-vs-Dprime.png`).
+- **Security scan before every commit** (the user's ask): tracked files and commit messages checked for names, email, artifact links, session paths and tokens.
 - **Quick panel polish** (`b317be2a`, from the user's try of ⌘;):
   - The black squares behind tool-call icons are gone. The icon backings now take the card's colour: 6/6 → 0, light and dark.
   - Expanding or collapsing a tool call is one motion. Measured collapse before: the chain shut while the card held its height, then the card slid down and bounced back (three movements, settled at 615 ms). Now the card follows its content frame by frame and everything settles together at ~205 ms.
   - Computer-use rows show the app's own icon, as in the chat.
-  - The field floats as one piece: field and ledge share one surface, one edge and a lifted shadow, with the ledge as a quiet footer row. A judge subagent picked this over three other candidates shot over a light app, a dark app, a photo and a gradient.
+  - (The "one piece" field shipped here was reverted to A the same day, above.)
   - quick-panel-probe 76/76. Installed.
 - **New models, 13–16 October, measured on this Mac** (`deliverables/models-2026-10-16/REPORT.md`):
   - **Ternary Bonsai 2 27B** (Prism ML's ternary Qwen3.8-27B): 7.2 GB against Q3's 12.2 GB.
