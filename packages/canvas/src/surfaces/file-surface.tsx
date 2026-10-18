@@ -138,6 +138,8 @@ export interface FileSurfaceProps {
    */
   showFilename?: boolean;
   onCopy?: (text: string) => void;
+  /** Hide the code view's own copy button (see CodeSurfaceProps.hideCopy). */
+  hideCopy?: boolean;
   /**
    * Make the raw/code view an EDITABLE buffer (round-9 write-back). Ignored for
    * the rendered-markdown view (prose is not edited in place). Only enable for a
@@ -220,6 +222,7 @@ export function FileSurface({
   mode,
   showFilename = true,
   onCopy,
+  hideCopy = false,
   editable = false,
   onSave,
   children,
@@ -330,6 +333,7 @@ export function FileSurface({
             content={shownContent}
             streaming={streaming || animating}
             onCopy={onCopy}
+            hideCopy={hideCopy}
             // Editing is only meaningful on a static buffer — never mid-write,
             // and never with the buffer moving under the caret.
             editable={editable && !streaming && !animating}

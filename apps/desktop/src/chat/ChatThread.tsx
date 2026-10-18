@@ -33,7 +33,15 @@ import {
   Thread,
   writeClipboardText,
 } from '@pi-desktop/ui';
-import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Fragment,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { IconWarning } from '../settings/icons';
 import { useCorpStore } from '../state/corp-store';
 import { useLlmStore } from '../state/llm-store';
@@ -530,6 +538,50 @@ export function ChatThread() {
     placedRef.current = el.scrollTop;
   }, []);
 
+  /*
+   * A CLICK THAT OPENS OR SHUTS A BLOCK NEVER MOVES THE PAGE (the user,
+   * 2026-10-17): "clicking to expand a tool block should never scroll the user
+   * down even if they were already at the bottom, it should keep their cursor
+   * still straight over the tool expand they clicked" — so a second click,
+   * without moving the mouse, shuts the block it just opened. Opening one at
+   * the foot used to grow the thread under a pinned view, and the follow
+   * carried the header up and away from the pointer. A click on any toggle in
+   * the thread (anything with aria-expanded) releases the follow and, for a
+   * moment while the block animates, holds that toggle at the height it was
+   * clicked at.
+   */
+  const holdRef = useRef<{ el: HTMLElement; top: number; until: number } | null>(null);
+  const holdAnchor = useCallback((): boolean => {
+    const h = holdRef.current;
+    const el = scrollRef.current;
+    if (h === null || el === null) return false;
+    if (performance.now() > h.until || !h.el.isConnected) {
+      holdRef.current = null;
+      return false;
+    }
+    const delta = h.el.getBoundingClientRect().top - h.top;
+    if (Math.abs(delta) >= 0.5) {
+      el.scrollTop += delta;
+      placedRef.current = el.scrollTop;
+    }
+    return true;
+  }, []);
+  const onClickCapture = (e: React.MouseEvent) => {
+    const toggle = (e.target as Element | null)?.closest?.('[aria-expanded]');
+    if (!(toggle instanceof HTMLElement) || scrollRef.current?.contains(toggle) !== true) return;
+    pinnedRef.current = false;
+    intentRef.current = 'up';
+    holdRef.current = {
+      el: toggle,
+      top: toggle.getBoundingClientRect().top,
+      until: performance.now() + 800,
+    };
+    const tick = () => {
+      if (holdAnchor()) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+
   const onScroll = () => {
     const el = scrollRef.current;
     if (el === null) return;
@@ -603,6 +655,10 @@ export function ChatThread() {
   useEffect(() => {
     if (pinnedRef.current) follow();
   });
+  // A toggle just clicked stays put through the render its click caused.
+  useLayoutEffect(() => {
+    holdAnchor();
+  });
   /*
    * …AND A SEND RE-PINS IT. The user (2026-09-24): "pressing enter on a chat should
    * take you to the bottom". The same re-arm scrolling back down to the foot
@@ -629,11 +685,12 @@ export function ChatThread() {
     const content = el?.firstElementChild;
     if (el === null || !(content instanceof HTMLElement)) return;
     const ro = new ResizeObserver(() => {
+      if (holdAnchor()) return;
       if (pinnedRef.current) follow();
     });
     ro.observe(content);
     return () => ro.disconnect();
-  }, [follow]);
+  }, [follow, holdAnchor]);
 
   // Index tool results by both the assistant-scoped id and the bare callId so a
   // tool call finds its result whether streamed live or rehydrated.
@@ -778,6 +835,7 @@ export function ChatThread() {
       <ScrollArea
         ref={scrollRef}
         onScroll={onScroll}
+        onClickCapture={onClickCapture}
         className="pd-elastic-scroll min-h-0 flex-1"
         data-testid="chat-scroll"
       >

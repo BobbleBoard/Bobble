@@ -32,6 +32,10 @@ interface OverviewState {
   open: boolean;
   setOpen: (open: boolean) => void;
   toggle: () => void;
+  /** Where the panel sits now: docked beside the chat, or floating over it.
+   * The top bar reads it to keep its buttons in the window's corner. */
+  placement: 'dock' | 'overlay';
+  setPlacement: (placement: 'dock' | 'overlay') => void;
 }
 
 export const useOverviewStore = create<OverviewState>((set, get) => ({
@@ -41,6 +45,10 @@ export const useOverviewStore = create<OverviewState>((set, get) => ({
     set({ open });
   },
   toggle: () => get().setOpen(!get().open),
+  placement: 'dock',
+  setPlacement: (placement) => {
+    if (get().placement !== placement) set({ placement });
+  },
 }));
 
 // E2E hook, on the same `?piE2E` opt-in as `__pi_store`.

@@ -161,6 +161,9 @@ export interface CanvasOperationBarProps {
   /** A specific app chosen from the "Open with" dropdown. */
   onOpenWith?: (appId: string) => void;
   onReveal?: () => void;
+  /** The tab's Copy control, in line with the file tree and Open (the canvas
+   * passes it for any tab with text to copy). */
+  copy?: ReactNode;
   onFileTreeSelect?: (node: FileTreeNode) => void;
   /** Current raw↔rendered view for a markdown file tab (drives the toggle). */
   fileViewMode?: FileViewMode;
@@ -308,6 +311,7 @@ function FileOps({
   onOpen,
   onOpenWith,
   onReveal,
+  copy,
   onFileTreeSelect,
   fileViewMode,
   onFileViewModeChange,
@@ -381,6 +385,7 @@ function FileOps({
           </div>
         ) : null}
       </div>
+      {copy}
       {/* Only a tab that IS a file on disk can hand it to an app. A file tab with
           no path offered Open, a ▾ and "Open in folder" that all did nothing —
           SEEN on every presented text file (open-buttons-probe, 2026-09-23). */}
@@ -424,6 +429,7 @@ function renderableType(tab: CanvasTab): string {
  */
 function RenderableOps({
   tab,
+  copy,
   fileViewMode,
   onFileViewModeChange,
   onMediaExpand,
@@ -439,6 +445,7 @@ function RenderableOps({
       </span>
       <span className="pd-canvas-opbar-spacer" />
       {tab.inline === true ? <ShowInChat onShowInline={onShowInline} /> : null}
+      {copy}
       <IconButton size="sm" aria-label="Expand" onClick={() => onMediaExpand?.()}>
         <IconExpand size={16} />
       </IconButton>

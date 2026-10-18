@@ -32,7 +32,6 @@ import { useCorpStore } from '../../state/corp-store';
 import { usePiStore } from '../../state/pi-slice';
 import { useHarnessStatus } from '../harness-status';
 import { useActivityCanvasRouting } from './activity-routing';
-import { artifactToPayload } from './artifacts';
 import { useBrowserAgent } from './browser-agent';
 import { useCanvasStateReporter } from './canvas-state-report';
 import {
@@ -333,13 +332,6 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
     [sideWidth, setSideWidth, setCanvasOpen],
   );
 
-  // Pop the active artifact-backed tab out to the standalone canvas window
-  // (the electron `canvas:popout` channel + CanvasPopoutView are already wired).
-  const popOut = useCallback((tab: CanvasTab) => {
-    if (!tab.artifact) return;
-    void window.piDesktop.invoke('canvas:popout', { artifact: artifactToPayload(tab.artifact) });
-  }, []);
-
   // Canvas `+` menu (round-8 #10): open a new browser / terminal / subagent tab,
   // reusing the existing native-surface mount paths (browser:create, PTY spawn).
   // `filetree` (round-10 #4) opens the full-canvas project file tree — NOT a
@@ -498,7 +490,8 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
       handlers={{ ...surfaceHandlers, onSubagentSelect, onSituationNodeSelect, onShowInline }}
       onNewTab={onNewTab}
       onMenuOpenChange={setOverlayOpen}
-      onPopout={popOut}
+      // No pop-out button: the user (2026-10-17) found no reason for one, and
+      // the window it opened is still reachable by code (canvas:popout).
       onCollapse={() => setCanvasOpen(false)}
       // Round-8 #11/#16: the canvas is only rendered while open, so its top-right
       // toggle shows the X (close). The chat top-bar carries the panel icon that

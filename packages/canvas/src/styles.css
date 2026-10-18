@@ -120,7 +120,9 @@
    * begins is what read as a different, thicker line. Mixed once over the pane,
    * it is the same line everywhere it runs.
    */
-  --pd-canvas-tab-rule: color-mix(in srgb, var(--pd-text-primary) 12%, var(--pd-bg-raised));
+  /* 17%, up from 12% (the user, 2026-10-17: the tab borders "a bit more
+   * defined"), as crisp as the sidebar's edge against the chat. */
+  --pd-canvas-tab-rule: color-mix(in srgb, var(--pd-text-primary) 17%, var(--pd-bg-raised));
   /* How far the selected tab's fill runs out past its own sides on the way into
    * the pane — the width of each of Chrome's two bottom flares. It matches the
    * tab's own corner radius, so the curve that opens out at the bottom is the
@@ -1962,7 +1964,10 @@
   inset-block: 0;
   left: 0;
   width: 1px;
-  background: var(--pd-border-subtle);
+  /* At rest the same weight as the sidebar's edge against the chat (the user,
+     2026-10-17: "a bit more defined when not hovered"); hover and drag still
+     step it up to the strong rule. */
+  background: var(--pd-border-default);
   transition: background var(--pd-duration-fast) var(--pd-easing-standard);
 }
 

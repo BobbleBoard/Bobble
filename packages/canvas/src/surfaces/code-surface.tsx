@@ -243,6 +243,9 @@ export function rawSourceContent(content: ArtifactContent): ArtifactContent {
 }
 
 export interface CodeSurfaceProps extends SurfaceProps {
+  /** Hide the surface's own copy button: the tabbed canvas copies from its
+   * operation bar instead, beside Open (the user, 2026-10-17). */
+  hideCopy?: boolean;
   /** Allow editing the buffer. Defaults to false → a read-only source viewer. */
   editable?: boolean;
   /** Fired (on user edits only) with the full buffer text; never on streaming
@@ -341,6 +344,7 @@ function useFollowCaret(
 export function CodeSurface({
   content,
   onCopy,
+  hideCopy = false,
   editable = false,
   onChange,
   onSave,
@@ -452,16 +456,18 @@ export function CodeSurface({
 
   return (
     <div className="pd-canvas-code">
-      <div className="pd-canvas-code-rail">
-        <button
-          type="button"
-          className="pd-btn pd-btn--ghost pd-icon-btn pd-btn--sm"
-          aria-label={copied ? 'Copied' : 'Copy code'}
-          onClick={handleCopy}
-        >
-          {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
-        </button>
-      </div>
+      {hideCopy ? null : (
+        <div className="pd-canvas-code-rail">
+          <button
+            type="button"
+            className="pd-btn pd-btn--ghost pd-icon-btn pd-btn--sm"
+            aria-label={copied ? 'Copied' : 'Copy code'}
+            onClick={handleCopy}
+          >
+            {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
+          </button>
+        </div>
+      )}
       <div ref={hostRef} className="pd-canvas-code-host" />
     </div>
   );

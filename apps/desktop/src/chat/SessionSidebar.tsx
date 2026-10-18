@@ -201,7 +201,12 @@ function SidebarProfileMenu({
             <DropdownMenuItem
               key={action.id}
               data-testid={action.testid}
-              icon={mode === 'dark' ? <IconMoon size={16} /> : <IconSun size={16} />}
+              icon={
+                <span className="pd-theme-glyph" data-mode={mode} aria-hidden>
+                  <IconSun size={16} className="pd-theme-glyph-sun" />
+                  <IconMoon size={16} className="pd-theme-glyph-moon" />
+                </span>
+              }
               hint={mode === 'dark' ? 'Dark' : 'Light'}
               // Keep the menu open on flip so the change is visible in place.
               onSelect={(e) => {
@@ -1344,8 +1349,9 @@ export function SessionSidebar({
         </div>
       </div>
 
-      <SidebarScroll>
-        {/* The rail's one lead action (sidebar.css). */}
+      {/* The rail's one lead action (sidebar.css), pinned under the search so
+          both stay put while the list scrolls (the user, 2026-10-17). */}
+      <div className="shrink-0 px-2" data-testid="sidebar-pinned">
         <SidebarRow
           className="pd-sidebar-row--lead"
           icon={<Glyph name="newChat" />}
@@ -1354,7 +1360,9 @@ export function SessionSidebar({
           onClick={() => void onNewChat()}
           data-testid="new-chat"
         />
+      </div>
 
+      <SidebarScroll>
         <SidebarSection label="Workspace">
           {workspaceNav.map((item) => (
             <SidebarRow

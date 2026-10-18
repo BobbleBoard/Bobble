@@ -1025,9 +1025,86 @@ body {
 .pd-topbar {
   background: var(--pd-bg-base);
 }
+/* The corner cluster: carried over the docked overview's band so it never
+   moves (ChatApp's holdRight), above the panel that paints after it. */
+.pd-topbar-right-cluster {
+  position: relative;
+  z-index: 31;
+  transition: transform var(--pd-duration-base, 220ms) var(--pd-easing-standard, ease);
+}
+.pd-topbar-right-cluster[data-hold="true"] {
+  transform: translateX(var(--pd-hold-x, 296px));
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-topbar-right-cluster {
+    transition: none;
+  }
+}
 .pd-main-surface {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
+}
+
+/*
+ * THE THEME WIPE (App.tsx): while a mode flip runs as a view transition
+ * (`data-theme-vt`), the new page is revealed along a diagonal from the
+ * top-left corner over the old one, which holds still. The triangle's far
+ * corners are at 200% so its edge clears the window's opposite corner. The
+ * canvas rail is a named element for its own morph; here it rides the page.
+ */
+:root[data-theme-vt] .pd-canvas-rail {
+  view-transition-name: none;
+}
+:root[data-theme-vt]::view-transition-old(root) {
+  animation: none;
+}
+:root[data-theme-vt]::view-transition-new(root) {
+  animation: pd-theme-wipe 620ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+@keyframes pd-theme-wipe {
+  from {
+    clip-path: polygon(0 0, 0 0, 0 0);
+  }
+  to {
+    clip-path: polygon(0 0, 200% 0, 0 200%);
+  }
+}
+
+/*
+ * THE SUN TURNS INTO THE MOON (ThemeGlyph, the profile menu's theme row): both
+ * are stacked; the one going out turns a quarter to the side and shrinks away
+ * as the other turns in from the opposite side.
+ */
+.pd-theme-glyph {
+  position: relative;
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}
+.pd-theme-glyph > * {
+  position: absolute;
+  inset: 0;
+  transition:
+    opacity 260ms var(--pd-easing-standard, ease),
+    transform 480ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.pd-theme-glyph-sun {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.4);
+}
+.pd-theme-glyph-moon {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.4);
+}
+.pd-theme-glyph[data-mode="light"] .pd-theme-glyph-sun,
+.pd-theme-glyph[data-mode="dark"] .pd-theme-glyph-moon {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-theme-glyph > * {
+    transition: none;
+  }
 }
 
 /*
@@ -11555,6 +11632,20 @@ body[data-media-expanded="true"] .pd-studio-compose {
 }
 .pd-overview-row--button:hover {
   background: var(--pd-bg-hover);
+}
+/* A row with a switch: the whole row is its target and lights like the
+   effort popover's Auto toggle — rounded, the hover fill, the text to ink. */
+.pd-overview-row--control {
+  cursor: pointer;
+  border-radius: var(--pd-radius-md);
+  transition: background var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-overview-row--control:hover {
+  background: var(--pd-bg-hover);
+}
+.pd-overview-row--control:has(.pd-switch:disabled) {
+  cursor: default;
+  background: transparent;
 }
 .pd-overview-row-icon {
   display: inline-flex;

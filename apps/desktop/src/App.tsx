@@ -126,8 +126,45 @@ export function App() {
   const [settingsSection, setSettingsSection] = useState<SettingsSection>('models');
   const [gate, setGate] = useState<GateStatus>('loading');
 
+  /*
+   * LIGHT ⇄ DARK IS A MOVE, NOT A CUT (the user, 2026-10-17: "animate the change
+   * … even if that's just a diagonal slide across the screen"). A flip of the
+   * mode runs as a view transition: the new theme wipes in along a diagonal
+   * from the top-left corner over the old one. The first paint, a flavor
+   * change, reduced motion and a transition already running just apply.
+   */
+  const appliedMode = useRef<typeof mode | null>(null);
   useEffect(() => {
-    applyThemeAttributes(document.documentElement, { flavor, mode });
+    const root = document.documentElement;
+    const apply = () => applyThemeAttributes(root, { flavor, mode });
+    const prev = appliedMode.current;
+    appliedMode.current = mode;
+    const doc = document as Document & {
+      startViewTransition?: (update: () => void) => { finished: Promise<void> };
+    };
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (
+      prev === null ||
+      prev === mode ||
+      reduced ||
+      typeof doc.startViewTransition !== 'function' ||
+      root.dataset.vt !== undefined
+    ) {
+      apply();
+      return;
+    }
+    root.dataset.themeVt = '1';
+    const clear = () => {
+      delete root.dataset.themeVt;
+    };
+    try {
+      doc.startViewTransition(apply).finished.then(clear, clear);
+    } catch {
+      clear();
+      apply();
+    }
   }, [flavor, mode]);
 
   /* A running generation streams its progress to the thread's inline card (it

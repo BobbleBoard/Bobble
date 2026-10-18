@@ -24,6 +24,7 @@ import {
   MainSurface,
   OpenUrlProvider,
   SiteIconProvider,
+  Tooltip,
   TopBar,
 } from '@pi-desktop/ui';
 import type { ReactNode } from 'react';
@@ -79,6 +80,7 @@ import { useHarnessTitleSync } from './harness-title';
 import { InputNeededBanner } from './InputNeededBanner';
 import { ModuleNotice } from './ModuleNotice';
 import { OverviewPanel } from './overview/OverviewPanel';
+import { OVERVIEW_WIDTH } from './overview/overview-logic';
 import { SessionSidebar } from './SessionSidebar';
 import { StageAnnouncer } from './StageAnnouncer';
 import { useSiteIcon } from './site-icons';
@@ -139,22 +141,26 @@ function StudioTopBarControls() {
   const setAdvancedOpen = useStudioUiStore((s) => s.setAdvancedOpen);
   return (
     <>
-      <IconButton
-        aria-label="Advanced settings"
-        aria-pressed={advancedOpen}
-        data-testid="studio-advanced-toggle"
-        onClick={() => setAdvancedOpen(!advancedOpen)}
-      >
-        <IconGears />
-      </IconButton>
-      <IconButton
-        aria-label={settingsOpen ? 'Close settings' : 'Open settings'}
-        aria-pressed={settingsOpen}
-        data-testid="studio-settings-toggle"
-        onClick={() => setSettingsOpen(!settingsOpen)}
-      >
-        <IconPanelRight />
-      </IconButton>
+      <Tooltip label="Advanced settings">
+        <IconButton
+          aria-label="Advanced settings"
+          aria-pressed={advancedOpen}
+          data-testid="studio-advanced-toggle"
+          onClick={() => setAdvancedOpen(!advancedOpen)}
+        >
+          <IconGears />
+        </IconButton>
+      </Tooltip>
+      <Tooltip label={settingsOpen ? 'Close settings' : 'Open settings'}>
+        <IconButton
+          aria-label={settingsOpen ? 'Close settings' : 'Open settings'}
+          aria-pressed={settingsOpen}
+          data-testid="studio-settings-toggle"
+          onClick={() => setSettingsOpen(!settingsOpen)}
+        >
+          <IconPanelRight />
+        </IconButton>
+      </Tooltip>
     </>
   );
 }
@@ -164,14 +170,16 @@ function CanvasTopBarControls() {
   const toggleCanvasOpen = useCanvasStore((s) => s.toggleCanvasOpen);
   if (canvasOpen) return null;
   return (
-    <IconButton
-      aria-label="Open canvas"
-      aria-pressed={false}
-      data-testid="canvas-toggle"
-      onClick={() => toggleCanvasOpen()}
-    >
-      <IconPanelRight />
-    </IconButton>
+    <Tooltip label="Open canvas">
+      <IconButton
+        aria-label="Open canvas"
+        aria-pressed={false}
+        data-testid="canvas-toggle"
+        onClick={() => toggleCanvasOpen()}
+      >
+        <IconPanelRight />
+      </IconButton>
+    </Tooltip>
   );
 }
 
@@ -183,14 +191,16 @@ function OverviewToggle() {
   const open = useOverviewStore((s) => s.open);
   const toggle = useOverviewStore((s) => s.toggle);
   return (
-    <IconButton
-      aria-label={open ? 'Hide overview' : 'Show overview'}
-      aria-pressed={open}
-      data-testid="overview-toggle"
-      onClick={toggle}
-    >
-      <IconListBullet />
-    </IconButton>
+    <Tooltip label={open ? 'Hide overview' : 'Show overview'}>
+      <IconButton
+        aria-label={open ? 'Hide overview' : 'Show overview'}
+        aria-pressed={open}
+        data-testid="overview-toggle"
+        onClick={toggle}
+      >
+        <IconListBullet />
+      </IconButton>
+    </Tooltip>
   );
 }
 
@@ -205,14 +215,16 @@ function AdvancedParamsButton() {
   if (!power) return null;
   return (
     <>
-      <IconButton
-        aria-label="Advanced parameters"
-        aria-pressed={open}
-        data-testid="advanced-params-toggle"
-        onClick={() => setOpen(true)}
-      >
-        <IconGears />
-      </IconButton>
+      <Tooltip label="Advanced parameters">
+        <IconButton
+          aria-label="Advanced parameters"
+          aria-pressed={open}
+          data-testid="advanced-params-toggle"
+          onClick={() => setOpen(true)}
+        >
+          <IconGears />
+        </IconButton>
+      </Tooltip>
       <AdvancedParamsPanel open={open} onOpenChange={setOpen} />
     </>
   );
@@ -292,6 +304,23 @@ export function ChatApp({
    */
   const modality = useModalityStore((s) => s.view);
   const inStudio = modality !== 'chat';
+
+  /*
+   * THE CORNER BUTTONS STAY IN THE CORNER while the overview is docked (the
+   * user, 2026-10-17): the panel narrows the chat column, so the cluster is
+   * carried right by the panel's width, on the panel's own curve, and sits
+   * over the panel's empty band. The canvas still moves them — it is a working
+   * surface with its own bar, not a side rail.
+   */
+  const overviewOpen = useOverviewStore((s) => s.open);
+  const overviewPlacement = useOverviewStore((s) => s.placement);
+  const canvasIsOpen = useCanvasStore((s) => s.canvasOpen);
+  const holdRight =
+    overviewOpen &&
+    overviewPlacement === 'dock' &&
+    !canvasIsOpen &&
+    !inStudio &&
+    contentOverride === undefined;
 
   /*
    * WHETHER THE CHAT IS ON SCREEN, for the task tray. A studio, the model hub,
@@ -839,7 +868,11 @@ export function ChatApp({
                   // the canvas toggle (round-8 #11/#16). A content route (the hub,
                   // Scheduled) has no overview to show, so it has no toggle.
                   //
-                  <div className="flex items-center gap-2">
+                  <div
+                    className="pd-topbar-right-cluster flex items-center gap-2"
+                    data-hold={holdRight ? 'true' : undefined}
+                    style={{ ['--pd-hold-x' as string]: `${OVERVIEW_WIDTH}px` }}
+                  >
                     {/* In a studio the canvas has nothing to show and the chat's
                         sampling knobs are not what you are adjusting, so the two
                         buttons keep their positions and change what they open. */}

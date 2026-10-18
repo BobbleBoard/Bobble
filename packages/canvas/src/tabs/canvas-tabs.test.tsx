@@ -387,17 +387,31 @@ describe('CanvasTabs', () => {
     expect(container.querySelector('.cm-editor')).toBeTruthy();
   });
 
-  it('copies the active surface content and swaps to a check', async () => {
-    const c = seededController();
+  it("copies a file tab's content from ONE Copy in its operation bar, beside Open", async () => {
+    const c = new CanvasController({ idFactory: () => 'f1' });
+    c.openTab({
+      kind: 'file',
+      title: 'data.json',
+      filePath: '/w/data.json',
+      artifact: { id: 'a', filename: 'data.json', content: { kind: 'code', text: '{"a":1}' } },
+    });
     const onCopy = vi.fn();
-    // Active tab is the image render (mediaSrc 'a.png') → copies its src.
     const { container } = await render(<CanvasTabs controller={c} onCopy={onCopy} />);
-    const copyBtn = container.querySelector('[aria-label="Copy"]');
+    // One copy control, in the operation bar — not in the tab strip, not inside the file.
+    const copies = container.querySelectorAll('[aria-label="Copy"], [aria-label="Copy code"]');
+    expect(copies).toHaveLength(1);
+    const copyBtn = container.querySelector('.pd-canvas-opbar [aria-label="Copy"]');
     expect(copyBtn).toBeTruthy();
+    expect(container.querySelector('.pd-canvas-tabbar [aria-label="Copy"]')).toBeNull();
     await click(copyBtn);
-    expect(onCopy).toHaveBeenCalledWith('a.png');
+    expect(onCopy).toHaveBeenCalledWith('{"a":1}');
     // Feedback: the control now reads "Copied".
     expect(container.querySelector('[aria-label="Copied"]')).toBeTruthy();
+  });
+
+  it('offers no pop-out button unless the app asks for one', async () => {
+    const { container } = await render(<CanvasTabs controller={seededController()} />);
+    expect(container.querySelector('[aria-label="Pop out to a window"]')).toBeNull();
   });
 
   it('routes browser navigation through the handler contract', async () => {

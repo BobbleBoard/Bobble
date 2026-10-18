@@ -116,6 +116,26 @@ export function OverviewRow({
       </button>
     );
   }
+  if (control !== undefined) {
+    /* The whole row is the switch's target and lights on hover, the way the
+       effort popover's Auto toggle does (the user, 2026-10-17). A click that
+       lands on the switch itself is the switch's own. */
+    return (
+      // biome-ignore lint/a11y/useKeyWithClickEvents lint/a11y/noStaticElementInteractions: the switch inside is the keyboard target; the row only widens its pointer target
+      <div
+        className="pd-overview-row pd-overview-row--control"
+        title={title}
+        data-testid={testid}
+        onClick={(e) => {
+          const sw = e.currentTarget.querySelector<HTMLButtonElement>('.pd-switch');
+          if (sw === null || sw.disabled || sw.contains(e.target as Node)) return;
+          sw.click();
+        }}
+      >
+        {body}
+      </div>
+    );
+  }
   return (
     <div className="pd-overview-row" title={title} data-testid={testid}>
       {body}

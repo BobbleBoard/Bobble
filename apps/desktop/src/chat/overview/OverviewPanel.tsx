@@ -85,6 +85,8 @@ export function OverviewPanel({
   const setOpen = useOverviewStore((s) => s.setOpen);
   const panelRef = useRef<HTMLElement | null>(null);
   const placement = usePlacement(chatRef, panelRef);
+  const publishPlacement = useOverviewStore((s) => s.setPlacement);
+  useEffect(() => publishPlacement(placement), [placement, publishPlacement]);
 
   // The cards stay mounted through the slide out, then go — a closed panel
   // keeps no subscriptions to a streaming chat.

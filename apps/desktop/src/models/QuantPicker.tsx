@@ -211,7 +211,10 @@ export function QuantPicker({
           onClick={() => setOpen((v) => !v)}
           disabled={ordered.length < 2}
           className={cx(
-            'pd-focusable flex min-w-0 flex-1 items-center gap-2 rounded-md text-left',
+            // The hover fills a real target around the words (the user: "much
+            // more fitting, significantly larger all around"), grown outward so
+            // the row's text barely moves.
+            'pd-focusable -my-1.5 -ml-1 flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors',
             ordered.length < 2 ? 'cursor-default' : 'hover:bg-bg-hover',
           )}
         >

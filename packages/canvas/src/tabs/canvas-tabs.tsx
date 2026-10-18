@@ -8,6 +8,8 @@ import {
   IconPlus,
   IconTerminal,
   Spinner,
+  Tooltip,
+  TooltipProvider,
   writeClipboardText,
 } from '@pi-desktop/ui';
 import {
@@ -374,232 +376,240 @@ export function CanvasTabs({
   const rootClass = ['pd-canvas-tabs', className].filter(Boolean).join(' ');
   return (
     <CanvasConfigContext.Provider value={config}>
-      <div className={rootClass} data-fullscreen={canvas.fullscreen || undefined}>
-        <div className="pd-canvas-tabbar">
-          {/* Non-scrolling wrapper: hosts the edge-fade overlays as SIBLINGS of
+      {/* Its own tooltip provider, so the canvas names its buttons wherever it
+          is mounted (the app's root, a popped-out window, a test). */}
+      <TooltipProvider delayDuration={200}>
+        <div className={rootClass} data-fullscreen={canvas.fullscreen || undefined}>
+          <div className="pd-canvas-tabbar">
+            {/* Non-scrolling wrapper: hosts the edge-fade overlays as SIBLINGS of
               the scroller. The fade must not live on the scroller itself (a
               mask there trapped the fixed `+` popmenu behind the panel — #8). */}
-          <div className="pd-canvas-tablist-viewport">
-            <div
-              ref={setTablistRef}
-              className="pd-canvas-tablist"
-              role="tablist"
-              onScroll={measureOverflow}
-              data-overflow-start={overflow.start || undefined}
-              data-overflow-end={overflow.end || undefined}
-            >
-              {canvas.tabs.map((tab) => {
-                const meta = CANVAS_TAB_KINDS[tab.kind];
-                const Icon = meta.icon;
-                const active = tab.id === canvas.activeTabId;
-                return (
-                  <div
-                    key={tab.id}
-                    ref={active ? activeSlotRef : undefined}
-                    className="pd-canvas-tab-slot"
-                  >
+            <div className="pd-canvas-tablist-viewport">
+              <div
+                ref={setTablistRef}
+                className="pd-canvas-tablist"
+                role="tablist"
+                onScroll={measureOverflow}
+                data-overflow-start={overflow.start || undefined}
+                data-overflow-end={overflow.end || undefined}
+              >
+                {canvas.tabs.map((tab) => {
+                  const meta = CANVAS_TAB_KINDS[tab.kind];
+                  const Icon = meta.icon;
+                  const active = tab.id === canvas.activeTabId;
+                  return (
                     <div
-                      className="pd-canvas-tab"
-                      data-active={active || undefined}
-                      data-kind={tab.kind}
+                      key={tab.id}
+                      ref={active ? activeSlotRef : undefined}
+                      className="pd-canvas-tab-slot"
                     >
-                      <button
-                        type="button"
-                        role="tab"
-                        id={`pd-canvas-tab-${tab.id}`}
-                        aria-selected={active}
-                        aria-controls="pd-canvas-tabpanel"
-                        /*
-                         * ROVING TABINDEX — the half of the tabs pattern that was
-                         * missing. `role="tab"` without it means Tab walks through
-                         * every tab one at a time before reaching the content,
-                         * which is exactly what the pattern exists to avoid: one
-                         * stop for the strip, arrows to move within it.
-                         */
-                        tabIndex={active ? 0 : -1}
-                        onKeyDown={(e) => {
-                          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-                          e.preventDefault();
-                          const at = canvas.tabs.findIndex((t) => t.id === tab.id);
-                          const next = canvas.tabs[at + (e.key === 'ArrowRight' ? 1 : -1)];
-                          if (next === undefined) return;
-                          canvas.focusTab(next.id);
-                          document.getElementById(`pd-canvas-tab-${next.id}`)?.focus();
-                        }}
-                        className="pd-canvas-tab-main"
-                        onClick={() => canvas.focusTab(tab.id)}
+                      <div
+                        className="pd-canvas-tab"
+                        data-active={active || undefined}
+                        data-kind={tab.kind}
                       >
-                        <span className="pd-canvas-tab-icon">{tab.icon ?? <Icon size={14} />}</span>
-                        <span className="pd-canvas-tab-label">{tab.title || meta.label}</span>
-                        {/* Re-keyed on every on-disk change, so the pulse replays
+                        <button
+                          type="button"
+                          role="tab"
+                          id={`pd-canvas-tab-${tab.id}`}
+                          aria-selected={active}
+                          aria-controls="pd-canvas-tabpanel"
+                          /*
+                           * ROVING TABINDEX — the half of the tabs pattern that was
+                           * missing. `role="tab"` without it means Tab walks through
+                           * every tab one at a time before reaching the content,
+                           * which is exactly what the pattern exists to avoid: one
+                           * stop for the strip, arrows to move within it.
+                           */
+                          tabIndex={active ? 0 : -1}
+                          onKeyDown={(e) => {
+                            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                            e.preventDefault();
+                            const at = canvas.tabs.findIndex((t) => t.id === tab.id);
+                            const next = canvas.tabs[at + (e.key === 'ArrowRight' ? 1 : -1)];
+                            if (next === undefined) return;
+                            canvas.focusTab(next.id);
+                            document.getElementById(`pd-canvas-tab-${next.id}`)?.focus();
+                          }}
+                          className="pd-canvas-tab-main"
+                          onClick={() => canvas.focusTab(tab.id)}
+                        >
+                          <span className="pd-canvas-tab-icon">
+                            {tab.icon ?? <Icon size={14} />}
+                          </span>
+                          <span className="pd-canvas-tab-label">{tab.title || meta.label}</span>
+                          {/* Re-keyed on every on-disk change, so the pulse replays
                             for each edit that landed in the open document. */}
-                        {tab.updatedAt !== undefined ? (
-                          <span
-                            key={tab.updatedAt}
-                            className="pd-canvas-tab-updated"
-                            data-testid="canvas-tab-updated"
-                            aria-hidden="true"
-                          />
-                        ) : null}
-                        {/* A tab whose name must stay put while its contents change
+                          {tab.updatedAt !== undefined ? (
+                            <span
+                              key={tab.updatedAt}
+                              className="pd-canvas-tab-updated"
+                              data-testid="canvas-tab-updated"
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          {/* A tab whose name must stay put while its contents change
                             says what is inside here, quietly, instead of renaming
                             itself and shuffling the bar under the cursor. */}
-                        {tab.subtitle !== undefined && tab.subtitle !== '' ? (
-                          <span className="pd-canvas-tab-subtitle">{tab.subtitle}</span>
-                        ) : null}
-                      </button>
-                      <button
-                        type="button"
-                        className="pd-canvas-tab-close"
-                        aria-label={`Close ${tab.title || meta.label}`}
-                        onClick={() => canvas.closeTab(tab.id)}
-                      >
-                        <IconClose size={12} />
-                      </button>
-                      {/* The two fillets under the selected tab, each drawing
+                          {tab.subtitle !== undefined && tab.subtitle !== '' ? (
+                            <span className="pd-canvas-tab-subtitle">{tab.subtitle}</span>
+                          ) : null}
+                        </button>
+                        <button
+                          type="button"
+                          className="pd-canvas-tab-close"
+                          aria-label={`Close ${tab.title || meta.label}`}
+                          onClick={() => canvas.closeTab(tab.id)}
+                        >
+                          <IconClose size={12} />
+                        </button>
+                        {/* The two fillets under the selected tab, each drawing
                           its arc as a real border (styles.css). */}
-                      <span className="pd-canvas-tab-flare" data-side="l" aria-hidden="true" />
-                      <span className="pd-canvas-tab-flare" data-side="r" aria-hidden="true" />
+                        <span className="pd-canvas-tab-flare" data-side="l" aria-hidden="true" />
+                        <span className="pd-canvas-tab-flare" data-side="r" aria-hidden="true" />
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+              {overflow.start ? (
+                <span className="pd-canvas-tabfade pd-canvas-tabfade--start" aria-hidden="true" />
+              ) : null}
+              {overflow.end ? (
+                <span className="pd-canvas-tabfade pd-canvas-tabfade--end" aria-hidden="true" />
+              ) : null}
             </div>
-            {overflow.start ? (
-              <span className="pd-canvas-tabfade pd-canvas-tabfade--start" aria-hidden="true" />
-            ) : null}
-            {overflow.end ? (
-              <span className="pd-canvas-tabfade pd-canvas-tabfade--end" aria-hidden="true" />
-            ) : null}
-          </div>
-          {/* The new-tab `+` is the RIGHTMOST element of the tab strip — after
+            {/* The new-tab `+` is the RIGHTMOST element of the tab strip — after
               ALL tabs, always visible (Safari-style), not adjacent to the active
               tab. Only shown once tabs exist; an empty canvas presents the
               new-tab actions in its home state instead. */}
-          {canvas.tabs.length > 0 ? (
-            <NewTabButton onPick={newTab} onOpenChange={onMenuOpenChange} />
-          ) : null}
-          <div className="pd-canvas-tabbar-controls">
-            {copyText ? <CopyControl text={copyText} onCopy={onCopy} /> : null}
-            {onPopout && canvas.activeTab?.artifact ? (
-              <IconButton
-                size="sm"
-                aria-label="Pop out to a window"
-                onClick={() => {
-                  const tab = canvas.activeTab;
-                  if (tab) onPopout(tab);
-                }}
-              >
-                <IconPopout size={16} />
-              </IconButton>
+            {canvas.tabs.length > 0 ? (
+              <NewTabButton onPick={newTab} onOpenChange={onMenuOpenChange} />
             ) : null}
-            <IconButton
-              size="sm"
-              aria-label={panelIsOpen ? 'Close canvas panel' : 'Open canvas panel'}
-              onClick={togglePanel}
-            >
-              {panelIsOpen ? <IconClose size={16} /> : <IconPanelRight size={16} />}
-            </IconButton>
+            <div className="pd-canvas-tabbar-controls">
+              {onPopout && canvas.activeTab?.artifact ? (
+                <IconButton
+                  size="sm"
+                  aria-label="Pop out to a window"
+                  onClick={() => {
+                    const tab = canvas.activeTab;
+                    if (tab) onPopout(tab);
+                  }}
+                >
+                  <IconPopout size={16} />
+                </IconButton>
+              ) : null}
+              <Tooltip label={panelIsOpen ? 'Close canvas' : 'Open canvas'}>
+                <IconButton
+                  size="sm"
+                  aria-label={panelIsOpen ? 'Close canvas panel' : 'Open canvas panel'}
+                  onClick={togglePanel}
+                >
+                  {panelIsOpen ? <IconClose size={16} /> : <IconPanelRight size={16} />}
+                </IconButton>
+              </Tooltip>
+            </div>
+          </div>
+
+          {activeTab ? (
+            <CanvasOperationBar
+              tab={activeTab}
+              onBrowserBack={() => handlers?.onBrowserBack?.(activeTab.id)}
+              onBrowserForward={() => handlers?.onBrowserForward?.(activeTab.id)}
+              onBrowserReload={() => handlers?.onBrowserReload?.(activeTab.id)}
+              onBrowserNavigate={(url) => handlers?.onBrowserNavigate?.(activeTab.id, url)}
+              onBrowserOpenExternal={() => handlers?.onBrowserOpenExternal?.(activeTab.id)}
+              onBrowserMenu={() => handlers?.onBrowserMenu?.(activeTab.id)}
+              onOpen={() => handlers?.onOpen?.(activeTab.id)}
+              onOpenWith={(appId) => handlers?.onOpenWith?.(activeTab.id, appId)}
+              onReveal={() => handlers?.onReveal?.(activeTab.id)}
+              copy={copyText ? <CopyControl text={copyText} onCopy={onCopy} /> : undefined}
+              onFileTreeSelect={(node) => handlers?.onFileTreeSelect?.(activeTab.id, node)}
+              fileViewMode={hasViewToggle(activeTab) ? viewModeFor(activeTab) : undefined}
+              onFileViewModeChange={(nextMode) => {
+                const id = activeTab.id;
+                setViewModes((prev) => ({ ...prev, [id]: nextMode }));
+                handlers?.onFileViewModeChange?.(id, nextMode);
+              }}
+              onMediaDownload={(format) => handlers?.onMediaDownload?.(activeTab.id, format)}
+              onMediaRefresh={() => {
+                bumpMediaNonce(activeTab.id);
+                handlers?.onMediaRefresh?.(activeTab.id);
+              }}
+              onMediaExpand={() => handlers?.onMediaExpand?.(activeTab.id)}
+              onShowInline={() => {
+                if (handlers?.onShowInline !== undefined) handlers.onShowInline(activeTab.id);
+                else canvas.closeTab(activeTab.id);
+              }}
+              onClose={() => canvas.closeTab(activeTab.id)}
+            />
+          ) : null}
+
+          <div
+            className="pd-canvas-tabpanel"
+            role="tabpanel"
+            id="pd-canvas-tabpanel"
+            // A tab lifted from an inline card is the card's other half: named
+            // for the view transition that moves it there and back.
+            style={
+              activeTab?.inline === true && activeTab.key !== undefined
+                ? (inlineTransitionStyle(activeTab.key) as CSSProperties)
+                : undefined
+            }
+            // Named by the tab that selected it, so a screen reader reaching the
+            // panel says which tab's content this is.
+            {...(activeTab !== null && activeTab !== undefined
+              ? { 'aria-labelledby': `pd-canvas-tab-${activeTab.id}` }
+              : {})}
+          >
+            {activeTab ? (
+              renderSurface ? (
+                // Key by tab id so switching tabs remounts the surface (and its
+                // content slot), re-attaching the active tab's native view — without
+                // the key React reuses one instance and a prior terminal/browser
+                // view stays stuck in the slot.
+                <Fragment key={activeTab.id}>{renderSurface(activeTab)}</Fragment>
+              ) : (
+                <DefaultSurface
+                  key={activeTab.id}
+                  tab={activeTab}
+                  registry={activeRegistry}
+                  handlers={handlers}
+                  mediaNonce={mediaNonce[activeTab.id] ?? 0}
+                  viewMode={hasViewToggle(activeTab) ? viewModeFor(activeTab) : undefined}
+                  onCopy={onCopy}
+                  onExport={onExport}
+                />
+              )
+            ) : (
+              // Empty canvas (no tabs): present the SAME 4 new-tab actions as the
+              // `+` menu directly, up-front, as a centered clickable list (Codex
+              // reference) — each opens that surface, no `+` click required. The
+              // `+` menu itself is kept for when tabs already exist (in the tab
+              // strip). Both map over the shared NEW_TAB_ITEMS so they never drift.
+              <div className="pd-canvas-empty pd-canvas-empty--home">
+                <span className="pd-canvas-empty-icon" aria-hidden="true">
+                  <IconPanelRight size={40} />
+                </span>
+                <p className="pd-canvas-empty-title">Nothing on the canvas yet</p>
+                <p className="pd-canvas-empty-sub">
+                  Open a file tree, a browser, a terminal, or your subagents.
+                </p>
+                <div className="pd-canvas-empty-actions">
+                  {NEW_TAB_ITEMS.map((item) => (
+                    <NewTabActionRow
+                      key={item.kind}
+                      item={item}
+                      className="pd-canvas-empty-action"
+                      onPick={newTab}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
-
-        {activeTab ? (
-          <CanvasOperationBar
-            tab={activeTab}
-            onBrowserBack={() => handlers?.onBrowserBack?.(activeTab.id)}
-            onBrowserForward={() => handlers?.onBrowserForward?.(activeTab.id)}
-            onBrowserReload={() => handlers?.onBrowserReload?.(activeTab.id)}
-            onBrowserNavigate={(url) => handlers?.onBrowserNavigate?.(activeTab.id, url)}
-            onBrowserOpenExternal={() => handlers?.onBrowserOpenExternal?.(activeTab.id)}
-            onBrowserMenu={() => handlers?.onBrowserMenu?.(activeTab.id)}
-            onOpen={() => handlers?.onOpen?.(activeTab.id)}
-            onOpenWith={(appId) => handlers?.onOpenWith?.(activeTab.id, appId)}
-            onReveal={() => handlers?.onReveal?.(activeTab.id)}
-            onFileTreeSelect={(node) => handlers?.onFileTreeSelect?.(activeTab.id, node)}
-            fileViewMode={hasViewToggle(activeTab) ? viewModeFor(activeTab) : undefined}
-            onFileViewModeChange={(nextMode) => {
-              const id = activeTab.id;
-              setViewModes((prev) => ({ ...prev, [id]: nextMode }));
-              handlers?.onFileViewModeChange?.(id, nextMode);
-            }}
-            onMediaDownload={(format) => handlers?.onMediaDownload?.(activeTab.id, format)}
-            onMediaRefresh={() => {
-              bumpMediaNonce(activeTab.id);
-              handlers?.onMediaRefresh?.(activeTab.id);
-            }}
-            onMediaExpand={() => handlers?.onMediaExpand?.(activeTab.id)}
-            onShowInline={() => {
-              if (handlers?.onShowInline !== undefined) handlers.onShowInline(activeTab.id);
-              else canvas.closeTab(activeTab.id);
-            }}
-            onClose={() => canvas.closeTab(activeTab.id)}
-          />
-        ) : null}
-
-        <div
-          className="pd-canvas-tabpanel"
-          role="tabpanel"
-          id="pd-canvas-tabpanel"
-          // A tab lifted from an inline card is the card's other half: named
-          // for the view transition that moves it there and back.
-          style={
-            activeTab?.inline === true && activeTab.key !== undefined
-              ? (inlineTransitionStyle(activeTab.key) as CSSProperties)
-              : undefined
-          }
-          // Named by the tab that selected it, so a screen reader reaching the
-          // panel says which tab's content this is.
-          {...(activeTab !== null && activeTab !== undefined
-            ? { 'aria-labelledby': `pd-canvas-tab-${activeTab.id}` }
-            : {})}
-        >
-          {activeTab ? (
-            renderSurface ? (
-              // Key by tab id so switching tabs remounts the surface (and its
-              // content slot), re-attaching the active tab's native view — without
-              // the key React reuses one instance and a prior terminal/browser
-              // view stays stuck in the slot.
-              <Fragment key={activeTab.id}>{renderSurface(activeTab)}</Fragment>
-            ) : (
-              <DefaultSurface
-                key={activeTab.id}
-                tab={activeTab}
-                registry={activeRegistry}
-                handlers={handlers}
-                mediaNonce={mediaNonce[activeTab.id] ?? 0}
-                viewMode={hasViewToggle(activeTab) ? viewModeFor(activeTab) : undefined}
-                onCopy={onCopy}
-                onExport={onExport}
-              />
-            )
-          ) : (
-            // Empty canvas (no tabs): present the SAME 4 new-tab actions as the
-            // `+` menu directly, up-front, as a centered clickable list (Codex
-            // reference) — each opens that surface, no `+` click required. The
-            // `+` menu itself is kept for when tabs already exist (in the tab
-            // strip). Both map over the shared NEW_TAB_ITEMS so they never drift.
-            <div className="pd-canvas-empty pd-canvas-empty--home">
-              <span className="pd-canvas-empty-icon" aria-hidden="true">
-                <IconPanelRight size={40} />
-              </span>
-              <p className="pd-canvas-empty-title">Nothing on the canvas yet</p>
-              <p className="pd-canvas-empty-sub">
-                Open a file tree, a browser, a terminal, or your subagents.
-              </p>
-              <div className="pd-canvas-empty-actions">
-                {NEW_TAB_ITEMS.map((item) => (
-                  <NewTabActionRow
-                    key={item.kind}
-                    item={item}
-                    className="pd-canvas-empty-action"
-                    onPick={newTab}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      </TooltipProvider>
     </CanvasConfigContext.Provider>
   );
 }
@@ -646,16 +656,18 @@ function NewTabButton({
   };
   return (
     <div ref={ref} className="pd-canvas-menu-anchor">
-      <IconButton
-        size="sm"
-        className="pd-canvas-newtab"
-        aria-label="New tab"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={toggle}
-      >
-        <IconPlus size={16} />
-      </IconButton>
+      <Tooltip label="New tab">
+        <IconButton
+          size="sm"
+          className="pd-canvas-newtab"
+          aria-label="New tab"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={toggle}
+        >
+          <IconPlus size={16} />
+        </IconButton>
+      </Tooltip>
       {open ? (
         <div
           className="pd-menu pd-canvas-popmenu pd-canvas-popmenu--fixed"
@@ -836,6 +848,8 @@ function DefaultSurface({
           // surface's own header so the filename isn't shown twice (round-8 #12).
           showFilename={false}
           onCopy={onCopy}
+          // Copy lives in the operation bar, beside Open (one per tab).
+          hideCopy
           editable={editable}
           onSave={editable ? (text) => handlers?.onFileSave?.(id, text) : undefined}
           // Live +N/−N badge while a corp worker writes the file (unset otherwise).
@@ -861,6 +875,7 @@ function DefaultSurface({
               content={rawSourceContent(tab.artifact.content)}
               streaming={tab.streaming ?? false}
               onCopy={onCopy}
+              hideCopy
             />
           </div>
         );
@@ -925,7 +940,7 @@ function activeCopyText(tab: CanvasTab | null): string {
 }
 
 /**
- * Self-contained Copy control for the tab bar: copies the active surface's
+ * Self-contained Copy control for the operation bar: copies the active surface's
  * content, then swaps to a check for ~2s before reverting. Uses the `onCopy`
  * prop when supplied (the app's clipboard), else `navigator.clipboard`. Inlined
  * here so the canvas copy feedback doesn't depend on a shared ui CopyButton.
@@ -942,8 +957,10 @@ function CopyControl({ text, onCopy }: { text: string; onCopy?: (text: string) =
     timer.current = setTimeout(() => setCopied(false), 2000);
   };
   return (
-    <IconButton size="sm" aria-label={copied ? 'Copied' : 'Copy'} onClick={handleCopy}>
-      {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
-    </IconButton>
+    <Tooltip label={copied ? 'Copied' : 'Copy'}>
+      <IconButton size="sm" aria-label={copied ? 'Copied' : 'Copy'} onClick={handleCopy}>
+        {copied ? <IconCheck size={16} /> : <IconCopy size={16} />}
+      </IconButton>
+    </Tooltip>
   );
 }
