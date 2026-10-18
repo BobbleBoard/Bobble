@@ -141,9 +141,28 @@ describe('the secret box', () => {
     ss.isEncryptionAvailable = vi.fn(() => {
       throw new Error('called before ready');
     });
-    const box = createSecretBox(ss, 'win32');
-    expect(await box.protection()).toBe('none');
-    expect((await box.seal(SECRET)).kind).toBe('plain');
+    expect(await createSecretBox(ss, 'linux').protection()).toBe('none');
+    expect((await createSecretBox(ss, 'win32').seal(SECRET)).kind).toBe('plain');
+  });
+
+  it('answers protection on macOS and Windows without touching the store (no Keychain prompt)', async () => {
+    for (const platform of ['darwin', 'win32'] as const) {
+      const touched: string[] = [];
+      const ss = fakeSafeStorage({ async: true, backend: 'basic_text' });
+      const spied = new Proxy(ss, {
+        get(target, key, receiver) {
+          const v = Reflect.get(target, key, receiver);
+          if (typeof v !== 'function') return v;
+          return (...args: unknown[]) => {
+            touched.push(String(key));
+            return (v as (...a: unknown[]) => unknown).apply(target, args);
+          };
+        },
+      });
+      expect(await createSecretBox(spied, platform).protection()).toBe('os');
+      expect(touched).toEqual([]);
+    }
+    expect(await createSecretBox(null, 'darwin').protection()).toBe('none');
   });
 
   it('recognises only well-formed sealed secrets', () => {

@@ -116,7 +116,18 @@ export function createSecretBox(
     }
   };
 
+  /*
+   * How safe a secret written now would be. It only chooses words, so it must
+   * never touch the store: on macOS, asking safeStorage whether encryption is
+   * available reads the Keychain key, and that raises "Bobble wants to access
+   * key … Safe Storage". The Google sheet asks at every launch. An app without
+   * an Apple team ID is asked again after every update, because the keychain
+   * pins "Always Allow" to the build's hash. The Keychain and DPAPI are always
+   * there, so only Linux is asked, where the secret service may be missing.
+   */
   const protection = async (): Promise<SecretProtection> => {
+    if (safeStorage === null || safeStorage === undefined) return 'none';
+    if (platform === 'darwin' || platform === 'win32') return 'os';
     if (!(await asyncAvailable()) && !syncAvailable()) return 'none';
     return weakBackend() ? 'weak' : 'os';
   };

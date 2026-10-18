@@ -17,6 +17,10 @@
  * Keychain: secrets are stored unsealed in the probe's own home, no browser
  * opens, and "Sign in" connects a sample account (you@example.com) at once —
  * enough to photograph every state of the sheet without a real Google.
+ * With `PI_E2E_SAFE_STORAGE_SPY=1` the box gets a stand-in that answers like
+ * a working Keychain and records every call on `globalThis.__piSafeStorageCalls`,
+ * so a probe can prove which paths would reach the real Keychain (and raise
+ * macOS's "wants to access key … Safe Storage" prompt) — a launch must not.
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync, unlinkSync } from 'node:fs';
@@ -40,7 +44,7 @@ import {
 } from '@pi-desktop/google-workspace/tool-names';
 import { createLogger, type IpcHandlers, registerIpcHandlers } from '@pi-desktop/shared';
 import { app, type IpcMain, safeStorage, shell } from 'electron';
-import { createSecretBox, type SecretBox } from '../devices/secret-box';
+import { createSecretBox, type SafeStorageLike, type SecretBox } from '../devices/secret-box';
 import { registerPiEnvContributor } from '../pi/pi-env';
 import { readSettings } from '../settings/settings-main';
 import { type GoogleInvokeMap, type GoogleUiStatus, isAllowedGoogleLink } from './google-contract';
@@ -57,9 +61,32 @@ let minter: TokenMinter | null = null;
 let pending: LoopbackHandle | null = null;
 let bridge: { socket: string; token: string } | null = null;
 
+/** A Keychain stand-in for probes that records each call (see the header). */
+function probeSafeStorage(): SafeStorageLike | null {
+  if (process.env.PI_E2E_SAFE_STORAGE_SPY !== '1') return null;
+  const g = globalThis as { __piSafeStorageCalls?: string[] };
+  g.__piSafeStorageCalls ??= [];
+  const calls = g.__piSafeStorageCalls;
+  const seal = (p: string) => Buffer.from(`spy:${p}`, 'utf8');
+  const unseal = (b: Buffer) => b.toString('utf8').replace(/^spy:/, '');
+  const noted = <T>(name: string, value: T): T => {
+    calls.push(name);
+    return value;
+  };
+  return {
+    isEncryptionAvailable: () => noted('isEncryptionAvailable', true),
+    encryptString: (p) => noted('encryptString', seal(p)),
+    decryptString: (b) => noted('decryptString', unseal(b)),
+    isAsyncEncryptionAvailable: async () => noted('isAsyncEncryptionAvailable', true),
+    encryptStringAsync: async (p) => noted('encryptStringAsync', seal(p)),
+    decryptStringAsync: async (b) =>
+      noted('decryptStringAsync', { shouldReEncrypt: false, result: unseal(b) }),
+  };
+}
+
 function deps(): { store: GoogleStore; box: SecretBox; minter: TokenMinter } {
   if (store === null || box === null || minter === null) {
-    box = createSecretBox(underProbe() ? null : safeStorage);
+    box = createSecretBox(underProbe() ? probeSafeStorage() : safeStorage);
     store = new GoogleStore(path.join(homedir(), '.pi', 'desktop', 'google.json'), box);
     minter = new TokenMinter((input, init) => fetch(input, init), store);
   }
