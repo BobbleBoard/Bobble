@@ -32,6 +32,8 @@ export function HandsOnStep() {
         <GoogleWorkspaceRow
           value={googleWorkspace}
           onChange={setGoogleWorkspace}
+          apple={appleApps}
+          onAppleChange={setAppleApps}
           variant="onboarding"
         />
       </section>

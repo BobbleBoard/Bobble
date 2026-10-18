@@ -34,7 +34,7 @@ export interface AppleAccessResult {
   readonly message?: string;
 }
 
-export type ApplePane = 'full-disk-access' | 'automation';
+export type ApplePane = 'full-disk-access' | 'automation' | 'internet-accounts';
 
 export type AppleInvokeMap = {
   'apple:status': { request: undefined; response: AppleAppsStatus };
@@ -43,10 +43,20 @@ export type AppleInvokeMap = {
     response: { results: AppleAccessResult[] };
   };
   'apple:open-pane': { request: { pane: ApplePane }; response: { ok: boolean } };
+  /**
+   * The Google accounts the Mac's Mail app holds (their addresses) — how the
+   * Google connector knows its account is there, read through Mail rather than
+   * through any Google sign-in of Bobble's own.
+   */
+  'apple:google-accounts': {
+    request: undefined;
+    response: { accounts: string[]; error?: string };
+  };
 };
 
 export const APPLE_INVOKE_CHANNELS = [
   'apple:status',
   'apple:check-access',
   'apple:open-pane',
+  'apple:google-accounts',
 ] as const satisfies readonly (keyof AppleInvokeMap)[];

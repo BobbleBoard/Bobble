@@ -12,7 +12,7 @@
  * and a module connector whose engine is on this Mac (Bobble 3D, its setting).
  * The built-ins are always on and have nothing to switch; a model connector's
  * "off" deletes its files, which is not a switch. Google switched on without a
- * sign-in is not a switch either: its row reads "Finish Google setup" and opens
+ * sign-in is not a switch either: its row reads "Connect Google" and opens
  * the sheet.
  *
  * A SWITCH APPLIES TO THIS CHAT (../connectors/apply-to-chat.ts): the chat's own
@@ -163,7 +163,7 @@ export function useConnectorsMenuEntry(): AddMenuEntry {
         return c.needsSetup === true
           ? {
               key: `connector-${c.id}`,
-              label: 'Finish Google setup',
+              label: 'Connect Google',
               icon,
               testid: `add-connector-${c.id}`,
               onSelect: () => void flip(c),

@@ -1,17 +1,17 @@
 /**
- * SETTING UP GOOGLE WORKSPACE — the person brings their own sign-in key.
+ * CONNECTING GOOGLE — through the Mac, with nothing to set up at Google.
  *
- * Why their own: a Bobble-owned Google client would need Google's verification
- * and a yearly security assessment for the Gmail and Drive read scopes (the
- * plan's open question 1, answered "bring your own for v1"). So this sheet
- * walks them through making a "Desktop app" key in their own Google Cloud
- * project — about five minutes, once — each step with the button that opens
- * the exact Google page, then signs in in their own browser (Google refuses
- * embedded sign-in) and says who is connected.
+ * The user (2026-10-17): "we can't be asking a user to set up a google
+ * anything, the point is simplicity and ease of use for this app, not asking
+ * anyone to follow a tutorial". So the way in is the Mac's own: the Google
+ * account goes into System Settings → Internet Accounts with Apple's sign-in
+ * (verified by Google, one sheet), which puts Gmail, Google Calendar and
+ * contacts into Mail, Calendar and Contacts — and Bobble reads them there
+ * through the Apple apps connector. Nothing new is granted to anything, and
+ * there is no Bobble app on Google's side to explain.
  *
- * Every failure is said in words with its fix: a Web key ("make a Desktop app
- * key"), a cancelled consent, a five-minute wait with no answer. Mounted once
- * (App); any surface opens it through the app-connectors store.
+ * A Google key of one's own (direct Drive, Docs, Sheets and Tasks; writing)
+ * stays, folded under Advanced: offered, never asked for.
  */
 import { enableApisUrl } from '@pi-desktop/google-workspace/scopes';
 import {
@@ -47,7 +47,13 @@ import {
   usePermissionHelp,
 } from '../permissions/PermissionHelp';
 import { useSettingsStore } from '../state/settings-store';
-import { GOOGLE_SERVICE_LABELS, listWords, useAppConnectorsStore } from './app-connectors';
+import {
+  GOOGLE_SERVICE_LABELS,
+  googleThroughMac,
+  listWords,
+  turnOnGoogleThroughMac,
+  useAppConnectorsStore,
+} from './app-connectors';
 import { GoogleConsentGuide } from './GoogleConsentGuide';
 
 const LINK = {
@@ -191,50 +197,126 @@ function DataPath({ compact }: { compact: boolean }): JSX.Element {
 }
 
 /**
- * The way with no Google page at all: Gmail and Google Calendar already in the
- * Mac's own Mail and Calendar apps can be read through them (the Apple apps
- * connector), so nothing is granted to anything new.
+ * THE WAY IN: two things, both the Mac's own. The account is there (Apple's
+ * Internet Accounts), and Bobble may read Mail, Calendar and Contacts. The
+ * account check reads Mail only once Bobble may — never as a surprise prompt
+ * on opening the sheet.
  */
-function NoSignInRoute(): JSX.Element {
+function MacRoute(): JSX.Element {
   const apple = useSettingsStore((s) => s.settings.appleApps);
-  const update = useSettingsStore((s) => s.update);
-  const on = apple.enabled && apple.apps.includes('mail') && apple.apps.includes('calendar');
+  const reading = googleThroughMac(apple);
+  const [accounts, setAccounts] = useState<string[] | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [asked, setAsked] = useState(false);
+
+  const check = async () => {
+    setChecking(true);
+    try {
+      const res = await window.piDesktop.invoke('apple:google-accounts', undefined);
+      setAccounts(res.accounts);
+    } catch {
+      setAccounts([]);
+    } finally {
+      setChecking(false);
+    }
+  };
+  // Already reading Mail: look for the account straight away.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per open, on the reading state
+  useEffect(() => {
+    if (reading) void check();
+  }, [reading]);
+
+  const found = accounts !== null && accounts.length > 0;
   return (
-    <p
-      className="flex flex-col items-start gap-1.5 text-text-secondary"
-      data-testid="google-no-sign-in"
-    >
-      <span>
-        <b className="text-text-primary">Rather not sign in to Google?</b> If your Gmail and Google
-        Calendar are already in the Mac’s Mail and Calendar apps, Bobble can read them there,
-        without a Google sign-in.
-      </span>
-      {on ? (
-        <span className="flex items-center gap-1.5" data-testid="google-no-sign-in-on">
-          <IconCheck size={13} />
-          On: ask about your mail or calendar in any chat.
-        </span>
-      ) : (
-        <span className="-ml-2.5">
-          <Button
-            variant="ghost"
-            size="sm"
-            data-testid="google-use-mac-apps"
-            onClick={() =>
-              void update({
-                appleApps: {
-                  ...apple,
-                  enabled: true,
-                  apps: [...new Set([...apple.apps, 'mail', 'calendar'] as const)],
-                },
-              })
-            }
-          >
-            Read them through Mail and Calendar
-          </Button>
-        </span>
-      )}
-    </p>
+    <ol className="m-0 flex list-none flex-col gap-5 p-0" data-testid="google-mac-route">
+      <Step n={1} done={found} title="Your Google account on this Mac">
+        {found ? (
+          <p className="flex items-center gap-1.5 text-text-secondary" data-testid="google-found">
+            <IconCheck size={13} />
+            {listWords(accounts ?? [])} in Mail.
+          </p>
+        ) : (
+          <>
+            <p>
+              Add it once in the Mac’s settings, with Apple’s own Google sign-in. If your Gmail is
+              already in the Mail app, this is done.
+            </p>
+            <span className="-ml-2.5 self-start">
+              <Button
+                variant="ghost"
+                size="sm"
+                data-testid="google-add-to-mac"
+                onClick={() =>
+                  void window.piDesktop.invoke('apple:open-pane', { pane: 'internet-accounts' })
+                }
+              >
+                Add Google to this Mac
+                <IconExternal size={14} />
+              </Button>
+            </span>
+          </>
+        )}
+      </Step>
+      <Step n={2} done={reading && found} title="Let Bobble read it">
+        {reading ? (
+          <div className="flex flex-col items-start gap-1.5">
+            <p
+              className="flex items-center gap-1.5 text-text-secondary"
+              data-testid="google-reading"
+            >
+              <IconCheck size={13} />
+              On: ask about your mail, calendar or contacts in any chat.
+            </p>
+            {found ? null : (
+              <span className="-ml-2.5">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={checking}
+                  onClick={() => void check()}
+                  data-testid="google-check-again"
+                >
+                  {checking ? 'Looking…' : 'Look again'}
+                </Button>
+              </span>
+            )}
+            {accounts !== null && !found && !checking ? (
+              <p className="text-text-muted" data-testid="google-not-found">
+                No Google account in Mail yet. Add it in step 1, then look again.
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <div className="flex flex-col items-start gap-1.5">
+            <p>
+              Bobble reads Gmail, Google Calendar and contacts through Mail, Calendar and Contacts.
+              The Mac asks you once for each.
+            </p>
+            <span className="-ml-2.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={asked}
+                data-testid="google-read-mac-apps"
+                onClick={() => {
+                  setAsked(true);
+                  void (async () => {
+                    await turnOnGoogleThroughMac();
+                    await window.piDesktop
+                      .invoke('apple:check-access', { apps: ['mail', 'calendar', 'contacts'] })
+                      .catch(() => undefined);
+                    await check();
+                    setAsked(false);
+                  })();
+                }}
+              >
+                Turn on Mail, Calendar and Contacts
+              </Button>
+            </span>
+          </div>
+        )}
+      </Step>
+    </ol>
   );
 }
 
@@ -304,191 +386,229 @@ export function GoogleSetupDialog(): JSX.Element | null {
       >
         <DialogHeader>
           <div className="min-w-0">
-            <DialogTitle>Set up Google Workspace</DialogTitle>
+            <DialogTitle>Connect Google</DialogTitle>
             <DialogDescription>
               {signedIn
-                ? `Connected as ${status?.account ?? 'your Google account'}.`
-                : 'About five minutes, once. You make your own Google key, so the app Google asks you about is you, on this Mac.'}
+                ? `Connected with your own key as ${status?.account ?? 'your Google account'}.`
+                : 'Through this Mac’s own Mail, Calendar and Contacts. Nothing to set up at Google.'}
             </DialogDescription>
           </div>
         </DialogHeader>
         <DialogBody>
-          <DataPath compact={signedIn} />
-          {signedIn ? null : <NoSignInRoute />}
-          <ol className="m-0 flex list-none flex-col gap-5 p-0">
-            <Step n={1} done={hasClient} folded={hasClient} title="Make a Google Cloud project">
-              <p>Any name will do. It is yours; nothing is shared with Bobble.</p>
-              <OpenLink url={LINK.project} testid="google-open-project">
-                Open Google Cloud
-              </OpenLink>
-            </Step>
-            <Step n={2} done={hasClient} folded={hasClient} title="Turn on the Google APIs">
-              <p>
-                One page turns on Gmail, Calendar, Drive, Docs, Sheets, Tasks and People for that
-                project.
-              </p>
-              <OpenLink
-                url={enableApisUrl(services.length > 0 ? services : [...GOOGLE_SERVICES])}
-                testid="google-open-apis"
-              >
-                Turn on the APIs
-              </OpenLink>
-            </Step>
-            <Step
-              n={3}
-              done={hasClient}
-              folded={hasClient}
-              title="Name it, and let yourself sign in"
-            >
-              <p>
-                In Google Auth Platform press Get started. For the app name type <NameChip /> and
-                choose your own email: Google’s sign-in page shows both, so it is plain the app is
-                you. Then under Audience choose External and press Publish app (or add yourself as a
-                test user — Google then signs Bobble out every 7 days). A company account can choose
-                Internal instead.
-              </p>
-              <OpenLink url={LINK.audience} testid="google-open-audience">
-                Open Audience
-              </OpenLink>
-            </Step>
-            <Step n={4} done={hasClient} title="Make a Desktop app key and bring it here">
-              {hasClient ? null : (
-                <>
-                  <p>
-                    In Clients press Create client, choose{' '}
-                    <strong className="text-text-secondary">Desktop app</strong>, then download its
-                    JSON and drop it below.
-                  </p>
-                  <OpenLink url={LINK.clients} testid="google-open-clients">
-                    Open Clients
+          {signedIn ? null : <MacRoute />}
+          <p className="flex items-center gap-2 text-text-secondary" data-testid="google-data-line">
+            <IconLock size={14} />
+            Read on this Mac, and nowhere else.
+          </p>
+          {signedIn ? null : (
+            <p className="text-footnote text-text-muted" data-testid="google-drive-line">
+              Google Drive: with Google Drive for desktop installed, its files are folders on this
+              Mac that Bobble can open.
+            </p>
+          )}
+          <details
+            className="group rounded-lg bg-bg-inset px-4 py-3"
+            open={signedIn || hasClient}
+            data-testid="google-advanced"
+          >
+            <summary className="pd-focusable cursor-pointer text-footnote text-text-secondary">
+              Advanced: your own Google Cloud key
+            </summary>
+            <div className="mt-3 flex flex-col gap-4">
+              <DataPath compact={signedIn} />
+              <ol className="m-0 flex list-none flex-col gap-5 p-0">
+                <Step n={1} done={hasClient} folded={hasClient} title="Make a Google Cloud project">
+                  <p>Any name will do. It is yours; nothing is shared with Bobble.</p>
+                  <OpenLink url={LINK.project} testid="google-open-project">
+                    Open Google Cloud
                   </OpenLink>
-                </>
-              )}
-              {hasClient ? (
-                <div
-                  className="flex items-center justify-between gap-3 rounded-lg bg-bg-inset px-3 py-2"
-                  data-testid="google-key-added"
-                >
-                  <span className="text-text-secondary">
-                    Key added
-                    {status?.projectId !== undefined ? ` · project ${status.projectId}` : ''}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void clearClient()}
-                    data-testid="google-remove-key"
-                  >
-                    Remove
-                  </Button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className={cx(
-                    'pd-focusable flex h-16 w-full items-center justify-center rounded-lg border border-dashed text-footnote transition-colors',
-                    dragging
-                      ? 'border-border-focus bg-accent-subtle text-text-primary'
-                      : 'border-border-default bg-bg-inset text-text-muted hover:text-text-secondary',
-                  )}
-                  onClick={() => fileRef.current?.click()}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={onDrop}
-                  data-testid="google-key-drop"
-                >
-                  {busy === 'client' ? (
-                    <Spinner size={16} />
-                  ) : (
-                    'Drop the key’s .json here, or click to choose it'
-                  )}
-                </button>
-              )}
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".json,application/json"
-                className="hidden"
-                onChange={(e) => {
-                  void readFile(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-                data-testid="google-key-file"
-              />
-              {hasClient ? null : error !== null ? (
-                <p className="text-status-danger-fg" role="alert" data-testid="google-setup-error">
-                  {error}
-                </p>
-              ) : null}
-            </Step>
-            <Step n={5} done={signedIn} title="Sign in">
-              <fieldset className="m-0 flex flex-wrap gap-x-4 gap-y-2 border-0 p-0">
-                <legend className="sr-only">Google services</legend>
-                {GOOGLE_SERVICES.map((s) => (
-                  <span key={s} className="flex items-center gap-2 text-text-secondary">
-                    <Checkbox
-                      id={`google-service-${s}`}
-                      checked={services.includes(s)}
-                      onCheckedChange={() => toggle(s)}
-                      data-testid={`google-service-${s}`}
-                    />
-                    <label htmlFor={`google-service-${s}`}>{GOOGLE_SERVICE_LABELS[s]}</label>
-                  </span>
-                ))}
-              </fieldset>
-              <div className="flex flex-col items-start gap-1.5">
-                <SegmentedControl
-                  aria-label="What Bobble may do"
-                  data-testid="google-access"
-                  value={access}
-                  onValueChange={(v) => setAccess(v === 'read' ? 'read' : 'read-write')}
-                  options={[
-                    { value: 'read', label: 'Read only' },
-                    { value: 'read-write', label: 'Read and write' },
-                  ]}
-                />
-                <span>
-                  {access === 'read'
-                    ? 'Bobble can read; it never changes anything.'
-                    : 'Drafts, events and uploads too. Sending always asks you first.'}
-                </span>
-              </div>
-              <GoogleConsentGuide services={askedFor} live={signingIn} />
-              <div className="flex flex-col gap-2">
-                <span className="flex items-center gap-1.5 text-text-secondary">
-                  <PermissionHelpToggle open={help.open} onToggle={help.toggle} />
-                  Questions about what Google will ask? Ask here.
-                </span>
-                {help.open ? (
-                  <PermissionHelpPanel
-                    topic={topicForGoogleSignIn(askedFor, settings.mailReadOnly)}
-                    onClose={help.close}
-                  />
-                ) : null}
-              </div>
-              {hasClient ? (
-                error !== null ? (
-                  <p
-                    className="text-status-danger-fg"
-                    role="alert"
-                    data-testid="google-setup-error"
-                  >
-                    {error}
+                </Step>
+                <Step n={2} done={hasClient} folded={hasClient} title="Turn on the Google APIs">
+                  <p>
+                    One page turns on Gmail, Calendar, Drive, Docs, Sheets, Tasks and People for
+                    that project.
                   </p>
-                ) : null
-              ) : null}
-              {signedIn && (status?.missing.length ?? 0) > 0 ? (
-                <p className="text-status-warning-fg" data-testid="google-missing">
-                  Google did not allow{' '}
-                  {listWords((status?.missing ?? []).map((m) => GOOGLE_SERVICE_LABELS[m]))}. Sign in
-                  again and leave those boxes ticked on Google’s page.
-                </p>
-              ) : null}
-            </Step>
-          </ol>
+                  <OpenLink
+                    url={enableApisUrl(services.length > 0 ? services : [...GOOGLE_SERVICES])}
+                    testid="google-open-apis"
+                  >
+                    Turn on the APIs
+                  </OpenLink>
+                </Step>
+                <Step
+                  n={3}
+                  done={hasClient}
+                  folded={hasClient}
+                  title="Name it, and let yourself sign in"
+                >
+                  <p>
+                    In Google Auth Platform press Get started. For the app name type <NameChip />{' '}
+                    and choose your own email: Google’s sign-in page shows both, so it is plain the
+                    app is you. Then under Audience choose External and press Publish app (or add
+                    yourself as a test user — Google then signs Bobble out every 7 days). A company
+                    account can choose Internal instead.
+                  </p>
+                  <OpenLink url={LINK.audience} testid="google-open-audience">
+                    Open Audience
+                  </OpenLink>
+                </Step>
+                <Step n={4} done={hasClient} title="Make a Desktop app key and bring it here">
+                  {hasClient ? null : (
+                    <>
+                      <p>
+                        In Clients press Create client, choose{' '}
+                        <strong className="text-text-secondary">Desktop app</strong>, then download
+                        its JSON and drop it below.
+                      </p>
+                      <OpenLink url={LINK.clients} testid="google-open-clients">
+                        Open Clients
+                      </OpenLink>
+                    </>
+                  )}
+                  {hasClient ? (
+                    <div
+                      className="flex items-center justify-between gap-3 rounded-lg bg-bg-inset px-3 py-2"
+                      data-testid="google-key-added"
+                    >
+                      <span className="text-text-secondary">
+                        Key added
+                        {status?.projectId !== undefined ? ` · project ${status.projectId}` : ''}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void clearClient()}
+                        data-testid="google-remove-key"
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className={cx(
+                        'pd-focusable flex h-16 w-full items-center justify-center rounded-lg border border-dashed text-footnote transition-colors',
+                        dragging
+                          ? 'border-border-focus bg-accent-subtle text-text-primary'
+                          : 'border-border-default bg-bg-inset text-text-muted hover:text-text-secondary',
+                      )}
+                      onClick={() => fileRef.current?.click()}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragging(true);
+                      }}
+                      onDragLeave={() => setDragging(false)}
+                      onDrop={onDrop}
+                      data-testid="google-key-drop"
+                    >
+                      {busy === 'client' ? (
+                        <Spinner size={16} />
+                      ) : (
+                        'Drop the key’s .json here, or click to choose it'
+                      )}
+                    </button>
+                  )}
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept=".json,application/json"
+                    className="hidden"
+                    onChange={(e) => {
+                      void readFile(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                    data-testid="google-key-file"
+                  />
+                  {hasClient ? null : error !== null ? (
+                    <p
+                      className="text-status-danger-fg"
+                      role="alert"
+                      data-testid="google-setup-error"
+                    >
+                      {error}
+                    </p>
+                  ) : null}
+                </Step>
+                <Step n={5} done={signedIn} title="Sign in">
+                  <fieldset className="m-0 flex flex-wrap gap-x-4 gap-y-2 border-0 p-0">
+                    <legend className="sr-only">Google services</legend>
+                    {GOOGLE_SERVICES.map((s) => (
+                      <span key={s} className="flex items-center gap-2 text-text-secondary">
+                        <Checkbox
+                          id={`google-service-${s}`}
+                          checked={services.includes(s)}
+                          onCheckedChange={() => toggle(s)}
+                          data-testid={`google-service-${s}`}
+                        />
+                        <label htmlFor={`google-service-${s}`}>{GOOGLE_SERVICE_LABELS[s]}</label>
+                      </span>
+                    ))}
+                  </fieldset>
+                  <div className="flex flex-col items-start gap-1.5">
+                    <SegmentedControl
+                      aria-label="What Bobble may do"
+                      data-testid="google-access"
+                      value={access}
+                      onValueChange={(v) => setAccess(v === 'read' ? 'read' : 'read-write')}
+                      options={[
+                        { value: 'read', label: 'Read only' },
+                        { value: 'read-write', label: 'Read and write' },
+                      ]}
+                    />
+                    <span>
+                      {access === 'read'
+                        ? 'Bobble can read; it never changes anything.'
+                        : 'Drafts, events and uploads too. Sending always asks you first.'}
+                    </span>
+                  </div>
+                  <GoogleConsentGuide services={askedFor} live={signingIn} />
+                  <div className="flex flex-col gap-2">
+                    <span className="flex items-center gap-1.5 text-text-secondary">
+                      <PermissionHelpToggle open={help.open} onToggle={help.toggle} />
+                      Questions about what Google will ask? Ask here.
+                    </span>
+                    {help.open ? (
+                      <PermissionHelpPanel
+                        topic={topicForGoogleSignIn(askedFor, settings.mailReadOnly)}
+                        onClose={help.close}
+                      />
+                    ) : null}
+                  </div>
+                  {hasClient ? (
+                    error !== null ? (
+                      <p
+                        className="text-status-danger-fg"
+                        role="alert"
+                        data-testid="google-setup-error"
+                      >
+                        {error}
+                      </p>
+                    ) : null
+                  ) : null}
+                  {signedIn && (status?.missing.length ?? 0) > 0 ? (
+                    <p className="text-status-warning-fg" data-testid="google-missing">
+                      Google did not allow{' '}
+                      {listWords((status?.missing ?? []).map((m) => GOOGLE_SERVICE_LABELS[m]))}.
+                      Sign in again and leave those boxes ticked on Google’s page.
+                    </p>
+                  ) : null}
+                </Step>
+              </ol>
+              {signedIn ? null : (
+                <span className="self-start">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={!hasClient || services.length === 0 || signingIn}
+                    onClick={() => void signIn(services, access)}
+                    data-testid="google-sign-in"
+                  >
+                    {signingIn ? 'Waiting for Google…' : 'Sign in with Google'}
+                  </Button>
+                </span>
+              )}
+            </div>
+          </details>
         </DialogBody>
         <DialogFooter>
           {signedIn ? (
@@ -532,18 +652,9 @@ export function GoogleSetupDialog(): JSX.Element | null {
                     Cancel
                   </Button>
                 </>
-              ) : (
-                <Button variant="ghost" onClick={close} data-testid="google-setup-close">
-                  Later
-                </Button>
-              )}
-              <Button
-                variant="primary"
-                disabled={!hasClient || services.length === 0 || signingIn}
-                onClick={() => void signIn(services, access)}
-                data-testid="google-sign-in"
-              >
-                Sign in with Google
+              ) : null}
+              <Button variant="primary" onClick={close} data-testid="google-setup-close">
+                Done
               </Button>
             </>
           )}

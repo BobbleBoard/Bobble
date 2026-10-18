@@ -97,7 +97,43 @@ export async function checkAppleAccess(
 export const PANE_URLS: Readonly<Record<ApplePane, string>> = {
   'full-disk-access': 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles',
   automation: 'x-apple.systempreferences:com.apple.preference.security?Privacy_Automation',
+  // Apple's own "add an account" pane: its Google sign-in is Apple's, verified
+  // by Google, and puts Gmail, Calendar and Contacts into the Mac's apps.
+  'internet-accounts': 'x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension',
 };
+
+/**
+ * The Gmail accounts in Mail, by address. A Google account added in Internet
+ * Accounts shows up in Mail as an IMAP account on Google's server; its user
+ * name is the address.
+ */
+export const GOOGLE_ACCOUNTS_SCRIPT: readonly string[] = [
+  'set out to ""',
+  'tell application "Mail"',
+  'repeat with a in every account',
+  'set srv to ""',
+  'try',
+  'set srv to (server name of a) as text',
+  'end try',
+  'if srv contains "gmail" or srv contains "google" then',
+  'set out to out & ((user name of a) as text) & (character id 30)',
+  'end if',
+  'end repeat',
+  'end tell',
+  'return out',
+];
+
+/** The addresses out of {@link GOOGLE_ACCOUNTS_SCRIPT}'s output. Pure. */
+export function parseGoogleAccounts(stdout: string): string[] {
+  return [
+    ...new Set(
+      stdout
+        .split('\u001e')
+        .map((a) => a.trim())
+        .filter((a) => a.length > 0),
+    ),
+  ];
+}
 
 const handlers: IpcHandlers<AppleInvokeMap> = {
   'apple:status': () => {
@@ -124,6 +160,18 @@ const handlers: IpcHandlers<AppleInvokeMap> = {
       };
     }
     return { results: await checkAppleAccess(req.apps, systemOsascriptRunner()) };
+  },
+  'apple:google-accounts': async () => {
+    if (underProbe()) {
+      const fake = process.env.PI_E2E_GOOGLE_ACCOUNT;
+      return { accounts: fake !== undefined && fake !== '' ? [fake] : [] };
+    }
+    const r = await runOsascript(systemOsascriptRunner(), GOOGLE_ACCOUNTS_SCRIPT, [], 'mail', {
+      timeoutMs: 30_000,
+    });
+    return r.error === undefined
+      ? { accounts: parseGoogleAccounts(r.stdout) }
+      : { accounts: [], error: r.error };
   },
   'apple:open-pane': async (req) => {
     const url = PANE_URLS[req.pane];

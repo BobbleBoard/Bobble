@@ -29,6 +29,7 @@ import {
   appleStatusLine,
   GOOGLE_WORKSPACE_ID,
   googleStatusLine,
+  googleThroughMac,
   listWords,
   setAppleApps,
   setGoogleWorkspace,
@@ -355,10 +356,15 @@ export function AppleAppsRow({
 export function GoogleWorkspaceRow({
   value,
   onChange,
+  apple,
+  onAppleChange,
   variant,
 }: {
   value: GoogleWorkspaceSettings;
   onChange: (next: GoogleWorkspaceSettings) => void;
+  /** The Apple apps setting Google is read through (Mail, Calendar, Contacts). */
+  apple: AppleAppsSettings;
+  onAppleChange: (next: AppleAppsSettings) => void;
   variant: Variant;
 }): JSX.Element {
   const status = useAppConnectorsStore((s) => s.google);
@@ -370,18 +376,32 @@ export function GoogleWorkspaceRow({
     void refresh();
   }, [refresh]);
   const signedIn = status?.signedIn === true;
+  const throughMac = googleThroughMac(apple);
+  /* On means it works: Google arrives through the Mac's Mail, Calendar and
+     Contacts, so switching it on lets Bobble read those (the Apple row shows
+     them ticked). Nothing to set up at Google. */
+  const turn = (on: boolean) => {
+    onChange({ ...value, enabled: on });
+    if (on && !signedIn) {
+      onAppleChange({
+        ...apple,
+        enabled: true,
+        apps: [...new Set([...apple.apps, 'mail', 'calendar', 'contacts'] as const)],
+      });
+    }
+  };
 
   return (
     <div className="flex flex-col gap-3" data-testid="app-row-google">
       {variant === 'detail' ? null : (
         <RowHead
-          title="Google Workspace"
-          line="Gmail, Calendar, Drive, Docs, Sheets, Tasks and Contacts in Google."
+          title="Google"
+          line="Gmail, Google Calendar and contacts, through this Mac’s Mail, Calendar and Contacts."
           control={
             <OnOff
-              label="Google Workspace"
+              label="Google"
               on={value.enabled}
-              onChange={(on) => onChange({ ...value, enabled: on })}
+              onChange={turn}
               testid="google-workspace-switch"
             />
           }
@@ -409,7 +429,7 @@ export function GoogleWorkspaceRow({
                   onClick={openSetup}
                   data-testid="google-set-up"
                 >
-                  {signedIn ? 'Change' : status?.hasClient === true ? 'Finish setup' : 'Set up now'}
+                  {signedIn ? 'Change' : 'Check'}
                 </Button>
               </div>
             }
@@ -420,13 +440,11 @@ export function GoogleWorkspaceRow({
                     ? ' Google did not allow every service — Change to fix it.'
                     : ''
                 }`
-              : status?.hasClient === true
-                ? 'Your sign-in key is added. Sign in once; Bobble then talks to Google straight from this Mac.'
-                : variant === 'onboarding'
-                  ? 'The first time takes about 5 minutes: you make your own Google sign-in key. Set it up now, or later in Settings → Extensions.'
-                  : 'The first time takes about 5 minutes: you make your own Google sign-in key, then sign in once. Bobble talks to Google straight from this Mac.'}
+              : throughMac
+                ? 'If your Gmail is not in Mail yet, Check adds it with Apple’s own Google sign-in.'
+                : 'Turn on Mail, Calendar and Contacts in Apple apps: that is how Bobble reads Google.'}
           </LineWithAction>
-          {value.services.includes('mail') ? (
+          {signedIn && value.services.includes('mail') ? (
             <div className="mt-3">
               <ReadOnlyRow
                 what="Gmail"
@@ -444,9 +462,7 @@ export function GoogleWorkspaceRow({
           ) : null}
         </div>
       ) : variant === 'detail' ? (
-        <p className="text-footnote text-text-muted">
-          Off. Turn it on with the switch above, then set up your sign-in.
-        </p>
+        <p className="text-footnote text-text-muted">Off. Turn it on with the switch above.</p>
       ) : null}
     </div>
   );
@@ -459,7 +475,7 @@ export function useAppStatusLine(id: string | null): string | null {
   const appleStatus = useAppConnectorsStore((s) => s.apple);
   const googleStatus = useAppConnectorsStore((s) => s.google);
   if (id === APPLE_APPS_ID) return appleStatusLine(apple, appleStatus);
-  if (id === GOOGLE_WORKSPACE_ID) return googleStatusLine(google, googleStatus);
+  if (id === GOOGLE_WORKSPACE_ID) return googleStatusLine(google, googleStatus, apple);
   return null;
 }
 
@@ -491,6 +507,8 @@ export function AppConnectorDetail({ id }: { id: string }): JSX.Element | null {
           onChange={(next) =>
             void setGoogleWorkspace({ enabled: next.enabled, mailReadOnly: next.mailReadOnly })
           }
+          apple={apple}
+          onAppleChange={(next) => void setAppleApps({ enabled: next.enabled, apps: next.apps })}
           variant="detail"
         />
       ) : null}

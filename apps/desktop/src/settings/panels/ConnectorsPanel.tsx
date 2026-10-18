@@ -58,6 +58,8 @@ export function ConnectorsPanel({ onOpenConnectors }: { onOpenConnectors?: () =>
             onChange={(next) =>
               void setGoogleWorkspace({ enabled: next.enabled, mailReadOnly: next.mailReadOnly })
             }
+            apple={appleApps}
+            onAppleChange={(next) => void setAppleApps({ enabled: next.enabled, apps: next.apps })}
             variant="settings"
           />
         </div>

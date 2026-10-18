@@ -79,7 +79,14 @@ function snapper(page, check) {
   writeFileSync(webKey, FAKE_WEB_KEY);
 
   const { page, check, finish } = await launchApp('app-connectors-look', {
-    env: { HOME: home, PI_ONBOARDING: '1', PI_E2E_NO_SERVER: '1', PI_E2E_APPLE_FDA: 'denied' },
+    env: {
+      HOME: home,
+      PI_ONBOARDING: '1',
+      PI_E2E_NO_SERVER: '1',
+      PI_E2E_APPLE_FDA: 'denied',
+      // What Mail would answer: a Google account added in Internet Accounts.
+      PI_E2E_GOOGLE_ACCOUNT: 'you@gmail.com',
+    },
     waitFor: '[data-testid="onboarding-wizard"]',
   });
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -162,12 +169,26 @@ function snapper(page, check) {
     await sleep(200);
     await snap('02-onboarding-apple-on');
 
-    // Google On: the first-time line and Set up now.
+    // Google On: read through the Mac — Mail, Calendar and Contacts tick on,
+    // and the row asks for nothing at Google (the user: "we can't be asking a
+    // user to set up a google anything").
     await page.click('[data-testid="google-workspace-switch"] >> text=On');
     await page.waitForSelector('[data-testid="google-set-up"]', { timeout: 4000 });
     check(
-      (await page.textContent('[data-testid="google-set-up"]'))?.trim() === 'Set up now',
-      'Google On offers Set up now',
+      (await page.textContent('[data-testid="google-set-up"]'))?.trim() === 'Check',
+      'Google On offers Check, not a setup',
+    );
+    for (const app of ['mail', 'calendar', 'contacts']) {
+      check(
+        (await page.getAttribute(`[data-testid="apple-app-${app}"]`, 'aria-pressed')) === 'true',
+        `Google On ticks ${app} in Apple apps`,
+      );
+    }
+    check(
+      !/Google sign-in key|5 minutes|Google Cloud/.test(
+        (await page.textContent('[data-testid="google-workspace-detail"]')) ?? '',
+      ),
+      'the row says nothing about keys or minutes',
     );
     check(!(await overflowX()), 'still no horizontal overflow with both rows open');
     check(
@@ -189,10 +210,37 @@ function snapper(page, check) {
     await page.click('[data-testid="google-set-up"]');
     await page.waitForSelector('[data-testid="google-setup"]', { timeout: 5000 });
     await sleep(400);
-    const steps = await page.$$('[data-testid^="google-step-"]');
-    check(steps.length === 5, `five steps (${steps.length})`);
-    check(await page.isDisabled('[data-testid="google-sign-in"]'), 'Sign in waits for a key');
+    check(
+      (await page.$('[data-testid="google-mac-route"]')) !== null,
+      'the sheet leads with the Mac’s own way in',
+    );
     await snap('04-google-setup-start');
+    // Step 2 lets Bobble read the Mac's apps; the account in Mail is then found.
+    if ((await page.$('[data-testid="google-read-mac-apps"]')) !== null) {
+      await page.click('[data-testid="google-read-mac-apps"]');
+    }
+    await page.waitForSelector('[data-testid="google-found"]', { timeout: 8000 });
+    check(
+      (await page.textContent('[data-testid="google-found"]'))?.includes('you@gmail.com') === true,
+      'the Google account in Mail is found and named',
+    );
+    await sleep(300);
+    check(
+      (await page.getAttribute('[data-testid="google-advanced"]', 'open')) === null,
+      'the own-key steps are folded away under Advanced',
+    );
+    check(
+      !(await page.isVisible('[data-testid="google-key-drop"]')),
+      'no key to drop on the way in',
+    );
+    await snap('04a-google-setup-found');
+    // The own key, for those who open Advanced.
+    await page.click('[data-testid="google-advanced"] summary');
+    await sleep(300);
+    const steps = await page.$$('[data-testid^="google-step-"]');
+    check(steps.length === 7, `two Mac steps and five under Advanced (${steps.length})`);
+    check(await page.isDisabled('[data-testid="google-sign-in"]'), 'Sign in waits for a key');
+    await snap('04b-google-setup-advanced');
 
     await page.setInputFiles('[data-testid="google-key-file"]', webKey);
     await page.waitForSelector('[data-testid="google-setup-error"]', { timeout: 4000 });
@@ -227,7 +275,7 @@ function snapper(page, check) {
     await page.click('[data-testid="google-sign-in"]');
     await page.waitForFunction(
       () =>
-        /Connected as you@example\.com/.test(
+        /Connected with your own key as you@example\.com/.test(
           document.querySelector('[data-testid="google-setup"]')?.textContent ?? '',
         ),
       null,

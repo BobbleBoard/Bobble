@@ -42,15 +42,18 @@ describe('the app connectors, in words', () => {
     expect(appleState({ ...on, apps: [] })).toBe('off');
   });
 
-  it('Google: off, finish setup (no key / not signed in), signed in, and what Google did not allow', () => {
+  it('Google: off, through the Mac, waiting for Mail and Calendar, an own key signed in', () => {
     const on = { ...DEFAULT_GOOGLE_WORKSPACE_SETTINGS, enabled: true };
+    const macApps = { enabled: true, apps: ['mail', 'calendar', 'contacts'] } as never;
     expect(googleStatusLine(DEFAULT_GOOGLE_WORKSPACE_SETTINGS, null)).toBe('Off');
-    expect(googleStatusLine(on, google({ hasClient: false, signedIn: false }))).toMatch(
-      /finish setup: add your Google sign-in key/,
+    // No key, no Google sign-in: never "add your key" — the Mac's apps are the way.
+    expect(googleStatusLine(on, google({ hasClient: false, signedIn: false }))).toBe(
+      'On · finish: let Bobble read Mail and Calendar',
     );
-    expect(googleStatusLine(on, google({ signedIn: false }))).toMatch(
-      /finish setup: sign in with Google/,
+    expect(googleStatusLine(on, google({ hasClient: false, signedIn: false }), macApps)).toBe(
+      'On · through Mail, Calendar and Contacts',
     );
+    expect(googleState(on, google({ hasClient: false, signedIn: false }), macApps)).toBe('on');
     expect(googleStatusLine(on, google({ missing: ['calendar'] }))).toBe(
       'On · signed in as you@example.com · Google did not allow Calendar',
     );
