@@ -171,15 +171,15 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-10-14</b></span>
-    <span class="chip">main <b>ad6957ed</b></span>
+    <span class="chip">Updated <b>2026-10-17</b></span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>3f51e8b0</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
 
   <div class="glance">
     <div class="stat"><div class="k">Roadmap</div><div class="v">Step 1 of 6</div><div class="n">The corp harness has never run the 3D-game prompt end to end</div></div>
-    <div class="stat"><div class="k">Waiting on you</div><div class="v">3 items</div><div class="n">Try the rebuilt quick panel (⌘;), CI, a Google key when you want Google</div></div>
+    <div class="stat"><div class="k">Waiting on you</div><div class="v">4 items</div><div class="n">A file-icon family, the quick panel's D′, Bonsai and Turbo as defaults, CI</div></div>
     <div class="stat"><div class="k">Reliability gaps</div><div class="v">8 open</div><div class="n">Loops, the 27B's cold start, compaction, swap</div></div>
     <div class="stat"><div class="k">Smaller bugs</div><div class="v">7 known</div><div class="n">None that blocks a task</div></div>
     <div class="stat"><div class="k">Roadmap step 4</div><div class="v">Rebuilt</div><div class="n">The quick panel, ⌘;, after your try</div></div>
@@ -188,9 +188,20 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
-      <li><b>Quick panel polish (from your ⌘; try).</b> No more black squares behind tool-call icons. Expanding or collapsing a tool call is now one smooth motion: the card follows its content instead of catching up and bouncing (settles in ~0.2 s, was ~0.6 s in three steps). The field now floats as one piece, with the app and ⌘K row as a quiet footer inside it instead of a darker strip poking out underneath, chosen by a judge over three other looks.
-        <figure style="margin:10px 0 4px"><img src="images/quick-panel-one-piece.png" alt="The quick panel field before and after, over a photo, a gradient and a light app, in light and dark" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      <li><b>Models that bring their own engine, on the Recommended tab.</b> <b>Ternary Bonsai 2 27B</b> says on its Download "Comes with its own engine: Prism ML’s llama.cpp, 12 MB." That engine is Prism's own release, checked by its fingerprint and fetched with the weights. In the app, from Quick Download: weights, projector, drafters and engine arrived; it started on Prism's build, answered, wrote a file with a tool and remembered it. Prompt reuse 96–99%, first token 0.3–0.9 s, 26 tok/s on a long reply. <b>DiffusionGemma</b> runs too, on mlx-vlm's own server, downloaded with a progress bar: answer, tool call, recall all pass. On 24 GB it fills the Mac, so each turn re-reads the prompt (first token 4.6–8 s); with memory to spare its prompt cache cuts that to a tenth. <b>K2 Horizon</b> is listed with "built on first start". <b>Qwen-Image 2.1 Turbo</b> is in the image studio: 37 s for 1024², 6.5 GB, exact sign text (the default takes 97 s). Fixed on the way: a model server started through uv could outlive Bobble holding 16 GB; now it can't.
+        <figure style="margin:10px 0 4px"><img src="images/engines-bonsai-detail.png" alt="The Models page: Ternary Bonsai 2 with its engine line, and the detail pane's Download with the same line" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+        <figure style="margin:6px 0 4px"><img src="images/engines-bonsai-chat.png" alt="A chat on Ternary Bonsai 2 27B: an answer, then a file written with a tool, shown in the canvas" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
       </li>
+      <li><b>Google without setting up Google.</b> Bobble reads your Gmail, Google Calendar and contacts through the Mac's own Mail, Calendar and Contacts. The account goes in once with Apple's own Google sign-in (one button opens it), and Bobble names the account it found. Nothing to make at Google, no tutorial. Your-own-key stays folded under "Advanced".
+        <figure style="margin:10px 0 4px"><img src="images/google-mac-found.png" alt="Connect Google: your Google account found in Mail, and Bobble reading it, both ticked" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>File-type icons: four candidates to choose from</b> (you said today's tiles don't look great). A: an ink glyph with one small key tile. B: tiny pictures built from the mark's tiles. C: a paper sheet with the extension on a label. D: a peek at the file itself. Each sheet has every type at card and list size in both themes, in <code>deliverables/file-icons-2026-10-17/</code>. Nothing changes until you pick.
+        <figure style="margin:10px 0 4px"><img src="images/file-icons-overview.png" alt="Five files on the chat's file card: today, and in candidates A to D, light and dark" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>The quick panel's field is back to A</b> (the tucked ledge, the original shadow, 18px corners), at your word. Your D′ idea is prototyped beside it, not shipped: the app and Commands ⌘K inside the bar, the ledge dropping when ⌘K opens.
+        <figure style="margin:10px 0 4px"><img src="images/quick-a-vs-dprime.png" alt="A and D′ over a photo and a gradient, light and dark, with D′ after ⌘K" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>Quick panel polish (from your ⌘; try).</b> No more black squares behind tool-call icons. Expanding or collapsing a tool call is now one smooth motion: the card follows its content instead of catching up and bouncing (settles in ~0.2 s, was ~0.6 s in three steps).</li>
       <li><b>New models, measured on this Mac.</b> <b>Ternary Bonsai 2 27B</b> (a ternary Qwen3.8-27B) is 7.2 GB instead of Q3's 12.2 GB. It decodes at 25 tok/s against 16, and 36 on code with the drafter we already have. In a strict tool test it matched Q3 (26/30 correct, nothing malformed), and it fits a 16 GB Mac. Long agent runs are still to test. <b>Qwen-Image 2.1 Turbo</b> takes 40 s instead of 95 s and writes text exactly. <b>FLUX 3 Image Klein</b> runs at 45 s. Diffusion LLMs: <b>DiffusionGemma</b> on MLX is the find. It runs at 44–101 tok/s with Gemma-class tool calls (22–23/30, about a second each), but needs 17.7 GB, so it won't fit beside Blender. Its <b>ORL</b> version from the collection you sent runs too, a bit faster per step. The rest of that collection (QwenDLM, I-DLM) is CUDA-only for now. In a multi-turn agent test it finished every task (6/6) at 5–9 s each, against 10–17 s for Bonsai and 19–27 s for today's Q3. It can also see: it read signs and Bobble screenshots correctly. <b>LLaDA2.2-mini</b> is extremely fast but sloppy (18/30). <b>Nemotron-Labs-Diffusion</b>'s self-speculation gains only 15% on a Mac. Nemotron's <b>Dory 4B</b> is clean but slow on its llama.cpp branch, and <b>Bolt</b> doesn't fit a 24 GB Mac.
         <figure style="margin:10px 0 4px"><img src="images/image-models-2026-10-16.png" alt="Four image models, same prompt: FLUX 3 klein, FLUX.2 klein, Qwen-Image 2.1 Turbo, Qwen-Image 2.1" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
       </li>
@@ -330,9 +341,10 @@
     <p class="sub">Decisions only you can make. Nothing else is blocked on you.</p>
     <div class="table decide">
       <div class="row head"><span>Decision</span><span>Options</span><span>Since</span></div>
-      <div class="row"><span class="t">A Google sign-in key, when you want Google</span><span class="d">Google Workspace needs your own Google Cloud "Desktop app" key; Bobble walks you through it (about five minutes, once). GitHub's old commits are left to GitHub's own clean-up, which you said is fine.</span><span class="d">10-09</span></div>
+      <div class="row"><span class="t">Pick a file-type icon family</span><span class="d">Candidate families for the tiles on file cards (txt, pdf, sheet, code, image…), drawn in Bobble's style by a subagent, light and dark. Nothing ships until you pick.</span><span class="d">10-17</span></div>
+      <div class="row"><span class="t">The quick panel's D′?</span><span class="d">A stays shipped. D′ puts the app and Commands ⌘K inside the bar and drops A's ledge when ⌘K opens; the side-by-side is above.</span><span class="d">10-17</span></div>
       <div class="row"><span class="t">CI</span><span class="d">Needs a push to the public GitHub repo</span><span class="d">09-23</span></div>
-      <div class="row"><span class="t">Bonsai 27B as the 27B engine? Qwen-Image Turbo as the image default?</span><span class="d">Bonsai needs Prism's llama.cpp fork (a second engine binary) and a long in-app agent run before it could ship. Turbo needs mflux 0.23 and a 10.6 GB download. Both measured; the full report is in deliverables/models-2026-10-16.</span><span class="d">10-16</span></div>
+      <div class="row"><span class="t">Bonsai as the default 27B? Qwen-Image Turbo as the image default?</span><span class="d">Both are now in the app and recommended. Bonsai: 7.2 GB against Q3's 13, 25 tok/s against 16, the same tool scores; still to run a long agent task. Turbo: 37 s against 97 s, 6.5 GB against 7.4, exact text where the default garbled it. Each is a one-line switch.</span><span class="d">10-16</span></div>
       <div class="row"><span class="t">Give the neutrals a temperature?</span><span class="d">Anthropic's warmth is a 1–2% tint across every grey, not orange in spots. Bobble's greys are Apple's cool system greys. A hair of tint (toward the teal, or warm) would give the whole window a voice of its own while staying calm. It changes the frosted-Apple look, so it is yours to call. Also open: name the model in the composer instead of "Balanced", sentence-case rail labels, two Overview cards instead of five.</span><span class="d">10-14</span></div>
       <div class="row"><span class="t">Try the rebuilt quick panel</span><span class="d">⌘; over any app. Only a person can judge the feel, click-through on the empty part, dragging by the field's edge, captures and full-screen apps.</span><span class="d">10-09</span></div>
     </div>

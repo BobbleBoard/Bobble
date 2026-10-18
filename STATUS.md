@@ -58,7 +58,7 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 - Studios: working; the editors are still to come (image editor A chosen, with a new input bar; deep research as a plan card above the input).
 - Models: working.
 - Onboarding: redone 2026-10-09 (§9): four pages, one download, and the first model one click from the empty chat. The hands-on page now also offers Apple apps and Google Workspace. Installed.
-- Connectors: Apple apps (Mail, Calendar, Contacts, Reminders, Notes, Messages) and Google Workspace (Gmail, Calendar, Drive, Docs, Sheets, Tasks, Contacts) are opt-in connectors, off by default; Google uses the user's own Desktop key. Every message sent on the user's behalf asks first, in every permission mode.
+- Connectors: Apple apps (Mail, Calendar, Contacts, Reminders, Notes, Messages) and Google Workspace (Gmail, Calendar, Drive, Docs, Sheets, Tasks, Contacts) are opt-in connectors, off by default; Google is read through the Mac's Mail, Calendar and Contacts (Apple's own Google sign-in); a key of one's own is folded under Advanced. Every message sent on the user's behalf asks first, in every permission mode.
 - Design language: mostly wired. The Made card and the toolbar are left. The five design prototypes are redrawn in it.
 - Big-push tracks: mostly prototypes or plans.
 
