@@ -173,7 +173,7 @@
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
     <span class="chip">Updated <b>2026-10-17</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>76e1ddd7</b></span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>ee789c71</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -189,6 +189,7 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>No more Keychain prompt when Bobble opens.</b> The "Bobble wants to access key … Safe Storage" dialog came from the Google sign-in sheet. It checks its status as the app starts, and that check read the Keychain even with Google switched off. macOS ties "Always Allow" to the exact build, so every update asked again. The check now answers without touching the Keychain. A probe counted the calls: one at launch and three more in Settings before, none after. A Google key you add yourself is still kept in the Keychain. On the installed app, no dialog appeared after launch.</li>
       <li><b>Four neutral palettes to choose from</b> (you said the greys feel generic beside Anthropic's and OpenAI's). Measured first: Claude's greys carry a faint olive warmth; ChatGPT's have no tint at all; ours are Apple's cool system greys. <b>A Today</b>, as it is. <b>B Linen</b>: warm paper against the cool teal, and a soft warm charcoal for dark. <b>C Tidepool</b>: every grey takes a whisper of the teal, with a deep teal-black dark. <b>D Graphite</b>: true neutral, with the teal and the serif carrying the identity. Each one is worn by the real app (chat, Models, Settings, a menu, light and dark). Every hover, border and shadow comes from its own ink, so the greys share one temperature, and all text passes 4.5:1. All the sheets are in <code>deliverables/palette-2026-10-17/sheets/</code>. Nothing changes until you pick.
         <figure style="margin:10px 0 4px"><img src="images/palette-chat-light.png" alt="The chat in the four palettes, light: Today, Linen, Tidepool, Graphite" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
         <figure style="margin:6px 0 4px"><img src="images/palette-chat-dark.png" alt="The chat in the four palettes, dark" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
@@ -471,9 +472,9 @@
         <h3>State</h3>
         <ul>
           <li><span class="x">main</span><span class="w"><code>8aaa5454</code>, the same as GitHub's main</span></li>
-          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">21 commits ahead of main (a push waits on your OK)</span></li>
+          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">23 commits ahead of main (a push waits on your OK)</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
-          <li><span class="x">Installed build</span><span class="w"><code>5b0520e9</code> (the file icons)</span></li>
+          <li><span class="x">Installed build</span><span class="w"><code>ee789c71</code> (no Keychain prompt at launch)</span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
         </ul>
       </div>

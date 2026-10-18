@@ -69,6 +69,13 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
+- **No Keychain prompt at launch** (`ee789c71`, the user: macOS asked for the "@pi-desktop/desktop Safe Storage" key on every launch).
+  - Cause: the Google sheet sits at the app's root and reads Google's status on mount. That status asked safeStorage whether encryption was available, which on macOS reads the Keychain key, even with Google off.
+  - Bobble has no Apple team ID, so the keychain pins "Always Allow" to the build's hash, and every update asked again.
+  - Now the answer comes from the platform: the Keychain and DPAPI always exist, and only Linux is asked.
+  - `keychain-launch-probe.mjs` counts calls through a probe-only stand-in. Before: one at launch, three more in Settings → Extensions. After: none, while adding a key still seals through it.
+  - Installed. On the real app, no keychain dialog appeared in the 30 s after launch.
+  - The Keychain is still read when a Google own-key token is used (Advanced only), and after an update that asks once more.
 - **Neutral palette candidates** (the user: the greys "feel not so great … both oai/anthropic have their own unique styles that are recognizable clean, not generic feeling (especially anthropic)"). Nothing shipped; the user picks.
   - Measured first: Claude's greys carry a faint olive warmth in the lights and the ink (hue 45–60), darks near neutral; ChatGPT is zero chroma, one flat surface. Bobble today is Apple's cool system greys (`#f5f5f7`, dark `#151517`).
   - Three candidates beside today, each a few hand-set surfaces and an ink ladder, with every hover, border, track and shadow derived from its own ink so the greys share one temperature:
