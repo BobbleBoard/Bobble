@@ -62,13 +62,21 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 - Design language: mostly wired. The Made card and the toolbar are left. The five design prototypes are redrawn in it.
 - Big-push tracks: mostly prototypes or plans.
 
-**Waiting on the user (§2).** Another try of the rebuilt quick panel (⌘;) and a word on its D′ idea; CI (unblocked). GitHub's old commits are left to GitHub's own clean-up (the user: fine within about a week).
+**Waiting on the user (§2).** A pick among the neutral palettes (Today, Linen, Tidepool, Graphite; `deliverables/palette-2026-10-17/sheets/`); another try of the rebuilt quick panel (⌘;) and a word on its D′ idea; CI (unblocked). GitHub's old commits are left to GitHub's own clean-up (the user: fine within about a week).
 
 **Open (§7, §8).** 8 reliability gaps, 8 smaller bugs (the quick panel's short-answer one is fixed: its card fits the answer).
 
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
+- **Neutral palette candidates** (the user: the greys "feel not so great … both oai/anthropic have their own unique styles that are recognizable clean, not generic feeling (especially anthropic)"). Nothing shipped; the user picks.
+  - Measured first: Claude's greys carry a faint olive warmth in the lights and the ink (hue 45–60), darks near neutral; ChatGPT is zero chroma, one flat surface. Bobble today is Apple's cool system greys (`#f5f5f7`, dark `#151517`).
+  - Three candidates beside today, each a few hand-set surfaces and an ink ladder, with every hover, border, track and shadow derived from its own ink so the greys share one temperature:
+    - **Linen**: warm paper (`#f5f2ec`, cards `#fdfcfa`) against the cool teal; dark is a soft warm charcoal (`#201f1d`), a step lighter than the others.
+    - **Tidepool**: every neutral takes a whisper of the teal (`#f1f4f3`); deep teal-black dark (`#121716`).
+    - **Graphite**: true neutral, zero tint (`#fafafa`, dark `#171717`); the teal and Fraunces carry the identity.
+  - Every text rung passes 4.5:1 on base, raised and sidebar, light and dark (links 5.75–10.97:1).
+  - Worn by the real app, injected at runtime (`palette-look.mjs`): chat with code and file cards, Models, Settings, the model menu, light and dark. Sheets side by side, full-size close-ups and swatches against the measured references.
 - **Models that bring their own engine** (the user: "add to the engine catalogs and adding the model to the recommended … just note right there on download"):
   - **Ternary Bonsai 2 27B** is on Recommended, with "Comes with its own engine: Prism ML’s llama.cpp, 12 MB." on its Download.
     - The engine is Prism's release binary, pinned by sha256 and fetched with the weights. Every Prism GGUF goes to it by its `prism.*` metadata, so a hub download is covered too.
