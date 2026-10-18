@@ -637,8 +637,8 @@ run 9   cwd  …/scratchpad/mesh9/ws
           appeared anywhere, and the transcript showed only a `write` that started
           and never ended
 
-run 11  cwd  /private/tmp/claude-501/<uuid>/scratchpad/mesh11/ws
-        wrote `private/tmp/claude-501/<uuid>/…/ws/src/cli.py`
+run 11  cwd  /private/tmp/runs/<uuid>/work/mesh11/ws
+        wrote `private/tmp/runs/<uuid>/…/ws/src/cli.py`
         → a complete SHADOW COPY of the product four levels down, invisible to the
           gate. The engineer then submitted `python3 run_tests.py` EIGHT times and
           was refused eight times with "No such file or directory", while the real

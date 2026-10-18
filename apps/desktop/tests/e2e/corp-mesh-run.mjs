@@ -113,7 +113,7 @@ const TRANSCRIPT = path.join(RUN_DIR, 'transcript.jsonl');
  * DELIBERATELY SHORT, and NOT under RUN_DIR.
  *
  * Runs 9 and 11 were both lost to an agent re-stating the workspace path as a
- * relative one — `private/tmp/claude-501/<uuid>/scratchpad/mesh11/ws/src/cli.py`
+ * relative one — `private/tmp/runs/<uuid>/work/mesh11/ws/src/cli.py`
  * — which resolves into a nested shadow copy the gate cannot see. The harness now
  * repairs that (workspace-paths.ts), but the cause is that there was 120
  * characters of UUID-laden path to mangle in the first place. Artifacts still go

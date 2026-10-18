@@ -8,8 +8,8 @@
  *           landed …/ws/scratchpad/mesh9/ws/test_converter.py — parents missing,
  *           so the write FAILED and no file appeared anywhere.
  *
- *   run 11  cwd  /private/tmp/claude-501/<uuid>/scratchpad/mesh11/ws
- *           wrote `private/tmp/claude-501/<uuid>/scratchpad/mesh11/ws/src/cli.py`
+ *   run 11  cwd  /private/tmp/runs/<uuid>/work/mesh11/ws
+ *           wrote `private/tmp/runs/<uuid>/work/mesh11/ws/src/cli.py`
  *           landed …/ws/private/tmp/…/ws/src/cli.py — a complete SHADOW COPY of
  *           the product, four levels down, invisible to the gate. The engineer
  *           then submitted `python3 run_tests.py` eight times and was refused

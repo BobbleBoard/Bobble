@@ -13,7 +13,7 @@ describe('plainError — an error said so a person can act on it', () => {
     ['401 Client Error: Unauthorized', 'download', /refused/],
     ['ComfyUI /prompt failed (500): internal server error', 'generate', /server had a problem/],
     ["ENOENT: no such file or directory, open '/x/y.png'", 'open', /not there any more/],
-    ['EACCES: permission denied, open /Users/j/Desktop/a', 'read', /did not allow/],
+    ['EACCES: permission denied, open /Users/user/Desktop/a', 'read', /did not allow/],
     ['rapid-mlx is not installed', 'engine', /rapid-mlx is not installed on this Mac/],
     ['checksum mismatch for model.gguf', 'download', /damaged/],
     ['Unexpected token < in JSON at position 0', 'read', /could not be read/],

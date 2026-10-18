@@ -17,15 +17,15 @@ import {
 
 describe('the path the agent meant', () => {
   it('undoes run 11’s mangling — the whole absolute path, minus its leading slash', () => {
-    const cwd = '/private/tmp/claude-501/abc-123/scratchpad/mesh11/ws';
+    const cwd = '/private/tmp/runs/abc-123/work/mesh11/ws';
     expect(
-      unmanglePath(cwd, 'private/tmp/claude-501/abc-123/scratchpad/mesh11/ws/src/cli.py'),
+      unmanglePath(cwd, 'private/tmp/runs/abc-123/work/mesh11/ws/src/cli.py'),
     ).toBe('src/cli.py');
   });
 
   it('undoes run 9’s mangling — only the tail of the path', () => {
-    const cwd = '/private/tmp/claude-501/abc-123/scratchpad/mesh9/ws';
-    expect(unmanglePath(cwd, 'scratchpad/mesh9/ws/test_converter.py')).toBe('test_converter.py');
+    const cwd = '/private/tmp/runs/abc-123/work/mesh9/ws';
+    expect(unmanglePath(cwd, 'work/mesh9/ws/test_converter.py')).toBe('test_converter.py');
   });
 
   it('leaves ordinary relative paths completely alone', () => {
