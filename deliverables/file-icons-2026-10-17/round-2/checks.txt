@@ -11,8 +11,8 @@ font = the label size the fit rule settled on (6.5px unless a label would come w
 panel  type   size   label       font  lab-fold  lab-mark  lab-edge mark-fold mark-edge  mark-bot      padL      padR    inside  result
 light  txt    40     TXT          6.5      2.49      3.07      4.78     13.57      3.02      3.07      4.78      4.78       yes    PASS
 light  md     40     MD           6.5      2.49      3.07      5.90     13.57      3.02      3.07      5.90      5.90       yes    PASS
-light  docx   40     DOCX        5.75      2.49      3.07      2.60     13.57      3.02      3.07      2.60      2.60       yes    PASS
-light  pdf    40     PDF          6.5      2.49      2.79      4.42     13.28      2.74      2.78      4.42      4.42       yes    PASS
+light  docx   40     DOCX        5.75      2.49      2.85      2.60     13.34      2.97      3.01      2.60      2.60       yes    PASS
+light  pdf    40     PDF          6.5      2.49      2.79      4.42     13.28      2.91      2.95      4.42      4.42       yes    PASS
 light  xlsx   40     XLSX        6.25      2.49      2.79      2.74     13.28      2.74      2.78      2.74      2.74       yes    PASS
 light  csv    40     CSV          6.5      2.49      3.07      4.24     13.57      3.02      3.07      4.24      4.24       yes    PASS
 light  pptx   40     PPTX        6.25      2.49      3.07      2.74     13.57      2.74      2.78      2.74      2.74       yes    PASS
@@ -28,8 +28,8 @@ light  zip    40     ZIP          6.5      2.49      2.79      5.87     13.28   
 light  bin    40     BIN          6.5      2.49       -        5.33       -         -         -        5.33      5.33       yes    PASS
 light  txt    20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
 light  md     20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
-light  docx   20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
-light  pdf    20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
+light  docx   20     -              -       -         -         -        1.41      1.18      2.81       -         -         yes    PASS
+light  pdf    20     -              -       -         -         -        1.34      1.17      2.74       -         -         yes    PASS
 light  xlsx   20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
 light  csv    20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
 light  pptx   20     -              -       -         -         -        1.67      1.13      2.54       -         -         yes    PASS
@@ -59,7 +59,7 @@ light  json   40     JSON           6      2.49      2.79      2.73     13.28   
 light  xlsx   40     XLSX        6.25      2.49      2.79      2.74     13.28      2.74      2.78      2.74      2.74       yes    PASS
 light  pptx   40     PPTX        6.25      2.49      3.07      2.74     13.57      2.74      2.78      2.74      2.74       yes    PASS
 light  html   40     HTML           6      2.49      2.79      2.57     13.28      2.74      2.78      2.57      2.57       yes    PASS
-light  docx   40     DOCX        5.75      2.49      3.07      2.60     13.57      3.02      3.07      2.60      2.60       yes    PASS
+light  docx   40     DOCX        5.75      2.49      2.85      2.60     13.34      2.97      3.01      2.60      2.60       yes    PASS
 light  png    40     JPEG        6.25      2.49      2.85      2.56     13.34      2.74      2.78      2.56      2.56       yes    PASS
 light  png    40     WEBP         5.5      2.49      2.85      2.66     13.34      2.74      2.78      2.66      2.66       yes    PASS
 light  png    40     HEIC         6.5      2.49      2.85      3.13     13.34      2.74      2.78      3.13      3.13       yes    PASS
@@ -69,8 +69,8 @@ light  txt    40     MMMM        5.25      2.49      3.07      2.70     13.57   
 light  txt    40     WWWW         4.5      2.49      3.07      2.88     13.57      3.02      3.07      2.88      2.88       yes    PASS
 dark   txt    40     TXT          6.5      2.49      3.07      4.78     13.57      3.02      3.07      4.78      4.78       yes    PASS
 dark   md     40     MD           6.5      2.49      3.07      5.90     13.57      3.02      3.07      5.90      5.90       yes    PASS
-dark   docx   40     DOCX        5.75      2.49      3.07      2.60     13.57      3.02      3.07      2.60      2.60       yes    PASS
-dark   pdf    40     PDF          6.5      2.49      2.79      4.42     13.28      2.74      2.78      4.42      4.42       yes    PASS
+dark   docx   40     DOCX        5.75      2.49      2.85      2.60     13.34      2.97      3.01      2.60      2.60       yes    PASS
+dark   pdf    40     PDF          6.5      2.49      2.79      4.42     13.28      2.91      2.95      4.42      4.42       yes    PASS
 dark   xlsx   40     XLSX        6.25      2.49      2.79      2.74     13.28      2.74      2.78      2.74      2.74       yes    PASS
 dark   csv    40     CSV          6.5      2.49      3.07      4.24     13.57      3.02      3.07      4.24      4.24       yes    PASS
 dark   pptx   40     PPTX        6.25      2.49      3.07      2.74     13.57      2.74      2.78      2.74      2.74       yes    PASS
@@ -86,8 +86,8 @@ dark   zip    40     ZIP          6.5      2.49      2.79      5.87     13.28   
 dark   bin    40     BIN          6.5      2.49       -        5.33       -         -         -        5.33      5.33       yes    PASS
 dark   txt    20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
 dark   md     20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
-dark   docx   20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
-dark   pdf    20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
+dark   docx   20     -              -       -         -         -        1.41      1.18      2.81       -         -         yes    PASS
+dark   pdf    20     -              -       -         -         -        1.34      1.17      2.74       -         -         yes    PASS
 dark   xlsx   20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
 dark   csv    20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
 dark   pptx   20     -              -       -         -         -        1.67      1.13      2.54       -         -         yes    PASS
@@ -117,7 +117,7 @@ dark   json   40     JSON           6      2.49      2.79      2.73     13.28   
 dark   xlsx   40     XLSX        6.25      2.49      2.79      2.74     13.28      2.74      2.78      2.74      2.74       yes    PASS
 dark   pptx   40     PPTX        6.25      2.49      3.07      2.74     13.57      2.74      2.78      2.74      2.74       yes    PASS
 dark   html   40     HTML           6      2.49      2.79      2.57     13.28      2.74      2.78      2.57      2.57       yes    PASS
-dark   docx   40     DOCX        5.75      2.49      3.07      2.60     13.57      3.02      3.07      2.60      2.60       yes    PASS
+dark   docx   40     DOCX        5.75      2.49      2.85      2.60     13.34      2.97      3.01      2.60      2.60       yes    PASS
 dark   png    40     JPEG        6.25      2.49      2.85      2.56     13.34      2.74      2.78      2.56      2.56       yes    PASS
 dark   png    40     WEBP         5.5      2.49      2.85      2.66     13.34      2.74      2.78      2.66      2.66       yes    PASS
 dark   png    40     HEIC         6.5      2.49      2.85      3.13     13.34      2.74      2.78      3.13      3.13       yes    PASS

@@ -16,20 +16,21 @@ export const GLYPH = {
   txt: def(huge('TextAlignLeft'), [1]),
   md: { parts: [...splitPath(els(huge('Hash'))[0]), ...splitPath(els(huge('Hash'))[1])], accent: [2] },
   docx: def(huge('FileText'), [2]),
-  pdf: def(huge('Newspaper'), [1]),
+  // Stacked pages: a multi-page document (round 1's Newspaper read as news).
+  pdf: def(huge('Files01'), [3]),
   xlsx: def(huge('GridTable'), [3]),
   csv: def(huge('Table'), [1]),
   pptx: def(huge('PresentationBarChart02'), [3]),
   py: def(huge('SourceCode'), [2]),
   ts: def(huge('SourceCode'), [2]),
-  // Braces has no inner element; A4 adds one centred dot in the set's idiom.
-  json: { parts: [...els(huge('Braces')), '<circle cx="12" cy="12" r="1.15" class="dotfill"/>'], accent: [2], accentOnly: [2] },
+  // The braces ARE the meaningful part, so in A4 they take the hue (no added dot).
+  json: def(huge('Braces'), [0, 1]),
   html: def(huge('WebDesign01'), [2, 3]),
-  svg: def(huge('AnchorPoint'), [2]),
-  png: def(asset('glyph-image'), [1]),
+  svg: def(huge('AnchorPoint'), [7, 8]), // the two curves, not the node (a node read as a dot)
+  png: def(asset('glyph-image'), [2]), // the hills, not the sun (a 2px sun read as a dot)
   wav: def(asset('glyph-audio'), [0]),
   mp4: def(asset('glyph-video'), [1]),
   glb: def(asset('glyph-studio3d'), [0, 1]),
-  zip: def(huge('Archive'), []),
+  zip: def(huge('FileZip'), []), // a page with a zipper (round 1's Archive read as a drawer)
   bin: def(huge('FileEmpty02'), []),
 };

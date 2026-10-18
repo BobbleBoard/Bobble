@@ -105,12 +105,12 @@ export const A4 = {
   title: 'Accent stroke',
   mode: 'accent',
   cls: 'v-a4',
-  legend: 'Ink glyph; one meaningful element takes the kind’s -ink colour: the bars of a chart, the sun of a picture, the slash of code.',
-  sub: 'The glyph stays ink, and one meaningful part of it takes the hue: the chart’s bars, the picture’s sun, the code’s slash, the sheet’s header rule.',
+  legend: 'Ink glyph. One meaningful stroke takes the kind’s -ink colour: a chart’s bars, a picture’s hills, code’s slash.',
+  sub: 'The glyph stays ink, and one meaningful stroke of it takes the hue: the chart’s bars, the picture’s hills, the code’s slash, the sheet’s header rule.',
   why: [
     'This direction is my own. Colour is used the way SF Symbols’ palette mode uses it: one part of the drawing, chosen for what it means. The key is part of the glyph rather than bolted on, and it is a few pixels, not a tile.',
     'It reads as ink at a glance and as a type key on a second look. That is the restraint the colour rule asks for, and it never forms a block of teal beside the Open button.',
-    'The accent part is chosen per glyph and listed in glyphs-a.mjs. JSON’s braces have no inner part, so it gains one centred dot in the set’s idiom. Archives and unknown files stay all ink.',
+    'The accent is always a stroke, never a dot: the bars, the slash, the hills, the curves, the header rule. Where the glyph is nothing but its meaningful part (JSON’s braces), the whole glyph takes it. Archives and unknown files stay all ink.',
   ],
   css: ``,
 };

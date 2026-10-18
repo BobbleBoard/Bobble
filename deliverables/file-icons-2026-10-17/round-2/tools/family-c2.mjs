@@ -79,8 +79,10 @@ export function geom(size) {
 const MARK = {
   txt: 'M0.5 1H15.5M0.5 5H15.5M0.5 9H10',
   md: 'M0.5 1H7.5M3.6 5H15.5M3.6 9H12M0.8 5H0.81M0.8 9H0.81',
-  docx: 'M4 1H12M0.5 5H15.5M0.5 9H15.5',
-  pdf: 'M1.7 0.5H5.3C6 0.5 6.5 1 6.5 1.7V8.3C6.5 9 6 9.5 5.3 9.5H1.7C1 9.5 0.5 9 0.5 8.3V1.7C0.5 1 1 0.5 1.7 0.5ZM9.5 1.5H15.5M9.5 5H15.5M9.5 8.5H13',
+  // A heading (a double rule reads as bold at 1px) over two full lines.
+  docx: 'M3 0.6H13M3 2.1H13M0.5 5.6H15.5M0.5 9.1H15.5',
+  // A laid-out page: a picture block across the top, a line of text under it.
+  pdf: 'M1.7 0.5H14.3C15 0.5 15.5 1 15.5 1.7V4.8C15.5 5.5 15 6 14.3 6H1.7C1 6 0.5 5.5 0.5 4.8V1.7C0.5 1 1 0.5 1.7 0.5ZM0.5 9.2H11',
   xlsx: 'M1.7 0.5H14.3C15 0.5 15.5 1 15.5 1.7V8.3C15.5 9 15 9.5 14.3 9.5H1.7C1 9.5 0.5 9 0.5 8.3V1.7C0.5 1 1 0.5 1.7 0.5ZM5.5 0.5V9.5M10.5 0.5V9.5M0.5 5H15.5',
   csv: 'M0.5 1H4M6.5 1H10M12.5 1H15.5M0.5 5H4M6.5 5H10M12.5 5H15.5M0.5 9H4M6.5 9H10M12.5 9H15.5',
   pptx: 'M0.5 9.5H15.5M3.5 7.5V4.5M8 7.5V1M12.5 7.5V3',
@@ -125,7 +127,7 @@ export const C2 = {
   why: [
     'The sheet is today’s document shape coordinate for coordinate, the FileGlyph page read from file-glyph.tsx, with the same fold, proportions and corners. Only the lower right is closed, with the file’s own corner mirrored, because today’s outline is left open there for the letters.',
     'The extension is real type in the wordmark’s face and weight, on the mark’s pill, so it stays sharp where today’s 1.6px stroked letters went soft. One padding value sets every gap (edge, fold, mark, label), so nothing touches; checks.txt measures it for every type and size.',
-    'At 20 and 16px the label cannot be read, so it goes and the mark does the work: lines, a grid, code, braces, a picture, bars, a play button, a cube. The eight text-and-number kinds that were identical teal strips in round 1 now have eight different shapes.',
+    'At 20 and 16px the label cannot be read, so it goes and the mark does the work: lines, a grid, code, braces, a picture, bars, a play button, a cube. The eight text-and-number types that were identical teal strips in round 1 now show seven shapes (PY and TS are both code and share one).',
   ],
   css: `
   .c2 { position: relative; display: block; }
@@ -133,7 +135,6 @@ export const C2 = {
   .c2 .outline, .c2 .fold { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .c2 .mark path { fill: none; stroke: var(--ink-2); stroke-width: 1px; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .c2 .mark.hue path, .c2 .hue .mark path { stroke: var(--k-ink); }
-  .c2[data-size="40"] .mark path { stroke: var(--ink-3); }
   .c2 .c2-lab { position: absolute; transform: translateX(-50%); background: var(--k); color: var(--on-hue); text-align: center; white-space: nowrap;
     font-family: ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; font-weight: 650; letter-spacing: 0.01em; }
   .c2.k-ink .c2-lab { background: var(--ink-3); color: var(--bg-raised); }
