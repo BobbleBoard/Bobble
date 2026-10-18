@@ -69,6 +69,16 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
+- **Quick things** (`44bedbd7`, the user's batch, measured by `ui-quick-look.mjs`, before/after in `deliverables/ui-quick-2026-10-17/`):
+  - The corner buttons stay put when the overview docks: before 296 px left, now 0. The canvas still moves them.
+  - Every corner button has a tooltip.
+  - The overview's Vision / Computer use rows light and toggle across the whole row. The Models file row's hover is larger.
+  - Light/dark wipes in diagonally from the top-left. The menu's sun turns aside into the moon and back.
+  - New chat stays pinned under Search when the sidebar scrolls.
+  - The canvas has no pop-out and one Copy, in the file bar beside the tree and Open. Its edge and tab hairlines are a step stronger at rest.
+  - Clicking a tool block's toggle never moves it, so a second click at the same point closes it. Before, the head jumped 297 px at the foot.
+  - The Models hover was not photographed: it needs the hub's file listing.
+- **Watch: MOSS-Image** (the user's drop-in, 2026-10-17). A new image model to poke at later; no testing yet.
 - **No Keychain prompt at launch** (`ee789c71`, the user: macOS asked for the "@pi-desktop/desktop Safe Storage" key on every launch).
   - Cause: the Google sheet sits at the app's root and reads Google's status on mount. That status asked safeStorage whether encryption was available, which on macOS reads the Keychain key, even with Google off.
   - Bobble has no Apple team ID, so the keychain pins "Always Allow" to the build's hash, and every update asked again.
