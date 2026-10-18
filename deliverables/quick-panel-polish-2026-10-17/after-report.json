@@ -1,0 +1,140 @@
+{
+ "expand/light": {
+  "card": {
+   "start": 181,
+   "end": 451,
+   "settledAt": 131,
+   "spans": 1,
+   "overshoot": 0
+  },
+  "chain": {
+   "start": 26,
+   "end": 349,
+   "settledAt": 206,
+   "spans": 1,
+   "overshoot": 0
+  },
+  "head": {
+   "start": 354,
+   "end": 28.5,
+   "settledAt": 206,
+   "spans": 1,
+   "overshoot": null
+  },
+  "field": {
+   "start": 471,
+   "end": 471,
+   "settledAt": 0,
+   "spans": 0,
+   "overshoot": null
+  }
+ },
+ "collapse/light": {
+  "card": {
+   "start": 451,
+   "end": 184,
+   "settledAt": 210,
+   "spans": 1,
+   "overshoot": 0
+  },
+  "chain": {
+   "start": 349,
+   "end": 26,
+   "settledAt": 210,
+   "spans": 1,
+   "overshoot": 0
+  },
+  "head": {
+   "start": 28.5,
+   "end": 351,
+   "settledAt": 210,
+   "spans": 1,
+   "overshoot": null
+  },
+  "field": {
+   "start": 471,
+   "end": 471,
+   "settledAt": 0,
+   "spans": 0,
+   "overshoot": null
+  }
+ },
+ "icons/light": {
+  "cardBg": "rgb(255, 255, 255)",
+  "icons": 6,
+  "squares": 0,
+  "sample": [
+   "rgb(255, 255, 255)",
+   "rgb(255, 255, 255)"
+  ]
+ },
+ "expand/dark": {
+  "card": {
+   "start": 184,
+   "end": 451,
+   "settledAt": 132,
+   "spans": 1,
+   "overshoot": 0
+  },
+  "chain": {
+   "start": 26,
+   "end": 349,
+   "settledAt": 207,
+   "spans": 1,
+   "overshoot": 0
+  },
+  "head": {
+   "start": 351,
+   "end": 28.5,
+   "settledAt": 207,
+   "spans": 1,
+   "overshoot": null
+  },
+  "field": {
+   "start": 471,
+   "end": 471,
+   "settledAt": 0,
+   "spans": 0,
+   "overshoot": null
+  }
+ },
+ "collapse/dark": {
+  "card": {
+   "start": 451,
+   "end": 184,
+   "settledAt": 209,
+   "spans": 1,
+   "overshoot": 0
+  },
+  "chain": {
+   "start": 349,
+   "end": 26,
+   "settledAt": 209,
+   "spans": 1,
+   "overshoot": 0
+  },
+  "head": {
+   "start": 28.5,
+   "end": 351,
+   "settledAt": 209,
+   "spans": 1,
+   "overshoot": null
+  },
+  "field": {
+   "start": 471,
+   "end": 471,
+   "settledAt": 0,
+   "spans": 0,
+   "overshoot": null
+  }
+ },
+ "icons/dark": {
+  "cardBg": "rgb(30, 30, 33)",
+  "icons": 6,
+  "squares": 0,
+  "sample": [
+   "rgb(30, 30, 33)",
+   "rgb(30, 30, 33)"
+  ]
+ }
+}

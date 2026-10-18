@@ -28,6 +28,7 @@ import {
   mapToolStep,
   segmentGroup,
 } from '../chat/activity-mapping';
+import { appIconSrc, useAppIconStore } from '../chat/app-icons';
 import { Markdown } from '../chat/markdown';
 import { TurnProblemCard } from '../chat/TurnProblemCard';
 import { describeTurnProblem } from '../chat/turn-problem';
@@ -68,6 +69,11 @@ function Reply({
   answers: string | null;
 }): JSX.Element {
   const running = usePiStore((s) => s.runningToolCalls);
+  // The chat's computer-use rows wear the app's own icon; so do the panel's (a
+  // new resolver identity when an icon arrives makes the memoized chain look again).
+  const icons = useAppIconStore((st) => st.icons);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the icons are the resolver's identity.
+  const resolveAppIcon = useMemo(() => (app: string) => appIconSrc(app), [icons]);
   const meta = useQuickStore((s) => (answers === null ? undefined : s.turnMeta[answers]));
   const segments = useMemo(() => segmentGroup(group), [group]);
   const text = replyText(group);
@@ -99,6 +105,7 @@ function Reply({
           <ActivityChain
             key={key}
             steps={steps}
+            resolveAppIcon={resolveAppIcon}
             active={streaming && i === lastIndex}
             complete={!streaming}
           />

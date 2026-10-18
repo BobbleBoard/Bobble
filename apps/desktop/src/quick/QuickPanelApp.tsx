@@ -436,15 +436,60 @@ function Card({
   const inner = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);
   const [scrolls, setScrolls] = useState(false);
+  const followRef = useRef(follow);
+  followRef.current = follow;
   useLayoutEffect(() => {
     const el = inner.current;
-    const panel = wrap.current?.parentElement;
+    const box = wrap.current;
+    const panel = box?.parentElement;
     const bar = panel?.querySelector<HTMLElement>('.qp-composer');
-    if (el === null || panel == null || bar == null) return;
+    if (el === null || box == null || panel == null || bar == null) return;
+    /*
+     * ONE MOTION, NOT TWO (the user, 2026-10-17, on expanding a tool call: "the
+     * upward movement and then the 2 step contract then resize down isn't very
+     * clean"). MEASURED before: a chain rolled shut in 210 ms while the card held
+     * its height (a gap opened under the reply), then the card's own 420 ms spring
+     * slid it down and bounced 8 px back. While something INSIDE the card is
+     * rolling (a size transition starts below it), the card takes its content's
+     * height every frame, straight from the observer, with no transition of its
+     * own; the spring is kept for the card opening and for new content arriving.
+     */
+    let rolling = 0;
+    let settle = 0;
+    const SIZE =
+      /^(grid-template-rows|height|max-height|margin-top|margin-bottom|padding-top|padding-bottom)$/;
+    const onRun = (e: TransitionEvent) => {
+      if (e.target === box || !SIZE.test(e.propertyName)) return;
+      rolling += 1;
+      box.dataset.track = 'true';
+      window.clearTimeout(settle);
+      // A transition removed mid-way never ends; don't track forever.
+      settle = window.setTimeout(() => {
+        rolling = 0;
+        delete box.dataset.track;
+      }, 900);
+    };
+    const onEnd = (e: TransitionEvent) => {
+      if (e.target === box || !SIZE.test(e.propertyName)) return;
+      rolling = Math.max(0, rolling - 1);
+      if (rolling === 0) {
+        window.clearTimeout(settle);
+        // One frame later, so the last measurement lands without a transition.
+        requestAnimationFrame(() => {
+          if (rolling === 0) delete box.dataset.track;
+        });
+      }
+    };
     const measure = () => {
       const h = Math.ceil(el.getBoundingClientRect().height);
       // The room under the field: the panel's height less the field and the gap.
       const room = panel.clientHeight - bar.offsetHeight - 8;
+      if (box.dataset.track === 'true') {
+        // In step with the roll: set now, this frame, not after React renders.
+        box.style.height = `${h}px`;
+        const sc = scroller.current;
+        if (sc !== null && followRef.current) sc.scrollTop = sc.scrollHeight;
+      }
       setHeight(h);
       setScrolls(h > room + 1);
     };
@@ -453,7 +498,16 @@ function Card({
     ro.observe(el);
     ro.observe(panel);
     ro.observe(bar);
-    return () => ro.disconnect();
+    el.addEventListener('transitionrun', onRun);
+    el.addEventListener('transitionend', onEnd);
+    el.addEventListener('transitioncancel', onEnd);
+    return () => {
+      ro.disconnect();
+      window.clearTimeout(settle);
+      el.removeEventListener('transitionrun', onRun);
+      el.removeEventListener('transitionend', onEnd);
+      el.removeEventListener('transitioncancel', onEnd);
+    };
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on what is shown
   useLayoutEffect(() => {

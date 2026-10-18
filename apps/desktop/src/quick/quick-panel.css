@@ -35,9 +35,13 @@ html.qp-root #root {
   --qp-width-ms: 260ms;
   --qp-radius: 20px;
   /* Reaches 30px sideways and 52px down: inside the window's transparent inset. */
+  /* Lifted (2026-10-17, chosen over three others by a judge's eye over a light
+     app, a dark app, a photo and a gradient): a crisp half-pixel edge, a contact
+     shadow and two soft casts, reaching 52px down inside the window's inset. */
   --qp-shadow:
-    var(--pd-shadow-hairline), 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 18px -6px rgba(0, 0, 0, 0.14),
-    0 22px 44px -14px rgba(0, 0, 0, 0.22);
+    0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 1px 1px rgba(0, 0, 0, 0.04),
+    0 6px 14px -4px rgba(0, 0, 0, 0.14), 0 18px 36px -10px rgba(0, 0, 0, 0.26),
+    0 34px 52px -20px rgba(0, 0, 0, 0.3);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -58,9 +62,9 @@ html.qp-root #root {
 
 html[data-mode="dark"] .qp {
   --qp-shadow:
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.07), var(--pd-shadow-hairline),
-    0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 18px -6px rgba(0, 0, 0, 0.45),
-    0 22px 44px -14px rgba(0, 0, 0, 0.6);
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.1), 0 0 0 0.5px rgba(255, 255, 255, 0.11),
+    0 2px 4px rgba(0, 0, 0, 0.5), 0 14px 30px -8px rgba(0, 0, 0, 0.62),
+    0 34px 52px -20px rgba(0, 0, 0, 0.7);
 }
 
 /*
@@ -124,16 +128,27 @@ html[data-mode="dark"] .qp {
  * The chat composer's anatomy and measures (packages/ui composer.css,
  * global.css .pd-composer-bar): the question on top (16/24, 14px 16px), a
  * tools row under it (6px 10px 8px) with + and the mic's grey disc on the
- * left and the black send disc on the right, and the LEDGE — a quieter strip
- * tucked under the card's rounded foot, inset 14px — that the chat uses for
- * its project and effort, here for the app in front and ⌘K.
+ * left and the black send disc on the right, and the LEDGE — in the chat a
+ * quieter strip tucked under the card for its project and effort; floating
+ * over other apps it is the field's own footer row (see ONE PIECE below), here
+ * for the app in front and ⌘K.
  */
 
+/*
+ * ONE PIECE (the user, 2026-10-17: the bar "seems a little out of place" over
+ * other apps). The field and its ledge are one surface with one edge and one
+ * shadow: the ledge used to be a narrower, darker strip tucked under the
+ * field's foot, which read as a second card poking out — over a photo, or as a
+ * near-black drawer in dark mode. Now it is the field's own footer row.
+ */
 .qp-composer {
   position: relative;
   flex: none;
   display: flex;
   flex-direction: column;
+  border-radius: var(--pd-radius-surface);
+  background: var(--pd-bg-raised);
+  box-shadow: var(--qp-shadow);
 }
 
 .qp-bar {
@@ -141,9 +156,7 @@ html[data-mode="dark"] .qp {
   z-index: 1;
   display: flex;
   flex-direction: column;
-  border-radius: var(--pd-radius-surface);
-  background: var(--pd-bg-raised);
-  box-shadow: var(--qp-shadow);
+  border-radius: var(--pd-radius-surface) var(--pd-radius-surface) 0 0;
 }
 
 .qp-input {
@@ -231,23 +244,21 @@ html[data-mode="dark"] .qp {
   color: var(--pd-text-primary);
 }
 
-/* The ledge: tucked behind the card's rounded foot, the strip below it showing. */
+/* The ledge: the field's footer row, a shade under the field and a half-pixel
+   rule above it, in small muted type, so it never competes with the question. */
 .qp-ledge {
   position: relative;
   z-index: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: calc(-1 * var(--pd-radius-surface)) 14px 0;
-  padding: calc(var(--pd-radius-surface) + 5px) 8px 6px 14px;
+  padding: 6px 8px 7px 16px;
   border-radius: 0 0 var(--pd-radius-surface) var(--pd-radius-surface);
-  /* Opaque: the chat's ledge is the sidebar's translucent grey over the app;
-     here the desktop would show through it. The app's base is the same step. */
-  background: var(--pd-bg-base);
-  box-shadow: var(--pd-shadow-hairline), var(--pd-shadow-sm);
+  background: color-mix(in srgb, var(--pd-text-primary) 2.5%, transparent);
+  box-shadow: inset 0 0.5px 0 color-mix(in srgb, var(--pd-text-primary) 7%, transparent);
   color: var(--pd-text-muted);
-  font-size: var(--pd-font-size-caption);
-  line-height: var(--pd-leading-caption);
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .qp-ledge-app {
@@ -256,7 +267,7 @@ html[data-mode="dark"] .qp {
   gap: 6px;
   min-width: 0;
   overflow: hidden;
-  color: var(--pd-text-secondary);
+  color: var(--pd-text-muted);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -538,6 +549,23 @@ html[data-mode="dark"] .qp {
     height 420ms var(--pd-easing-spring),
     opacity 180ms ease,
     transform 420ms var(--pd-easing-spring);
+}
+
+/* While a tool chain (or anything inside) rolls open or shut, the card follows
+   it frame by frame (Card's observer): its own height transition would lag the
+   roll and bounce after it — the two-step collapse the user saw. */
+.qp-card-wrap[data-track="true"] {
+  transition:
+    opacity 180ms ease,
+    transform 420ms var(--pd-easing-spring);
+}
+
+/* The chain's icons sit on the card, not the chat: each icon's opaque backing
+   (it segments the connector line) takes the card's colour, or every tool call
+   shows a darker square (the user, 2026-10-17: "a lot of black square
+   containers visible on icons for tool calls"). */
+.qp-card-wrap {
+  --pd-chain-ground: var(--pd-bg-raised);
 }
 
 .qp-card-wrap[data-open="false"] {
