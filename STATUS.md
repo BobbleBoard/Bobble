@@ -69,6 +69,12 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
+- **Quick panel polish** (`b317be2a`, from the user's try of ⌘;):
+  - The black squares behind tool-call icons are gone. The icon backings now take the card's colour: 6/6 → 0, light and dark.
+  - Expanding or collapsing a tool call is one motion. Measured collapse before: the chain shut while the card held its height, then the card slid down and bounced back (three movements, settled at 615 ms). Now the card follows its content frame by frame and everything settles together at ~205 ms.
+  - Computer-use rows show the app's own icon, as in the chat.
+  - The field floats as one piece: field and ledge share one surface, one edge and a lifted shadow, with the ledge as a quiet footer row. A judge subagent picked this over three other candidates shot over a light app, a dark app, a photo and a gradient.
+  - quick-panel-probe 76/76. Installed.
 - **New models, 13–16 October, measured on this Mac** (`deliverables/models-2026-10-16/REPORT.md`):
   - **Ternary Bonsai 2 27B** (Prism ML's ternary Qwen3.8-27B): 7.2 GB against Q3's 12.2 GB.
     - Decode 25 tok/s plain against 16, and 36 on code with the existing DFlash2 drafter. Same prefill.
