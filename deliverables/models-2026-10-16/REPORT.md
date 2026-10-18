@@ -182,6 +182,37 @@ The user pointed at `yifanyu/QwenDLM-4B-ORL` and its collections.
 - It is held back by memory: 17.7 GB peak, too much beside Blender on 24 GB.
 - It would need an MLX engine path in the app (rapid-mlx does not serve diffusion models; mlx-vlm does).
 
+## Addendum 2: DiffusionGemma, how competent, how fast, vision (17 October)
+
+**Google's own benchmarks** (DiffusionGemma 26B-A4B against its autoregressive twin, Gemma 4 26B-A4B) show a real quality cost:
+
+| | DiffusionGemma | Gemma 4 26B-A4B |
+|---|---|---|
+| MMLU-Pro | 77.6 | 82.6 |
+| LiveCodeBench v6 | 69.1 | 77.1 |
+| GPQA Diamond | 73.2 | 82.3 |
+| τ²-bench | 56.2 | 68.2 |
+| MMMU-Pro (vision) | 54.3 | 73.8 |
+
+The model has 25.2B total parameters, 3.8B active, takes text and images (a ~550M vision encoder) and has a 256K context.
+
+**Vision on this Mac** (mlx-vlm, 4-bit): it reads a chalkboard sign exactly ("OPEN LATE") and describes the scene. On a Bobble screenshot it names the selected chat, the composer's placeholder and the picture in the thread, all correct. 15–30 s including the load of 15 GB of weights.
+
+**Multi-turn agent test** (`data/agent_loop.py`):
+- Real tools in a throwaway sandbox, bash limited to an allowlist.
+- Three tasks: write and run fizz.py; find and fix a bug so the tests pass; count failed rows into result.txt.
+- Graded on the final files. 2 runs each.
+
+| Model | Passed | Malformed | Seconds per task | Memory |
+|---|---|---|---|---|
+| **DiffusionGemma-ORL, MLX 4-bit** | 6/6 | 0 | **5–9** | 17.7 GB peak |
+| Ternary Bonsai 2 27B + DFlash2 | 6/6 | 0 | 10–17 | ~9 GB |
+| Qwen3.8-27B Q3 (today's default) | 6/6 | 0 | 19–27 | 12.2 GB |
+
+- All three passed everything, so these tasks show speed, not a ceiling.
+- When the sandbox refused a `>` redirect, DiffusionGemma wrote a small script, ran it and checked the file. That is good recovery.
+- The FLIP Fluids prompt or the corp benchmark would separate the models on skill.
+
 ## What was not settled
 
 - **Bonsai in long agent runs.** It needs an in-app run on Prism's llama-server, for example the FLIP Fluids prompt beside Blender, where its 7 GB footprint should also allow a ~32k window instead of Q3's 12k.

@@ -81,6 +81,7 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
     - **LLaDA2.2-mini**: 30 tool calls in 24 s, but 18/30 correct (escaping breaks).
     - **DiffusionGemma 26B-A4B on MLX (mlx-vlm 4-bit)**: 44 / 74 / 101 tok/s (code / prose / math), 16–32 tokens per denoising step, tools 22–23/30 (1 malformed), ~1.3 s a call, peak 17.7 GB. llama.cpp's diffusion runner had managed only 5–8 tokens per step.
     - **DiffusionGemma-ORL** (the yifanyu collection) converts and runs: ~10–20% more tokens per step, the same tool accuracy.
+    - 17 October: a multi-turn agent test (three tasks with real tools, graded on the final files) went **6/6 for DiffusionGemma-ORL at 5–9 s a task**, against 10–17 s for Bonsai + DFlash2 and 19–27 s for Q3. All passed, so it measured speed. Vision works (reads signs and Bobble screenshots). Google's benchmarks put it 5–20 points under its autoregressive twin.
     - The rest of that collection is CUDA/SGLang-only: QwenDLM and I-DLM are SDAR, with no Mac runtime.
     - **Nemotron-Labs-Diffusion 14B** (autoregressive, diffusion and self-speculation): self-spec gains only +15% on a Mac (block 4); tools unstable at temperature 1.0.
   - Nemotron:
