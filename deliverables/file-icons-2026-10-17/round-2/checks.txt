@@ -1,0 +1,129 @@
+C (round 2) — measured headless in Chromium from the rendered tiles: the sheet outline sampled every 0.04 grid units,
+the fold as the box from the fold line to the sheet's top-right corner, the mark's ink box (+0.5px stroke), the label as its
+rendered pill (a stadium: its box with fully rounded ends). Distances in px; "edge" = nearest distance to the outline minus half
+its stroke. padL/padR/padB = straight-line gap from the label to the outline's inner edge. A row passes when every gap
+is >= the minimum gap (2px at 40, 1px at 20 and 16), label and mark lie wholly inside the sheet, and the label is centred
+(|padL - padR| <= 0.5). One padding value P (2.5px at 40, 1px at 20 and 16) sets every gap: at 40 the chain runs
+fold -> label -> mark -> bottom edge (lab-fold, lab-mark, mark-bot) and P to the sides; at 20 and 16 the mark sits alone below
+the fold. A gap above P is the mark drawing's own margin inside its box (at most ~0.6px). mark-bot is measured straight down.
+font = the label size the fit rule settled on (6.5px unless a label would come within P of the edge).
+
+panel  type   size   label       font  lab-fold  lab-mark  lab-edge mark-fold mark-edge  mark-bot      padL      padR    inside  result
+light  txt    40     TXT          6.5      2.49      3.07      4.78     13.57      3.02      3.07      4.78      4.78       yes    PASS
+light  md     40     MD           6.5      2.49      3.07      5.90     13.57      3.02      3.07      5.90      5.90       yes    PASS
+light  docx   40     DOCX        5.75      2.49      3.07      2.60     13.57      3.02      3.07      2.60      2.60       yes    PASS
+light  pdf    40     PDF          6.5      2.49      2.79      4.42     13.28      2.74      2.78      4.42      4.42       yes    PASS
+light  xlsx   40     XLSX        6.25      2.49      2.79      2.74     13.28      2.74      2.78      2.74      2.74       yes    PASS
+light  csv    40     CSV          6.5      2.49      3.07      4.24     13.57      3.02      3.07      4.24      4.24       yes    PASS
+light  pptx   40     PPTX        6.25      2.49      3.07      2.74     13.57      2.74      2.78      2.74      2.74       yes    PASS
+light  py     40     PY           6.5      2.49      2.79      6.62     13.28      2.74      2.78      6.62      6.62       yes    PASS
+light  json   40     JSON           6      2.49      2.79      2.73     13.28      2.76      2.78      2.73      2.73       yes    PASS
+light  html   40     HTML           6      2.49      2.79      2.57     13.28      2.74      2.78      2.57      2.57       yes    PASS
+light  svg    40     SVG          6.5      2.49      2.68      4.06     13.17      2.63      2.67      4.06      4.06       yes    PASS
+light  png    40     PNG          6.5      2.49      2.85      3.88     13.34      2.74      2.78      3.88      3.88       yes    PASS
+light  wav    40     WAV          6.5      2.49      2.79      3.76     13.28      2.74      2.78      3.76      3.76       yes    PASS
+light  mp4    40     MP4          6.5      2.49      3.18      4.24     13.68      3.17      3.18      4.24      4.24       yes    PASS
+light  glb    40     GLB          6.5      2.49      2.79      4.06     13.28      2.77      2.78      4.06      4.06       yes    PASS
+light  zip    40     ZIP          6.5      2.49      2.79      5.87     13.28      2.78      2.78      5.87      5.87       yes    PASS
+light  bin    40     BIN          6.5      2.49       -        5.33       -         -         -        5.33      5.33       yes    PASS
+light  txt    20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
+light  md     20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
+light  docx   20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
+light  pdf    20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
+light  xlsx   20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
+light  csv    20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
+light  pptx   20     -              -       -         -         -        1.67      1.13      2.54       -         -         yes    PASS
+light  py     20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
+light  ts     20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
+light  json   20     -              -       -         -         -        1.34      1.96      2.54       -         -         yes    PASS
+light  html   20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
+light  svg    20     -              -       -         -         -        1.21      1.29      2.41       -         -         yes    PASS
+light  png    20     -              -       -         -         -        1.41      1.13      2.54       -         -         yes    PASS
+light  wav    20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
+light  mp4    20     -              -       -         -         -        1.80      2.94      3.00       -         -         yes    PASS
+light  glb    20     -              -       -         -         -        1.34      2.47      2.54       -         -         yes    PASS
+light  zip    20     -              -       -         -         -        1.34      2.54      2.54       -         -         yes    PASS
+light  bin    20     -              -       -         -         -         -         -         -         -         -         yes    PASS
+light  html   16     -              -       -         -         -        1.21      1.54      2.41       -         -         yes    PASS
+light  md     16     -              -       -         -         -        1.43      1.56      2.63       -         -         yes    PASS
+light  xlsx   16     -              -       -         -         -        1.21      1.54      2.41       -         -         yes    PASS
+light  py     16     -              -       -         -         -        1.21      1.54      2.41       -         -         yes    PASS
+light  png    16     -              -       -         -         -        1.26      1.54      2.41       -         -         yes    PASS
+light  wav    16     -              -       -         -         -        1.21      1.54      2.41       -         -         yes    PASS
+light  glb    16     -              -       -         -         -        1.21      2.38      2.41       -         -         yes    PASS
+light  json   16     -              -       -         -         -        1.21      2.09      2.41       -         -         yes    PASS
+light  md     40     MD           6.5      2.49      3.07      5.90     13.57      3.02      3.07      5.90      5.90       yes    PASS
+light  py     40     PY           6.5      2.49      2.79      6.62     13.28      2.74      2.78      6.62      6.62       yes    PASS
+light  txt    40     TXT          6.5      2.49      3.07      4.78     13.57      3.02      3.07      4.78      4.78       yes    PASS
+light  json   40     JSON           6      2.49      2.79      2.73     13.28      2.76      2.78      2.73      2.73       yes    PASS
+light  xlsx   40     XLSX        6.25      2.49      2.79      2.74     13.28      2.74      2.78      2.74      2.74       yes    PASS
+light  pptx   40     PPTX        6.25      2.49      3.07      2.74     13.57      2.74      2.78      2.74      2.74       yes    PASS
+light  html   40     HTML           6      2.49      2.79      2.57     13.28      2.74      2.78      2.57      2.57       yes    PASS
+light  docx   40     DOCX        5.75      2.49      3.07      2.60     13.57      3.02      3.07      2.60      2.60       yes    PASS
+light  png    40     JPEG        6.25      2.49      2.85      2.56     13.34      2.74      2.78      2.56      2.56       yes    PASS
+light  png    40     WEBP         5.5      2.49      2.85      2.66     13.34      2.74      2.78      2.66      2.66       yes    PASS
+light  png    40     HEIC         6.5      2.49      2.85      3.13     13.34      2.74      2.78      3.13      3.13       yes    PASS
+light  glb    40     GLTF         6.5      2.49      2.79      2.65     13.28      2.77      2.78      2.65      2.65       yes    PASS
+light  json   40     YAML           6      2.49      2.79      2.68     13.28      2.76      2.78      2.68      2.68       yes    PASS
+light  txt    40     MMMM        5.25      2.49      3.07      2.70     13.57      3.02      3.07      2.70      2.70       yes    PASS
+light  txt    40     WWWW         4.5      2.49      3.07      2.88     13.57      3.02      3.07      2.88      2.88       yes    PASS
+dark   txt    40     TXT          6.5      2.49      3.07      4.78     13.57      3.02      3.07      4.78      4.78       yes    PASS
+dark   md     40     MD           6.5      2.49      3.07      5.90     13.57      3.02      3.07      5.90      5.90       yes    PASS
+dark   docx   40     DOCX        5.75      2.49      3.07      2.60     13.57      3.02      3.07      2.60      2.60       yes    PASS
+dark   pdf    40     PDF          6.5      2.49      2.79      4.42     13.28      2.74      2.78      4.42      4.42       yes    PASS
+dark   xlsx   40     XLSX        6.25      2.49      2.79      2.74     13.28      2.74      2.78      2.74      2.74       yes    PASS
+dark   csv    40     CSV          6.5      2.49      3.07      4.24     13.57      3.02      3.07      4.24      4.24       yes    PASS
+dark   pptx   40     PPTX        6.25      2.49      3.07      2.74     13.57      2.74      2.78      2.74      2.74       yes    PASS
+dark   py     40     PY           6.5      2.49      2.79      6.62     13.28      2.74      2.78      6.62      6.62       yes    PASS
+dark   json   40     JSON           6      2.49      2.79      2.73     13.28      2.76      2.78      2.73      2.73       yes    PASS
+dark   html   40     HTML           6      2.49      2.79      2.57     13.28      2.74      2.78      2.57      2.57       yes    PASS
+dark   svg    40     SVG          6.5      2.49      2.68      4.06     13.17      2.63      2.67      4.06      4.06       yes    PASS
+dark   png    40     PNG          6.5      2.49      2.85      3.88     13.34      2.74      2.78      3.88      3.88       yes    PASS
+dark   wav    40     WAV          6.5      2.49      2.79      3.76     13.28      2.74      2.78      3.76      3.76       yes    PASS
+dark   mp4    40     MP4          6.5      2.49      3.18      4.24     13.68      3.17      3.18      4.24      4.24       yes    PASS
+dark   glb    40     GLB          6.5      2.49      2.79      4.06     13.28      2.77      2.78      4.06      4.06       yes    PASS
+dark   zip    40     ZIP          6.5      2.49      2.79      5.87     13.28      2.78      2.78      5.87      5.87       yes    PASS
+dark   bin    40     BIN          6.5      2.49       -        5.33       -         -         -        5.33      5.33       yes    PASS
+dark   txt    20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
+dark   md     20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
+dark   docx   20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
+dark   pdf    20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
+dark   xlsx   20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
+dark   csv    20     -              -       -         -         -        1.67      1.19      2.87       -         -         yes    PASS
+dark   pptx   20     -              -       -         -         -        1.67      1.13      2.54       -         -         yes    PASS
+dark   py     20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
+dark   ts     20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
+dark   json   20     -              -       -         -         -        1.34      1.96      2.54       -         -         yes    PASS
+dark   html   20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
+dark   svg    20     -              -       -         -         -        1.21      1.29      2.41       -         -         yes    PASS
+dark   png    20     -              -       -         -         -        1.41      1.13      2.54       -         -         yes    PASS
+dark   wav    20     -              -       -         -         -        1.34      1.13      2.54       -         -         yes    PASS
+dark   mp4    20     -              -       -         -         -        1.80      2.94      3.00       -         -         yes    PASS
+dark   glb    20     -              -       -         -         -        1.34      2.47      2.54       -         -         yes    PASS
+dark   zip    20     -              -       -         -         -        1.34      2.54      2.54       -         -         yes    PASS
+dark   bin    20     -              -       -         -         -         -         -         -         -         -         yes    PASS
+dark   html   16     -              -       -         -         -        1.21      1.54      2.41       -         -         yes    PASS
+dark   md     16     -              -       -         -         -        1.43      1.56      2.63       -         -         yes    PASS
+dark   xlsx   16     -              -       -         -         -        1.21      1.54      2.41       -         -         yes    PASS
+dark   py     16     -              -       -         -         -        1.21      1.54      2.41       -         -         yes    PASS
+dark   png    16     -              -       -         -         -        1.26      1.54      2.41       -         -         yes    PASS
+dark   wav    16     -              -       -         -         -        1.21      1.54      2.41       -         -         yes    PASS
+dark   glb    16     -              -       -         -         -        1.21      2.38      2.41       -         -         yes    PASS
+dark   json   16     -              -       -         -         -        1.21      2.09      2.41       -         -         yes    PASS
+dark   md     40     MD           6.5      2.49      3.07      5.90     13.57      3.02      3.07      5.90      5.90       yes    PASS
+dark   py     40     PY           6.5      2.49      2.79      6.62     13.28      2.74      2.78      6.62      6.62       yes    PASS
+dark   txt    40     TXT          6.5      2.49      3.07      4.78     13.57      3.02      3.07      4.78      4.78       yes    PASS
+dark   json   40     JSON           6      2.49      2.79      2.73     13.28      2.76      2.78      2.73      2.73       yes    PASS
+dark   xlsx   40     XLSX        6.25      2.49      2.79      2.74     13.28      2.74      2.78      2.74      2.74       yes    PASS
+dark   pptx   40     PPTX        6.25      2.49      3.07      2.74     13.57      2.74      2.78      2.74      2.74       yes    PASS
+dark   html   40     HTML           6      2.49      2.79      2.57     13.28      2.74      2.78      2.57      2.57       yes    PASS
+dark   docx   40     DOCX        5.75      2.49      3.07      2.60     13.57      3.02      3.07      2.60      2.60       yes    PASS
+dark   png    40     JPEG        6.25      2.49      2.85      2.56     13.34      2.74      2.78      2.56      2.56       yes    PASS
+dark   png    40     WEBP         5.5      2.49      2.85      2.66     13.34      2.74      2.78      2.66      2.66       yes    PASS
+dark   png    40     HEIC         6.5      2.49      2.85      3.13     13.34      2.74      2.78      3.13      3.13       yes    PASS
+dark   glb    40     GLTF         6.5      2.49      2.79      2.65     13.28      2.77      2.78      2.65      2.65       yes    PASS
+dark   json   40     YAML           6      2.49      2.79      2.68     13.28      2.76      2.78      2.68      2.68       yes    PASS
+dark   txt    40     MMMM        5.25      2.49      3.07      2.70     13.57      3.02      3.07      2.70      2.70       yes    PASS
+dark   txt    40     WWWW         4.5      2.49      3.07      2.88     13.57      3.02      3.07      2.88      2.88       yes    PASS
+
+116 tiles measured (17 card types x 2 themes at 40, 18 types x 2 themes at 20, 8 tree rows x 2 themes at 16, 15 label-fit stress tiles x 2 themes at 40): 116 PASS, 0 FAIL.
