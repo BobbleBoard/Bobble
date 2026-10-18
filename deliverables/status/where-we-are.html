@@ -179,7 +179,7 @@
 
   <div class="glance">
     <div class="stat"><div class="k">Roadmap</div><div class="v">Step 1 of 6</div><div class="n">The corp harness has never run the 3D-game prompt end to end</div></div>
-    <div class="stat"><div class="k">Waiting on you</div><div class="v">4 items</div><div class="n">A file icon (A1–A4 or C), the quick panel's D′, Bonsai and Turbo as defaults, CI</div></div>
+    <div class="stat"><div class="k">Waiting on you</div><div class="v">3 items</div><div class="n">The quick panel's D′, Bonsai and Turbo as defaults, CI</div></div>
     <div class="stat"><div class="k">Reliability gaps</div><div class="v">8 open</div><div class="n">Loops, the 27B's cold start, compaction, swap</div></div>
     <div class="stat"><div class="k">Smaller bugs</div><div class="v">7 known</div><div class="n">None that blocks a task</div></div>
     <div class="stat"><div class="k">Roadmap step 4</div><div class="v">Rebuilt</div><div class="n">The quick panel, ⌘;, after your try</div></div>
@@ -194,6 +194,10 @@
       </li>
       <li><b>Google without setting up Google.</b> Bobble reads your Gmail, Google Calendar and contacts through the Mac's own Mail, Calendar and Contacts. The account goes in once with Apple's own Google sign-in (one button opens it), and Bobble names the account it found. Nothing to make at Google, no tutorial. Your-own-key stays folded under "Advanced".
         <figure style="margin:10px 0 4px"><img src="images/google-mac-found.png" alt="Connect Google: your Google account found in Mail, and Bobble reading it, both ticked" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>File icons, chosen and in the app.</b> Every file is now the page with a small ink mark of what is on it (lines, a grid, a chart, code, braces), and no extension on the icon, since the name beside it already says it. It appears on file cards, in the activity list, in the canvas tree and on attachments. On a file card, hovering fans a second sheet out behind the page and lifts it a touch, like your reference.
+        <figure style="margin:10px 0 4px"><img src="images/file-icons-cards.png" alt="File cards with the new page icons: text, markdown, pdf, document, spreadsheet, table, slides, code, json, archive and a blank page" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+        <figure style="margin:6px 0 4px"><img src="images/file-icons-hover.png" alt="The spreadsheet tile from rest to hover, frame by frame: a second sheet fans out behind the page, light and dark" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
       </li>
       <li><b>File-type icons, round 2: A and C developed.</b> A loses the coloured dot and comes four ways: pure ink, a faintly tinted well, the glyph drawn in the type's colour, or one accent stroke. All four have glyphs optically centred and balanced in weight. C now draws today's exact page outline, with the extension label and a small content mark inside it. A measured check of 116 tiles finds no overlaps, and at list size the mark alone tells the types apart.
         <figure style="margin:10px 0 4px"><img src="images/file-icons-round2.png" alt="Seven files on the file card: today, A1 to A4 and C, light and dark" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
@@ -344,7 +348,6 @@
     <p class="sub">Decisions only you can make. Nothing else is blocked on you.</p>
     <div class="table decide">
       <div class="row head"><span>Decision</span><span>Options</span><span>Since</span></div>
-      <div class="row"><span class="t">Pick a file-type icon</span><span class="d">Round 2: A1 pure ink, A2 tinted well, A3 hue glyph, A4 accent stroke, or C sheet & label (today's page). Nothing ships until you pick.</span><span class="d">10-17</span></div>
       <div class="row"><span class="t">The quick panel's D′?</span><span class="d">A stays shipped. D′ puts the app and Commands ⌘K inside the bar and drops A's ledge when ⌘K opens; the side-by-side is above.</span><span class="d">10-17</span></div>
       <div class="row"><span class="t">CI</span><span class="d">Needs a push to the public GitHub repo</span><span class="d">09-23</span></div>
       <div class="row"><span class="t">Bonsai as the default 27B? Qwen-Image Turbo as the image default?</span><span class="d">Both are now in the app and recommended. Bonsai: 7.2 GB against Q3's 13, 25 tok/s against 16, the same tool scores; still to run a long agent task. Turbo: 37 s against 97 s, 6.5 GB against 7.4, exact text where the default garbled it. Each is a one-line switch.</span><span class="d">10-16</span></div>

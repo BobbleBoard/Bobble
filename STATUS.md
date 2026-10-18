@@ -62,7 +62,7 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 - Design language: mostly wired. The Made card and the toolbar are left. The five design prototypes are redrawn in it.
 - Big-push tracks: mostly prototypes or plans.
 
-**Waiting on the user (§2).** Another try of the rebuilt quick panel (⌘;) and a word on its D′ idea; a file-type icon from round 2 (A1 pure ink, A2 tinted well, A3 hue glyph, A4 accent stroke, or C sheet & label); CI (unblocked). GitHub's old commits are left to GitHub's own clean-up (the user: fine within about a week).
+**Waiting on the user (§2).** Another try of the rebuilt quick panel (⌘;) and a word on its D′ idea; CI (unblocked). GitHub's old commits are left to GitHub's own clean-up (the user: fine within about a week).
 
 **Open (§7, §8).** 8 reliability gaps, 8 smaller bugs (the quick panel's short-answer one is fixed: its card fits the answer).
 
@@ -90,6 +90,10 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
   - Switching Google on ticks Mail, Calendar and Contacts.
   - The own-key steps moved under a closed "Advanced". Probe: `app-connectors-look.mjs`.
 - **Quick panel field back to A** (`38c279ca`): the tucked ledge, the original shadow and the 18px corners. The judge-picked "one piece" was reverted at the user's word. Their D′ idea (the app and Commands ⌘K inline, the ledge dropping on ⌘K) is prototyped, not shipped (`deliverables/quick-panel-polish-2026-10-17/cmp-A-vs-Dprime.png`).
+- **File icons, chosen and shipped** (the user: "I actually like these on their own better than C itself… these should have some subtle hover animation").
+  - Every file is now today's page with a small ink mark of its content and no extension on it: file cards, the activity chain, the canvas tree, the overview and attachments.
+  - The card's tile is a quiet well. On hover a second sheet fans out behind the page and the page lifts, as in the user's reference; none of it runs under reduced motion.
+  - `file-icons-look.mjs` checks each mark and the hover, frame by frame. Installed.
 - **File-type icons, round 2** (the user: "A and C look really promising… C has overlapping and cleanliness issues, and A has the awkward colour dots"). The key dot is gone from A, which now comes in four colour treatments with optically centred, weight-balanced glyphs. C now uses today's exact page outline, with the label and content mark inside it; 116 measured tiles have zero overlaps. `deliverables/file-icons-2026-10-17/round-2/`.
 - **Security scan before every commit** (the user's ask): tracked files and commit messages checked for names, email, artifact links, session paths and tokens.
 - **Quick panel polish** (`b317be2a`, from the user's try of ⌘;):
