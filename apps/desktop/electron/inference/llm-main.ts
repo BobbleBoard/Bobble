@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { cacheRoot, getCatalogModel, type LaunchProfile } from '@pi-desktop/inference';
+import { cacheRoot, getCatalogModel, type LaunchProfile, libraryRoot } from '@pi-desktop/inference';
 import {
   createIpcEventSender,
   createLogger,
@@ -864,6 +864,8 @@ const engineHandlers: IpcHandlers<EngineInvokeMap> = {
 /** Ids main can report on. Mirrors settings/engine-catalog.ts. */
 const KNOWN_ENGINE_IDS = [
   'llamacpp',
+  'llamacpp-prism',
+  'llamacpp-k2',
   'rapid-mlx',
   'dflash-mlx',
   'mlx-dspark',
@@ -896,11 +898,20 @@ export function registerLlmIpc(ipcMain: IpcMain, allowSender: (event: unknown) =
    * so. A server belonging to a LIVE app always has a live parent, so a second
    * window or a concurrent run is never touched.
    */
-  reapOrphanedServers([path.join(cacheRoot(), 'llamacpp'), path.join(cacheRoot(), 'engines')], {
-    ps: () => execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8' }),
-    kill: (pid) => process.kill(pid),
-    log: (message, meta) => log.info(message, meta),
-  });
+  reapOrphanedServers(
+    [
+      path.join(cacheRoot(), 'llamacpp'),
+      path.join(cacheRoot(), 'engines'),
+      // An mlx-vlm server runs from uv's cache, but its --model is the
+      // library's MLX shelf, which is what marks it as ours.
+      path.join(libraryRoot(), 'LLM', 'MLX'),
+    ],
+    {
+      ps: () => execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8' }),
+      kill: (pid) => process.kill(pid),
+      log: (message, meta) => log.info(message, meta),
+    },
+  );
   /*
    * PI_E2E_NO_SERVER already means "this window is not here to talk to a model"
    * — it skips the chat server in the renderer. It did NOT skip the inference

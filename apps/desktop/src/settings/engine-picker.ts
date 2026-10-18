@@ -109,6 +109,7 @@ export function formatOfRepo(repo: string, files: readonly string[] = []): Engin
 
 /** Why this engine cannot run here, or undefined when it can. */
 function blockerFor(spec: EngineSpec, model: PickerModel, host: PickerHost): string | undefined {
+  if (spec.modelBound !== undefined) return `runs ${spec.modelBound} only`;
   if (!spec.formats.includes(model.format)) {
     return `does not load ${model.format} weights`;
   }

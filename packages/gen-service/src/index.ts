@@ -23,6 +23,7 @@ export {
   getModel,
   jobFootprintGB,
   MODALITY_CATALOG,
+  mfluxRequirement,
   modelsForModality,
   previewCostGB,
   requiresLicenseGate,

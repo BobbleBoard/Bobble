@@ -39,6 +39,8 @@
  * `draftFor` and are never counted as a family of their own.
  */
 
+import { variantById } from '@pi-desktop/inference/llamacpp-variants';
+
 /** What a model MAKES. The axis the user asked to filter on. */
 export type OutputModality = 'text' | 'image' | 'video' | 'audio' | '3d';
 
@@ -151,6 +153,55 @@ export interface RecommendedVariant {
    * for activations beside it.
    */
   readonly minMemoryGB?: number;
+  /**
+   * The engine this model runs on when it is not the one the app ships — an id
+   * from llamacpp-variants.ts. The user: "if we add a specialized inference
+   * engine that model is in the recommended tab ... just note right there on
+   * download". So the Download carries {@link engineNote}, and the engine is
+   * fetched with the weights.
+   */
+  readonly engineVariant?: string;
+}
+
+/**
+ * The line beside a Download for a model that brings its own engine.
+ *
+ * Says the three things someone would want before pressing it: that there is a
+ * second thing coming, whose it is, and what it costs — megabytes for a release
+ * binary, minutes for one built on this Mac. Undefined for an unknown id, so a
+ * stale catalog row shows no line rather than a wrong one.
+ */
+export function engineNote(variantId: string): string | undefined {
+  const server = SERVER_ENGINES[variantId];
+  if (server !== undefined)
+    return `Comes with its own engine: ${server.name}, set up on first start.`;
+  const engine = variantById(variantId);
+  if (engine === undefined) return undefined;
+  const name = engine.shortName ?? engine.displayName;
+  const asset = engine.prebuilt?.['darwin-arm64'];
+  if (asset !== undefined) {
+    const mb = Math.max(1, Math.round(asset.sizeBytes / 1e6));
+    return `Comes with its own engine: ${name}, ${mb} MB.`;
+  }
+  // Short enough for a row: the full story (Xcode's tools, minutes) is the
+  // hover text and the first start's own progress line.
+  return `Comes with its own engine: ${name}, built on first start.`;
+}
+
+/**
+ * Engines a model brings that are not llama.cpp builds: Python servers the app
+ * sets up through uv the first time the model starts (mlx-manager.ts).
+ */
+const SERVER_ENGINES: Record<string, { readonly name: string; readonly why: string }> = {
+  'mlx-vlm': {
+    name: 'mlx-vlm',
+    why: 'DiffusionGemma writes 256 tokens at a time and refines them together; only mlx-vlm has that sampler.',
+  },
+};
+
+/** Why a model's engine is not the standard one, for the hover text. */
+export function engineWhy(variantId: string): string | undefined {
+  return SERVER_ENGINES[variantId]?.why ?? variantById(variantId)?.why;
 }
 
 /** The verdict a card shows for this machine. */
@@ -338,6 +389,60 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
     ],
   },
   {
+    id: 'diffusiongemma',
+    name: 'DiffusionGemma',
+    org: 'google',
+    output: 'text',
+    fast: true,
+    blurb:
+      'A diffusion language model: it drafts a whole block of text at once, ' +
+      'so replies and tool calls land in seconds.',
+    /*
+     * MEASURED 2026-10-16/17 on the 24 GB M5 Pro: 44–101 tok/s, a tool call in
+     * 0.28 s, a six-task agent run at 5–9 s a task (the fastest of everything
+     * tried). Google's own numbers put it 5–20 points under its token-by-token
+     * twin. Needs the whole 24 GB to itself (peak 17.7 GB).
+     */
+    variants: [
+      {
+        repo: 'mlx-community/diffusiongemma-26B-A4B-it-4bit',
+        label: '26B-A4B',
+        paramsB: 26,
+        note: 'The fastest agent here, at some cost in accuracy.',
+        approxBytes: 16_575_472_949,
+        // MEASURED peak 17.7 GB: it fits a 24 GB Mac with nothing else loaded.
+        minMemoryGB: 18,
+        mlx: true,
+        engineVariant: 'mlx-vlm',
+      },
+    ],
+  },
+  {
+    id: 'k2-horizon',
+    name: 'K2 Horizon',
+    org: 'IFM',
+    output: 'text',
+    blurb: 'A new 0.9B architecture from IFM, with a 131k-token window.',
+    /*
+     * The catalog's first model the shipped engine cannot read at all
+     * (`general.architecture = k2-horizon`). IFM publishes only BF16, hence 2.2
+     * GB for 0.9B. Its engine is built from IFM's fork on first start: there is
+     * no release binary to fetch.
+     */
+    variants: [
+      {
+        repo: 'IFM/K2-Horizon-0.9B-GGUF',
+        label: '0.9B',
+        paramsB: 0.9,
+        note: 'Full precision only; the publisher ships no smaller files.',
+        approxBytes: 2_159_424_896,
+        minMemoryGB: 6,
+        mlx: true,
+        engineVariant: 'k2-horizon',
+      },
+    ],
+  },
+  {
     id: 'gemma4',
     name: 'Gemma 4',
     org: 'unsloth',
@@ -396,6 +501,39 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
         note: 'Q4 on a 32 GB machine, Q3 on 24 GB.',
         minMemoryGB: 20,
         mlx: true,
+      },
+    ],
+  },
+  {
+    id: 'bonsai2',
+    name: 'Ternary Bonsai 2',
+    org: 'prism-ml',
+    output: 'text',
+    fast: true,
+    blurb:
+      'Qwen3.8 27B in ternary weights: 7 GB instead of 13, faster, with room ' +
+      'left for a long conversation.',
+    /*
+     * MEASURED 2026-10-16/17 on the 24 GB M5 Pro against the Q3 27B the app runs
+     * today: 25 tok/s against 16 (36 on code with the DFlash2 drafter), the same
+     * tool-calling score on a strict 30-call test, and a six-task agent run done
+     * in 10–17 s a task against 19–27. It needs Prism ML's llama.cpp, which the
+     * Download names and fetches (see `engineVariant`).
+     */
+    variants: [
+      {
+        repo: 'prism-ml/Ternary-Bonsai-2-27B-gguf',
+        label: '27B',
+        paramsB: 27,
+        /* A fixed file, not a ladder: the standard bytes-per-weight table would
+           price this 27B at 14 GB for a Q3 that does not exist. PQ2_0 is the
+           measured one; PTQ1_0 (5.9 GB) stays in the picker. */
+        allow: ['Ternary-Bonsai-2-27B-PQ2_0.gguf'],
+        approxBytes: 7_206_168_928,
+        note: 'The 27B in 7 GB: a long window and a drafter fit beside it on 24 GB.',
+        minMemoryGB: 12,
+        mlx: true,
+        engineVariant: 'prism-ternary',
       },
     ],
   },

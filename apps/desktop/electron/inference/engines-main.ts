@@ -20,7 +20,7 @@
  * removed by deleting that directory, which is the property that makes a
  * one-click uninstall honest.
  */
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -34,7 +34,17 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { cacheRoot, libraryRoot } from '@pi-desktop/inference';
+import { promisify } from 'node:util';
+import {
+  cacheRoot,
+  installVariant,
+  K2_HORIZON_VARIANT,
+  type LlamaCppVariant,
+  libraryRoot,
+  llamacppDir,
+  PRISM_TERNARY_VARIANT,
+  prebuiltFor,
+} from '@pi-desktop/inference';
 import { ensureUv, findInstalledUv } from '@pi-desktop/web-tools';
 import type { EngineState } from '../ipc-contract';
 import {
@@ -513,7 +523,35 @@ export function writeComfyShim(): void {
   writeFileSync(path.join(dir, COMFY_MESH_ON_CPU_FILENAME), COMFY_MESH_ON_CPU_PY);
 }
 
+/**
+ * AN ENGINE VARIANT a model brought (llamacpp-variants.ts): installed when it
+ * has its build marker. Install fetches a release binary when the variant
+ * publishes one; a source build is left to its model's first start, which shows
+ * its own progress. Removing it is safe — the next start of its model brings it
+ * back.
+ */
+const execFileAsync = promisify(execFile);
+
+function variantOps(variant: LlamaCppVariant): EngineOps {
+  const dir = () => llamacppDir(variant.id);
+  return {
+    installed: () => existsSync(path.join(dir(), '.built.json')),
+    bytes: () => (existsSync(dir()) ? dirBytes(dir()) : undefined),
+    install: async () => {
+      if (prebuiltFor(variant) === undefined) {
+        throw new Error(`${variant.displayName} is built the first time its model starts`);
+      }
+      await installVariant({ variant, execFileImpl: execFileAsync });
+    },
+    uninstall: async () => {
+      rmSync(dir(), { recursive: true, force: true });
+    },
+  };
+}
+
 const OPS: Record<string, EngineOps> = {
+  'llamacpp-prism': variantOps(PRISM_TERNARY_VARIANT),
+  'llamacpp-k2': variantOps(K2_HORIZON_VARIANT),
   llamacpp: {
     installed: () => existsSync(llamaRoot()) && readdirSync(llamaRoot()).length > 0,
     bytes: () => (existsSync(llamaRoot()) ? dirBytes(llamaRoot()) : undefined),

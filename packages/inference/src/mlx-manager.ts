@@ -53,6 +53,50 @@ export const MLX_LM_PIN = '0.31.3';
  */
 export const TRANSFORMERS_PIN = '5.12.1';
 
+/**
+ * WHICH MLX SERVER a model runs on. `mlx-lm` is the default for every MLX
+ * model; `mlx-vlm` is the one a model needs when mlx-lm cannot run it at all.
+ *
+ * DiffusionGemma is that case. It does not decode token by token: it denoises a
+ * 256-token canvas at a time, and only mlx-vlm carries that sampler. Its own
+ * server (`mlx_vlm.server`) streams the canvases and parses Gemma 4's tool
+ * calls, so the engine is that server, pinned. MEASURED 2026-10-17 on a 24 GB
+ * M5 Pro with mlx-community's 4-bit build: a 237-token reply in 3.6 s (70.6
+ * tok/s), a tool call in 0.28 s (164 tok/s), prefill 560–890 tok/s.
+ */
+export type MlxServerKind = 'mlx-lm' | 'mlx-vlm';
+
+/**
+ * Pinned mlx-vlm for {@link MlxServerKind} `mlx-vlm`: 0.7.8 is the first
+ * release with `diffusion_gemma` and the block-streaming diffusion server.
+ */
+export const MLX_VLM_PIN = '0.7.8';
+
+/**
+ * mlx-vlm's prefix cache, set for a model that fills most of the machine.
+ *
+ * Off by default upstream, which made every turn re-read the whole prompt —
+ * MEASURED in the app on DiffusionGemma: 3.6–3.9k-token prompts, 0 cached, a
+ * first token 4.7–12 s after Enter on every turn. On, it still stored nothing
+ * on a 24 GB Mac: its automatic free-memory reserve (10% of the working set)
+ * is more than a 16 GB model leaves, so each checkpoint was skipped. A 0.25 GB
+ * reserve lets the conversation's checkpoint (264–472 MiB at ~3k tokens) be
+ * kept, and turn 2's prefill went 1.47 s → 0.13 s (3,112 of 3,129 tokens
+ * reused). Disk persistence stays off — it wrote 1.3 GB for two requests.
+ *
+ * ONE CHECKPOINT, NOT TWO. A 1.5 GB budget held two, and in the app beside the
+ * 17.7 GB peak that took a 24 GB Mac to 5% free with swap nearly full on the
+ * first turn (the OOM watchdog stopped the run). 0.6 GB keeps the latest turn's
+ * prefix, which is the one the next turn extends.
+ */
+export const MLX_VLM_PREFIX_CACHE_ENV: Readonly<Record<string, string>> = {
+  APC_ENABLED: '1',
+  APC_DISK_ENABLED: '0',
+  APC_MEMORY_MAX_GB: '0.6',
+  APC_MEMORY_RESERVE_GB: '0.25',
+  APC_EXACT_CACHE_ENTRIES: '1',
+};
+
 /** MLX is Apple-Silicon-only by construction (Metal). Gate the whole path on it. */
 export function isMlxSupported(
   platform: NodeJS.Platform = process.platform,
@@ -74,6 +118,8 @@ export interface MlxServerArgsConfig {
   readonly mlxLmPin?: string;
   /** `transformers` version pin for uv `--with` (default {@link TRANSFORMERS_PIN}). */
   readonly transformersPin?: string;
+  /** The server to run (default `mlx-lm`); see {@link MlxServerKind}. */
+  readonly server?: MlxServerKind;
   /** Python version uv provisions for the run (default 3.12). */
   readonly python?: string;
   /**
@@ -89,8 +135,13 @@ export interface MlxServerArgsConfig {
  * offline probe both take it from here. Pure.
  */
 export function mlxServerUvEnv(
-  cfg: Pick<MlxServerArgsConfig, 'mlxLmPin' | 'transformersPin' | 'python'> = {},
+  cfg: Pick<MlxServerArgsConfig, 'mlxLmPin' | 'transformersPin' | 'python' | 'server'> = {},
 ): string[] {
+  // mlx-vlm brings the transformers it was released against; pinning ours
+  // beside it would be a second opinion on the same dependency.
+  if (cfg.server === 'mlx-vlm') {
+    return ['--no-project', '--python', cfg.python ?? '3.12', '--with', `mlx-vlm==${MLX_VLM_PIN}`];
+  }
   return [
     '--no-project',
     '--python',
@@ -111,6 +162,18 @@ export function mlxServerUvEnv(
  * {@link MLX_LM_PIN} / {@link TRANSFORMERS_PIN}).
  */
 export function assembleMlxServerArgs(cfg: MlxServerArgsConfig): string[] {
+  if (cfg.server === 'mlx-vlm') {
+    const command = [
+      'mlx_vlm.server',
+      '--model',
+      cfg.repo,
+      '--host',
+      cfg.host,
+      '--port',
+      String(cfg.port),
+    ];
+    return uvRunArgs(mlxServerUvEnv(cfg), command, { offline: cfg.offline });
+  }
   const command = [
     'mlx_lm.server',
     '--model',
@@ -191,6 +254,8 @@ export interface CreateMlxSupervisorOptions {
   readonly port?: number;
   readonly draftRepo?: string;
   readonly mlxLmPin?: string;
+  /** The server to run (default `mlx-lm`); see {@link MlxServerKind}. */
+  readonly server?: MlxServerKind;
   /**
    * Health timeout. Longer than llama.cpp's default: first launch resolves uv +
    * `mlx-lm` (and Metal wheels) AND loads multi-GB weights into unified memory
@@ -220,11 +285,17 @@ export function createMlxSupervisor(
   },
 ): LlamaServerSupervisor {
   const host = opts.host ?? '127.0.0.1';
-  const uvEnv = mlxServerUvEnv({ mlxLmPin: opts.mlxLmPin });
+  const uvEnv = mlxServerUvEnv({
+    mlxLmPin: opts.mlxLmPin,
+    ...(opts.server !== undefined ? { server: opts.server } : {}),
+  });
   let offline = false;
   return new LlamaServerSupervisor({
     serverPath: opts.uvPath,
     modelPath: opts.repo, // unused by buildArgsFn; kept for logging/parity
+    // uv runs the server as its child: signal the group, or a kill orphans it.
+    processGroup: true,
+    ...(opts.server === 'mlx-vlm' ? { env: { ...process.env, ...MLX_VLM_PREFIX_CACHE_ENV } } : {}),
     launchMode: 'fast-text', // placeholder — buildArgsFn overrides the argv
     host,
     port: opts.port,
@@ -240,6 +311,7 @@ export function createMlxSupervisor(
         port,
         draftRepo: opts.draftRepo,
         mlxLmPin: opts.mlxLmPin,
+        ...(opts.server !== undefined ? { server: opts.server } : {}),
         offline,
       }),
     spawnFn: opts.spawnFn,

@@ -133,7 +133,11 @@ describe('catalog', () => {
 
   it('every VERIFIED entry carries bytes>0 + a sha; reserved entries may be bytes:0', () => {
     for (const m of CATALOG) {
-      if (m.verified) {
+      if (m.verified && m.mlxServer !== undefined) {
+        // A whole MLX repo, not one file: the store checks every file against
+        // the sha Hugging Face lists for it (download-repo.ts).
+        for (const f of m.files) expect(f.bytes).toBeGreaterThan(0);
+      } else if (m.verified) {
         for (const f of m.files) {
           expect(f.bytes).toBeGreaterThan(0);
           expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
@@ -243,7 +247,7 @@ describe('catalog', () => {
     expect(MLX_MODELS.length).toBeGreaterThanOrEqual(3);
     const tiers = new Set(MLX_MODELS.map((m) => m.tier));
     expect(tiers).toEqual(new Set(['fast', 'balanced', 'intelligent']));
-    for (const m of MLX_MODELS) {
+    for (const m of MLX_MODELS.filter((x) => x.mlxServer === undefined)) {
       expect(modelEngine(m)).toBe('mlx');
       expect(m.hfRepo).toMatch(/^mlx-community\//);
       expect(m.publisher?.handle).toBe('mlx-community');
@@ -254,6 +258,16 @@ describe('catalog', () => {
       expect(m.verified).toBe(false);
       for (const f of m.files) expect(f.bytes).toBe(0);
     }
+  });
+
+  it('runs DiffusionGemma on mlx-vlm’s server, downloaded like a GGUF', () => {
+    const dg = getCatalogModel('diffusiongemma-26b-a4b');
+    expect(dg?.engine).toBe('mlx');
+    expect(dg?.mlxServer).toBe('mlx-vlm');
+    expect(dg?.hfRepo).toBe('mlx-community/diffusiongemma-26B-A4B-it-4bit');
+    // The repo's real size, so the fit check and the download bar have a total.
+    expect(dg?.files[0]?.bytes).toBe(16_575_472_949);
+    expect(dg?.verified).toBe(true);
   });
 
   it('carries the canonical base repo for the Gemma-4 family (chat-template source)', () => {

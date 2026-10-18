@@ -164,8 +164,10 @@ function authHeaders(hfToken: string | undefined): Record<string, string> {
 
 // Matches GGUF quant tokens (with an optional Unsloth-Dynamic `UD-` prefix):
 // Q4_K_M, Q8_0, Q6_K, IQ4_XS, IQ2_M, UD-Q6_K_XL, BF16, F16, F32, MXFP4_MOE, TQ1_0…
+// and Prism ML's ternary PQ2_0 / PTQ1_0, which read as "Q2_0" / "Q1_0" without
+// their own alternatives — a label that names a different, real format.
 const QUANT_RE =
-  /(?:UD-)?(?:IQ\d+(?:_[A-Za-z0-9]+)*|Q\d+(?:_[A-Za-z0-9]+)*|BF16|F32|F16|MXFP4(?:_[A-Za-z0-9]+)*|TQ\d+_\d+)/gi;
+  /(?:UD-)?(?:IQ\d+(?:_[A-Za-z0-9]+)*|PTQ\d+_\d+|PQ\d+_\d+|Q\d+(?:_[A-Za-z0-9]+)*|BF16|F32|F16|MXFP4(?:_[A-Za-z0-9]+)*|TQ\d+_\d+)/gi;
 
 const MMPROJ_RE = /mmproj/i;
 // "mtp-foo.gguf", ".../mtp-foo.gguf", "MTP/foo.gguf" — a real MTP head/dir.

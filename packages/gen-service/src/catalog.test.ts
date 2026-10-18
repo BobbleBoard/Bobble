@@ -8,6 +8,7 @@ import {
   type License,
   MODALITY_CATALOG,
   type ModalityModel,
+  mfluxRequirement,
   modelsForModality,
   previewCostGB,
   requiresLicenseGate,
@@ -154,10 +155,12 @@ describe('license gating', () => {
     expect(gated).toContain('ltx-2');
     // Correction #8: FLUX.1-dev GGUF is NON-COMMERCIAL now → gated.
     expect(gated).toContain('flux1-dev-gguf');
-    // The Apache mflux image models stay ungated; Qwen-Image 2.1 (research
-    // licence, non-commercial) is the one mflux entry that gates.
+    // The Apache mflux image models stay ungated; Qwen-Image 2.1 and its
+    // Turbo (research licence, non-commercial) are the mflux entries that gate.
     for (const m of modelsForModality('image')) {
-      if (m.backend === 'mflux') expect(requiresLicenseGate(m)).toBe(m.id === 'qwen-image-2.1');
+      if (m.backend === 'mflux') {
+        expect(requiresLicenseGate(m)).toBe(m.id.startsWith('qwen-image-2.1'));
+      }
     }
   });
 
@@ -560,5 +563,33 @@ describe('previewCostGB', () => {
     expect(previewCostGB(512 * 512)).toBeLessThan(0.5);
     expect(previewCostGB(1024 * 1024)).toBeGreaterThanOrEqual(1.4);
     expect(previewCostGB(1024 * 1024)).toBeLessThan(2);
+  });
+});
+
+describe('Qwen-Image 2.1 Turbo, on the mflux release it needs', () => {
+  const turbo = getModel('qwen-image-2.1-turbo');
+
+  it('runs on mflux 0.23.0 from PyPI with Pillow held below 13, not on the pin', () => {
+    expect(turbo?.mflux?.version).toBe('0.23.0');
+    expect(turbo?.mflux && mfluxRequirement(turbo.mflux)).toBe('mflux==0.23.0');
+    expect(turbo?.auxDeps).toEqual(['pillow>=12.3,<13']);
+    expect(turbo?.mflux?.wheel).toBeUndefined();
+  });
+
+  it('loads OsaurusAI’s 4-bit mflux save as the turbo base model, 8 steps, no previews', () => {
+    expect(turbo?.mflux?.command).toBe('mflux-generate-qwen-2.1');
+    expect(turbo?.mflux?.model).toBe('OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit');
+    expect(turbo?.mflux?.baseModel).toBe('qwen-image-2.1-turbo');
+    expect(turbo?.defaultSteps).toBe(8);
+    expect(turbo?.previews).toBe(false);
+    expect(turbo?.license).toBe('research-nc');
+  });
+
+  it('leaves every other mflux model on the pin', () => {
+    for (const m of modelsForModality('image')) {
+      if (m.mflux !== undefined && m.id !== 'qwen-image-2.1-turbo') {
+        expect(mfluxRequirement(m.mflux)).toBeUndefined();
+      }
+    }
   });
 });

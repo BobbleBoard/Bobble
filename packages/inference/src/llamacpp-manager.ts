@@ -75,7 +75,7 @@ async function pathExists(p: string): Promise<boolean> {
 }
 
 /** Recursively locate an executable by name within a directory tree. */
-async function findExecutable(root: string, name: string): Promise<string | undefined> {
+export async function findExecutable(root: string, name: string): Promise<string | undefined> {
   const entries = await readdir(root, { withFileTypes: true }).catch(() => undefined);
   if (entries === undefined) return undefined;
   for (const entry of entries) {

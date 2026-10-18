@@ -56,7 +56,7 @@ export interface LlamaChildProcess {
 export type LlamaSpawnFn = (
   command: string,
   args: string[],
-  options: { env: Record<string, string | undefined> },
+  options: { env: Record<string, string | undefined>; detached?: boolean },
 ) => LlamaChildProcess;
 
 export type SupervisorEvent =
@@ -392,6 +392,14 @@ export interface SupervisorOptions {
   readonly chatTemplateKwargs?: Readonly<Record<string, string | number | boolean>>;
   readonly extraArgs?: readonly string[];
   readonly env?: Record<string, string | undefined>;
+  /**
+   * Run the server in its OWN PROCESS GROUP and signal the group. For a server
+   * started through a launcher — `uv run … mlx_vlm.server` — the process this
+   * supervisor holds is uv, and a SIGKILL to uv leaves its Python child running
+   * with the whole model resident (MEASURED 2026-10-17: a 16 GB DiffusionGemma
+   * server outlived the app). Signalling `-pid` reaches both.
+   */
+  readonly processGroup?: boolean;
 
   /**
    * Parent-death watchdog factory. When provided, each spawned llama-server is
@@ -688,7 +696,10 @@ export class LlamaServerSupervisor {
       if (this.disposed) return false;
     }
     const args = this.buildArgs();
-    const child = this.spawnFn(this.opts.serverPath, args, { env });
+    const child = this.spawnFn(this.opts.serverPath, args, {
+      env,
+      ...(this.opts.processGroup === true ? { detached: true } : {}),
+    });
     this.child = child;
     this.wireChild(child);
     // Arm the parent-death watchdog immediately (before health) so even a
@@ -697,11 +708,7 @@ export class LlamaServerSupervisor {
     const healthy = await this.pollHealth();
     if (!healthy) {
       // Health never came up; kill this instance and let restart logic decide.
-      try {
-        child.kill('SIGKILL');
-      } catch {
-        // already gone
-      }
+      this.signalChild(child, 'SIGKILL');
       if (this.child === child) this.child = null;
       return false;
     }
@@ -829,11 +836,7 @@ export class LlamaServerSupervisor {
 
   /** SIGTERM, then SIGKILL after killGraceMs; resolves only once the process is gone. */
   private async stopChild(child: LlamaChildProcess): Promise<void> {
-    try {
-      child.kill('SIGTERM');
-    } catch {
-      // already gone
-    }
+    this.signalChild(child, 'SIGTERM');
     await new Promise<void>((resolve) => {
       let settled = false;
       const finish = (): void => {
@@ -848,9 +851,7 @@ export class LlamaServerSupervisor {
       // The ONLY thing that proves the memory is back.
       child.on('exit', finish);
       this.killTimer = setTimeout(() => {
-        try {
-          child.kill('SIGKILL');
-        } catch {
+        if (!this.signalChild(child, 'SIGKILL')) {
           // already gone — 'exit' has fired or is about to
           finish();
           return;
@@ -899,10 +900,28 @@ export class LlamaServerSupervisor {
     const child = this.child;
     this.child = null;
     if (child === null) return;
+    this.signalChild(child, 'SIGKILL');
+  }
+
+  /**
+   * Signal the server — its whole process group when {@link
+   * SupervisorOptions.processGroup} is set — and say whether it was there to
+   * receive it.
+   */
+  private signalChild(child: LlamaChildProcess, signal: 'SIGTERM' | 'SIGKILL'): boolean {
+    if (this.opts.processGroup === true && child.pid !== undefined && child.pid > 0) {
+      try {
+        process.kill(-child.pid, signal);
+        return true;
+      } catch {
+        // No such group (already gone, or never detached): the child itself.
+      }
+    }
     try {
-      child.kill('SIGKILL');
+      child.kill(signal);
+      return true;
     } catch {
-      // already gone
+      return false;
     }
   }
 }

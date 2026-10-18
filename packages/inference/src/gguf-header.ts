@@ -140,6 +140,39 @@ export async function readGgufStrings(
   }
 }
 
+/**
+ * Every metadata KEY a GGUF's header declares, in order, without their values.
+ *
+ * What it is for: some builds are needed because of what a file SAYS rather than
+ * what architecture it is. Ternary Bonsai declares `general.architecture =
+ * qwen35`, which every llama.cpp knows, and carries `prism.hadamard.*` beside
+ * it: the rotation only Prism ML's build applies. Upstream loads the F16 file of
+ * the same model without complaint and generates nonsense, so the routing key
+ * has to be the keys themselves (see llamacpp-variants.ts).
+ */
+export async function readGgufKeys(path: string): Promise<string[]> {
+  const handle = await open(path, 'r');
+  try {
+    const c = new Cursor(handle);
+    const magic = Buffer.alloc(4);
+    await handle.read(magic, 0, 4, 0);
+    if (magic.toString('latin1') !== 'GGUF') throw new Error('gguf: bad magic');
+    c.pos = 4;
+    const version = await c.u32();
+    if (version < 2 || version > 3) throw new Error(`gguf: unsupported version ${version}`);
+    await c.u64(); // tensor count
+    const nkv = await c.u64();
+    const keys: string[] = [];
+    for (let i = 0; i < nkv; i++) {
+      keys.push(await c.string());
+      await skipValue(c, await c.u32());
+    }
+    return keys;
+  } finally {
+    await handle.close();
+  }
+}
+
 /** The chat template a GGUF carries, or undefined when it has none. */
 export async function ggufChatTemplate(path: string): Promise<string | undefined> {
   const kv = await readGgufStrings(path, ['tokenizer.chat_template']);

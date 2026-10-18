@@ -158,6 +158,14 @@ export interface EngineSpec {
    * would give us two of them able to disagree about which build is current.
    */
   readonly autoInstalls?: boolean;
+  /**
+   * AN ENGINE ONE MODEL BROUGHT, named here: "Ternary Bonsai". A build like
+   * Prism ML's llama.cpp exists to read one family's weights (llamacpp-variants
+   * .ts); it arrives with that model and is chosen for it automatically. It is
+   * listed so a person can see what is on their disk, and it is never offered
+   * as a way to run anything else — every chooser skips it.
+   */
+  readonly modelBound?: string;
 }
 
 const GB = 1024 ** 3;
@@ -177,6 +185,37 @@ export const ENGINES: readonly EngineSpec[] = [
     rank: 10,
     approxBytes: 26 * MB,
     autoInstalls: true,
+  },
+  {
+    /* Engine variants (packages/inference llamacpp-variants.ts): extra llama.cpp
+       builds that one model family needs. They install with the model. */
+    id: 'llamacpp-prism',
+    name: 'llama.cpp (Prism ML)',
+    blurb: 'Reads Ternary Bonsai’s ternary weights, which the standard build cannot.',
+    role: 'general',
+    platforms: ['darwin'],
+    formats: ['gguf'],
+    gpuVendors: ['apple'],
+    wired: true,
+    modalities: ['text'],
+    requiresAppleSilicon: true,
+    approxBytes: 12 * MB,
+    autoInstalls: true,
+    modelBound: 'Ternary Bonsai',
+  },
+  {
+    id: 'llamacpp-k2',
+    name: 'llama.cpp (IFM K2)',
+    blurb: 'Reads K2 Horizon’s new architecture. Built on this Mac from IFM’s fork.',
+    role: 'general',
+    platforms: ['darwin'],
+    formats: ['gguf'],
+    gpuVendors: ['apple'],
+    wired: true,
+    modalities: ['text'],
+    requiresAppleSilicon: true,
+    autoInstalls: true,
+    modelBound: 'K2 Horizon',
   },
   {
     id: 'rapid-mlx',
@@ -632,7 +671,7 @@ export function enginesFor(
   engines: readonly EngineSpec[] = ENGINES,
 ): EngineSpec[] {
   return engines
-    .filter((e) => e.modalities.includes(modality))
+    .filter((e) => e.modalities.includes(modality) && e.modelBound === undefined)
     .filter((e) => engineSupport(e, host).supported)
     .sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0));
 }
@@ -681,6 +720,11 @@ export function baselineEngine(
   return enginesFor(modality, host, engines).find((e) => e.baseline === true);
 }
 
+/** The engines a person may choose to run a model on: not the ones a model brought. */
+export function choosableEngines(engines: readonly EngineSpec[] = ENGINES): EngineSpec[] {
+  return engines.filter((e) => e.modelBound === undefined);
+}
+
 /**
  * Supported engines first (install order), unsupported last — the user asked for the
  * greyed-out ones "at bottom". Within each group the order in {@link ENGINES}
@@ -712,7 +756,9 @@ export function recommendedEngine(
    * a first-run install is how a fresh machine ends up with an engine nothing
    * can talk to.
    */
-  const supported = engines.filter((e) => e.wired === true && engineSupport(e, host).supported);
+  const supported = engines.filter(
+    (e) => e.wired === true && e.modelBound === undefined && engineSupport(e, host).supported,
+  );
   const preference: EngineRole[] = ['single-user', 'general', 'concurrency', 'npu'];
   for (const role of preference) {
     const hit = supported.find((e) => e.role === role);

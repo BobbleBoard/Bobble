@@ -30,6 +30,7 @@ import { type JSX, useEffect, useRef, useState } from 'react';
 import { cx } from '../onboarding/cx';
 import { OrgAvatar } from '../settings/brand-icons';
 import { DownloadBar } from './DownloadBar';
+import { EngineNote } from './EngineNote';
 import { quickPickFor, type RecommenderHost } from './model-recommender';
 import { compactBytes } from './models-layout';
 import { hueForOutput, Pill } from './Pill';
@@ -229,6 +230,14 @@ export function FamilyCard({
             {v.note !== undefined ? (
               <span className="mt-0.5 block truncate text-caption text-text-muted">{v.note}</span>
             ) : null}
+            {/* Only before it is on disk: once downloaded, the engine is too. */}
+            {v.engineVariant !== undefined && !have ? (
+              <EngineNote
+                variantId={v.engineVariant}
+                className="mt-0.5"
+                testid={`engine-note-${v.repo}`}
+              />
+            ) : null}
           </span>
         </button>
         {have ? (
@@ -386,6 +395,15 @@ export function FamilyCard({
                 </span>
               ) : null}
             </span>
+            {/* The Quick Download beside it fetches a second thing, so say so
+                here — a one-version family has no rows for the line to live in. */}
+            {quick?.variant.engineVariant !== undefined && !quickHave ? (
+              <EngineNote
+                variantId={quick.variant.engineVariant}
+                className="mt-0.5"
+                testid={`family-engine-note-${family.id}`}
+              />
+            ) : null}
           </span>
         </button>
 

@@ -77,6 +77,26 @@ describe('orphanedServers', () => {
     ]);
   });
 
+  it('reaps an orphaned mlx-vlm server by the library folder it was serving', () => {
+    // MEASURED 2026-10-17: the app was killed and `uv run … mlx_vlm.server`
+    // stayed up with a 16 GB model. It runs from uv's cache, so the library's
+    // MLX shelf in its --model is what marks it as ours.
+    const lib = '/lib/LLM/MLX';
+    const rows = [
+      {
+        pid: 20,
+        ppid: 1,
+        command: `/h/.local/bin/uv run --no-project --python 3.12 --with mlx-vlm==0.7.8 mlx_vlm.server --model ${lib}/dg --port 1`,
+      },
+      {
+        pid: 21,
+        ppid: 1,
+        command: `/h/.cache/uv/x/bin/python mlx_vlm.server --model /elsewhere/dg`,
+      },
+    ];
+    expect(orphanedServers(rows, ['/c/llamacpp', lib], 999).map((r) => r.pid)).toEqual([20]);
+  });
+
   it('cannot select the current process', () => {
     const rows = parseProcessRows(`${process.pid} 1 ${ROOT}/llama-server -m x.gguf`);
     expect(orphanedServers(rows, ROOT)).toEqual([]);

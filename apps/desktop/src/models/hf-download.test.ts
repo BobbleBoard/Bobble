@@ -251,6 +251,9 @@ describe('quantLabel', () => {
   it('pulls the quant out of the filename when the parse fell back to it', () => {
     expect(quantLabel('model-Q4_K_M.gguf', 'x/model-Q4_K_M.gguf')).toBe('Q4_K_M');
     expect(quantLabel(undefined, 'Qwen3.8-27B-UD-IQ3_XXS.gguf')).toBe('UD-IQ3_XXS');
+    // Prism ML's ternary formats, not the unrelated Q2_0 / Q1_0 inside them.
+    expect(quantLabel(undefined, 'Ternary-Bonsai-2-27B-PQ2_0.gguf')).toBe('PQ2_0');
+    expect(quantLabel(undefined, 'Ternary-Bonsai-2-27B-PTQ1_0.gguf')).toBe('PTQ1_0');
   });
 
   it('falls back to the stem when there is no quant in it at all', () => {

@@ -57,8 +57,8 @@ export function quantLabel(quant: string | undefined, filePath: string): string 
   return m?.[1] ?? stem;
 }
 
-/** UD-Q4_K_XL / IQ3_M / Q8_0 / BF16 / F16 — the shapes that actually appear. */
-const QUANT_IN_NAME = /((?:UD-)?(?:IQ|Q)\d[A-Z0-9_]*|BF16|F16|F32)/i;
+/** UD-Q4_K_XL / IQ3_M / Q8_0 / BF16 / F16 / PQ2_0 — the shapes that actually appear. */
+const QUANT_IN_NAME = /((?:UD-)?(?:IQ|PTQ|PQ|Q)\d[A-Z0-9_]*|BF16|F16|F32)/i;
 
 /**
  * The quant a text recipe's `allow` names, for its Download to ask for.

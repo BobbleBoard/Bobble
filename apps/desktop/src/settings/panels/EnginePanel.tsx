@@ -158,7 +158,9 @@ export function EnginePanel() {
                 <p className="mt-0.5 text-footnote text-text-secondary">{spec.blurb}</p>
                 {spec.autoInstalls === true && !installed ? (
                   <p className="mt-1 text-footnote text-text-muted">
-                    Installs itself with your first model.
+                    {spec.modelBound !== undefined
+                      ? `Arrives with ${spec.modelBound}.`
+                      : 'Installs itself with your first model.'}
                   </p>
                 ) : null}
                 {!support.supported ? (

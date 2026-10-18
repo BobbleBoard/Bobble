@@ -1,6 +1,8 @@
+import { LLAMACPP_VARIANTS } from '@pi-desktop/inference/llamacpp-variants';
 import { describe, expect, it } from 'vitest';
 import {
   availableOutputs,
+  engineNote,
   familySizeB,
   fitFor,
   type OutputModality,
@@ -166,5 +168,39 @@ describe('the curated recommended list', () => {
       expect(f.blurb.length).toBeGreaterThan(10);
       expect(f.variants.every((v) => v.repo.includes('/'))).toBe(true);
     }
+  });
+});
+
+describe('models that bring their own engine', () => {
+  const engineRows = RECOMMENDED_FAMILIES.flatMap((f) =>
+    f.variants.filter((v) => v.engineVariant !== undefined),
+  );
+
+  /*
+   * The user: "naturally if we add a specialized inference engine that model is
+   * in the recommended tab". An engine variant with no row here is an engine
+   * nobody can reach from the place they choose models.
+   */
+  it('puts every engine variant’s model on the Recommended tab', () => {
+    for (const engine of LLAMACPP_VARIANTS) {
+      expect(engineRows.map((v) => v.engineVariant)).toContain(engine.id);
+    }
+  });
+
+  it('names a real engine on every such row', () => {
+    for (const v of engineRows) expect(engineNote(v.engineVariant as string)).toBeDefined();
+  });
+
+  it('says whose engine and what it costs, before the Download is pressed', () => {
+    expect(engineNote('prism-ternary')).toBe(
+      'Comes with its own engine: Prism ML’s llama.cpp, 12 MB.',
+    );
+    expect(engineNote('k2-horizon')).toBe(
+      'Comes with its own engine: IFM’s llama.cpp, built on first start.',
+    );
+    expect(engineNote('mlx-vlm')).toBe(
+      'Comes with its own engine: mlx-vlm, set up on first start.',
+    );
+    expect(engineNote('no-such-engine')).toBeUndefined();
   });
 });

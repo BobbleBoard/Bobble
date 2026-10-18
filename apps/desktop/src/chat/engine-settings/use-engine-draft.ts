@@ -31,7 +31,8 @@ export function engineChoices(
 ): Array<{ id: string; name: string }> {
   const out: Array<{ id: string; name: string }> = [{ id: 'llamacpp', name: 'llama.cpp' }];
   for (const e of ENGINES) {
-    if (e.id === 'llamacpp' || !e.modalities.includes('text')) continue;
+    if (e.id === 'llamacpp' || !e.modalities.includes('text') || e.modelBound !== undefined)
+      continue;
     if (engines[e.id]?.installed === true) out.push({ id: e.id, name: e.name });
   }
   return out;

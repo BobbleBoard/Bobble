@@ -32,8 +32,9 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ExecFileFn } from './llamacpp-manager.js';
-import type { LlamaCppVariant } from './llamacpp-variants.js';
+import { downloadFile } from './download.js';
+import { type ExecFileFn, findExecutable } from './llamacpp-manager.js';
+import { type LlamaCppVariant, prebuiltFor } from './llamacpp-variants.js';
 import { llamacppDir, rerootRecorded } from './paths.js';
 
 /** Source archive URL for a pinned commit. Stable for the life of the commit. */
@@ -56,6 +57,8 @@ interface VariantMarker {
   readonly commit: string;
   readonly serverPath: string;
   readonly archiveSha256: string;
+  /** The release asset it came from, when it was downloaded rather than built. */
+  readonly prebuilt?: string;
 }
 
 const MARKER = '.built.json';
@@ -259,4 +262,88 @@ export async function buildVariant(opts: BuildVariantOptions): Promise<VariantIn
   // The tarball is 37MB and has done its job; the tree it produced is what matters.
   await rm(archivePath, { force: true });
   return { variantId: variant.id, commit: built.commit, dir, serverPath, archiveSha256 };
+}
+
+/**
+ * Ensure `variant` is installed: its release binary when it publishes one for
+ * this machine, a source build otherwise.
+ *
+ * The release path is the pinned engine's path in miniature — download, check
+ * the sha256 the variant pins, unpack, find `llama-server` — and shares the
+ * build's marker, so a machine that once compiled the same commit keeps that
+ * build and a later switch to the release costs nothing. A digest mismatch is a
+ * hard error, never a fall back to compiling: a different binary under a pinned
+ * name is the one thing this must not run.
+ */
+export async function installVariant(opts: BuildVariantOptions): Promise<VariantInstall> {
+  const { variant, signal } = opts;
+  const asset = prebuiltFor(variant);
+  if (asset === undefined) return buildVariant(opts);
+
+  const dir = opts.dir ?? llamacppDir(variant.id);
+  const marker = join(dir, MARKER);
+  const existing = await readFile(marker, 'utf8')
+    .then((t) => JSON.parse(t) as VariantMarker)
+    .catch(() => undefined);
+  const existingServer =
+    existing === undefined ? undefined : rerootRecorded(existing.serverPath, dir);
+  if (
+    existing !== undefined &&
+    existingServer !== undefined &&
+    existing.commit === variant.source.commit &&
+    (await pathExists(existingServer))
+  ) {
+    return {
+      variantId: variant.id,
+      commit: existing.commit,
+      dir,
+      serverPath: existingServer,
+      archiveSha256: existing.archiveSha256,
+    };
+  }
+
+  await mkdir(dir, { recursive: true });
+  const archivePath = join(dir, asset.name);
+  const mb = Math.max(1, Math.round(asset.sizeBytes / 1e6));
+  opts.onProgress?.({ phase: 'fetch', note: `Downloading ${variant.displayName} (${mb} MB)` });
+  await downloadFile({
+    url: asset.url,
+    dest: archivePath,
+    expectedSha256: asset.sha256,
+    expectedBytes: asset.sizeBytes,
+    ...(signal !== undefined ? { signal } : {}),
+    ...(opts.fetchImpl !== undefined ? { fetchImpl: opts.fetchImpl } : {}),
+    headers: { 'user-agent': 'bobble' },
+  });
+
+  opts.onProgress?.({ phase: 'extract', note: `Unpacking ${variant.displayName}` });
+  const out = join(dir, 'release');
+  await rm(out, { recursive: true, force: true });
+  await mkdir(out, { recursive: true });
+  const extract =
+    opts.extract ??
+    (async (a, d) => {
+      await opts.execFileImpl('tar', ['-xzf', a, '-C', d], { timeout: 300_000 });
+    });
+  await extract(archivePath, out);
+  const serverPath = await findExecutable(out, 'llama-server');
+  if (serverPath === undefined) {
+    throw new Error(`${variant.displayName}: no llama-server in ${asset.name}`);
+  }
+  const installed: VariantMarker = {
+    variantId: variant.id,
+    commit: variant.source.commit,
+    serverPath,
+    archiveSha256: asset.sha256,
+    prebuilt: asset.name,
+  };
+  await writeFile(marker, `${JSON.stringify(installed, null, 2)}\n`);
+  await rm(archivePath, { force: true });
+  return {
+    variantId: variant.id,
+    commit: variant.source.commit,
+    dir,
+    serverPath,
+    archiveSha256: asset.sha256,
+  };
 }

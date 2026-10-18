@@ -23,7 +23,9 @@ export type CalibEngine =
   | 'dflash-mlx'
   | 'mlx-dspark'
   | 'omlx'
-  | 'vllm';
+  | 'vllm'
+  /** mlx-vlm's server: the engine of the models mlx-lm cannot run (DiffusionGemma). */
+  | 'mlx-vlm';
 
 /** How the engine is asked to speculate. `auto` = the engine's own choice. */
 export type CalibSpec =
@@ -111,6 +113,7 @@ const LABELS: Record<CalibEngine, string> = {
   'mlx-dspark': 'mlx-dspark',
   omlx: 'oMLX',
   vllm: 'vLLM',
+  'mlx-vlm': 'mlx-vlm',
 };
 
 const SPEC_LABEL: Record<CalibSpec, string> = {

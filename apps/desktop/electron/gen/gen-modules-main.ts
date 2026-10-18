@@ -39,6 +39,7 @@ import {
   type MfluxSaveOptions,
   MODALITY_CATALOG,
   type ModalityModel,
+  mfluxRequirement,
   mfluxSaveUvEnv,
   resolveWorkerScript,
   type WeightFile,
@@ -301,13 +302,25 @@ function warmSpecs(id: 'image' | 'audio', deps: GenModulePortsDeps): EnvWarmOpti
   if (id === 'audio') return [{ backend: 'mlx-audio' }];
   const workerScript = resolveWorkerScript(deps.workerScript);
   const wheels = new Set<string>();
+  // A newer PyPI mflux a model needs (Turbo's 0.23), with what goes beside it:
+  // warmed with the module so its first picture is offline-ready too.
+  const releases = new Map<string, readonly string[]>();
   for (const m of MODALITY_CATALOG) {
-    if (m.modality === 'image' && m.reserved !== true && m.mflux?.wheel !== undefined)
-      wheels.add(bundledWheelPath(workerScript, m.mflux.wheel));
+    if (m.modality !== 'image' || m.reserved === true || m.mflux === undefined) continue;
+    if (m.mflux.wheel !== undefined) wheels.add(bundledWheelPath(workerScript, m.mflux.wheel));
+    const release = mfluxRequirement(m.mflux);
+    if (release !== undefined) releases.set(release, m.auxDeps ?? []);
   }
   return [
     { backend: 'mflux' },
     ...[...wheels].map((mfluxWith): EnvWarmOptions => ({ backend: 'mflux', mfluxWith })),
+    ...[...releases].map(
+      ([mfluxWith, extraWith]): EnvWarmOptions => ({
+        backend: 'mflux',
+        mfluxWith,
+        ...(extraWith.length > 0 ? { extraWith } : {}),
+      }),
+    ),
   ];
 }
 

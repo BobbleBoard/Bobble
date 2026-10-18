@@ -71,6 +71,7 @@ import { setHfToken, useHfToken } from '../state/settings-store';
 import { hasRepo, useStoreModels } from '../state/store-models';
 import { BestForYourMachine } from './BestForYourMachine';
 import { DownloadAction } from './DownloadAction';
+import { EngineNote } from './EngineNote';
 import { FamilyCard } from './FamilyCard';
 import {
   type HfLadder,
@@ -1531,6 +1532,29 @@ export function ModelsView() {
    * rather than at the button means the card never has to know the difference.
    */
   const downloadVariant = async (family: RecommendedFamily, variant: RecommendedVariant) => {
+    /*
+     * AN MLX MODEL ON ITS OWN SERVER (DiffusionGemma) has no GGUF ladder to pick
+     * from: the curated entry downloads its repo whole, on the same bar. Keyed
+     * by the repo, which is what this row's progress and On disk read.
+     */
+    const mlxEntry = catalog.find((e) => e.hfRepo === variant.repo && e.engine === 'mlx');
+    if (installKindOf(family) === 'gguf' && mlxEntry !== undefined) {
+      setSelected(variant.repo);
+      setError(null);
+      if (!(await roomFor(mlxEntry.quants[0]?.bytes))) return;
+      setBusyId(variant.repo);
+      try {
+        const res = await window.piDesktop.invoke('llm:download-model', { modelId: mlxEntry.id });
+        if (res.success !== true && res.cancelled !== true && res.paused !== true) {
+          setError(res.error ?? 'the download could not start');
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'the download could not start');
+      }
+      await refreshCatalog();
+      setBusyId(null);
+      return;
+    }
     if (installKindOf(family) === 'gguf') {
       setSelected(variant.repo);
       // The recipe's own file when it names one (Ling 3.0's "tiny · Q4"), not
@@ -1657,6 +1681,12 @@ export function ModelsView() {
       const total = progress.jobTotal ?? progress.total ?? 0;
       const received = progress.jobReceived ?? progress.received;
       out[busyId] = { received, total, fraction: downloadFraction(progress) ?? 0 };
+    } else if (busyId !== null && out[busyId] === undefined) {
+      /* Pressed, nothing counted yet — the listing is being read, or files
+         already on disk are being checked (MEASURED: 16 GB of DiffusionGemma
+         re-verified for ~30 s with no byte to report). A total of 0 draws the
+         bar's indeterminate sweep, so the row says it heard the click. */
+      out[busyId] = { received: 0, total: 0, fraction: 0 };
     }
     return out;
   }, [storeProgress, progress, busyId]);
@@ -2807,23 +2837,40 @@ export function ModelsView() {
                                   ? undefined
                                   : formatEta(downloadEtaSeconds(progress))
                               }
-                              onDownload={() => void download(detail.id)}
+                              onDownload={() =>
+                                void (curatedPick !== undefined
+                                  ? downloadVariant(curatedPick.family, curatedPick.variant)
+                                  : download(detail.id))
+                              }
                               onCancel={() => void cancelHere()}
                               testid="detail-download"
                             />
                           )}
-                          <QuantPicker
-                            options={quants?.repo === detail.id ? quants.options : []}
-                            loading={quants?.repo === detail.id ? quants.loading : true}
-                            totalRamGB={hw?.ramGiB ?? 0}
-                            mmprojBytes={quants?.mmprojBytes}
-                            format={detail.formats[0]?.toUpperCase()}
-                            /* The per-QUANT truth. Without it the picker fell back
+                          {detail.downloaded !== true &&
+                          curatedPick?.variant.engineVariant !== undefined ? (
+                            <EngineNote
+                              variantId={curatedPick.variant.engineVariant}
+                              className="mt-2"
+                              testid="detail-engine-note"
+                            />
+                          ) : null}
+                          {/* An MLX repo downloads whole: no GGUF ladder to pick from. */}
+                          {catalog.some(
+                            (e) => e.hfRepo === detail.id && e.engine === 'mlx',
+                          ) ? null : (
+                            <QuantPicker
+                              options={quants?.repo === detail.id ? quants.options : []}
+                              loading={quants?.repo === detail.id ? quants.loading : true}
+                              totalRamGB={hw?.ramGiB ?? 0}
+                              mmprojBytes={quants?.mmprojBytes}
+                              format={detail.formats[0]?.toUpperCase()}
+                              /* The per-QUANT truth. Without it the picker fell back
                              to the repo-level flag and mislabelled every row. */
-                            isDownloaded={quantOnDisk}
-                            downloading={busyId === detail.id}
-                            onDownload={(q) => void download(detail.id, q)}
-                          />
+                              isDownloaded={quantOnDisk}
+                              downloading={busyId === detail.id}
+                              onDownload={(q) => void download(detail.id, q)}
+                            />
+                          )}
                         </>
                       )}
 

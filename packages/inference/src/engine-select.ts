@@ -14,8 +14,9 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { CatalogModel } from './catalog.js';
+import { readGgufKeys, readGgufStrings } from './gguf-header.js';
 import { type ExecFileFn, ensureLlamaCpp } from './llamacpp-manager.js';
-import { buildVariant } from './llamacpp-source-build.js';
+import { installVariant } from './llamacpp-source-build.js';
 import { architecturesIn, resolveEngine, variantArchitectures } from './llamacpp-variants.js';
 
 /**
@@ -79,6 +80,12 @@ export interface EngineForModel {
 
 export interface EnsureEngineOptions {
   readonly execFileImpl: ExecFileFn;
+  /**
+   * The GGUF about to be launched. Its header is read for metadata that only a
+   * variant understands (`prism.*`), which is how a model downloaded from the
+   * hub, with none of the catalog's fields, still gets the engine it needs.
+   */
+  readonly modelPath?: string;
   readonly jobs?: number;
   readonly signal?: AbortSignal;
   readonly onProgress?: (p: { phase: string; note: string }) => void;
@@ -92,17 +99,43 @@ export interface EnsureEngineOptions {
  * machine that has run the app once, so this costs nothing in the common path.
  */
 export async function ensureEngineFor(
-  model: Pick<CatalogModel, 'architecture' | 'displayName'>,
+  model: Pick<CatalogModel, 'architecture' | 'displayName' | 'engineVariant'>,
   opts: EnsureEngineOptions,
 ): Promise<EngineForModel> {
   const pinned = await ensureLlamaCpp();
-  if (model.architecture === undefined) return { serverPath: pinned.serverPath };
+  // Unreadable is "nothing special", never a failed launch: the header read is
+  // an extra question, and the pinned engine is still the right default.
+  const metadataKeys =
+    opts.modelPath === undefined
+      ? undefined
+      : await readGgufKeys(opts.modelPath).catch(() => undefined);
+  // The catalog's word first; the file's own when the entry is a bare hub one.
+  const architecture =
+    model.architecture ??
+    (opts.modelPath === undefined
+      ? undefined
+      : (
+          await readGgufStrings(opts.modelPath, ['general.architecture']).catch(
+            () => ({}) as Record<string, string>,
+          )
+        )['general.architecture']);
+  if (
+    architecture === undefined &&
+    model.engineVariant === undefined &&
+    metadataKeys === undefined
+  ) {
+    return { serverPath: pinned.serverPath };
+  }
 
-  const known = await engineArchitectures(pinned.serverPath);
-  const choice = resolveEngine(model.architecture, known);
+  const known =
+    architecture === undefined ? undefined : await engineArchitectures(pinned.serverPath);
+  const choice = resolveEngine(architecture, known, {
+    ...(model.engineVariant !== undefined ? { variantId: model.engineVariant } : {}),
+    ...(metadataKeys !== undefined ? { metadataKeys } : {}),
+  });
   if (choice.kind === 'pinned') return { serverPath: pinned.serverPath };
 
-  const built = await buildVariant({
+  const built = await installVariant({
     variant: choice.variant,
     execFileImpl: opts.execFileImpl,
     ...(opts.jobs !== undefined ? { jobs: opts.jobs } : {}),

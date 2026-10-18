@@ -5,9 +5,13 @@ import {
   architecturesIn,
   K2_HORIZON_VARIANT,
   LLAMACPP_VARIANTS,
+  PRISM_TERNARY_VARIANT,
+  prebuiltFor,
   resolveEngine,
   variantArchitectures,
+  variantById,
   variantForArchitecture,
+  variantForMetadata,
 } from './llamacpp-variants.js';
 
 /** A stand-in for libllama: C strings, NUL-delimited, exactly as the table holds them. */
@@ -74,8 +78,10 @@ describe('engine variants', () => {
       }
     });
 
-    it('declares at least one architecture each, or it can never be selected', () => {
-      for (const v of LLAMACPP_VARIANTS) expect(v.architectures.length).toBeGreaterThan(0);
+    it('declares an architecture or a metadata prefix each, or only a catalog id could select it', () => {
+      for (const v of LLAMACPP_VARIANTS) {
+        expect(v.architectures.length + (v.metadataPrefixes?.length ?? 0)).toBeGreaterThan(0);
+      }
     });
 
     it('builds a source URL from the pinned commit', () => {
@@ -114,5 +120,55 @@ describe('finding the library that holds the architecture table', () => {
 
   it('never mistakes a helper for the core library', () => {
     expect(pickLibllama(['libllama-server-impl.dylib', 'libggml-base.dylib'])).toBeUndefined();
+  });
+});
+
+describe('engines chosen by what the FILE carries', () => {
+  /*
+   * Ternary Bonsai says `qwen35`, which the pinned engine knows, and still
+   * cannot run on it. Real keys, read out of Ternary-Bonsai-2-27B-PQ2_0.gguf.
+   */
+  const BONSAI_KEYS = [
+    'general.architecture',
+    'qwen35.block_count',
+    'prism.hadamard.version',
+    'prism.hadamard.block_size',
+    'tokenizer.chat_template',
+  ];
+
+  it('routes a GGUF carrying prism.* metadata to Prism ML’s build, whatever its architecture', () => {
+    expect(variantForMetadata(BONSAI_KEYS)?.id).toBe('prism-ternary');
+    const choice = resolveEngine('qwen35', new Set(['qwen35']), { metadataKeys: BONSAI_KEYS });
+    expect(choice.kind === 'variant' && choice.variant.id).toBe('prism-ternary');
+  });
+
+  it('leaves an ordinary qwen35 file on the pinned engine', () => {
+    const keys = ['general.architecture', 'qwen35.block_count', 'tokenizer.chat_template'];
+    expect(variantForMetadata(keys)).toBeUndefined();
+    expect(resolveEngine('qwen35', new Set(['qwen35']), { metadataKeys: keys }).kind).toBe(
+      'pinned',
+    );
+  });
+
+  it('honours a catalog entry that names its variant outright', () => {
+    const choice = resolveEngine(undefined, undefined, { variantId: 'prism-ternary' });
+    expect(choice.kind === 'variant' && choice.variant).toBe(PRISM_TERNARY_VARIANT);
+  });
+
+  it('ignores an unknown variant id rather than inventing an engine', () => {
+    expect(resolveEngine(undefined, undefined, { variantId: 'no-such-build' }).kind).toBe('pinned');
+  });
+
+  it('pins Prism ML’s release binary by digest for Apple Silicon, and only there', () => {
+    const asset = prebuiltFor(PRISM_TERNARY_VARIANT, 'darwin-arm64');
+    expect(asset?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(asset?.url).toContain(PRISM_TERNARY_VARIANT.source.ref);
+    expect(prebuiltFor(PRISM_TERNARY_VARIANT, 'linux-x64')).toBeUndefined();
+    // K2 Horizon's fork publishes no releases: it stays a source build.
+    expect(prebuiltFor(K2_HORIZON_VARIANT, 'darwin-arm64')).toBeUndefined();
+  });
+
+  it('finds every declared variant by id', () => {
+    for (const v of LLAMACPP_VARIANTS) expect(variantById(v.id)).toBe(v);
   });
 });

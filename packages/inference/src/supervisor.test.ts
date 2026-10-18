@@ -861,3 +861,54 @@ describe('DRY sequence breakers', () => {
     expect(Number(args[i + 1])).toBeGreaterThanOrEqual(64);
   });
 });
+
+describe('a server run through a launcher (processGroup)', () => {
+  it('starts it in its own group and kills the whole group, so uv cannot leave its Python behind', async () => {
+    let opts: { detached?: boolean } | undefined;
+    let child: FakeChild | undefined;
+    const sup = new LlamaServerSupervisor({
+      serverPath: '/bin/uv',
+      modelPath: '/lib/dg',
+      launchMode: 'fast-text',
+      port: 9111,
+      healthIntervalMs: 1,
+      processGroup: true,
+      spawnFn: (_cmd, _args, o) => {
+        opts = o;
+        child = new FakeChild(5150);
+        return asChild(child);
+      },
+      fetchImpl: okFetch(() => true),
+    });
+    await sup.start();
+    expect(opts?.detached).toBe(true);
+    const kill = vi.spyOn(process, 'kill').mockImplementation(() => true);
+    try {
+      sup.killImmediately();
+      expect(kill).toHaveBeenCalledWith(-5150, 'SIGKILL');
+      // The group took it; the child handle was not needed.
+      expect(child?.killed).toEqual([]);
+    } finally {
+      kill.mockRestore();
+    }
+  });
+
+  it('kills the child itself when it is not in a group of its own', async () => {
+    let child: FakeChild | undefined;
+    const sup = new LlamaServerSupervisor({
+      serverPath: '/bin/llama-server',
+      modelPath: '/m.gguf',
+      launchMode: 'fast-text',
+      port: 9112,
+      healthIntervalMs: 1,
+      spawnFn: () => {
+        child = new FakeChild(5151);
+        return asChild(child);
+      },
+      fetchImpl: okFetch(() => true),
+    });
+    await sup.start();
+    sup.killImmediately();
+    expect(child?.killed).toEqual(['SIGKILL']);
+  });
+});

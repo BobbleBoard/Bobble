@@ -36,8 +36,30 @@
  *   4. Add an entry below with the reason and the upstream PR, so the next
  *      person can see what it is waiting on.
  *   5. Add the model to the catalog with the same `architecture` string.
+ *   6. Put the model on the Recommended tab, with the engine named on its
+ *      Download (`engine` on the variant in recommended-catalog.ts). A model
+ *      that needs its own engine is one we chose deliberately, so it belongs
+ *      where people choose, and the extra download is said before it happens.
  *
- * That is the whole pipeline. The build itself is llamacpp-source-build.ts.
+ * ## When the architecture is not the key
+ *
+ * A build can be needed for what a file CARRIES rather than what it is. Ternary
+ * Bonsai says `qwen35`, which the pinned engine knows, and still cannot run on
+ * it: its tensors are Prism ML's own types and its header holds the
+ * `prism.hadamard.*` rotation only their build applies. So a variant may also
+ * claim GGUF metadata prefixes ({@link LlamaCppVariant.metadataPrefixes}), read
+ * from the file at launch, and a catalog entry may name its variant outright
+ * (`engineVariant`). Those two never retire on their own: a type id of Prism's
+ * private range is not something upstream will start reading by accident.
+ *
+ * ## Prebuilt first
+ *
+ * When the fork publishes a release binary for this platform, the variant pins
+ * it by sha256 ({@link LlamaCppVariant.prebuilt}) and the install is a 12 MB
+ * download instead of a four-minute compile that needs Xcode's tools. The source
+ * build stays as the fallback for platforms the release does not cover.
+ *
+ * That is the whole pipeline. The install is llamacpp-source-build.ts.
  */
 
 /** Where a variant's source comes from. Pinned to a commit, never a branch. */
@@ -50,6 +72,20 @@ export interface VariantSource {
   readonly commit: string;
 }
 
+/** A published release binary for one platform, pinned by its digest. */
+export interface VariantPrebuilt {
+  /** Asset file name, e.g. "llama-prism-b10777-e3de715-bin-macos-arm64.tar.gz". */
+  readonly name: string;
+  /** Full download URL of the asset. */
+  readonly url: string;
+  /** sha256 of the archive, hex. The install refuses anything else. */
+  readonly sha256: string;
+  readonly sizeBytes: number;
+}
+
+/** The platforms a prebuilt can be declared for — `${process.platform}-${process.arch}`. */
+export type VariantPlatform = 'darwin-arm64';
+
 export interface LlamaCppVariant {
   /** Stable id; also the cache directory name. */
   readonly id: string;
@@ -61,7 +97,17 @@ export interface LlamaCppVariant {
    * family, and the next model in it should work without a code change.
    */
   readonly architectures: readonly string[];
+  /**
+   * GGUF metadata key PREFIXES that mean "this build, whatever the architecture
+   * says" — `prism.` for Prism ML's ternary files. Read from the model file at
+   * launch; see the file docstring.
+   */
+  readonly metadataPrefixes?: readonly string[];
   readonly source: VariantSource;
+  /** Release binaries by platform. When present for this machine, no compile. */
+  readonly prebuilt?: Partial<Record<VariantPlatform, VariantPrebuilt>>;
+  /** Who makes it, for the line on the Download: "Prism ML's llama.cpp". */
+  readonly shortName?: string;
   /** One sentence for the user: what this is and why it is not the normal engine. */
   readonly why: string;
   /** The upstream PR that will make this unnecessary, when there is one. */
@@ -81,6 +127,7 @@ export interface LlamaCppVariant {
 export const K2_HORIZON_VARIANT: LlamaCppVariant = {
   id: 'k2-horizon',
   displayName: 'llama.cpp (K2 Horizon)',
+  shortName: 'IFM’s llama.cpp',
   architectures: ['k2-horizon'],
   source: {
     repo: 'MBZUAI-IFM/llama.cpp',
@@ -95,8 +142,68 @@ export const K2_HORIZON_VARIANT: LlamaCppVariant = {
   upstreamPr: 'https://github.com/ggml-org/llama.cpp/pulls?q=k2+horizon',
 };
 
+/**
+ * Prism ML's llama.cpp, for Ternary Bonsai.
+ *
+ * MEASURED 2026-10-16/17 on a 24 GB M5 Pro: Ternary Bonsai 2 27B (PQ2_0, 7.2 GB)
+ * on this build runs pp512 307 / tg128 23.9 tok/s, and 36 tok/s on code with the
+ * Qwen3.8 DFlash2 drafter (`--spec-type draft-dflash`). The pinned engine cannot
+ * load the file at all: PQ2_0 and PTQ1_0 are tensor types 142/143, Prism's
+ * private range, and upstream has said it will not take them. Their own known-
+ * issues page also says the F16 file loads on stock llama.cpp and produces
+ * garbage, because the `prism.hadamard.*` rotation is applied only here — which
+ * is why routing is by that metadata, not by tensor type.
+ *
+ * The release (`prism-b10777-e3de715`) is the build they point users at; its
+ * digest was checked against the downloaded archive.
+ */
+export const PRISM_TERNARY_VARIANT: LlamaCppVariant = {
+  id: 'prism-ternary',
+  displayName: 'llama.cpp (Prism ML)',
+  shortName: 'Prism ML’s llama.cpp',
+  architectures: [],
+  metadataPrefixes: ['prism.'],
+  source: {
+    repo: 'PrismML-Eng/llama.cpp',
+    ref: 'prism-b10777-e3de715',
+    commit: 'e3de715222b2667c54a267441159a5729f11155e',
+  },
+  prebuilt: {
+    'darwin-arm64': {
+      name: 'llama-prism-b10777-e3de715-bin-macos-arm64.tar.gz',
+      url: 'https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b10777-e3de715/llama-prism-b10777-e3de715-bin-macos-arm64.tar.gz',
+      sha256: 'bd22ade1ece9dbcd7140a171044a50d5de37c1eb6d020ab83f61c86dfc0323a8',
+      sizeBytes: 11_567_567,
+    },
+  },
+  why: 'Ternary Bonsai’s weights are a format only Prism ML’s build of llama.cpp reads, so it runs on that build.',
+};
+
 /** Every declared variant. */
-export const LLAMACPP_VARIANTS: readonly LlamaCppVariant[] = [K2_HORIZON_VARIANT];
+export const LLAMACPP_VARIANTS: readonly LlamaCppVariant[] = [
+  K2_HORIZON_VARIANT,
+  PRISM_TERNARY_VARIANT,
+];
+
+/** A declared variant by id. */
+export function variantById(id: string): LlamaCppVariant | undefined {
+  return LLAMACPP_VARIANTS.find((v) => v.id === id);
+}
+
+/** The variant whose metadata prefixes a GGUF's keys carry, if any. */
+export function variantForMetadata(keys: readonly string[]): LlamaCppVariant | undefined {
+  return LLAMACPP_VARIANTS.find((v) =>
+    (v.metadataPrefixes ?? []).some((p) => keys.some((k) => k.startsWith(p))),
+  );
+}
+
+/** This machine's prebuilt for a variant, when the variant publishes one. */
+export function prebuiltFor(
+  variant: LlamaCppVariant,
+  platform: string = `${process.platform}-${process.arch}`,
+): VariantPrebuilt | undefined {
+  return variant.prebuilt?.[platform as VariantPlatform];
+}
 
 /** The variant that provides `architecture`, if one is declared. */
 export function variantForArchitecture(architecture: string): LlamaCppVariant | undefined {
@@ -123,7 +230,21 @@ export type EngineChoice =
 export function resolveEngine(
   architecture: string | undefined,
   pinnedArchitectures?: ReadonlySet<string>,
+  file: {
+    /** The catalog entry's `engineVariant`: chosen by hand, so it wins. */
+    readonly variantId?: string;
+    /** The GGUF's metadata keys, when the file was read. */
+    readonly metadataKeys?: readonly string[];
+  } = {},
 ): EngineChoice {
+  if (file.variantId !== undefined) {
+    const named = variantById(file.variantId);
+    if (named !== undefined) return { kind: 'variant', variant: named };
+  }
+  if (file.metadataKeys !== undefined) {
+    const carried = variantForMetadata(file.metadataKeys);
+    if (carried !== undefined) return { kind: 'variant', variant: carried };
+  }
   if (architecture === undefined || architecture.trim() === '') {
     return { kind: 'pinned', reason: 'no-variant' };
   }

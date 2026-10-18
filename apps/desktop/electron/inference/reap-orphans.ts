@@ -79,7 +79,7 @@ export function orphanedServers(
 /** A model server, as opposed to a pip install or a `--help` we ran from the same venv. */
 function isServerCommand(command: string): boolean {
   if (command.includes('llama-server')) return true;
-  if (/\bmlx_lm\.server\b/.test(command)) return true;
+  if (/\bmlx_(lm|vlm)\.server\b/.test(command)) return true;
   // `<venv>/bin/rapid-mlx serve …`, `…/dflash serve …`, `…/vllm serve …`
   return /\/bin\/[\w.-]+\s+serve(\s|$)/.test(command);
 }

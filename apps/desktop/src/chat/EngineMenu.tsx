@@ -30,6 +30,7 @@ import { Glyph, IconButton, Popover, PopoverContent, PopoverTrigger, Switch } fr
 import { useEffect, useMemo, useState } from 'react';
 import type { EngineState, LlmCompanion } from '../../electron/ipc-contract';
 import {
+  choosableEngines,
   ENGINES,
   type EngineSpec,
   engineSupport,
@@ -621,7 +622,9 @@ export function EngineMenu() {
     () =>
       host === null
         ? []
-        : orderEnginesForDisplay(host).filter(({ spec }) => spec.modalities.includes('text')),
+        : orderEnginesForDisplay(host, choosableEngines()).filter(({ spec }) =>
+            spec.modalities.includes('text'),
+          ),
     [host],
   );
 

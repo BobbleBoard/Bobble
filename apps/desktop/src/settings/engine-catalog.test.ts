@@ -3,10 +3,13 @@
  * that matter are the ones about refusing: an engine offered on a machine that
  * cannot run it wastes a download and ends in a failure the user can't explain.
  */
+
+import { LLAMACPP_VARIANTS } from '@pi-desktop/inference/llamacpp-variants';
 import { describe, expect, it } from 'vitest';
 import {
   baselineEngine,
   bestKnownEngine,
+  choosableEngines,
   defaultEngineSet,
   ENGINES,
   type EngineSpec,
@@ -235,5 +238,27 @@ describe('engines per (platform, modality)', () => {
         ).toBe(true);
       }
     }
+  });
+});
+
+describe('engines a model brought', () => {
+  const mac: HostCapabilities = { platform: 'darwin', appleSilicon: true };
+  const bound = ENGINES.filter((e) => e.modelBound !== undefined);
+
+  it('lists one row per llama.cpp engine variant, so its disk use is visible', () => {
+    expect(bound.length).toBeGreaterThanOrEqual(LLAMACPP_VARIANTS.length);
+  });
+
+  it('never offers one as a way to run another model', () => {
+    for (const e of bound) {
+      expect(choosableEngines().map((c) => c.id)).not.toContain(e.id);
+      expect(enginesFor('text', mac).map((c) => c.id)).not.toContain(e.id);
+      expect(recommendedEngine(mac).id).not.toBe(e.id);
+      expect(defaultEngineSet(mac)).not.toContain(e.id);
+    }
+  });
+
+  it('installs itself with its model, so the panel shows no Install button', () => {
+    for (const e of bound) expect(e.autoInstalls).toBe(true);
   });
 });

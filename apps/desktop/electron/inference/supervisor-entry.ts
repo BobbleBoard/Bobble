@@ -91,6 +91,7 @@ import {
   planCandidates,
   planVisionEngine,
   powerBudgetGB,
+  prebuiltFor,
   probeServerFeatures,
   profileOf,
   REASONING_BUDGET_MESSAGE,
@@ -104,12 +105,15 @@ import {
   summarise,
   type TierPick,
   usableMemoryGB,
+  variantById,
   writeModelsJson,
 } from '@pi-desktop/inference';
 import {
   discardRepo,
   downloadRepo,
   entryDir,
+  manifestPath,
+  parseManifest,
   readManifest,
   selectFiles,
 } from '@pi-desktop/model-store';
@@ -481,7 +485,19 @@ function modelPathFor(model: CatalogModel, file: CatalogFile): string {
 }
 
 function isDownloaded(model: CatalogModel, file: CatalogFile): boolean {
+  if (model.mlxServer !== undefined) return storedRepoDirSync(model.hfRepo) !== undefined;
   return existsSync(modelPathFor(model, file));
+}
+
+/** {@link storedRepoDir}, for the status snapshot, which is built synchronously. */
+function storedRepoDirSync(repo: string): string | undefined {
+  const dir = entryDir('text', repo);
+  try {
+    const manifest = parseManifest(readFileSync(manifestPath(dir), 'utf8'));
+    return manifest !== undefined && manifest.incomplete !== true ? dir : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -500,6 +516,7 @@ function isDownloaded(model: CatalogModel, file: CatalogFile): boolean {
 function downloadedBytesFor(model: CatalogModel): number {
   const dirs = [
     modelDir(model.id),
+    ...(model.mlxServer !== undefined ? [entryDir('text', model.hfRepo)] : []),
     // The MLX twin and drafters fetched with it, which a delete frees too.
     ...(model.mlxRepo !== undefined ? [entryDir('text', model.mlxRepo)] : []),
     ...(model.mlxDrafts ?? []).map((d) => entryDir('text', d.repo)),
@@ -865,6 +882,26 @@ function fromHfFileDTO(f: HfGgufFileDTO): HfGgufFile {
 }
 
 function registerHfModel(req: Extract<LlmRequest, { type: 'register-hf-model' }>): HfRegisterReply {
+  /*
+   * A MODEL WITH ITS OWN ENGINE DOWNLOADS AS ITSELF. The Recommended tab hands
+   * every GGUF to this path, which makes a second, bare entry for the repo (an
+   * 8k window and none of the catalog's settings). For a model that runs on an
+   * engine variant that loses what it was chosen for: Ternary Bonsai's thinking
+   * effort, its drafters, the window it was picked to make room for. So when
+   * the catalog already names this exact file under a variant, the download is
+   * that entry's. Kept to variant models on purpose; the general case also
+   * changes what else a curated download fetches (MLX twins), which is its own
+   * decision.
+   */
+  const curated = CATALOG.find(
+    (m) =>
+      (m.engineVariant !== undefined || m.architecture !== undefined) &&
+      m.hfRepo === req.hit.id &&
+      m.files.some((f) => f.name === req.file.path.split('/').pop()),
+  );
+  if (curated !== undefined) {
+    return { modelId: curated.id, entry: catalogEntry(curated, null) };
+  }
   const entry = hfModelToCatalogEntry(req.hit, fromHfFileDTO(req.file), {
     contextWindow: req.contextWindow,
     mmproj: req.mmproj !== undefined ? fromHfFileDTO(req.mmproj) : undefined,
@@ -963,7 +1000,7 @@ async function downloadOne(
    * `mlx_lm.server` never writes — so the model never read as downloaded and the
    * button stayed live forever. Selecting the model is the whole flow.
    */
-  if (modelEngine(model) === 'mlx') {
+  if (modelEngine(model) === 'mlx' && model.mlxServer === undefined) {
     return {
       success: false,
       error: `${model.displayName} downloads itself on first use — just select it.`,
@@ -995,6 +1032,42 @@ async function downloadOne(
   let ggufFiles = 1;
   let extrasRepo: string | null = null;
   try {
+    /*
+     * AN MLX MODEL ON ITS OWN SERVER downloads as a repo, into the library
+     * (`<library>/LLM/MLX/<slug>`), on the same job bar a GGUF gets: the store
+     * checks each file against Hugging Face's sha and writes the manifest clean
+     * only at the end, which is what `isDownloaded` reads.
+     */
+    if (model.mlxServer !== undefined) {
+      await downloadRepo({
+        repo: model.hfRepo,
+        kind: 'text',
+        name: model.displayName,
+        family: model.id,
+        backend: 'mlx',
+        notes: `${model.displayName}, run by ${model.mlxServer}.`,
+        signal,
+        ...(hfToken === undefined ? {} : { hfToken }),
+        onProgress: (p) =>
+          post({
+            kind: 'download-progress',
+            progress: {
+              modelId,
+              file: p.file,
+              received: p.received,
+              total: p.total,
+              fraction: p.fraction,
+              fileIndex: p.fileIndex,
+              fileCount: p.fileCount,
+              jobReceived: p.received,
+              jobTotal: p.total,
+            },
+          }),
+      });
+      settleDownloadPhase();
+      emitStatus();
+      return { success: true };
+    }
     await downloadModel(model, {
       quant,
       /*
@@ -1081,6 +1154,27 @@ async function downloadOne(
       }
     }
     extrasRepo = null;
+    /*
+     * ITS ENGINE COMES WITH IT. The Download said so ("Comes with its own
+     * engine"), and a model that cannot start offline the first time is not
+     * downloaded. A failure here is logged and left to the first launch, which
+     * asks again; the weights are already safe. Only a RELEASE binary is fetched
+     * here: a source build takes minutes, and holding a finished download at
+     * 100% for them would read as a hang (it happens at first launch instead,
+     * with its own progress line).
+     */
+    const variant =
+      model.engineVariant === undefined ? undefined : variantById(model.engineVariant);
+    if (variant !== undefined && prebuiltFor(variant) !== undefined) {
+      await ensureEngineFor(model, { execFileImpl: execFileAsync, signal })
+        .then((e) => console.log(`[download] ${model.id}: engine ${e.variantId ?? 'pinned'} ready`))
+        .catch((error: unknown) => {
+          if (signal.aborted) return;
+          console.log(
+            `[download] ${model.id}: engine not fetched yet (${String(error instanceof Error ? error.message : error).slice(0, 160)})`,
+          );
+        });
+    }
     settleDownloadPhase();
     emitStatus();
     return { success: true };
@@ -1092,6 +1186,9 @@ async function downloadOne(
       return { success: false, paused: true };
     }
     if (cancellation.intent === 'cancel') {
+      if (model.mlxServer !== undefined) {
+        await discardRepo('text', model.hfRepo).catch(() => undefined);
+      }
       await discardPartials(partialPaths(modelDir(model.id), model.files, quant, join), (p) =>
         unlink(p),
       );
@@ -1128,6 +1225,8 @@ async function deleteModel(modelId: string): Promise<{ success: boolean; error?:
     await rm(modelDir(modelId), { recursive: true, force: true });
     // Its MLX twin and drafters were fetched for it and are useless without it.
     const repos = [
+      // An MLX model on its own server lives in the store as its own repo.
+      ...(model.mlxServer !== undefined ? [model.hfRepo] : []),
       ...(model.mlxRepo !== undefined ? [model.mlxRepo] : []),
       ...(model.mlxDrafts ?? []).map((d) => d.repo),
     ];
@@ -1197,6 +1296,25 @@ function parseTps(line: string): number | undefined {
  * `mlx-community/*` repo on first launch (the app-side multi-file downloader is
  * a deferred follow-up). TPS surfaces client-side via provider-mlx, not here.
  */
+/**
+ * The `uv` an MLX launch runs: the one on PATH, else the app's own. An app
+ * started from Finder has a PATH without the shell's additions, and the gen
+ * modules already installed a pinned uv under the support root.
+ */
+async function uvForMlx(): Promise<string> {
+  try {
+    return (await ensureMlx()).uvPath;
+  } catch (error) {
+    const root = join(cacheRoot(), 'uv');
+    const versions = existsSync(root) ? readdirSync(root).sort().reverse() : [];
+    for (const v of versions) {
+      const candidate = join(root, v, 'uv-aarch64-apple-darwin', 'uv');
+      if (existsSync(candidate)) return candidate;
+    }
+    throw error;
+  }
+}
+
 async function startMlxServer(
   model: CatalogModel,
   file: CatalogFile,
@@ -1214,7 +1332,26 @@ async function startMlxServer(
       await current.supervisor.dispose();
       current = null;
     }
-    const uv = await ensureMlx();
+    const uv = { uvPath: await uvForMlx() };
+    /*
+     * ITS OWN SERVER, FROM THE LIBRARY. A model on mlx-vlm (DiffusionGemma) is
+     * downloaded like a GGUF — on the bar, before the load — and the server is
+     * pointed at the folder, so a launch never fetches 16 GB unannounced.
+     */
+    let repo = model.hfRepo;
+    if (model.mlxServer !== undefined) {
+      if (storedRepoDirSync(model.hfRepo) === undefined) {
+        const fetched = await downloadOne(model.id);
+        if (!fetched.success) {
+          throw new Error(fetched.error ?? `${model.displayName} did not download`);
+        }
+        beginLoading(model);
+        phase = 'starting';
+        emitStatus();
+      }
+      repo = storedRepoDirSync(model.hfRepo) ?? model.hfRepo;
+    }
+    const server = model.mlxServer ?? 'mlx-lm';
     const hw = await getHardware();
     // Hardware-adaptive context (the user): mlx_lm.server auto-manages its KV, so this
     // is primarily the reported/gauge window — kept consistent with the llama.cpp
@@ -1224,7 +1361,14 @@ async function startMlxServer(
       modelMaxContext: model.contextWindow,
       totalRamGB: hw.totalRamGB,
     });
-    const supervisor = createMlxSupervisor({ uvPath: uv.uvPath, repo: model.hfRepo });
+    const supervisor = createMlxSupervisor({
+      uvPath: uv.uvPath,
+      repo,
+      ...(model.mlxServer !== undefined
+        ? // First start resolves mlx-vlm's environment, then pages 16 GB in.
+          { server: model.mlxServer, healthTimeoutMs: 900_000 }
+        : {}),
+    });
     supervisor.on((event) => {
       if (event.type === 'metrics') {
         metrics = { lastTps: event.metrics.lastTps, avgTps: event.metrics.avgTps };
@@ -1235,7 +1379,7 @@ async function startMlxServer(
         emitStatus();
       } else if (event.type === 'exit' && event.reason === 'failed') {
         phase = 'error';
-        lastError = event.detail ?? 'mlx_lm.server failed';
+        lastError = event.detail ?? `${server} failed to start`;
         current = null;
         emitStatus();
       }
@@ -1251,18 +1395,19 @@ async function startMlxServer(
       launchMode: 'fast-text',
       // mlx_lm.server takes no projector, so this engine cannot read an image.
       visionReady: false,
-      profile: { engine: 'mlx-lm', spec: 'none' },
+      profile: { engine: server, spec: 'none' },
       provider: 'mlx',
-      servedModelId: model.hfRepo,
+      // The id the server answers to is exactly what --model was given.
+      servedModelId: repo,
       launchCommand: uv.uvPath,
       launchArgs: supervisor.argv(),
-      launchConfigFingerprint: launchFingerprint('mlx-lm', model.id),
+      launchConfigFingerprint: launchFingerprint(server, model.id),
     };
     phase = 'ready';
     await writeModelsJson(
       MODELS_JSON,
       MLX_PROVIDER_NAME,
-      buildMlxProviderBlock(model, { baseUrl, servedModelId: model.hfRepo }),
+      buildMlxProviderBlock(model, { baseUrl, servedModelId: repo }),
     );
     emitStatus();
     return { success: true, baseUrl: started.baseUrl };
@@ -2154,7 +2299,10 @@ async function calibrationInputFor(
   let specTypes: readonly string[] = [];
   let mtpSupported = false;
   if (gguf) {
-    const install = await ensureEngineFor(model, { execFileImpl: execFileAsync });
+    const install = await ensureEngineFor(model, {
+      execFileImpl: execFileAsync,
+      modelPath: modelPathFor(model, file),
+    });
     const features = await probeServerFeatures(install.serverPath);
     specTypes = features.specTypes;
     mtpSupported = features.mtp;
@@ -2833,10 +2981,16 @@ async function startServerExclusive(
      */
     const install = await ensureEngineFor(model, {
       execFileImpl: execFileAsync,
+      // The file decides too: a hub download of a Prism model has none of the
+      // catalog's fields, and its `prism.*` metadata still names the engine.
+      modelPath,
       // A compile is not a model load, and the user is watching a spinner either
       // way — so say which it is, and that it is once.
       onProgress: (p) => {
-        engineBuild = { variantId: model.architecture ?? 'engine', note: p.note };
+        engineBuild = {
+          variantId: model.engineVariant ?? model.architecture ?? 'engine',
+          note: p.note,
+        };
         emitStatus();
       },
     });

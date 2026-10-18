@@ -153,6 +153,9 @@ export const RELIABLE_PUBLISHER_LIST: readonly ReliablePublisher[] = [
   // Institute of Foundation Models (MBZUAI) — K2 Horizon, Apache-2.0, weights
   // and training lifecycle published together.
   { handle: 'IFM', domains: ['text'] },
+  // Prism ML — Ternary Bonsai, the model's own authors publishing their GGUFs
+  // (and the llama.cpp build that reads them), Apache-2.0.
+  { handle: 'prism-ml', domains: ['gguf', 'text'] },
   { handle: 'THUDM', domains: ['text', 'video'] },
   { handle: 'BAAI', domains: ['text', 'embeddings'] },
   // Image generation.
@@ -350,6 +353,22 @@ export interface CatalogModel {
    * string decides which binary runs.
    */
   readonly architecture?: string;
+  /**
+   * The engine variant this model runs on, by id (llamacpp-variants.ts), when
+   * the architecture cannot say so. Ternary Bonsai is `qwen35`, which the pinned
+   * engine knows, and its weights are a format only Prism ML's build reads. The
+   * launch also reads the file's own metadata for the same answer, so a hub
+   * download of the repo is covered too; this is the statement of intent.
+   */
+  readonly engineVariant?: string;
+  /**
+   * The MLX server an `engine: 'mlx'` model needs when it is not mlx-lm — see
+   * `MlxServerKind` in mlx-manager.ts. Set, the model is also DOWNLOADED like a
+   * GGUF (into the library, with a progress bar) rather than left for the
+   * server to fetch on first launch: 16 GB with no progress is not a "select
+   * it and wait".
+   */
+  readonly mlxServer?: 'mlx-vlm';
 }
 
 // ---------------------------------------------------------------------------
@@ -1706,6 +1725,122 @@ export const OMNISVG_1_1_4B: CatalogModel = {
   quantRange: 'Q8_0',
 };
 
+/**
+ * Ternary Bonsai 2 27B (Prism ML) — Qwen3.8 27B in ternary weights, 7.2 GB.
+ *
+ * MEASURED 2026-10-16/17 on a 24 GB M5 Pro, against the Qwen3.8 27B UD-Q3_K_XL
+ * this app runs today (13.1 GB):
+ *   - tg128 25 tok/s against Q3's 16; with the DFlash2 drafter, 36 on code;
+ *   - a strict 30-call tool test: 26 right, 4 explored first, 0 wrong, 0
+ *     malformed (Q3: 25 / 4 / 1 / 0);
+ *   - a six-task multi-turn agent run: 6/6 at 10–17 s a task (Q3: 6/6, 19–27 s).
+ * The 6 GB it saves is the point on a 24 GB Mac: room for a real window and a
+ * drafter beside the weights, where Q3 plus a drafter swaps.
+ *
+ * ITS OWN ENGINE. PQ2_0 / PTQ1_0 are Prism ML's private tensor types, and every
+ * file in the repo, F16 included, carries the `prism.hadamard.*` rotation only
+ * their build applies (their KNOWN_ISSUES.md: stock llama.cpp loads the F16 and
+ * generates garbage). `engineVariant` names that build; the launch also finds
+ * it from the file's metadata.
+ *
+ * Same family as Qwen3.8, so the same template and thinking effort: Prism's own
+ * page recommends `reasoning_effort: "medium"` for exactly the runaway-thinking
+ * reports Qwen3.8 had here, and says `high` is a 500 (the template takes low,
+ * medium and xhigh). The F16 (53.8 GB) is left out: no Mac this app targets holds it.
+ */
+export const TERNARY_BONSAI_2_27B: CatalogModel = {
+  id: 'ternary-bonsai-2-27b',
+  displayName: 'Ternary Bonsai 2 27B',
+  hfRepo: 'prism-ml/Ternary-Bonsai-2-27B-gguf',
+  baseRepo: 'froggeric/Qwen-Fixed-Chat-Templates',
+  chatTemplateKwargs: { reasoning_effort: 'medium' },
+  engineVariant: 'prism-ternary',
+  files: [
+    {
+      name: 'Ternary-Bonsai-2-27B-PQ2_0.gguf',
+      bytes: 7_206_168_928,
+      quant: 'PQ2_0',
+      sha256: '3907dc1658db1f78a9826bf8d5bcb8dc65db0d466388937af57f2294fae62ec1',
+    },
+    {
+      name: 'Ternary-Bonsai-2-27B-PTQ1_0.gguf',
+      bytes: 5_946_648_928,
+      quant: 'PTQ1_0',
+      sha256: '53107f530aa52eb00912263ab1ee29bd199261c87cd7b4ad4ca1318c1fe33ee3',
+    },
+  ],
+  mmproj: {
+    name: 'Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf',
+    bytes: 629_246_976,
+    quant: 'Q8_0',
+    sha256: '6807ede61d570bb86ba34b756a0fa109edc33668604de867c6ea6d8f1d631903',
+  },
+  /* The Qwen3.8 drafters fit: Bonsai is that model's weights, rotated and
+     ternarised, so the 27B's DFlash2 head drafts for it (69% accepted on code,
+     39% on prose). Calibrate decides whether it pays per machine. */
+  variants: [
+    {
+      method: 'dflash',
+      draftRepo: 'z-lab/Qwen3.8-27B-DFlash2-GGUF',
+      draftModel: { name: 'Qwen3.8-27B-DFlash2-Q8_0.gguf', bytes: 2_056_414_816, quant: 'Q8_0' },
+    },
+    {
+      method: 'dspark',
+      draftRepo: 'Anbeeld/Qwen3.8-27B-DSpark-GGUF',
+      draftModel: { name: 'Qwen3.8-27B-DSpark-Q8_0.gguf', bytes: 1_984_580_288, quant: 'Q8_0' },
+    },
+  ],
+  license: 'Apache-2.0',
+  // 7.2 GB of weights, the projector, and a window the context cap sizes.
+  minRamGB: 12,
+  contextWindow: 65_536,
+  input: ['text', 'image'],
+  verified: true,
+  engine: 'llamacpp',
+  publisher: { handle: 'prism-ml', reliable: true },
+  tier: 'intelligent',
+  quantRange: 'PQ2_0 · PTQ1_0 (Prism ML ternary)',
+};
+
+/**
+ * DiffusionGemma 26B-A4B (Google; mlx-community's 4-bit MLX build) — a
+ * DIFFUSION language model: it writes a 256-token canvas at a time and refines
+ * it in parallel instead of decoding one token after another.
+ *
+ * MEASURED 2026-10-16/17 on a 24 GB M5 Pro, mlx-vlm 0.7.8:
+ *   - 44 / 74 / 101 tok/s on code / prose / maths, 16–32 tokens per denoising
+ *     step (the paper's range); through mlx-vlm's server, a 237-token reply in
+ *     3.6 s and a tool call in 0.28 s;
+ *   - strict 30-call tool test: 22–23 right, 1 malformed, ~1.3 s a call;
+ *   - a six-task multi-turn agent run: 6/6 at 5–9 s a task (Bonsai 10–17,
+ *     the Q3 27B 19–27);
+ *   - peak 17.7 GB: a 24 GB Mac runs it alone, not beside another model.
+ * Google's own card puts it 5–20 points under its autoregressive twin (Gemma 4
+ * 26B-A4B) on benchmarks; the trade is speed.
+ *
+ * Its engine is mlx-vlm's server (`mlxServer`); mlx-lm cannot run it. It reads
+ * images too (checked with signs and screenshots), but MLX launches here have
+ * no vision path yet, so `input` says text.
+ */
+export const DIFFUSIONGEMMA_26B_A4B: CatalogModel = {
+  id: 'diffusiongemma-26b-a4b',
+  displayName: 'DiffusionGemma 26B-A4B',
+  hfRepo: 'mlx-community/diffusiongemma-26B-A4B-it-4bit',
+  files: [{ name: 'diffusiongemma-26B-A4B-it-4bit', bytes: 16_575_472_949, quant: 'MLX-4bit' }],
+  engine: 'mlx',
+  mlxServer: 'mlx-vlm',
+  license: 'Apache-2.0',
+  minRamGB: 24,
+  // Sliding-window attention (1024) on most layers keeps the cache small; the
+  // context cap still sizes the window to the machine.
+  contextWindow: 32_768,
+  input: ['text'],
+  verified: true,
+  publisher: MLX_COMMUNITY,
+  tier: 'balanced',
+  quantRange: 'MLX 4-bit (8-bit where it matters)',
+};
+
 export const CATALOG: readonly CatalogModel[] = [
   OMNISVG_1_1_4B,
   GEMMA4_E2B,
@@ -1726,10 +1861,12 @@ export const CATALOG: readonly CatalogModel[] = [
   QWEN36_35B_A3B_MTP,
   QWEN36_27B_EAGLE3,
   QWEN38_27B_MTP,
+  TERNARY_BONSAI_2_27B,
   NEMOTRON3_NANO_30B_A3B,
   MLX_QWEN35_4B,
   MLX_QWEN35_9B,
   MLX_QWEN36_27B,
+  DIFFUSIONGEMMA_26B_A4B,
 ];
 
 /** All MLX (Apple-Silicon) catalog entries — the opt-in `engine:'mlx'` set. */

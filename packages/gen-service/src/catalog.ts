@@ -58,6 +58,14 @@ export interface MfluxBackendConfig {
    */
   readonly wheel?: string;
   /**
+   * A NEWER mflux RELEASE this model needs, from PyPI, in place of the pin —
+   * the model's own engine, beside the one every other model runs on. Qwen-
+   * Image 2.1 Turbo's `qwen-image-2.1-turbo` base model landed in mflux 0.23.0
+   * (2026-10-16); moving the pin for everyone to reach it would re-test every
+   * other picture model, which is its own job. See {@link mfluxRequirement}.
+   */
+  readonly version?: string;
+  /**
    * The weights are MADE ON THIS MAC, once: `mflux-save` quantizes the bf16
    * release into a folder in the library, and `--model` is that folder. For a
    * model nobody has published pre-quantized in mflux's own layout — every
@@ -66,6 +74,15 @@ export interface MfluxBackendConfig {
    * download (`model` = the repo); until then the conversion is the download.
    */
   readonly prepared?: PreparedWeights;
+}
+
+/**
+ * The mflux requirement a model runs on when it is not the pinned release: a
+ * PyPI version (`mflux==0.23.0`), or undefined for the pin. A bundled wheel is
+ * resolved by its caller, which knows where worker.py lives.
+ */
+export function mfluxRequirement(mflux: MfluxBackendConfig): string | undefined {
+  return mflux.version !== undefined ? `mflux==${mflux.version}` : undefined;
 }
 
 /** A local conversion: what is fetched, what it becomes, what each costs. */
@@ -204,6 +221,15 @@ export interface ModalityModel {
   readonly recommended?: boolean;
   readonly notes?: string;
 }
+
+/**
+ * Qwen-Image 2.1 Turbo's admission numbers, MEASURED 2026-10-17 as the worker
+ * runs it (`--low-ram`, 1024², 8 steps, warm): the OS's free memory fell 6.46
+ * GB, MLX peak 6.10 GB, 37 s. (Scouting's 20.4 GB was without `--low-ram`.)
+ * The peak sits a little above the sample so a noisy run does not admit a swap.
+ */
+const TURBO_FLOOR_GB = 5;
+const TURBO_PEAK_GB = 7;
 
 /**
  * The catalog. Ordered image-first; the first image entry is the app default.
@@ -410,6 +436,49 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     defaultSteps: 4,
     notes:
       'Fast pick, Apache (the commercial-use default). mflux auto-fetches text-enc+VAE (no manual aux). Pre-quantized 4-bit mflux repo (no on-the-fly -q). 3.6s/512² (4.95GB peak) · 8.4s/1024² (12.4GB peak) ALONE [measured 2026-08-25]. Alongside a resident 9B chat model on 24GB, 1024² swaps: ~2min/step.',
+  },
+  {
+    /*
+     * QWEN-IMAGE 2.1 TURBO — the same model, distilled to 8 steps.
+     *
+     * MEASURED 2026-10-16 (M5 Pro 24 GB, mflux 0.23.0, OsaurusAI's 4-bit mflux
+     * save, 1024², seed 7, the neon-sign/chalkboard prompt): 40 s at 8 steps
+     * with the sign's words exact, against the default's 95 s at 24. mflux's
+     * own `qwen-image-2.1-turbo` base model is new in 0.23.0, so this runs on
+     * that release (`version`), with Pillow held below 13: Pillow 13's lazy
+     * imports break mflux's `numbers._IntegralLike` use on Python 3.12–3.14.
+     *
+     * As the worker runs it (`--low-ram`): 37 s at 1024², 6.5 GB of the
+     * machine — against the default's 97 s and 7.4 GB. Whether it becomes the
+     * default is the user's call; it is offered and recommended.
+     */
+    id: 'qwen-image-2.1-turbo',
+    modality: 'image',
+    label: 'Qwen-Image 2.1 Turbo',
+    backend: 'mflux',
+    repo: 'Qwen/Qwen-Image-2.1-Turbo',
+    license: 'research-nc',
+    commercialUse: false,
+    approxSizeGB: 10.6,
+    minUnifiedMemoryGB: 16,
+    residentFloorGB: TURBO_FLOOR_GB,
+    peakResidentGB: TURBO_PEAK_GB,
+    runsLocally: true,
+    heavy: true,
+    recommended: true,
+    auxDeps: ['pillow>=12.3,<13'],
+    mflux: {
+      kind: 'mflux',
+      command: 'mflux-generate-qwen-2.1',
+      model: 'OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit',
+      baseModel: 'qwen-image-2.1-turbo',
+      version: '0.23.0',
+    },
+    defaultSteps: 8,
+    // The same 64-channel VAE as the default: a decode per step is its cost again.
+    previews: false,
+    notes:
+      'Qwen-Image 2.1 distilled to 8 steps (OsaurusAI 4-bit mflux save) on mflux 0.23.0: 37 s/1024² with words in the picture exact, ~6.5 GB of the machine, against the default’s 97 s (MEASURED 2026-10-17, M5 Pro 24GB, --low-ram). Research licence: non-commercial.',
   },
   {
     id: 'z-image-turbo',

@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./context-cap": "./src/context-cap.ts",
     "./catalog": "./src/catalog.ts",
+    "./llamacpp-variants": "./src/llamacpp-variants.ts",
     "./engine-flags": "./src/engine-flags.ts",
     "./portable-knobs": "./src/portable-knobs.ts",
     "./reasoning-budget": "./src/reasoning-budget.ts",

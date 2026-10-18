@@ -319,6 +319,12 @@ describe('parseQuant', () => {
     expect(parseQuant('mmproj-F16.gguf')).toBe('F16');
   });
 
+  it('keeps Prism ML’s ternary labels whole instead of reading them as Q2_0 / Q1_0', () => {
+    expect(parseQuant('Ternary-Bonsai-2-27B-PQ2_0.gguf')).toBe('PQ2_0');
+    expect(parseQuant('Ternary-Bonsai-2-27B-PTQ1_0.gguf')).toBe('PTQ1_0');
+    expect(parseQuant('Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf')).toBe('Q8_0');
+  });
+
   it('returns undefined when no quant token is present', () => {
     expect(parseQuant('model-final.gguf')).toBeUndefined();
     expect(parseQuant('config.json')).toBeUndefined();

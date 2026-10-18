@@ -1,10 +1,16 @@
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildRequirements, buildVariant, VARIANT_CMAKE_FLAGS } from './llamacpp-source-build.js';
-import { K2_HORIZON_VARIANT } from './llamacpp-variants.js';
+import {
+  buildRequirements,
+  buildVariant,
+  installVariant,
+  VARIANT_CMAKE_FLAGS,
+} from './llamacpp-source-build.js';
+import { K2_HORIZON_VARIANT, PRISM_TERNARY_VARIANT } from './llamacpp-variants.js';
 
 const SOURCE = Buffer.from('a source tarball, near enough');
 
@@ -139,5 +145,96 @@ describe('building an engine variant', () => {
     expect(cmake?.present).toBe(false);
     expect(cmake?.install).toMatch(/brew install cmake/);
     expect(reqs.find((r) => r.tool === 'cc')?.present).toBe(true);
+  });
+});
+
+describe('installing a variant from its release binary', () => {
+  const RELEASE = Buffer.from('a release tarball, near enough');
+  const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
+  /** Prism's real variant, with its prebuilt pointed at a tarball this test controls. */
+  const withAsset = (body: Buffer) => ({
+    ...PRISM_TERNARY_VARIANT,
+    prebuilt: {
+      'darwin-arm64': {
+        name: 'llama-test-bin-macos-arm64.tar.gz',
+        url: 'https://example.invalid/llama-test-bin-macos-arm64.tar.gz',
+        sha256: sha(body),
+        sizeBytes: body.length,
+      },
+    },
+  });
+  const fetchOf = (body: Buffer) =>
+    (async () => new Response(new Uint8Array(body))) as unknown as typeof fetch;
+  /** Stands in for `tar -xzf`: the release tree, a server and its libraries. */
+  const unpackRelease = async (_archive: string, dest: string) => {
+    const dir = join(dest, 'llama-test');
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, 'llama-server'), '#!/bin/sh\n');
+    await writeFile(join(dir, 'libllama.0.dylib'), '');
+  };
+
+  it.skipIf(process.platform !== 'darwin' || process.arch !== 'arm64')(
+    'downloads, checks the digest and finds llama-server — no compiler involved',
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'variant-release-'));
+      const { calls, execFileImpl } = fakeToolchain(dir);
+      const phases: string[] = [];
+      const got = await installVariant({
+        variant: withAsset(RELEASE),
+        dir,
+        execFileImpl,
+        fetchImpl: fetchOf(RELEASE),
+        extract: unpackRelease,
+        onProgress: (p) => phases.push(p.phase),
+      });
+      expect(got.serverPath).toBe(join(dir, 'release', 'llama-test', 'llama-server'));
+      expect(got.archiveSha256).toBe(sha(RELEASE));
+      expect(calls.filter((c) => c.cmd === 'cmake')).toHaveLength(0);
+      expect(phases).toEqual(['fetch', 'extract']);
+      const marker = JSON.parse(readFileSync(join(dir, '.built.json'), 'utf8'));
+      expect(marker.prebuilt).toBe('llama-test-bin-macos-arm64.tar.gz');
+      // Second call: the marker answers, nothing is fetched.
+      const again = await installVariant({
+        variant: withAsset(RELEASE),
+        dir,
+        execFileImpl,
+        fetchImpl: (async () => {
+          throw new Error('should not fetch');
+        }) as unknown as typeof fetch,
+      });
+      expect(again.serverPath).toBe(got.serverPath);
+    },
+  );
+
+  it.skipIf(process.platform !== 'darwin' || process.arch !== 'arm64')(
+    'refuses a binary whose digest is not the pinned one, and does not fall back to compiling',
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'variant-release-'));
+      const { calls, execFileImpl } = fakeToolchain(dir);
+      await expect(
+        installVariant({
+          variant: withAsset(RELEASE),
+          dir,
+          execFileImpl,
+          fetchImpl: fetchOf(Buffer.from('something else entirely')),
+          extract: unpackRelease,
+        }),
+      ).rejects.toThrow(/sha256|bytes/);
+      expect(calls.filter((c) => c.cmd === 'cmake')).toHaveLength(0);
+    },
+  );
+
+  it('builds from source when the variant has no release for this machine', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'variant-release-'));
+    const { calls, execFileImpl } = fakeToolchain(dir);
+    const got = await installVariant({
+      variant: K2_HORIZON_VARIANT,
+      dir,
+      execFileImpl,
+      fetchImpl: fakeFetch(),
+      extract: extractInto(),
+    });
+    expect(got.serverPath).toContain(join('build', 'bin', 'llama-server'));
+    expect(calls.some((c) => c.cmd === 'cmake')).toBe(true);
   });
 });

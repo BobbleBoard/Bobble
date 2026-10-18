@@ -5,6 +5,8 @@ import {
   ensureMlx,
   isMlxSupported,
   MLX_LM_PIN,
+  MLX_VLM_PIN,
+  MLX_VLM_PREFIX_CACHE_ENV,
   mlxServerUvEnv,
   TRANSFORMERS_PIN,
 } from './mlx-manager.js';
@@ -220,5 +222,60 @@ describe('createMlxSupervisor', () => {
     );
     expect(uv.launches[0]?.args).not.toContain('--offline');
     await sup.dispose();
+  });
+});
+
+describe('the mlx-vlm server (DiffusionGemma)', () => {
+  it('launches mlx_vlm.server from the pinned mlx-vlm, with no mlx-lm or transformers pins', () => {
+    const args = assembleMlxServerArgs({
+      repo: '/lib/LLM/MLX/diffusiongemma',
+      host: '127.0.0.1',
+      port: 8123,
+      server: 'mlx-vlm',
+    });
+    expect(args).toContain(`mlx-vlm==${MLX_VLM_PIN}`);
+    expect(args.join(' ')).not.toMatch(/mlx-lm==|transformers==/);
+    const at = args.indexOf('mlx_vlm.server');
+    expect(args.slice(at)).toEqual([
+      'mlx_vlm.server',
+      '--model',
+      '/lib/LLM/MLX/diffusiongemma',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      '8123',
+    ]);
+  });
+
+  it('leaves the default server mlx-lm', () => {
+    const args = assembleMlxServerArgs({ repo: 'mlx-community/x', host: 'h', port: 1 });
+    expect(args).toContain('mlx_lm.server');
+    expect(args.join(' ')).not.toContain('mlx-vlm');
+  });
+});
+
+describe('mlx-vlm keeps the conversation’s prefix', () => {
+  it('starts mlx_vlm.server with its prefix cache on, in memory, with a reserve a 16 GB model leaves room for', () => {
+    const seen: Array<Record<string, string | undefined>> = [];
+    const sup = createMlxSupervisor({
+      uvPath: '/bin/uv',
+      repo: '/lib/dg',
+      server: 'mlx-vlm',
+      spawnFn: (_cmd, _args, o) => {
+        seen.push(o.env);
+        throw new Error('no spawn in a unit test');
+      },
+    });
+    void sup.start().catch(() => undefined);
+    return new Promise<void>((resolve) => {
+      setTimeout(() => {
+        void sup.dispose();
+        const env = seen.at(-1) ?? {};
+        expect(env.APC_ENABLED).toBe(MLX_VLM_PREFIX_CACHE_ENV.APC_ENABLED);
+        expect(env.APC_DISK_ENABLED).toBe('0');
+        expect(Number(env.APC_MEMORY_RESERVE_GB)).toBeLessThan(0.5);
+        resolve();
+      }, 50);
+    });
   });
 });

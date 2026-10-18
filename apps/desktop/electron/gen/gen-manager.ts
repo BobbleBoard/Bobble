@@ -51,6 +51,7 @@ import {
   MODALITY_CATALOG,
   type ModalityModel,
   type ModelFinish,
+  mfluxRequirement,
   modelsForModality,
   previewCostGB,
   resolveWorkerScript,
@@ -875,7 +876,8 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         footprintGB,
         onEvent,
         // The model's own mflux build, when it ships one (the Qwen-Image 2.1
-        // port): a wheel beside worker.py, in place of the pinned release.
+        // port): a wheel beside worker.py, in place of the pinned release — or
+        // the newer PyPI release it needs (Qwen-Image 2.1 Turbo, mflux 0.23).
         ...(model.mflux?.wheel !== undefined
           ? {
               mfluxWith: bundledWheelPath(
@@ -883,6 +885,12 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
                 model.mflux.wheel,
               ),
             }
+          : model.mflux !== undefined && mfluxRequirement(model.mflux) !== undefined
+            ? { mfluxWith: mfluxRequirement(model.mflux) as string }
+            : {}),
+        // What that build needs beside it (Turbo: Pillow below 13).
+        ...(model.mflux !== undefined && model.auxDeps !== undefined && model.auxDeps.length > 0
+          ? { extraWith: model.auxDeps }
           : {}),
       });
       // Stopped while queued or running: the queue's own cancel.
