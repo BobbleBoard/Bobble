@@ -1046,31 +1046,6 @@ body {
 }
 
 /*
- * THE THEME WIPE (App.tsx): while a mode flip runs as a view transition
- * (`data-theme-vt`), the new page is revealed along a diagonal from the
- * top-left corner over the old one, which holds still. The triangle's far
- * corners are at 200% so its edge clears the window's opposite corner. The
- * canvas rail is a named element for its own morph; here it rides the page.
- */
-:root[data-theme-vt] .pd-canvas-rail {
-  view-transition-name: none;
-}
-:root[data-theme-vt]::view-transition-old(root) {
-  animation: none;
-}
-:root[data-theme-vt]::view-transition-new(root) {
-  animation: pd-theme-wipe 620ms cubic-bezier(0.65, 0, 0.35, 1) both;
-}
-@keyframes pd-theme-wipe {
-  from {
-    clip-path: polygon(0 0, 0 0, 0 0);
-  }
-  to {
-    clip-path: polygon(0 0, 200% 0, 0 200%);
-  }
-}
-
-/*
  * THE SUN TURNS INTO THE MOON (ThemeGlyph, the profile menu's theme row): both
  * are stacked; the one going out turns a quarter to the side and shrinks away
  * as the other turns in from the opposite side.

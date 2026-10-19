@@ -768,6 +768,20 @@ function registerAppIpc(): void {
         nativeTheme.themeSource = source;
         return { ok: true };
       },
+      'app:capture-window': async () => {
+        const win =
+          mainWindow !== null && !mainWindow.isDestroyed()
+            ? mainWindow
+            : BrowserWindow.getFocusedWindow();
+        if (win === null || win.isDestroyed()) return null;
+        try {
+          const image = await win.webContents.capturePage();
+          if (image.isEmpty()) return null;
+          return { dataUrl: `data:image/jpeg;base64,${image.toJPEG(84).toString('base64')}` };
+        } catch {
+          return null;
+        }
+      },
       'app:cursor-point': () => {
         const win =
           mainWindow !== null && !mainWindow.isDestroyed()

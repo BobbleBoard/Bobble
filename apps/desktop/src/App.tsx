@@ -7,6 +7,7 @@ import { ChatApp } from './chat/ChatApp';
 import { CanvasPopoutView } from './chat/canvas/CanvasPopoutView';
 import { HoverPreview, ImageLightbox } from './chat/chain-visuals';
 import { useGenStream } from './chat/gen-stream';
+import { runThemeCascade } from './chat/theme-cascade';
 import { GoogleSetupDialog } from './connectors/GoogleSetupDialog';
 import { SituationDemoView } from './demo/SituationDemoView';
 import { GalleryView } from './gallery/GalleryView';
@@ -140,11 +141,11 @@ export function App() {
   const [gate, setGate] = useState<GateStatus>('loading');
 
   /*
-   * LIGHT ⇄ DARK IS A MOVE, NOT A CUT (the user, 2026-10-17: "animate the change
-   * … even if that's just a diagonal slide across the screen"). A flip of the
-   * mode runs as a view transition: the new theme wipes in along a diagonal
-   * from the top-left corner over the old one. The first paint, a flavor
-   * change, reduced motion and a transition already running just apply.
+   * LIGHT ⇄ DARK IS A MOVE, NOT A CUT (the user, 2026-10-17), and it is the
+   * generation's own exit: the window as it was is swept away along the
+   * loader's diagonal, block by block, over the new theme (theme-cascade.ts).
+   * The still is taken before the colours change; the first paint, a flavor
+   * change, reduced motion, or a still that cannot be taken just apply.
    */
   const appliedMode = useRef<typeof mode | null>(null);
   useEffect(() => {
@@ -152,32 +153,36 @@ export function App() {
     const apply = () => applyThemeAttributes(root, { flavor, mode });
     const prev = appliedMode.current;
     appliedMode.current = mode;
-    const doc = document as Document & {
-      startViewTransition?: (update: () => void) => { finished: Promise<void> };
-    };
     const reduced =
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (
-      prev === null ||
-      prev === mode ||
-      reduced ||
-      typeof doc.startViewTransition !== 'function' ||
-      root.dataset.vt !== undefined
-    ) {
+    if (prev === null || prev === mode || reduced || window.piDesktop === undefined) {
       apply();
       return;
     }
-    root.dataset.themeVt = '1';
-    const clear = () => {
-      delete root.dataset.themeVt;
-    };
-    try {
-      doc.startViewTransition(apply).finished.then(clear, clear);
-    } catch {
-      clear();
+    let cancelled = false;
+    void (async () => {
+      const shot = await window.piDesktop.invoke('app:capture-window', undefined).catch(() => null);
+      if (cancelled) return;
+      if (shot === null) {
+        apply();
+        return;
+      }
+      const img = new Image();
+      img.src = shot.dataUrl;
+      try {
+        await img.decode();
+      } catch {
+        apply();
+        return;
+      }
+      if (cancelled) return;
       apply();
-    }
+      await runThemeCascade(img, window.innerWidth, window.innerHeight);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [flavor, mode]);
 
   /* A running generation streams its progress to the thread's inline card (it

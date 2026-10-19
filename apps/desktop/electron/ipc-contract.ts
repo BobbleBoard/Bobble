@@ -193,6 +193,12 @@ export type CoreInvokeMap = {
    * tooltip asks this to learn its pointer has left (ui tooltip.tsx).
    */
   'app:cursor-point': { request: undefined; response: { x: number; y: number } | null };
+  /**
+   * A still of the main window as it is now (a JPEG data URL), or null when the
+   * window has nothing painted. The light/dark switch sweeps it away over the
+   * new theme (src/chat/theme-cascade.ts).
+   */
+  'app:capture-window': { request: undefined; response: { dataUrl: string } | null };
 };
 
 // ---------------------------------------------------------------------------
@@ -1339,6 +1345,7 @@ export const APP_INVOKE_CHANNELS = [
   'app:reload-window',
   'app:set-theme-source',
   'app:cursor-point',
+  'app:capture-window',
   ...FS_INVOKE_CHANNELS,
   ...ATTACHMENTS_INVOKE_CHANNELS,
   ...LLM_INVOKE_CHANNELS,
