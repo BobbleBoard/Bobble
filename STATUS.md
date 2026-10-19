@@ -62,13 +62,29 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 - Design language: mostly wired. The Made card and the toolbar are left. The five design prototypes are redrawn in it.
 - Big-push tracks: mostly prototypes or plans.
 
-**Waiting on the user (§2).** A pick among the neutral palettes (Today, Linen, Tidepool, Graphite; `deliverables/palette-2026-10-17/sheets/`); another try of the rebuilt quick panel (⌘;) and a word on its D′ idea; CI (unblocked). GitHub's old commits are left to GitHub's own clean-up (the user: fine within about a week).
+**Waiting on the user (§2).** A try of the three workspace editors (Simple | Editor at the top-left); a pick among the neutral palettes (Today, Linen, Tidepool, Graphite; `deliverables/palette-2026-10-17/sheets/`); another try of the rebuilt quick panel (⌘;) and a word on its D′ idea; CI (unblocked). GitHub's old commits are left to GitHub's own clean-up (the user: fine within about a week).
 
 **Open (§7, §8).** 8 reliability gaps, 8 smaller bugs (the quick panel's short-answer one is fixed: its card fits the answer).
 
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
+- **Workspaces have editors** (the user: "wire in the best current candidate for each workspace"), each behind a sliding **Simple | Editor** toggle at the top-left. Simple is unchanged.
+  - Image: direction A, the agreed design.
+  - Video: A, the clip with a shot bar; B (storyboard) is shown as the alternative.
+  - Audio: A, one sound at a time; B (three lanes) is the alternative.
+  - The candidates were reworked after the user's review (the toggle placement, Bobble's real chrome, compact start cards, the real loader capped in big frames), then built in the app.
+  - What runs and what waits on a model or backend: ROADMAP-LATEST "Workspaces". Probes: `workspace-editor-look`, `video-editor-look`, `audio-editor-look`.
+- **Bobble everywhere** (`15053c03`, `962bef4a`, `1da99e92`):
+  - packages are `@bobble/*` and settings variables `BOBBLE_*`, with the old names still read;
+  - `~/.pi/desktop` became `~/.bobble`, merged and linked; on this Mac it moved with every file intact;
+  - the App ID is `app.bobble.desktop`, so Accessibility must be granted again once;
+  - the data folder is `Application Support/Bobble`.
+  - Also fixed: a harness test that was writing checkpoints into the real home folder.
+- **Top bar:** the sliders (Advanced parameters) sit beside the running model. The overview icon is two list rows in a panel. Tooltips wait 0.8 s and leave with the pointer, even over the drag area.
+- **Light/dark** uses the generation's own exit: the old window swept away block by block along the diagonal.
+- **Roadmap:** the Workspaces track, and a dynamic "Take a tour / Explain this" button for any screen.
+- **Watch: MOSS-Image.**
 - **Quick things** (`44bedbd7`, the user's batch, measured by `ui-quick-look.mjs`, before/after in `deliverables/ui-quick-2026-10-17/`):
   - The corner buttons stay put when the overview docks: before 296 px left, now 0. The canvas still moves them.
   - Every corner button has a tooltip.

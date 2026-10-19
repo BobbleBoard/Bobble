@@ -173,7 +173,7 @@
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
     <span class="chip">Updated <b>2026-10-17</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>44bedbd7</b></span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>cd9111fd</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -189,6 +189,12 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>The workspaces have editors.</b> Image, Video and Audio each have a sliding <b>Simple | Editor</b> toggle at the top-left; Simple is today's layout, unchanged. Image uses the design you chose. Video and Audio use direction A, after your review fixed the toggle's place, the chrome, the start cards and the loader. Each editor really generates, keeps takes and history, and exports. Image adds pin-and-region edits, crop, text, presets and background removal. Video adds trim, split, join, grabbing a frame, and exporting a cut through the Mac's own encoder. Audio draws waveforms from the real sound, re-reads one sentence, and can trim, fade, split and join. Tools that need a model Bobble doesn't have yet say so plainly. The B directions are below, for comparison.
+        <figure style="margin:10px 0 4px"><img src="images/workspace-editors.png" alt="The three editors: image pin edit, video takes, audio sentence re-read" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+        <figure style="margin:6px 0 4px"><img src="images/video-editor-ab.png" alt="Video editor, direction A beside direction B" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+        <figure style="margin:6px 0 4px"><img src="images/audio-editor-ab.png" alt="Audio editor, direction A beside direction B" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>Bobble everywhere, inside too.</b> The packages, the settings folder (<code>~/.bobble</code>, moved on this Mac with every file intact, and a hidden link left at the old path), the App ID and the data folder all use the Bobble name now. macOS will ask for Accessibility once more. The top bar: the sliders sit beside the running model, the overview icon is two list rows in a panel, and names wait 0.8 s and leave with the pointer. Light/dark now sweeps on the generation's own exit.</li>
       <li><b>Your quick things, all in.</b> The corner buttons stay in the corner when the overview opens; the canvas still moves them. Every one has a tooltip. The Vision and Computer use rows light and switch from anywhere on the row. The Models file row has a larger hover. Light and dark wipe across diagonally, and the sun turns into the moon. New chat stays pinned under Search. The canvas has one Copy, in the file bar beside Open, and no pop-out. The canvas edge and the tabs are a little crisper. Clicking a tool block never scrolls you, so a second click closes it. Each was measured before and after.
         <figure style="margin:10px 0 4px"><img src="images/quick-theme-wipe.png" alt="The light-to-dark wipe, five frames" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
       </li>
@@ -476,9 +482,9 @@
         <h3>State</h3>
         <ul>
           <li><span class="x">main</span><span class="w"><code>8aaa5454</code>, the same as GitHub's main</span></li>
-          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">25 commits ahead of main (a push waits on your OK)</span></li>
+          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">40 commits ahead of main (a push waits on your OK)</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
-          <li><span class="x">Installed build</span><span class="w"><code>44bedbd7</code> (the quick-things batch)</span></li>
+          <li><span class="x">Installed build</span><span class="w"><code>cd9111fd</code> (the workspace editors)</span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
         </ul>
       </div>
