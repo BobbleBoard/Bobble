@@ -13,10 +13,11 @@
  * rename, so nothing is copied or lost) and points userData at it. Should the
  * move fail, the old folder stays in use, so no data goes missing.
  */
-import { existsSync, readdirSync, renameSync, rmdirSync, symlinkSync } from 'node:fs';
+import { existsSync, readdirSync, renameSync, rmdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { app } from 'electron';
+import { moveSettingsFolder } from './settings-move';
 
 export const APP_NAME = 'Bobble';
 
@@ -59,25 +60,13 @@ for (const [key, value] of Object.entries(process.env)) {
 }
 
 /*
- * …AND THE SETTINGS FOLDER. Bobble kept its settings, schedules, connector
- * state and keys in ~/.pi/desktop (beside pi's own ~/.pi/agent, which stays).
- * They move once, by rename, to ~/.bobble. This follows $HOME, so a probe moves
- * only its own throwaway home. If the move fails nothing is lost: the old
- * folder is still there to move next time.
+ * …AND THE SETTINGS FOLDER: ~/.pi/desktop is carried over to ~/.bobble once,
+ * merging into one that already exists, with a hidden link left at the old
+ * path (settings-move.ts). It follows $HOME, so a probe moves only its own
+ * throwaway home. A failure loses nothing; the next launch carries on.
  */
-{
-  const home = homedir();
-  const oldSettings = path.join(home, '.pi', 'desktop');
-  const newSettings = path.join(home, '.bobble');
-  if (!existsSync(newSettings) && existsSync(oldSettings)) {
-    try {
-      renameSync(oldSettings, newSettings);
-      // Chats, schedules and cards saved before the move name their folders
-      // by absolute path under the old one (a chat's sandbox, a presented
-      // file). A hidden link keeps every one of those paths working.
-      symlinkSync(newSettings, oldSettings);
-    } catch {
-      /* left where it is; the next launch tries again */
-    }
-  }
+try {
+  moveSettingsFolder(homedir());
+} catch {
+  /* left where it is; the next launch tries again */
 }

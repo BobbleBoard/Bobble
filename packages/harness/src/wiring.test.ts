@@ -861,6 +861,16 @@ describe('HarnessStatus.stage transitions publish at the seams', () => {
 });
 
 describe("the README's promises reach the model (reachability, not logic)", () => {
+  /* These turns edit a real file, so the harness checkpoints it under
+     ~/.bobble/checkpoints. A throwaway HOME keeps that out of the person's real
+     folder: run here, it had left over a thousand checkpoints there. */
+  beforeEach(() => {
+    vi.stubEnv('HOME', mkdtempSync(path.join(tmpdir(), 'pd-readme-home-')));
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   /*
    * THIS CHECK HAS SHIPPED AND NEVER ONCE RUN.
    *
