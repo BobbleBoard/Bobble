@@ -21,16 +21,26 @@ export const APP_NAME = 'Bobble';
 
 app.setName(APP_NAME);
 
-const appData = app.getPath('appData');
-const legacy = path.join(appData, '@pi-desktop', 'desktop');
-const target = path.join(appData, APP_NAME);
-if (!existsSync(target) && existsSync(legacy)) {
-  try {
-    renameSync(legacy, target);
-    const parent = path.dirname(legacy);
-    if (readdirSync(parent).length === 0) rmdirSync(parent);
-  } catch {
-    /* the old folder stays in use (below) */
+/*
+ * A data folder given on the command line is the caller's: the probes pass
+ * `--user-data-dir` for a throwaway one, and `appData` comes from the Mac's
+ * user record, not $HOME. Overriding it put a probe in the person's real
+ * folder, so a launch with one, or under a probe, leaves the path alone and
+ * moves nothing.
+ */
+const pinned = app.commandLine.hasSwitch('user-data-dir') || process.env.PI_E2E === '1';
+if (!pinned) {
+  const appData = app.getPath('appData');
+  const legacy = path.join(appData, '@pi-desktop', 'desktop');
+  const target = path.join(appData, APP_NAME);
+  if (!existsSync(target) && existsSync(legacy)) {
+    try {
+      renameSync(legacy, target);
+      const parent = path.dirname(legacy);
+      if (readdirSync(parent).length === 0) rmdirSync(parent);
+    } catch {
+      /* the old folder stays in use (below) */
+    }
   }
+  app.setPath('userData', existsSync(target) || !existsSync(legacy) ? target : legacy);
 }
-app.setPath('userData', existsSync(target) || !existsSync(legacy) ? target : legacy);
