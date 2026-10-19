@@ -15,8 +15,9 @@
  *
  *   OUT=… node tests/e2e/topbar-icons-look.mjs
  */
-import { createRequire } from 'node:module';
+
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { launchApp } from './harness.mjs';
 
@@ -31,7 +32,10 @@ const inner = (name) => {
   return data
     .map(([tag, attrs]) => {
       const a = Object.entries(attrs)
-        .filter(([k, v]) => k !== 'key' && k !== 'strokeWidth' && !(k === 'stroke' && v === 'currentColor'))
+        .filter(
+          ([k, v]) =>
+            k !== 'key' && k !== 'strokeWidth' && !(k === 'stroke' && v === 'currentColor'),
+        )
         .map(([k, v]) => `${kebab(k)}="${v}"`)
         .join(' ');
       return `<${tag} ${a}/>`;
@@ -49,7 +53,9 @@ const GLYPHS = [
 const ICONS = Object.fromEntries(GLYPHS.map(([n]) => [n, inner(n)]));
 const PICK = 'DashboardSquare02Icon';
 
-const { page, check, finish } = await launchApp('topbar-icons-look', { env: { PI_E2E_NO_SERVER: '1' } });
+const { page, check, finish } = await launchApp('topbar-icons-look', {
+  env: { PI_E2E_NO_SERVER: '1' },
+});
 try {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForSelector('[data-testid="profile-button"]', { timeout: 20_000 });
@@ -80,7 +86,7 @@ try {
 
   const reset = () =>
     page.evaluate(() => {
-      document.querySelectorAll('[data-probe]').forEach((e) => e.remove());
+      for (const e of document.querySelectorAll('[data-probe]')) e.remove();
     });
   const swapOverview = (svg) =>
     page.evaluate((s) => {
@@ -114,7 +120,8 @@ try {
     cluster.insertBefore(advWrap, cluster.firstChild);
     const rule = document.createElement('span');
     rule.dataset.probe = '1';
-    rule.style.cssText = 'width:1px;height:18px;background:var(--pd-border-default);margin:0 2px;flex:none';
+    rule.style.cssText =
+      'width:1px;height:18px;background:var(--pd-border-default);margin:0 2px;flex:none';
     cluster.insertBefore(rule, advWrap.nextSibling);
   });
   for (const mode of ['light', 'dark']) {
@@ -160,7 +167,10 @@ try {
   for (const mode of ['light', 'dark']) {
     await page.evaluate((m) => document.documentElement.setAttribute('data-mode', m), mode);
     await sleep(300);
-    writeFileSync(path.join(OUT, `d-in-panel-${mode}.png`), await page.screenshot({ clip: { x: 1040, y: 0, width: 400, height: 520 } }));
+    writeFileSync(
+      path.join(OUT, `d-in-panel-${mode}.png`),
+      await page.screenshot({ clip: { x: 1040, y: 0, width: 400, height: 520 } }),
+    );
   }
 } catch (e) {
   check(false, `threw: ${e instanceof Error ? e.message : e}`);
