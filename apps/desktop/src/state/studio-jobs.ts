@@ -44,6 +44,26 @@ import { placeKey, type TaskPlace, type TrayTask, useTaskTray } from './task-tra
 /** What a room asks for — everything but the id, which is ours to give. */
 export type StudioRequest = Omit<GenInvokeMap['gen:generate']['request'], 'requestId'>;
 
+/** One file the engine wrote, as `gen:generate` answers it. */
+export type StudioOutput = GenInvokeMap['gen:generate']['response']['outputs'][number];
+
+/**
+ * How a room wants a job's answer turned into its run — for the jobs whose
+ * engine output is not yet the picture the person asked for.
+ *
+ * The image editor's pin edits a REGION: the engine is handed a crop of the
+ * picture and redraws that, and the run's picture is the crop composited back
+ * into the whole one with every pixel outside the region untouched. So the job
+ * is still one `gen:generate` — one queue, one card, one Stop — and `finish`
+ * is the step between the engine's file and the run.
+ */
+export interface StudioRunOptions {
+  /** Turn the engine's files into the run's. A throw fails the run with its message. */
+  readonly finish?: (outputs: readonly StudioOutput[]) => Promise<readonly StudioOutput[]>;
+  /** What the run is called when that is not the prompt the engine saw. */
+  readonly label?: string;
+}
+
 export interface StudioSlot {
   /** The job on screen: running, or holding its result while the card uncovers it. */
   readonly job: StudioJobState | null;
@@ -125,7 +145,11 @@ function fileHeld(modality: StudioModality): void {
  * other; the room reads the outcome from its slot, never from this promise —
  * which is what lets the room be gone by then.
  */
-export async function runStudioJob(modality: StudioModality, req: StudioRequest): Promise<void> {
+export async function runStudioJob(
+  modality: StudioModality,
+  req: StudioRequest,
+  opts: StudioRunOptions = {},
+): Promise<void> {
   const current = flights.get(modality);
   if (current !== undefined) {
     // One job per room: while it runs, the room's button is Stop.
@@ -134,9 +158,10 @@ export async function runStudioJob(modality: StudioModality, req: StudioRequest)
     fileHeld(modality);
   }
   seq += 1;
+  const label = opts.label ?? req.prompt;
   const flight: Flight = {
     requestId: `studio-${modality}-${Date.now().toString(36)}-${seq}`,
-    prompt: req.prompt,
+    prompt: label,
     startedAt: Date.now(),
     jobId: null,
     held: null,
@@ -147,7 +172,7 @@ export async function runStudioJob(modality: StudioModality, req: StudioRequest)
     busy: true,
     error: null,
     job: {
-      prompt: req.prompt,
+      prompt: label,
       startedAt: flight.startedAt,
       cancellable: false,
       ...(req.size !== undefined ? { size: req.size } : {}),
@@ -164,16 +189,22 @@ export async function runStudioJob(modality: StudioModality, req: StudioRequest)
       ...req,
       requestId: flight.requestId,
     });
+    const outputs =
+      res.error === undefined || res.error === ''
+        ? opts.finish !== undefined && res.outputs.length > 0
+          ? await opts.finish(res.outputs)
+          : res.outputs
+        : [];
     if (res.error !== undefined && res.error !== '') {
       failure = res.error;
-    } else if (res.outputs.length > 0) {
-      const first = res.outputs[0];
+    } else if (outputs.length > 0) {
+      const first = outputs[0];
       const run: StudioRun = {
-        prompt: req.prompt,
+        prompt: label,
         at: Date.now(),
         ...(first?.seed !== undefined ? { seed: first.seed } : {}),
         ...(first?.model !== undefined ? { model: first.model } : {}),
-        items: res.outputs.map((o) => ({
+        items: outputs.map((o) => ({
           path: o.path,
           kind: kindOf(o.path),
           name: o.path.split('/').pop() ?? o.path,

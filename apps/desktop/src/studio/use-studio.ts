@@ -32,6 +32,7 @@ import {
   finishStudioReveal,
   runStudioJob,
   type StudioRequest,
+  type StudioRunOptions,
   studioRoomOpened,
   useStudioJobs,
 } from '../state/studio-jobs';
@@ -131,7 +132,7 @@ export interface UseStudio {
   readonly error: string | null;
   readonly runs: readonly StudioRun[];
   readonly job: StudioJobState | null;
-  readonly run: (req: Req) => Promise<void>;
+  readonly run: (req: Req, opts?: StudioRunOptions) => Promise<void>;
   readonly cancel: () => void;
   readonly clearError: () => void;
   /** The card has finished uncovering the result: file it and clear the job. */
@@ -158,7 +159,10 @@ export function useStudio(modality: StudioModality): UseStudio {
      one that lands after this unmounts goes straight into the list. */
   useEffect(() => studioRoomOpened(modality), [modality]);
 
-  const run = useCallback((req: Req) => runStudioJob(modality, req), [modality]);
+  const run = useCallback(
+    (req: Req, opts?: StudioRunOptions) => runStudioJob(modality, req, opts),
+    [modality],
+  );
   const cancel = useCallback(() => cancelStudioJob(modality), [modality]);
   const finishReveal = useCallback(() => finishStudioReveal(modality), [modality]);
   const clearError = useCallback(() => clearStudioError(modality), [modality]);

@@ -1,0 +1,1070 @@
+/*
+ * The Image workspace's Editor layout — direction A, the agreed design
+ * (deliverables/ui-design/image-editor/proto-native: editor.css is the source
+ * of these `ed-*` rules). Only `--pd-*` tokens; the app's own classes keep
+ * their names (.pd-composer*, .pd-btn*, .pd-seg*, .pd-menu*, .tp-float-*,
+ * .tp-history-*, .tp-engine-chip, .pd-display-*).
+ *
+ * Hierarchy is carried by spacing: groups are separated by air, not by a
+ * hairline around each one. Only floating things carry the edge ring + shadow.
+ */
+
+/* Pin colours: pin 1 is the accent. Out of the no-purple band. */
+:root {
+  --ed-pin-1: var(--pd-accent-primary);
+}
+
+/* ── the room ──────────────────────────────────────────────────────────── */
+.ed-host {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  color: var(--pd-text-primary);
+}
+.ed-room {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: radial-gradient(
+    120% 90% at 50% 40%,
+    color-mix(in srgb, var(--pd-bg-raised) 55%, var(--pd-bg-inset)) 0%,
+    var(--pd-bg-inset) 100%
+  );
+}
+:root[data-mode="dark"] .ed-room {
+  background: radial-gradient(
+    120% 90% at 50% 40%,
+    color-mix(in srgb, var(--pd-bg-raised) 70%, var(--pd-bg-base)) 0%,
+    color-mix(in srgb, var(--pd-bg-base) 70%, #000) 100%
+  );
+}
+
+/* The picture's box is placed by the room (fitPicture). */
+.ed-doc {
+  position: absolute;
+  z-index: 1;
+  box-shadow:
+    var(--pd-shadow-lg),
+    0 0 0 1px var(--pd-border-default);
+  border-radius: 4px;
+  user-select: none;
+}
+.ed-host[data-tool="pin"] .ed-doc {
+  cursor: crosshair;
+}
+.ed-doc-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 4px;
+  display: block;
+}
+.ed-doc--pending {
+  box-shadow: none;
+  border-radius: 14px;
+}
+/* The waiting card fills the picture's box: no column cap, no max height. */
+.ed-doc--pending {
+  --pd-media-max-h: 100000px;
+}
+.ed-doc--pending > .pd-media-card {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.ed-checker {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, #e6e6e9 25%, transparent 25%),
+    linear-gradient(-45deg, #e6e6e9 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #e6e6e9 75%),
+    linear-gradient(-45deg, transparent 75%, #e6e6e9 75%);
+  background-size: 20px 20px;
+  background-position:
+    0 0,
+    0 10px,
+    10px -10px,
+    -10px 0;
+}
+:root[data-mode="dark"] .ed-checker {
+  background-color: #2a2a2d;
+  background-image:
+    linear-gradient(45deg, #353539 25%, transparent 25%),
+    linear-gradient(-45deg, #353539 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #353539 75%),
+    linear-gradient(-45deg, transparent 75%, #353539 75%);
+}
+.ed-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.ed-backdrop-fill {
+  position: absolute;
+  inset: 0;
+}
+.ed-backdrop-blur {
+  position: absolute;
+  inset: -6%;
+  width: 112%;
+  height: 112%;
+  /* Wider than its box on purpose (the blur must not pull a transparent edge
+     in), so the base stylesheet's img max-width cannot apply. */
+  max-width: none;
+  object-fit: cover;
+  filter: blur(14px);
+}
+
+/* ── the tool rail: six tools, three groups split by air ──────────────── */
+.ed-tools {
+  position: absolute;
+  left: 16px;
+  top: 42%;
+  transform: translateY(-50%);
+  z-index: 5;
+}
+.ed-tools .tp-float-group {
+  gap: 2px;
+  padding: 6px;
+  border: 0;
+  background: var(--pd-bg-raised);
+  box-shadow:
+    0 0 0 1px var(--pd-border-default),
+    var(--pd-shadow-md);
+}
+.ed-tools .tp-float-btn {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.ed-tools .tp-float-btn:hover:not(:disabled) {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.ed-tools .tp-float-btn[data-active="true"] {
+  background: var(--pd-accent-subtle);
+  color: var(--pd-accent-primary);
+}
+.ed-tools .tp-float-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ed-rail-gap {
+  display: block;
+  height: 10px;
+  flex: none;
+}
+/* The name and key on hover: the app's tooltip ink. */
+.ed-tip {
+  position: absolute;
+  left: calc(100% + 16px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 9px;
+  border-radius: var(--pd-radius-sm);
+  background: var(--pd-tooltip-bg);
+  color: var(--pd-tooltip-fg);
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+  white-space: nowrap;
+  box-shadow: var(--pd-shadow-md);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.ed-tip kbd {
+  font: inherit;
+  opacity: 0.6;
+}
+.ed-tools .tp-float-btn:hover:not(:disabled) .ed-tip,
+.ed-tools .tp-float-btn:focus-visible .ed-tip {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 350ms;
+}
+
+/* ── History + Layers: one panel, two sections split by air ───────────── */
+.ed-panel {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 5;
+  box-sizing: border-box;
+  width: 256px;
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 12px 14px 10px;
+  border-radius: var(--pd-radius-lg);
+  background: var(--pd-bg-overlay);
+  -webkit-backdrop-filter: blur(var(--pd-blur-overlay));
+  backdrop-filter: blur(var(--pd-blur-overlay));
+  box-shadow:
+    0 0 0 1px var(--pd-border-default),
+    var(--pd-shadow-popover);
+  animation: ed-panel-in var(--pd-duration-base) var(--pd-easing-enter) both;
+}
+@keyframes ed-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+.ed-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+  font-weight: var(--pd-font-weight-semibold);
+  font-size: var(--pd-font-size-body);
+  color: var(--pd-text-primary);
+}
+.ed-count {
+  color: var(--pd-text-muted);
+  font-weight: var(--pd-font-weight-regular);
+  font-size: var(--pd-font-size-caption);
+  margin-left: 6px;
+}
+.ed-panel-empty {
+  margin: 6px 0 0;
+  font-size: var(--pd-font-size-caption);
+  color: var(--pd-text-muted);
+}
+.ed-history .tp-history-node .ed-when {
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--pd-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.ed-history .tp-history-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.ed-panel .tp-history-list {
+  padding: 4px 0 0;
+}
+.ed-layers {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ed-layer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  margin: 0 -6px;
+  border-radius: var(--pd-radius-row);
+  font-size: var(--pd-font-size-caption);
+  color: var(--pd-text-secondary);
+}
+.ed-layer[data-selected="true"] {
+  background: var(--pd-bg-selected);
+  color: var(--pd-text-primary);
+}
+.ed-layer-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  flex: none;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--pd-border-subtle);
+  background: var(--pd-bg-raised);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: var(--pd-font-weight-semibold);
+  font-size: 11px;
+  color: var(--pd-text-secondary);
+}
+.ed-layer-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ed-layer-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 16px;
+}
+.ed-layer-kind {
+  color: var(--pd-text-muted);
+  font-size: 11px;
+}
+
+/* ── the composer: the chat's, placed in the room ─────────────────────── */
+.ed-bar {
+  position: absolute;
+  left: var(--bar-cx, 50%);
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: var(--bar-w, 700px);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.ed-bar > .pd-composer-root {
+  width: 100%;
+}
+.ed-composer-modules:empty {
+  display: none;
+}
+.ed-composer-modules {
+  padding: 10px 12px 0;
+}
+.ed-field {
+  display: block;
+  width: 100%;
+  resize: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: var(--pd-text-primary);
+  font-family: inherit;
+  max-height: calc(7rem * var(--pd-composer-scale, 1));
+  overflow-y: auto;
+}
+.ed-field::placeholder {
+  color: var(--pd-text-muted);
+  opacity: 1;
+}
+/* An empty composer has nothing to send: the round send rests quiet. */
+.ed-send:disabled {
+  opacity: 1;
+  --pd-btn-bg: var(--pd-bg-track);
+  --pd-btn-fg: var(--pd-text-muted);
+}
+.ed-chip {
+  gap: 6px;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-secondary);
+}
+.ed-chip--model {
+  gap: 4px;
+  max-width: 220px;
+}
+.ed-chip--model > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ed-chip[data-state="open"] {
+  color: var(--pd-text-primary);
+}
+.ed-aa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  font-size: 12px;
+  font-weight: var(--pd-font-weight-semibold);
+}
+/* The pin's place in the composer: number, what it is, the edit it runs. */
+.ed-pinchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 4px 0 8px;
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-bg-inset);
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-primary);
+  white-space: nowrap;
+}
+.ed-pinchip-op {
+  color: var(--pd-text-muted);
+}
+.ed-pinchip-op::before {
+  content: " · ";
+}
+.ed-pinchip-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--pd-text-muted);
+  cursor: pointer;
+}
+.ed-pinchip-x:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.ed-hnum {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A plain sentence over the composer when something did not happen. */
+.ed-problem {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin: 0;
+  padding: 6px 6px 6px 14px;
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-bg-overlay);
+  -webkit-backdrop-filter: blur(var(--pd-blur-overlay));
+  backdrop-filter: blur(var(--pd-blur-overlay));
+  box-shadow:
+    0 0 0 1px var(--pd-border-default),
+    var(--pd-shadow-sm);
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-secondary);
+}
+.ed-problem-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--pd-text-muted);
+}
+.ed-problem-x:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+
+/* A tool's options: one glass strip above the composer. Options only. */
+.ed-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 5px 6px 5px 16px;
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-bg-overlay);
+  -webkit-backdrop-filter: blur(var(--pd-blur-overlay));
+  backdrop-filter: blur(var(--pd-blur-overlay));
+  box-shadow:
+    0 0 0 1px var(--pd-border-default),
+    var(--pd-shadow-popover);
+  white-space: nowrap;
+}
+.ed-strip-name {
+  font-size: var(--pd-font-size-footnote);
+  font-weight: var(--pd-font-weight-semibold);
+  color: var(--pd-text-primary);
+}
+.ed-strip-note {
+  font-size: var(--pd-font-size-caption);
+  color: var(--pd-text-muted);
+}
+/* A reason is a sentence: it wraps, inside the strip's pill. */
+.ed-strip-why {
+  white-space: normal;
+  max-width: 460px;
+  line-height: var(--pd-leading-caption);
+  color: var(--pd-text-secondary);
+  padding: 4px 0;
+}
+.ed-strip:has(.ed-strip-why) {
+  border-radius: 22px;
+}
+.ed-strip > .ed-strip-note:last-child {
+  padding-right: 12px;
+}
+.ed-strip .pd-seg {
+  border: 0;
+}
+.ed-strip .pd-seg-item {
+  padding: 5px 12px;
+}
+.ed-strip > .pd-btn:last-child {
+  margin-left: 4px;
+}
+.ed-strip > .pd-btn--sm {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: var(--pd-radius-full);
+  font-size: var(--pd-font-size-footnote);
+}
+.pd-seg-item[data-disabled="true"] {
+  opacity: 0.55;
+}
+.ed-swatches {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding-right: 6px;
+}
+.ed-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--pd-border-default);
+  cursor: pointer;
+}
+.ed-swatch[data-on="true"] {
+  box-shadow:
+    0 0 0 2px var(--pd-bg-overlay),
+    0 0 0 3.5px var(--pd-text-primary);
+}
+
+/* ── popovers ─────────────────────────────────────────────────────────── */
+.ed-pop-title {
+  margin: 0;
+  color: var(--pd-text-primary);
+}
+.pd-menu.ed-settings {
+  width: 440px;
+  box-sizing: border-box;
+  padding: 18px 18px 20px;
+  max-height: none;
+  overflow: visible;
+}
+.ed-settings .ed-pop-title {
+  margin: 0 0 16px;
+}
+.ed-set-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ed-set-row {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  align-items: start;
+  gap: 12px;
+}
+.ed-set-label {
+  padding-top: 7px;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-secondary);
+}
+.ed-set-control {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+}
+.ed-set-hint {
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+  color: var(--pd-text-muted);
+}
+.ed-settings .pd-seg {
+  border: 0;
+}
+.ed-settings .pd-seg-item {
+  padding: 5px 12px;
+}
+.ed-settings .pd-studio-pick--block {
+  width: 100%;
+  border-color: transparent;
+  background: var(--pd-bg-inset);
+}
+
+/* Presets: a sunken plate and two lines of words. No ring around each. */
+.pd-menu.ed-gallery {
+  width: 500px;
+  padding: 16px 14px 12px;
+  box-sizing: border-box;
+  max-height: none;
+}
+.ed-gallery-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 6px 10px;
+}
+.ed-gallery-sub {
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+}
+.ed-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px 4px;
+}
+.ed-preset {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 6px 10px;
+  border: 0;
+  border-radius: var(--pd-radius-lg);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+}
+.ed-preset:hover {
+  background: var(--pd-bg-hover);
+}
+.ed-preset-art {
+  height: 48px;
+  margin-bottom: 4px;
+  border-radius: var(--pd-radius-md);
+  background: var(--pd-bg-inset);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pd-text-secondary);
+}
+.ed-preset[data-unavailable="true"] .ed-preset-art {
+  opacity: 0.5;
+}
+.ed-preset-title {
+  padding: 0 2px;
+  font-size: var(--pd-font-size-footnote);
+  font-weight: var(--pd-font-weight-medium);
+  color: var(--pd-text-primary);
+  line-height: 16px;
+}
+.ed-preset-hint {
+  padding: 0 2px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--pd-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ed-plus-menu {
+  min-width: 276px;
+}
+
+/* ── the pin on the picture ───────────────────────────────────────────── */
+.ed-pin {
+  --pin: 26px;
+  position: absolute;
+  z-index: 3;
+  width: var(--pin);
+  height: var(--pin);
+  margin: calc(var(--pin) / -2) 0 0 calc(var(--pin) / -2);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: var(--pd-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: var(--c);
+  box-shadow:
+    0 0 0 2px #fff,
+    0 2px 8px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.ed-pin[data-state="draft"] {
+  background: #fff;
+  color: var(--c);
+  box-shadow:
+    inset 0 0 0 2px var(--c),
+    0 0 0 2px #fff,
+    0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.ed-region {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+}
+.ed-region > i {
+  position: absolute;
+  inset: 0;
+  display: block;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+.ed-region-fill {
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+}
+.ed-region-edge {
+  background: var(--c);
+}
+.ed-disc {
+  position: absolute;
+  z-index: 2;
+  border-radius: 50%;
+  border: 2px dashed var(--c);
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+/* The running region: a tint of the accent with the loader's light sweeping
+   across it, clipped to the region (its disc, or the object's own mask). */
+.ed-sweep {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    linear-gradient(
+      115deg,
+      transparent 30%,
+      color-mix(in srgb, #fff 60%, transparent) 46%,
+      color-mix(in srgb, var(--pd-accent-primary) 40%, transparent) 52%,
+      transparent 66%
+    ),
+    color-mix(in srgb, var(--pd-accent-primary) 18%, transparent);
+  background-size:
+    260% 100%,
+    100% 100%;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  animation: ed-sweep 1.8s var(--pd-easing-standard) infinite;
+}
+.ed-sweep--disc {
+  border-radius: 50%;
+}
+.ed-sweep--all {
+  inset: 0;
+  border-radius: 4px;
+}
+@keyframes ed-sweep {
+  from {
+    background-position:
+      130% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      -30% 0,
+      0 0;
+  }
+}
+
+/* ── crop and the size readout ────────────────────────────────────────── */
+.ed-cropclip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  pointer-events: none;
+}
+.ed-cropframe {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--pd-accent-primary);
+  box-shadow: 0 0 0 9999px color-mix(in srgb, #000 42%, transparent);
+}
+/* A size readout under the picture: quiet, never a second teal fill. */
+.ed-dim-tag {
+  position: absolute;
+  z-index: 4;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--pd-text-secondary);
+  background: var(--pd-bg-overlay);
+  box-shadow:
+    0 0 0 1px var(--pd-border-subtle),
+    var(--pd-shadow-sm);
+  white-space: nowrap;
+}
+
+/* ── text on the picture ──────────────────────────────────────────────── */
+.ed-sel {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid var(--pd-accent-primary);
+  box-sizing: border-box;
+  cursor: move;
+  padding: 2px 6px;
+}
+.ed-sel > i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: #fff;
+  border: 1.5px solid var(--pd-accent-primary);
+  border-radius: 2px;
+  box-sizing: border-box;
+}
+.ed-textlayer {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--pd-font-sans);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-align: center;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.25);
+  cursor: text;
+}
+.ed-textfit {
+  display: inline-grid;
+}
+.ed-textfit > * {
+  grid-area: 1 / 1;
+  min-width: 2ch;
+}
+.ed-textfit > textarea {
+  width: 100%;
+  height: 100%;
+}
+.ed-textghost {
+  visibility: hidden;
+  white-space: pre;
+}
+.ed-textlayer:focus {
+  outline: none;
+}
+.ed-textlayer::placeholder {
+  color: inherit;
+  opacity: 0.55;
+}
+
+/* ── waiting ──────────────────────────────────────────────────────────── */
+.ed-pending-meta {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--pd-text-secondary);
+  font-size: var(--pd-font-size-footnote);
+  white-space: nowrap;
+}
+.ed-pending-meta > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ed-pending-meta .pd-btn {
+  margin-right: -10px;
+}
+
+/* ── takes ────────────────────────────────────────────────────────────── */
+.ed-cands {
+  gap: 8px;
+  padding: 6px 12px 6px 18px;
+}
+.ed-cands .ed-strip-name {
+  margin-right: 6px;
+}
+.ed-cand {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pd-radius-md);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--pd-border-default);
+  cursor: pointer;
+}
+.ed-cand img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ed-cand[data-on="true"] {
+  box-shadow:
+    0 0 0 2px var(--pd-bg-overlay),
+    0 0 0 4px var(--pd-accent-primary);
+}
+.ed-cand-n {
+  position: absolute;
+  left: 5px;
+  top: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+/* ── the empty document ───────────────────────────────────────────────── */
+.ed-empty {
+  position: absolute;
+  top: 0;
+  left: 84px;
+  right: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  z-index: 2;
+}
+.ed-empty-title {
+  margin: 0;
+  color: var(--pd-text-primary);
+}
+.ed-empty-body {
+  margin: 12px 0 0;
+  max-width: 48ch;
+  font-size: var(--pd-font-size-body);
+  color: var(--pd-text-muted);
+}
+.ed-starters {
+  display: grid;
+  grid-template-columns: repeat(4, 150px);
+  gap: 12px;
+  margin-top: 36px;
+}
+.ed-starter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 6px 6px 10px;
+  border: 0;
+  border-radius: var(--pd-radius-lg);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.ed-starter:hover {
+  background: var(--pd-bg-hover);
+}
+.ed-starter-art {
+  align-self: stretch;
+  height: 76px;
+  margin-bottom: 8px;
+  border-radius: var(--pd-radius-md);
+  background: color-mix(in srgb, var(--pd-bg-raised) 60%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pd-text-secondary);
+  box-shadow: var(--pd-shadow-sm);
+}
+.ed-starter-title {
+  padding: 0 2px;
+  font-size: var(--pd-font-size-footnote);
+  font-weight: var(--pd-font-weight-semibold);
+  color: var(--pd-text-primary);
+}
+.ed-starter-hint {
+  padding: 0 2px;
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+  color: var(--pd-text-muted);
+}
+.ed-empty-more {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+.ed-more-btn {
+  gap: 6px;
+  font-size: var(--pd-font-size-footnote);
+}
+.ed-drop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-footnote);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.ed-drop:hover {
+  color: var(--pd-text-primary);
+}
+@media (max-width: 1000px) {
+  .ed-starters {
+    grid-template-columns: repeat(2, 150px);
+  }
+}
+
+/* ── the top bar's editor pair ────────────────────────────────────────── */
+.ed-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.ed-top-btn {
+  height: 30px;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: var(--pd-font-size-footnote);
+}
+.ed-panel-toggle {
+  margin-left: 6px;
+}
+.tp-engine-chip.ed-engine-chip {
+  border-color: transparent;
+  background: transparent;
+  padding-left: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.ed-engine-chip .ed-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pd-text-muted);
+  flex: none;
+}
+.ed-engine-chip[data-state="running"] .ed-dot {
+  background: var(--pd-status-success-fg);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pd-status-success-fg) 22%, transparent);
+}
+.ed-engine-chip .tp-engine-chip-name {
+  color: var(--pd-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ed-sweep {
+    animation: none;
+  }
+  .ed-panel {
+    animation: none;
+  }
+  .ed-tip {
+    transition: none;
+  }
+}
