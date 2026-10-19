@@ -18,6 +18,10 @@ case "--vision-serve":
   exit(0)
 case "--vision":
   runVisionCommand(Array(CommandLine.arguments.dropFirst(2)))
+case "--video-export":
+  // The Video editor's cut, as one MP4 through AVFoundation (VideoExport.swift).
+  // Files only, like Vision: no app identity, no permission, so before AppKit.
+  runVideoExportCommand(Array(CommandLine.arguments.dropFirst(2)))
 default:
   break
 }
@@ -66,6 +70,10 @@ NSApplication.shared.setActivationPolicy(.prohibited)
 //                                          Dispatched above, before AppKit.
 //   pi-mac --vision <method> [json|path]
 //                                       → one Vision request, one line, exit.
+//   pi-mac --video-export <json|path>   → the Video editor's cut (shots, each a
+//                                          file and a range) as one MP4 through
+//                                          AVFoundation, one line, exit
+//                                          (VideoExport.swift). Before AppKit.
 //
 // Deliberately no arg-parsing dependency: positional subcommands only.
 let arguments = Array(CommandLine.arguments.dropFirst())
@@ -93,6 +101,6 @@ default:
   writeStderr(
     "usage: pi-mac [--check | --snapshot [--frontmost|--pid N|--app NAME] [--screenshot]"
       + " | --act <json> | --serve | --apps [dir …] | --app-icon <app> <px> <out> | --overlay"
-      + " | --vision-serve | --vision <method> [json|path]]\n")
+      + " | --vision-serve | --vision <method> [json|path] | --video-export <json|path>]\n")
   exit(2)
 }

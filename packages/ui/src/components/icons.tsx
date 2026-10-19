@@ -77,6 +77,7 @@ import Plug01Icon from '@hugeicons/core-free-icons/Plug01Icon';
 import QuillWrite01Icon from '@hugeicons/core-free-icons/QuillWrite01Icon';
 import Refresh01Icon from '@hugeicons/core-free-icons/Refresh01Icon';
 import ReplaceIcon from '@hugeicons/core-free-icons/ReplaceIcon';
+import ScissorIcon from '@hugeicons/core-free-icons/ScissorIcon';
 import Search01Icon from '@hugeicons/core-free-icons/Search01Icon';
 import SentIcon from '@hugeicons/core-free-icons/SentIcon';
 import Settings01Icon from '@hugeicons/core-free-icons/Settings01Icon';
@@ -84,6 +85,7 @@ import Share03Icon from '@hugeicons/core-free-icons/Share03Icon';
 import Shield01Icon from '@hugeicons/core-free-icons/Shield01Icon';
 import SidebarLeftIcon from '@hugeicons/core-free-icons/SidebarLeftIcon';
 import SlidersHorizontalIcon from '@hugeicons/core-free-icons/SlidersHorizontalIcon';
+import SmartPhone01Icon from '@hugeicons/core-free-icons/SmartPhone01Icon';
 import SourceCodeIcon from '@hugeicons/core-free-icons/SourceCodeIcon';
 import SparkleIcon from '@hugeicons/core-free-icons/SparkleIcon';
 import SparklesIcon from '@hugeicons/core-free-icons/SparklesIcon';
@@ -97,6 +99,7 @@ import ThumbsDownIcon from '@hugeicons/core-free-icons/ThumbsDownIcon';
 import ThumbsUpIcon from '@hugeicons/core-free-icons/ThumbsUpIcon';
 import Tick02Icon from '@hugeicons/core-free-icons/Tick02Icon';
 import TranslateIcon from '@hugeicons/core-free-icons/TranslateIcon';
+import Upload04Icon from '@hugeicons/core-free-icons/Upload04Icon';
 import Video01Icon from '@hugeicons/core-free-icons/Video01Icon';
 import ViewIcon from '@hugeicons/core-free-icons/ViewIcon';
 import { clsx } from 'clsx';
@@ -656,4 +659,21 @@ export function IconReplace(props: IconProps) {
 /** Make smaller: the arrows of IconExpand, turned inward. */
 export function IconShrink(props: IconProps) {
   return <Huge icon={ArrowShrink02Icon} {...props} />;
+}
+
+// ── the workspaces' editors ────────────────────────────────────────────────
+
+/** Trim: cut a clip down to the part you want. */
+export function IconScissors(props: IconProps) {
+  return <Huge icon={ScissorIcon} {...props} />;
+}
+
+/** Bring a file in from this Mac (a drop, an upload). */
+export function IconUpload(props: IconProps) {
+  return <Huge icon={Upload04Icon} {...props} />;
+}
+
+/** A phone: the tall 9:16 shape a clip takes for one. */
+export function IconPhone(props: IconProps) {
+  return <Huge icon={SmartPhone01Icon} {...props} />;
 }

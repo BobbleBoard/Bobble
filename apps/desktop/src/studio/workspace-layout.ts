@@ -12,9 +12,9 @@
  * or full storage costs only the memory, never the layout.
  *
  * A workspace without an editor has no choice to make, so it is always
- * Simple and shows no switch (`hasEditor`). Only Image has an editor today;
- * Video and Audio take the same switch the day theirs lands, by adding their
- * id to EDITOR_WORKSPACES.
+ * Simple and shows no switch (`hasEditor`). Image and Video have editors
+ * (studio/editor/ImageEditor, studio/editor/video/VideoEditor); Audio takes the
+ * same switch the day its editor lands, by adding its id to EDITOR_WORKSPACES.
  */
 import { create } from 'zustand';
 
@@ -22,7 +22,16 @@ export type WorkspaceId = '3d' | 'image' | 'video' | 'audio';
 export type WorkspaceLayout = 'simple' | 'editor';
 
 /** The workspaces that have an Editor layout to switch to. */
-export const EDITOR_WORKSPACES: readonly WorkspaceId[] = ['image'];
+export const EDITOR_WORKSPACES: readonly WorkspaceId[] = ['image', 'video'];
+
+/**
+ * What the Editor side of the switch says on hover, per workspace: the thing
+ * you work on is a picture in one and a clip in the other.
+ */
+export const EDITOR_HINT: Readonly<Partial<Record<WorkspaceId, string>>> = {
+  image: 'Work on one picture with tools',
+  video: 'Work on one clip with tools',
+};
 
 export function hasEditor(id: string): id is WorkspaceId {
   return (EDITOR_WORKSPACES as readonly string[]).includes(id);

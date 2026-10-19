@@ -1,82 +1,93 @@
 /**
- * The editor's floating parts: the tool rail, the History and Layers panel,
- * the Picture settings body, the presets gallery and a tool's strip.
+ * The editors' floating parts: the tool rail, the panel (its shell, sections
+ * and History list, and the Image editor's History and Layers), the Picture
+ * settings body, the presets gallery and a tool's strip. Every workspace editor
+ * builds from these — the Image editor and the Video editor today.
  *
  * Only floating things carry the edge ring and shadow (the rail, the strips,
  * the panel, the popovers); everything inside is separated by air.
  */
-import { Glyph, IconCursor, IconPin, Popover, PopoverAnchor, PopoverContent } from '@bobble/ui';
+import { Popover, PopoverAnchor, PopoverContent } from '@bobble/ui';
 import { clsx } from 'clsx';
-import { type JSX, type ReactNode, type RefObject, useRef } from 'react';
-import { useFeatureTip } from '../../intro/FeatureTip';
+import type { JSX, ReactNode, RefObject } from 'react';
 import { EDIT_STRENGTHS } from '../../media/image-edit';
 import { SHAPES, type Shape, SIZES, STYLES } from '../image-options';
 import { Segmented } from '../Segmented';
 import { StudioPicker } from '../StudioShell';
 import { PresetGlyph } from './editor-icons';
-import { clockOf, type Preset, RAIL, type ToolId, type Version } from './editor-model';
+import { clockOf, type Preset, type Version } from './editor-model';
 import { srcOf } from './picture-ops';
 
 // ── the rail ──────────────────────────────────────────────────────────────
 
-function railGlyph(id: ToolId): JSX.Element {
-  switch (id) {
-    case 'select':
-      return <IconCursor size={18} />;
-    case 'pin':
-      return <IconPin size={18} />;
-    case 'erase':
-      return <Glyph name="erase" size={18} />;
-    case 'markup':
-      return <Glyph name="markup" size={18} />;
-    case 'crop':
-      return <Glyph name="expand" size={18} />;
-    case 'presets':
-      return <Glyph name="presets" size={18} />;
-  }
+/** One tool on the rail, as a workspace describes it. */
+export interface RailItem<T extends string = string> {
+  readonly id: T;
+  readonly label: string;
+  /** The key that picks it, shown with the name on hover. */
+  readonly key: string;
+  /** An icon from the app's set, at 18 px. */
+  readonly icon: ReactNode;
+  /**
+   * Why it cannot run now ("Make a clip first", "Not available yet"). Only a
+   * tool that truly cannot run is dimmed, and its hover label gives this reason
+   * in place of its key. Every other tool is drawn in the chrome's normal ink.
+   */
+  readonly off?: string;
+  /** An `off` tool that still opens on a press, to say its whole reason in its strip. */
+  readonly explains?: boolean;
 }
 
-export function EditorRail({
-  tool,
+/**
+ * THE TOOL RAIL, for any workspace editor: tools in groups split by air
+ * (`'gap'`), the active one in the accent, each named on hover with its key.
+ *
+ * An unavailable tool is NOT a disabled button. A disabled button takes no
+ * hover and no focus, so its reason could never be read; this one stays
+ * reachable, is dimmed, and says why (`aria-disabled` unless it `explains`).
+ */
+export function EditorRail<T extends string>({
+  tools,
+  active,
   onTool,
-  disabled,
-  presetsRef,
+  refFor,
 }: {
-  tool: ToolId;
-  onTool: (id: ToolId) => void;
-  /** Nothing to work on yet: every tool but Presets is off. */
-  disabled: boolean;
-  presetsRef: RefObject<HTMLButtonElement | null>;
+  tools: readonly (RailItem<T> | 'gap')[];
+  active: T;
+  onTool: (id: T) => void;
+  /** A ref for a tool's button (a popover's anchor, a first-use hint). */
+  refFor?: (id: T) => RefObject<HTMLButtonElement | null> | undefined;
 }): JSX.Element {
-  const pinRef = useRef<HTMLButtonElement | null>(null);
-  /* The one first-use hint the design keeps: beside the Pin tool, once. */
-  useFeatureTip('pin', pinRef);
   return (
     <div className="ed-tools" data-testid="editor-rail">
       <div className="tp-float-group" role="toolbar" aria-label="Tools" aria-orientation="vertical">
-        {RAIL.map((t, i) => {
+        {tools.map((t, i) => {
           if (t === 'gap') {
             // biome-ignore lint/suspicious/noArrayIndexKey: the gaps are fixed positions in a fixed list
             return <span key={`gap-${i}`} className="ed-rail-gap" aria-hidden="true" />;
           }
-          const off = disabled && t.id !== 'presets';
+          const off = t.off !== undefined;
+          const inert = off && t.explains !== true;
           return (
             <button
               key={t.id}
-              ref={t.id === 'pin' ? pinRef : t.id === 'presets' ? presetsRef : undefined}
+              ref={refFor?.(t.id)}
               type="button"
               className="tp-float-btn pd-focusable"
               data-testid={`editor-tool-${t.id}`}
-              data-active={tool === t.id ? 'true' : undefined}
-              aria-label={t.label}
-              aria-pressed={tool === t.id}
-              disabled={off}
-              onClick={() => onTool(t.id)}
+              data-active={active === t.id ? 'true' : undefined}
+              data-off={off ? 'true' : undefined}
+              aria-label={off ? `${t.label}: ${t.off}` : t.label}
+              aria-pressed={active === t.id}
+              aria-disabled={inert ? true : undefined}
+              onClick={() => {
+                if (!inert) onTool(t.id);
+              }}
             >
-              {railGlyph(t.id)}
+              {t.icon}
               <span className="ed-tip" aria-hidden="true">
                 {t.label}
-                <kbd>{t.key}</kbd>
+                {off ? <span className="ed-tip-why">{t.off}</span> : <kbd>{t.key}</kbd>}
               </span>
             </button>
           );
@@ -86,7 +97,97 @@ export function EditorRail({
   );
 }
 
-// ── History and Layers ────────────────────────────────────────────────────
+// ── the panel: History, then what the document is made of ────────────────
+
+/** The one panel beside the canvas, closed by default; sections split by air. */
+export function EditorPanelShell({
+  label,
+  testid = 'editor-panel',
+  children,
+}: {
+  label: string;
+  testid?: string;
+  children: ReactNode;
+}): JSX.Element {
+  return (
+    <nav className="ed-panel" aria-label={label} data-testid={testid}>
+      {children}
+    </nav>
+  );
+}
+
+export function PanelSection({
+  title,
+  count,
+  action,
+  children,
+}: {
+  title: string;
+  count?: number;
+  /** A small control at the head's right (Shots' "add"). */
+  action?: ReactNode;
+  children: ReactNode;
+}): JSX.Element {
+  return (
+    <section className="ed-panel-sec">
+      <div className="ed-panel-head">
+        <span>
+          {title}
+          {count !== undefined ? <span className="ed-count">{count}</span> : null}
+        </span>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export interface HistoryRow {
+  readonly key: string;
+  readonly label: string;
+  readonly at: number;
+  readonly current?: boolean;
+  /** Made and not used: drawn off the main line. */
+  readonly branch?: boolean;
+  /** The whole label, when the row has to cut it short. */
+  readonly title?: string;
+}
+
+export function HistoryList({
+  rows,
+  onPick,
+  empty,
+  testid = 'editor-history',
+}: {
+  rows: readonly HistoryRow[];
+  onPick: (key: string) => void;
+  /** Said when there is nothing yet. */
+  empty: string;
+  testid?: string;
+}): JSX.Element {
+  if (rows.length === 0) return <p className="ed-panel-empty">{empty}</p>;
+  return (
+    <ol className="tp-history-list ed-history" data-testid={testid}>
+      {rows.map((v) => (
+        <li key={v.key} className={clsx('tp-history-item', v.branch === true && 'ed-branch')}>
+          <button
+            type="button"
+            className="tp-history-node pd-focusable"
+            data-current={v.current === true ? 'true' : undefined}
+            title={v.title ?? v.label}
+            onClick={() => onPick(v.key)}
+          >
+            <span className="tp-history-dot" aria-hidden="true" />
+            <span className="tp-history-label">{v.label}</span>
+            <span className="ed-when">{clockOf(v.at)}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// ── History and Layers (the Image editor's panel) ─────────────────────────
 
 export function EditorPanel({
   versions,
@@ -106,47 +207,26 @@ export function EditorPanel({
 }): JSX.Element {
   const current = versions.find((v) => v.key === currentKey);
   return (
-    <nav className="ed-panel" aria-label="History and layers" data-testid="editor-panel">
-      <section className="ed-panel-sec">
-        <div className="ed-panel-head">
-          <span>
-            History<span className="ed-count">{versions.length}</span>
-          </span>
-        </div>
-        {versions.length === 0 ? (
-          <p className="ed-panel-empty">What you make and change here is listed in order.</p>
-        ) : (
-          <ol className="tp-history-list ed-history" data-testid="editor-history">
-            {versions.map((v) => (
-              <li key={v.key} className="tp-history-item">
-                <button
-                  type="button"
-                  className="tp-history-node pd-focusable"
-                  data-current={v.key === currentKey ? 'true' : undefined}
-                  title={v.label}
-                  onClick={() => {
-                    const first = v.takes[0];
-                    if (first !== undefined) onChoose(first);
-                  }}
-                >
-                  <span className="tp-history-dot" aria-hidden="true" />
-                  <span className="tp-history-label">{v.label}</span>
-                  <span className="ed-when">{clockOf(v.at)}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
-      <section className="ed-panel-sec">
-        <div className="ed-panel-head">
-          <span>
-            Layers
-            <span className="ed-count">
-              {(currentPath !== null ? 1 : 0) + (textLayer !== null ? 1 : 0)}
-            </span>
-          </span>
-        </div>
+    <EditorPanelShell label="History and layers">
+      <PanelSection title="History" count={versions.length}>
+        <HistoryList
+          rows={versions.map((v) => ({
+            key: v.key,
+            label: v.label,
+            at: v.at,
+            current: v.key === currentKey,
+          }))}
+          empty="What you make and change here is listed in order."
+          onPick={(key) => {
+            const first = versions.find((v) => v.key === key)?.takes[0];
+            if (first !== undefined) onChoose(first);
+          }}
+        />
+      </PanelSection>
+      <PanelSection
+        title="Layers"
+        count={(currentPath !== null ? 1 : 0) + (textLayer !== null ? 1 : 0)}
+      >
         <ul className="ed-layers">
           {textLayer !== null ? (
             <li className="ed-layer" data-selected="true">
@@ -178,14 +258,14 @@ export function EditorPanel({
             </li>
           )}
         </ul>
-      </section>
-    </nav>
+      </PanelSection>
+    </EditorPanelShell>
   );
 }
 
 // ── Picture settings ──────────────────────────────────────────────────────
 
-function Row({
+export function SettingsRow({
   label,
   hint,
   children,
@@ -245,15 +325,15 @@ export function PictureSettingsBody({
     <>
       <h3 className="pd-display-s ed-pop-title">Picture settings</h3>
       <div className="ed-set-rows">
-        <Row label="Shape">
+        <SettingsRow label="Shape">
           <Segmented
             testid="editor-shape"
             value={shape}
             onChange={onShape}
             options={SHAPES.map((s) => ({ value: s.value, label: s.label }))}
           />
-        </Row>
-        <Row
+        </SettingsRow>
+        <SettingsRow
           label="Size"
           hint={`${pixels.replace('x', ' × ')} px. ${sizeHint?.hint ?? ''}${sizeHint !== undefined ? '.' : ''}`}
         >
@@ -263,8 +343,8 @@ export function PictureSettingsBody({
             onChange={onLong}
             options={SIZES.map((s) => ({ value: s.value, label: s.label }))}
           />
-        </Row>
-        <Row label="Style">
+        </SettingsRow>
+        <SettingsRow label="Style">
           <StudioPicker
             block
             side="bottom"
@@ -274,8 +354,8 @@ export function PictureSettingsBody({
             onChange={onStyle}
             options={STYLES.map((s) => ({ value: s.value, label: s.label }))}
           />
-        </Row>
-        <Row label="Takes">
+        </SettingsRow>
+        <SettingsRow label="Takes">
           <Segmented
             testid="editor-takes"
             value={count}
@@ -286,8 +366,11 @@ export function PictureSettingsBody({
               { value: 4, label: '4' },
             ]}
           />
-        </Row>
-        <Row label="Enhance" hint="Rewrites your words in the model's own style, before it runs.">
+        </SettingsRow>
+        <SettingsRow
+          label="Enhance"
+          hint="Rewrites your words in the model's own style, before it runs."
+        >
           <Segmented
             testid="editor-enhance"
             value={enhance ? 'on' : 'off'}
@@ -297,9 +380,9 @@ export function PictureSettingsBody({
               { value: 'on', label: 'On' },
             ]}
           />
-        </Row>
+        </SettingsRow>
         {hasPicture ? (
-          <Row
+          <SettingsRow
             label="Change"
             hint={
               EDIT_STRENGTHS.find((s) => s.value === strength)?.hint ??
@@ -312,9 +395,9 @@ export function PictureSettingsBody({
               onChange={onStrength}
               options={EDIT_STRENGTHS.map((s) => ({ value: s.value, label: s.label }))}
             />
-          </Row>
+          </SettingsRow>
         ) : null}
-        <Row
+        <SettingsRow
           label="Outside the pin"
           hint={
             outside === 'untouched'
@@ -331,7 +414,7 @@ export function PictureSettingsBody({
               { value: 'change', label: 'Can change' },
             ]}
           />
-        </Row>
+        </SettingsRow>
       </div>
     </>
   );
@@ -344,14 +427,15 @@ export function PresetsGallery({
   onOpenChange,
   anchorRef,
   presets,
-  hasPicture,
+  sub,
   onPick,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   anchorRef: RefObject<HTMLButtonElement | null>;
   presets: readonly Preset[];
-  hasPicture: boolean;
+  /** The line beside the title: what the presets act on ("Each one uses this picture"). */
+  sub: string;
   onPick: (p: Preset) => void;
 }): JSX.Element {
   return (
@@ -367,9 +451,7 @@ export function PresetsGallery({
       >
         <div className="ed-gallery-head">
           <h3 className="pd-display-s ed-pop-title">Presets</h3>
-          <span className="ed-gallery-sub">
-            {hasPicture ? 'Each one uses this picture' : 'Each one starts a picture'}
-          </span>
+          <span className="ed-gallery-sub">{sub}</span>
         </div>
         <div className="ed-gallery-grid">
           {presets.map((p) => (

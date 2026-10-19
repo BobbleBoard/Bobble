@@ -18,6 +18,13 @@
  *   - `editor:remove-background` and `editor:segment-at` are Apple Vision on
  *     this Mac (mac-vision.ts): the cutout, and the object under a pin.
  *
+ * THE VIDEO WORKSPACE'S EDITOR:
+ *   - `editor:render-video` saves the editor's cut — its shots, each a clip and
+ *     the range of it that plays — as ONE new MP4, encoded by AVFoundation
+ *     through the Mac helper (`pi-mac --video-export`). Trim, split and join
+ *     need no encoder to PLAY (the window plays the ranges in order); this is
+ *     only for Export and Send To.
+ *
  * A Vision answer that cannot happen is `{ ok: false, reason }` with a sentence
  * a person can read — never a stack trace — because the editor shows it as is.
  */
@@ -67,7 +74,21 @@ export type EditorInvokeMap = {
         }
       | EditorFailure;
   };
+  'editor:render-video': {
+    /** `sound: false` leaves every shot's track out. `name`: a hint for the file name. */
+    request: { segments: readonly EditorCutSegment[]; sound: boolean; name: string };
+    response:
+      | { readonly ok: true; readonly path: string; readonly duration: number }
+      | EditorFailure;
+  };
 };
+
+/** One shot of a cut: a clip and the range of it, in the clip's own seconds. */
+export interface EditorCutSegment {
+  readonly path: string;
+  readonly start: number;
+  readonly end: number;
+}
 
 /** Main → renderer pushes. */
 export type EditorEventMap = Record<never, never>;
@@ -76,6 +97,7 @@ export const EDITOR_INVOKE_CHANNELS = [
   'editor:save-picture',
   'editor:remove-background',
   'editor:segment-at',
+  'editor:render-video',
 ] as const satisfies readonly (keyof EditorInvokeMap)[];
 
 export const EDITOR_EVENT_CHANNELS = [] as const satisfies readonly (keyof EditorEventMap)[];

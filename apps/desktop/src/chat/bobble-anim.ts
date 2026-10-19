@@ -842,7 +842,47 @@ export function spreadAt(act: ActName, p: number): number {
 export function fieldFor(width: number, height: number, boardFill: number): Field {
   const short = Math.min(width, height);
   if (!(short > 0) || !(boardFill > 0)) return NO_FIELD;
-  const unit = (short * boardFill) / BOARD;
+  return fieldForBoard(width, height, short * boardFill);
+}
+
+/**
+ * THE BOARD'S SIZE IN PX when the field is out, for a frame `width` × `height`.
+ *
+ * Left alone it is the frame's short side × `boardFill`, which is right for a
+ * card in the chat column. In a big frame — a workspace editor's canvas, 700 px
+ * tall — the same rule blew the mark up into a few giant blocks (the user called
+ * the editors' waiting screens "an absolute mess"). So a frame may cap it:
+ * past `maxBoard` the board stops growing and the dot field and the cascade
+ * fill the rest of the frame around it, at the same pitch, as they already do
+ * on a wide card.
+ *
+ * A capped board is also SNAPPED so the field's rows tile the height exactly —
+ * an even number of rows, so the board itself sits on whole rows — which puts
+ * the outermost row half a pitch inside the top and bottom edges instead of
+ * straddling them, where the frame's feather made it read as cut off.
+ */
+export function boardFor(
+  width: number,
+  height: number,
+  boardFill: number,
+  maxBoard?: number,
+): number {
+  const natural = Math.min(width, height) * boardFill;
+  if (maxBoard === undefined || !(maxBoard > 0) || !(height > 0) || natural <= maxBoard) {
+    return natural;
+  }
+  let rows = Math.ceil((GRID * height) / maxBoard - 1e-9);
+  if (rows % 2 !== 0) rows += 1;
+  return (GRID * height) / Math.max(GRID, rows);
+}
+
+/**
+ * The same field for a board of a given size in px — for a frame that caps the
+ * board (`boardFor`) rather than letting it grow with the frame's short side.
+ */
+export function fieldForBoard(width: number, height: number, boardPx: number): Field {
+  if (!(width > 0) || !(height > 0) || !(boardPx > 0)) return NO_FIELD;
+  const unit = boardPx / BOARD;
   const pitch = BOARD / GRID;
   const cells = (extent: number): number => {
     const beyond = (extent / unit - BOARD) / 2;

@@ -265,7 +265,7 @@ try {
       `[${mode}] the editor opens on "Start a picture"`,
     );
     const title = await page.evaluate(() => {
-      const h = document.querySelector('.ed-empty-title');
+      const h = document.querySelector('.ed-start-title');
       return h ? getComputedStyle(h).fontFamily : null;
     });
     check(/Fraunces/i.test(title ?? ''), `[${mode}] the start title is set in Fraunces: ${title}`);
@@ -534,7 +534,9 @@ try {
     );
     await page.waitForSelector('[data-testid="editor-pending"]', { timeout: 5000 });
     await rest();
-    await sleep(1200);
+    /* Mid-cascade (the mark 4.1 s, the split 1.5 s, then the cascade): the
+       loader's board capped, the dot field filling the frame around it. */
+    await sleep(6400);
     await shot(`editor-generating-${mode}`);
     const waiting = await page.evaluate(() => {
       const card = document
@@ -858,13 +860,14 @@ try {
     .then(() => true)
     .catch(() => false);
   check(reopened, 'after a reload the Image workspace opens in the Editor it was left in');
+  /* Video has an editor too, and keeps its own choice: still Simple here. */
   await page.evaluate(() => window.__modality_store().getState().setView('video'));
+  await page.waitForSelector('[data-testid="video-studio"]', { timeout: 10000 });
   await sleep(500);
   check(
-    !(await visible('[data-testid="workspace-layout"]')),
-    'a workspace without an editor (Video) shows no switch',
+    await visible('[data-testid="workspace-layout"]'),
+    'the Video workspace shows its own switch, and its own (Simple) layout',
   );
-  await shot('video-no-switch-light');
 } finally {
   await finish();
 }

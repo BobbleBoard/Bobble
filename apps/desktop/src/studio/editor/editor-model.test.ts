@@ -10,7 +10,10 @@ import {
   currentOf,
   discRadius,
   EDIT_PRESETS,
+  engineRate,
   fitPicture,
+  imageToolOff,
+  NO_PICTURE,
   NOT_YET,
   placeholderFor,
   presetsFor,
@@ -55,6 +58,30 @@ describe('the rail', () => {
     expect(toolForKey('c')).toBe('pin');
     expect(toolForKey('R')).toBe('crop');
     expect(toolForKey('x')).toBeNull();
+  });
+
+  it('dims only the tools that truly cannot run, each with its reason', () => {
+    // The start: Select and Presets are ready; what works on a picture waits for one.
+    expect(imageToolOff('select', false)).toBeNull();
+    expect(imageToolOff('presets', false)).toBeNull();
+    for (const id of ['pin', 'erase', 'markup', 'crop'] as const) {
+      expect(imageToolOff(id, false)).toBe(NO_PICTURE);
+    }
+    // A picture up: everything with an engine runs; Erase and Markup say why not.
+    expect(imageToolOff('pin', true)).toBeNull();
+    expect(imageToolOff('crop', true)).toBeNull();
+    expect(imageToolOff('erase', true)).toBe('Not available yet');
+    expect(imageToolOff('markup', true)).toBe('Not available yet');
+  });
+});
+
+describe("the engine chip's pace", () => {
+  it('says steps a second for a picture and seconds a step for a clip, once honest', () => {
+    expect(engineRate(14, 42, 'per-second')).toBe('0.33 steps/s');
+    expect(engineRate(5, 375, 'per-step')).toBe('75 s a step');
+    expect(engineRate(2, 400, 'per-step')).toBe('3 min a step');
+    expect(engineRate(1, 40, 'per-step')).toBeNull();
+    expect(engineRate(3, 0, 'per-second')).toBeNull();
   });
 });
 
@@ -234,6 +261,13 @@ describe('the waiting line', () => {
     expect(waitingLine({}, 3_000, 1)).toBe('Getting ready…');
     expect(waitingLine({ note: 'Loading the model' }, 3_000, 1)).toBe('Loading the model');
     expect(waitingLine({ step: 30, total: 30 }, 90_000, 1)).toBe('Finishing…');
+  });
+
+  it('ends with what is being made, when the room says', () => {
+    expect(waitingLine({ step: 5, total: 8 }, 300_000, 1, '4 s at 768 × 432')).toBe(
+      'Step 5 of 8 · about 3 min left · 4 s at 768 × 432',
+    );
+    expect(waitingLine({}, 1_000, 1, '')).toBe('Getting ready…');
   });
 });
 

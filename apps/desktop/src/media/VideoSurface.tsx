@@ -216,8 +216,11 @@ export function VideoSurface({ src, large = false, testid }: VideoSurfaceProps):
  *
  * Nudged right of centre: a right-pointing triangle carries its mass on the
  * left, so centring it geometrically reads as sitting left.
+ *
+ * Exported for the Video editor's player (studio/editor/video/VideoPlayer),
+ * which is this same control over a cut of several shots.
  */
-function GlyphPlay(): JSX.Element {
+export function GlyphPlay(): JSX.Element {
   return (
     <svg width="54" height="54" viewBox="0 0 24 24" aria-hidden="true">
       <title>Play</title>
@@ -235,7 +238,7 @@ function GlyphPlay(): JSX.Element {
   );
 }
 
-function GlyphPause(): JSX.Element {
+export function GlyphPause(): JSX.Element {
   return (
     <svg width="54" height="54" viewBox="0 0 24 24" aria-hidden="true">
       <title>Pause</title>

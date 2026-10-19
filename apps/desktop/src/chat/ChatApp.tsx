@@ -143,6 +143,27 @@ const ImageEditorTopBarControls = lazyRoute(
   () => import('../studio/editor/EditorTopBar'),
   { pick: (m) => m.ImageEditorTopBarControls, variant: 'inline' },
 );
+/* The Video workspace's Editor layout: the video model at work, and Send To /
+   Export / History and Shots (studio/editor/video/VideoTopBar.tsx). */
+const VideoEngineChip = lazyRoute(
+  'Video engine chip',
+  () => import('../studio/editor/video/VideoTopBar'),
+  { pick: (m) => m.VideoEngineChip, variant: 'inline' },
+);
+const VideoEditorTopBarControls = lazyRoute(
+  'Video editor controls',
+  () => import('../studio/editor/video/VideoTopBar'),
+  { pick: (m) => m.VideoEditorTopBarControls, variant: 'inline' },
+);
+
+/** Each workspace editor's two top-bar pieces: its engine chip, and its actions. */
+const EDITOR_TOPBAR: Record<
+  string,
+  { readonly Chip: () => ReactNode; readonly Controls: () => ReactNode }
+> = {
+  image: { Chip: () => <ImageEngineChip />, Controls: () => <ImageEditorTopBarControls /> },
+  video: { Chip: () => <VideoEngineChip />, Controls: () => <VideoEditorTopBarControls /> },
+};
 
 /** The name each studio wears in the top bar. */
 const STUDIO_TITLES: Record<string, string> = {
@@ -322,8 +343,9 @@ export function ChatApp({
    */
   const modality = useModalityStore((s) => s.view);
   const inStudio = modality !== 'chat';
-  /* Simple or Editor — only the Image workspace has an editor today. */
-  const imageEditor = useLayoutOf(modality) === 'editor' && modality === 'image';
+  /* Simple or Editor — the workspaces with an editor bring their own top-bar pair. */
+  const editorTopBar =
+    useLayoutOf(modality) === 'editor' ? (EDITOR_TOPBAR[modality] ?? null) : null;
 
   /*
    * THE CORNER BUTTONS STAY IN THE CORNER while the overview is docked (the
@@ -863,8 +885,8 @@ export function ChatApp({
                         /* The studio's engine and its steps/s, not the chat
                            model's dial (StudioEngineChip.tsx). */
                         <StudioEngineChip />
-                      ) : imageEditor ? (
-                        <ImageEngineChip />
+                      ) : editorTopBar !== null ? (
+                        <editorTopBar.Chip />
                       ) : (
                         <EngineMenu />
                       )
@@ -910,8 +932,8 @@ export function ChatApp({
                          — which used to sit in a second top bar of its own.
                          Lazy, like the workspace they belong to. */
                       <TripoTopBarControls />
-                    ) : imageEditor ? (
-                      <ImageEditorTopBarControls />
+                    ) : editorTopBar !== null ? (
+                      <editorTopBar.Controls />
                     ) : inStudio ? (
                       <StudioTopBarControls />
                     ) : (
