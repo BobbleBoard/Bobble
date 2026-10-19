@@ -115,7 +115,7 @@ const terminalOrder: string[] = [];
 /** Where per-task workspaces land (a temp root; engineers write produced files
  * here). Isolated per task under the OS temp dir so a run never touches HOME. */
 function corpWorkspaceRoot(): string {
-  return path.join(app.getPath('temp'), 'pi-desktop-corp');
+  return path.join(app.getPath('temp'), 'bobble-corp');
 }
 
 /**

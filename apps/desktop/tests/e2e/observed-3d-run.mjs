@@ -72,7 +72,7 @@ if (!existsSync(modelPath)) {
 }
 
 // The corp workspace root (main uses app.getPath('temp')/pi-desktop-corp).
-const corpRoot = path.join(tmpdir(), 'pi-desktop-corp');
+const corpRoot = path.join(tmpdir(), 'bobble-corp');
 function newestWorkspace() {
   if (!existsSync(corpRoot)) return null;
   const dirs = readdirSync(corpRoot)

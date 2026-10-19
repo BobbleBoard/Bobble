@@ -74,12 +74,12 @@ describe('registerIpcHandlers', () => {
     const ipc = createFakeIpcMain();
     const dispose = registerIpcHandlers<TestInvokeMap>(ipc, {
       'math:add': ({ a, b }) => a + b,
-      'app:get-name': () => 'pi-desktop',
+      'app:get-name': () => 'bobble',
     });
 
     expect(ipc.handlers.size).toBe(2);
     expect(await ipc.handlers.get('math:add')?.({}, { a: 4, b: 5 })).toBe(9);
-    expect(await ipc.handlers.get('app:get-name')?.({}, undefined)).toBe('pi-desktop');
+    expect(await ipc.handlers.get('app:get-name')?.({}, undefined)).toBe('bobble');
 
     dispose();
     expect(ipc.handlers.size).toBe(0);
@@ -91,7 +91,7 @@ describe('registerIpcHandlers', () => {
     const untrustedEvent = { sender: 'evil' };
     registerIpcHandlers<TestInvokeMap>(
       ipc,
-      { 'math:add': handler, 'app:get-name': () => 'pi-desktop' },
+      { 'math:add': handler, 'app:get-name': () => 'bobble' },
       { allowSender: (event) => event !== untrustedEvent },
     );
 
@@ -108,7 +108,7 @@ describe('registerIpcHandlers', () => {
     const ipc = createFakeIpcMain();
     registerIpcHandlers<TestInvokeMap>(ipc, {
       'math:add': ({ a, b }) => a + b,
-      'app:get-name': () => 'pi-desktop',
+      'app:get-name': () => 'bobble',
     });
 
     expect(ipc.handlers.get('math:add')?.({ sender: 'anything' }, { a: 1, b: 2 })).toBe(3);

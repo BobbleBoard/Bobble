@@ -167,7 +167,7 @@ try {
   logline({ ev: 'submitted' });
   // True terminal = the durable outcome sidecar (renderer-independent), like the
   // observed launcher — NOT the per-turn "Done" text.
-  const corpRoot = path.join(tmpdir(), 'pi-desktop-corp');
+  const corpRoot = path.join(tmpdir(), 'bobble-corp');
   const newestOutcome = () => {
     if (!existsSync(corpRoot)) return null;
     const fs = readdirSync(corpRoot)

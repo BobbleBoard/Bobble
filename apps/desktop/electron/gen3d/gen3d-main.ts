@@ -127,7 +127,7 @@ function sidecarScriptPath(): string {
     process.resourcesPath ?? '',
     'app.asar.unpacked',
     'node_modules',
-    '@pi-desktop',
+    '@bobble',
     'gen3d-engine',
     'python',
     'server.py',

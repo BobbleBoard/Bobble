@@ -46,14 +46,14 @@ import { app } from 'electron';
  * Resolve an asset that lives inside a `@bobble/<pkgDir>` workspace package.
  *
  * @param pkgDir       the package directory under packages/ (dev) === the
- *                     scoped package name suffix under node_modules/@pi-desktop
+ *                     scoped package name suffix under node_modules/@bobble
  *                     (packaged), e.g. `provider-llamacpp` or `canvas`.
  * @param relInsidePkg path of the asset relative to the package root, e.g.
  *                     `src/index.ts` or `harness`.
  */
 export function resolveBundledPackageAsset(pkgDir: string, relInsidePkg: string): string {
   if (app.isPackaged) {
-    return path.join(app.getAppPath(), 'node_modules', '@pi-desktop', pkgDir, relInsidePkg);
+    return path.join(app.getAppPath(), 'node_modules', '@bobble', pkgDir, relInsidePkg);
   }
   // Dev/E2E: app.getAppPath() is apps/desktop; the repo root is its grandparent.
   const repoRoot = path.resolve(app.getAppPath(), '../..');

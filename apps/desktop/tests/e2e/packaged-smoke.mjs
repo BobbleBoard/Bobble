@@ -57,7 +57,7 @@ const EXTENSION_DIRS = ['provider-llamacpp', 'harness', 'web-tools'];
 async function proveExtensionsLoad() {
   const cli = path.join(asar, 'node_modules/@mariozechner/pi-coding-agent/dist/cli.js');
   const extPaths = EXTENSION_DIRS.map((d) =>
-    path.join(asar, 'node_modules/@pi-desktop', d, 'src/index.ts'),
+    path.join(asar, 'node_modules/@bobble', d, 'src/index.ts'),
   );
   const eArgs = extPaths.flatMap((p) => ['-e', p]);
   const home = mkdtempSync(path.join(tmpdir(), 'pi-ext-load-'));

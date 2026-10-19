@@ -22,7 +22,7 @@
 export type SkillLicense = 'Apache-2.0' | 'MIT';
 
 /** Where a bundled skill came from. */
-export type SkillSource = 'anthropics/skills' | 'pi-desktop';
+export type SkillSource = 'anthropics/skills' | 'bobble';
 
 /** Loose grouping for the Skills tab (kept free-form, not a UI contract). */
 export type SkillCategory =
@@ -110,7 +110,7 @@ export const BUNDLED_SKILLS: readonly BundledSkill[] = [
       'Explain and tutor: worked problems in small steps, labelled diagrams, animations only for change, practice to finish.',
     category: 'learning',
     license: 'MIT',
-    source: 'pi-desktop',
+    source: 'bobble',
     recommended: true,
   },
   {
@@ -120,7 +120,7 @@ export const BUNDLED_SKILLS: readonly BundledSkill[] = [
       'Review a diff for correctness bugs and reuse / simplification cleanups; effort-tiered.',
     category: 'dev',
     license: 'MIT',
-    source: 'pi-desktop',
+    source: 'bobble',
     recommended: true,
   },
   {
@@ -130,7 +130,7 @@ export const BUNDLED_SKILLS: readonly BundledSkill[] = [
       'Safe, conventional git: branch, commit, PR, rebase vs merge, and recover from mistakes.',
     category: 'dev',
     license: 'MIT',
-    source: 'pi-desktop',
+    source: 'bobble',
     recommended: true,
   },
   {
@@ -139,7 +139,7 @@ export const BUNDLED_SKILLS: readonly BundledSkill[] = [
     description: 'Reproduce → isolate → hypothesis-test → fix the root cause → verify.',
     category: 'dev',
     license: 'MIT',
-    source: 'pi-desktop',
+    source: 'bobble',
   },
   {
     id: 'data-analysis',
@@ -147,7 +147,7 @@ export const BUNDLED_SKILLS: readonly BundledSkill[] = [
     description: 'Explore, clean, aggregate, and summarize tabular data with pandas.',
     category: 'data',
     license: 'MIT',
-    source: 'pi-desktop',
+    source: 'bobble',
   },
   {
     id: 'data-visuals',
@@ -156,7 +156,7 @@ export const BUNDLED_SKILLS: readonly BundledSkill[] = [
       'Chart numbers with the chart tool — every kind of chart, a look that fits, and every edit a user asks for.',
     category: 'data',
     license: 'MIT',
-    source: 'pi-desktop',
+    source: 'bobble',
     recommended: true,
   },
   {
@@ -165,7 +165,7 @@ export const BUNDLED_SKILLS: readonly BundledSkill[] = [
     description: 'Read, edit, format, and analyze .xlsx / .csv with openpyxl and pandas.',
     category: 'data',
     license: 'MIT',
-    source: 'pi-desktop',
+    source: 'bobble',
   },
   {
     id: 'pdf-toolkit',
@@ -173,7 +173,7 @@ export const BUNDLED_SKILLS: readonly BundledSkill[] = [
     description: 'Extract, split, merge, fill, and OCR PDFs with pypdf / pdfplumber.',
     category: 'documents',
     license: 'MIT',
-    source: 'pi-desktop',
+    source: 'bobble',
   },
   {
     id: 'web-research',
@@ -182,7 +182,7 @@ export const BUNDLED_SKILLS: readonly BundledSkill[] = [
       'Fan-out search, vet primary sources, cross-check claims, and synthesize a cited answer.',
     category: 'research',
     license: 'MIT',
-    source: 'pi-desktop',
+    source: 'bobble',
     recommended: true,
   },
   {
@@ -191,7 +191,7 @@ export const BUNDLED_SKILLS: readonly BundledSkill[] = [
     description: 'Write clear READMEs, how-tos, API references, and tutorials (Diátaxis).',
     category: 'documents',
     license: 'MIT',
-    source: 'pi-desktop',
+    source: 'bobble',
   },
 ] as const;
 

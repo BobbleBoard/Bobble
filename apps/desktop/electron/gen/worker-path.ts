@@ -39,7 +39,7 @@ export function genWorkerCandidates(deps: {
   out.push(
     path.join(deps.appPath, '..', '..', 'packages', 'gen-service', 'python', 'worker.py'),
     path.join(deps.appPath, '..', 'packages', 'gen-service', 'python', 'worker.py'),
-    path.join(deps.appPath, 'node_modules', '@pi-desktop', 'gen-service', 'python', 'worker.py'),
+    path.join(deps.appPath, 'node_modules', '@bobble', 'gen-service', 'python', 'worker.py'),
   );
   return out.map((p) => path.normalize(p));
 }
