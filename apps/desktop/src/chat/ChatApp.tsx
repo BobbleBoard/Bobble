@@ -19,7 +19,7 @@ import type { Model } from '@bobble/engine';
 import {
   IconButton,
   IconGears,
-  IconListBullet,
+  IconOverview,
   IconSidebar,
   MainSurface,
   OpenUrlProvider,
@@ -223,7 +223,7 @@ function CanvasTopBarControls() {
 }
 
 /**
- * The overview panel's toggle (chat/overview/OverviewPanel.tsx): a list icon,
+ * The overview panel's toggle (chat/overview/OverviewPanel.tsx): two list rows in a panel,
  * lit while the panel is open — the same pressed look every top-bar toggle has.
  */
 function OverviewToggle() {
@@ -237,7 +237,7 @@ function OverviewToggle() {
         data-testid="overview-toggle"
         onClick={toggle}
       >
-        <IconListBullet />
+        <IconOverview />
       </IconButton>
     </Tooltip>
   );
@@ -888,7 +888,13 @@ export function ChatApp({
                       ) : editorTopBar !== null ? (
                         <editorTopBar.Chip />
                       ) : (
-                        <EngineMenu />
+                        <>
+                          <EngineMenu />
+                          {/* The sliders tune the model this chip names, so they
+                              sit beside it rather than among the panel toggles
+                              at the right (the user, 2026-10-18, option C). */}
+                          {!inStudio ? <AdvancedParamsButton /> : null}
+                        </>
                       )
                     ) : null}
                     {/* (The downloads icon that stood here now lists in the task
@@ -939,7 +945,6 @@ export function ChatApp({
                     ) : (
                       <>
                         {contentOverride === undefined ? <OverviewToggle /> : null}
-                        <AdvancedParamsButton />
                         <CanvasTopBarControls />
                       </>
                     )}

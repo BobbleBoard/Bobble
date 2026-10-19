@@ -641,6 +641,23 @@ export function IconTranslate(props: IconProps) {
   return <Huge icon={TranslateIcon} {...props} />;
 }
 
+/**
+ * The overview panel's toggle: the list it used to be, cut to two rows and set
+ * in a rounded panel (the user, 2026-10-18: "keep what you had but shrink it to
+ * 2 lines and put it in a rectangle, simple"). Drawn in Hugeicons' own terms:
+ * the same 1.5 stroke, round caps and dot bullets as LeftToRightListBullet, so
+ * it sits with the set; the panel keeps it apart from the sliders beside it.
+ */
+export function IconOverview(props: IconProps) {
+  return (
+    <Svg24 {...props}>
+      <path d="M3 8a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z" />
+      <path d="M7.75 10h.01M7.75 14h.01" strokeWidth={2.25} />
+      <path d="M10.75 10h5.5M10.75 14h5.5" />
+    </Svg24>
+  );
+}
+
 /** Summarize. */
 export function IconListBullet(props: IconProps) {
   return <Huge icon={LeftToRightListBulletIcon} {...props} />;
