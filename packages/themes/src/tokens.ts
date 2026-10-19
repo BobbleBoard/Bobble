@@ -1088,9 +1088,12 @@ const bobbleShadowBase = {
   sm: '0 0.5px 1px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.07)',
   md: '0 1px 2px rgba(0, 0, 0, 0.07), 0 3px 8px -2px rgba(0, 0, 0, 0.09), 0 12px 24px -10px rgba(0, 0, 0, 0.12)',
   lg: '0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 14px -4px rgba(0, 0, 0, 0.1), 0 22px 44px -14px rgba(0, 0, 0, 0.18)',
+  /* Less shadow (the user, 2026-10-19): the menus and popovers threw a drop as
+     deep as a dialog's (60px blur at 24%). Now a close shadow and a short soft
+     one, about half as dark, so a menu reads as lifted, not floating. */
   popover:
-    '0 1px 2px rgba(0, 0, 0, 0.06), 0 10px 24px -8px rgba(0, 0, 0, 0.14), 0 30px 60px -18px rgba(0, 0, 0, 0.24)',
-  edge: '0 0 10px rgba(0, 0, 0, 0.07)',
+    '0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 14px -6px rgba(0, 0, 0, 0.1), 0 16px 32px -14px rgba(0, 0, 0, 0.12)',
+  edge: '0 0 8px rgba(0, 0, 0, 0.05)',
 };
 
 const bobbleLight: ThemeTokens = {
@@ -1322,8 +1325,8 @@ const bobbleDark: ThemeTokens = {
     md: 'inset 0 0.5px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.45), 0 4px 10px -2px rgba(0, 0, 0, 0.35), 0 14px 28px -10px rgba(0, 0, 0, 0.5)',
     lg: 'inset 0 0.5px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 18px -6px rgba(0, 0, 0, 0.45), 0 26px 52px -16px rgba(0, 0, 0, 0.6)',
     popover:
-      'inset 0 0.5px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 28px -8px rgba(0, 0, 0, 0.5), 0 34px 68px -20px rgba(0, 0, 0, 0.65)',
-    edge: '0 0 12px rgba(0, 0, 0, 0.3)',
+      'inset 0 0.5px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 18px -8px rgba(0, 0, 0, 0.35), 0 18px 36px -16px rgba(0, 0, 0, 0.4)',
+    edge: '0 0 8px rgba(0, 0, 0, 0.22)',
     hairline: '0 0 0 0.5px rgba(255, 255, 255, 0.14)',
   },
   surface: bobbleSurface,

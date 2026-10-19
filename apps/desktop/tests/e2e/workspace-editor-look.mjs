@@ -315,7 +315,8 @@ try {
     await shot(`editor-rail-hover-${mode}`);
     await rest();
 
-    /* ── 6. Picture settings — clear of the composer ── */
+    /* ── 6. Picture settings: opens just above its own chip. The user
+       (2026-10-19): drop-ups are never pushed up past the input bar. ── */
     await page.fill(
       '[data-testid="editor-prompt"]',
       'Make the light a little warmer, like late afternoon',
@@ -325,18 +326,20 @@ try {
     await rest();
     await sleep(450);
     await shot(`editor-settings-${mode}`);
-    const clear = await page.evaluate(() => {
+    const near = await page.evaluate(() => {
       const pop = document
         .querySelector('[data-testid="editor-settings"]')
         ?.getBoundingClientRect();
-      const card = document.querySelector('.ed-bar .pd-composer')?.getBoundingClientRect();
-      return pop && card
-        ? { popBottom: Math.round(pop.bottom), cardTop: Math.round(card.top) }
+      const chip = document
+        .querySelector('[data-testid="editor-settings-chip"]')
+        ?.getBoundingClientRect();
+      return pop && chip
+        ? { popBottom: Math.round(pop.bottom), chipTop: Math.round(chip.top) }
         : null;
     });
     check(
-      clear !== null && clear.popBottom <= clear.cardTop,
-      `[${mode}] Picture settings opens clear of what you typed: ${JSON.stringify(clear)}`,
+      near !== null && near.popBottom <= near.chipTop && near.chipTop - near.popBottom <= 14,
+      `[${mode}] Picture settings opens just above its chip: ${JSON.stringify(near)}`,
     );
     const ready = await page.evaluate(
       () => document.querySelector('[data-testid="editor-send"]')?.disabled,
