@@ -1,5 +1,5 @@
 import { CanvasProvider, createCanvasController } from '@pi-desktop/canvas';
-import { Spinner, ToastProvider, TooltipProvider } from '@pi-desktop/ui';
+import { Spinner, setTooltipPointerProbe, ToastProvider, TooltipProvider } from '@pi-desktop/ui';
 import { useEffect, useRef, useState } from 'react';
 import type { AppInfo } from '../electron/ipc-contract';
 import { CandidatesRoute, candidateSet } from './candidates/CandidatesRoute';
@@ -116,6 +116,19 @@ function ProbeHooks() {
  * is now a full surface of its own rather than a settings page. The views and
  * their screens and titles are the route registry (./routes.ts).
  */
+
+// Every TooltipProvider below waits 800 ms (the user: "~.75 - 1 second before
+// it appears"), and a name goes the moment its pointer leaves.
+// Tooltips ask main where the pointer is: over a window-drag region the page
+// hears nothing, so a name could outstay its pointer (ui tooltip.tsx).
+// (Not under a probe: its hidden window is never where the real pointer is.)
+if (
+  typeof window !== 'undefined' &&
+  window.piDesktop !== undefined &&
+  !new URLSearchParams(window.location.search).has('piE2E')
+) {
+  setTooltipPointerProbe(() => window.piDesktop.invoke('app:cursor-point', undefined));
+}
 
 export function App() {
   const flavor = useThemeStore((s) => s.flavor);
@@ -355,7 +368,7 @@ export function App() {
    */
   if (IS_TRIPO) {
     return (
-      <TooltipProvider delayDuration={200}>
+      <TooltipProvider delayDuration={800} disableHoverableContent>
         {/*
           The dev route has no app top bar to host Send To and Export, so it
           gets a slim strip of its own. Without it this window could open a
@@ -374,7 +387,7 @@ export function App() {
 
   if (CANDIDATE_SET !== null) {
     return (
-      <TooltipProvider delayDuration={200}>
+      <TooltipProvider delayDuration={800} disableHoverableContent>
         <div className="h-full">
           <CandidatesRoute set={CANDIDATE_SET} />
         </div>
@@ -384,7 +397,7 @@ export function App() {
 
   if (IS_CANVAS_POPOUT) {
     return (
-      <TooltipProvider delayDuration={200}>
+      <TooltipProvider delayDuration={800} disableHoverableContent>
         <div className="h-full">
           <CanvasPopoutView />
         </div>
@@ -401,7 +414,7 @@ export function App() {
      * none. Found by driving the route to verify a UI change on it.
      */
     return (
-      <TooltipProvider delayDuration={200}>
+      <TooltipProvider delayDuration={800} disableHoverableContent>
         <CanvasProvider controller={createCanvasController()}>
           <div className="h-full">
             <SituationDemoView />
@@ -412,7 +425,7 @@ export function App() {
   }
 
   return (
-    <TooltipProvider delayDuration={200}>
+    <TooltipProvider delayDuration={800} disableHoverableContent>
       <ToastProvider swipeDirection="right">
         <div className="h-full">
           {gate === 'loading' ? (

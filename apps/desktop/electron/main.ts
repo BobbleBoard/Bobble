@@ -1,3 +1,5 @@
+// First, before any module reads a path: the app's name and data folder.
+import './app-identity';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -765,6 +767,17 @@ function registerAppIpc(): void {
         if (source !== 'system' && source !== 'dark' && source !== 'light') return { ok: false };
         nativeTheme.themeSource = source;
         return { ok: true };
+      },
+      'app:cursor-point': () => {
+        const win =
+          mainWindow !== null && !mainWindow.isDestroyed()
+            ? mainWindow
+            : BrowserWindow.getFocusedWindow();
+        if (win === null || win.isDestroyed()) return null;
+        const p = screen.getCursorScreenPoint();
+        const b = win.getContentBounds();
+        const zoom = win.webContents.getZoomFactor() || 1;
+        return { x: (p.x - b.x) / zoom, y: (p.y - b.y) / zoom };
       },
     },
     { allowSender },

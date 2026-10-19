@@ -60,7 +60,7 @@ const SECTION_ORDER = [
   'Ask about',
   'This panel',
   'Chats',
-  'Studios',
+  'Workspaces',
   'Skills and commands',
   'Extensions',
   'Bobble',
@@ -254,8 +254,9 @@ export function QuickPalette(): JSX.Element {
       },
       {
         id: 'image',
-        section: 'Studios',
-        label: draft !== '' ? `Make a picture: “${draft}”` : 'Make a picture in the Image studio',
+        section: 'Workspaces',
+        label:
+          draft !== '' ? `Make a picture: “${draft}”` : 'Make a picture in the Image workspace',
         icon: <IconImage size={15} />,
         run: () =>
           draft !== ''
@@ -264,8 +265,8 @@ export function QuickPalette(): JSX.Element {
       },
       ...(['video', 'audio', '3d'] as const).map((studio) => ({
         id: `studio-${studio}`,
-        section: 'Studios',
-        label: `Open the ${studio === '3d' ? '3D' : studio[0]?.toUpperCase() + studio.slice(1)} studio`,
+        section: 'Workspaces',
+        label: `Open the ${studio === '3d' ? '3D' : studio[0]?.toUpperCase() + studio.slice(1)} workspace`,
         icon: <IconSparkles size={15} />,
         run: () => openInMain({ kind: 'navigate', target: `studio:${studio}` }),
       })),

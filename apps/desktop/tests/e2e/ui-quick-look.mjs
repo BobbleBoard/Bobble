@@ -202,7 +202,33 @@ try {
     xClosed !== null && xOpen !== null && Math.abs(xClosed.x - xOpen.x) <= 1,
     'the corner buttons moved when the overview opened',
   );
+  // The corner buttons sit over the overview's band: its right end must not be
+  // a window-drag rect, or macOS swallows their hovers and clicks.
+  const holeCovers = await page.evaluate(() => {
+    const hole = document.querySelector('.pd-overview-drag-hole')?.getBoundingClientRect();
+    const btn = document.querySelector('[data-testid="overview-toggle"]')?.getBoundingClientRect();
+    if (!hole || !btn) return false;
+    const region =
+      getComputedStyle(document.querySelector('.pd-overview-drag-hole')).getPropertyValue(
+        '-webkit-app-region',
+      ) || getComputedStyle(document.querySelector('.pd-overview-drag-hole')).webkitAppRegion;
+    return (
+      btn.left >= hole.left &&
+      btn.right <= hole.right &&
+      btn.top >= hole.top &&
+      btn.bottom <= hole.bottom &&
+      String(region).includes('no-drag')
+    );
+  });
+  console.log(`  header: the band's no-drag end covers the held buttons: ${holeCovers}`);
+  check(holeCovers, "the held corner buttons sit on the overview band's drag region");
+  await page.mouse.move(700, 450);
+  await sleep(300);
   await page.hover('[data-testid="overview-toggle"]');
+  await sleep(400);
+  const early = await page.evaluate(() => document.querySelector('.pd-tooltip') !== null);
+  console.log(`  header: a tooltip after 0.4 s of rest: ${early}`);
+  check(!early, 'the tooltip appeared before ~0.8 s');
   await sleep(700);
   // Radix repeats the label in a visually hidden copy for screen readers.
   const tip = await page.evaluate(

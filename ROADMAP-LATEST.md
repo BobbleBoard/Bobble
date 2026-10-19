@@ -105,6 +105,52 @@ fine-tuning across connected machines.
 
 ---
 
+## Product track, beside the path
+
+These run alongside the stages above. They are the user's, and they had drifted
+out of this document, so they are written down here.
+
+### Workspaces (image, video, audio, 3D)
+
+The brief (the user, 2026-09-23): the workspaces are **not chat interfaces**.
+They are professional but very simple editors, with the models built in.
+Chat-style generation stays available through tools in an ordinary chat. They
+are called **Workspaces** everywhere, never "studios".
+
+Each workspace gets a small sliding toggle at its top-left: **Simple** (today's
+chat-like layout) or **Editor** (its new editor layout).
+
+| Workspace | Today | Editor candidate | Next |
+|---|---|---|---|
+| Image | One shared workspace layout: composer, a settings rail, gears. The image viewer has an Edit bar (tool rail, an Edit bar with Low/Medium/High change, History), and Edit really edits. | Direction A, chosen 2026-10-09 (`deliverables/ui-design/image-editor/proto-native/`): the chat composer is the input, one "Picture settings" chip, a six-tool rail, History and Layers behind one toggle, pins as composer chips. | Being built behind the toggle (2026-10-17). Click-to-comment pins, erase/inpaint and the other tools are wired where a backend exists and say plainly when one doesn't. |
+| Video | The shared layout: text and first-frame to video, takes. | None until 2026-10-17. Two directions were drawn (`deliverables/ui-design/video-editor/`) for the user to pick. | Build the picked one behind the toggle. Trimming, extending and stitching need backends. |
+| Audio | The shared layout: speech (voices, never rewritten), music (tags and BPM), sound effects. | None until 2026-10-17. Two directions were drawn (`deliverables/ui-design/audio-editor/`) for the user to pick. | Build the picked one behind the toggle. Waveform editing, trimming and joining need backends. |
+| 3D | Its own working editor: TRELLIS image-to-3D, retopology and texture bake, the medial rig, Grey/Color/PBR, Segment. It keeps a job across leaving. | Already an editor. | Stays as it is; it gets the same top-left toggle if a simpler layout is ever wanted. |
+
+The image brief's full list: generation, inpainting, editing, click-to-comment
+(a numbered pin on the picture plus a "Describe changes" chip), remove
+background, character sheets, UI, mockups and presets.
+
+### Explain anything on screen
+
+A dynamic **"Take a tour" / "Explain this"** button that works on any screen
+and for anything on it. Today's tour is a fixed list of steps per screen (chat,
+Models, the 3D Workspace, Extensions, Scheduled). The goal:
+- it reads what is actually on screen (its controls, their state, what is
+  selected) and builds the tour from that, so new screens and states need no
+  hand-written steps;
+- pointing at any element ("what is this?") explains that one thing in the
+  context of what you are doing;
+- it uses the local model, like the "What is this?" beside every permission,
+  answers only from the facts it can see, and says when it doesn't know.
+
+Not started. The pieces it would grow from:
+- the guided tour (`tour/`);
+- the permission explainer (`explain/`);
+- the design language's pop-out with its notch.
+
+---
+
 ## Not on this path, but open
 
 - **First-60-seconds dead end** (from `UI-UX-REVIEW.md`): dismissing the

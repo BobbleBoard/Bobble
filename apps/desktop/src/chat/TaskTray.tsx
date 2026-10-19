@@ -71,10 +71,10 @@ const WORD: Record<TaskState, string> = {
 };
 
 const STUDIO_NAME: Record<'image' | 'video' | 'audio' | '3d', string> = {
-  image: 'Image Studio',
-  video: 'Video Studio',
-  audio: 'Audio Studio',
-  '3d': '3D Studio',
+  image: 'Image Workspace',
+  video: 'Video Workspace',
+  audio: 'Audio Workspace',
+  '3d': '3D Workspace',
 };
 
 /** The same glyph the sidebar puts on the place, so the row and the way there match. */

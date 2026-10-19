@@ -249,7 +249,7 @@ function ViewerTools({
           <IconChat size={17} />
         </Tool>
         <Tool
-          label={inStudio ? 'Use as input in Image Studio' : 'Open in Image Studio'}
+          label={inStudio ? 'Use as input in Image Workspace' : 'Open in Image Workspace'}
           testid="viewer-open-studio"
           onClick={() => {
             offerToStudio('image', {

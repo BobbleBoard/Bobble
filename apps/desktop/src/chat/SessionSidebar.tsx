@@ -1423,7 +1423,7 @@ export function SessionSidebar({
               {caps.threeD ? (
                 <SidebarRow
                   icon={<Glyph name="studio3d" />}
-                  label="3D Studio"
+                  label="3D"
                   meta={
                     !module3d.installed && moduleSize !== '' ? (
                       <span data-testid="modality-3d-size">{moduleSize}</span>
@@ -1434,8 +1434,8 @@ export function SessionSidebar({
                   data-installed={module3d.installed}
                   title={
                     module3d.installed
-                      ? '3D Studio'
-                      : `3D Studio · module not installed${
+                      ? '3D Workspace'
+                      : `3D Workspace · module not installed${
                           moduleSize === '' ? '' : ` (${moduleSize})`
                         }`
                   }
@@ -1457,7 +1457,7 @@ export function SessionSidebar({
                   label="Image"
                   selected={place.kind === 'studio' && place.studio === 'image'}
                   data-testid="modality-image"
-                  title="Image Studio"
+                  title="Image Workspace"
                   onClick={() => setModalityView('image')}
                 />
               ) : null}
@@ -1467,7 +1467,7 @@ export function SessionSidebar({
                   label="Video"
                   selected={place.kind === 'studio' && place.studio === 'video'}
                   data-testid="modality-video"
-                  title="Video Studio"
+                  title="Video Workspace"
                   onClick={() => setModalityView('video')}
                 />
               ) : null}
@@ -1477,7 +1477,7 @@ export function SessionSidebar({
                   label="Audio"
                   selected={place.kind === 'studio' && place.studio === 'audio'}
                   data-testid="modality-audio"
-                  title="Audio Studio"
+                  title="Audio Workspace"
                   onClick={() => setModalityView('audio')}
                 />
               ) : null}

@@ -136,7 +136,13 @@ export function OverviewPanel({
     >
       <div className="pd-overview-inner">
         {/* The top bar's band, kept clear and draggable like the bar beside it. */}
-        <div className="pd-overview-drag" aria-hidden />
+        <div className="pd-overview-drag" aria-hidden>
+          {/* The top bar's corner buttons ride over this band while the panel
+              is docked (ChatApp's holdRight). A window-drag rect later in the
+              page wins over the buttons' no-drag, so macOS swallowed their
+              hovers and clicks; this end of the band is not a handle. */}
+          <div className="pd-overview-drag-hole" />
+        </div>
         <div className="pd-overview-scroll">
           {mounted ? (
             <>

@@ -187,6 +187,12 @@ export type CoreInvokeMap = {
     request: { source: 'system' | 'dark' | 'light' };
     response: { ok: boolean };
   };
+  /**
+   * Where the pointer is, in the main window's page coordinates (null with no
+   * window). The page gets no pointer events over a window-drag region, so a
+   * tooltip asks this to learn its pointer has left (ui tooltip.tsx).
+   */
+  'app:cursor-point': { request: undefined; response: { x: number; y: number } | null };
 };
 
 // ---------------------------------------------------------------------------
@@ -1332,6 +1338,7 @@ export const APP_INVOKE_CHANNELS = [
   'app:set-badge',
   'app:reload-window',
   'app:set-theme-source',
+  'app:cursor-point',
   ...FS_INVOKE_CHANNELS,
   ...ATTACHMENTS_INVOKE_CHANNELS,
   ...LLM_INVOKE_CHANNELS,

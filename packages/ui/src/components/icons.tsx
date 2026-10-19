@@ -99,7 +99,6 @@ import Tick02Icon from '@hugeicons/core-free-icons/Tick02Icon';
 import TranslateIcon from '@hugeicons/core-free-icons/TranslateIcon';
 import Video01Icon from '@hugeicons/core-free-icons/Video01Icon';
 import ViewIcon from '@hugeicons/core-free-icons/ViewIcon';
-import Wrench01Icon from '@hugeicons/core-free-icons/Wrench01Icon';
 import { clsx } from 'clsx';
 import { type CSSProperties, createElement, type ReactNode, type SVGProps } from 'react';
 import { GLYPHS, type GlyphName } from './glyph';
@@ -270,8 +269,11 @@ export function IconSettings(props: IconProps) {
   return <Huge icon={Settings01Icon} {...props} />;
 }
 
+/** Advanced parameters: the knobs (sliders), not a wrench — a wrench reads as
+ *  "repair", and this opens the sampling and reasoning dials (the user,
+ *  2026-10-17: "redesign this wrench icon"). */
 export function IconGears(props: IconProps) {
-  return <Huge icon={Wrench01Icon} {...props} />;
+  return <Huge icon={SlidersHorizontalIcon} {...props} />;
 }
 
 export function IconExternal(props: IconProps) {

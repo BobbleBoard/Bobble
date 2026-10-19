@@ -8,7 +8,7 @@ const rows = [
   { section: 'Settings', label: 'Settings: Appearance' },
   { section: 'Ask about', label: 'An area of the screen' },
   { section: 'This panel', label: 'New thread' },
-  { section: 'Studios', label: 'Make a picture in the Image studio' },
+  { section: 'Workspaces', label: 'Make a picture in the Image workspace' },
 ];
 
 describe('rankPaletteRows', () => {
@@ -17,7 +17,7 @@ describe('rankPaletteRows', () => {
       'Ask about',
       'This panel',
       'Chats',
-      'Studios',
+      'Workspaces',
       'Settings',
     ]);
   });

@@ -11501,9 +11501,19 @@ body[data-media-expanded="true"] .pd-studio-compose {
 }
 /* The band beside the top bar: empty, and a window handle like the bar. */
 .pd-overview-drag {
+  position: relative;
   flex: none;
   height: var(--pd-overview-top, 46px);
   -webkit-app-region: drag;
+}
+/* …except its right end, where the corner buttons sit (OverviewPanel.tsx). */
+.pd-overview-drag-hole {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 168px;
+  -webkit-app-region: no-drag;
 }
 .pd-overview-scroll {
   flex: 1;

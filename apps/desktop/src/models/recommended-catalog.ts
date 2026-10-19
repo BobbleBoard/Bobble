@@ -1064,7 +1064,7 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
     name: 'TRELLIS',
     org: 'microsoft',
     output: '3d',
-    blurb: 'The quality tier for image-to-3D, and what the 3D Studio generates with.',
+    blurb: 'The quality tier for image-to-3D, and what the 3D Workspace generates with.',
     variants: [
       { repo: 'microsoft/TRELLIS-image-large', label: 'v1 large', paramsB: 1.2, minMemoryGB: 10 },
       {

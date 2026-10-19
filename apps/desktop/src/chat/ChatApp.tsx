@@ -128,10 +128,10 @@ const TripoTopBarControls = lazyRoute('3D controls', () => import('../tripo/TopB
 
 /** The name each studio wears in the top bar. */
 const STUDIO_TITLES: Record<string, string> = {
-  '3d': '3D Studio',
-  image: 'Image Studio',
-  video: 'Video Studio',
-  audio: 'Audio Studio',
+  '3d': '3D Workspace',
+  image: 'Image Workspace',
+  video: 'Video Workspace',
+  audio: 'Audio Workspace',
 };
 
 function StudioTopBarControls() {

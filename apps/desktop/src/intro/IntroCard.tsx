@@ -23,7 +23,7 @@ interface Intro {
 
 const INTROS: Readonly<Record<IntroId, Intro>> = {
   studio3d: {
-    eyebrow: '3D Studio',
+    eyebrow: '3D Workspace',
     title: 'A picture becomes a model',
     text: 'Drop in a picture or describe what you want. Bobble builds the model here on this Mac, and you can texture and animate it after.',
     hue: 'sun',

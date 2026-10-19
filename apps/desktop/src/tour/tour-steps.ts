@@ -38,8 +38,8 @@ const SIDEBAR: readonly TourStep[] = [
   {
     id: 'studios',
     targets: ['[data-testid="modality-rows"]'],
-    title: 'Studios',
-    body: 'Make pictures, video, sound and 3D models. Each studio installs the first time you open it.',
+    title: 'Workspaces',
+    body: 'Make pictures, video, sound and 3D models. Each workspace installs the first time you open it.',
   },
   {
     id: 'profile',

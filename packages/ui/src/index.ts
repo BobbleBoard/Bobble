@@ -281,7 +281,7 @@ export type {
 } from './components/tool-icons.tsx';
 export { FileExtIcon, fileExt, ToolIcon, toolIcon } from './components/tool-icons.tsx';
 export type { TooltipProps } from './components/tooltip.tsx';
-export { Tooltip, TooltipProvider } from './components/tooltip.tsx';
+export { setTooltipPointerProbe, Tooltip, TooltipProvider } from './components/tooltip.tsx';
 export type { MainSurfaceProps, TopBarProps } from './components/top-bar.tsx';
 export { MainSurface, TopBar, TopBarTitle } from './components/top-bar.tsx';
 export type {

@@ -378,7 +378,7 @@ export function CanvasTabs({
     <CanvasConfigContext.Provider value={config}>
       {/* Its own tooltip provider, so the canvas names its buttons wherever it
           is mounted (the app's root, a popped-out window, a test). */}
-      <TooltipProvider delayDuration={200}>
+      <TooltipProvider delayDuration={800} disableHoverableContent>
         <div className={rootClass} data-fullscreen={canvas.fullscreen || undefined}>
           <div className="pd-canvas-tabbar">
             {/* Non-scrolling wrapper: hosts the edge-fade overlays as SIBLINGS of
