@@ -5681,6 +5681,88 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
   }
 }
 
+/*
+ * THE TOP BAR'S SIMPLE | EDITOR SWITCH (studio/WorkspaceLayoutToggle) — the
+ * same sliding pill at the bar's size: a notch smaller than the title beside
+ * it, so it reads as part of the room's name rather than a second heading.
+ */
+.pd-seg--topbar {
+  margin-left: 10px;
+  padding: 2px;
+  -webkit-app-region: no-drag;
+}
+.pd-seg--topbar .pd-seg-item {
+  padding: 3px 11px;
+  font-size: var(--pd-font-size-footnote);
+  line-height: 18px;
+}
+
+/* The Pin first-use tip's picture (intro/FeatureTip PinDemo): a plate with two
+   hills and a sun in the picture hue, a pin on the near hill, its region ringed. */
+.pd-pindemo-frame {
+  position: relative;
+  display: block;
+  width: 170px;
+  padding: 8px;
+  box-sizing: border-box;
+  border-radius: var(--pd-radius-md);
+  background: var(--pd-bg-raised);
+  box-shadow:
+    0 0 0 1px var(--pd-border-subtle),
+    var(--pd-shadow-md);
+}
+.pd-pindemo-plate {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--pd-hue-sun-tint);
+}
+.pd-pindemo-plate svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pd-pindemo-hill {
+  fill: var(--pd-hue-sun);
+}
+.pd-pindemo-hill-back {
+  fill: var(--pd-hue-sun);
+  opacity: 0.55;
+}
+.pd-pindemo-sun {
+  fill: var(--pd-bg-raised);
+}
+:root[data-mode="dark"] .pd-pindemo-sun {
+  fill: var(--pd-hue-sun);
+}
+.pd-pindemo-ring {
+  fill: color-mix(in srgb, var(--pd-hue-sun-ink) 12%, transparent);
+  stroke: var(--pd-hue-sun-ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.pd-pindemo-pin {
+  position: absolute;
+  left: 32.5%;
+  top: 56%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--pd-hue-sun);
+  color: var(--pd-on-hue);
+  font-size: 10px;
+  font-weight: 700;
+  box-shadow:
+    0 0 0 2px var(--pd-bg-raised),
+    0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
 /* Stacked, full-width, labels above — a rail is a column of settings, not the
    composer's row of knobs, and the shared `.pd-studio-knob` is a row-shaped
    thing by default. */

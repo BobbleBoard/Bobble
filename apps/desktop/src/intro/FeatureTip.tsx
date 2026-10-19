@@ -24,7 +24,7 @@ import { useConnectorsStore } from '../state/connectors-store';
 import { placeCard, type Side } from '../tour/tour-steps';
 import { hasSeen, markSeenId } from './intro-store';
 
-export type TipId = 'segment' | 'connectors' | 'apple-apps-kept' | 'apple-apps-off';
+export type TipId = 'segment' | 'connectors' | 'apple-apps-kept' | 'apple-apps-off' | 'pin';
 
 interface Tip {
   readonly title: string;
@@ -41,6 +41,15 @@ interface Tip {
 const openExtensions = () => navigate({ kind: 'settings', section: 'connectors' });
 
 const TIPS: Readonly<Record<TipId, Tip>> = {
+  /* The Image workspace's Editor: the one first-use hint the design keeps,
+     beside the Pin tool. */
+  pin: {
+    title: 'Pin a change',
+    text: 'Click the picture to pin a change. Each pin edits only its region.',
+    hue: 'sun',
+    side: 'right',
+    demo: () => <PinDemo />,
+  },
   segment: {
     title: 'Segment',
     text: 'Split a model into its parts, then colour, move or export each one on its own.',
@@ -280,6 +289,43 @@ export function FeatureTipLayer(): JSX.Element | null {
       </div>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * The Pin demo: a picture in the language's grammar — a plate with two hills
+ * and a sun, in sun (the hue for pictures) — with a pin dropped on the near
+ * hill and its region ringed. Drawn from the agreed editor design.
+ */
+function PinDemo(): JSX.Element {
+  return (
+    <span className="pd-pindemo-frame">
+      <span className="pd-pindemo-plate">
+        <svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+          <circle className="pd-pindemo-sun" cx="118" cy="30" r="12" />
+          <rect
+            className="pd-pindemo-hill-back"
+            x="70"
+            y="52"
+            width="70"
+            height="70"
+            rx="19.6"
+            transform="rotate(45 105 87)"
+          />
+          <rect
+            className="pd-pindemo-hill"
+            x="12"
+            y="48"
+            width="78"
+            height="78"
+            rx="21.8"
+            transform="rotate(45 51 87)"
+          />
+          <circle className="pd-pindemo-ring" cx="52" cy="56" r="17" />
+        </svg>
+        <span className="pd-pindemo-pin">1</span>
+      </span>
+    </span>
   );
 }
 

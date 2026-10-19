@@ -156,3 +156,48 @@ describe('a studio job with the room open', () => {
     expect(useStudioRuns.getState().runs.image).toHaveLength(1);
   });
 });
+
+describe("a job whose answer needs a last step (the image editor's region edit)", () => {
+  it("files what `finish` made, under the label, not the engine's raw file", async () => {
+    const finish = vi.fn(async (outputs: readonly { path: string; seed?: number }[]) =>
+      outputs.map((o) => ({ ...o, path: o.path.replace('crop', 'whole') })),
+    );
+    const done = jobs.runStudioJob(
+      'image',
+      { ...REQ, prompt: 'deeper red fur, the same photo' },
+      { finish, label: 'Deeper red fur' },
+    );
+    expect(slot().job?.prompt).toBe('Deeper red fur');
+    answer({ jobId: 'g', outputs: [{ path: '/g/crop-1.png', seed: 3 }] });
+    await done;
+    expect(finish).toHaveBeenCalledWith([{ path: '/g/crop-1.png', seed: 3 }]);
+    const [run] = useStudioRuns.getState().runs.image;
+    expect(run).toMatchObject({ prompt: 'Deeper red fur', seed: 3 });
+    expect(run?.items[0]?.path).toBe('/g/whole-1.png');
+  });
+
+  it('fails the run with what `finish` said when it cannot finish', async () => {
+    const done = jobs.runStudioJob('image', REQ, {
+      finish: async () => {
+        throw new Error('Could not put the edit back into the picture.');
+      },
+    });
+    answer({ jobId: 'g', outputs: [{ path: '/g/crop.png' }] });
+    await done;
+    expect(slot()).toMatchObject({
+      busy: false,
+      job: null,
+      error: 'Could not put the edit back into the picture.',
+    });
+    expect(useStudioRuns.getState().runs.image).toHaveLength(0);
+  });
+
+  it('never calls `finish` for a job that failed in the engine', async () => {
+    const finish = vi.fn(async () => []);
+    const done = jobs.runStudioJob('image', REQ, { finish });
+    answer({ jobId: '', outputs: [], error: 'Not enough free memory' });
+    await done;
+    expect(finish).not.toHaveBeenCalled();
+    expect(slot().error).toBe('Not enough free memory');
+  });
+});

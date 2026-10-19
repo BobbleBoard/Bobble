@@ -60,6 +60,8 @@ import { useProjectStore } from '../state/project-store';
 import { applySavedHarnessConfig, useUserMode } from '../state/settings-store';
 import { useTaskTray } from '../state/task-tray';
 import { useStudioUiStore } from '../studio/studio-ui-store';
+import { WorkspaceLayoutToggle } from '../studio/WorkspaceLayoutToggle';
+import { useLayoutOf } from '../studio/workspace-layout';
 import { AdvancedParamsPanel } from './AdvancedParamsPanel';
 import { AskCard } from './AskCard';
 import { preloadFastestModel } from './auto-router';
@@ -125,6 +127,22 @@ const TripoTopBarControls = lazyRoute('3D controls', () => import('../tripo/TopB
   pick: (m) => m.TripoTopBarControls,
   variant: 'inline',
 });
+/* The Image workspace's Editor layout brings its own pair the same way: the
+   engine at work on the left, Send To / Export / History and Layers on the
+   right (studio/editor/EditorTopBar.tsx). Lazy, like the editor itself. */
+const ImageEngineChip = lazyRoute(
+  'Image engine chip',
+  () => import('../studio/editor/EditorTopBar'),
+  {
+    pick: (m) => m.ImageEngineChip,
+    variant: 'inline',
+  },
+);
+const ImageEditorTopBarControls = lazyRoute(
+  'Image editor controls',
+  () => import('../studio/editor/EditorTopBar'),
+  { pick: (m) => m.ImageEditorTopBarControls, variant: 'inline' },
+);
 
 /** The name each studio wears in the top bar. */
 const STUDIO_TITLES: Record<string, string> = {
@@ -304,6 +322,8 @@ export function ChatApp({
    */
   const modality = useModalityStore((s) => s.view);
   const inStudio = modality !== 'chat';
+  /* Simple or Editor — only the Image workspace has an editor today. */
+  const imageEditor = useLayoutOf(modality) === 'editor' && modality === 'image';
 
   /*
    * THE CORNER BUTTONS STAY IN THE CORNER while the overview is docked (the
@@ -814,9 +834,16 @@ export function ChatApp({
                          Without this the top bar said "New chat" over the Model
                          hub, Scheduled and Connectors: the route was on screen and
                          the bar was still naming a conversation behind it. */
-                      <span className="pd-topbar-title" data-testid="studio-title">
-                        {inStudio ? STUDIO_TITLES[modality] : contentTitle}
-                      </span>
+                      <>
+                        <span className="pd-topbar-title" data-testid="studio-title">
+                          {inStudio ? STUDIO_TITLES[modality] : contentTitle}
+                        </span>
+                        {/* Simple | Editor, right after the name — only where
+                            the workspace has an editor (WorkspaceLayoutToggle). */}
+                        {inStudio && contentTitle === undefined ? (
+                          <WorkspaceLayoutToggle workspace={modality} />
+                        ) : null}
+                      </>
                     ) : (
                       <ChatTitle
                         title={viewedChildId !== null ? (viewedChildTitle ?? 'Subagent') : title}
@@ -836,6 +863,8 @@ export function ChatApp({
                         /* The studio's engine and its steps/s, not the chat
                            model's dial (StudioEngineChip.tsx). */
                         <StudioEngineChip />
+                      ) : imageEditor ? (
+                        <ImageEngineChip />
                       ) : (
                         <EngineMenu />
                       )
@@ -881,6 +910,8 @@ export function ChatApp({
                          — which used to sit in a second top bar of its own.
                          Lazy, like the workspace they belong to. */
                       <TripoTopBarControls />
+                    ) : imageEditor ? (
+                      <ImageEditorTopBarControls />
                     ) : inStudio ? (
                       <StudioTopBarControls />
                     ) : (
