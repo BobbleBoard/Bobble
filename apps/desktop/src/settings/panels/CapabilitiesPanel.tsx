@@ -2,7 +2,7 @@
  * Generation capabilities — reflects + edits the onboarding choices. Installs
  * are still deferred (v0.2 gen services); this just persists the intent.
  */
-import { Checkbox, IconCamera, IconImage, IconMic, IconPuzzle } from '@pi-desktop/ui';
+import { Checkbox, IconCamera, IconImage, IconMic, IconPuzzle } from '@bobble/ui';
 import type { ReactNode } from 'react';
 import type { GenerationCapabilities } from '../../../electron/settings/settings-contract';
 import { useSettingsStore } from '../../state/settings-store';

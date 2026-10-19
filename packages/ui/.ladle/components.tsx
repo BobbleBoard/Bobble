@@ -8,7 +8,7 @@
 import type { GlobalProvider } from '@ladle/react';
 import { useEffect, useState } from 'react';
 import { TooltipProvider } from '../src/index.ts';
-import '@pi-desktop/themes/themes.css';
+import '@bobble/themes/themes.css';
 import '../src/styles.css';
 import './ladle.css';
 

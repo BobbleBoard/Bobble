@@ -15,7 +15,7 @@ import { launchApp } from './harness.mjs';
 const { page, shot, check, finish, home } = await launchApp('experimental-look', {});
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const settings = () => {
-  const file = path.join(home, '.pi', 'desktop', 'settings.json');
+  const file = path.join(home, '.bobble', 'settings.json');
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
 };
 try {

@@ -1,4 +1,4 @@
-import type { OrgNodeView } from '@pi-desktop/coordination';
+import type { OrgNodeView } from '@bobble/coordination';
 import {
   IconButton,
   IconCheck,
@@ -11,7 +11,7 @@ import {
   Tooltip,
   TooltipProvider,
   writeClipboardText,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import {
   type ComponentType,
   type CSSProperties,

@@ -3,8 +3,8 @@
  * (segmentBlocks), tool→kind classification, and the per-kind step data
  * (bash command+output, edit diff, read preview, media opensInCanvas + tabSpec).
  */
-import type { AssistantMsg, ContentBlock, ToolResultMsg } from '@pi-desktop/engine';
-import { summarizeActivity } from '@pi-desktop/ui';
+import type { AssistantMsg, ContentBlock, ToolResultMsg } from '@bobble/engine';
+import { summarizeActivity } from '@bobble/ui';
 import { describe, expect, it } from 'vitest';
 // The harness SOURCE module, not the barrel — promotion.ts → org-chart.ts has
 // no imports at all, so this stays node/browser-safe (see auto-router.ts).
@@ -627,7 +627,7 @@ describe('mapToolStep', () => {
 describe('on-device image tools (generate_image / edit_image)', () => {
   // What the harness image tools actually return: the pd-file media URL on line
   // one (renderable), the plain disk path on line two (for a follow-up edit).
-  const PNG = '/Users/j/.pi/desktop/sandbox/gen3d/abc/prompt-image.png';
+  const PNG = '/Users/j/.bobble/sandbox/gen3d/abc/prompt-image.png';
   const toolText = `pd-file://f${PNG}\nGenerated image saved at ${PNG}`;
 
   it('edit_image is an IMAGE step, not a file edit', () => {

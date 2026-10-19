@@ -91,7 +91,7 @@ function absolutePath(raw: string, env: Record<string, string | undefined>): str
   const expanded = raw.startsWith('~/') ? join(homedir(), raw.slice(2)) : raw;
   return isAbsolute(expanded)
     ? expanded
-    : resolve(env.PI_DESKTOP_WORKSPACE_ROOT ?? process.cwd(), expanded);
+    : resolve(env.BOBBLE_WORKSPACE_ROOT ?? process.cwd(), expanded);
 }
 
 const GenerateParams = Type.Object({
@@ -207,7 +207,7 @@ export function registerModelTools(
   }
   if (env[BOBBLE_3D_READY_ENV] !== '1') return;
   const root = (): string | undefined => {
-    const r = env.PI_DESKTOP_WORKSPACE_ROOT;
+    const r = env.BOBBLE_WORKSPACE_ROOT;
     return r === undefined || r === '' ? undefined : r;
   };
 

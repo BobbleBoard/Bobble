@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { rehydrateSessionJsonl } from '@pi-desktop/engine';
+import { rehydrateSessionJsonl } from '@bobble/engine';
 import { describe, expect, it } from 'vitest';
 import { convertCodexSession } from './session-convert';
 

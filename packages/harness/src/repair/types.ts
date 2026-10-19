@@ -2,7 +2,7 @@
  * Repair-ladder seam types.
  *
  * These mirror the contract exported by
- * `@pi-desktop/provider-llamacpp/src/repair.ts` (which owns rungs 1–2 and the
+ * `@bobble/provider-llamacpp/src/repair.ts` (which owns rungs 1–2 and the
  * `extraRungs` hook on `repairToolCallArguments`). They are re-declared here —
  * structurally identical — so the harness stays decoupled from the provider's
  * build while producing rungs the provider can consume directly. The

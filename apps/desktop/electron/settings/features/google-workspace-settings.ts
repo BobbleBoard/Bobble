@@ -3,10 +3,10 @@
  * DesktopSettings.
  *
  * The switch and the ticks only. The sign-in itself (the person's own key, the
- * account, the sealed refresh token) lives in `~/.pi/desktop/google.json`
+ * account, the sealed refresh token) lives in `~/.bobble/google.json`
  * (electron/google/google-store.ts), never in this document. Off by default;
  * on but not signed in reads everywhere as "Finish Google setup". Read at
- * every pi spawn (electron/google/google-main.ts publishes PI_DESKTOP_GOOGLE).
+ * every pi spawn (electron/google/google-main.ts publishes BOBBLE_GOOGLE).
  *
  * Pure (the renderer imports it): type, defaults, clamp.
  */
@@ -14,7 +14,7 @@ import {
   GOOGLE_SERVICES,
   type GoogleAccess,
   type GoogleService,
-} from '@pi-desktop/google-workspace/tool-names';
+} from '@bobble/google-workspace/tool-names';
 import { bool, type FeatureSettingsGroup, flatMerge, record } from './feature-group';
 
 export interface GoogleWorkspaceSettings {

@@ -5,7 +5,7 @@
  * session only picks up a changed key after a restart — hence the explicit
  * "Restart agent to apply" affordance (session-preserving).
  */
-import { Button, Input } from '@pi-desktop/ui';
+import { Button, Input } from '@bobble/ui';
 import { useEffect, useState } from 'react';
 import { restartPi } from '../../state/pi-connect';
 import { usePiStore } from '../../state/pi-slice';

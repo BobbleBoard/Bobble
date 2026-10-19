@@ -60,7 +60,7 @@ const app = await _electron.launch({
     // Never take the user's screen: the window is real and headed, it just never
     // comes to the front (standing rule).
     PI_E2E_BACKGROUND: '1',
-    PI_DESKTOP_GEN: '1',
+    BOBBLE_GEN: '1',
   },
 });
 

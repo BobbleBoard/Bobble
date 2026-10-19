@@ -1,5 +1,5 @@
-import { CanvasProvider, createCanvasController } from '@pi-desktop/canvas';
-import { Spinner, setTooltipPointerProbe, ToastProvider, TooltipProvider } from '@pi-desktop/ui';
+import { CanvasProvider, createCanvasController } from '@bobble/canvas';
+import { Spinner, setTooltipPointerProbe, ToastProvider, TooltipProvider } from '@bobble/ui';
 import { useEffect, useRef, useState } from 'react';
 import type { AppInfo } from '../electron/ipc-contract';
 import { CandidatesRoute, candidateSet } from './candidates/CandidatesRoute';
@@ -46,7 +46,7 @@ const CANDIDATE_SET = candidateSet(window.location.search);
 const IS_SITUATION_DEMO = new URLSearchParams(window.location.search).has('situationDemo');
 
 /** UI-only preview route: the Tripo-style 3D workspace (`?tripo=1`, dev
- * override PI_DESKTOP_TRIPO=1). Lazy so the workspace stays out of the main
+ * override BOBBLE_TRIPO=1). Lazy so the workspace stays out of the main
  * bundle for every normal launch. */
 const IS_TRIPO = new URLSearchParams(window.location.search).has('tripo');
 /*

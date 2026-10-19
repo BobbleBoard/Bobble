@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/pi-mac — the Mac computer-use bridge helper.
+ * @bobble/pi-mac — the Mac computer-use bridge helper.
  *
  * A Swift `pi-mac` CLI (indexed Accessibility-tree snapshot + CGEvent
  * click/type/key/scroll + a TCC status probe) plus this electron-free Node

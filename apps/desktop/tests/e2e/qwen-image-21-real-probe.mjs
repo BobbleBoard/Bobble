@@ -34,7 +34,7 @@ const PROMPT =
 const home = probeHome('qwen-image-21-real');
 const outRoot = path.join(home, 'Bobble', 'generated');
 const { page, shot, check, finish } = await launchApp('qwen-image-21-real', {
-  env: { HOME: home, PI_DESKTOP_GEN: '1' },
+  env: { HOME: home, BOBBLE_GEN: '1' },
   realCache: true,
   args: ['--', '--piE2E=1'],
   timeout: 60_000,

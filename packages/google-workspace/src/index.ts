@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/google-workspace — the GOOGLE WORKSPACE connector as pi tools:
+ * @bobble/google-workspace — the GOOGLE WORKSPACE connector as pi tools:
  * Gmail, Calendar, Drive, Docs, Sheets, Tasks and Contacts over Google's REST
  * APIs, straight from this Mac. No Python, no MCP server, no port 8000.
  *
@@ -10,7 +10,7 @@
  *
  * WHAT REGISTERS. `google status` always. The service tools only while the
  * connector is ON and SIGNED IN — main publishes the ticked services as
- * PI_DESKTOP_GOOGLE then, and the access level as PI_DESKTOP_GOOGLE_ACCESS
+ * BOBBLE_GOOGLE then, and the access level as BOBBLE_GOOGLE_ACCESS
  * (read-only registers no tool that writes). Anything else is `google status`
  * alone, saying what is missing and where the person fixes it.
  *
@@ -33,8 +33,8 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { confirmOutward, outwardRefusal, shareTool } from '@bobble/tool-bus';
 import type { AgentToolResult, ExtensionAPI } from '@mariozechner/pi-coding-agent';
-import { confirmOutward, outwardRefusal, shareTool } from '@pi-desktop/tool-bus';
 import { Type } from '@sinclair/typebox';
 import { type CalEvent, createEvent, listEvents } from './api/calendar.js';
 import { appendText } from './api/docs.js';
@@ -112,12 +112,12 @@ export * from './scopes.js';
 export * from './tool-names.js';
 
 export interface GoogleWorkspaceOptions {
-  /** Ticked services; default from PI_DESKTOP_GOOGLE (empty = none registered). */
+  /** Ticked services; default from BOBBLE_GOOGLE (empty = none registered). */
   readonly services?: readonly GoogleService[];
   readonly access?: GoogleAccess;
-  /** Services kept to reading; default from PI_DESKTOP_GOOGLE_READ_ONLY (absent = Gmail). */
+  /** Services kept to reading; default from BOBBLE_GOOGLE_READ_ONLY (absent = Gmail). */
   readonly readOnly?: readonly GoogleService[];
-  /** `off` | `setup` | `on`; default from PI_DESKTOP_GOOGLE_STATE. */
+  /** `off` | `setup` | `on`; default from BOBBLE_GOOGLE_STATE. */
   readonly state?: 'off' | 'setup' | 'on';
   /** The API client (test seam); default: real fetch + the bridge's tokens. */
   readonly client?: GoogleClient;
@@ -208,8 +208,8 @@ function fmtMailBody(m: MailBody): string {
 
 /** The working folder a file path is relative to, and whether writes are fenced into it. */
 function workspace(cwd: string | undefined, env: Readonly<Record<string, string | undefined>>) {
-  const root = env.PI_DESKTOP_WORKSPACE_ROOT || cwd || process.cwd();
-  return { root, fenced: env.PI_DESKTOP_FS_FENCE === '1' };
+  const root = env.BOBBLE_WORKSPACE_ROOT || cwd || process.cwd();
+  return { root, fenced: env.BOBBLE_FS_FENCE === '1' };
 }
 
 /** Resolve a path in the working folder; null when the fence forbids it. */
@@ -288,7 +288,7 @@ export function registerGoogleWorkspace(
       : new GoogleClient({
           fetch: (input, init) => fetch(input, init),
           tokens: new BridgeTokenSource(bridge),
-          ...(env.PI_DESKTOP_E2E === '1' && env[GOOGLE_API_BASE_ENV]
+          ...(env.BOBBLE_E2E === '1' && env[GOOGLE_API_BASE_ENV]
             ? { apiBase: env[GOOGLE_API_BASE_ENV] as string }
             : {}),
         }));

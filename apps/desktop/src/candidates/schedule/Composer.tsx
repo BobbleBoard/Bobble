@@ -17,7 +17,7 @@
  * Under it is a LANE of fixed height. The parse chips appear IN the lane
  * rather than under the box, so nothing below the composer moves as you type.
  */
-import { IconArrowUp, IconButton } from '@pi-desktop/ui';
+import { IconArrowUp, IconButton } from '@bobble/ui';
 import { useEffect, useMemo, useRef } from 'react';
 import {
   describeSchedule,

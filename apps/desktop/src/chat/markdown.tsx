@@ -25,7 +25,7 @@
  * picture never gets this far: the renderer's CSP (vite.config.ts `img-src`)
  * refuses it, so there is nothing drawn to open.
  */
-import { Markdown as UiMarkdown, widenUrlTransform } from '@pi-desktop/ui';
+import { Markdown as UiMarkdown, widenUrlTransform } from '@bobble/ui';
 import { type ComponentPropsWithoutRef, createContext, useContext } from 'react';
 import { usePictureViewer } from '../media/picture-viewer';
 import { useMediaLoad } from '../media/use-media-load';

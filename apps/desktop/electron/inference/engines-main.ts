@@ -44,8 +44,8 @@ import {
   llamacppDir,
   PRISM_TERNARY_VARIANT,
   prebuiltFor,
-} from '@pi-desktop/inference';
-import { ensureUv, findInstalledUv } from '@pi-desktop/web-tools';
+} from '@bobble/inference';
+import { ensureUv, findInstalledUv } from '@bobble/web-tools';
 import type { EngineState } from '../ipc-contract';
 import {
   COMFY_H3_SHIM_DIRNAME,

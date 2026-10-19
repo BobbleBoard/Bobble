@@ -3,7 +3,7 @@
  *
  * `node mcp-fixture.mjs <package>` speaks enough of the Model Context Protocol
  * over stdio (newline-delimited JSON-RPC 2.0: `initialize`, the `initialized`
- * notification, `tools/list`, `ping`) for @pi-desktop/mcp-lite's client to
+ * notification, `tools/list`, `ping`) for @bobble/mcp-lite's client to
  * start it and list its tools. shots.mjs puts `npx` / `uvx` / `node` shims on
  * the app's PATH that exec this file for the packages below, so the app's own
  * `connectors:tools` handler spawns the REAL command line from the registry

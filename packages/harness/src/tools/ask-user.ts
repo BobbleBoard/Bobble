@@ -15,7 +15,7 @@
  * input showing the question — still answerable.
  *
  * The wire contract ({@link ASK_USER_SENTINEL} + {@link AskUserSpec}) is mirrored
- * on the decode side in `@pi-desktop/engine` (renderer/event-router.ts). Keep the
+ * on the decode side in `@bobble/engine` (renderer/event-router.ts). Keep the
  * two in sync.
  */
 
@@ -24,8 +24,8 @@ import { type Static, Type } from '@sinclair/typebox';
 import { readSubagentDepth } from '../subagent/types.js';
 
 /** Sentinel prefixing the encoded spec in an `input` placeholder. MUST match the
- * decoder in `@pi-desktop/engine` (renderer/event-router.ts). */
-export const ASK_USER_SENTINEL = 'PI_DESKTOP_ASK_USER::v1::';
+ * decoder in `@bobble/engine` (renderer/event-router.ts). */
+export const ASK_USER_SENTINEL = 'BOBBLE_ASK_USER::v1::';
 
 export type AskUserMode = 'choice' | 'multi' | 'slider' | 'free';
 

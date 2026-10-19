@@ -1,6 +1,6 @@
 /**
  * Bobble 3D workspace — the full-app view mounted from the sidebar Modalities
- * entry (or `?tripo=1` / PI_DESKTOP_TRIPO=1 in dev).
+ * entry (or `?tripo=1` / BOBBLE_TRIPO=1 in dev).
  *
  * Layout: top bar / left tool rail / stage panel / 3D viewport / right panel.
  * Dropping a 3D model file (.glb/.gltf/.obj/.stl) ANYWHERE in the workspace

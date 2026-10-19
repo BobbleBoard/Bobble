@@ -32,9 +32,8 @@ const app = await _electron.launch({
     ...process.env,
     PI_E2E: '1',
     PI_E2E_BACKGROUND: '1',
-    PI_DESKTOP_CACHE_DIR: CACHE,
-    PI_DESKTOP_MODELS_DIR:
-      process.env.PI_DESKTOP_MODELS_DIR ?? path.join(homedir(), 'Bobble', 'Models'),
+    BOBBLE_CACHE_DIR: CACHE,
+    BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? path.join(homedir(), 'Bobble', 'Models'),
   },
 });
 const win = await app.firstWindow();

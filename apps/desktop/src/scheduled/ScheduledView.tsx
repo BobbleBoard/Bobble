@@ -41,7 +41,7 @@ import {
   ScrollArea,
   Switch,
   Tooltip,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import type { ScheduledTask } from '../../electron/scheduled/schedule-logic';
 import type { TaskDraft, TaskRun } from '../../electron/scheduled/scheduled-contract';

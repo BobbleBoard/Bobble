@@ -36,7 +36,7 @@ function okBridge(path: string) {
 }
 
 const ctx = { hasUI: true } as unknown as ExtensionContext;
-const READY = { [BOBBLE_3D_READY_ENV]: '1', PI_DESKTOP_WORKSPACE_ROOT: '/w' };
+const READY = { [BOBBLE_3D_READY_ENV]: '1', BOBBLE_WORKSPACE_ROOT: '/w' };
 
 async function run(tool: ToolDefinition, params: unknown) {
   return (await tool.execute('call-1', params as never, undefined, undefined, ctx)) as {

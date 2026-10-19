@@ -15,7 +15,7 @@
  * bending it into a centred modal would leave both worse.
  */
 
-import { IconChat, IconSearch, IconTerminal } from '@pi-desktop/ui';
+import { IconChat, IconSearch, IconTerminal } from '@bobble/ui';
 import { type JSX, useEffect, useMemo, useRef, useState } from 'react';
 import { displayTitle, useChatOrg } from '../state/chat-org';
 import { getCommands, newSession, switchSession } from '../state/pi-connect';

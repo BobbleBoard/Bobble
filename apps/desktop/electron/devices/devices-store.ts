@@ -1,7 +1,7 @@
 /**
  * devices.json — who this computer is, who it can use, and who may use it.
  *
- * One file, written by main only, at `~/.pi/desktop/devices.json`
+ * One file, written by main only, at `~/.bobble/devices.json`
  * (devices-tailscale §4.12). Kept out of settings.json on purpose: other
  * processes read settings.json raw, and the secrets here are sealed with
  * `safeStorage`, which exists only in main.
@@ -41,9 +41,9 @@ import type { DeviceScopes } from './trust-policy.js';
 
 export const DEVICES_FILE_VERSION = 1;
 
-/** `~/.pi/desktop/devices.json` under `home`. */
+/** `~/.bobble/devices.json` under `home`. */
 export function devicesFilePath(home: string = os.homedir()): string {
-  return path.join(home, '.pi', 'desktop', 'devices.json');
+  return path.join(home, '.bobble', 'devices.json');
 }
 
 /** A device this computer can use (client side). */

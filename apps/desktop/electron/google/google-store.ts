@@ -1,5 +1,5 @@
 /**
- * WHERE THE GOOGLE SIGN-IN LIVES: `~/.pi/desktop/google.json`, mode 0600.
+ * WHERE THE GOOGLE SIGN-IN LIVES: `~/.bobble/google.json`, mode 0600.
  *
  * It holds the person's own OAuth client (its id in the clear; its secret
  * sealed), and once they sign in, the account, what Google granted, and the
@@ -16,7 +16,7 @@
  */
 import * as fs from 'node:fs';
 import path from 'node:path';
-import type { GoogleAccess, GoogleService } from '@pi-desktop/google-workspace/tool-names';
+import type { GoogleAccess, GoogleService } from '@bobble/google-workspace/tool-names';
 import { isSealedSecret, type SealedSecret, type SecretBox } from '../devices/secret-box';
 
 export interface GoogleFile {

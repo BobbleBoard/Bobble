@@ -75,7 +75,7 @@ const mock = await startMockOpenAI({ model: MODEL, rules, defaultReply: { conten
 const home = probeHome('stop-generation');
 writeModelsJson(home, { provider: 'mock', baseUrl: mock.baseUrl, model: MODEL, name: 'Mock 4B' });
 // The throwaway home's own settings — never the user's.
-const settingsFile = path.join(home, '.pi', 'desktop', 'settings.json');
+const settingsFile = path.join(home, '.bobble', 'settings.json');
 writeFileSync(
   settingsFile,
   `${JSON.stringify({ ...JSON.parse(readFileSync(settingsFile, 'utf8')), toolInterface: TOOL_INTERFACE }, null, 2)}\n`,

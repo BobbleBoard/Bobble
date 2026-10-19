@@ -41,8 +41,8 @@ import {
   AGENT_PILL_RADIUS,
   agentCursorSize,
   agentPillPlacement,
-} from '@pi-desktop/shared';
-import { IconMore } from '@pi-desktop/ui';
+} from '@bobble/shared';
+import { IconMore } from '@bobble/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutsideClose } from '../tabs/use-outside-close.ts';
 import {
@@ -83,7 +83,7 @@ export interface ComputerUseSurfaceProps {
 /**
  * THE SHARED AGENT CURSOR — the user's artwork, the path the native overlay draws
  * (pi-mac Overlay.swift `pointerGlyph`), read from the one definition in
- * @pi-desktop/shared together with its paint, its size and its press.
+ * @bobble/shared together with its paint, its size and its press.
  *
  * The user sent one SVG for "the fake cursor", and there are two of them: the panel
  * painted over their real screen, and this one painted over a picture of the

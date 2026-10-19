@@ -230,7 +230,7 @@ async function baselineBody({ page, shot }) {
 
 function launchCandidates() {
   return launchApp('cand-schedule', {
-    env: { VITE_DEV_SERVER_URL: DEV_URL, PI_DESKTOP_CANDIDATES: 'schedule' },
+    env: { VITE_DEV_SERVER_URL: DEV_URL, BOBBLE_CANDIDATES: 'schedule' },
     waitFor: SHELL_READY,
   });
 }
@@ -244,7 +244,7 @@ async function prepare({ page, home }, { ready = SHELL_READY, viewport = CONTENT
   // Seeded run folders live in the throwaway HOME, under the one root the
   // pd-file:// scheme serves for runs — and the portrait run's picture is a
   // real file there, so its thumbnail renders rather than silently 403ing.
-  const runsDir = path.join(home, '.pi', 'desktop', 'scheduled-runs');
+  const runsDir = path.join(home, '.bobble', 'scheduled-runs');
   mkdirSync(path.join(runsDir, 'task', 'run_h2'), { recursive: true });
   copyFileSync(
     path.join(HERE, 'fixtures', 'portrait.png'),
@@ -771,8 +771,8 @@ async function chrome() {
       launchApp('cand-schedule-chrome', {
         env: {
           VITE_DEV_SERVER_URL: DEV_URL,
-          PI_DESKTOP_CANDIDATES: 'schedule',
-          PI_DESKTOP_CANDIDATE_V: 'ledger-plus-chrome',
+          BOBBLE_CANDIDATES: 'schedule',
+          BOBBLE_CANDIDATE_V: 'ledger-plus-chrome',
         },
         waitFor: CHROME_READY,
       }),

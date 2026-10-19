@@ -31,7 +31,7 @@ import {
   IconPlus,
   IconSearch,
   ScrollArea,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import {
   type JSX,
   type ReactNode,

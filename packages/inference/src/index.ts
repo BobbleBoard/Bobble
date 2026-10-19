@@ -1,10 +1,10 @@
 /**
- * @pi-desktop/inference — electron-free llama.cpp backend: binary manager, GGUF
+ * @bobble/inference — electron-free llama.cpp backend: binary manager, GGUF
  * catalog, hardware detection, model downloader, llama-server supervisor, and
  * the pi models.json writer. Consumed by the desktop app's inference-supervisor
  * utility process (wired in a later workstream).
  */
-export const packageName = '@pi-desktop/inference';
+export const packageName = '@bobble/inference';
 
 export * from './accelerator.js';
 export * from './calibrate.js';

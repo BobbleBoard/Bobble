@@ -5,7 +5,7 @@
  * exposes no dedicated system-prompt channel). Saved on blur, like the search
  * keys, so a half-typed instruction never persists mid-keystroke.
  */
-import { TextArea } from '@pi-desktop/ui';
+import { TextArea } from '@bobble/ui';
 import { useEffect, useState } from 'react';
 import { useSettingsStore } from '../../state/settings-store';
 import { SettingRow, SettingSection } from '../parts';

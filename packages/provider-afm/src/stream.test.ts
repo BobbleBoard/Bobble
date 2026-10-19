@@ -6,8 +6,8 @@
  * both the in-band error and the abort paths surface as pi error events.
  */
 
+import { AfmAbortError, AfmError, type AfmRequest, type StreamAfmOptions } from '@bobble/afm';
 import type { Api, AssistantMessageEvent, Context, Model } from '@mariozechner/pi-ai';
-import { AfmAbortError, AfmError, type AfmRequest, type StreamAfmOptions } from '@pi-desktop/afm';
 import { describe, expect, it } from 'vitest';
 import { buildAfmRequest, createAfmStream, type StreamAfmFn } from './stream.js';
 

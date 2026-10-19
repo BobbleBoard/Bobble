@@ -7,7 +7,7 @@
  * have passed happily the whole time it was unreachable. These assertions fail
  * if the catalogue entry loses the field the worker needs.
  */
-import { getModel, MODALITY_CATALOG } from '@pi-desktop/gen-service';
+import { getModel, MODALITY_CATALOG } from '@bobble/gen-service';
 import { describe, expect, it } from 'vitest';
 import {
   audioWorkflowTemplate,

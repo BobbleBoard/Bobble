@@ -6,7 +6,7 @@
  * NOT taste is whether the words can be read and the series told apart, so
  * those are numbers a kit must clear in BOTH modes before anything draws with
  * it — the same numbers the chart looks clear (VQ-03), computed by the same
- * code (@pi-desktop/charts palette-check.ts), so a kit and a look can never
+ * code (@bobble/charts palette-check.ts), so a kit and a look can never
  * disagree about what "readable" means:
  *
  *   - ink on its paper, surface and tint at 7:1 (body text, WCAG AAA);
@@ -36,7 +36,7 @@ import {
   measurePair,
   oklch,
   PALETTE_GATES,
-} from '@pi-desktop/charts';
+} from '@bobble/charts';
 import { COLOUR_ROLES, type Hex, type Kit, type KitColours, type KitMode } from './schema.ts';
 
 export const KIT_GATES = {

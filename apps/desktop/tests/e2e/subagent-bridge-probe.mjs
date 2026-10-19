@@ -40,8 +40,8 @@ const app = await electron.launch({
     PI_BIN: mockPi,
     MOCK_PI_FIXTURE: fixture,
     PI_E2E: '1',
-    PI_DESKTOP_SUBAGENT_SOCK: sockPath,
-    PI_DESKTOP_SUBAGENT_TOKEN: TOKEN,
+    BOBBLE_SUBAGENT_SOCK: sockPath,
+    BOBBLE_SUBAGENT_TOKEN: TOKEN,
   },
 });
 

@@ -11,7 +11,7 @@
  * The adopted id is published (browser-agent-tab.ts) so the Activity router
  * can keep the page in view; closing the tab releases the registration.
  */
-import type { CanvasController } from '@pi-desktop/canvas';
+import type { CanvasController } from '@bobble/canvas';
 import { useEffect, useRef } from 'react';
 import { useCanvasStore } from '../../state/canvas-store';
 import { usePiStore } from '../../state/pi-slice';

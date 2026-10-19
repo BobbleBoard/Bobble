@@ -224,7 +224,7 @@ describe('writesStayInside', () => {
   });
 
   it('any one of the roots will do (the workspace, the sandbox)', () => {
-    const sandbox = `${HOME}/.pi/desktop/sandbox`;
+    const sandbox = `${HOME}/.bobble/sandbox`;
     expect(writesStayInside([`${sandbox}/abc/x.txt`], [CHAT, sandbox], HOME)).toBe(true);
   });
 });

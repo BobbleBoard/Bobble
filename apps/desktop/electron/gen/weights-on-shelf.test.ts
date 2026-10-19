@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { getModel, type ModalityModel } from '@pi-desktop/gen-service';
+import { getModel, type ModalityModel } from '@bobble/gen-service';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   PREPARED_COMPONENTS,
@@ -14,7 +14,7 @@ import {
 /**
  * A model MADE on this Mac (mflux.prepared — Qwen-Image 2.1): where its
  * folder is, when it counts as there, and what the button says it costs.
- * The library root is a temp dir through PI_DESKTOP_MODELS_DIR, the same
+ * The library root is a temp dir through BOBBLE_MODELS_DIR, the same
  * override the app itself honours.
  */
 describe('prepared weights on the shelf', () => {
@@ -24,12 +24,12 @@ describe('prepared weights on the shelf', () => {
 
   beforeEach(() => {
     library = mkdtempSync(path.join(tmpdir(), 'bobble-library-'));
-    saved = process.env.PI_DESKTOP_MODELS_DIR;
-    process.env.PI_DESKTOP_MODELS_DIR = library;
+    saved = process.env.BOBBLE_MODELS_DIR;
+    process.env.BOBBLE_MODELS_DIR = library;
   });
   afterEach(() => {
-    if (saved === undefined) delete process.env.PI_DESKTOP_MODELS_DIR;
-    else process.env.PI_DESKTOP_MODELS_DIR = saved;
+    if (saved === undefined) delete process.env.BOBBLE_MODELS_DIR;
+    else process.env.BOBBLE_MODELS_DIR = saved;
     rmSync(library, { recursive: true, force: true });
   });
 

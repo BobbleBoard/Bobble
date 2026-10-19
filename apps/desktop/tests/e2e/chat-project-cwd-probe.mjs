@@ -3,7 +3,7 @@
  * projectless project's new chats share a sandbox dir named after the project.
  * Drives the REAL UI + real main process:
  *   - the project 3-dot menu offers "Set working folder…",
- *   - `project:project-sandbox` returns/creates `~/.pi/desktop/sandbox/project-<id>`,
+ *   - `project:project-sandbox` returns/creates `~/.bobble/sandbox/project-<id>`,
  *   - "+ new chat" in a projectless project roots there, the chat groups under
  *     the project, and the composer folder chip shows the PROJECT NAME (not
  *     "Sandbox"). `npm run build` first.
@@ -87,12 +87,12 @@ try {
   );
   await page.keyboard.press('Escape');
 
-  // ── project:project-sandbox returns + creates ~/.pi/desktop/sandbox/project-<id>
+  // ── project:project-sandbox returns + creates ~/.bobble/sandbox/project-<id>
   const sb = await page.evaluate(
     (id) => window.piDesktop.invoke('project:project-sandbox', { id }),
     projId,
   );
-  const expected = path.join(home, '.pi', 'desktop', 'sandbox', `project-${projId}`);
+  const expected = path.join(home, '.bobble', 'sandbox', `project-${projId}`);
   assert(sb?.path === expected, `project sandbox path is ${expected} (got ${sb?.path})`);
   assert(existsSync(sb.path), 'project sandbox dir was created on disk');
 

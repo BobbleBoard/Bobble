@@ -10,8 +10,8 @@
  * comes back as a sentence the sheet shows as it is.
  */
 
-import type { GoogleAccess, GoogleService } from '@pi-desktop/google-workspace/tool-names';
-import type { AppleApp } from '@pi-desktop/mac-connectors/tool-names';
+import type { GoogleAccess, GoogleService } from '@bobble/google-workspace/tool-names';
+import type { AppleApp } from '@bobble/mac-connectors/tool-names';
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import type { AppleAppsStatus } from '../../electron/apple/apple-contract';

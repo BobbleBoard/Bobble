@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/afm — Apple Foundation Models on-device bridge.
+ * @bobble/afm — Apple Foundation Models on-device bridge.
  *
  * A Swift `pi-afm` CLI helper (packages/afm/swift) invokes the on-device
  * Foundation Models framework and speaks NDJSON over stdio; this module is the

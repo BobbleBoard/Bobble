@@ -15,7 +15,7 @@ mkdirSync(OUT, { recursive: true });
 const app = await _electron.launch({
   args: ['.', `--user-data-dir=${mkdtempSync(path.join(tmpdir(), 'pi-e2e-udd-'))}`],
   cwd: process.cwd(),
-  env: { ...process.env, PI_E2E: '1', PI_E2E_BACKGROUND: '1', PI_DESKTOP_GEN: '1' },
+  env: { ...process.env, PI_E2E: '1', PI_E2E_BACKGROUND: '1', BOBBLE_GEN: '1' },
 });
 const mainLog = [];
 for (const st of [app.process().stdout, app.process().stderr]) {

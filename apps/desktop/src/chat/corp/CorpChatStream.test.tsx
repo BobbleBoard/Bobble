@@ -19,8 +19,8 @@
  *
  * Mounted with the repo's plain react-dom + act() pattern (no testing library).
  */
-import { CanvasProvider, createCanvasController } from '@pi-desktop/canvas';
-import type { OrgNodeView, WorkerActivityEvent } from '@pi-desktop/coordination';
+import { CanvasProvider, createCanvasController } from '@bobble/canvas';
+import type { OrgNodeView, WorkerActivityEvent } from '@bobble/coordination';
 import type { ReactNode } from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

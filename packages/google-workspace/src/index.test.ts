@@ -183,9 +183,9 @@ describe('what registers', () => {
     const { g } = client([]);
     const t = tools({
       env: {
-        PI_DESKTOP_GOOGLE: 'tasks,nonsense',
-        PI_DESKTOP_GOOGLE_STATE: 'on',
-        PI_DESKTOP_GOOGLE_ACCESS: 'read',
+        BOBBLE_GOOGLE: 'tasks,nonsense',
+        BOBBLE_GOOGLE_STATE: 'on',
+        BOBBLE_GOOGLE_ACCESS: 'read',
       },
       client: g,
     });
@@ -394,7 +394,7 @@ describe('Drive, Sheets, Tasks, Contacts', () => {
       state: 'on',
       services: ['drive'],
       client: g,
-      env: { PI_DESKTOP_FS_FENCE: '1', PI_DESKTOP_WORKSPACE_ROOT: root },
+      env: { BOBBLE_FS_FENCE: '1', BOBBLE_WORKSPACE_ROOT: root },
     });
     expect(
       text(await run(t.get('google_drive_download'), { id: 'f1', out: '../escape.txt' })),
@@ -424,7 +424,7 @@ describe('Drive, Sheets, Tasks, Contacts', () => {
       services: ['drive'],
       access: 'read-write',
       client: g,
-      env: { PI_DESKTOP_FS_FENCE: '1', PI_DESKTOP_WORKSPACE_ROOT: root },
+      env: { BOBBLE_FS_FENCE: '1', BOBBLE_WORKSPACE_ROOT: root },
     });
     expect(text(await run(t.get('google_drive_upload'), { path: 'plan.md' }))).toMatch(
       /a Google Doc\)\. Shared with nobody/,

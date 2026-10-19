@@ -972,7 +972,7 @@ function readJson(req) {
 /**
  * The pi `models.json` provider block that points at a mock, in the shape the
  * app's supervisor writes (packages/inference models-json.ts): `api:
- * 'llamacpp-stream'` binds it to @pi-desktop/provider-llamacpp — the real
+ * 'llamacpp-stream'` binds it to @bobble/provider-llamacpp — the real
  * provider, repair ladder and all.
  */
 export function providerBlock({

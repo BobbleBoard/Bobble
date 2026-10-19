@@ -52,7 +52,7 @@ export function sidecarUvEnv(cfg: Pick<SidecarArgsConfig, 'hfHubPin' | 'python'>
 /**
  * The offline probe: `uv run --offline <env> python -c ''` exits 0 only when
  * the sidecar's env resolves and installs from uv's cache alone. Pure. (The
- * same probe as @pi-desktop/inference's uv-run.ts, kept here because this
+ * same probe as @bobble/inference's uv-run.ts, kept here because this
  * package is self-contained.)
  */
 export function sidecarProbeArgs(

@@ -83,7 +83,7 @@ Two pages, one thing on screen at a time.
   run start, and at run end if none was loaded at the start. The ledger says
   "41s · Gemma 4 12B"; Runs on says "Gemma 4 12B last time · none loaded now".
 - **One namer**: `nameFrom` / `nameWasCut` and the human schedule sentence live
-  in `@pi-desktop/shared` (`schedule-words.ts`) and are used by the screen, the
+  in `@bobble/shared` (`schedule-words.ts`) and are used by the screen, the
   scheduler and the harness tool, so a task is named and read back the same
   way wherever it was made.
 

@@ -14,7 +14,7 @@ import {
   registerSurface,
   type SurfaceProps,
   type SurfaceRegistry,
-} from '@pi-desktop/canvas';
+} from '@bobble/canvas';
 import { GenImageSurface, type GenImageSurfaceData } from './gen-image-surface.tsx';
 
 /** The canvas artifact kind for a generation image surface. */

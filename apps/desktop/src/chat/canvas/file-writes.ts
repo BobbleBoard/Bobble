@@ -7,7 +7,7 @@
  * No React / IPC here so the classification (which tools count, redirect
  * parsing, relative→absolute path resolution) is unit-testable in isolation.
  */
-import type { ChatMsg, ContentBlock } from '@pi-desktop/engine';
+import type { ChatMsg, ContentBlock } from '@bobble/engine';
 import { toolStepKind } from '../activity-mapping';
 import {
   CONTENT_KEYS,

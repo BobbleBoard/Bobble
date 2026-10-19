@@ -23,7 +23,7 @@ import type {
   CorpChatRequest,
   CorpChatResult,
   CorpToolCall,
-} from '@pi-desktop/harness/corp';
+} from '@bobble/harness/corp';
 
 /** Config for {@link createLlamaCorpChat}. */
 export interface LlamaCorpChatConfig {

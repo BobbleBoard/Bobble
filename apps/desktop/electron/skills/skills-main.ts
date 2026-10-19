@@ -14,7 +14,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { createLogger, type IpcHandlers, registerIpcHandlers } from '@pi-desktop/shared';
+import { createLogger, type IpcHandlers, registerIpcHandlers } from '@bobble/shared';
 import { app, type IpcMain } from 'electron';
 import type { SkillListItem, SkillsInvokeMap } from './skills-contract';
 import { BUNDLED_SKILLS, getBundledSkill, isSafeSkillId } from './skills-registry';

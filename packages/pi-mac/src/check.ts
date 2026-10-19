@@ -3,7 +3,7 @@
  * typed {@link TccStatus}. Total by construction: a spawn error, a crash, or
  * garbage output all resolve to `{ accessibility:false, screenRecording:false }`
  * rather than rejecting, so the capability gate always gets a clean answer (the
- * whole feature is a no-op off-platform). Mirrors @pi-desktop/afm's check.ts.
+ * whole feature is a no-op off-platform). Mirrors @bobble/afm's check.ts.
  */
 import { helperPath } from './helper-path.js';
 import { defaultSpawn, type MacSpawnFn } from './spawn.js';

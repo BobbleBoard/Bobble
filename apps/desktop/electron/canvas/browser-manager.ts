@@ -19,7 +19,7 @@
  * browsing is fully wired today; the tool set is the later feature.
  */
 
-import { createIpcEventSender, createLogger } from '@pi-desktop/shared';
+import { createIpcEventSender, createLogger } from '@bobble/shared';
 import {
   app,
   BrowserWindow,

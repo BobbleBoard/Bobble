@@ -36,11 +36,11 @@ const QUANT = process.env.QUANT ?? 'Q8_0';
 const SHOT_DIR = process.env.SHOT_DIR ?? path.join(tmpdir(), 'calib');
 const SKIP_DOWNLOAD = process.env.SKIP_DOWNLOAD === '1';
 mkdirSync(SHOT_DIR, { recursive: true });
-const CACHE = process.env.PI_DESKTOP_CACHE_DIR ?? path.join(homedir(), '.cache', 'bobble');
+const CACHE = process.env.BOBBLE_CACHE_DIR ?? path.join(homedir(), '.cache', 'bobble');
 const home = probeHome('calibrate');
-mkdirSync(path.join(home, '.pi', 'desktop'), { recursive: true });
+mkdirSync(path.join(home, '.bobble'), { recursive: true });
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({
     toolInterface: 'bash-cli',
     modelSelection: { mode: 'model', modelId: MODEL },
@@ -64,8 +64,8 @@ const app = await _electron.launch({
   env: {
     ...process.env,
     HOME: home,
-    PI_DESKTOP_CACHE_DIR: CACHE,
-    PI_DESKTOP_MODELS_DIR: process.env.PI_DESKTOP_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
+    BOBBLE_CACHE_DIR: CACHE,
+    BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
     PI_E2E: '1',
     PI_E2E_BACKGROUND: '1',
   },

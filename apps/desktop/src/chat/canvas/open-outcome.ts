@@ -8,7 +8,7 @@
  * the same: nothing happened. Main now says WHY in one sentence
  * (electron/canvas/os-open.ts); this names the file and puts it on screen.
  */
-import { plainError as sayError } from '@pi-desktop/shared';
+import { plainError as sayError } from '@bobble/shared';
 import { usePiStore } from '../../state/pi-slice';
 import { locateChatFile } from './file-tabs';
 

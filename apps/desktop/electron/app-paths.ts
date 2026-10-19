@@ -14,7 +14,7 @@
  * electron-builder collects the app's *production* dependency tree into the
  * asar, so every workspace package listed under "dependencies" in
  * apps/desktop/package.json (provider-llamacpp, harness, web-tools, canvas, …)
- * lands at `<appPath>/node_modules/@pi-desktop/<pkg>/…`, where
+ * lands at `<appPath>/node_modules/@bobble/<pkg>/…`, where
  * `app.getAppPath()` === the `app.asar` root (…/Contents/Resources/app.asar).
  *
  * The Electron fs shim reads those asar-internal paths transparently — and,
@@ -43,7 +43,7 @@ import path from 'node:path';
 import { app } from 'electron';
 
 /**
- * Resolve an asset that lives inside a `@pi-desktop/<pkgDir>` workspace package.
+ * Resolve an asset that lives inside a `@bobble/<pkgDir>` workspace package.
  *
  * @param pkgDir       the package directory under packages/ (dev) === the
  *                     scoped package name suffix under node_modules/@pi-desktop

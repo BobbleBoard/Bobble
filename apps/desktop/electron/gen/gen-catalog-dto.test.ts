@@ -1,4 +1,4 @@
-import { getModel, MODALITY_CATALOG } from '@pi-desktop/gen-service';
+import { getModel, MODALITY_CATALOG } from '@bobble/gen-service';
 import { describe, expect, it } from 'vitest';
 import {
   surfaceModalityCatalog,

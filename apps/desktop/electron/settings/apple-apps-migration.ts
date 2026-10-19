@@ -23,7 +23,7 @@
 import {
   APPLE_APPS_BEFORE_NOTES,
   LEGACY_APPLE_TOOL_ALIASES,
-} from '@pi-desktop/mac-connectors/tool-names';
+} from '@bobble/mac-connectors/tool-names';
 import type { AppleAppsSettings } from './features/apple-apps-settings';
 import { DEFAULT_APPLE_APPS_SETTINGS } from './features/apple-apps-settings';
 

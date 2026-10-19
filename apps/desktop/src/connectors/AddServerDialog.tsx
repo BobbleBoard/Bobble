@@ -14,7 +14,7 @@
  * working config unusable.
  */
 
-import type { McpServerConfig } from '@pi-desktop/mcp-lite';
+import type { McpServerConfig } from '@bobble/mcp-lite';
 import {
   Button,
   Dialog,
@@ -29,7 +29,7 @@ import {
   IconChevronDown,
   IconClose,
   Spinner,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type ClipboardEvent, type RefObject, useEffect, useRef, useState } from 'react';
 import type { ConnectorToolListing } from '../../electron/connectors/connectors-contract';
 import { classifyFailure, failureReason, humanizeTool, type Tool } from './model';

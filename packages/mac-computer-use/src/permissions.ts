@@ -70,6 +70,8 @@ export function riskLabel(app: string | undefined): string | null {
 export const DEFAULT_MAC_DENYLIST: readonly string[] = [
   'bobble',
   'pi desktop',
+  'app.bobble.desktop',
+  // Bobble before it was renamed (an older install may still be running).
   'app.pidesktop.desktop',
   'keychain access',
   'com.apple.keychainaccess',

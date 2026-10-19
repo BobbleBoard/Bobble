@@ -17,7 +17,7 @@
 import { existsSync, type FSWatcher, watch as fsWatch, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve as resolvePath } from 'node:path';
-import { createIpcEventSender, createLogger } from '@pi-desktop/shared';
+import { createIpcEventSender, createLogger } from '@bobble/shared';
 import { app, BrowserWindow, type WebContents, type WebContentsView } from 'electron';
 import type { AppEventMap } from '../ipc-contract';
 import { officeChromeCss, officeChromeScript } from './office-chrome';

@@ -16,12 +16,12 @@
  */
 import net from 'node:net';
 
-const SOCK_ENV = 'PI_DESKTOP_GEN3D_SOCK';
-const TOKEN_ENV = 'PI_DESKTOP_GEN3D_TOKEN';
+const SOCK_ENV = 'BOBBLE_GEN3D_SOCK';
+const TOKEN_ENV = 'BOBBLE_GEN3D_TOKEN';
 /** Which pi is asking — a subagent's id, absent for the chat's own pi (the app
  * stamps it on every pi it spawns; gen-tools' GEN_AGENT_ENV names the same key).
  * The app uses it to stop the jobs of a chat the user deletes. */
-const AGENT_ENV = 'PI_DESKTOP_AGENT_ID';
+const AGENT_ENV = 'BOBBLE_AGENT_ID';
 const CONNECT_TIMEOUT_MS = 5_000;
 /** The app enforces the real per-job cap; this is a generous backstop so a dead
  * main process can never leave a tool call hanging forever. */

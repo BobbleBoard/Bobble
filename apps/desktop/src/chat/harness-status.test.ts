@@ -1,4 +1,4 @@
-import { PREFIX_WARM_STATUS as HARNESS_PREFIX_WARM_STATUS } from '@pi-desktop/harness';
+import { PREFIX_WARM_STATUS as HARNESS_PREFIX_WARM_STATUS } from '@bobble/harness';
 import { describe, expect, it } from 'vitest';
 import {
   modelReadyStage,

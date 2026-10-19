@@ -82,7 +82,7 @@ export interface TabState {
  */
 export interface CanvasSurfaceState {
   /**
-   * Surface kind — mirrors @pi-desktop/canvas's `CanvasTabKind` (browser | file
+   * Surface kind — mirrors @bobble/canvas's `CanvasTabKind` (browser | file
    * | terminal | image | pdf | html | svg | markdown | code | subagent |
    * filetree). Kept a bare string so this pure protocol module never imports the
    * canvas React package.

@@ -16,8 +16,8 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { shareTool } from '@bobble/tool-bus';
 import type { AgentToolResult, ExtensionAPI } from '@mariozechner/pi-coding-agent';
-import { shareTool } from '@pi-desktop/tool-bus';
 import { Type } from '@sinclair/typebox';
 import type { BrowserBridge } from './bridge-client.js';
 import { formatSnapshot } from './format.js';
@@ -37,7 +37,7 @@ import {
 } from './tool-names.js';
 
 // Re-export the tool names (single source of truth: ./tool-names.ts) so existing
-// importers of `@pi-desktop/browser-use` keep working unchanged.
+// importers of `@bobble/browser-use` keep working unchanged.
 export * from './tool-names.js';
 
 const DEFAULT_ELEMENT_CAP = 60;

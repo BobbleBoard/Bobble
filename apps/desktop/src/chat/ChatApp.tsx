@@ -14,8 +14,8 @@ import {
   createCanvasController,
   IconPanelRight,
   replayableEvents,
-} from '@pi-desktop/canvas';
-import type { Model } from '@pi-desktop/engine';
+} from '@bobble/canvas';
+import type { Model } from '@bobble/engine';
 import {
   IconButton,
   IconGears,
@@ -26,7 +26,7 @@ import {
   SiteIconProvider,
   Tooltip,
   TopBar,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CHROME_LEFT, TOP_BAR_HEIGHT } from '../../electron/window-chrome';
@@ -412,7 +412,7 @@ export function ChatApp({
          * SPAWN PI AT THE WORKSPACE, not at the conversation sandbox.
          *
          * Retargeting the harness's tools was not enough: main still rooted the
-         * pi child at ~/.pi/desktop/sandbox/<uuid> when no project was selected,
+         * pi child at ~/.bobble/sandbox/<uuid> when no project was selected,
          * so that directory (and `_fallback`) kept appearing. MEASURED after
          * purging 455 of them — two came straight back on the next launch.
          *
@@ -766,7 +766,7 @@ export function ChatApp({
   return (
     <CanvasProvider controller={canvasController.current}>
       {/* Dev-only live activity HUD — explicit opt-in via ?corphud
-          (PI_DESKTOP_CORP_HUD=1), NOT the corp feature flag, so a normal corp run
+          (BOBBLE_CORP_HUD=1), NOT the corp feature flag, so a normal corp run
           shows no debug overlay. Still exposes __corpStore under ?piE2E for probes. */}
       <CorpDebugHud />
       {/* Search-result rows resolve their site's icon through main (the CSP

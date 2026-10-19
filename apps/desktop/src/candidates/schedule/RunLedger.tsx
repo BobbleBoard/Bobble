@@ -10,7 +10,7 @@
  * neither, because we cannot know. There is no progress figure for a run in
  * flight because the runner has none. An image the run made is on the row.
  */
-import { IconFile } from '@pi-desktop/ui';
+import { IconFile } from '@bobble/ui';
 import { useState } from 'react';
 import type { ScheduledTask } from '../../../electron/scheduled/schedule-logic';
 import type { RunArtifact, TaskRun } from '../../../electron/scheduled/scheduled-contract';

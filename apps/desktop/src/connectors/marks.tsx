@@ -21,7 +21,7 @@ import {
   IconPlus,
   Spinner,
   Tooltip,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import type { JSX, ReactNode } from 'react';
 import { useConnectorsStore } from '../state/connectors-store';
 import { useGenModule } from '../state/gen-modules-store';

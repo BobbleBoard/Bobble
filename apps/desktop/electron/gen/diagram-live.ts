@@ -21,8 +21,8 @@
  * without being drawn — the card only ever wants the newest.
  */
 import { readFile } from 'node:fs/promises';
-import { diagramTheme, type Kit, kitById, loadProjectKit } from '@pi-desktop/design-kit';
-import { createLogger } from '@pi-desktop/shared';
+import { diagramTheme, type Kit, kitById, loadProjectKit } from '@bobble/design-kit';
+import { createLogger } from '@bobble/shared';
 import { type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { designKitEnv } from '../settings/features/design-settings';
 import { readSettings } from '../settings/settings-main';

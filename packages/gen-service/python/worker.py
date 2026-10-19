@@ -6,7 +6,7 @@ GenServiceClient.
 Contract (kept dead-simple + language-agnostic so the SAME worker runs locally
 under `uv run` and, later, on a remote GPU host whose stdout is tunnelled back):
 
-  stdin  : one JSON job envelope (see @pi-desktop/gen-service protocol.ts / GenJob)
+  stdin  : one JSON job envelope (see @bobble/gen-service protocol.ts / GenJob)
   stdout : newline-delimited JSON GenEvents:
              {"event":"start","jobId","total","candidates"}
              {"event":"download","jobId","ratio?","detail?"}

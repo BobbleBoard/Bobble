@@ -13,7 +13,7 @@
  */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { cacheRoot } from '@pi-desktop/inference';
+import { cacheRoot } from '@bobble/inference';
 
 /** The managed Python venv shared by every MLX engine. */
 export function mlxVenvRoot(): string {

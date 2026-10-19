@@ -17,7 +17,7 @@ vi.mock('node:os', async (orig) => {
   return { ...actual, homedir: () => HOME };
 });
 
-const RUNS_DIR = path.join(HOME, '.pi', 'desktop', 'scheduled-runs');
+const RUNS_DIR = path.join(HOME, '.bobble', 'scheduled-runs');
 const { createScheduledRunner } = await import('./scheduled-runner.js');
 const { normalizeTask } = await import('./schedule-logic.js');
 

@@ -8,7 +8,7 @@
  * change (the snapshot test in ../../prompt, the prefix ledger, a BENCH TTFT
  * check; PLAN.md R8).
  */
-import { BROWSER_TOOL_NAMES } from '@pi-desktop/browser-use/tool-names';
+import { BROWSER_TOOL_NAMES } from '@bobble/browser-use/tool-names';
 import type { Capability } from './types.js';
 
 export const browser: Capability = {

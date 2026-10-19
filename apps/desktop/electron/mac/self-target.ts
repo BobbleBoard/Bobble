@@ -18,7 +18,7 @@
  *
  * Electron-free — the helper and our own pids are injected — so it unit-tests.
  */
-import type { MacAgentMethod } from '@pi-desktop/mac-computer-use/protocol';
+import type { MacAgentMethod } from '@bobble/mac-computer-use/protocol';
 
 /** The verbs whose helper call picks a target app — the front one when the
  *  request names none (Serve.swift: targetFrom / actTargetPid). */

@@ -9,7 +9,7 @@
  * genuinely expensive — callers can declare that via a per-task RAM estimate.
  *
  * The budget is derived from detected RAM + logical CPU count (mirroring how
- * {@link @pi-desktop/inference}'s recommender sizes models off `HardwareInfo`).
+ * {@link @bobble/inference}'s recommender sizes models off `HardwareInfo`).
  * When the host is small (low RAM / single core) or there is no utility model
  * endpoint configured, the budget collapses to a conservative concurrency of 1
  * rather than spawning children blindly.

@@ -16,7 +16,7 @@
  *              window and exercise the steer/ordering path)
  *   SETTLE_MS  ms to wait after the last send before the final dump (default 6000)
  *   REAL       "1" → drive the real local model (no mock); else mock-pi fixture
- *   CORP       "1" → launch with PI_DESKTOP_CORP=1 (surface the corp harness)
+ *   CORP       "1" → launch with BOBBLE_CORP=1 (surface the corp harness)
  *   OUT        screenshot/dump output dir (default <repo>/.corp-runs/live-probe)
  *
  * Example — reproduce the message-ordering bug:
@@ -66,7 +66,7 @@ if (
 /*
  * A temp profile per run is FINE, and I briefly changed it on a wrong theory.
  * Model selection does NOT live in Electron's userData — it is in
- * ~/.pi/desktop/settings.json (`modelSelection: {mode:'tier'}`), shared by every
+ * ~/.bobble/settings.json (`modelSelection: {mode:'tier'}`), shared by every
  * launch regardless of --user-data-dir. So an isolated profile is not why a run
  * answers "fetch failed"; see the [llm] line below for what actually is.
  */
@@ -80,7 +80,7 @@ if (!REAL) {
   // implied by PI_E2E is what made every live probe answer "fetch failed".
   env.PI_E2E_NO_SERVER = '1';
 }
-if (CORP) env.PI_DESKTOP_CORP = '1';
+if (CORP) env.BOBBLE_CORP = '1';
 
 // Dump the store's message order — the exact ground truth for ordering bugs.
 async function dumpOrder(page, label) {

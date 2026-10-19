@@ -11,7 +11,7 @@
  * Every registered hotkey is let go while recording — a live global key would
  * be swallowed before this field could see it.
  */
-import { IconButton, IconClose } from '@pi-desktop/ui';
+import { IconButton, IconClose } from '@bobble/ui';
 import { type JSX, useEffect, useRef, useState } from 'react';
 import {
   type HotkeyConflict,

@@ -220,7 +220,7 @@ export const GLYPHS = {
    * bottom right ish of an icon for a window … added three circles to the top
    * left of that window to represent it as an app (the traffic light
    * buttons)". The window and its title bar are from the Hugeicons drawing the user
-   * pasted; the pointer is the AGENT CURSOR's own outline (@pi-desktop/shared
+   * pasted; the pointer is the AGENT CURSOR's own outline (@bobble/shared
    * agent-cursor — his artwork, the phantom every surface draws), placed in
    * the corner the window leaves open for it, tip at (12.9, 12.9).
    */

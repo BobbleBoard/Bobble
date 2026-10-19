@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/code-themes — the code colour themes (the house Bobble pair and
+ * @bobble/code-themes — the code colour themes (the house Bobble pair and
  * the well-known editor themes), their CSS variable emitters and a WCAG
  * contrast checker. Pure: no DOM anywhere, so it runs in the main process,
  * the renderer, the theme generator and the unit tests alike.

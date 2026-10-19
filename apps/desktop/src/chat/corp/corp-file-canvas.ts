@@ -12,7 +12,7 @@
  * renderer can't address by absolute path. A peek/store miss NEVER blanks a tab
  * that already shows content (round-blindtest #10's rule, applied to corp).
  */
-import type { Artifact, CanvasController, CanvasTabSpec } from '@pi-desktop/canvas';
+import type { Artifact, CanvasController, CanvasTabSpec } from '@bobble/canvas';
 import { peekCorpTask } from '../../state/corp-connect';
 import { useCorpStore } from '../../state/corp-store';
 import { fileArtifactFromText } from '../canvas/file-tabs';

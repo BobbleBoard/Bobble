@@ -7,8 +7,8 @@
  * "absolutely everything". Each row is a setting with a real name; the flag
  * itself is in its ⓘ.
  */
-import { groupFlags, MANAGED_LLAMA_FLAGS } from '@pi-desktop/inference/engine-flags';
-import { sayIfRaw } from '@pi-desktop/shared';
+import { groupFlags, MANAGED_LLAMA_FLAGS } from '@bobble/inference/engine-flags';
+import { sayIfRaw } from '@bobble/shared';
 import { useMemo, useState } from 'react';
 import { EngineSelect } from './EngineSelect';
 import { flagMatches, POPULAR_LLAMA_FLAGS, runningValue } from './engine-settings-logic';

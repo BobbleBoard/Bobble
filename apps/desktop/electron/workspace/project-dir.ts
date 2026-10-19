@@ -27,7 +27,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 /** The visible home for projectless work. Chosen over the old hidden
- * `~/.pi/desktop/sandbox/<uuid>` because a user has to be able to FIND their own
+ * `~/.bobble/sandbox/<uuid>` because a user has to be able to FIND their own
  * output without the app telling them where it went. */
 export function bobbleBaseDir(home: string = os.homedir()): string {
   return path.join(home, 'Bobble');
@@ -164,7 +164,7 @@ export function bobbleProjectPath(name: string, home: string = os.homedir()): st
  */
 /**
  * WHICH FOLDER EACH SAVED CHAT USES — sessionFile → folder, kept by main in
- * `~/.pi/desktop/chat-workspaces.json`.
+ * `~/.bobble/chat-workspaces.json`.
  *
  * The claim file (`.bobble-chat`) holds the id the renderer passed, and that id
  * is the WINDOW's (pi-connect `conversationId`, sessionStorage), minted again
@@ -181,7 +181,7 @@ export interface ChatWorkspaceMap {
 }
 
 export function chatWorkspacesPath(home: string = os.homedir()): string {
-  return path.join(home, '.pi', 'desktop', 'chat-workspaces.json');
+  return path.join(home, '.bobble', 'chat-workspaces.json');
 }
 
 export function readChatWorkspaces(home: string = os.homedir()): ChatWorkspaceMap {

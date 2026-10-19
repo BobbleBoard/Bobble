@@ -311,7 +311,7 @@ function writeRunFiles(runsDir, ids, now) {
 }
 
 function prepareRunsDir(home) {
-  const runsDir = path.join(home, '.pi', 'desktop', 'scheduled-runs');
+  const runsDir = path.join(home, '.bobble', 'scheduled-runs');
   mkdirSync(path.join(runsDir, 'task', 'run_h2'), { recursive: true });
   copyFileSync(
     path.join(HERE, 'fixtures', 'portrait.png'),
@@ -1115,8 +1115,8 @@ const COMPOSER = '[data-testid="sc-composer-input"]';
 
 function launchCand(extra = {}) {
   return launchApp('review-cand', {
-    env: { PI_DESKTOP_CANDIDATES: 'schedule', ...extra },
-    waitFor: extra.PI_DESKTOP_CANDIDATE_V === undefined ? SHELL_READY : CHROME_READY,
+    env: { BOBBLE_CANDIDATES: 'schedule', ...extra },
+    waitFor: extra.BOBBLE_CANDIDATE_V === undefined ? SHELL_READY : CHROME_READY,
   });
 }
 
@@ -1458,7 +1458,7 @@ async function candEmptyBody(ctx) {
 }
 
 async function candChrome() {
-  await guarded(() => launchCand({ PI_DESKTOP_CANDIDATE_V: 'ledger-plus-chrome' }), candChromeBody);
+  await guarded(() => launchCand({ BOBBLE_CANDIDATE_V: 'ledger-plus-chrome' }), candChromeBody);
 }
 
 async function candChromeBody(ctx) {

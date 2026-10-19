@@ -17,7 +17,7 @@
  * the Unsloth-style three-key quant sort and the RAM verdicts, and duplicating
  * it would give us two answers to "does this fit".
  */
-import { isReliablePublisher } from '@pi-desktop/inference/catalog';
+import { isReliablePublisher } from '@bobble/inference/catalog';
 import type { OutputModality } from './recommended-catalog';
 
 export type ModelFormat = 'all' | 'gguf' | 'safetensors' | 'mlx' | 'finetune';

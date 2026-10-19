@@ -23,12 +23,8 @@ import {
   reduceSituation,
   SituationRoomSurface,
   type SituationState,
-} from '@pi-desktop/canvas';
-import type {
-  CoordinationEvent,
-  OrgChartView,
-  WorkerActivityEvent,
-} from '@pi-desktop/coordination';
+} from '@bobble/canvas';
+import type { CoordinationEvent, OrgChartView, WorkerActivityEvent } from '@bobble/coordination';
 import type { ReactNode } from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

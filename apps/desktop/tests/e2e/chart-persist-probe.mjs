@@ -22,7 +22,7 @@ mkdirSync(SHOT_DIR, { recursive: true });
 
 const home = probeHome('chart-persist');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify({ userMode: 'power', modelSelection: { mode: 'model', modelId: MODEL } }, null, 2)}\n`,
 );
 const { app, page, check, finish } = await launchApp('chart-persist', {

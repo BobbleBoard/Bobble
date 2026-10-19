@@ -174,7 +174,7 @@ export function buildManagerContractPrompt(
     '- "input": string — what the worker receives (typed description).',
     '- "output": string — what the worker must produce (typed description).',
     '- "slot": string — where the output plugs in (file/module/export). Give each contract a DISTINCT slot — two contracts must not target the same file/export.',
-    '- "available": { "tools": string[], "imports": string[] } — the declared surface. "tools" are capabilities the worker may invoke (e.g. "read", "write", "bash"). "imports" are module/package specifiers the output depends on (e.g. "@pi-desktop/ui", "node:fs"); a language or runtime like "typescript" or "node" is NOT an import.',
+    '- "available": { "tools": string[], "imports": string[] } — the declared surface. "tools" are capabilities the worker may invoke (e.g. "read", "write", "bash"). "imports" are module/package specifiers the output depends on (e.g. "@bobble/ui", "node:fs"); a language or runtime like "typescript" or "node" is NOT an import.',
     '- "reviewRubric": string — what the work is reviewed against, written before implementation.',
     '- "dependsOn": string[] — ids of contracts that must finish first ([] if none).',
     '- "notes": string (optional) — anything not captured above: a past approach that failed and should be avoided, a special instruction, a constraint, or a warning. Omit when there is nothing extra to say.',

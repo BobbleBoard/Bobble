@@ -67,8 +67,8 @@ const app = await _electron.launch({
   env: {
     ...process.env,
     HOME: home,
-    PI_DESKTOP_CACHE_DIR: path.join(homedir(), '.cache', 'bobble'),
-    PI_DESKTOP_MODELS_DIR: process.env.PI_DESKTOP_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
+    BOBBLE_CACHE_DIR: path.join(homedir(), '.cache', 'bobble'),
+    BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
     PI_E2E: '1',
     PI_E2E_BACKGROUND: '1',
   },

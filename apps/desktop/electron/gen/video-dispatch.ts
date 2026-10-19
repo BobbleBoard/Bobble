@@ -36,7 +36,7 @@ import type {
   JobRunner,
   ModalityModel,
   VideoJobSpec,
-} from '@pi-desktop/gen-service';
+} from '@bobble/gen-service';
 import { readPngChunks, readPngHead, stillOfApng } from './apng.js';
 import { FRAMES_DIR, frameFileName, secondsFromPrompt } from './hyperframes-still.js';
 import { looksLikeScene } from './hyperframes-templates.js';

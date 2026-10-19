@@ -86,8 +86,8 @@ jobs:
 
       # Build only the desktop app + its deps, then package unsigned (mirrors
       # scripts/ship-local.sh so CI and local ship stay in lockstep).
-      - run: pnpm turbo run build --filter @pi-desktop/desktop
-      - run: pnpm --filter @pi-desktop/desktop exec electron-builder --dir --config electron-builder.yml
+      - run: pnpm turbo run build --filter @bobble/desktop
+      - run: pnpm --filter @bobble/desktop exec electron-builder --dir --config electron-builder.yml
 
       - name: Ad-hoc sign + packaged smoke
         run: |

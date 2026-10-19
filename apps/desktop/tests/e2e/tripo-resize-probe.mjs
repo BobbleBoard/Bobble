@@ -46,7 +46,7 @@ const app = await electron.launch({
     HOME: realpathSync(mkdtempSync(path.join(tmpdir(), 'pi-resize-home-'))),
     PI_BIN: path.join(repoRoot, 'packages/engine/tools/mock-pi/mock-pi.mjs'),
     PI_E2E: '1',
-    PI_DESKTOP_TRIPO: '1',
+    BOBBLE_TRIPO: '1',
     GEN3D_PY_DIR: '/nonexistent-gen3d-py-dir',
     GEN3D_CACHE_DIR: realpathSync(mkdtempSync(path.join(tmpdir(), 'gen3d-empty-'))),
   },

@@ -4,7 +4,7 @@
  * Tasks are TaskDrafts (electron/scheduled/scheduled-contract.ts) and go
  * through the real `tasks:create` handler, so main normalises and persists
  * them exactly as it would for a person. Runs are TaskRun records — the same
- * shape the runner writes to ~/.pi/desktop/scheduled-runs — built relative to
+ * shape the runner writes to ~/.bobble/scheduled-runs — built relative to
  * `now`, and ON REAL SLOTS: a weekdays task's runs land on weekdays, a Friday
  * task's on Fridays, so "ran late" (trigger + slot) means what it says.
  *
@@ -26,10 +26,10 @@ const REPO = `${REPO_ROOT}`;
 
 /**
  * Where run folders live. The probe points this at the throwaway HOME's
- * `~/.pi/desktop/scheduled-runs` — a root pd-file:// will serve — and drops a
+ * `~/.bobble/scheduled-runs` — a root pd-file:// will serve — and drops a
  * real PNG there, so the image a run "made" actually renders as a thumbnail.
  */
-let RUNS_DIR = `${homedir()}/.pi/desktop/scheduled-runs`;
+let RUNS_DIR = `${homedir()}/.bobble/scheduled-runs`;
 export function withRunsDir(dir) {
   RUNS_DIR = dir;
 }

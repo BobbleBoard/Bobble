@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { diagramTheme, isPurple, KITS, kitOrDefault } from '@pi-desktop/design-kit';
+import { diagramTheme, isPurple, KITS, kitOrDefault } from '@bobble/design-kit';
 import { describe, expect, it } from 'vitest';
 import {
   asStatement,

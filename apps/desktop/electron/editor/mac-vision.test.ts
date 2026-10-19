@@ -23,7 +23,7 @@ import {
   parseVisionLift,
   parseVisionOcr,
   parseVisionWarm,
-} from '@pi-desktop/pi-mac';
+} from '@bobble/pi-mac';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MacVisionExecutor, pruneVisionOutputs, type VisionClientLike } from './mac-vision';
 

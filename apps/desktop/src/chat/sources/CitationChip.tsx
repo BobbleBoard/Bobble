@@ -18,7 +18,7 @@
  * throw away the titles the model chose, so it reads as a link with the
  * site's icon in front and the same card on hover.
  */
-import { Popover, PopoverContent, PopoverTrigger } from '@pi-desktop/ui';
+import { Popover, PopoverContent, PopoverTrigger } from '@bobble/ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { SourceFavicon } from './SourceFavicon';
 import { SourceRow } from './SourceRow';

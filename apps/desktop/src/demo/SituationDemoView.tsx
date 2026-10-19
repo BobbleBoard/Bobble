@@ -31,8 +31,8 @@ import {
   replayableEvents,
   type SituationState,
   startMockCorpRun,
-} from '@pi-desktop/canvas';
-import type { ArtifactRef, OrgNodeView, WorkerTranscriptView } from '@pi-desktop/coordination';
+} from '@bobble/canvas';
+import type { ArtifactRef, OrgNodeView, WorkerTranscriptView } from '@bobble/coordination';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CorpInlineTurn } from '../chat/corp/CorpInlineTurn';
 import { useUserMode } from '../state/settings-store';

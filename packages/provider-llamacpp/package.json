@@ -1,5 +1,5 @@
 {
-  "name": "@pi-desktop/provider-llamacpp",
+  "name": "@bobble/provider-llamacpp",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -24,8 +24,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
-    "@pi-desktop/inference": "workspace:*",
-    "@pi-desktop/shared": "workspace:*",
+    "@bobble/inference": "workspace:*",
+    "@bobble/shared": "workspace:*",
     "@types/node": "^24.13.2",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10"

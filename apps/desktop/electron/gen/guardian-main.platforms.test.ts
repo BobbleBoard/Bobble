@@ -36,8 +36,8 @@ const host = vi.hoisted(() => ({
 
 /** Every reading main took, with the probes it handed the sampler. */
 const sampled = vi.hoisted(() => ({
-  probes: [] as import('@pi-desktop/inference').PressureProbes[],
-  readings: [] as import('@pi-desktop/inference').SystemPressure[],
+  probes: [] as import('@bobble/inference').PressureProbes[],
+  readings: [] as import('@bobble/inference').SystemPressure[],
 }));
 
 vi.mock('node:os', async (importOriginal) => {
@@ -102,12 +102,12 @@ vi.mock('node:child_process', async (importOriginal) => {
   };
 });
 
-vi.mock('@pi-desktop/inference', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@pi-desktop/inference')>();
+vi.mock('@bobble/inference', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@bobble/inference')>();
   return {
     ...real,
     // The real sampler, watched: what main handed it and what it read.
-    samplePressure: async (probes: import('@pi-desktop/inference').PressureProbes) => {
+    samplePressure: async (probes: import('@bobble/inference').PressureProbes) => {
       const reading = await real.samplePressure(probes);
       sampled.probes.push(probes);
       sampled.readings.push(reading);

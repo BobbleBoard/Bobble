@@ -24,7 +24,7 @@ import {
   IconPlus,
   IconTrash,
   ScrollArea,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   describeSchedule,

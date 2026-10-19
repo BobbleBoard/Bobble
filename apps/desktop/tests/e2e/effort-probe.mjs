@@ -43,8 +43,8 @@ const REAL_LIBRARY_DEFAULT = path.join(homedir(), 'Bobble', 'Models');
  * Isolated chats and settings — a probe must not add rows to anyone's sidebar
  * — but the actual downloaded weights, because the tool set is only derived
  * once a real message has been classified, and classification needs a model
- * that exists. `PI_DESKTOP_CACHE_DIR` is the documented override for exactly
- * this split (see @pi-desktop/inference paths.ts).
+ * that exists. `BOBBLE_CACHE_DIR` is the documented override for exactly
+ * this split (see @bobble/inference paths.ts).
  */
 const home = mkdtempSync(path.join(tmpdir(), 'pd-effort-home-'));
 mkdirSync(path.join(home, '.pi', 'agent', 'sessions', 'proj'), { recursive: true });
@@ -64,8 +64,8 @@ const { page, check, finish, shot, shotDir } = await launchApp('effort-probe', {
     HOME: home,
     PI_BIN: undefined,
     MOCK_PI_FIXTURE: undefined,
-    PI_DESKTOP_CACHE_DIR: realCache,
-    PI_DESKTOP_MODELS_DIR: process.env.PI_DESKTOP_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
+    BOBBLE_CACHE_DIR: realCache,
+    BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
   },
   args: ['--', '--piE2E=1'],
   timeout: 60_000,

@@ -8,7 +8,7 @@
  * model is downloaded. When a model comes up some other way — picked from the
  * menu, finished loading — the message goes by itself.
  */
-import { Button, CopyButton, IconChevronRight, IconInfo, Spinner } from '@pi-desktop/ui';
+import { Button, CopyButton, IconChevronRight, IconInfo, Spinner } from '@bobble/ui';
 import { type JSX, useEffect, useRef, useState } from 'react';
 import { navigate } from '../state/app-nav-store';
 import { useHeldSendStore } from '../state/held-send-store';

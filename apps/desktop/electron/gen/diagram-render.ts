@@ -25,7 +25,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { createLogger } from '@pi-desktop/shared';
+import { createLogger } from '@bobble/shared';
 import { app, BrowserWindow, session } from 'electron';
 import {
   asStatement,

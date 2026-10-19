@@ -50,7 +50,7 @@ tailscale status --json | head -20
 ```bash
 pnpm install
 pnpm check          # lint + typecheck + test + build, everywhere
-pnpm --filter @pi-desktop/desktop build
+pnpm --filter @bobble/desktop build
 ```
 
 Expect breakage that is *mechanical* rather than deep: missing native deps,

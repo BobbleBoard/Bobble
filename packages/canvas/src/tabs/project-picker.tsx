@@ -1,4 +1,4 @@
-import { IconCheck, IconChevronDown, IconFolderPlus, IconSearch } from '@pi-desktop/ui';
+import { IconCheck, IconChevronDown, IconFolderPlus, IconSearch } from '@bobble/ui';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { IconFolder } from '../tab-icons.tsx';

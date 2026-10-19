@@ -4,7 +4,7 @@
  * wrappers the composer footer + the full Model Manager (W10) call — download
  * with pause/resume/cancel/verify, delete, and start/stop.
  */
-import { parseLiveTpsLine } from '@pi-desktop/provider-llamacpp/live-tps';
+import { parseLiveTpsLine } from '@bobble/provider-llamacpp/live-tps';
 import { create } from 'zustand';
 import type {
   EngineState,

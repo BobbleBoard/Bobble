@@ -15,9 +15,9 @@ const BURST = Number.parseInt(process.env.BURST ?? '120', 10);
 const ROUTES = [
   { name: 'situation-demo', env: {}, args: [], query: 'situationDemo' },
   { name: 'canvas-popout', env: {}, args: [], query: 'canvasPopout' },
-  { name: 'corp-hud', env: { PI_DESKTOP_CORP: '1', PI_DESKTOP_CORP_HUD: '1' }, args: [] },
-  { name: 'tripo', env: { PI_DESKTOP_TRIPO: '1' }, args: [] },
-  { name: 'gen', env: { PI_DESKTOP_GEN: '1' }, args: [] },
+  { name: 'corp-hud', env: { BOBBLE_CORP: '1', BOBBLE_CORP_HUD: '1' }, args: [] },
+  { name: 'tripo', env: { BOBBLE_TRIPO: '1' }, args: [] },
+  { name: 'gen', env: { BOBBLE_GEN: '1' }, args: [] },
 ];
 
 const HOOK = () => {

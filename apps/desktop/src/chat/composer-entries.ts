@@ -19,7 +19,7 @@
  * 3. MODE CHIPS. "Bobble help ×" beside the + while help mode is on: a chip
  *    component renders itself when its mode is on and null otherwise.
  */
-import type { AddMenuEntry, GlyphName } from '@pi-desktop/ui';
+import type { AddMenuEntry, GlyphName } from '@bobble/ui';
 import type { ComponentType } from 'react';
 import { createUiRegistry } from '../state/ui-registry';
 

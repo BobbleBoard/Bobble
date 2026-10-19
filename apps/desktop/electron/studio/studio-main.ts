@@ -22,10 +22,10 @@ import {
   type ComfySupervisorHandle,
   createComfySupervisor,
   type GenJob,
-} from '@pi-desktop/gen-service';
-import { cacheRoot } from '@pi-desktop/inference';
-import { listStore, type StoredModel } from '@pi-desktop/model-store';
-import { registerIpcHandlers } from '@pi-desktop/shared';
+} from '@bobble/gen-service';
+import { cacheRoot } from '@bobble/inference';
+import { listStore, type StoredModel } from '@bobble/model-store';
+import { registerIpcHandlers } from '@bobble/shared';
 import type { IpcMain } from 'electron';
 import {
   comfyMainPy,

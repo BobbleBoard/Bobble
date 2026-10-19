@@ -2,7 +2,7 @@
  * REAL end-to-end integration tests (env-guarded so CI skips them).
  *
  * Run locally with:
- *   PI_DESKTOP_WEB_TOOLS_E2E=1 pnpm --filter @pi-desktop/web-tools test
+ *   BOBBLE_WEB_TOOLS_E2E=1 pnpm --filter @bobble/web-tools test
  *
  * (a) live web_fetch against example.com + a live DuckDuckGo web_search;
  * (b) a real python_run that bootstraps uv (detecting an existing uv on PATH,
@@ -16,7 +16,7 @@ import { resolveSearchBackends, runWebSearch } from './search.js';
 import { runSpotlightSearch, systemSpotlightRunner } from './spotlight.js';
 import { ensureUv } from './uv.js';
 
-const RUN = process.env.PI_DESKTOP_WEB_TOOLS_E2E === '1';
+const RUN = process.env.BOBBLE_WEB_TOOLS_E2E === '1';
 // spotlight_search is macOS-only and its own opt-in (real mdfind hits the live index).
 const RUN_SPOTLIGHT = process.env.PI_SPOTLIGHT_E2E === '1' && process.platform === 'darwin';
 

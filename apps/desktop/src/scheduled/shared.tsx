@@ -16,7 +16,7 @@ import {
   IconPencil,
   Spinner,
   Switch,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import {
   describeSchedule,

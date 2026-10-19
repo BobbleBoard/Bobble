@@ -6,8 +6,8 @@
  * markdown. The full accumulated body is always emitted (canvas surfaces diff
  * internally; streaming is replace-with-snapshot, not deltas).
  */
-import type { Artifact } from '@pi-desktop/canvas';
-import type { ChatMsg } from '@pi-desktop/engine';
+import type { Artifact } from '@bobble/canvas';
+import type { ChatMsg } from '@bobble/engine';
 import type { CanvasArtifactPayload } from '../../../electron/ipc-contract';
 
 export interface DetectedArtifact {

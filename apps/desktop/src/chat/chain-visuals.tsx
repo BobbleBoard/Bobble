@@ -24,7 +24,7 @@
  *    middle — the same move as ‹ › and the arrow keys. Esc or a click on the
  *    dim closes it.
  */
-import { IconChevronLeft, IconChevronRight, IconClose } from '@pi-desktop/ui';
+import { IconChevronLeft, IconChevronRight, IconClose } from '@bobble/ui';
 import {
   type FocusEvent,
   type JSX,

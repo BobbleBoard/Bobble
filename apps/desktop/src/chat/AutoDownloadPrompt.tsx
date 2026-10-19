@@ -19,7 +19,7 @@
  * from the already-loaded catalog (no IPC change). Mounted inside
  * {@link ComposerFooter}; the Dialog self-centers by portaling to <body>.
  */
-import { Button, Dialog, DialogContent, DialogTitle, IconSpeed, Spinner } from '@pi-desktop/ui';
+import { Button, Dialog, DialogContent, DialogTitle, IconSpeed, Spinner } from '@bobble/ui';
 import { IconDownload } from '../settings/icons';
 import { ModelTag, SpecPill } from '../settings/model-tags';
 import { useLlmStore } from '../state/llm-store';

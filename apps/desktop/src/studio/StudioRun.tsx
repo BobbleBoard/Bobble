@@ -1,4 +1,4 @@
-import { EditableMessage, MessageActions, MessageRow } from '@pi-desktop/ui';
+import { EditableMessage, MessageActions, MessageRow } from '@bobble/ui';
 import { type JSX, useState } from 'react';
 import type { LoaderVariant } from '../chat/bobble-anim';
 import { type PendingKind, PendingMediaCard } from '../media/PendingMediaCard';

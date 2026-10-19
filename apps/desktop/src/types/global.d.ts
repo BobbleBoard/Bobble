@@ -1,4 +1,4 @@
-import type { CanvasController } from '@pi-desktop/canvas';
+import type { CanvasController } from '@bobble/canvas';
 import type { PiDesktopBridge } from '../../electron/ipc-contract';
 import type { useGenStore } from '../state/gen-store';
 import type { useHfStore } from '../state/hf-store';
@@ -17,7 +17,7 @@ declare global {
      * app was loaded with ?piE2E=1 (see state/pi-connect.ts). */
     __pi_store?: () => typeof usePiStore;
     /** The StoreSink the event router drives — probes raise notifications with it. */
-    __pi_sink?: () => import('@pi-desktop/engine').StoreSink;
+    __pi_sink?: () => import('@bobble/engine').StoreSink;
     __pi_restart?: (opts?: { cwd?: string; sessionPath?: string }) => Promise<unknown>;
     /** The chat's working folder once the first send has made one (E2E). */
     __pi_workspace?: () => string | null;

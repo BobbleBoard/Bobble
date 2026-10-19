@@ -58,8 +58,8 @@ const noInstall = (): { dir: string; fetchImpl: typeof fetch } => ({
 });
 
 describe('test isolation', () => {
-  it('never resolves the app’s real cache (vitest.config sets PI_DESKTOP_CACHE_DIR)', () => {
-    expect(process.env.PI_DESKTOP_CACHE_DIR).toBeTruthy();
+  it('never resolves the app’s real cache (vitest.config sets BOBBLE_CACHE_DIR)', () => {
+    expect(process.env.BOBBLE_CACHE_DIR).toBeTruthy();
     expect(uvDir(PINNED_UV.version).startsWith(join(homedir(), '.cache', 'bobble'))).toBe(false);
     expect(uvDir(PINNED_UV.version).startsWith(join(homedir(), '.cache', 'pi-desktop'))).toBe(
       false,

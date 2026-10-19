@@ -2,7 +2,7 @@
  * OBSERVED 3D-GAME RUN — the acceptance gate.
  *
  * Launches the BUILT app HEADED with the production harness on
- * (PI_DESKTOP_CORP=1), types the Three.js prompt into the composer exactly as a
+ * (BOBBLE_CORP=1), types the Three.js prompt into the composer exactly as a
  * user would (char-by-char, so it's visibly typed), submits, and then monitors
  * the LIVE situation room to a terminal state — logging phase/progress every 30s
  * with a screenshot each poll, so the run can be narrated + reviewed. The app
@@ -139,7 +139,7 @@ logline({ ev: 'launching', appRoot, out: OUT, prompt: PROMPT });
 const app = await electron.launch({
   executablePath: electronBinary,
   args: [appRoot, `--user-data-dir=${userDataDir}`],
-  env: { ...process.env, PI_DESKTOP_CORP: '1', PI_E2E: '1' },
+  env: { ...process.env, BOBBLE_CORP: '1', PI_E2E: '1' },
 });
 const proc = app.process();
 proc.stdout?.on('data', (d) => appendFileSync(MAIN_LOG, d));

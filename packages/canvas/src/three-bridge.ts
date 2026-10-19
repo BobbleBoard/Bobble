@@ -1,5 +1,5 @@
 /**
- * three.js re-export bridge — `@pi-desktop/canvas/three`.
+ * three.js re-export bridge — `@bobble/canvas/three`.
  *
  * The desktop app deliberately does NOT depend on `three` itself; the canvas
  * package owns the (heavy) 3D runtime for its model surface. Consumers that

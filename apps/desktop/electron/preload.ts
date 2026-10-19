@@ -3,7 +3,7 @@ import {
   createIpcEventHub,
   IPC_EVENT_CHANNEL,
   type IpcEventEnvelope,
-} from '@pi-desktop/shared';
+} from '@bobble/shared';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import {
   APP_INVOKE_CHANNELS,

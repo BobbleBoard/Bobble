@@ -1,7 +1,7 @@
 /**
  * Structural slice of `child_process.ChildProcess` + an injectable spawn fn, so
  * both `checkTcc` and `MacHelperClient` unit-test in plain Node with a fake
- * child — no real `pi-mac` binary required (mirrors @pi-desktop/afm's spawn.ts).
+ * child — no real `pi-mac` binary required (mirrors @bobble/afm's spawn.ts).
  */
 import { spawn as nodeSpawn } from 'node:child_process';
 

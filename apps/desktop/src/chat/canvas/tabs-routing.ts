@@ -6,7 +6,7 @@
  * inline (rendered by InlineArtifact at their source position in the thread)
  * until the user moves them over.
  */
-import { type CanvasTabSpec, shouldGoToCanvas, useCanvasTabs } from '@pi-desktop/canvas';
+import { type CanvasTabSpec, shouldGoToCanvas, useCanvasTabs } from '@bobble/canvas';
 import { useEffect } from 'react';
 import { type DetectedArtifact, toCanvasArtifact } from './artifacts';
 import { useDetectedArtifacts } from './useCanvasArtifacts';

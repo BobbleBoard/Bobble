@@ -16,7 +16,7 @@
  * knowing about it.
  *
  * Dependency-free by construction (the same discipline as
- * `@pi-desktop/browser-use/tool-names`): nothing here imports a runtime, so a
+ * `@bobble/browser-use/tool-names`): nothing here imports a runtime, so a
  * renderer can import it without dragging the pi SDK into its bundle.
  */
 import { TALK_TO_MANAGER } from '../corp/promotion.js';

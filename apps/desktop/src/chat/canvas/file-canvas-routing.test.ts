@@ -3,7 +3,7 @@
  * (which tool calls write files, redirect parsing, path resolution) and
  * interactive-bash → terminal classification. No React / IPC here.
  */
-import type { ChatMsg, ContentBlock, ToolResultMsg } from '@pi-desktop/engine';
+import type { ChatMsg, ContentBlock, ToolResultMsg } from '@bobble/engine';
 import { describe, expect, it } from 'vitest';
 import { bashRedirectTarget, detectFileWrites, dirname, resolvePath } from './file-writes';
 import { detectBashTerminals, isInteractiveCommand } from './terminal-routing';

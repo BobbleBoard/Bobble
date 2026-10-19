@@ -5,7 +5,7 @@
  * Only floating things carry the edge ring and shadow (the rail, the strips,
  * the panel, the popovers); everything inside is separated by air.
  */
-import { Glyph, IconCursor, IconPin, Popover, PopoverAnchor, PopoverContent } from '@pi-desktop/ui';
+import { Glyph, IconCursor, IconPin, Popover, PopoverAnchor, PopoverContent } from '@bobble/ui';
 import { clsx } from 'clsx';
 import { type JSX, type ReactNode, type RefObject, useRef } from 'react';
 import { useFeatureTip } from '../../intro/FeatureTip';

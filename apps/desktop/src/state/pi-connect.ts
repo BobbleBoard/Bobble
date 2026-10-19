@@ -3,15 +3,15 @@
  * event router → StoreSink (pi-slice). Also installs the `window.__pi_store`
  * test hook and exposes the thin invoke wrappers the chat UI calls.
  */
-import type { CanvasState } from '@pi-desktop/canvas';
+import type { CanvasState } from '@bobble/canvas';
 import {
   type AssistantMsg,
   type ChatMsg,
   createEventRouter,
   type ImageContent,
   rehydrateSessionJsonl,
-} from '@pi-desktop/engine';
-import { createResumeSplitter, type ResumeEvent } from '@pi-desktop/provider-llamacpp/resume';
+} from '@bobble/engine';
+import { createResumeSplitter, type ResumeEvent } from '@bobble/provider-llamacpp/resume';
 import { conversationNameFrom } from '../../electron/workspace/project-dir';
 import { instructionsPreamble } from '../chat/attached-files';
 import {
@@ -228,7 +228,7 @@ export function connectPi(): () => void {
 /**
  * Stable id for THIS conversation surface (Wave D). When no project/working
  * folder is selected, main roots the pi child at this conversation's own
- * `~/.pi/desktop/sandbox/<id>/` sandbox (see electron/sandbox.ts + pi-main) so
+ * `~/.bobble/sandbox/<id>/` sandbox (see electron/sandbox.ts + pi-main) so
  * a bare "make me a file" lands in a dedicated folder rather than the user's
  * HOME. Persisted in sessionStorage so a window reload keeps the same sandbox;
  * a new window is a new conversation and mints a fresh id. (Note: a projectless
@@ -1813,10 +1813,7 @@ export async function runBash(command: string) {
   return res;
 }
 
-export async function respondUi(
-  id: string,
-  answer: import('@pi-desktop/engine').ExtensionUiAnswer,
-) {
+export async function respondUi(id: string, answer: import('@bobble/engine').ExtensionUiAnswer) {
   usePiStore.getState().resolveUiRequest(id);
   return window.piDesktop.invoke('pi:respond-ui', { id, answer });
 }

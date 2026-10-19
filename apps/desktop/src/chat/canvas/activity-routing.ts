@@ -47,8 +47,8 @@
  * the big card their studio shows (queue item 5) — they never reach the canvas,
  * so no generation tool appears in the arbitration below.
  */
-import type { CanvasController, CanvasTabKind, CanvasTabSpec } from '@pi-desktop/canvas';
-import type { ChatMsg, ContentBlock } from '@pi-desktop/engine';
+import type { CanvasController, CanvasTabKind, CanvasTabSpec } from '@bobble/canvas';
+import type { ChatMsg, ContentBlock } from '@bobble/engine';
 import { useEffect, useReducer, useRef } from 'react';
 import { useCanvasStore } from '../../state/canvas-store';
 import { useCorpStore } from '../../state/corp-store';

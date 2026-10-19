@@ -13,8 +13,8 @@
  * the run made is on the row.
  */
 
-import { sayIfRaw } from '@pi-desktop/shared';
-import { IconFile } from '@pi-desktop/ui';
+import { sayIfRaw } from '@bobble/shared';
+import { IconFile } from '@bobble/ui';
 import { useEffect, useRef, useState } from 'react';
 import type { ScheduledTask } from '../../electron/scheduled/schedule-logic';
 import type { RunArtifact, TaskRun } from '../../electron/scheduled/scheduled-contract';

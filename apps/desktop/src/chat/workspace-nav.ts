@@ -15,7 +15,7 @@
  * screen (the user); ids and test ids keep the old name, the way pi's internals
  * keep theirs.
  */
-import type { GlyphName } from '@pi-desktop/ui';
+import type { GlyphName } from '@bobble/ui';
 import type { GenerationCapabilities } from '../../electron/settings/settings-contract';
 import { routeView } from '../route-views';
 import type { SettingsSection } from '../settings/SettingsView';

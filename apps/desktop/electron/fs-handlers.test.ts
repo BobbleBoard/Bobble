@@ -91,7 +91,7 @@ describe('writeFileFenced — symlink escape (SB-1)', () => {
 describe('writeFileFenced — per-conversation sandbox (Wave D)', () => {
   it('allows a canvas-editor save inside a conversation sandbox and still fences escapes', () => {
     const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pd-sbx-')));
-    const sandboxBase = path.join(base, '.pi', 'desktop', 'sandbox');
+    const sandboxBase = path.join(base, '.bobble', 'sandbox');
     fs.mkdirSync(sandboxBase, { recursive: true });
     const outside = path.join(base, 'outside');
     fs.mkdirSync(outside, { recursive: true });

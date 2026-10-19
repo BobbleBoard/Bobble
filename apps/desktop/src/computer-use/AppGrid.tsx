@@ -18,7 +18,7 @@
  * grid scrolls inside its own box: a hundred tiles must never push the
  * step's Next button, or a settings row, off the screen.
  */
-import { IconCheck, IconSearch } from '@pi-desktop/ui';
+import { IconCheck, IconSearch } from '@bobble/ui';
 import { useEffect, useMemo, useState } from 'react';
 import type { ComputerUseApp } from '../../electron/settings/settings-contract';
 import { cx } from '../onboarding/cx';

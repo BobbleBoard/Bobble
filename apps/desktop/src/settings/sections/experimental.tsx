@@ -1,4 +1,4 @@
-import { Glyph } from '@pi-desktop/ui';
+import { Glyph } from '@bobble/ui';
 import { ExperimentalPanel } from '../panels/ExperimentalPanel';
 import type { SettingsSectionDef } from './types';
 

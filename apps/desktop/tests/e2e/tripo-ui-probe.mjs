@@ -1,5 +1,5 @@
 /**
- * Bobble 3D studio UI probe — drives the REAL built app (PI_DESKTOP_TRIPO=1)
+ * Bobble 3D studio UI probe — drives the REAL built app (BOBBLE_TRIPO=1)
  * across the functional overhaul:
  *   - NO bundled placeholder model: the viewport starts empty; a real model
  *     only appears via generation (engine) or import/drop,
@@ -49,7 +49,7 @@ const app = await electron.launch({
     PI_BIN: mockPi,
     MOCK_PI_FIXTURE: fixture,
     PI_E2E: '1',
-    PI_DESKTOP_TRIPO: '1',
+    BOBBLE_TRIPO: '1',
     // This is a UI probe: force the "engine not installed" state so the
     // download flow is deterministic regardless of what's installed on the
     // machine (the real sidecar is exercised by gen3d-live-probe.mjs). A

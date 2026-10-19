@@ -9,7 +9,7 @@
  * Every section prints `PASS`/`FAIL` plus the measurement behind it, and the
  * whole run writes `decisions.json` so a before/after diff is a `diff` away.
  *
- *   pnpm --filter @pi-desktop/desktop build      # the probe loads dist
+ *   pnpm --filter @bobble/desktop build      # the probe loads dist
  *   DECISIONS_OUT=/tmp/dec node apps/desktop/tests/e2e/tripo-decisions-probe.mjs
  *   DECISIONS_BASELINE=1 …   record only, never fail (used for the BEFORE run)
  *
@@ -71,7 +71,7 @@ const app = await electron.launch({
     PI_BIN: mockPi,
     MOCK_PI_FIXTURE: fixture,
     PI_E2E: '1',
-    PI_DESKTOP_TRIPO: '1',
+    BOBBLE_TRIPO: '1',
     // Deterministic "nothing installed" state: the download panel is one of the
     // surfaces under measurement (D5/D6).
     GEN3D_PY_DIR: '/nonexistent-gen3d-py-dir',

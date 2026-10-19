@@ -9,7 +9,7 @@
  * The memory guard's number lives here too: the reserve is the memory the
  * guard promises the rest of the Mac, and the whole point of the guard.
  */
-import { SegmentedControl } from '@pi-desktop/ui';
+import { SegmentedControl } from '@bobble/ui';
 import { useSettingsStore } from '../../state/settings-store';
 import { SettingRow, SettingSection } from '../parts';
 import { EnginePanel } from './EnginePanel';

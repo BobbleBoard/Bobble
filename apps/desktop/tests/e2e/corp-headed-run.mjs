@@ -203,7 +203,7 @@ const app = await electron.launch({
   env: {
     ...process.env,
     PI_E2E: '1',
-    PI_DESKTOP_CORP: '1',
+    BOBBLE_CORP: '1',
     /*
      * FORCE IS OPT-IN NOW. It used to default ON, and the app this probe leaves
      * open is one the user then types into — so every message the user sent, "hi" included,
@@ -215,7 +215,7 @@ const app = await electron.launch({
      * Set FORCE=1 when a probe genuinely needs a corp on the first message.
      * Otherwise the model decides, exactly as it does for a real user.
      */
-    ...(process.env.FORCE === '1' ? { PI_DESKTOP_CORP_FORCE: '1' } : {}),
+    ...(process.env.FORCE === '1' ? { BOBBLE_CORP_FORCE: '1' } : {}),
     /*
      * INVISIBLE BY DEFAULT, like every other probe.
      *

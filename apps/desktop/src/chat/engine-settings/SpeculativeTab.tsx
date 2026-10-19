@@ -17,9 +17,9 @@
  * the engine's own help.
  */
 
-import { MANAGED_LLAMA_FLAGS } from '@pi-desktop/inference/engine-flags';
-import { sayIfRaw } from '@pi-desktop/shared';
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@pi-desktop/ui';
+import { MANAGED_LLAMA_FLAGS } from '@bobble/inference/engine-flags';
+import { sayIfRaw } from '@bobble/shared';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@bobble/ui';
 import { useEffect, useMemo, useState } from 'react';
 import type {
   HfGgufFileDTO,

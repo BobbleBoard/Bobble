@@ -17,7 +17,7 @@
  * The engine's words stay one click away under Details, with Copy, for a bug
  * report — never as the message.
  */
-import { Button, CopyButton, IconChevronRight, IconInfo, Spinner } from '@pi-desktop/ui';
+import { Button, CopyButton, IconChevronRight, IconInfo, Spinner } from '@bobble/ui';
 import { type JSX, useState } from 'react';
 import { useLlmStore } from '../state/llm-store';
 import { activateLocalModel } from '../state/local-model';

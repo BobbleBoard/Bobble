@@ -14,8 +14,7 @@ export default defineConfig({
       // Tests never touch the app's real download cache (~/.cache/bobble): a uv
       // install that is not given a `dir` lands here instead. Set it yourself to
       // point a run elsewhere.
-      PI_DESKTOP_CACHE_DIR:
-        process.env.PI_DESKTOP_CACHE_DIR ?? join(tmpdir(), 'pi-web-tools-test-cache'),
+      BOBBLE_CACHE_DIR: process.env.BOBBLE_CACHE_DIR ?? join(tmpdir(), 'pi-web-tools-test-cache'),
     },
   },
 });

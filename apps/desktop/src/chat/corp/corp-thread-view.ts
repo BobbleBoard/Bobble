@@ -11,8 +11,8 @@
  *  - `starting` — the gap between submit and the first agent (never blank).
  *  - `none`     — no corp task; the thread is a normal chat.
  */
-import type { SituationState } from '@pi-desktop/canvas';
-import type { OrgNodeView } from '@pi-desktop/coordination';
+import type { SituationState } from '@bobble/canvas';
+import type { OrgNodeView } from '@bobble/coordination';
 
 export type CorpChatView =
   | { readonly kind: 'stream'; readonly node: OrgNodeView }

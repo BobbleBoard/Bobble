@@ -1,5 +1,5 @@
 /**
- * `@pi-desktop/coordination/solo` — the {@link SoloEngine} adapter skeleton
+ * `@bobble/coordination/solo` — the {@link SoloEngine} adapter skeleton
  * (docs/harness-architecture.md §1).
  *
  * The solo engine is what runs for small/simple tasks: a single agent, no
@@ -12,8 +12,8 @@
  * spawn pi, and it does NOT touch the app's live `pi-connect`/pi-main. Instead
  * it emits a small, representative, deterministic event stream so the boundary
  * is exercisable end-to-end (and unit-testable) today. Every place a real
- * implementation would call into `@pi-desktop/engine/main` (the `PiBridge`) or
- * `@pi-desktop/harness/corp` is marked `PHASE 2:` with the concrete target.
+ * implementation would call into `@bobble/engine/main` (the `PiBridge`) or
+ * `@bobble/harness/corp` is marked `PHASE 2:` with the concrete target.
  *
  * Node-side only (engines run in the Electron main process); the renderer never
  * imports this subpath — it consumes the neutral DTOs from the package root over
@@ -119,7 +119,7 @@ export class SoloEngine implements CoordinationEngine {
     //   const bridge = new PiBridge(opts, (e) => this.translate(taskId, e));
     //   await bridge.ready();
     //   await bridge.prompt(prompt, { images: ctx?.images, ... });
-    // The `PiBridge` (@pi-desktop/engine/main) already exposes prompt/steer/
+    // The `PiBridge` (@bobble/engine/main) already exposes prompt/steer/
     // abort/respondUi, so this class becomes a thin translator from
     // PiBridgeEvent → CoordinationEvent. See docs/coordination-engine.md.
     this.emitScriptedRun(task, prompt, ctx);

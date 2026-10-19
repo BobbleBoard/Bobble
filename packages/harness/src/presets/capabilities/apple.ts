@@ -17,7 +17,7 @@
  * learns where the switch is, and tells the user, instead of claiming it has no
  * such ability (the 3D connector's measured finding).
  */
-import { APPLE_CONNECTOR_TOOLS } from '@pi-desktop/mac-connectors/tool-names';
+import { APPLE_CONNECTOR_TOOLS } from '@bobble/mac-connectors/tool-names';
 import type { Capability } from './types.js';
 
 export const apple: Capability = {

@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/training — Training, pure core: protocol, config, model defaults, capabilities, fit, metrics, dataset format, runs and export plan. The bobble_train Python worker lives under python/.
+ * @bobble/training — Training, pure core: protocol, config, model defaults, capabilities, fit, metrics, dataset format, runs and export plan. The bobble_train Python worker lives under python/.
  *
  * Pure TypeScript (vitest); the process side is electron/training/* (TR-4). The
  * Python worker, the shared Qwen3.5 renderer (LR-08) and the export scripts live in

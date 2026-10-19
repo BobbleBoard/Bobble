@@ -6,7 +6,7 @@
  *
  * They pair with the extension's perception snapshot only through one shared
  * contract: the `data-pi-idx` attribute the snapshot stamps on each indexed
- * element (see @pi-desktop/browser-use `DATA_IDX_ATTR`). Resolving `index →
+ * element (see @bobble/browser-use `DATA_IDX_ATTR`). Resolving `index →
  * element` by that stamp means acting never trusts stale coordinates — a missing
  * stamp is exactly the stale-index signal the tools re-snapshot on.
  *
@@ -25,10 +25,10 @@ import {
   AGENT_PILL_RADIUS,
   agentCursorSize,
   agentCursorSvg,
-} from '@pi-desktop/shared';
+} from '@bobble/shared';
 
 /** The stamp shared with the perception snapshot. Keep in sync with
- * @pi-desktop/browser-use `DATA_IDX_ATTR`. */
+ * @bobble/browser-use `DATA_IDX_ATTR`. */
 export const DATA_IDX_ATTR = 'data-pi-idx';
 
 const IDX = DATA_IDX_ATTR;
@@ -37,7 +37,7 @@ const IDX = DATA_IDX_ATTR;
  * THE SAME CURSOR AS ON THE SCREEN. The user: "cursor is an old version not the
  * computer use cursor it should be in the inbuilt browser these should be
  * linked and the same, current computer use one is correct." The glyph, its
- * size, its press and its pill all come from @pi-desktop/shared's agent-cursor
+ * size, its press and its pill all come from @bobble/shared's agent-cursor
  * — the one definition the native overlay is the reference for — so a page in
  * the built-in browser shows the phantom the desktop shows, at the size it is
  * on the desktop (a CSS px is a point).

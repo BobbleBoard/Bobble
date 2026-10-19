@@ -1,5 +1,5 @@
 /**
- * `@pi-desktop/coordination` — the swappable **CoordinationEngine** boundary
+ * `@bobble/coordination` — the swappable **CoordinationEngine** boundary
  * (docs/harness-architecture.md §1).
  *
  * This is the ONE interface the UI depends on. The corporation harness, a plain
@@ -16,11 +16,11 @@
  * barrels. The renderer (apps/desktop/src) may value-import this root, or take
  * these types over IPC, without leaking a Node barrel into the browser bundle
  * (the RENDERER-BARREL rule). Engine implementations live behind subpaths (e.g.
- * `@pi-desktop/coordination/solo`) that the renderer never imports.
+ * `@bobble/coordination/solo`) that the renderer never imports.
  *
  * **Engine-agnostic on purpose.** {@link OrgChartView} and the event DTOs are a
  * NEUTRAL projection, not our harness's internal on-disk `OrgChart`
- * (`@pi-desktop/harness/corp`). An opencode/BYO adapter must be able to produce
+ * (`@bobble/harness/corp`). An opencode/BYO adapter must be able to produce
  * these without adopting our serialization; our corp engine maps its richer
  * internal model *into* this view. See docs/coordination-engine.md for the
  * today's-flow mapping and the Phase-2 rewire checklist.
@@ -171,7 +171,7 @@ export interface OrgEdgeView {
  * directory/file region ONE division owns. The situation room's file map draws
  * these as the project skeleton and lights files up inside them as
  * {@link Activity} `file-touch` events land. A neutral projection of the corp
- * engine's richer `ModuleEntry` (`@pi-desktop/harness` corp/org-chart) — any
+ * engine's richer `ModuleEntry` (`@bobble/harness` corp/org-chart) — any
  * engine that has a module layout can produce it.
  */
 export interface ModuleRegionView {

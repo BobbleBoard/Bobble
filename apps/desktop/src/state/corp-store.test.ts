@@ -5,14 +5,14 @@
  * one fold per event — so `CorpInlineTurn` renders the identical state the
  * situation room would have. `setTask` starts every run clean.
  */
-import { initialSituation, nodeElapsedMs, reduceSituation } from '@pi-desktop/canvas';
+import { initialSituation, nodeElapsedMs, reduceSituation } from '@bobble/canvas';
 import type {
   ChecklistItem,
   CoordinationEvent,
   OrgChartView,
   OrgNodeView,
   WorkerActivityEvent,
-} from '@pi-desktop/coordination';
+} from '@bobble/coordination';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   appendWorkerActivity,

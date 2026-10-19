@@ -10,8 +10,8 @@
  * interactive terminal via the top-bar "New terminal" control (real PTY).
  * Detection is pure/unit-testable; the hook does the canvas side effects.
  */
-import { type CanvasTab, useCanvasTabs } from '@pi-desktop/canvas';
-import type { ChatMsg, ContentBlock } from '@pi-desktop/engine';
+import { type CanvasTab, useCanvasTabs } from '@bobble/canvas';
+import type { ChatMsg, ContentBlock } from '@bobble/engine';
 import { useEffect, useRef } from 'react';
 import { useCanvasStore } from '../../state/canvas-store';
 import { usePiStore } from '../../state/pi-slice';

@@ -26,8 +26,8 @@
  */
 import { lstatSync, mkdirSync, statSync, symlinkSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { GEN3D_MODEL_SPECS } from '@pi-desktop/gen3d-engine';
-import { repoFolderName, SHELVES, shelfDir } from '@pi-desktop/model-store';
+import { GEN3D_MODEL_SPECS } from '@bobble/gen3d-engine';
+import { repoFolderName, SHELVES, shelfDir } from '@bobble/model-store';
 import { hubLinkFor } from './library-migration';
 
 /** One link to put back. */

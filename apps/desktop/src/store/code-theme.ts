@@ -20,7 +20,7 @@
  * a person chose by name is their choice; a purple in the shipped sheet is
  * ours.
  */
-import { codeThemeStyleSheet, resolveCodeTheme } from '@pi-desktop/code-themes';
+import { codeThemeStyleSheet, resolveCodeTheme } from '@bobble/code-themes';
 
 export const CODE_THEME_STYLE_ID = 'pd-code-theme';
 

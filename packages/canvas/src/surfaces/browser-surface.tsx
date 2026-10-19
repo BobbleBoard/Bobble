@@ -1,4 +1,4 @@
-import { IconGlobe } from '@pi-desktop/ui';
+import { IconGlobe } from '@bobble/ui';
 import { type ContentSlotOptions, useContentSlot } from './content-slot.ts';
 
 export interface BrowserSurfaceProps extends ContentSlotOptions {

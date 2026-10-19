@@ -29,12 +29,12 @@ afterEach(() => {
 });
 
 describe('sandbox path derivation', () => {
-  it('is deterministic and rooted under ~/.pi/desktop/sandbox/<id>', () => {
+  it('is deterministic and rooted under ~/.bobble/sandbox/<id>', () => {
     const a = sandboxPathFor('conv-123', home);
     const b = sandboxPathFor('conv-123', home);
     expect(a).toBe(b);
-    expect(a).toBe(path.join(home, '.pi', 'desktop', 'sandbox', 'conv-123'));
-    expect(sandboxBaseDir(home)).toBe(path.join(home, '.pi', 'desktop', 'sandbox'));
+    expect(a).toBe(path.join(home, '.bobble', 'sandbox', 'conv-123'));
+    expect(sandboxBaseDir(home)).toBe(path.join(home, '.bobble', 'sandbox'));
   });
 
   it('derives distinct folders for distinct conversation ids', () => {

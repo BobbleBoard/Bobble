@@ -7,8 +7,8 @@
  * grid-rows 0fr↔1fr roll.
  */
 
-import type { ChecklistItem } from '@pi-desktop/coordination';
-import { IconCheck, IconChevronDown } from '@pi-desktop/ui';
+import type { ChecklistItem } from '@bobble/coordination';
+import { IconCheck, IconChevronDown } from '@bobble/ui';
 import { useState } from 'react';
 import { type ChecklistGroup, crossGroupWaits, groupChecklist } from './situation-model.ts';
 

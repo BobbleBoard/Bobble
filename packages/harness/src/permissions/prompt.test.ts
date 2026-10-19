@@ -32,8 +32,8 @@ describe('the wire contract', () => {
   });
 
   it('rejects a malformed or future-version payload rather than guessing', () => {
-    expect(decodePermission('PI_DESKTOP_PERMISSION::v1::{not json')).toBeNull();
-    expect(decodePermission(`PI_DESKTOP_PERMISSION::v1::${JSON.stringify({ v: 2 })}`)).toBeNull();
+    expect(decodePermission('BOBBLE_PERMISSION::v1::{not json')).toBeNull();
+    expect(decodePermission(`BOBBLE_PERMISSION::v1::${JSON.stringify({ v: 2 })}`)).toBeNull();
   });
 
   it('carries the raw arguments — the renderer builds the preview', () => {

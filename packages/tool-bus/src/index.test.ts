@@ -39,7 +39,7 @@ describe('tool bus', () => {
     // this asserts the anchor, which is the part that was wrong the first time.
     const host = globalThis as unknown as Record<symbol, Map<string, unknown>>;
     publishTool(tool('web_search'));
-    expect(host[Symbol.for('@pi-desktop/tool-bus')]?.has('web_search')).toBe(true);
+    expect(host[Symbol.for('@bobble/tool-bus')]?.has('web_search')).toBe(true);
   });
 
   it('is shared across callers', () => {
@@ -70,7 +70,7 @@ describe('connector roster', () => {
 
   it('is one list for the whole process, whichever module graph reads it', () => {
     publishConnectors([{ id: 'time', name: 'Time' }]);
-    const key = Symbol.for('@pi-desktop/tool-bus/connectors');
+    const key = Symbol.for('@bobble/tool-bus/connectors');
     expect((globalThis as unknown as Record<symbol, unknown>)[key]).toEqual([
       { id: 'time', name: 'Time' },
     ]);
@@ -100,7 +100,7 @@ describe('confirmOutward', () => {
     expect(await confirmOutward(undefined, { title: 't', body: 'b' }, {})).toBe('nobody');
     expect(await confirmOutward({ hasUI: false }, { title: 't', body: 'b' }, {})).toBe('nobody');
     expect(
-      await confirmOutward(ui, { title: 't', body: 'b' }, { PI_DESKTOP_SUBAGENT_DEPTH: '1' }),
+      await confirmOutward(ui, { title: 't', body: 'b' }, { BOBBLE_SUBAGENT_DEPTH: '1' }),
     ).toBe('nobody');
     expect(asked).toBe(0);
   });

@@ -1,4 +1,4 @@
-import type { ChatMsg } from '@pi-desktop/engine';
+import type { ChatMsg } from '@bobble/engine';
 import { describe, expect, it } from 'vitest';
 import { computerUseGate } from './computer-use-gate';
 import { problemCopy } from './quick-problem';

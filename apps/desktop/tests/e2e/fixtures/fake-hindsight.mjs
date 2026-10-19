@@ -40,7 +40,7 @@
  * tenant-key extension Bobble runs with) and answer 401 without it.
  *
  *   const hs = await startFakeHindsight({ apiKey: 'k' });
- *   … PI_DESKTOP_MEMORY_FAKE_URL = hs.url …
+ *   … BOBBLE_MEMORY_FAKE_URL = hs.url …
  *   hs.log; hs.seed('bobble', ['the user prefers dark mode.']); await hs.close();
  *
  *   node tests/e2e/fixtures/fake-hindsight.mjs --port 8888 [--api-key k]

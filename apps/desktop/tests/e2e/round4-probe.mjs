@@ -3,7 +3,7 @@
  * settings-menu relocation + the adversarial-review fixes:
  *   1. the settings menu opens from the BOTTOM-LEFT profile row (open-settings)
  *      and lands on Custom instructions
- *   2. a custom instruction PERSISTS to ~/.pi/desktop/settings.json
+ *   2. a custom instruction PERSISTS to ~/.bobble/settings.json
  *   3. the Interface icon-stroke slider drives `--pd-icon-stroke` on <html> +
  *      persists `iconStroke`
  *   4. the top bar no longer carries the raw text toggles (img32)
@@ -33,7 +33,7 @@ assert(existsSync(path.join(appRoot, 'dist/index.html')), 'app is not built — 
 
 const home = mkdtempSync(path.join(tmpdir(), 'pi-e2e-home-'));
 const userDataDir = mkdtempSync(path.join(tmpdir(), 'pi-e2e-udd-'));
-const settingsPath = path.join(home, '.pi', 'desktop', 'settings.json');
+const settingsPath = path.join(home, '.bobble', 'settings.json');
 const readSettings = () => JSON.parse(readFileSync(settingsPath, 'utf8'));
 
 async function waitFor(predicate, label, timeout = 5000) {

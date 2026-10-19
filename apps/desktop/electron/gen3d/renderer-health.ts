@@ -20,7 +20,7 @@
  */
 import { appendFileSync, mkdirSync } from 'node:fs';
 import * as path from 'node:path';
-import { createLogger } from '@pi-desktop/shared';
+import { createLogger } from '@bobble/shared';
 import { app, BrowserWindow, type WebContents } from 'electron';
 
 const log = createLogger('desktop:renderer-health');

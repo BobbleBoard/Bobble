@@ -4,7 +4,7 @@
  * Every field is guarded on read so a hand-edited or partially-written
  * settings.json can never brick the app; unknown values fall back to defaults.
  */
-import { DEFAULT_CODE_THEME_IDS, isCodeThemeId } from '@pi-desktop/code-themes';
+import { DEFAULT_CODE_THEME_IDS, isCodeThemeId } from '@bobble/code-themes';
 import type { OnboardingChoices } from '../import/import-contract';
 import { clampFeatureSettings, DEFAULT_FEATURE_SETTINGS, mergeFeatureSettings } from './features';
 import {
@@ -620,7 +620,7 @@ export function seedFromOnboarding(
  * the user's OWN thinking cap and end message when they set one.
  *
  * The chat sends an automatic cap on every reasoning request (sized to what is
- * left of the window — see @pi-desktop/inference/reasoning-budget). A cap the
+ * left of the window — see @bobble/inference/reasoning-budget). A cap the
  * user typed wins over it: `--reasoning-budget` in the llama.cpp engine flags,
  * or the advanced setting when it is 0 or more. `-1` typed as a flag means "no
  * cap" and is carried as such; the advanced setting's -1 is its default and

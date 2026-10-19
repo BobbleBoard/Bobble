@@ -42,7 +42,7 @@
  * ("letting it wander off across the grid is how you lose sight of the thing
  * you asked to see").
  */
-import { THREE } from '@pi-desktop/canvas/three';
+import { THREE } from '@bobble/canvas/three';
 
 /** Sine helper — `f` cycles across the clip, `ph` in radians. */
 const S = (t: number, f = 1, ph = 0): number => Math.sin(t * Math.PI * 2 * f + ph);

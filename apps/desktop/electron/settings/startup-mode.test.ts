@@ -18,7 +18,7 @@ vi.mock('node:os', async (importOriginal) => {
 vi.mock('../mac/overlay-controller', () => ({ macOverlay: { setPillEnabled: async () => {} } }));
 
 const { applySettingsEnvFromDisk } = await import('./settings-main');
-const DESKTOP = path.join(HOME, '.pi', 'desktop');
+const DESKTOP = path.join(HOME, '.bobble');
 const REGISTRY = path.join(DESKTOP, 'mcp-connectors.json');
 const SETTINGS = path.join(DESKTOP, 'settings.json');
 const registry = () => JSON.parse(readFileSync(REGISTRY, 'utf8'));

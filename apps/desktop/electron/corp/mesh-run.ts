@@ -18,7 +18,7 @@ import type {
   OrgNodeView,
   TaskHandle,
   TaskResult,
-} from '@pi-desktop/coordination';
+} from '@bobble/coordination';
 import {
   buildCorpRoster,
   type MeshAgent,
@@ -26,7 +26,7 @@ import {
   preflightProduct,
   type RoleAgentActivity,
   summarizePreflight,
-} from '@pi-desktop/harness/corp';
+} from '@bobble/harness/corp';
 import { runCorpMeshTask } from './mesh-host';
 import { type PlanHop, planFromHops } from './mesh-plan';
 import { gateFeedback, runProductGate } from './product-gate';

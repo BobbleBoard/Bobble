@@ -3,7 +3,7 @@
  * "inference-supervisor" utilityProcess (supervisor-entry.ts). Kept in its own
  * electron-free module so both bundles share exactly one set of types.
  */
-import type { EngineFlag, LaunchProfile } from '@pi-desktop/inference';
+import type { EngineFlag, LaunchProfile } from '@bobble/inference';
 import type {
   HfGgufFileDTO,
   HfModelHitDTO,

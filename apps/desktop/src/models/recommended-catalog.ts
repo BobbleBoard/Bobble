@@ -39,7 +39,7 @@
  * `draftFor` and are never counted as a family of their own.
  */
 
-import { variantById } from '@pi-desktop/inference/llamacpp-variants';
+import { variantById } from '@bobble/inference/llamacpp-variants';
 
 /** What a model MAKES. The axis the user asked to filter on. */
 export type OutputModality = 'text' | 'image' | 'video' | 'audio' | '3d';

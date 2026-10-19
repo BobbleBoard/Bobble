@@ -16,8 +16,8 @@
  * that without a support ticket.
  */
 
-import { sayIfRaw } from '@pi-desktop/shared';
-import { SegmentedControl, Spinner } from '@pi-desktop/ui';
+import { sayIfRaw } from '@bobble/shared';
+import { SegmentedControl, Spinner } from '@bobble/ui';
 import { useCallback, useEffect, useState } from 'react';
 import type { EngineState } from '../../../electron/ipc-contract';
 import { cx } from '../../onboarding/cx';

@@ -1,4 +1,4 @@
-import { type Artifact, SurfaceRegistry } from '@pi-desktop/canvas';
+import { type Artifact, SurfaceRegistry } from '@bobble/canvas';
 import { describe, expect, it } from 'vitest';
 import { GEN_IMAGE_KIND, genImageContent, registerGenImageSurface } from './register.tsx';
 

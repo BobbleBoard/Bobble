@@ -4,7 +4,7 @@
  * user chooses), tracks the per-step draft, and on finish applies the selected
  * imports + persists the choices via the onboarding IPC.
  */
-import type { ClaudeImport } from '@pi-desktop/importers';
+import type { ClaudeImport } from '@bobble/importers';
 import { create } from 'zustand';
 import type {
   CodexConfigImportResult,

@@ -9,7 +9,7 @@ import {
   IconRefresh,
   OpenSplitButton,
   SegmentedControl,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import {
   type FormEvent,
   type ReactElement,

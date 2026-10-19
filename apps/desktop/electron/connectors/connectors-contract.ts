@@ -3,10 +3,10 @@
  * registry, runs the /Applications scan for "Recommended for you", mutates the
  * registry (install / upsert / remove / enable), and lists a server's tools by
  * starting it once. The main-process handler (./connectors-main.ts) owns
- * `~/.pi/desktop/mcp-connectors.json` via the @pi-desktop/mcp-lite registry
+ * `~/.bobble/mcp-connectors.json` via the @bobble/mcp-lite registry
  * helpers.
  *
- * All payload types come from @pi-desktop/mcp-lite as TYPE-ONLY imports, so the
+ * All payload types come from @bobble/mcp-lite as TYPE-ONLY imports, so the
  * renderer/preload never bundle that package's node-touching modules — only the
  * erased shapes cross the boundary. Composed into ../ipc-contract.ts.
  */
@@ -15,7 +15,7 @@ import type {
   KnownConnector,
   McpRegistryConfig,
   McpServerConfig,
-} from '@pi-desktop/mcp-lite';
+} from '@bobble/mcp-lite';
 
 /** A tool as the screen shows it: name, one line, and what it costs to advertise. */
 export interface ConnectorToolListing {

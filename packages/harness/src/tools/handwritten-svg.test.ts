@@ -1,4 +1,4 @@
-import { normalizeMathSpec } from '@pi-desktop/mathviz';
+import { normalizeMathSpec } from '@bobble/mathviz';
 import { describe, expect, it } from 'vitest';
 import {
   countInlineDrawnSvgs,

@@ -57,7 +57,7 @@ const mock = await startMockOpenAI({
 
 const home = probeHome('math-visual');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify({ modelSelection: { mode: 'tier', tier: 'balanced' }, loadVision: false }, null, 2)}\n`,
 );
 writeModelsJson(home, {

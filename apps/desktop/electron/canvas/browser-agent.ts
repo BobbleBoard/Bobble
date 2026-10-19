@@ -1,10 +1,10 @@
 /**
- * Browser-agent bridge — the trusted seam that lets the @pi-desktop/browser-use
+ * Browser-agent bridge — the trusted seam that lets the @bobble/browser-use
  * extension (running inside the spawned pi child, a separate process) DRIVE the
  * canvas browser WebContentsView.
  *
  * Transport: a local line-delimited JSON-RPC server on a Unix-domain socket
- * (@pi-desktop/browser-use/protocol). The socket path + a random token are
+ * (@bobble/browser-use/protocol). The socket path + a random token are
  * published onto the env BEFORE the first pi spawn (like afm-main.ts's
  * PI_AFM_HELPER_PATH), so the child's `BrowserAgentClient.fromEnv()` connects
  * and every request echoes the token. Requests run against `browserManager`.
@@ -31,8 +31,8 @@ import {
   type BrowserAgentResponse,
   type CanvasState,
   type CanvasSurfaceState,
-} from '@pi-desktop/browser-use/protocol';
-import { createIpcEventSender, createLogger } from '@pi-desktop/shared';
+} from '@bobble/browser-use/protocol';
+import { createIpcEventSender, createLogger } from '@bobble/shared';
 import { type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { getInferenceVisionReady } from '../inference/llm-main';
 import { wantVision } from '../inference/vision-want';

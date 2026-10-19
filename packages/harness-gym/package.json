@@ -1,5 +1,5 @@
 {
-  "name": "@pi-desktop/harness-gym",
+  "name": "@bobble/harness-gym",
   "version": "0.0.0",
   "private": true,
   "type": "module",

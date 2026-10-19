@@ -3,12 +3,12 @@
  *
  *  - The sign-in (google-flow.ts): the person's own Desktop-app key, PKCE, a
  *    one-use loopback on 127.0.0.1, their own browser. The refresh token is
- *    sealed with safeStorage (the Keychain) in ~/.pi/desktop/google.json.
+ *    sealed with safeStorage (the Keychain) in ~/.bobble/google.json.
  *  - The bridge: a Unix socket in a 0700 folder, a random token, one JSON line
  *    per request — `token` hands a pi child a short-lived access token (minted
  *    here, cached in memory), `status` says who is connected. The model's
  *    shell never sees a token: nothing goes in env or on disk.
- *  - An env contributor: every pi spawn gets PI_DESKTOP_GOOGLE (the services
+ *  - An env contributor: every pi spawn gets BOBBLE_GOOGLE (the services
  *    that are ticked AND granted, only while on and signed in), the state
  *    (off / setup / on), the access level, and the bridge's socket + token.
  *  - The setup sheet's IPC (google-contract.ts).
@@ -30,9 +30,9 @@ import path from 'node:path';
 import type {
   GoogleBridgeRequest,
   GoogleStatusResult,
-} from '@pi-desktop/google-workspace/bridge-protocol';
-import { parseClientJson, revokeToken } from '@pi-desktop/google-workspace/oauth';
-import { missingServices, scopesFor } from '@pi-desktop/google-workspace/scopes';
+} from '@bobble/google-workspace/bridge-protocol';
+import { parseClientJson, revokeToken } from '@bobble/google-workspace/oauth';
+import { missingServices, scopesFor } from '@bobble/google-workspace/scopes';
 import {
   GOOGLE_ACCESS_ENV,
   GOOGLE_ENV,
@@ -41,8 +41,8 @@ import {
   GOOGLE_STATE_ENV,
   GOOGLE_TOKEN_ENV,
   type GoogleService,
-} from '@pi-desktop/google-workspace/tool-names';
-import { createLogger, type IpcHandlers, registerIpcHandlers } from '@pi-desktop/shared';
+} from '@bobble/google-workspace/tool-names';
+import { createLogger, type IpcHandlers, registerIpcHandlers } from '@bobble/shared';
 import { app, type IpcMain, safeStorage, shell } from 'electron';
 import { createSecretBox, type SafeStorageLike, type SecretBox } from '../devices/secret-box';
 import { registerPiEnvContributor } from '../pi/pi-env';
@@ -87,7 +87,7 @@ function probeSafeStorage(): SafeStorageLike | null {
 function deps(): { store: GoogleStore; box: SecretBox; minter: TokenMinter } {
   if (store === null || box === null || minter === null) {
     box = createSecretBox(underProbe() ? probeSafeStorage() : safeStorage);
-    store = new GoogleStore(path.join(homedir(), '.pi', 'desktop', 'google.json'), box);
+    store = new GoogleStore(path.join(homedir(), '.bobble', 'google.json'), box);
     minter = new TokenMinter((input, init) => fetch(input, init), store);
   }
   return { store, box, minter };

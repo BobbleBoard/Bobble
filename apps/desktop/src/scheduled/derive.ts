@@ -11,7 +11,7 @@
  * run, and "ran late" comes from `TaskRun.trigger` plus the slot the run was
  * catching up — never from a Run-now.
  */
-import { sayIfRaw } from '@pi-desktop/shared';
+import { sayIfRaw } from '@bobble/shared';
 import {
   describeSchedule,
   type Frequency,

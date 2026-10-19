@@ -19,7 +19,7 @@ set -eu
 
 HERE=$(cd "$(dirname "$0")/.." && pwd)                    # packages/gen3d-engine/python
 ENGINE=$(cd "$HERE/.." && pwd)                             # packages/gen3d-engine
-LIB=${PI_DESKTOP_MODELS_DIR:-$HOME/Bobble/Models}
+LIB=${BOBBLE_MODELS_DIR:-$HOME/Bobble/Models}
 OUT=${OUT:-${TMPDIR:-/tmp}/bobble-bench-spk02}
 WHEEL=$(ls "$ENGINE"/prebuilt/darwin-arm64/mflux-*+bobble.mageflow*.whl)
 TURBO=$(ls -d "$LIB"/Image/Generation/microsoft__mage-flow-turbo/snapshots/*/ | head -1)

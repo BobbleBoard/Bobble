@@ -12,7 +12,7 @@
  * electron/lifecycle.ts once that seam lands (W0-A).
  */
 import path from 'node:path';
-import { cacheRoot } from '@pi-desktop/inference';
+import { cacheRoot } from '@bobble/inference';
 import { piMacHelperPath } from '../mac/pi-mac-path';
 import { MacVisionExecutor } from './mac-vision';
 

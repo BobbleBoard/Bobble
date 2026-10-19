@@ -12,7 +12,7 @@
  * 'on device generation' button, that's just a bit silly, the whole app is
  * that". The generation toggle is gone; generation is simply on.
  */
-import { Button, IconStrokeControl, SegmentedControl } from '@pi-desktop/ui';
+import { Button, IconStrokeControl, SegmentedControl } from '@bobble/ui';
 import { ICON_SCALE_MAX, ICON_SCALE_MIN } from '../../../electron/settings/settings-contract';
 import { useSettingsStore } from '../../state/settings-store';
 import { SettingGroup, SettingRow, SettingSection, SettingSlider } from '../parts';

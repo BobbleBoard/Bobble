@@ -2,7 +2,7 @@
  * Step 1 — where are you coming from? Auto-detects installed apps and
  * preselects one; the flavor auto-applies live as the choice changes.
  */
-import { IconChat, IconHandoff, IconTerminal } from '@pi-desktop/ui';
+import { IconChat, IconHandoff, IconTerminal } from '@bobble/ui';
 import { SelectCard } from '../SelectCard';
 import { useOnboardingStore } from '../useOnboarding';
 

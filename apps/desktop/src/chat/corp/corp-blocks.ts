@@ -32,14 +32,14 @@
  * No React, no stores — unit-testable from a hand-built line/transcript sequence.
  */
 
-import type { WorkerTranscriptLine, WorkerTranscriptView } from '@pi-desktop/coordination';
-import type { ChatMsg, ContentBlock, ToolResultMsg } from '@pi-desktop/engine';
+import type { WorkerTranscriptLine, WorkerTranscriptView } from '@bobble/coordination';
+import type { ChatMsg, ContentBlock, ToolResultMsg } from '@bobble/engine';
 import {
   findToolCallOpener,
   findWrittenToolCallRegion,
   reconstructToolCallFromContent,
   stripToolCallScaffolding,
-} from '@pi-desktop/provider-llamacpp/repair';
+} from '@bobble/provider-llamacpp/repair';
 import { DURATION_ARG_KEY, PROSE_ARGS_KEY, toolStepKind } from '../activity-mapping';
 import { type DetectedArtifact, detectArtifacts } from '../canvas/artifacts';
 

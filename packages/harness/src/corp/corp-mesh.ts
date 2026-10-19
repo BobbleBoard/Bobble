@@ -19,7 +19,7 @@
  * Pure roster + orchestration; the model work is behind the injected seam.
  */
 
-import { BROWSER_TOOL_NAMES } from '@pi-desktop/browser-use/tool-names';
+import { BROWSER_TOOL_NAMES } from '@bobble/browser-use/tool-names';
 import { CHECK_FIX_CHECK, RIGOROUS_VERIFICATION_INSTRUCTION } from '../verification-language.js';
 import {
   MANAGER_PLANNING_TOOLS,

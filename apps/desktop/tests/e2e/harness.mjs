@@ -28,7 +28,7 @@
  *
  * Every probe gets a THROWAWAY `$HOME`, and this is not tidiness — it is the
  * same class of guarantee as the focus one. The app keeps almost everything a
- * person owns under their home: `~/.pi/desktop/settings.json`,
+ * person owns under their home: `~/.bobble/settings.json`,
  * `~/.pi/agent/sessions/**` (their actual conversations), `~/Bobble/generated`,
  * and `~/.cache/bobble` (gigabytes of weights). `--user-data-dir` isolates
  * none of that; it only covers Electron's own profile.
@@ -42,7 +42,7 @@
  *  - A run's generated media landed in the user's own `~/Bobble/generated`.
  *
  * A probe that genuinely needs the downloaded weights asks for them by name —
- * `launchApp(name, { realCache: true })` — which points `PI_DESKTOP_CACHE_DIR`
+ * `launchApp(name, { realCache: true })` — which points `BOBBLE_CACHE_DIR`
  * at the real cache and leaves the rest of the home throwaway. A probe that
  * needs to WRITE somewhere the app will read back uses the `home` it is handed
  * rather than `os.homedir()`, which is now a different place entirely.
@@ -173,8 +173,8 @@ export const TOOL_USE_FIXTURE = path.join(
  * The real model cache — downloaded weights, gigabytes of them, shared by every
  * run because nothing else could be.
  *
- * `PI_DESKTOP_CACHE_DIR` is the documented seam that separates it from the rest
- * of a home (see @pi-desktop/inference paths.ts), which is what lets a probe
+ * `BOBBLE_CACHE_DIR` is the documented seam that separates it from the rest
+ * of a home (see @bobble/inference paths.ts), which is what lets a probe
  * have a throwaway profile AND real weights: `launchApp(name, { realCache: true })`.
  */
 export const REAL_CACHE = (() => {
@@ -189,12 +189,12 @@ export const REAL_CACHE = (() => {
  * The real MODEL LIBRARY — where the weights live now (`~/Bobble/Models`,
  * storage/library-migration.ts). A probe with a throwaway HOME would otherwise
  * look for its models under that HOME's empty `Bobble/Models`; pointing
- * `PI_DESKTOP_MODELS_DIR` here is the same seam as `PI_DESKTOP_CACHE_DIR`.
+ * `BOBBLE_MODELS_DIR` here is the same seam as `BOBBLE_CACHE_DIR`.
  * The migration itself never runs under PI_E2E (storage-main), so a probe
  * cannot move anything.
  */
 export const REAL_LIBRARY =
-  process.env.PI_DESKTOP_MODELS_DIR ?? path.join(homedir(), 'Bobble', 'Models');
+  process.env.BOBBLE_MODELS_DIR ?? path.join(homedir(), 'Bobble', 'Models');
 
 /**
  * A throwaway `$HOME` for a probe, seeded the way a real one always is.
@@ -216,9 +216,9 @@ export function probeHome(name, { stable = false, router = 'off' } = {}) {
     : mkdtempSync(path.join(tmpdir(), `pd-home-${name}-`));
   mkdirSync(path.join(home, '.pi', 'agent', 'sessions', 'proj'), { recursive: true });
   if (router === 'off') {
-    mkdirSync(path.join(home, '.pi', 'desktop'), { recursive: true });
+    mkdirSync(path.join(home, '.bobble'), { recursive: true });
     writeFileSync(
-      path.join(home, '.pi', 'desktop', 'settings.json'),
+      path.join(home, '.bobble', 'settings.json'),
       `${JSON.stringify({ modelSelection: { mode: 'tier', tier: 'balanced' } }, null, 2)}\n`,
     );
   }
@@ -288,7 +288,7 @@ export function focusComplaint(before, during) {
  * under `os.homedir()`.
  *
  * Options:
- *   `realCache`  point `PI_DESKTOP_CACHE_DIR` at the real weights (see REAL_CACHE)
+ *   `realCache`  point `BOBBLE_CACHE_DIR` at the real weights (see REAL_CACHE)
  *   `env.HOME`   supply your own home instead of a throwaway one
  */
 /**
@@ -445,13 +445,13 @@ export async function launchApp(name, options = {}) {
   mkdirSync(path.join(home, '.pi', 'agent', 'sessions', 'proj'), { recursive: true });
   /*
    * HUB MODELS FOR A PROBE. A model downloaded from the hub is registered in
-   * `~/.pi/desktop/hf-models.json`, which a throwaway home does not have, so a
+   * `~/.bobble/hf-models.json`, which a throwaway home does not have, so a
    * probe could never pin one (`MODEL=<hub id>`). `PI_PROBE_HUB_MODELS` names a
    * JSON array of those entries; they are merged into this home's file. The
    * weights themselves come from the real library (`realCache`).
    */
   if (process.env.PI_PROBE_HUB_MODELS) {
-    const file = path.join(home, '.pi', 'desktop', 'hf-models.json');
+    const file = path.join(home, '.bobble', 'hf-models.json');
     mkdirSync(path.dirname(file), { recursive: true });
     const have = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
     const add = JSON.parse(readFileSync(process.env.PI_PROBE_HUB_MODELS, 'utf8'));
@@ -481,9 +481,7 @@ export async function launchApp(name, options = {}) {
         // Before PI_BIN and friends so an explicit `env.HOME` still wins, and
         // before the cache so `realCache` is not undone by it.
         HOME: home,
-        ...(realCache
-          ? { PI_DESKTOP_CACHE_DIR: REAL_CACHE, PI_DESKTOP_MODELS_DIR: REAL_LIBRARY }
-          : {}),
+        ...(realCache ? { BOBBLE_CACHE_DIR: REAL_CACHE, BOBBLE_MODELS_DIR: REAL_LIBRARY } : {}),
         PI_BIN: MOCK_PI,
         MOCK_PI_FIXTURE: fixture,
         PI_E2E: '1',

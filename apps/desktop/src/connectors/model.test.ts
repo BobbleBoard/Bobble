@@ -3,7 +3,7 @@
  * cost, and the words the screen puts on things. The store-backed hooks are
  * exercised by the e2e probes against the real app.
  */
-import type { KnownConnector } from '@pi-desktop/mcp-lite';
+import type { KnownConnector } from '@bobble/mcp-lite';
 import { describe, expect, it } from 'vitest';
 import {
   agoLabel,

@@ -6,7 +6,7 @@
  * Pure, so the grouping and the reply text that "Copy" and "Replace selection"
  * use are testable.
  */
-import type { AssistantMsg, ChatMsg, NoticeMsg, ToolResultMsg, UserMsg } from '@pi-desktop/engine';
+import type { AssistantMsg, ChatMsg, NoticeMsg, ToolResultMsg, UserMsg } from '@bobble/engine';
 
 export type QuickTurn =
   | { readonly kind: 'user'; readonly msg: UserMsg }

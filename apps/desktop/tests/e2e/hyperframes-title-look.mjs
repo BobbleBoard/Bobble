@@ -121,7 +121,7 @@ function family(css) {
 // Media the thread shows must live under the app's home (the pd-file scheme's roots).
 const home = probeHome('hf-title');
 const { app, page, check, finish, shotDir } = await launchApp('hf-title', {
-  env: { HOME: home, PI_DESKTOP_GEN: '1' },
+  env: { HOME: home, BOBBLE_GEN: '1' },
   args: ['--', '--piE2E=1'],
   timeout: 40_000,
 });

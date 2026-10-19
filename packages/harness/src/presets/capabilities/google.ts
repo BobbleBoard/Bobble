@@ -11,7 +11,7 @@
  * line is the `offSummary` and the one command says what the person does —
  * the same shape as `apple`.
  */
-import { GOOGLE_CONNECTOR_TOOLS } from '@pi-desktop/google-workspace/tool-names';
+import { GOOGLE_CONNECTOR_TOOLS } from '@bobble/google-workspace/tool-names';
 import type { Capability } from './types.js';
 
 export const google: Capability = {

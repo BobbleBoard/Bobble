@@ -4,7 +4,7 @@
  * `context` hook can inject a `<canvas_state>` block and always know what the
  * user is looking at.
  *
- * The renderer owns the tab model (@pi-desktop/canvas's CanvasController); main
+ * The renderer owns the tab model (@bobble/canvas's CanvasController); main
  * owns the live browser view. So we report the compact per-surface shape here
  * (including each browser tab's id) and main re-enriches browser url/title from
  * the authoritative live view at read time (electron/canvas/browser-agent.ts).
@@ -13,8 +13,8 @@
  * subscribes to the controller, debounces, and skips redundant sends.
  */
 
-import type { CanvasState, CanvasSurfaceState } from '@pi-desktop/browser-use/protocol';
-import type { CanvasController, CanvasTab } from '@pi-desktop/canvas';
+import type { CanvasState, CanvasSurfaceState } from '@bobble/browser-use/protocol';
+import type { CanvasController, CanvasTab } from '@bobble/canvas';
 import { useEffect } from 'react';
 import { ACTIVITY_TAB_KEY } from './activity-tab';
 

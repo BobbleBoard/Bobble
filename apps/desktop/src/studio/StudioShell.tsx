@@ -25,7 +25,7 @@
  * control is how often you touch it, not how important it sounds.
  */
 
-import { sayIfRaw } from '@pi-desktop/shared';
+import { sayIfRaw } from '@bobble/shared';
 import {
   Button,
   Dialog,
@@ -40,7 +40,7 @@ import {
   IconChevronDown,
   ScrollArea,
   Spinner,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { clsx } from 'clsx';
 import {
   type DragEvent,

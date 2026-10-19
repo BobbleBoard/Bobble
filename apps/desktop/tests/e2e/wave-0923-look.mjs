@@ -37,7 +37,7 @@ const mkSession = (name, text, minute) =>
         version: 3,
         id: `sess-${name}`,
         timestamp: `2026-09-23T10:${String(minute).padStart(2, '0')}:00.000Z`,
-        cwd: path.join(home, '.pi/desktop/sandbox', `conv-${name}`),
+        cwd: path.join(home, '.bobble/sandbox', `conv-${name}`),
       }),
       l({
         type: 'message',

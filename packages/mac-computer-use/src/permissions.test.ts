@@ -16,7 +16,7 @@ describe('checkDenylist', () => {
     expect(checkDenylist('Pi Desktop')).toContain('denylist');
     expect(checkDenylist('Keychain Access')).toContain('denylist');
     expect(checkDenylist('System Settings')).toContain('denylist');
-    expect(checkDenylist('app.pidesktop.desktop')).toContain('denylist');
+    expect(checkDenylist('app.bobble.desktop')).toContain('denylist');
   });
 
   it('allows ordinary apps and empty/undefined targets', () => {

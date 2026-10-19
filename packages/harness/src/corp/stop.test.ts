@@ -97,8 +97,8 @@ describe('corp bridge client — the CEO stopped waiting', () => {
   it('resolves at once as stopped, and hangs up so the app stops the team', async () => {
     const app = await silentApp();
     const run = corpBridgeRunFromEnv({
-      PI_DESKTOP_SUBAGENT_SOCK: app.sock,
-      PI_DESKTOP_SUBAGENT_TOKEN: 't',
+      BOBBLE_SUBAGENT_SOCK: app.sock,
+      BOBBLE_SUBAGENT_TOKEN: 't',
     });
     if (run === null) throw new Error('expected a bridge');
     const turn = new AbortController();

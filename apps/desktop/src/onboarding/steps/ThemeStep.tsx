@@ -3,7 +3,7 @@
  * swappable here and apply live to the whole app (the theme store drives the
  * data-flavor/data-mode attributes on <html>).
  */
-import { SegmentedControl } from '@pi-desktop/ui';
+import { SegmentedControl } from '@bobble/ui';
 import { useThemeStore } from '../../store/theme';
 
 export function ThemeStep() {

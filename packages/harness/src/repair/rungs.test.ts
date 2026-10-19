@@ -1,4 +1,4 @@
-import { repairToolCallArguments, validateAgainstSchema } from '@pi-desktop/provider-llamacpp';
+import { repairToolCallArguments, validateAgainstSchema } from '@bobble/provider-llamacpp';
 import { describe, expect, it, vi } from 'vitest';
 import { createHarnessExtraRungs, type HarnessRepairDeps, relaxToolSchema } from './rungs.js';
 import type { ToolSchemaLike } from './types.js';

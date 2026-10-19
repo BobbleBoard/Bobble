@@ -24,7 +24,7 @@ import {
   IconMore,
   useOpenUrl,
   writeClipboardText,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { SourceFavicon } from './SourceFavicon';
 import { bestTitle, cleanTitle, siteLabel, type TurnSource } from './source-model';
 import { useSourceMeta } from './use-source-meta';

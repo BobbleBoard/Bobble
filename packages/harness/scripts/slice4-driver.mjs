@@ -26,7 +26,7 @@
  *      of every failed contract one level up to its manager (one re-scope turn,
  *      then an accepted gap — never a deadlock).
  *
- * It reuses @pi-desktop/harness/corp end to end and NEVER launches a server — you
+ * It reuses @bobble/harness/corp end to end and NEVER launches a server — you
  * point it at one.
  *
  * Usage (live, model-in-the-loop):

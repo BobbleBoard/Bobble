@@ -6,16 +6,16 @@
  * painting. The chain's rows are memoized on their data object, so a step whose
  * inputs did not move must hand ActivityChain the very same object.
  */
-import { CanvasProvider } from '@pi-desktop/canvas';
-import type { ToolResultMsg } from '@pi-desktop/engine';
+import { CanvasProvider } from '@bobble/canvas';
+import type { ToolResultMsg } from '@bobble/engine';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActivityBlock } from './activity-mapping';
 
 const seen: unknown[][] = [];
-vi.mock('@pi-desktop/ui', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@pi-desktop/ui')>();
+vi.mock('@bobble/ui', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@bobble/ui')>();
   return {
     ...real,
     ActivityChain: (props: { steps: unknown[] }) => {

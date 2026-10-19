@@ -11,13 +11,8 @@
  * reply colours this. Nothing here is a second rendering of the theme that
  * could disagree with the first.
  */
-import {
-  ANSI_NAMES,
-  type AnsiName,
-  type CodeTheme,
-  codeThemeVariables,
-} from '@pi-desktop/code-themes';
-import { highlightCode } from '@pi-desktop/ui';
+import { ANSI_NAMES, type AnsiName, type CodeTheme, codeThemeVariables } from '@bobble/code-themes';
+import { highlightCode } from '@bobble/ui';
 import type { CSSProperties } from 'react';
 import { useMemo } from 'react';
 

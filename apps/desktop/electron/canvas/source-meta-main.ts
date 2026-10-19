@@ -4,7 +4,7 @@
  * Kept apart so ./source-meta stays electron-free and unit-tested.
  */
 import path from 'node:path';
-import { cacheRoot } from '@pi-desktop/inference';
+import { cacheRoot } from '@bobble/inference';
 import { app, nativeImage } from 'electron';
 import { setFaviconCacheDir } from './favicons';
 import type { SourceMetaDeps } from './source-meta';

@@ -1,9 +1,9 @@
 /**
- * @pi-desktop/provider-llamacpp — a pi extension that registers a custom
+ * @bobble/provider-llamacpp — a pi extension that registers a custom
  * `streamSimple` handler for a llama-server provider.
  *
  * The provider's models + baseUrl come from `models.json` (written by
- * @pi-desktop/inference's models-json module); this extension only attaches the
+ * @bobble/inference's models-json module); this extension only attaches the
  * raw-SSE stream handler that owns tool-call repair (rungs 1–2) and TPS
  * extraction.
  *
@@ -27,7 +27,7 @@
  *
  * REQUIRES: `models.json` must declare `api: 'llamacpp-stream'` for the
  * llamacpp provider block (see provider-fix-handoff.md — owned by
- * @pi-desktop/inference). A mismatch silently routes models to the built-in
+ * @bobble/inference). A mismatch silently routes models to the built-in
  * handler, bypassing repair + TPS.
  *
  * The default export is the extension factory pi loads via `-e`.
@@ -37,12 +37,12 @@ import { registerAdvancedParamsHook } from './advanced-hook.js';
 import { connectRepairBridge, createRepairBridge } from './repair-bridge.js';
 import { createLlamaCppStream, type LlamaCppStreamDeps } from './stream.js';
 
-export const packageName = '@pi-desktop/provider-llamacpp';
+export const packageName = '@bobble/provider-llamacpp';
 
 /**
  * The custom pi `api` identifier this provider registers `streamSimple` under.
  * Must match the `api` field of the llamacpp provider block in `models.json`
- * (written by @pi-desktop/inference), or pi routes models to its built-in
+ * (written by @bobble/inference), or pi routes models to its built-in
  * openai-completions handler and our repair/TPS path is bypassed.
  */
 export const LLAMACPP_API = 'llamacpp-stream';
@@ -74,7 +74,7 @@ export function registerLlamaCppProvider(
 /**
  * pi extension factory.
  *
- * Self-wires the repair bridge: the harness (`@pi-desktop/harness`, a separate
+ * Self-wires the repair bridge: the harness (`@bobble/harness`, a separate
  * `-e` extension in the same process) pushes its live fixer + rungs 3–5 +
  * telemetry over `pi.events`, and the registered `streamSimple` resolves them at
  * call time via `repairProvider`. No app wiring is required; if the harness is

@@ -48,7 +48,7 @@ const app = await electron.launch({
     ...process.env,
     HOME: homedir(),
     PI_E2E: '1',
-    PI_DESKTOP_TRIPO: '1',
+    BOBBLE_TRIPO: '1',
     // Headed, but never the active app: the window renders (real GPU, honest
     // screenshots) without stealing focus mid-run. FOCUS=1 to opt out.
     ...background.env,

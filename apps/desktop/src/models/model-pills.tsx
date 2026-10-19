@@ -18,7 +18,7 @@
  * re-theme with everything else; `color-mix` against the surface keeps them
  * legible in both light and dark instead of a fixed pastel that goes muddy.
  */
-import { IconBrain, IconChat, IconEye, IconImage, IconMic } from '@pi-desktop/ui';
+import { IconBrain, IconChat, IconEye, IconImage, IconMic } from '@bobble/ui';
 import type { ReactNode } from 'react';
 
 export type Capability = 'reasoning' | 'vision' | 'audio' | 'embeddings' | 'image-generation';

@@ -65,13 +65,13 @@ mkdirSync(path.join(home, '.pi', 'agent', 'sessions', 'proj'), { recursive: true
 const cacheDir = path.join(home, 'cache');
 
 const { page, shot, check, finish, shotDir } = await launchApp('download-stress-probe', {
-  env: { HOME: home, HF_ENDPOINT: mirror.endpoint, PI_DESKTOP_CACHE_DIR: cacheDir },
+  env: { HOME: home, HF_ENDPOINT: mirror.endpoint, BOBBLE_CACHE_DIR: cacheDir },
   args: ['--', '--piE2E=1'],
 });
 
 /**
  * Where the app puts this model's files — `<cacheRoot>/models/<id>`, and the
- * cache root is pinned with PI_DESKTOP_CACHE_DIR so a probe that deletes and
+ * cache root is pinned with BOBBLE_CACHE_DIR so a probe that deletes and
  * re-downloads can never touch the real one, whatever HOME ends up being.
  */
 const modelDirOf = () => path.join(cacheDir, 'models', MODEL);

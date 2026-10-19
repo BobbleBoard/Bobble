@@ -57,7 +57,7 @@ if (!existsSync(VENV_PY)) {
 
 const home = probeHome('office-embed');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify(
     {
       userMode: 'power',

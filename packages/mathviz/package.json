@@ -1,5 +1,5 @@
 {
-  "name": "@pi-desktop/mathviz",
+  "name": "@bobble/mathviz",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -14,12 +14,12 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@pi-desktop/design-kit": "workspace:*",
+    "@bobble/design-kit": "workspace:*",
     "katex": "^0.17.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
-    "@pi-desktop/shared": "workspace:*",
+    "@bobble/shared": "workspace:*",
     "@types/node": "^24.13.2",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10"

@@ -7,7 +7,7 @@
  * use in the nav (PLAN.md Q14's default; deliverables/research/devices-tailscale.md
  * §4.13).
  */
-import { Glyph } from '@pi-desktop/ui';
+import { Glyph } from '@bobble/ui';
 import type { SettingsSectionDef } from './types';
 
 export const devicesSection: SettingsSectionDef = {

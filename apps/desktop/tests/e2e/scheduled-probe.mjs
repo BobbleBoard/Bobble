@@ -35,8 +35,8 @@ const SLOW_FIXTURE = path.join(HERE, 'fixtures', 'scheduled-slow.json');
 const { page, shot, check, finish, home } = await launchApp('scheduled-probe', {
   fixture: SLOW_FIXTURE,
 });
-const STORE = path.join(home, '.pi', 'desktop', 'scheduled-tasks.json');
-const RUNS = path.join(home, '.pi', 'desktop', 'scheduled-runs');
+const STORE = path.join(home, '.bobble', 'scheduled-tasks.json');
+const RUNS = path.join(home, '.bobble', 'scheduled-runs');
 
 const consoleErrors = [];
 page.on('console', (m) => {

@@ -15,7 +15,7 @@
  * workbook, document or PDF is photographed wide. When any of that fails, the
  * caller falls back to the canvas photograph — a small look beats none.
  */
-import { createLogger } from '@pi-desktop/shared';
+import { createLogger } from '@bobble/shared';
 import { type NativeImage, nativeImage, type WebContents } from 'electron';
 import { officeKindForExt } from './office-contract';
 import { type Cell, composeGrid, sheetColumns } from './office-grid';

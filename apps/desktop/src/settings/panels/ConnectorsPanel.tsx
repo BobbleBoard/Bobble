@@ -10,10 +10,10 @@
  *
  * Then the MCP mode: lite (one generic proxy tool + tool-search, schemas kept
  * out of context) vs native (every server tool registered directly). Writes the
- * `mode` field of the mcp-lite registry (~/.pi/desktop/mcp-connectors.json),
+ * `mode` field of the mcp-lite registry (~/.bobble/mcp-connectors.json),
  * preserving any configured servers.
  */
-import { Button, SegmentedControl } from '@pi-desktop/ui';
+import { Button, SegmentedControl } from '@bobble/ui';
 import type { McpMode } from '../../../electron/settings/settings-contract';
 import { AppleAppsRow, GoogleWorkspaceRow } from '../../connectors/AppConnectorRows';
 import { setAppleApps, setGoogleWorkspace } from '../../connectors/app-connectors';

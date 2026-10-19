@@ -1,4 +1,4 @@
-import { IconCommand } from '@pi-desktop/ui';
+import { IconCommand } from '@bobble/ui';
 import { QuickPanelPanel } from '../panels/QuickPanelPanel';
 import type { SettingsSectionDef } from './types';
 

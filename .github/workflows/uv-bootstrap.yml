@@ -5,7 +5,7 @@ name: uv bootstrap
 # downloads that runner's own build (~25 MB) through `ensureUv({ ignorePath:
 # true })` — pinned sha256, zip on Windows, tar.gz elsewhere — runs
 # `uv --version`, and checks the build chosen is the one expected on that
-# machine (PI_DESKTOP_UV_EXPECT_TARGET). Two legs run an x64 Node on arm64
+# machine (BOBBLE_UV_EXPECT_TARGET). Two legs run an x64 Node on arm64
 # hardware (emulated on Windows, Rosetta on macOS): uv's own installers give
 # those machines the arm64 build, and so must the app. The musl leg runs
 # Node's Alpine image, where the host is known by its musl loader. `pins`
@@ -111,23 +111,23 @@ jobs:
       # The root's electron devDependency would otherwise fetch its binary here.
       # Filters are quoted: an unquoted `@name` is splatting in PowerShell, the
       # default shell on the Windows runners.
-      - run: pnpm install --frozen-lockfile --filter '@pi-desktop/web-tools...'
+      - run: pnpm install --frozen-lockfile --filter '@bobble/web-tools...'
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - name: unit tests (uv, unzip, Windows file rules, platform, locations)
         run: >-
-          pnpm --filter '@pi-desktop/web-tools' exec vitest run
+          pnpm --filter '@bobble/web-tools' exec vitest run
           src/uv.test.ts src/uv.default-host.test.ts src/uv-platform.test.ts
           src/uv-locations.test.ts src/uv.windows-rules.test.ts
           src/uv.spawn-options.test.ts src/unzip.test.ts src/win-fs.test.ts
           src/download.test.ts
       - name: install this runner's build and run it
         run: >-
-          pnpm --filter '@pi-desktop/web-tools' exec vitest run src/uv.live.test.ts
+          pnpm --filter '@bobble/web-tools' exec vitest run src/uv.live.test.ts
           --reporter=verbose --silent=false
         env:
-          PI_DESKTOP_UV_LIVE: '1'
-          PI_DESKTOP_UV_EXPECT_TARGET: ${{ matrix.target }}
+          BOBBLE_UV_LIVE: '1'
+          BOBBLE_UV_EXPECT_TARGET: ${{ matrix.target }}
 
   install-musl:
     name: install on Alpine (musl libc)
@@ -141,14 +141,14 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/w" -w /w \
             -e CI=1 -e ELECTRON_SKIP_BINARY_DOWNLOAD=1 -e COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
-            -e PI_DESKTOP_UV_LIVE=1 -e PI_DESKTOP_UV_EXPECT_TARGET=x86_64-unknown-linux-musl \
+            -e BOBBLE_UV_LIVE=1 -e BOBBLE_UV_EXPECT_TARGET=x86_64-unknown-linux-musl \
             node:24-alpine sh -euc '
               corepack enable
-              pnpm install --frozen-lockfile --filter "@pi-desktop/web-tools..."
-              pnpm --filter "@pi-desktop/web-tools" exec vitest run \
+              pnpm install --frozen-lockfile --filter "@bobble/web-tools..."
+              pnpm --filter "@bobble/web-tools" exec vitest run \
                 src/uv.test.ts src/uv.default-host.test.ts src/uv-platform.test.ts \
                 src/uv-locations.test.ts src/uv.windows-rules.test.ts \
                 src/uv.spawn-options.test.ts src/unzip.test.ts src/win-fs.test.ts \
                 src/download.test.ts
-              pnpm --filter "@pi-desktop/web-tools" exec vitest run src/uv.live.test.ts --reporter=verbose --silent=false
+              pnpm --filter "@bobble/web-tools" exec vitest run src/uv.live.test.ts --reporter=verbose --silent=false
             '

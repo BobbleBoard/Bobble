@@ -29,7 +29,7 @@
  * headers — the operation in words, a thin blue bar with how far, a red X when
  * it can be stopped. What those rows say is state/tray-transfers.ts.
  */
-import { sayIfRaw } from '@pi-desktop/shared';
+import { sayIfRaw } from '@bobble/shared';
 import {
   formatDuration,
   Glyph,
@@ -39,7 +39,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   Spinner,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type JSX, useEffect, useMemo, useState } from 'react';
 import { IconPause, IconPlay } from '../settings/icons';
 import { useDownloadTray } from '../state/download-tray';

@@ -34,7 +34,7 @@ assert(
 // single-instance lock (which would make the second instance quit on launch).
 const userDataDir = mkdtempSync(path.join(tmpdir(), 'pi-e2e-udd-'));
 // Isolated HOME too: the top-bar theme toggle now persists to
-// ~/.pi/desktop/settings.json, so an isolated profile keeps this probe from
+// ~/.bobble/settings.json, so an isolated profile keeps this probe from
 // mutating the real user's settings when it exercises the toggles.
 const home = mkdtempSync(path.join(tmpdir(), 'pi-e2e-home-'));
 const app = await electron.launch({

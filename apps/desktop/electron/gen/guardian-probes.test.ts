@@ -8,7 +8,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { platform, tmpdir } from 'node:os';
 import path from 'node:path';
-import { judge, limitsFor, type PowerMode, samplePressure } from '@pi-desktop/inference';
+import { judge, limitsFor, type PowerMode, samplePressure } from '@bobble/inference';
 import { describe, expect, it } from 'vitest';
 import {
   type GuardianHost,

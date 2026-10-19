@@ -5,7 +5,7 @@
  * and restore them on switch-back — so canvases no longer leak across "separate"
  * chats, and a chat's tabs come back when you return to it.
  */
-import { CanvasController } from '@pi-desktop/canvas';
+import { CanvasController } from '@bobble/canvas';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   registerCanvasController,

@@ -15,7 +15,7 @@ import {
   createEventRouter,
   type EventRouter,
   type StoreSink,
-} from '@pi-desktop/engine';
+} from '@bobble/engine';
 import { create } from 'zustand';
 import {
   adoptFinalText,

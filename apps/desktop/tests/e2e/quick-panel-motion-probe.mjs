@@ -37,7 +37,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const home = probeHome('quick-panel-motion');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify({ modelSelection: { mode: 'tier', tier: 'balanced' }, loadVision: false }, null, 2)}\n`,
 );
 

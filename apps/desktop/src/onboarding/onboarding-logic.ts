@@ -2,7 +2,7 @@
  * Pure onboarding mappings — kept separate from React so the auto-theme and
  * experience-gauge rules are unit-testable and can't drift silently.
  */
-import type { ClaudeImport, ClaudeThemeMode } from '@pi-desktop/importers';
+import type { ClaudeImport, ClaudeThemeMode } from '@bobble/importers';
 import type {
   CodexConfigImportResult,
   GenerationCapabilities,

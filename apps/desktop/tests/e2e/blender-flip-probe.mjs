@@ -203,7 +203,7 @@ const addonsBefore = where.result?.addons ?? [];
 const DIAG = path.join(OUT, 'prompts.log');
 writeFileSync(DIAG, '');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({ userMode: 'power', modelSelection: { mode: 'model', modelId: MODEL } }),
 );
 const { app, page, check, shot, finish } = await launchApp('blender-flip', {

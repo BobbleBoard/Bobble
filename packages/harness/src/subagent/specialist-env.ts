@@ -24,7 +24,7 @@
 import { MESH_SPECIALIST_KINDS, specialistToolsFor } from '../corp/corp-mesh.js';
 
 /** Names the specialist a child pi is running as. Empty/absent → a normal child. */
-export const SPECIALIST_ENV = 'PI_DESKTOP_SPECIALIST';
+export const SPECIALIST_ENV = 'BOBBLE_SPECIALIST';
 
 /** Read the kind off the environment, rejecting anything we have no charter for. */
 export function specialistFromEnv(

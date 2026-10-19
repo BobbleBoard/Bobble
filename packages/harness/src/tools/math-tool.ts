@@ -1,7 +1,7 @@
 /**
  * `math` — a maths or physics visual from a spec: a plot with sliders, a
  * labelled figure, or both, with the explanation's steps tied to it, as one
- * standard page in Bobble's kit (@pi-desktop/mathviz) — checked before it is
+ * standard page in Bobble's kit (@bobble/mathviz) — checked before it is
  * shown, and the checks handed back so the next call can fix the spec.
  *
  * The user (2026-09-25), on a 4B's hand-written Fourier page: "really low quality
@@ -26,16 +26,10 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { type Kit, loadProjectKit } from '@bobble/design-kit';
+import { ExprError, lenientJson, type MathResult, renderMath, SpecError } from '@bobble/mathviz';
+import { serverCanSeeImages } from '@bobble/provider-llamacpp';
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
-import { type Kit, loadProjectKit } from '@pi-desktop/design-kit';
-import {
-  ExprError,
-  lenientJson,
-  type MathResult,
-  renderMath,
-  SpecError,
-} from '@pi-desktop/mathviz';
-import { serverCanSeeImages } from '@pi-desktop/provider-llamacpp';
 import { Type } from '@sinclair/typebox';
 import { noteDrawn } from './math-open-fixes.js';
 import type { PresentBridge } from './present.js';
@@ -63,7 +57,7 @@ export interface MathToolDeps {
 export async function projectMathKit(root: string): Promise<Kit | null> {
   const project = await loadProjectKit({
     root,
-    kitName: process.env.PI_DESKTOP_DESIGN_KIT,
+    kitName: process.env.BOBBLE_DESIGN_KIT,
     readFile: (p) => readFile(p, 'utf8'),
   });
   return project.source === 'default' ? null : project.kit;

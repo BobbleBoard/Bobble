@@ -43,7 +43,7 @@
  * 3D jobs from tripo/gen3d-client.ts.
  */
 
-import type { ChatMsg } from '@pi-desktop/engine';
+import type { ChatMsg } from '@bobble/engine';
 import { create } from 'zustand';
 import { describeTurnProblem } from '../chat/turn-problem';
 import { isChatDeleted, useDeletedChats } from './deleted-chats';

@@ -13,8 +13,8 @@
  * reveal) and the same runs — so switching layouts mid-thought loses nothing,
  * and a picture made here is in Simple's list and the other way round.
  */
-import { sayIfRaw } from '@pi-desktop/shared';
-import { Button, IconClose } from '@pi-desktop/ui';
+import { sayIfRaw } from '@bobble/shared';
+import { Button, IconClose } from '@bobble/ui';
 import {
   type CSSProperties,
   type DragEvent,

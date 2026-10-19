@@ -24,7 +24,7 @@ allowBuilds:
   # node-pty builds from source (no prebuilds) and, crucially, against the wrong
   # ABI here: pnpm's install-time node-gyp targets Node, not Electron. So the
   # Electron-ABI binary is produced by the explicit `pnpm --filter
-  # @pi-desktop/desktop rebuild:native` (@electron/rebuild) step instead, and a
+  # @bobble/desktop rebuild:native` (@electron/rebuild) step instead, and a
   # fresh install ships no binary — the PTY manager then uses its piped-shell
   # fallback until rebuild:native runs. Kept false to keep install deterministic.
   node-pty: false

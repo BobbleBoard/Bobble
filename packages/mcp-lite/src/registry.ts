@@ -3,7 +3,7 @@
  * and writes. Pure functions (parse/serialize/mutate) plus a small injectable
  * file IO so it is electron-free and unit-testable without touching a disk.
  *
- * On-disk shape (JSON) lives at ~/.pi/desktop/mcp-connectors.json by default.
+ * On-disk shape (JSON) lives at ~/.bobble/mcp-connectors.json by default.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -86,7 +86,7 @@ export const nodeRegistryIO: RegistryFileIO = {
 
 /** Canonical config path under a given home directory. */
 export function defaultRegistryPath(homedir: string): string {
-  return path.join(homedir, '.pi', 'desktop', 'mcp-connectors.json');
+  return path.join(homedir, '.bobble', 'mcp-connectors.json');
 }
 
 /** A fresh, empty registry (lite mode by default — the MCP-lite philosophy). */

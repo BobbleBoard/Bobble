@@ -1,4 +1,4 @@
-import type { OsascriptRunner } from '@pi-desktop/mac-connectors/osascript';
+import type { OsascriptRunner } from '@bobble/mac-connectors/osascript';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({ shell: { openExternal: vi.fn() } }));

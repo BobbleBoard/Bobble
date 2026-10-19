@@ -107,7 +107,7 @@ import {
   usableMemoryGB,
   variantById,
   writeModelsJson,
-} from '@pi-desktop/inference';
+} from '@bobble/inference';
 import {
   discardRepo,
   downloadRepo,
@@ -116,7 +116,7 @@ import {
   parseManifest,
   readManifest,
   selectFiles,
-} from '@pi-desktop/model-store';
+} from '@bobble/model-store';
 import type {
   HfGgufFileDTO,
   HfModelHitDTO,
@@ -207,7 +207,7 @@ async function getHardware(): Promise<Awaited<ReturnType<typeof detectHardware>>
 
 /** Renderer-owned settings file (read-only here) — the source of the HF token
  * used to fetch a model's gated base-repo chat template. */
-const SETTINGS_JSON = join(homedir(), '.pi', 'desktop', 'settings.json');
+const SETTINGS_JSON = join(homedir(), '.bobble', 'settings.json');
 /** Bound a chat-template fetch so a slow/hung HF request can never wedge a launch. */
 const CHAT_TEMPLATE_FETCH_TIMEOUT_MS = 15_000;
 
@@ -322,7 +322,7 @@ async function prefetchChatTemplate(baseRepo: string, hfToken: string | undefine
 
 /** Discovered Browse-HF models, adapted to the catalog shape. Persisted so a
  * downloaded HF model survives a supervisor restart and stays in the local set. */
-const HF_MODELS_JSON = join(homedir(), '.pi', 'desktop', 'hf-models.json');
+const HF_MODELS_JSON = join(homedir(), '.bobble', 'hf-models.json');
 const hfModels = new Map<string, CatalogModel>();
 
 function loadHfModels(): void {

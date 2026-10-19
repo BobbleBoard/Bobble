@@ -66,7 +66,7 @@ const app = await electron.launch({
   args: DEV
     ? [appRoot, `--user-data-dir=${path.join(HOME, 'udd')}`]
     : [`--user-data-dir=${path.join(HOME, 'udd')}`],
-  env: { ...process.env, HOME, PI_DESKTOP_CACHE_DIR: CACHE, PI_E2E: '1', PI_E2E_BACKGROUND: '1' },
+  env: { ...process.env, HOME, BOBBLE_CACHE_DIR: CACHE, PI_E2E: '1', PI_E2E_BACKGROUND: '1' },
 });
 
 function walk(root, pred, depth = 0, out = []) {

@@ -4,7 +4,7 @@
  * mapping and the `pd-file://` URL builder are unit-testable in a node env; the
  * stateful tab wiring that consumes them lives in file-tabs.ts.
  */
-import type { CanvasTabKind } from '@pi-desktop/canvas';
+import type { CanvasTabKind } from '@bobble/canvas';
 
 // Each extension maps to a canvas tab kind + an upper-cased media-type hint the
 // surface uses to pick its concrete renderer. SVG is DELIBERATELY absent: it

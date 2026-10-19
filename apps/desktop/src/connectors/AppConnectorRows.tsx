@@ -13,8 +13,8 @@
  * questions on purpose, and Full Disk Access is something the person turns on
  * in System Settings — said in plain words, with the button to get there.
  */
-import { APPLE_APPS, type AppleApp } from '@pi-desktop/mac-connectors/tool-names';
-import { Button, IconApps, IconCheck, SegmentedControl, Switch } from '@pi-desktop/ui';
+import { APPLE_APPS, type AppleApp } from '@bobble/mac-connectors/tool-names';
+import { Button, IconApps, IconCheck, SegmentedControl, Switch } from '@bobble/ui';
 import { type JSX, useEffect, useState } from 'react';
 import type { AppleAccessResult } from '../../electron/apple/apple-contract';
 import type { AppleAppsSettings } from '../../electron/settings/features/apple-apps-settings';

@@ -8,11 +8,11 @@
  * This is the shipping shell, not a drawing of it: `ChatApp` with the
  * candidate as its `contentOverride`, exactly the seam `ScheduledView` rides
  * in App.tsx. Reached with `?candidates=schedule&v=ledger-plus-chrome`
- * (`PI_DESKTOP_CANDIDATE_V=ledger-plus-chrome` from the probe). The nav
+ * (`BOBBLE_CANDIDATE_V=ledger-plus-chrome` from the probe). The nav
  * callbacks are no-ops: there is nowhere else to go on this route, and the
  * sidebar's "Scheduled" row already names where you are.
  */
-import { ToastProvider } from '@pi-desktop/ui';
+import { ToastProvider } from '@bobble/ui';
 import type { ReactNode } from 'react';
 import { ChatApp } from '../../chat/ChatApp';
 

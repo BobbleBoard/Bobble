@@ -6,7 +6,7 @@
  * gate (import channels read arbitrary config + write sessions/registry, so only
  * the main frame of an app-created window may reach them).
  *
- * NO-TOKEN GUARANTEE: the pure @pi-desktop/importers parsers never surface the
+ * NO-TOKEN GUARANTEE: the pure @bobble/importers parsers never surface the
  * source apps' auth blobs (Claude config.json oauth cache, Codex auth.json,
  * reasoning encrypted_content); this layer only ever reads the files those pure
  * functions consume — it never opens auth.json or the oauth caches.
@@ -24,8 +24,8 @@ import {
   type ImportedMcpServer,
   parseCodexConfig,
   parseCodexSessionIndex,
-} from '@pi-desktop/importers';
-import { createLogger, type IpcHandlers, registerIpcHandlers } from '@pi-desktop/shared';
+} from '@bobble/importers';
+import { createLogger, type IpcHandlers, registerIpcHandlers } from '@bobble/shared';
 import type { IpcMain } from 'electron';
 import type { McpMode } from '../settings/settings-contract';
 import { effectiveMcpMode, readSettings } from '../settings/settings-main';
@@ -41,8 +41,8 @@ const log = createLogger('desktop:import');
 const HOME = os.homedir();
 const PI_SESSIONS_DIR = path.join(HOME, '.pi', 'agent', 'sessions');
 const PI_SKILLS_DIR = path.join(HOME, '.pi', 'agent', 'skills');
-const MCP_REGISTRY_PATH = path.join(HOME, '.pi', 'desktop', 'mcp-connectors.json');
-const ONBOARDING_PATH = path.join(HOME, '.pi', 'desktop', 'onboarding.json');
+const MCP_REGISTRY_PATH = path.join(HOME, '.bobble', 'mcp-connectors.json');
+const ONBOARDING_PATH = path.join(HOME, '.bobble', 'onboarding.json');
 
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
@@ -265,7 +265,7 @@ function applySkills(names: string[]): { applied: number; errors: string[] } {
   return { applied, errors };
 }
 
-// ── Onboarding persistence (~/.pi/desktop/onboarding.json) ─────────────────────
+// ── Onboarding persistence (~/.bobble/onboarding.json) ─────────────────────
 
 function readOnboarding(): OnboardingState {
   // E2E: onboarding is opt-in. `PI_ONBOARDING=1` exercises the real on-disk gate

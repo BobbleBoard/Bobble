@@ -285,7 +285,7 @@ Do not "fix" these.
   has a check, not a control (`r0705`). Ours answers "what is on" and lets you change it
   without leaving the page.
 - **The setup card.** Key name, a paste field, *Stays on this Mac, in
-  ~/.pi/desktop/mcp-connectors.json.*, one button (`shelf-plus-detail-github-bobble-dark.png`
+  ~/.bobble/mcp-connectors.json.*, one button (`shelf-plus-detail-github-bobble-dark.png`
   1040–1410 × 293–460). Claude offers *Configure* (`r0854`), ChatGPT *Connection → Connect ›*
   (`r0428`), and neither says where the secret goes. Only the button's emphasis is wrong (item 2).
 - **Specific facts instead of a trust paragraph.** *Touches — Reads and writes files under

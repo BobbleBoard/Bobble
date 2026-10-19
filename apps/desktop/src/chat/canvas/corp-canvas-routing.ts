@@ -23,8 +23,8 @@
  * command rule — are the chat's own, imported from ./agent-surfaces, so the two
  * paths cannot drift again.
  */
-import type { CanvasController, CanvasTabSpec } from '@pi-desktop/canvas';
-import type { OrgNodeView } from '@pi-desktop/coordination';
+import type { CanvasController, CanvasTabSpec } from '@bobble/canvas';
+import type { OrgNodeView } from '@bobble/coordination';
 import { useEffect, useRef } from 'react';
 import { useCanvasStore } from '../../state/canvas-store';
 import { useChildAgentStore } from '../../state/child-agent-store';

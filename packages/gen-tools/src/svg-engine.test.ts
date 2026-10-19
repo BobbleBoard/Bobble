@@ -58,8 +58,8 @@ describe('a picture to trace, named relative to the working folder', () => {
       name: string;
       execute: (...a: unknown[]) => Promise<{ content: { text: string }[] }>;
     }> = [];
-    const prev = process.env.PI_DESKTOP_WORKSPACE_ROOT;
-    process.env.PI_DESKTOP_WORKSPACE_ROOT = root;
+    const prev = process.env.BOBBLE_WORKSPACE_ROOT;
+    process.env.BOBBLE_WORKSPACE_ROOT = root;
     try {
       registerGenTools({ registerTool: (d: never) => tools.push(d) } as never, {
         bridge: {
@@ -77,15 +77,15 @@ describe('a picture to trace, named relative to the working folder', () => {
       const missing = await svg?.execute('id', { image: 'nope.png' });
       expect(missing?.content[0]?.text).toMatch(/there is no picture at nope\.png/);
     } finally {
-      if (prev === undefined) delete process.env.PI_DESKTOP_WORKSPACE_ROOT;
-      else process.env.PI_DESKTOP_WORKSPACE_ROOT = prev;
+      if (prev === undefined) delete process.env.BOBBLE_WORKSPACE_ROOT;
+      else process.env.BOBBLE_WORKSPACE_ROOT = prev;
     }
   });
 });
 
 describe('on the tool bus', () => {
   it('every command this extension registers is shared — the CLI runs nothing else', async () => {
-    const { resetToolBus, sharedToolNames } = await import('@pi-desktop/tool-bus');
+    const { resetToolBus, sharedToolNames } = await import('@bobble/tool-bus');
     const { registerGenTools } = await import('./tools');
     resetToolBus();
     const registered: string[] = [];

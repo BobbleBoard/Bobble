@@ -20,7 +20,7 @@
  * requests (notify/setStatus/…) never reach here — the router handles them as
  * store mutations.
  */
-import { Button, type QuestionAnswer, QuestionCard, type QuestionOption } from '@pi-desktop/ui';
+import { Button, type QuestionAnswer, QuestionCard, type QuestionOption } from '@bobble/ui';
 import { type JSX, useId } from 'react';
 import { topicForConfirm } from '../../electron/explain/explain-topic';
 import {

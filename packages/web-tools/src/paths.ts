@@ -2,10 +2,10 @@
  * On-disk cache locations for the uv runtime this package bootstraps.
  *
  * Self-contained by design: W6 owns its uv binary independently of
- * @pi-desktop/inference (which caches llama.cpp binaries under the same root).
+ * @bobble/inference (which caches llama.cpp binaries under the same root).
  * Sharing the root — `~/.cache/pi-desktop` — means one `rm -rf` wipes both, and
  * the layout is namespaced (`uv/<version>`) so they never collide. The root is
- * overridable via `PI_DESKTOP_CACHE_DIR` so tests point it at a scratch dir.
+ * overridable via `BOBBLE_CACHE_DIR` so tests point it at a scratch dir.
  *
  * Plain Node only; imports nothing electron-specific.
  */
@@ -14,7 +14,7 @@ import { join } from 'node:path';
 
 /** Root of the Pi Desktop download cache (`~/.cache/pi-desktop` by default). */
 export function cacheRoot(): string {
-  const override = process.env.PI_DESKTOP_CACHE_DIR;
+  const override = process.env.BOBBLE_CACHE_DIR;
   if (override !== undefined && override.length > 0) return override;
   return join(homedir(), '.cache', 'bobble');
 }

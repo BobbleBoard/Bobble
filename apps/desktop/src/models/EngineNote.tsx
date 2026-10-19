@@ -8,7 +8,7 @@
  * (`why`) rides along as the hover title for anyone who wants it.
  */
 
-import { IconCpu } from '@pi-desktop/ui';
+import { IconCpu } from '@bobble/ui';
 import type { JSX } from 'react';
 import { engineNote, engineWhy } from './recommended-catalog';
 

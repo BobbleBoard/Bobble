@@ -26,13 +26,13 @@
  * below reads the live stores and drives the restart.
  */
 
-// NOTE: imported from the harness SOURCE modules, not the '@pi-desktop/harness'
+// NOTE: imported from the harness SOURCE modules, not the '@bobble/harness'
 // barrel. The barrel re-exports the whole extension (subagent scheduler →
 // node:os/child_process, repair bridge, and the pi-coding-agent SDK →
 // @mistralai/@opentelemetry), which the renderer bundle can't tree-shake and
 // which breaks `vite build`. classify.ts + tier.ts are pure, dependency-free,
 // and node/browser-safe, so a direct source import keeps the bundle clean. (A
-// tidier fix would be a renderer-safe `@pi-desktop/harness/classify` subpath
+// tidier fix would be a renderer-safe `@bobble/harness/classify` subpath
 // export — that's W5's package to touch.)
 import {
   asksForTheTeam,

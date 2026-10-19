@@ -40,11 +40,11 @@ export type ModelKind = 'text' | 'image' | 'video' | 'audio' | '3d';
 
 export const MODEL_KINDS: readonly ModelKind[] = ['text', 'image', 'video', 'audio', '3d'];
 
-/** Root of the app's download cache. Mirrors @pi-desktop/inference's `cacheRoot`
+/** Root of the app's download cache. Mirrors @bobble/inference's `cacheRoot`
  *  (same env override), duplicated rather than imported so this module has no
  *  dependency on the inference package's runtime. */
 export function cacheRoot(): string {
-  const override = process.env.PI_DESKTOP_CACHE_DIR;
+  const override = process.env.BOBBLE_CACHE_DIR;
   if (override !== undefined && override.length > 0) return override;
   return join(homedir(), '.cache', 'bobble');
 }

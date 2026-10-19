@@ -6,7 +6,7 @@
  * There were three ways to draw a slider row in here: IconStrokeControl's
  * (label left, tabular value right, track under), Element size's (track first,
  * value after it) and the advanced panel's own. {@link SettingSlider} is
- * IconStrokeControl's, because that one is the component in `@pi-desktop/ui`
+ * IconStrokeControl's, because that one is the component in `@bobble/ui`
  * and therefore the one the rest of the app already looks like.
  *
  * Geometry rides the token scale rather than Tailwind's own: `rounded-lg` is
@@ -14,7 +14,7 @@
  * default that no theme can move, and a card sitting on an 18px-radius panel
  * shell wants to be on the same scale as it.
  */
-import { Glyph, Slider } from '@pi-desktop/ui';
+import { Glyph, Slider } from '@bobble/ui';
 import type { ReactNode } from 'react';
 
 export function SettingSection({

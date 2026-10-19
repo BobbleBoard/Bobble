@@ -13,6 +13,7 @@
  *      openai-completions handler untouched, and hard-binds via the mismatch guard.
  */
 
+import type { AfmRequest, AfmStreamResult, StreamAfmOptions } from '@bobble/afm';
 import {
   type Api,
   type AssistantMessageEvent,
@@ -22,7 +23,6 @@ import {
   resetApiProviders,
 } from '@mariozechner/pi-ai';
 import { AuthStorage, type ExtensionAPI, ModelRegistry } from '@mariozechner/pi-coding-agent';
-import type { AfmRequest, AfmStreamResult, StreamAfmOptions } from '@pi-desktop/afm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AFM_API, registerAfmProvider } from './index.js';
 import type { StreamAfmFn } from './stream.js';

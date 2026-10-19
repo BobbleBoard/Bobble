@@ -32,7 +32,7 @@ import {
   limitsFor,
   type PowerMode,
   samplePressure,
-} from '@pi-desktop/inference';
+} from '@bobble/inference';
 import type { GenQueueControl } from './gen-manager';
 import { guardianProbes, nodeGuardianHost } from './guardian-probes';
 import { createPausables, type Pausable, type PausablesRegistry } from './pausables';

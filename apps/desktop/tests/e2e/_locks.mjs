@@ -550,14 +550,11 @@ export function isServerCommand(command) {
  * throwaway one (`…/pd-home-x/.cache/bobble/llamacpp/…`). A server a person
  * started by hand from Homebrew is never in scope. The app's reaper passes
  * `<cache>/llamacpp` and `<cache>/engines` for its own cache; this is the same
- * pair for every cache at once, plus a `PI_DESKTOP_CACHE_DIR` override.
+ * pair for every cache at once, plus a `BOBBLE_CACHE_DIR` override.
  */
 export function orphanRootTest(env = process.env) {
-  const extra = env.PI_DESKTOP_CACHE_DIR
-    ? [
-        path.join(env.PI_DESKTOP_CACHE_DIR, 'llamacpp'),
-        path.join(env.PI_DESKTOP_CACHE_DIR, 'engines'),
-      ]
+  const extra = env.BOBBLE_CACHE_DIR
+    ? [path.join(env.BOBBLE_CACHE_DIR, 'llamacpp'), path.join(env.BOBBLE_CACHE_DIR, 'engines')]
     : [];
   const re = /\/\.cache\/(?:bobble|pi-desktop)\/(?:llamacpp|engines)\//;
   return (command) => re.test(command) || extra.some((root) => command.includes(root));

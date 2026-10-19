@@ -5,8 +5,8 @@ import type {
   RoleAgentRunInput,
   RoleAgentRunOutput,
   RunRoleAgentFn,
-} from '@pi-desktop/harness/corp';
-import { slotPath } from '@pi-desktop/harness/corp';
+} from '@bobble/harness/corp';
+import { slotPath } from '@bobble/harness/corp';
 import { describe, expect, it } from 'vitest';
 import {
   type CoordinationEvent,

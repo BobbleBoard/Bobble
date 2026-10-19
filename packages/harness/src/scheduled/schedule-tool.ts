@@ -6,7 +6,7 @@
  * WHY IT WRITES A FILE RATHER THAN CALLING THE APP.
  * The other app-backed tool (`spawn_subagent`) needs a live round trip: it hands
  * work over and waits for a result. This one only needs to record an intention,
- * and the app already owns `~/.pi/desktop/scheduled-tasks.json` as the single
+ * and the app already owns `~/.bobble/scheduled-tasks.json` as the single
  * source of truth for the schedule. Appending to that file is enough, and it
  * buys something a socket would not: ANY harness — pi, Codex, Hermes, a custom
  * config — can create tasks with no bridge of its own, which is the point of
@@ -20,13 +20,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { describeScheduleWords, nameFrom } from '@bobble/shared';
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
-import { describeScheduleWords, nameFrom } from '@pi-desktop/shared';
 import { type Static, Type } from '@sinclair/typebox';
 
 export const CREATE_SCHEDULED_TASK_TOOL_NAME = 'create_scheduled_task';
 
-const STORE_PATH = path.join(os.homedir(), '.pi', 'desktop', 'scheduled-tasks.json');
+const STORE_PATH = path.join(os.homedir(), '.bobble', 'scheduled-tasks.json');
 
 const FREQUENCIES = ['manual', 'hourly', 'daily', 'weekdays', 'weekly'] as const;
 

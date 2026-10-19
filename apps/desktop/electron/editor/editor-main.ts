@@ -19,7 +19,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { createLogger, type IpcHandlers, registerIpcHandlers } from '@pi-desktop/shared';
+import { createLogger, type IpcHandlers, registerIpcHandlers } from '@bobble/shared';
 import type { IpcMain } from 'electron';
 import { bobbleDir, GENERATED_DIR } from '../bobble-paths';
 import type { EditorInvokeMap } from './editor-contract';

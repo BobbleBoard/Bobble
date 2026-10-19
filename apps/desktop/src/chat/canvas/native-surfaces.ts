@@ -24,7 +24,7 @@ import {
   type CanvasController,
   type CanvasTab,
   type CanvasTabsHandlers,
-} from '@pi-desktop/canvas';
+} from '@bobble/canvas';
 import { FitAddon } from '@xterm/addon-fit';
 import { type ITheme, Terminal } from '@xterm/xterm';
 import { useCallback, useEffect, useRef } from 'react';

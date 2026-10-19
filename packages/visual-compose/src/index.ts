@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/visual-compose — The deck and one-pager composer: an outline or structured brief mapped onto HTML templates from the design kit, rendered to native office files.
+ * @bobble/visual-compose — The deck and one-pager composer: an outline or structured brief mapped onto HTML templates from the design kit, rendered to native office files.
  *
  * Fed by the office tool (structured-brief detection) and `make_deck.py`; renders
  * through the HTML → native emitters (VQ-05)

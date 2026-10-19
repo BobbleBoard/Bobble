@@ -102,7 +102,7 @@
             "id": "ask-1",
             "method": "input",
             "title": "Which approach should I take?",
-            "placeholder": "PI_DESKTOP_ASK_USER::v1::{\"v\":1,\"mode\":\"choice\",\"question\":\"Which approach should I take?\",\"options\":[{\"value\":\"refactor\",\"label\":\"Refactor in place\"},{\"value\":\"rewrite\",\"label\":\"Rewrite the module\"}]}"
+            "placeholder": "BOBBLE_ASK_USER::v1::{\"v\":1,\"mode\":\"choice\",\"question\":\"Which approach should I take?\",\"options\":[{\"value\":\"refactor\",\"label\":\"Refactor in place\"},{\"value\":\"rewrite\",\"label\":\"Rewrite the module\"}]}"
           }
         },
         {

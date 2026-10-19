@@ -1,9 +1,9 @@
 /**
- * @pi-desktop/provider-mlx — a pi extension that registers a custom
+ * @bobble/provider-mlx — a pi extension that registers a custom
  * `streamSimple` handler for an MLX `mlx_lm.server` provider.
  *
  * The provider's models + baseUrl come from `models.json` (written by
- * @pi-desktop/inference's `buildMlxProviderBlock`, api `mlx-stream`); this
+ * @bobble/inference's `buildMlxProviderBlock`, api `mlx-stream`); this
  * extension only attaches the raw-SSE stream handler that owns tool-call repair
  * (rungs 1–2, plus the harness's rungs 3–5 via the repair bridge) and CLIENT-side
  * TPS.
@@ -24,16 +24,17 @@
  *
  * The default export is the extension factory pi loads via `-e`.
  */
+
+import { connectRepairBridge, createRepairBridge } from '@bobble/provider-llamacpp';
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
-import { connectRepairBridge, createRepairBridge } from '@pi-desktop/provider-llamacpp';
 import { createMlxStream, type MlxStreamDeps } from './stream.js';
 
-export const packageName = '@pi-desktop/provider-mlx';
+export const packageName = '@bobble/provider-mlx';
 
 /**
  * The custom pi `api` identifier this provider registers `streamSimple` under.
  * Must match the `api` field of the `mlx` provider block in `models.json`
- * (written by @pi-desktop/inference's `buildMlxProviderBlock`).
+ * (written by @bobble/inference's `buildMlxProviderBlock`).
  */
 export const MLX_API = 'mlx-stream';
 

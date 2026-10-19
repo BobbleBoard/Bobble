@@ -158,7 +158,7 @@ describe('resolveWorkspaceRoot', () => {
     const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-'));
     const ws2 = fs.mkdtempSync(path.join(os.tmpdir(), 'ws2-'));
     try {
-      expect(resolveWorkspaceRoot(ws, { PI_DESKTOP_WORKSPACE_ROOT: ws2 }, home)).toBe(norm(ws2));
+      expect(resolveWorkspaceRoot(ws, { BOBBLE_WORKSPACE_ROOT: ws2 }, home)).toBe(norm(ws2));
       expect(resolveWorkspaceRoot(ws, {}, home)).toBe(norm(ws));
     } finally {
       fs.rmSync(ws, { recursive: true, force: true });
@@ -171,7 +171,7 @@ describe('resolveWorkspaceRoot', () => {
     const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-'));
     try {
       // env hint == HOME is skipped; ctx.cwd (a real temp dir != HOME) wins.
-      expect(resolveWorkspaceRoot(ws, { PI_DESKTOP_WORKSPACE_ROOT: home }, home)).toBe(norm(ws));
+      expect(resolveWorkspaceRoot(ws, { BOBBLE_WORKSPACE_ROOT: home }, home)).toBe(norm(ws));
     } finally {
       fs.rmSync(ws, { recursive: true, force: true });
       fs.rmSync(home, { recursive: true, force: true });
@@ -184,7 +184,7 @@ describe('resolveWorkspaceRoot', () => {
     try {
       // Force process.cwd() == HOME too so ALL candidates collapse to HOME.
       process.chdir(home);
-      const root = resolveWorkspaceRoot(home, { PI_DESKTOP_WORKSPACE_ROOT: home }, home);
+      const root = resolveWorkspaceRoot(home, { BOBBLE_WORKSPACE_ROOT: home }, home);
       expect(root).not.toBe(norm(home));
       expect(root.startsWith(norm(sandboxBaseDir(home)))).toBe(true);
     } finally {
@@ -275,14 +275,14 @@ describe('createSandboxFileTools — fake tool runner', () => {
 });
 
 describe('registerSandboxFileTools gating', () => {
-  it('registers the four overrides only when PI_DESKTOP_FS_FENCE=1', () => {
+  it('registers the four overrides only when BOBBLE_FS_FENCE=1', () => {
     const names: string[] = [];
     const pi = { registerTool: (t: { name: string }) => names.push(t.name) } as never;
 
     expect(registerSandboxFileTools(pi, { env: {} })).toBe(false);
     expect(names).toHaveLength(0);
 
-    expect(registerSandboxFileTools(pi, { env: { PI_DESKTOP_FS_FENCE: '1' } })).toBe(true);
+    expect(registerSandboxFileTools(pi, { env: { BOBBLE_FS_FENCE: '1' } })).toBe(true);
     expect(names.sort()).toEqual(['edit', 'ls', 'read', 'write']);
   });
 });

@@ -1,10 +1,10 @@
 /**
- * Mac-agent bridge — the trusted seam that lets the @pi-desktop/mac-computer-use
+ * Mac-agent bridge — the trusted seam that lets the @bobble/mac-computer-use
  * extension (running inside the spawned pi child, a separate process) DRIVE any
  * Mac app through the `pi-mac` Accessibility + CGEvent helper.
  *
  * Transport: a local line-delimited JSON-RPC server on a Unix-domain socket
- * (@pi-desktop/mac-computer-use/protocol). The socket path + a random token are
+ * (@bobble/mac-computer-use/protocol). The socket path + a random token are
  * published onto the env BEFORE the first pi spawn (like browser-agent.ts /
  * afm-main.ts), so the child's `MacAgentClient.fromEnv()` connects and every
  * request echoes the token. Requests run against a long-lived `pi-mac --serve`
@@ -39,9 +39,9 @@ import {
   type MacSnapshot,
   type MacTccStatus,
   type MacWindowBounds,
-} from '@pi-desktop/mac-computer-use/protocol';
-import { MacHelperClient } from '@pi-desktop/pi-mac';
-import { createLogger } from '@pi-desktop/shared';
+} from '@bobble/mac-computer-use/protocol';
+import { MacHelperClient } from '@bobble/pi-mac';
+import { createLogger } from '@bobble/shared';
 import { app, globalShortcut, ipcMain, screen, systemPreferences } from 'electron';
 import { resolveBundledPackageAsset } from '../app-paths';
 import { isBackgroundMode } from '../background-mode';

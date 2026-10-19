@@ -72,7 +72,7 @@ const app = await electron.launch({
   args: [appRoot, `--user-data-dir=${path.join(tmpdir(), `tripo-e2e-udd-${Date.now()}`)}`],
   // The REAL home: the 117 GB weight cache and the gen3d sandbox live there,
   // and Electron's app.getPath('home') ignores a $HOME override anyway.
-  env: { ...process.env, HOME: homedir(), PI_E2E: '1', PI_DESKTOP_TRIPO: '1' },
+  env: { ...process.env, HOME: homedir(), PI_E2E: '1', BOBBLE_TRIPO: '1' },
 });
 
 const win = await app.firstWindow();

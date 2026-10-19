@@ -16,12 +16,12 @@
  * ledger, folded into the page. The section order never changes because a
  * switch was flipped; what you have is indexed by the strip instead.
  *
- * Everything is the real thing: the registry in ~/.pi/desktop/mcp-connectors.json,
+ * Everything is the real thing: the registry in ~/.bobble/mcp-connectors.json,
  * the skills dir, the mcp mode in settings, and a server's tools listed by
  * starting it once (model.ts).
  */
 
-import type { McpServerConfig } from '@pi-desktop/mcp-lite';
+import type { McpServerConfig } from '@bobble/mcp-lite';
 import {
   Button,
   IconChevronLeft,
@@ -30,7 +30,7 @@ import {
   IconSearch,
   ScrollArea,
   Tooltip,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type JSX, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AddServerDialog } from './AddServerDialog';
 import { AppConnectorDetail } from './AppConnectorRows';

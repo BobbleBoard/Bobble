@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { defaultRunSyntaxCheck } from '@pi-desktop/harness/tools/syntax-check';
+import { defaultRunSyntaxCheck } from '@bobble/harness/tools/syntax-check';
 import { describe, expect, it } from 'vitest';
 import {
   applySamplingMode,

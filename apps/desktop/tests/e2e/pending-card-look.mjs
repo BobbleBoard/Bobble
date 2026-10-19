@@ -218,7 +218,7 @@ try {
     g.fill();
     return c.toDataURL('image/png').split(',')[1];
   });
-  const conv = path.join(home, '.pi', 'desktop', 'sandbox', 'conv-probe');
+  const conv = path.join(home, '.bobble', 'sandbox', 'conv-probe');
   mkdirSync(conv, { recursive: true });
   const file = path.join(conv, 'fox.png');
   writeFileSync(file, Buffer.from(png, 'base64'));

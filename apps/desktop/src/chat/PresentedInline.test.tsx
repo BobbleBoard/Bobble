@@ -4,7 +4,7 @@
  * control lifts it into a chart tab and leaves nothing behind; the tab's own
  * Show-in-chat closes the tab and the card is back.
  */
-import { CanvasProvider, createCanvasController } from '@pi-desktop/canvas';
+import { CanvasProvider, createCanvasController } from '@bobble/canvas';
 import type { ReactNode } from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

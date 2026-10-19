@@ -17,12 +17,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BrowserAgentClient, registerBrowserUseTools } from '@pi-desktop/browser-use';
-import type { CoordinationEvent, TaskHandle, TaskResult } from '@pi-desktop/coordination';
-import { CorpEngine, createNodeWorkspaceFactory } from '@pi-desktop/coordination/corp';
-import type { CorpChatFn } from '@pi-desktop/harness/corp';
-import { createIpcEventSender, createLogger } from '@pi-desktop/shared';
-import { type BrowserSearchFn, registerWebTools } from '@pi-desktop/web-tools';
+import { BrowserAgentClient, registerBrowserUseTools } from '@bobble/browser-use';
+import type { CoordinationEvent, TaskHandle, TaskResult } from '@bobble/coordination';
+import { CorpEngine, createNodeWorkspaceFactory } from '@bobble/coordination/corp';
+import type { CorpChatFn } from '@bobble/harness/corp';
+import { createIpcEventSender, createLogger } from '@bobble/shared';
+import { type BrowserSearchFn, registerWebTools } from '@bobble/web-tools';
 import { app, type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { chatActivity } from '../activity/chat-activity';
 import { ensureCorpInferenceServer } from '../inference/llm-main';
@@ -218,11 +218,11 @@ async function handleStart(
   // throughput (benchmarked ~72 tok/s single vs ~76 tok/s 3-concurrent) AND make each
   // turn ~3x slower. The OOM-safe RAM-fitted width (corpConcurrencyForHost) and the
   // whole parallel dispatch path stay tested for hardware where batching actually pays
-  // (multi-GPU / servers); opt in with PI_DESKTOP_CORP_CONCURRENCY=<N> (OOM-capped).
+  // (multi-GPU / servers); opt in with BOBBLE_CORP_CONCURRENCY=<N> (OOM-capped).
   // KNOWN LIMITATION: the K>1 path currently has an unresolved hang in the engineer
   // seam under real concurrent model calls — diagnose before enabling in production.
   const basis = corpConcurrencyForHost();
-  const requested = Number(process.env.PI_DESKTOP_CORP_CONCURRENCY);
+  const requested = Number(process.env.BOBBLE_CORP_CONCURRENCY);
   const parallelOptIn = Number.isFinite(requested) && requested >= 1;
   const concurrency = parallelOptIn ? Math.min(Math.floor(requested), basis.concurrency) : 1;
   log.info('corp concurrency selected', {

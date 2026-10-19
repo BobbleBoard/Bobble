@@ -16,7 +16,7 @@
  * user's NEXT message then pays a full cold prefill — measured repeatedly in
  * this codebase as the single worst latency regression available. And the task
  * genuinely does not need the big model. So the enhancer points at whatever
- * `PI_DESKTOP_ENHANCER_BASE_URL` names, falls back to the running local server
+ * `BOBBLE_ENHANCER_BASE_URL` names, falls back to the running local server
  * when that is unset, and stays off entirely when neither exists.
  *
  * ## Why the output is sanitised rather than trusted

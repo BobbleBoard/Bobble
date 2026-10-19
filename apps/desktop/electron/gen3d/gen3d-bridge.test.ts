@@ -4,7 +4,7 @@
  * param names, reply shape) are pinned against each other rather than each side
  * being tested against its own assumptions.
  */
-import { imageBridgeFromEnv } from '@pi-desktop/harness';
+import { imageBridgeFromEnv } from '@bobble/harness';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   disposeGen3dBridge,
@@ -15,8 +15,8 @@ import {
   registerGen3dBridge,
 } from './gen3d-bridge';
 
-const SOCK_ENV = 'PI_DESKTOP_GEN3D_SOCK';
-const TOKEN_ENV = 'PI_DESKTOP_GEN3D_TOKEN';
+const SOCK_ENV = 'BOBBLE_GEN3D_SOCK';
+const TOKEN_ENV = 'BOBBLE_GEN3D_TOKEN';
 
 function startBridge(run: RunImageJob, models: ModelRunners | null = null) {
   delete process.env[SOCK_ENV];

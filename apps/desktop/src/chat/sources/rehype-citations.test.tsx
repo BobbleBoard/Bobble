@@ -4,7 +4,7 @@
  * tree pass alone, then through the chat's real markdown renderer with a
  * turn's sources provided, the way AssistantGroup renders an answer.
  */
-import type { AssistantMsg, ToolResultMsg } from '@pi-desktop/engine';
+import type { AssistantMsg, ToolResultMsg } from '@bobble/engine';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Markdown } from '../markdown';

@@ -26,10 +26,10 @@
  * tests). Nothing here talks to stores or the engine directly.
  */
 
-import { contractProgress, formatEta, type SituationState, workingCount } from '@pi-desktop/canvas';
-import type { OrgNodeView, WorkerTranscriptView } from '@pi-desktop/coordination';
-import { plainError } from '@pi-desktop/shared';
-import { Button, IconCheck, IconChevronRight, IconEye, ShimmerText, Spinner } from '@pi-desktop/ui';
+import { contractProgress, formatEta, type SituationState, workingCount } from '@bobble/canvas';
+import type { OrgNodeView, WorkerTranscriptView } from '@bobble/coordination';
+import { plainError } from '@bobble/shared';
+import { Button, IconCheck, IconChevronRight, IconEye, ShimmerText, Spinner } from '@bobble/ui';
 import { useState } from 'react';
 import { useChildAgentStore } from '../../state/child-agent-store';
 import { corpChildId } from '../../state/corp-child-bridge';

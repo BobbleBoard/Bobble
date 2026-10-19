@@ -8,7 +8,7 @@
  *
  * Type-only import from the harness package (erased at build — no runtime pull).
  */
-import type { HarnessStage, HarnessStatus, PlanItem, PromoteSignal } from '@pi-desktop/harness';
+import type { HarnessStage, HarnessStatus, PlanItem, PromoteSignal } from '@bobble/harness';
 import { useMemo } from 'react';
 import { usePiStore } from '../state/pi-slice';
 

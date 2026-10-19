@@ -5,7 +5,7 @@
  * A file `nativeImage` cannot read goes as it is. With it, where the picture
  * has ink — what the candidates are measured against (gen-service pickScore).
  */
-import { contentBox, type Extent, figurePicture, omniSvgPicture } from '@pi-desktop/gen-service';
+import { contentBox, type Extent, figurePicture, omniSvgPicture } from '@bobble/gen-service';
 import { nativeImage } from 'electron';
 
 export function omniSvgPictureBase64(file: Buffer): { base64: string; box: Extent | null } {

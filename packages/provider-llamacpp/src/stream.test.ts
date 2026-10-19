@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { REASONING_BUDGET_MESSAGE } from '@bobble/inference/reasoning-budget';
 import {
   type AssistantMessage,
   type AssistantMessageEvent,
@@ -8,7 +9,6 @@ import {
   type Model,
   Type,
 } from '@mariozechner/pi-ai';
-import { REASONING_BUDGET_MESSAGE } from '@pi-desktop/inference/reasoning-budget';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildChatCompletionsRequest,
@@ -1142,7 +1142,7 @@ describe('createLlamaCppStream — abort mid-stream (pause)', () => {
  * retried the same screenshot four times, then concluded the tool was broken.
  */
 describe('images on a text-only server', () => {
-  const withVision = (v: string | undefined) => ({ PI_DESKTOP_VISION: v });
+  const withVision = (v: string | undefined) => ({ BOBBLE_VISION: v });
 
   it('assumes vision works when the host publishes nothing', () => {
     // A plain CLI pi, or any host without this env — never downgrade blindly.
@@ -1161,7 +1161,7 @@ describe('images on a text-only server', () => {
    * writes `0:<reason>` and the model is told that reason.
    */
   it('reads the reason the host wrote and says it', () => {
-    const file = { PI_DESKTOP_VISION_FILE: '/vision-state' };
+    const file = { BOBBLE_VISION_FILE: '/vision-state' };
     expect(serverCanSeeImages(file, () => '0:engine')).toBe(false);
     expect(visionState(file, () => '0:engine')).toEqual({ canSee: false, reason: 'engine' });
     expect(visionState(file, () => '0:off\n')).toEqual({ canSee: false, reason: 'off' });
@@ -1186,8 +1186,8 @@ describe('images on a text-only server', () => {
   });
 
   it('replaces a tool-returned image with the note rather than undecodable tokens', () => {
-    const prev = process.env.PI_DESKTOP_VISION;
-    process.env.PI_DESKTOP_VISION = '0';
+    const prev = process.env.BOBBLE_VISION;
+    process.env.BOBBLE_VISION = '0';
     try {
       const body = buildChatCompletionsRequest(makeModel(), {
         systemPrompt: 's',
@@ -1212,8 +1212,8 @@ describe('images on a text-only server', () => {
       // The whole point: no base64 image ever reaches a server that cannot read it.
       expect(JSON.stringify(body)).not.toContain('QUJD');
     } finally {
-      if (prev === undefined) delete process.env.PI_DESKTOP_VISION;
-      else process.env.PI_DESKTOP_VISION = prev;
+      if (prev === undefined) delete process.env.BOBBLE_VISION;
+      else process.env.BOBBLE_VISION = prev;
     }
   });
 
@@ -1259,24 +1259,24 @@ describe('images on a text-only server', () => {
 /*
  * A SUBAGENT OUTLIVES ITS SPAWN-TIME ENV.
  *
- * PI_DESKTOP_VISION is fixed when a process starts. A child spawns mid-turn,
+ * BOBBLE_VISION is fixed when a process starts. A child spawns mid-turn,
  * normally before anything has asked for vision, so it inherited '0' and kept it
  * for life — reporting "text only mode" long after the server relaunched
  * multimodal. The user caught one doing exactly that.
  */
 describe('vision state is read live', () => {
   it('prefers the state file over the spawn-time env', () => {
-    const env = { PI_DESKTOP_VISION: '0', [VISION_STATE_FILE_ENV]: '/tmp/vision' };
+    const env = { BOBBLE_VISION: '0', [VISION_STATE_FILE_ENV]: '/tmp/vision' };
     expect(serverCanSeeImages(env, () => '1')).toBe(true);
   });
 
   it('honours a blind state file over a permissive env', () => {
-    const env = { PI_DESKTOP_VISION: '1', [VISION_STATE_FILE_ENV]: '/tmp/vision' };
+    const env = { BOBBLE_VISION: '1', [VISION_STATE_FILE_ENV]: '/tmp/vision' };
     expect(serverCanSeeImages(env, () => '0')).toBe(false);
   });
 
   it('falls back to the env when the file cannot be read', () => {
-    const env = { PI_DESKTOP_VISION: '0', [VISION_STATE_FILE_ENV]: '/tmp/gone' };
+    const env = { BOBBLE_VISION: '0', [VISION_STATE_FILE_ENV]: '/tmp/gone' };
     expect(
       serverCanSeeImages(env, () => {
         throw new Error('ENOENT');

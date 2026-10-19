@@ -1,13 +1,13 @@
 /**
  * Coordination-harness (CorpEngine) IPC contract. Composed into the app-wide maps
- * in ../ipc-contract.ts. Type-only imports of the neutral `@pi-desktop/coordination`
+ * in ../ipc-contract.ts. Type-only imports of the neutral `@bobble/coordination`
  * DTOs keep the engine's Node runtime out of the sandboxed preload bundle — the
  * renderer talks to the main-process CorpEngine over these channels (the
  * RENDERER-BARREL rule: the renderer never value-imports the harness/coordination
  * corp engine).
  *
  * The engine runs behind the EXPERIMENTAL production-harness flag; these channels
- * are always registered but only reached when the flag (or `PI_DESKTOP_CORP=1`) is
+ * are always registered but only reached when the flag (or `BOBBLE_CORP=1`) is
  * on. Trusted-sender gated like every other app channel.
  */
 
@@ -17,7 +17,7 @@ import type {
   ProductPeek,
   TaskContext,
   WorkerTranscriptView,
-} from '@pi-desktop/coordination';
+} from '@bobble/coordination';
 import type { EffortLevel } from '../settings/settings-contract';
 
 export type CorpInvokeMap = {

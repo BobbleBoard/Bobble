@@ -18,8 +18,8 @@
  * Driven against a REAL CanvasController, so "it morphs in place" is checked as
  * the tab count and the tab id rather than as an intention.
  */
-import { CanvasController } from '@pi-desktop/canvas';
-import type { ChatMsg, ContentBlock, ToolResultMsg } from '@pi-desktop/engine';
+import { CanvasController } from '@bobble/canvas';
+import type { ChatMsg, ContentBlock, ToolResultMsg } from '@bobble/engine';
 import { describe, expect, it } from 'vitest';
 import {
   ACTIVITY_TAB_KEY,

@@ -1,4 +1,4 @@
-import type { OpenWithChoice } from '@pi-desktop/ui';
+import type { OpenWithChoice } from '@bobble/ui';
 /**
  * What the model has presented this conversation, and how it reaches the canvas.
  *
@@ -11,9 +11,9 @@ import type { OpenWithChoice } from '@pi-desktop/ui';
  * the tool must stay electron-free and the canvas surfaces live on this side.
  */
 
-import type { CanvasController, CanvasTab, CanvasTabKind } from '@pi-desktop/canvas';
-import { type ChartSpec, normalizeChartSpec } from '@pi-desktop/charts';
-import type { PresentKind } from '@pi-desktop/ui';
+import type { CanvasController, CanvasTab, CanvasTabKind } from '@bobble/canvas';
+import { type ChartSpec, normalizeChartSpec } from '@bobble/charts';
+import type { PresentKind } from '@bobble/ui';
 import { create } from 'zustand';
 import { type DiagramCardPayload, readDiagramCard } from '../../electron/pi/diagram-card';
 import { htmlWidget } from '../../electron/pi/html-widget';

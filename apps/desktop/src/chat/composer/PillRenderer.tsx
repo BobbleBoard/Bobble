@@ -10,7 +10,6 @@
  * which is the key everybody already presses for a word.
  */
 
-import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   IconConnector,
   IconFile,
@@ -19,7 +18,8 @@ import {
   IconPencil,
   IconSparkles,
   IconVideo,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
   $createNodeSelection,
   $getSelection,

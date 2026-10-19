@@ -10,7 +10,7 @@
  * card folds down to its headline while the LIVE feed below keeps the room.
  */
 
-import { IconChevronDown } from '@pi-desktop/ui';
+import { IconChevronDown } from '@bobble/ui';
 import { useState } from 'react';
 import type { WorkerBriefing } from './worker-streams.ts';
 

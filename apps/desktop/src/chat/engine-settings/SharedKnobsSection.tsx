@@ -19,8 +19,8 @@ import {
   PORTABLE_KNOBS,
   type PortableKnob,
   resolveKnob,
-} from '@pi-desktop/inference/portable-knobs';
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@pi-desktop/ui';
+} from '@bobble/inference/portable-knobs';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@bobble/ui';
 import type { EngineFlagValue } from '../../../electron/settings/settings-contract';
 import { ENGINES } from '../../settings/engine-catalog';
 import { defaultShown } from './engine-settings-logic';

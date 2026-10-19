@@ -145,7 +145,7 @@ async function main() {
 
   const roleMod = await import(pathToFileURL(ROLE_AGENT_TS).href);
   const meshMod = await import(pathToFileURL(MESH_HOST_TS).href);
-  const harness = await import('@pi-desktop/harness/corp');
+  const harness = await import('@bobble/harness/corp');
   const handle = await roleMod.createCorpModelProvider({ baseUrl: BASE_URL, model: MODEL_ID });
 
   const roster = harness.buildCorpRoster({ task: TASK, engineerCount: ENGINEERS });

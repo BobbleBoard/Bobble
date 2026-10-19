@@ -25,7 +25,7 @@ import {
   SelectItem,
   SelectTrigger,
   TextArea,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   describeSchedule,

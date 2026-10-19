@@ -18,13 +18,13 @@
  *
  * ## What crosses
  *
- * The harness cannot import `@pi-desktop/ui` (no dependency, and it must keep
+ * The harness cannot import `@bobble/ui` (no dependency, and it must keep
  * working outside the app), so it ships the RAW arguments and lets the renderer
  * build the diff with the components it already has.
  */
 
 /** Sentinel prefixing the encoded spec. MUST match the decoder in the app. */
-export const PERMISSION_SENTINEL = 'PI_DESKTOP_PERMISSION::v1::';
+export const PERMISSION_SENTINEL = 'BOBBLE_PERMISSION::v1::';
 
 /** What the user is being asked to allow. */
 export interface PermissionSpec {

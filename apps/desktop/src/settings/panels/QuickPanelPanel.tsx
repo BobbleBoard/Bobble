@@ -6,7 +6,7 @@
  * whether a click elsewhere puts it away, and the two permissions it needs —
  * each in plain words with the button that opens the right pane.
  */
-import { Button, SegmentedControl } from '@pi-desktop/ui';
+import { Button, SegmentedControl } from '@bobble/ui';
 import { useCallback, useEffect, useState } from 'react';
 import {
   DEFAULT_HOTKEYS,

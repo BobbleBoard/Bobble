@@ -14,7 +14,7 @@
  * model already HAS the structure, so it hands the structure over — Mermaid,
  * which small models know — and the system owns the drawing. The app lays it
  * out with the bundled Mermaid in a hidden window (apps/desktop/electron/gen/
- * diagram-render.ts), in the project's design kit (@pi-desktop/design-kit: the
+ * diagram-render.ts), in the project's design kit (@bobble/design-kit: the
  * project's brand.md, else the Design setting's kit, else the house default),
  * with the kit's semantic colours on a flowchart — where it starts, where it
  * ends, a failure path — and both a light and a dark drawing. It writes:
@@ -31,9 +31,9 @@
 
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { diagramTheme, type Kit, kitById, loadProjectKit } from '@bobble/design-kit';
+import { texPlain } from '@bobble/mathviz';
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
-import { diagramTheme, type Kit, kitById, loadProjectKit } from '@pi-desktop/design-kit';
-import { texPlain } from '@pi-desktop/mathviz';
 import { Type } from '@sinclair/typebox';
 import { mathFigureWords } from './handmade-math.js';
 
@@ -60,7 +60,7 @@ export interface DiagramToolDeps {
   readonly bridge: PresentBridge | null;
   /** The workspace root a relative path is resolved against. */
   readonly root: (ctxCwd: string | undefined) => string;
-  /** The Design setting's kit, when the setting is on (PI_DESKTOP_DESIGN_KIT). */
+  /** The Design setting's kit, when the setting is on (BOBBLE_DESIGN_KIT). */
   readonly settingsKit?: () => string | undefined;
   /** Injected for tests. */
   readonly writeFileImpl?: (p: string, text: string) => Promise<void>;

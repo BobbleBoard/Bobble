@@ -36,8 +36,8 @@ function assert(condition, message) {
 assert(existsSync(path.join(appRoot, 'dist/index.html')), 'app is not built — run `pnpm build`');
 
 const home = mkdtempSync(path.join(tmpdir(), 'pi-e2e-home-'));
-const settingsPath = path.join(home, '.pi', 'desktop', 'settings.json');
-const onboardingPath = path.join(home, '.pi', 'desktop', 'onboarding.json');
+const settingsPath = path.join(home, '.bobble', 'settings.json');
+const onboardingPath = path.join(home, '.bobble', 'onboarding.json');
 const readSettings = () => JSON.parse(readFileSync(settingsPath, 'utf8'));
 
 async function waitFor(predicate, label, timeout = 5000) {

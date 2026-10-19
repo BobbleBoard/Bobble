@@ -4,7 +4,7 @@ import type { ChatOrganization } from '../../electron/settings/settings-contract
 import { displayTitle, groupChats, PROJECT_PROMPT_AT, shouldOfferProject } from './chat-org';
 
 const EMPTY: ChatOrganization = { projects: [], assignments: {}, pinned: [], titles: {} };
-const SANDBOX = '/home/u/.pi/desktop/sandbox/conv1';
+const SANDBOX = '/home/u/.bobble/sandbox/conv1';
 
 function chat(file: string, cwd: string, modifiedAt = 't', title = file): SessionSummary {
   return {

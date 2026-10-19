@@ -15,7 +15,7 @@
  * that exists to say nothing.
  */
 
-import { IconFolder, Tooltip } from '@pi-desktop/ui';
+import { IconFolder, Tooltip } from '@bobble/ui';
 import { type JSX, useEffect, useState } from 'react';
 import { usePiStore } from '../state/pi-slice';
 

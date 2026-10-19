@@ -40,8 +40,8 @@
  * Driven by REAL tool events from mac-agent.ts (launch/snapshot/click/type/…)
  * so the pill always reflects what is actually happening.
  */
-import { MacHelperClient } from '@pi-desktop/pi-mac';
-import { createLogger } from '@pi-desktop/shared';
+import { MacHelperClient } from '@bobble/pi-mac';
+import { createLogger } from '@bobble/shared';
 import { showsMacOverlay } from '../background-mode';
 import {
   comboLabel,

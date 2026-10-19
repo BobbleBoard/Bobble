@@ -21,8 +21,8 @@
  * and FLIP glides never bend an edge) and draws cubic connectors beneath.
  */
 
-import type { OrgChartView, OrgNodeView } from '@pi-desktop/coordination';
-import { IconCheck } from '@pi-desktop/ui';
+import type { OrgChartView, OrgNodeView } from '@bobble/coordination';
+import { IconCheck } from '@bobble/ui';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /** Per-area task progress, keyed by area NAME (checklist group). */

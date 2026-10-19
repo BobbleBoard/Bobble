@@ -16,8 +16,8 @@
  * caller supplies the messages and whatever chrome is genuinely its own — a
  * briefing card, a back button, a live tail.
  */
-import type { AssistantMsg, ChatMsg, ToolResultMsg } from '@pi-desktop/engine';
-import { MessageRow } from '@pi-desktop/ui';
+import type { AssistantMsg, ChatMsg, ToolResultMsg } from '@bobble/engine';
+import { MessageRow } from '@bobble/ui';
 import type { ReactNode } from 'react';
 import { AssistantGroup } from './AssistantGroup';
 import { MessageErrorBoundary } from './MessageErrorBoundary';

@@ -8,7 +8,7 @@
  * generalised downloader because the two really are different jobs, and merging
  * them would mean a single call whose arguments only make sense half the time.
  */
-import type { ModelKind, ModelTask, StoredModel } from '@pi-desktop/model-store';
+import type { ModelKind, ModelTask, StoredModel } from '@bobble/model-store';
 
 export interface StoreDownloadRequest {
   readonly repo: string;

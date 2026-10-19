@@ -48,8 +48,8 @@ const { page, check, finish } = await launchApp('permission-help', {
   env: {
     PI_E2E_NO_SERVER: '1',
     HOME: home,
-    PI_DESKTOP_EXPLAINER_BASE_URL: mock.baseUrl,
-    PI_DESKTOP_EXPLAINER_MODEL: 'explainer',
+    BOBBLE_EXPLAINER_BASE_URL: mock.baseUrl,
+    BOBBLE_EXPLAINER_MODEL: 'explainer',
   },
   waitFor: '[data-testid="composer-input"]',
 });

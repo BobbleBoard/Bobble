@@ -30,7 +30,7 @@ function contract(overrides: Partial<Contract> = {}): Contract {
     input: 'design tokens + route list',
     output: 'AppShell component (typed props)',
     slot: 'src/AppShell.tsx',
-    available: { tools: ['read', 'write'], imports: ['@pi-desktop/ui'] },
+    available: { tools: ['read', 'write'], imports: ['@bobble/ui'] },
     reviewRubric: 'renders all routes; keyboard navigable',
     dependsOn: [],
     status: 'ready',
@@ -51,12 +51,12 @@ describe('ENGINEER_SYSTEM_PROMPT', () => {
     expect(ENGINEER_SYSTEM_PROMPT.toLowerCase()).toContain('never a diff');
   });
 
-  it('scopes imports to this standalone project (Fix 0 — no host `@pi-desktop/*` imports)', () => {
-    // The real slice-4 defect: an engineer imported the HOST app's `@pi-desktop/ui`
+  it('scopes imports to this standalone project (Fix 0 — no host `@bobble/*` imports)', () => {
+    // The real slice-4 defect: an engineer imported the HOST app's `@bobble/ui`
     // in a standalone project. The system prompt now forbids unrelated internal
     // packages while allowing declared / relative / genuine third-party imports.
     expect(ENGINEER_SYSTEM_PROMPT).toContain('Import ONLY from');
-    expect(ENGINEER_SYSTEM_PROMPT).toContain('@pi-desktop/*');
+    expect(ENGINEER_SYSTEM_PROMPT).toContain('@bobble/*');
     expect(ENGINEER_SYSTEM_PROMPT.toLowerCase()).toContain('standalone project');
     // Still permits the three legitimate import sources.
     expect(ENGINEER_SYSTEM_PROMPT).toContain('relative specifiers');
@@ -72,7 +72,7 @@ describe('buildEngineerPrompt', () => {
     expect(prompt).toContain('design tokens + route list');
     expect(prompt).toContain('AppShell component (typed props)');
     expect(prompt).toContain('read, write');
-    expect(prompt).toContain('@pi-desktop/ui');
+    expect(prompt).toContain('@bobble/ui');
     expect(prompt).toContain('renders all routes; keyboard navigable');
     // No dependencies + no region → those sections are absent.
     expect(prompt).not.toContain('DEPENDENCIES');
@@ -168,8 +168,8 @@ describe('AGENT_ENGINEER_SYSTEM_PROMPT (scoped, lore-free)', () => {
     expect(s).toContain('one self-contained module'.replace('one', 'ONE'));
     // The engineering handbook is carried.
     expect(s).toContain('legible to a worker who does not share your context');
-    // Import scoping preserved (no host @pi-desktop/* imports).
-    expect(s).toContain('@pi-desktop/*');
+    // Import scoping preserved (no host @bobble/* imports).
+    expect(s).toContain('@bobble/*');
     // The write flow addendum is included.
     expect(s).toContain('submit_contract');
     // A model that does NOT know the corporation exists — no org structure lore.

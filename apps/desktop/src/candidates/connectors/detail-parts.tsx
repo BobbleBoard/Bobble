@@ -4,8 +4,8 @@
  * Content is the same in all four, which is the point — what a connector IS
  * does not change with the layout it is shown in.
  */
-import type { McpMode } from '@pi-desktop/mcp-lite';
-import { Button, IconExternal, IconRefresh, Markdown, Spinner } from '@pi-desktop/ui';
+import type { McpMode } from '@bobble/mcp-lite';
+import { Button, IconExternal, IconRefresh, Markdown, Spinner } from '@bobble/ui';
 import { type CSSProperties, type JSX, type ReactNode, useEffect, useState } from 'react';
 import { cx } from '../../onboarding/cx';
 import {
@@ -497,7 +497,7 @@ export function SetupSection({
           );
         })}
         <p className="text-caption text-text-muted">
-          Stays on this Mac, in ~/.pi/desktop/mcp-connectors.json.
+          Stays on this Mac, in ~/.bobble/mcp-connectors.json.
         </p>
         <Button
           variant="accent"

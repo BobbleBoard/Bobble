@@ -3,7 +3,7 @@
  * the artifact main is holding, subscribes for live re-pops, and renders the
  * same <Canvas> full-window — no pi session, no chat chrome.
  */
-import { type Artifact, Canvas } from '@pi-desktop/canvas';
+import { type Artifact, Canvas } from '@bobble/canvas';
 import { useEffect, useState } from 'react';
 import { payloadToArtifact } from './artifacts';
 

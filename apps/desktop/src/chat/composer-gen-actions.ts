@@ -10,7 +10,7 @@
  * way any other phrasing does, and the button's job is back to what it says on
  * it — putting the words in the box.
  */
-import type { GenActionKey } from '@pi-desktop/ui';
+import type { GenActionKey } from '@bobble/ui';
 
 export type { GenActionKey };
 

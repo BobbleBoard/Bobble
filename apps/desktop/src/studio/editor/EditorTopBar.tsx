@@ -19,7 +19,7 @@ import {
   IconFolderOpen,
   IconPanelRight,
   IconShare,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type JSX, useEffect, useState } from 'react';
 import { copyFile, exportFile, revealFile } from '../../media/media-actions';
 import { sendToChat } from '../../media/send-to-chat';

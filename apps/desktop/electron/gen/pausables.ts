@@ -29,7 +29,7 @@
  * Nothing in here decides. It signals what it is told, and reports what it did.
  */
 import { execFileSync } from 'node:child_process';
-import { createLogger } from '@pi-desktop/shared';
+import { createLogger } from '@bobble/shared';
 
 const log = createLogger('desktop:pausables');
 

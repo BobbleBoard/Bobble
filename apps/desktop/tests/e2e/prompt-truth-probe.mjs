@@ -24,7 +24,7 @@ const TAP = path.join(OUT, 'tap.jsonl');
 writeFileSync(TAP, '');
 
 const MODEL = process.env.MODEL ?? 'qwen3.5-4b-mtp';
-const settingsPath = path.join(homedir(), '.pi/desktop/settings.json');
+const settingsPath = path.join(homedir(), '.bobble/settings.json');
 const backup = readFileSync(settingsPath, 'utf8');
 const settings = JSON.parse(backup);
 settings.modelSelection = { mode: 'model', modelId: MODEL };

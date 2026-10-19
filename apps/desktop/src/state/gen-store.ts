@@ -4,7 +4,7 @@
  * category tabs. Loads the vetted `MODALITY_CATALOG` as plain
  * {@link ModalityCatalogEntry} DTOs over the `gen:modality-catalog` IPC channel
  * (answered by the main-process gen-manager). The renderer NEVER value-imports
- * the `@pi-desktop/gen-service` barrel — only this DTO type crosses the boundary.
+ * the `@bobble/gen-service` barrel — only this DTO type crosses the boundary.
  */
 import { create } from 'zustand';
 import type { ModalityCatalogEntry } from '../../electron/gen/gen-ipc-contract';

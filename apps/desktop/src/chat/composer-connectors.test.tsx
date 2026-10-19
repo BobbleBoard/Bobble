@@ -4,7 +4,7 @@
  * a rule, then each installed connector — its mark, its name, a switch. A
  * switch is a checkbox row that keeps the menu open.
  */
-import { type AddMenuEntry, ComposerAddMenu } from '@pi-desktop/ui';
+import { type AddMenuEntry, ComposerAddMenu } from '@bobble/ui';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';

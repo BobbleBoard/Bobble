@@ -1,5 +1,5 @@
 {
-  "name": "@pi-desktop/themes",
+  "name": "@bobble/themes",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
-    "@pi-desktop/shared": "workspace:*",
+    "@bobble/shared": "workspace:*",
     "@types/node": "^24.10.9",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10"
@@ -25,6 +25,6 @@
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.8",
     "@fontsource-variable/source-serif-4": "^5.2.9",
-    "@pi-desktop/code-themes": "workspace:*"
+    "@bobble/code-themes": "workspace:*"
   }
 }

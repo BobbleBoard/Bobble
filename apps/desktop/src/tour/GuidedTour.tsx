@@ -9,7 +9,7 @@
  * that resizes does not leave them pointing at the old place. Esc closes it,
  * the arrow keys step through it, and with Reduce Motion nothing glides.
  */
-import { IconClose } from '@pi-desktop/ui';
+import { IconClose } from '@bobble/ui';
 import { type JSX, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { type Box, placeCard, resolveSteps, type Side, TOUR_STEPS } from './tour-steps';

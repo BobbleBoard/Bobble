@@ -17,7 +17,7 @@
  * that drawing, and if it is not quite, the finished card moves on from it
  * (diagram-handover.ts).
  */
-import { InlineWidget } from '@pi-desktop/canvas';
+import { InlineWidget } from '@bobble/canvas';
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import type { DiagramLiveRequest } from '../../electron/gen/diagram-contract';
 import { usePiStore } from '../state/pi-slice';

@@ -22,7 +22,7 @@
  * they appear when the pointer is over the row and go when it leaves — which
  * also keeps them off the cards while someone is reading them.
  */
-import { IconChevronLeft, IconChevronRight } from '@pi-desktop/ui';
+import { IconChevronLeft, IconChevronRight } from '@bobble/ui';
 import { type JSX, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { cx } from '../onboarding/cx';
 

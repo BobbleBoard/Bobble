@@ -1,4 +1,4 @@
-import { IconCheck, IconClose, ShimmerText, Spinner } from '@pi-desktop/ui';
+import { IconCheck, IconClose, ShimmerText, Spinner } from '@bobble/ui';
 import { IconSubagent } from '../tab-icons.tsx';
 import type { SubagentItem } from '../tabs/tab-model.ts';
 

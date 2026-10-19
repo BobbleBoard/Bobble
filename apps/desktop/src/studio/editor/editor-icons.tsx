@@ -1,6 +1,6 @@
 /**
  * The editor's glyphs — all from the app's own set (Hugeicons through
- * @pi-desktop/ui and its Glyph set). Nothing is drawn here and no brand mark
+ * @bobble/ui and its Glyph set). Nothing is drawn here and no brand mark
  * is used; a preset names what its glyph stands for, so a swap is one line.
  */
 import {
@@ -19,7 +19,7 @@ import {
   IconStar,
   IconStudio3d,
   IconSun,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import type { JSX } from 'react';
 
 const PRESET_GLYPHS: Record<string, (size: number) => JSX.Element> = {

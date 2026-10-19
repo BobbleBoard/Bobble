@@ -11,10 +11,10 @@
  * (MTP + EAGLE-3 + DFlash are the speculative-decoding "fast" pills; all use the
  * bolt. round-12: DFlash is real upstream now, reliable-publisher + engine pills.)
  * The pill chrome + per-hue colours live app-locally in `styles/global.css`
- * (`.pd-mm-pill*`) — deliberately NOT in @pi-desktop/ui (Wave B owns that) — and
+ * (`.pd-mm-pill*`) — deliberately NOT in @bobble/ui (Wave B owns that) — and
  * are tuned for AA contrast in both light and dark modes.
  */
-import { Glyph } from '@pi-desktop/ui';
+import { Glyph } from '@bobble/ui';
 import type { ReactNode } from 'react';
 import { IconBolt, IconEye, IconLock, IconShield, IconSparkle, IconWaveform } from './icons';
 import { type SpecMethod, VARIANT_LABEL } from './model-manager-logic';

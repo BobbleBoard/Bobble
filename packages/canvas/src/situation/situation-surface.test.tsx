@@ -1,4 +1,4 @@
-import type { CoordinationEvent } from '@pi-desktop/coordination';
+import type { CoordinationEvent } from '@bobble/coordination';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../test-utils.tsx';

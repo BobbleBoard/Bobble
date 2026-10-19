@@ -7,7 +7,7 @@
  * Notes and Messages are OFF until the person turns them on — on onboarding's
  * hands-on page, in Settings → Extensions, on the Connectors page or from the
  * composer's + menu. Read at every pi spawn (electron/apple/apple-apps-main.ts
- * publishes `PI_DESKTOP_APPLE_APPS`); a flip respawns the chat's pi when idle.
+ * publishes `BOBBLE_APPLE_APPS`); a flip respawns the chat's pi when idle.
  *
  * `migrated` records the one-time move from "always on" (see
  * ../apple-apps-migration.ts): what it decided, so the renderer can show its
@@ -15,7 +15,7 @@
  *
  * Pure (the renderer imports it): type, defaults, clamp.
  */
-import { APPLE_APPS, type AppleApp } from '@pi-desktop/mac-connectors/tool-names';
+import { APPLE_APPS, type AppleApp } from '@bobble/mac-connectors/tool-names';
 import { bool, type FeatureSettingsGroup, flatMerge, record } from './feature-group';
 
 export interface AppleAppsSettings {

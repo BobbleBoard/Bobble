@@ -22,7 +22,7 @@
  * foundation) — the provider pi is re-pointed at is chosen by the model's engine.
  */
 
-import type { LaunchMode } from '@pi-desktop/inference';
+import type { LaunchMode } from '@bobble/inference';
 import { useLlmStore } from './llm-store';
 import { useModelSelectionStore } from './model-selection-store';
 import { getModels, getPiState, restartPi, setModel } from './pi-connect';

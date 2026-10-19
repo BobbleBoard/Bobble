@@ -20,7 +20,7 @@
  * A link to anything the turn did not see stays an ordinary link. The model
  * can write a URL from memory; a chip would be the app vouching for it.
  */
-import type { ToolResultMsg } from '@pi-desktop/engine';
+import type { ToolResultMsg } from '@bobble/engine';
 import { parseSearchOutcome } from '../activity-mapping';
 
 /** One page the model saw in a turn. */

@@ -21,9 +21,9 @@ mkdirSync(path.join(home, '.pi', 'agent', 'sessions', 'proj'), { recursive: true
 const project = path.join(home, 'project');
 mkdirSync(project, { recursive: true });
 writeFileSync(path.join(project, 'notes.md'), '# notes\nthe mentioned file body\n'.repeat(40));
-mkdirSync(path.join(home, '.pi', 'desktop'), { recursive: true });
+mkdirSync(path.join(home, '.bobble'), { recursive: true });
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'mcp-connectors.json'),
+  path.join(home, '.bobble', 'mcp-connectors.json'),
   JSON.stringify(
     {
       version: 1,

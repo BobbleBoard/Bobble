@@ -1,6 +1,6 @@
 /*
- * @pi-desktop/canvas surface styles. Consumers load this once at the root,
- * after @pi-desktop/themes/themes.css and @pi-desktop/ui/styles.css. Rules
+ * @bobble/canvas surface styles. Consumers load this once at the root,
+ * after @bobble/themes/themes.css and @bobble/ui/styles.css. Rules
  * consume ONLY var(--pd-*) tokens; the surfaces render inside <ArtifactPanel>.
  */
 

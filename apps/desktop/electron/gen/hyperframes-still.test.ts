@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { JobQueue } from '@pi-desktop/gen-service';
+import { JobQueue } from '@bobble/gen-service';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isApng, readPngChunks, readPngFrame } from './apng.js';
 import {

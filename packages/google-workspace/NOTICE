@@ -1,4 +1,4 @@
-@pi-desktop/google-workspace
+@bobble/google-workspace
 ============================
 
 This package is Bobble's own TypeScript connector to Google's REST APIs. It

@@ -25,7 +25,7 @@
  *   - the FIT VERDICT for this machine, up front — "of course all of these are
  *     vram dependent, show a not recommended for this machine if it can't run".
  */
-import { IconCheck, IconChevronDown } from '@pi-desktop/ui';
+import { IconCheck, IconChevronDown } from '@bobble/ui';
 import { type JSX, useEffect, useRef, useState } from 'react';
 import { cx } from '../onboarding/cx';
 import { OrgAvatar } from '../settings/brand-icons';

@@ -28,7 +28,7 @@ const BIN =
   process.env.PI_MAC_BIN ??
   path.join(
     process.env.BOBBLE_APP ?? '/Applications/Bobble.app',
-    'Contents/Resources/app.asar.unpacked/node_modules/@pi-desktop/pi-mac/swift/.build/release/pi-mac',
+    'Contents/Resources/app.asar.unpacked/node_modules/@bobble/pi-mac/swift/.build/release/pi-mac',
   );
 const fail = (m) => {
   throw new Error(`mac-electron-ax-probe failed: ${m}`);

@@ -36,24 +36,24 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import type {
-  AgentToolResult,
-  ExtensionFactory,
-  ToolDefinition,
-} from '@mariozechner/pi-coding-agent';
-import type {
   RoleAgentCustomTool,
   RoleAgentRunInput,
   RoleAgentRunOutput,
   RoleAgentSeedFile,
   RunRoleAgentFn,
-} from '@pi-desktop/harness/corp';
+} from '@bobble/harness/corp';
+import type {
+  AgentToolResult,
+  ExtensionFactory,
+  ToolDefinition,
+} from '@mariozechner/pi-coding-agent';
 import { createCorpModelProvider, runRoleAgent, type SamplingMode } from './role-agent';
 
 /** The web-research tool names a role's allowlist may request (the CEO vision
  * turn). When any is present AND a {@link RunRoleAgentConfig.webResearchFactory} is
  * injected, that factory is installed for the run so the tools exist; the allowlist
  * still gates which of them the role may call. The names are kept local (not
- * imported from @pi-desktop/web-tools) so this module carries NO dependency on the
+ * imported from @bobble/web-tools) so this module carries NO dependency on the
  * web-tools package — the APP injects the concrete registrar, keeping the seam impl
  * loadable everywhere (incl. the Node type-stripping e2e drivers). */
 const WEB_TOOL_NAMES: ReadonlySet<string> = new Set(['web_search', 'web_fetch']);
@@ -64,10 +64,10 @@ const WEB_TOOL_NAMES: ReadonlySet<string> = new Set(['web_search', 'web_fetch'])
  * WEB_TOOL_NAMES}: when any is present AND a {@link
  * RunRoleAgentConfig.browserToolsFactory} is injected, that factory is installed so
  * the tools exist; the allowlist still gates which of them the role may call. The
- * names are kept LOCAL (not imported from @pi-desktop/browser-use) so this module
+ * names are kept LOCAL (not imported from @bobble/browser-use) so this module
  * carries NO dependency on the browser-use package and stays loadable everywhere
  * (incl. the Node type-stripping e2e drivers) — the APP injects the concrete
- * registrar. Kept in sync with @pi-desktop/browser-use/tool-names. */
+ * registrar. Kept in sync with @bobble/browser-use/tool-names. */
 const BROWSER_TOOL_NAMES: ReadonlySet<string> = new Set([
   'browser_navigate',
   'browser_snapshot',
@@ -467,7 +467,7 @@ export interface RunRoleAgentConfig {
   /**
    * The web-research registrar (spec §4 — the CEO vision turn researches
    * references). INJECTED by the app (corp-main.ts passes
-   * `(pi) => registerWebTools(pi)` from @pi-desktop/web-tools) so this seam carries
+   * `(pi) => registerWebTools(pi)` from @bobble/web-tools) so this seam carries
    * NO dependency on the web-tools package and stays loadable everywhere. Installed
    * ONLY for a run whose allowlist requests a web tool ({@link WEB_TOOL_NAMES}); the
    * allowlist still gates which tools the role may call. Absent → the vision turn

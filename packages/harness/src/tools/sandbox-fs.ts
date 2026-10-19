@@ -2,7 +2,7 @@
  * Sandbox-fenced file tools (blind-test round-2 #2 — the FILE-SPILL root cause).
  *
  * ROOT CAUSE. Round-1 rooted the pi child's *process* cwd at the per-conversation
- * sandbox (`~/.pi/desktop/sandbox/<id>/`), verified with lsof. That is NOT enough:
+ * sandbox (`~/.bobble/sandbox/<id>/`), verified with lsof. That is NOT enough:
  * pi's built-in `write`/`edit`/`read`/`ls` tools each bake in a `cwd` at
  * construction (`createXToolDefinition(cwd)`), then resolve a RELATIVE path
  * argument with `resolveToCwd(path, cwd)` — and in the desktop's RPC/`new_session`
@@ -33,7 +33,7 @@
  * UI stay identical to the built-ins, we only correct WHERE relative paths land
  * and fence escapes.
  *
- * Gated on `PI_DESKTOP_FS_FENCE=1` (the desktop sets it on every spawn) so a
+ * Gated on `BOBBLE_FS_FENCE=1` (the desktop sets it on every spawn) so a
  * plain CLI `pi` user of this extension keeps the unfenced built-ins.
  *
  * Electron-free (node fs/os/path only) so it stays unit-testable in the harness
@@ -55,14 +55,14 @@ import {
 import type { Static, TSchema } from '@sinclair/typebox';
 
 /** Env gate: the desktop sets this on every pi spawn (pi-main buildPiEnv). */
-export const FS_FENCE_ENV = 'PI_DESKTOP_FS_FENCE';
+export const FS_FENCE_ENV = 'BOBBLE_FS_FENCE';
 /** Env hint carrying the resolved sandbox/project cwd the desktop spawned pi at. */
-export const WORKSPACE_ROOT_ENV = 'PI_DESKTOP_WORKSPACE_ROOT';
+export const WORKSPACE_ROOT_ENV = 'BOBBLE_WORKSPACE_ROOT';
 
 /** Root under which every conversation's private sandbox lives (mirrors
  * electron/sandbox.ts `sandboxBaseDir`; kept local so this stays electron-free). */
 export function sandboxBaseDir(home: string = os.homedir()): string {
-  return path.join(home, '.pi', 'desktop', 'sandbox');
+  return path.join(home, '.bobble', 'sandbox');
 }
 
 /** Strip a trailing separator so root/prefix comparisons are exact. */
@@ -806,7 +806,7 @@ export function createSandboxFileTools(options: SandboxFsOptions = {}): AnyToolD
 
 /**
  * Register the sandbox-fenced file tools, overriding pi's built-ins by name.
- * No-op unless `PI_DESKTOP_FS_FENCE=1` — a plain CLI `pi` user keeps the built-ins.
+ * No-op unless `BOBBLE_FS_FENCE=1` — a plain CLI `pi` user keeps the built-ins.
  * Returns true when the override was installed (for tests / telemetry).
  */
 export function registerSandboxFileTools(

@@ -14,7 +14,7 @@
  * The ring vs spinner rule lives in {@link composerPill} — a ring ONLY where a
  * real number exists.
  */
-import { Spinner } from '@pi-desktop/ui';
+import { Spinner } from '@bobble/ui';
 import { useLlmStore } from '../state/llm-store';
 import { usePiStore } from '../state/pi-slice';
 import { useViewedAsk } from './AskCard';

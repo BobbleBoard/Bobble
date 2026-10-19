@@ -1,10 +1,10 @@
 /**
  * Apple Foundation Models `streamSimple` for pi's custom `afm-stream` API.
  *
- * Bridges @pi-desktop/afm's `streamAfm` (which spawns the Swift `pi-afm` helper
+ * Bridges @bobble/afm's `streamAfm` (which spawns the Swift `pi-afm` helper
  * and streams NDJSON deltas from the on-device model) into pi's
  * AssistantMessageEventStream, exactly per docs/custom-provider.md — mirroring
- * @pi-desktop/provider-llamacpp's stream handler but far simpler: the on-device
+ * @bobble/provider-llamacpp's stream handler but far simpler: the on-device
  * base model is a text streamer with limited tool use, so we translate pi's
  * Context into a single {@link AfmRequest} (instructions + prior turns + the live
  * user prompt) and emit ONE streamed text block. No tool-call parsing/repair.
@@ -13,6 +13,14 @@
  * unit-test with a fake stream, no real `pi-afm` binary required.
  */
 
+import {
+  AfmAbortError,
+  type AfmMessage,
+  type AfmRequest,
+  type AfmStreamResult,
+  streamAfm as realStreamAfm,
+  type StreamAfmOptions,
+} from '@bobble/afm';
 import {
   type Api,
   type AssistantMessage,
@@ -25,14 +33,6 @@ import {
   type SimpleStreamOptions,
   type TextContent,
 } from '@mariozechner/pi-ai';
-import {
-  AfmAbortError,
-  type AfmMessage,
-  type AfmRequest,
-  type AfmStreamResult,
-  streamAfm as realStreamAfm,
-  type StreamAfmOptions,
-} from '@pi-desktop/afm';
 
 /** The streamAfm surface this module depends on (injectable for tests). */
 export type StreamAfmFn = (
@@ -41,12 +41,12 @@ export type StreamAfmFn = (
 ) => Promise<AfmStreamResult>;
 
 export interface AfmStreamDeps {
-  /** Injectable streamAfm (tests). Defaults to the real @pi-desktop/afm one. */
+  /** Injectable streamAfm (tests). Defaults to the real @bobble/afm one. */
   readonly streamAfmImpl?: StreamAfmFn;
   /**
    * Explicit `pi-afm` helper binary path. The desktop app injects the resolved
    * bundle path here; when undefined, streamAfm falls back to
-   * `PI_AFM_HELPER_PATH` / the dev build (see @pi-desktop/afm helper-path).
+   * `PI_AFM_HELPER_PATH` / the dev build (see @bobble/afm helper-path).
    */
   readonly helperPath?: string;
 }

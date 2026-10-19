@@ -28,11 +28,11 @@ import { probeHome } from './harness.mjs';
 const MODEL = process.env.MODEL ?? 'qwen3.5-4b-mtp';
 const OUT = process.env.OUT ?? path.join(tmpdir(), 'vision-default');
 mkdirSync(OUT, { recursive: true });
-const CACHE = process.env.PI_DESKTOP_CACHE_DIR ?? path.join(homedir(), '.cache', 'bobble');
-const LIBRARY = process.env.PI_DESKTOP_MODELS_DIR ?? path.join(homedir(), 'Bobble', 'Models');
+const CACHE = process.env.BOBBLE_CACHE_DIR ?? path.join(homedir(), '.cache', 'bobble');
+const LIBRARY = process.env.BOBBLE_MODELS_DIR ?? path.join(homedir(), 'Bobble', 'Models');
 const home = probeHome('vision-default');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({ userMode: 'power', modelSelection: { mode: 'model', modelId: MODEL } }),
 );
 const userData = mkdtempSync(path.join(tmpdir(), 'vision-udd-'));
@@ -96,8 +96,8 @@ const app = await _electron.launch({
   env: {
     ...process.env,
     HOME: home,
-    PI_DESKTOP_CACHE_DIR: CACHE,
-    PI_DESKTOP_MODELS_DIR: LIBRARY,
+    BOBBLE_CACHE_DIR: CACHE,
+    BOBBLE_MODELS_DIR: LIBRARY,
     PI_E2E: '1',
     PI_E2E_BACKGROUND: '1',
   },

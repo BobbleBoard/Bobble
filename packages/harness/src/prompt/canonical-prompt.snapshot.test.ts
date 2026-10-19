@@ -131,7 +131,7 @@ function rig() {
 
 /** Everything the model is sent for one fresh chat's first turn. */
 async function surface(mode: '0' | '1') {
-  process.env.PI_DESKTOP_TOOL_CLI = mode;
+  process.env.BOBBLE_TOOL_CLI = mode;
   const r = rig();
   await r.fire('session_start', { type: 'session_start', reason: 'startup' });
   const results = await r.fire('before_agent_start', {
@@ -154,10 +154,10 @@ async function surface(mode: '0' | '1') {
   return { systemPrompt, advertised: r.activeTools(), tools };
 }
 
-const OLD_CLI = process.env.PI_DESKTOP_TOOL_CLI;
+const OLD_CLI = process.env.BOBBLE_TOOL_CLI;
 afterEach(() => {
-  if (OLD_CLI === undefined) delete process.env.PI_DESKTOP_TOOL_CLI;
-  else process.env.PI_DESKTOP_TOOL_CLI = OLD_CLI;
+  if (OLD_CLI === undefined) delete process.env.BOBBLE_TOOL_CLI;
+  else process.env.BOBBLE_TOOL_CLI = OLD_CLI;
 });
 
 describe('the canonical prompt and tool surface (byte-identical snapshot)', () => {

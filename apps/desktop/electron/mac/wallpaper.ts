@@ -28,7 +28,7 @@ import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { createLogger } from '@pi-desktop/shared';
+import { createLogger } from '@bobble/shared';
 
 const log = createLogger('desktop:mac-wallpaper');
 const execFileAsync = promisify(execFile);

@@ -46,7 +46,7 @@ sysctl -n machdep.cpu.brand_string
 
 ```bash
 pnpm install
-pnpm --filter @pi-desktop/cluster test
+pnpm --filter @bobble/cluster test
 ```
 
 Then run discovery live and paste the output:

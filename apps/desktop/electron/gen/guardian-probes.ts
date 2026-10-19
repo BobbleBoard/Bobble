@@ -29,7 +29,7 @@ import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { cpus, freemem, loadavg, platform, totalmem } from 'node:os';
 import { promisify } from 'node:util';
-import type { PressureProbes } from '@pi-desktop/inference';
+import type { PressureProbes } from '@bobble/inference';
 
 const execFileAsync = promisify(execFile);
 

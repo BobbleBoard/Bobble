@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/mac-computer-use — a pi extension that gives the model a set of
+ * @bobble/mac-computer-use — a pi extension that gives the model a set of
  * `mac_*` tools to DRIVE any Mac app (snapshot/click/type/key/scroll/launch) via
  * the pi-mac Accessibility + CGEvent helper hosted in Electron main.
  *

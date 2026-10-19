@@ -5,7 +5,7 @@ import {
   type IconProps,
   IconSparkles,
   IconTerminal,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import type { ComponentType } from 'react';
 import {
   IconAudio,

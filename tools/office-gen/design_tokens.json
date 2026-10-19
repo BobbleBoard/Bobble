@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedFrom": "packages/design-kit/src/kits/*.json — do not edit; run `pnpm --filter @pi-desktop/design-kit export-tokens`",
+  "generatedFrom": "packages/design-kit/src/kits/*.json — do not edit; run `pnpm --filter @bobble/design-kit export-tokens`",
   "default": "paper-blue",
   "order": [
     "paper-blue",

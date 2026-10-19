@@ -11,8 +11,8 @@
  */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import type { ModalityModel, WeightFile } from '@pi-desktop/gen-service';
-import { entryDir, type ModelKind, shelfDir, shelfFor } from '@pi-desktop/model-store';
+import type { ModalityModel, WeightFile } from '@bobble/gen-service';
+import { entryDir, type ModelKind, shelfDir, shelfFor } from '@bobble/model-store';
 import type { GenModuleMeta } from './gen-modules';
 
 /** The store's kind for a catalog modality (the shelf a repo lands on). */

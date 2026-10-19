@@ -39,7 +39,7 @@ import {
   IconPlus,
   ScrollArea,
   Switch,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { parseTaskDraft, type ScheduledTask } from '../../../electron/scheduled/schedule-logic';
 import type { TaskDraft, TaskRun } from '../../../electron/scheduled/scheduled-contract';

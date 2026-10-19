@@ -5,7 +5,7 @@
  * it does for you, and "Got it" bottom right. Esc, Got it, or a click on the
  * scrim dismisses it for good. With Reduce Motion the demo shows its rest state.
  */
-import { agentCursorSvg } from '@pi-desktop/shared';
+import { agentCursorSvg } from '@bobble/shared';
 import { type JSX, type ReactNode, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { navigate } from '../state/app-nav-store';

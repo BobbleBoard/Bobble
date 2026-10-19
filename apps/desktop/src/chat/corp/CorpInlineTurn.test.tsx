@@ -22,13 +22,13 @@ import {
   MOCK_TASK_ID,
   reduceSituation,
   type SituationState,
-} from '@pi-desktop/canvas';
+} from '@bobble/canvas';
 import type {
   ChecklistItem,
   CoordinationEvent,
   OrgChartView,
   WorkerTranscriptView,
-} from '@pi-desktop/coordination';
+} from '@bobble/coordination';
 import type { ReactNode } from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

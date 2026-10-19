@@ -11,8 +11,8 @@
  * disabled under prefers-reduced-motion.
  */
 
-import type { ExerciseSessionView } from '@pi-desktop/coordination';
-import { IconCheck, IconCompass, IconEye, IconTerminal, ShimmerText } from '@pi-desktop/ui';
+import type { ExerciseSessionView } from '@bobble/coordination';
+import { IconCheck, IconCompass, IconEye, IconTerminal, ShimmerText } from '@bobble/ui';
 import { useEffect, useRef, useState } from 'react';
 
 export interface ExercisePanelProps {

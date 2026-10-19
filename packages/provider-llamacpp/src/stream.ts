@@ -11,6 +11,8 @@
  * live server.
  */
 import { readFileSync } from 'node:fs';
+import { autoThinkingBudget, REASONING_BUDGET_MESSAGE } from '@bobble/inference/reasoning-budget';
+import { type BlindReason, blindNote } from '@bobble/inference/vision-launch';
 import {
   type Api,
   type AssistantMessage,
@@ -24,11 +26,6 @@ import {
   type TextContent,
   type ToolCall,
 } from '@mariozechner/pi-ai';
-import {
-  autoThinkingBudget,
-  REASONING_BUDGET_MESSAGE,
-} from '@pi-desktop/inference/reasoning-budget';
-import { type BlindReason, blindNote } from '@pi-desktop/inference/vision-launch';
 import {
   cleanProviderError,
   dropStaleScreenshots,
@@ -214,13 +211,13 @@ interface OAIMessage {
 /**
  * Can the server this provider talks to actually see an image?
  *
- * Published by the desktop host at spawn (`PI_DESKTOP_VISION`), because the
+ * Published by the desktop host at spawn (`BOBBLE_VISION`), because the
  * child cannot otherwise know: llama-server launched WITHOUT `--mmproj` accepts
  * a request carrying `image_url` parts and simply cannot decode them. Absent
  * (a plain CLI pi, or any host that doesn't publish it) → assume vision works
  * and change nothing, so this can only ever downgrade a KNOWN-blind server.
  */
-export const VISION_STATE_FILE_ENV = 'PI_DESKTOP_VISION_FILE';
+export const VISION_STATE_FILE_ENV = 'BOBBLE_VISION_FILE';
 
 export function serverCanSeeImages(
   env: Record<string, string | undefined> = process.env,
@@ -229,7 +226,7 @@ export function serverCanSeeImages(
   /*
    * READ THE LIVE STATE, NOT A SPAWN-TIME SNAPSHOT.
    *
-   * `PI_DESKTOP_VISION` is fixed when a process starts. A SUBAGENT spawns
+   * `BOBBLE_VISION` is fixed when a process starts. A SUBAGENT spawns
    * mid-turn — usually before anything has asked for vision — so it inherited
    * `0` and kept it for its whole life, even after the server relaunched
    * multimodal. The user, watching one: "the subagent says it's in 'text only mode'".
@@ -266,7 +263,7 @@ export function visionState(
       // Fall through to the env snapshot.
     }
   }
-  return { canSee: !(env.PI_DESKTOP_VISION ?? '1').startsWith('0') };
+  return { canSee: !(env.BOBBLE_VISION ?? '1').startsWith('0') };
 }
 
 /**
@@ -556,7 +553,7 @@ export function createFetchWhenBack(
      * Is the app holding the server parked on purpose (engine-held.ts)? While
      * it is, the wait runs on past `waitMs`, up to `heldMaxMs`: the memory
      * guard brings the model back when memory returns, and a turn waiting for
-     * that is not an error. Defaults to reading `PI_DESKTOP_ENGINE_FILE`.
+     * that is not an error. Defaults to reading `BOBBLE_ENGINE_FILE`.
      */
     readonly held?: () => EngineHold;
     readonly heldMaxMs?: number;

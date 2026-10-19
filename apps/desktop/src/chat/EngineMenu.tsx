@@ -25,8 +25,8 @@
  * engine + method by hand, calibration's verdict notwithstanding.
  */
 
-import { sayIfRaw } from '@pi-desktop/shared';
-import { Glyph, IconButton, Popover, PopoverContent, PopoverTrigger, Switch } from '@pi-desktop/ui';
+import { sayIfRaw } from '@bobble/shared';
+import { Glyph, IconButton, Popover, PopoverContent, PopoverTrigger, Switch } from '@bobble/ui';
 import { useEffect, useMemo, useState } from 'react';
 import type { EngineState, LlmCompanion } from '../../electron/ipc-contract';
 import {

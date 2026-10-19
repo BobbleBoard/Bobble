@@ -5,7 +5,7 @@ const OUT = process.env.OUT ?? '/tmp';
 const app = await _electron.launch({
   args: ['.'],
   cwd: process.cwd(),
-  env: { ...process.env, PI_E2E: '1', PI_E2E_BACKGROUND: '1', PI_DESKTOP_TRIPO: '1' },
+  env: { ...process.env, PI_E2E: '1', PI_E2E_BACKGROUND: '1', BOBBLE_TRIPO: '1' },
 });
 const win = await app.firstWindow();
 await win.waitForLoadState('domcontentloaded');

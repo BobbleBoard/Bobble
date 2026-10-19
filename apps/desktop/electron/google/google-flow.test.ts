@@ -1,6 +1,6 @@
 import http from 'node:http';
-import type { FetchLike } from '@pi-desktop/google-workspace/oauth';
-import { SCOPE } from '@pi-desktop/google-workspace/scopes';
+import type { FetchLike } from '@bobble/google-workspace/oauth';
+import { SCOPE } from '@bobble/google-workspace/scopes';
 import { describe, expect, it } from 'vitest';
 import { createSecretBox, type SafeStorageLike } from '../devices/secret-box';
 import { isAllowedGoogleLink } from './google-contract';

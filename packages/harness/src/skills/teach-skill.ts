@@ -67,7 +67,7 @@ export function skillBody(markdown: string): string {
 
 /** The teach skill's text from the app's bundled skills, or null when there is none. */
 export function loadTeachSkill(env: Record<string, string | undefined>): string | null {
-  const dir = env.PI_DESKTOP_SKILLS_DIR;
+  const dir = env.BOBBLE_SKILLS_DIR;
   if (dir === undefined || dir === '') return null;
   try {
     return skillBody(readFileSync(join(dir, 'teach', 'SKILL.md'), 'utf8'));

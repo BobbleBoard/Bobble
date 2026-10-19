@@ -107,7 +107,7 @@ const HELPER =
   process.env.PI_MAC_BIN ??
   path.join(
     BUNDLE,
-    'Contents/Resources/app.asar.unpacked/node_modules/@pi-desktop/pi-mac/swift/.build/release/pi-mac',
+    'Contents/Resources/app.asar.unpacked/node_modules/@bobble/pi-mac/swift/.build/release/pi-mac',
   );
 await osa('tell application "Calculator" to quit');
 await sleep(900);

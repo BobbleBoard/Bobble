@@ -1,4 +1,4 @@
-import { Button, Spinner } from '@pi-desktop/ui';
+import { Button, Spinner } from '@bobble/ui';
 import { useEffect, useReducer, useState } from 'react';
 import type { MediaPreviewStatus } from '../tabs/tab-model.ts';
 import { previewFailure, previewStatus } from './preview-failure';

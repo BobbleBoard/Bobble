@@ -6,7 +6,7 @@
  *   (b) the canvas file-tree root — file tabs root their tree at the active
  *       project (see chat/canvas/file-tabs.ts, which reads `activePath`).
  *
- * The list + active id persist in main (`~/.pi/desktop/projects.json` via the
+ * The list + active id persist in main (`~/.bobble/projects.json` via the
  * `project:*` IPC). This store mirrors them for the `ProjectPicker` chip and
  * drives the working-folder side effects on change.
  */

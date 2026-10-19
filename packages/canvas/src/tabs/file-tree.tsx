@@ -1,4 +1,4 @@
-import { FileExtIcon, IconChevronDown, IconChevronRight, IconSearch } from '@pi-desktop/ui';
+import { FileExtIcon, IconChevronDown, IconChevronRight, IconSearch } from '@bobble/ui';
 import { type ReactNode, useMemo, useState } from 'react';
 import { IconFolder } from '../tab-icons.tsx';
 import type { FileTreeNode } from './tab-model.ts';

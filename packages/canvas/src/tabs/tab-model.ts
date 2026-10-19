@@ -1,5 +1,5 @@
-import type { CoordinationEvent } from '@pi-desktop/coordination';
-import type { DiffFileData } from '@pi-desktop/ui';
+import type { CoordinationEvent } from '@bobble/coordination';
+import type { DiffFileData } from '@bobble/ui';
 import type { ReactNode } from 'react';
 import type { Artifact } from '../model.ts';
 import type { NodeTiming } from '../situation/situation-model.ts';

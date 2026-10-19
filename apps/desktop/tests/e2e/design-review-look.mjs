@@ -53,7 +53,7 @@ const mkSession = (name, text, stepMs) => {
         version: 3,
         id: `sess-${name}`,
         timestamp: new Date(stamp).toISOString(),
-        cwd: path.join(home, '.pi/desktop/sandbox', `conv-${name}`),
+        cwd: path.join(home, '.bobble/sandbox', `conv-${name}`),
       }),
       l({
         type: 'message',

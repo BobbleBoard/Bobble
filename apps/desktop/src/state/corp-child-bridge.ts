@@ -19,8 +19,8 @@
  * logic, and the corp store stays the single owner of what each role said.
  */
 
-import type { OrgNodeView } from '@pi-desktop/coordination';
-import type { ChatMsg, ContentBlock } from '@pi-desktop/engine';
+import type { OrgNodeView } from '@bobble/coordination';
+import type { ChatMsg, ContentBlock } from '@bobble/engine';
 import { useChildAgentStore } from './child-agent-store';
 import { type CorpBlock, useCorpStore } from './corp-store';
 

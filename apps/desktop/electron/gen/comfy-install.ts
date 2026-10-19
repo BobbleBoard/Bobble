@@ -15,7 +15,7 @@
  *     Node with fakes — NO multi-GB download and NO real install ever runs in a
  *     test (mirrors the gen-service vitest note).
  *   - Self-contained: it re-declares its own plain types instead of importing
- *     @pi-desktop/gen-service (which is not yet an apps/desktop dependency — the
+ *     @bobble/gen-service (which is not yet an apps/desktop dependency — the
  *     app-wiring lane adds that). Pack ids intentionally MATCH the gen-service
  *     catalog ids (`ltx-2`, `ace-step`, …) so the app maps a catalog entry to its
  *     download pack by id.

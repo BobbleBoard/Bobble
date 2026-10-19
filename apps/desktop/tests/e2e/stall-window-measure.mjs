@@ -36,8 +36,8 @@ const OUT = process.env.OUT ?? path.join(REPO, '.corp-runs', 'stall-window');
 const ENGINES = (process.env.ENGINES ?? 'rapid-mlx,llamacpp').split(',').map((s) => s.trim());
 /** `prefill` (cold/warm prefill timings) and/or `toolcall` (a long write's delta timeline). */
 const PARTS = new Set((process.env.PARTS ?? 'prefill,toolcall').split(',').map((s) => s.trim()));
-const CACHE = process.env.PI_DESKTOP_CACHE_DIR ?? path.join(homedir(), '.cache', 'bobble');
-const LIBRARY = process.env.PI_DESKTOP_MODELS_DIR ?? path.join(homedir(), 'Bobble', 'Models');
+const CACHE = process.env.BOBBLE_CACHE_DIR ?? path.join(homedir(), '.cache', 'bobble');
+const LIBRARY = process.env.BOBBLE_MODELS_DIR ?? path.join(homedir(), 'Bobble', 'Models');
 const MLX_MODEL = path.join(LIBRARY, 'LLM', 'MLX', 'mlx-community__qwen3.5-4b-mlx-8bit');
 const GGUF_MODEL = path.join(LIBRARY, 'LLM', 'qwen3.5-4b-mtp', 'Qwen3.5-4B-Q8_0.gguf');
 const LLAMA_SERVER = path.join(CACHE, 'llamacpp', 'b10603', 'llama-b10603', 'llama-server');

@@ -1,7 +1,7 @@
 # Local/dev packaging config. Release packaging (dmg, notarization,
 # auto-update) hardens in W11; this exists so `pnpm ship:local` can put a
 # runnable "Bobble.app" in /Applications at any time.
-appId: app.pidesktop.desktop
+appId: app.bobble.desktop
 productName: Bobble
 directories:
   output: release
@@ -9,13 +9,13 @@ directories:
 # bundle). electron-builder ALSO copies the production dependency tree from
 # package.json into the asar automatically — that is how the runtime-loaded
 # workspace packages get bundled without appearing in any import graph:
-#   - @pi-desktop/provider-llamacpp, @pi-desktop/harness, @pi-desktop/web-tools
+#   - @bobble/provider-llamacpp, @bobble/harness, @bobble/web-tools
 #     ride along as `dependencies` (apps/desktop/package.json) purely so they
-#     land at <asar>/node_modules/@pi-desktop/<pkg>/src/index.ts, where pi loads
+#     land at <asar>/node_modules/@bobble/<pkg>/src/index.ts, where pi loads
 #     them via `-e` (see electron/pi/pi-main.ts + electron/app-paths.ts). The
 #     desktop app never imports them; the dependency entry IS the bundling
 #     mechanism.
-#   - @pi-desktop/canvas carries its harness/ dir, served over pd-preview://.
+#   - @bobble/canvas carries its harness/ dir, served over pd-preview://.
 # Their .ts entry points + transitive deps stay INSIDE the asar on purpose: the
 # ELECTRON_RUN_AS_NODE pi child has the asar fs shim, and Node module resolution
 # only stays coherent when the whole tree shares the asar path (see app-paths.ts).
@@ -25,9 +25,9 @@ files:
   # The UI package's component browser (Ladle): its config, its 3 MB static
   # build and the stories. The renderer bundles the components themselves
   # (dist/); none of this is read at run time.
-  - '!**/node_modules/@pi-desktop/ui/.ladle{,/**}'
-  - '!**/node_modules/@pi-desktop/ui/build{,/**}'
-  - '!**/node_modules/@pi-desktop/ui/**/*.stories.*'
+  - '!**/node_modules/@bobble/ui/.ladle{,/**}'
+  - '!**/node_modules/@bobble/ui/build{,/**}'
+  - '!**/node_modules/@bobble/ui/**/*.stories.*'
 # Bundled skills (SKILL.md playbooks + their LICENSE/attribution) ship OUTSIDE
 # the asar at <Resources>/skills so the main process can cpSync a chosen folder
 # into ~/.pi/agent/skills/<id> (skills-main.ts resolves process.resourcesPath).
@@ -112,22 +112,22 @@ asarUnpack:
   # The `pi-afm` Swift helper (Apple Foundation Models bridge) is a mach-o binary
   # spawned by both the main process (`--check`) and the pi child (streamAfm).
   # A mach-o cannot be exec'd from inside the asar (the fs shim covers reads, not
-  # execve), so unpack the whole @pi-desktop/afm package to real disk; afm-main.ts
+  # execve), so unpack the whole @bobble/afm package to real disk; afm-main.ts
   # rewrites the resolved app.asar path → app.asar.unpacked so `spawn` finds it.
-  - node_modules/@pi-desktop/afm/**
+  - node_modules/@bobble/afm/**
   # The `pi-mac` Swift helper (Mac computer-use: indexed AX-tree snapshot +
   # CGEvent click/type/key/scroll) is likewise a mach-o that main spawns
-  # (`pi-mac --serve`), so the whole @pi-desktop/pi-mac package is unpacked to
+  # (`pi-mac --serve`), so the whole @bobble/pi-mac package is unpacked to
   # real disk; mac-agent.ts rewrites the resolved app.asar path →
   # app.asar.unpacked so `spawn` finds it. Spawning from main (not the pi child)
   # is what binds the Accessibility + Screen-Recording TCC grants to the signed
   # Bobble.app bundle.
-  - node_modules/@pi-desktop/pi-mac/**
+  - node_modules/@bobble/pi-mac/**
   # The gen3d 3D-engine sidecar is a uv/Python program (packages/gen3d-engine,
   # rides along as a `dependencies` entry). uv + python cannot exec server.py
   # from inside the asar, so unpack the package to real disk; gen3d-main.ts
   # resolves <Resources>/app.asar.unpacked/…/gen3d-engine/python/server.py.
-  - node_modules/@pi-desktop/gen3d-engine/**
+  - node_modules/@bobble/gen3d-engine/**
 mac:
   target: dir
   category: public.app-category.developer-tools

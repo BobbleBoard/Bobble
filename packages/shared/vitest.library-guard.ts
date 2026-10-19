@@ -33,9 +33,9 @@ import { join } from 'node:path';
 import { afterAll } from 'vitest';
 
 const scratch = join(tmpdir(), `pd-test-library-${randomUUID()}`);
-process.env.PI_DESKTOP_MODELS_DIR = join(scratch, 'Models');
-if (process.env.PI_DESKTOP_CACHE_DIR === undefined || process.env.PI_DESKTOP_CACHE_DIR === '') {
-  process.env.PI_DESKTOP_CACHE_DIR = join(scratch, 'cache');
+process.env.BOBBLE_MODELS_DIR = join(scratch, 'Models');
+if (process.env.BOBBLE_CACHE_DIR === undefined || process.env.BOBBLE_CACHE_DIR === '') {
+  process.env.BOBBLE_CACHE_DIR = join(scratch, 'cache');
 }
 
 afterAll(() => {

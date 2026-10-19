@@ -1,4 +1,4 @@
-import { getModel, type ModalityModel } from '@pi-desktop/gen-service';
+import { getModel, type ModalityModel } from '@bobble/gen-service';
 import { describe, expect, it } from 'vitest';
 import { buildComfyImageJob, isComfyImageModel } from './image-dispatch';
 

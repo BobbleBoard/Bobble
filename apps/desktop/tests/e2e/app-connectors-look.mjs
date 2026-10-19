@@ -282,9 +282,7 @@ function snapper(page, check) {
       { timeout: 8000 },
     );
     await snap('07-google-setup-connected');
-    const googleFile = JSON.parse(
-      readFileSync(path.join(home, '.pi', 'desktop', 'google.json'), 'utf8'),
-    );
+    const googleFile = JSON.parse(readFileSync(path.join(home, '.bobble', 'google.json'), 'utf8'));
     check(
       googleFile.client?.clientId === 'fake-client-id.apps.googleusercontent.com',
       'google.json keeps the client id',
@@ -308,9 +306,7 @@ function snapper(page, check) {
     await page.waitForSelector('[data-testid="onboarding-setup"]', { timeout: 15_000 });
     await page.click('[data-testid="onboarding-finish"]');
     await page.waitForSelector('[data-testid="composer-input"]', { timeout: 20_000 });
-    const settings = JSON.parse(
-      readFileSync(path.join(home, '.pi', 'desktop', 'settings.json'), 'utf8'),
-    );
+    const settings = JSON.parse(readFileSync(path.join(home, '.bobble', 'settings.json'), 'utf8'));
     check(settings.appleApps?.enabled === true, 'Apple apps is on in settings');
     check(
       JSON.stringify(settings.appleApps?.apps) ===
@@ -368,7 +364,7 @@ function snapper(page, check) {
     );
     await sleep(500);
     check(
-      JSON.parse(readFileSync(path.join(home, '.pi', 'desktop', 'settings.json'), 'utf8')).appleApps
+      JSON.parse(readFileSync(path.join(home, '.bobble', 'settings.json'), 'utf8')).appleApps
         ?.messagesReadOnly === false,
       'Messages read only off persists',
     );
@@ -389,9 +385,7 @@ function snapper(page, check) {
       '[data-testid="settings-app-connectors"] [data-testid="apple-apps-switch"] >> text=Off',
     );
     await sleep(600);
-    const afterOff = JSON.parse(
-      readFileSync(path.join(home, '.pi', 'desktop', 'settings.json'), 'utf8'),
-    );
+    const afterOff = JSON.parse(readFileSync(path.join(home, '.bobble', 'settings.json'), 'utf8'));
     check(afterOff.appleApps?.enabled === false, 'Apple Off from Settings persists');
     await snap('10-settings-apple-off');
     await page.click(
@@ -476,7 +470,7 @@ function snapper(page, check) {
 
 {
   const home = probeHome('app-connectors-migration');
-  const desk = path.join(home, '.pi', 'desktop');
+  const desk = path.join(home, '.bobble');
   // A settings document from before the switch (no `appleApps`), and a morning
   // brief that turns on the old `personal` capability.
   writeFileSync(

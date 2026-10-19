@@ -12,8 +12,8 @@
  * desktop app: two dropdowns side by side, a searchable list in each, a diff
  * preview under each, then a code-font field.
  */
-import { resolveCodeTheme } from '@pi-desktop/code-themes';
-import { Input, SegmentedControl } from '@pi-desktop/ui';
+import { resolveCodeTheme } from '@bobble/code-themes';
+import { Input, SegmentedControl } from '@bobble/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useSettingsStore } from '../../state/settings-store';
 import { SettingRow, SettingSection } from '../parts';

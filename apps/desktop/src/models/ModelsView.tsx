@@ -28,8 +28,8 @@ import {
   DEFAULT_RECOMMENDED_AUTHORS,
   type PublisherDomain,
   reliableAuthorsForDomains,
-} from '@pi-desktop/inference/catalog';
-import { sayIfRaw } from '@pi-desktop/shared';
+} from '@bobble/inference/catalog';
+import { sayIfRaw } from '@bobble/shared';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,7 +51,7 @@ import {
   ScrollArea,
   Spinner,
   writeClipboardText,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   DatasetHitDTO,

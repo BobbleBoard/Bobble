@@ -13,7 +13,7 @@
  *  - Animate (SkinTokens rig / ARDY motion): AnimatePanel.
  */
 
-import { sayIfRaw } from '@pi-desktop/shared';
+import { sayIfRaw } from '@bobble/shared';
 import type { JSX, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { Gen3dModelId, Gen3dRole } from '../../electron/gen3d/gen3d-contract';

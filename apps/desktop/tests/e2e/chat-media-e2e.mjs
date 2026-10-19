@@ -23,7 +23,7 @@ const ASK =
   process.env.ASK ?? 'Use your speech tool to read this out loud: "Bobble can speak now."';
 const CAP_MS = Number(process.env.CAP_MS ?? 420_000);
 
-const settingsPath = path.join(homedir(), '.pi/desktop/settings.json');
+const settingsPath = path.join(homedir(), '.bobble/settings.json');
 const backup = readFileSync(settingsPath, 'utf8');
 const settings = JSON.parse(backup);
 settings.modelSelection = { mode: 'model', modelId: MODEL };

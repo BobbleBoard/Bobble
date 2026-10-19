@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/mcp-lite — MCP stdio client, lite proxy mode, and native-mode
+ * @bobble/mcp-lite — MCP stdio client, lite proxy mode, and native-mode
  * registrar (workstream W8).
  *
  * The default export of {@link ./extension} is the pi extension factory loaded
@@ -8,7 +8,7 @@
  */
 import mcpLiteDefault from './extension';
 
-export const packageName = '@pi-desktop/mcp-lite';
+export const packageName = '@bobble/mcp-lite';
 
 export {
   type BashCliHandle,

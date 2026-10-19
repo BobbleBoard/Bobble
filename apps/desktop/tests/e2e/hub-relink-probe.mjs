@@ -8,8 +8,8 @@
  * links, so it saw none of them. storage/hub-relink.ts puts the links back
  * from runLibraryMigration; this proves the boot path does it.
  *
- * A scratch world only: a scratch support root (PI_DESKTOP_CACHE_DIR) and a
- * scratch library (PI_DESKTOP_MODELS_DIR), with PI_DESKTOP_MIGRATE_LIBRARY=1
+ * A scratch world only: a scratch support root (BOBBLE_CACHE_DIR) and a
+ * scratch library (BOBBLE_MODELS_DIR), with BOBBLE_MIGRATE_LIBRARY=1
  * lifting the probe guard exactly as storage-probe does. Weights are a few
  * bytes. No model server (PI_E2E_NO_SERVER), no window, no focus taken.
  *
@@ -79,9 +79,9 @@ writeFileSync(
 
 const { page, check, finish, shot } = await launchApp('hub-relink', {
   env: {
-    PI_DESKTOP_CACHE_DIR: cache,
-    PI_DESKTOP_MODELS_DIR: library,
-    PI_DESKTOP_MIGRATE_LIBRARY: '1',
+    BOBBLE_CACHE_DIR: cache,
+    BOBBLE_MODELS_DIR: library,
+    BOBBLE_MIGRATE_LIBRARY: '1',
     PI_E2E_NO_SERVER: '1',
   },
 });

@@ -12,15 +12,15 @@
 import { copyFile, mkdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import type { AgentToolResult, ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import {
   defaultImageModel,
   defaultVideoModel,
   type GenOutput,
   getModel,
   modelsForModality,
-} from '@pi-desktop/gen-service';
-import { shareTool } from '@pi-desktop/tool-bus';
+} from '@bobble/gen-service';
+import { shareTool } from '@bobble/tool-bus';
+import type { AgentToolResult, ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import { type TSchema, Type } from '@sinclair/typebox';
 import type { GenBridge } from './gen-bridge-client.js';
 import type {
@@ -865,7 +865,7 @@ function registerSvgTool(pi: ExtensionAPI, bridge: GenBridge | null, engines: Sv
        * write tool enforces, with the same shape of refusal (name the root,
        * say what to pass instead). An edit's file is fenced the same way.
        */
-      const root = path.resolve(process.env.PI_DESKTOP_WORKSPACE_ROOT ?? process.cwd());
+      const root = path.resolve(process.env.BOBBLE_WORKSPACE_ROOT ?? process.cwd());
       const inside = (p: string) => p === root || p.startsWith(`${root}${path.sep}`);
       let outPath: string | undefined;
       if (params.out !== undefined && params.out.trim() !== '') {
@@ -1066,10 +1066,7 @@ export async function saveOutputs(
    * `svg` command's `out` already reads (WORKSPACE_ROOT_ENV); a relative
    * `save_to` means the same folder every other relative path means.
    */
-  target = path.resolve(
-    deps.root ?? process.env.PI_DESKTOP_WORKSPACE_ROOT ?? process.cwd(),
-    target,
-  );
+  target = path.resolve(deps.root ?? process.env.BOBBLE_WORKSPACE_ROOT ?? process.cwd(), target);
   /*
    * FILE OR FOLDER. Named with an image extension: a file. A trailing slash,
    * or a directory that already exists: a folder. Otherwise — SEEN (4B): eight

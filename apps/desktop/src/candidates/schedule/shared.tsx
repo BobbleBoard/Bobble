@@ -24,7 +24,7 @@ import {
   IconWaveform,
   Spinner,
   Switch,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import {
   describeSchedule,
@@ -313,7 +313,7 @@ export function ReachRow({
     <span className="flex flex-wrap items-center gap-1.5">
       <span
         className="sc-chip"
-        title={task.cwd ?? 'A folder of its own under ~/.pi/desktop/scheduled-runs'}
+        title={task.cwd ?? 'A folder of its own under ~/.bobble/scheduled-runs'}
       >
         <IconFolder size={12} />
         {folder ?? 'Own folder'}

@@ -1,5 +1,5 @@
 {
-  "name": "@pi-desktop/gen3d-engine",
+  "name": "@bobble/gen3d-engine",
   "version": "0.0.0",
   "private": true,
   "type": "module",

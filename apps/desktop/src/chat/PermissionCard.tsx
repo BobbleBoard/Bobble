@@ -14,7 +14,7 @@
  * The three answers, and the preview, are the whole point of this file.
  */
 
-import { Button } from '@pi-desktop/ui';
+import { Button } from '@bobble/ui';
 import { type JSX, useId } from 'react';
 import { topicForPermission } from '../../electron/explain/explain-topic';
 import {

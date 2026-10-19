@@ -3,7 +3,7 @@ import { clockTime, mediaFromToolResult, pdFilePath } from './thread-media';
 
 /**
  * The strings under test are VERBATIM from the generate tools in
- * `@pi-desktop/gen-tools` — this parser and those tools are two ends of one
+ * `@bobble/gen-tools` — this parser and those tools are two ends of one
  * contract, and a fixture that paraphrased them would pass while the real thing
  * mounted nothing.
  */

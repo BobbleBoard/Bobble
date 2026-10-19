@@ -1,4 +1,4 @@
-import { type DiffFileData, DiffView, Markdown } from '@pi-desktop/ui';
+import { type DiffFileData, DiffView, Markdown } from '@bobble/ui';
 import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef } from 'react';
 import type { ArtifactContent } from '../model.ts';
 import type { FileViewMode } from '../tabs/tab-model.ts';
@@ -125,7 +125,7 @@ export interface FileSurfaceProps {
    */
   streaming?: boolean;
   /**
-   * Raw ↔ rendered view. `rendered` markdown goes through @pi-desktop/ui's
+   * Raw ↔ rendered view. `rendered` markdown goes through @bobble/ui's
    * Markdown (katex + hex swatches + fenced code); everything else (and `raw`)
    * uses the CodeMirror source viewer. Defaults per file type via
    * {@link defaultFileViewMode}.

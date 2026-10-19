@@ -1,7 +1,7 @@
 /**
  * Renderer state for the Browse-Hugging-Face view of the Model Manager: runs
  * `hf:search` / `hf:list-files` (both proxied to the inference supervisor, which
- * owns @pi-desktop/inference's hf-search), holds the current results + the
+ * owns @bobble/inference's hf-search), holds the current results + the
  * selected repo's GGUF files, and adapts a chosen file into the local catalog
  * via `hf:register` before handing the actual download to the existing llm-store
  * downloader. The HF token comes from settings (gated repos / higher rate limit).

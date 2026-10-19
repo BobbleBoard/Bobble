@@ -1,12 +1,12 @@
 /**
- * @pi-desktop/mac-connectors — the APPLE APPS connector (Mail, Calendar,
+ * @bobble/mac-connectors — the APPLE APPS connector (Mail, Calendar,
  * Contacts, Reminders, Notes, Messages) as pi tools, plus the user's own
  * Blender.
  *
  * A CONNECTOR, OFF BY DEFAULT. The user (2026-10-09): "have the apple stuffs as
  * a connector aswell, rather than having apple stuffs default … offered along
  * with computer use during onboarding". What is switched on arrives at pi's
- * spawn as `PI_DESKTOP_APPLE_APPS` (the app's env contributor reads the
+ * spawn as `BOBBLE_APPLE_APPS` (the app's env contributor reads the
  * `appleApps` setting); each ticked app's tools register, and nothing else.
  * `apple status` always registers: with everything off it is the one command,
  * and it says how the user turns the apps on — a command is reached for where
@@ -35,8 +35,8 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { confirmOutward, outwardRefusal, shareTool } from '@bobble/tool-bus';
 import type { AgentToolResult, ExtensionAPI } from '@mariozechner/pi-coding-agent';
-import { confirmOutward, outwardRefusal, shareTool } from '@pi-desktop/tool-bus';
 import { Type } from '@sinclair/typebox';
 import { AddressBook } from './address-book.js';
 import {
@@ -126,9 +126,9 @@ export interface MacConnectorsOptions {
   readonly platform?: NodeJS.Platform;
   /** Where Blender is installed (test seam); default: found on disk. Null = not installed. */
   readonly blenderApp?: string | null;
-  /** The switched-on apps; default: read from `PI_DESKTOP_APPLE_APPS` (absent = off). */
+  /** The switched-on apps; default: read from `BOBBLE_APPLE_APPS` (absent = off). */
   readonly apps?: readonly AppleApp[];
-  /** The read-only apps; default: read from `PI_DESKTOP_APPLE_READ_ONLY` (absent = Messages). */
+  /** The read-only apps; default: read from `BOBBLE_APPLE_READ_ONLY` (absent = Messages). */
   readonly readOnly?: readonly AppleApp[];
   /** The Contacts view (test seam); default: one built on the runners above. */
   readonly addressBook?: AddressBook;

@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/help-tools — The Bobble help pi extension: the settings assistant's five tools, its bridge client and its frozen prompt.
+ * @bobble/help-tools — The Bobble help pi extension: the settings assistant's five tools, its bridge client and its frozen prompt.
  *
  * Runs in the scoped help pi (electron/pi/pi-main.ts `createScopedPiBridge`, BH-6).
  * Its prompt is static per app version and platform and frozen for the session; the

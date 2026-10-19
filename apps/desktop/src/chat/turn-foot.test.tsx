@@ -6,8 +6,8 @@
  * and presented a page, and whose second message wrote the explanation, must
  * show the explanation first and the card after it.
  */
-import { CanvasProvider } from '@pi-desktop/canvas';
-import type { AssistantMsg, ContentBlock, ToolResultMsg } from '@pi-desktop/engine';
+import { CanvasProvider } from '@bobble/canvas';
+import type { AssistantMsg, ContentBlock, ToolResultMsg } from '@bobble/engine';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';

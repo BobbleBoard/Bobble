@@ -34,7 +34,7 @@ const l = (o) => JSON.stringify(o);
   'Fix the watering schedule bug',
   'Draft the care guide',
   'Q3 revenue chart',
-].forEach((text, i) =>
+].forEach((text, i) => {
   writeFileSync(
     path.join(sessionsDir, `s${i}.jsonl`),
     [
@@ -53,8 +53,8 @@ const l = (o) => JSON.stringify(o);
         message: { role: 'user', content: text, timestamp: 1 },
       }),
     ].join('\n'),
-  ),
-);
+  );
+});
 const work = path.join(home, 'Bobble', 'work');
 mkdirSync(work, { recursive: true });
 for (const f of ['care-guide.pdf', 'growth-log.xlsx']) writeFileSync(path.join(work, f), 'x');

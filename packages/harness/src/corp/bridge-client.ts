@@ -19,8 +19,8 @@
  */
 import net from 'node:net';
 
-const SOCK_ENV = 'PI_DESKTOP_SUBAGENT_SOCK';
-const TOKEN_ENV = 'PI_DESKTOP_SUBAGENT_TOKEN';
+const SOCK_ENV = 'BOBBLE_SUBAGENT_SOCK';
+const TOKEN_ENV = 'BOBBLE_SUBAGENT_TOKEN';
 const CONNECT_TIMEOUT_MS = 5_000;
 
 export interface CorpRunRequest {

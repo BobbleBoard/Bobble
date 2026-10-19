@@ -18,7 +18,7 @@
  * `/v1`) — which is what {@link ComfyClient} needs (the supervisor's own
  * `baseUrl` getter appends `/v1`, an llama.cpp-ism ComfyUI does not use).
  */
-import { LlamaServerSupervisor } from '@pi-desktop/inference';
+import { LlamaServerSupervisor } from '@bobble/inference';
 
 /** Pure launch-arg builder for ComfyUI (`python main.py …`). Exported for tests. */
 export interface ComfyLaunchConfig {

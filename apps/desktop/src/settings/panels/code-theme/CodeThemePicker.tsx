@@ -14,7 +14,7 @@ import {
   type CodeThemeMode,
   codeThemesFor,
   filterCodeThemes,
-} from '@pi-desktop/code-themes';
+} from '@bobble/code-themes';
 import {
   IconCheck,
   IconChevronDown,
@@ -22,7 +22,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 function Swatches({ theme }: { theme: CodeTheme }) {

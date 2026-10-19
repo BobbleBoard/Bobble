@@ -4,7 +4,7 @@
  * reply. Another chat's work is not listed; the task tray beside the sidebar
  * toggle is where a chat you left is followed.
  */
-import { IconClock, Spinner } from '@pi-desktop/ui';
+import { IconClock, Spinner } from '@bobble/ui';
 import { useMemo, useState } from 'react';
 import { showsInViewedChat } from '../../state/chat-jobs';
 import { useChildAgentStore } from '../../state/child-agent-store';

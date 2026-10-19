@@ -56,7 +56,7 @@ const {
   shotDir,
 } = await launchApp('storage-shared-repo-look', {
   waitFor: '[data-testid="composer-input"]',
-  env: { PI_DESKTOP_CACHE_DIR: cache, PI_DESKTOP_MODELS_DIR: lib },
+  env: { BOBBLE_CACHE_DIR: cache, BOBBLE_MODELS_DIR: lib },
 });
 const shot = async (name) =>
   writeFileSync(path.join(shotDir, `${name}.png`), await win.screenshot());

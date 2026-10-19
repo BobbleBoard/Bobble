@@ -39,8 +39,8 @@ import {
   STLLoader,
   THREE,
   USDZExporter,
-} from '@pi-desktop/canvas/three';
-import { sayIfRaw } from '@pi-desktop/shared';
+} from '@bobble/canvas/three';
+import { sayIfRaw } from '@bobble/shared';
 import type { JSX } from 'react';
 import { useEffect, useRef } from 'react';
 import { ensureModelBytes } from './asset-registry';

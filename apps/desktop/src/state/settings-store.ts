@@ -1,5 +1,5 @@
 /**
- * Renderer settings state: mirrors `~/.pi/desktop/settings.json` (loaded via
+ * Renderer settings state: mirrors `~/.bobble/settings.json` (loaded via
  * settings:get), drives the live theme (resolving `system` → light/dark from the
  * OS preference), and on every change persists via settings:set + pushes the
  * side effects the frozen extensions observe:
@@ -8,7 +8,7 @@
  *     runtime config path the frozen harness exposes)
  *   - search keys / mcp mode → handled main-side by settings:set
  */
-import { DEFAULT_CODE_THEME_IDS } from '@pi-desktop/code-themes';
+import { DEFAULT_CODE_THEME_IDS } from '@bobble/code-themes';
 import { create } from 'zustand';
 import { DEFAULT_FEATURE_SETTINGS, mergeFeatureSettings } from '../../electron/settings/features';
 import {
@@ -437,7 +437,7 @@ export async function setExperimentalProductionHarness(enabled: boolean): Promis
 }
 
 /**
- * The DEV env override (`PI_DESKTOP_CORP=1`), surfaced by main.ts as a `?corp=1`
+ * The DEV env override (`BOBBLE_CORP=1`), surfaced by main.ts as a `?corp=1`
  * query param on the main window. Resolved lazily + cached (a launch-time flag),
  * and guarded so importing this module in a non-DOM (test) context is safe.
  */
@@ -483,7 +483,7 @@ export function productionHarnessEnabled(): boolean {
 /**
  * The generation stack is ALWAYS on. It was an experiment behind a Settings
  * toggle (`experimentalGeneration`, still parsed and ignored) and a
- * `PI_DESKTOP_GEN=1` dev override; the user (2026-09-20): "the whole app is that".
+ * `BOBBLE_GEN=1` dev override; the user (2026-09-20): "the whole app is that".
  */
 export function generationEnabled(): boolean {
   return true;

@@ -10,7 +10,7 @@
  * of a live turn's requests, and the turn died with "the model engine was not
  * running" while the guard was still holding it.
  *
- * The app writes `PI_DESKTOP_ENGINE_FILE` on every status change: `{"parked":
+ * The app writes `BOBBLE_ENGINE_FILE` on every status change: `{"parked":
  * true, "reason": "memory"}` while parked, `{}` otherwise — the same one-file
  * cure as the vision and utility state, re-read on every poll so a child that
  * spawned before the park still hears it. No file, no env: not held.
@@ -23,7 +23,7 @@ export interface EngineHold {
   readonly reason?: string;
 }
 
-export function readEngineHold(file = process.env.PI_DESKTOP_ENGINE_FILE): EngineHold {
+export function readEngineHold(file = process.env.BOBBLE_ENGINE_FILE): EngineHold {
   if (file === undefined || file === '') return { parked: false };
   try {
     const o = JSON.parse(readFileSync(file, 'utf8')) as { parked?: unknown; reason?: unknown };

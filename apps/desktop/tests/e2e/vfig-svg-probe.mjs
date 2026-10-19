@@ -69,7 +69,7 @@ const mock = await startMockOpenAI({
 
 const home = probeHome('vfig-svg');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify({ modelSelection: { mode: 'tier', tier: 'balanced' }, loadVision: false }, null, 2)}\n`,
 );
 writeModelsJson(home, {
@@ -83,7 +83,7 @@ writeModelsJson(home, {
 
 const { page, check, finish, shotDir } = await launchApp('vfig-svg', {
   realCache: true,
-  env: { HOME: home, PI_BIN: undefined, PI_E2E_NO_SERVER: '1', PI_DESKTOP_GEN: '1' },
+  env: { HOME: home, PI_BIN: undefined, PI_E2E_NO_SERVER: '1', BOBBLE_GEN: '1' },
   timeout: 90_000,
 });
 const OUT = process.env.OUT ?? shotDir;

@@ -40,7 +40,7 @@ const {
   shotDir,
 } = await launchApp('download-feedback', {
   waitFor: '[data-testid="composer-input"]',
-  env: { PI_DESKTOP_MODELS_DIR: tinyLibrary },
+  env: { BOBBLE_MODELS_DIR: tinyLibrary },
 });
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const shot = async (name) =>

@@ -21,7 +21,7 @@ const home = probeHome('first-token');
    connector on, so a tool that grows the prompt is measured, not assumed. */
 const extra = process.env.EXTRA_SETTINGS ? JSON.parse(process.env.EXTRA_SETTINGS) : {};
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify(
     { userMode: 'power', modelSelection: { mode: 'model', modelId: MODEL }, ...extra },
     null,

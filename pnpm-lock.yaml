@@ -26,6 +26,90 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@bobble/afm':
+        specifier: workspace:*
+        version: link:../../packages/afm
+      '@bobble/browser-use':
+        specifier: workspace:*
+        version: link:../../packages/browser-use
+      '@bobble/canvas':
+        specifier: workspace:*
+        version: link:../../packages/canvas
+      '@bobble/charts':
+        specifier: workspace:*
+        version: link:../../packages/charts
+      '@bobble/code-themes':
+        specifier: workspace:*
+        version: link:../../packages/code-themes
+      '@bobble/coordination':
+        specifier: workspace:*
+        version: link:../../packages/coordination
+      '@bobble/design-kit':
+        specifier: workspace:*
+        version: link:../../packages/design-kit
+      '@bobble/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@bobble/gen-canvas':
+        specifier: workspace:*
+        version: link:../../packages/gen-canvas
+      '@bobble/gen-service':
+        specifier: workspace:*
+        version: link:../../packages/gen-service
+      '@bobble/gen-tools':
+        specifier: workspace:*
+        version: link:../../packages/gen-tools
+      '@bobble/gen3d-engine':
+        specifier: workspace:*
+        version: link:../../packages/gen3d-engine
+      '@bobble/google-workspace':
+        specifier: workspace:*
+        version: link:../../packages/google-workspace
+      '@bobble/harness':
+        specifier: workspace:*
+        version: link:../../packages/harness
+      '@bobble/importers':
+        specifier: workspace:*
+        version: link:../../packages/importers
+      '@bobble/inference':
+        specifier: workspace:*
+        version: link:../../packages/inference
+      '@bobble/mac-computer-use':
+        specifier: workspace:*
+        version: link:../../packages/mac-computer-use
+      '@bobble/mac-connectors':
+        specifier: workspace:*
+        version: link:../../packages/mac-connectors
+      '@bobble/mcp-lite':
+        specifier: workspace:*
+        version: link:../../packages/mcp-lite
+      '@bobble/model-store':
+        specifier: workspace:*
+        version: link:../../packages/model-store
+      '@bobble/pi-mac':
+        specifier: workspace:*
+        version: link:../../packages/pi-mac
+      '@bobble/provider-afm':
+        specifier: workspace:*
+        version: link:../../packages/provider-afm
+      '@bobble/provider-llamacpp':
+        specifier: workspace:*
+        version: link:../../packages/provider-llamacpp
+      '@bobble/provider-mlx':
+        specifier: workspace:*
+        version: link:../../packages/provider-mlx
+      '@bobble/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@bobble/themes':
+        specifier: workspace:*
+        version: link:../../packages/themes
+      '@bobble/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@bobble/web-tools':
+        specifier: workspace:*
+        version: link:../../packages/web-tools
       '@lexical/history':
         specifier: ^0.46.0
         version: 0.46.0(typescript@6.0.3)
@@ -38,90 +122,6 @@ importers:
       '@mariozechner/pi-coding-agent':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
-      '@pi-desktop/afm':
-        specifier: workspace:*
-        version: link:../../packages/afm
-      '@pi-desktop/browser-use':
-        specifier: workspace:*
-        version: link:../../packages/browser-use
-      '@pi-desktop/canvas':
-        specifier: workspace:*
-        version: link:../../packages/canvas
-      '@pi-desktop/charts':
-        specifier: workspace:*
-        version: link:../../packages/charts
-      '@pi-desktop/code-themes':
-        specifier: workspace:*
-        version: link:../../packages/code-themes
-      '@pi-desktop/coordination':
-        specifier: workspace:*
-        version: link:../../packages/coordination
-      '@pi-desktop/design-kit':
-        specifier: workspace:*
-        version: link:../../packages/design-kit
-      '@pi-desktop/engine':
-        specifier: workspace:*
-        version: link:../../packages/engine
-      '@pi-desktop/gen-canvas':
-        specifier: workspace:*
-        version: link:../../packages/gen-canvas
-      '@pi-desktop/gen-service':
-        specifier: workspace:*
-        version: link:../../packages/gen-service
-      '@pi-desktop/gen-tools':
-        specifier: workspace:*
-        version: link:../../packages/gen-tools
-      '@pi-desktop/gen3d-engine':
-        specifier: workspace:*
-        version: link:../../packages/gen3d-engine
-      '@pi-desktop/google-workspace':
-        specifier: workspace:*
-        version: link:../../packages/google-workspace
-      '@pi-desktop/harness':
-        specifier: workspace:*
-        version: link:../../packages/harness
-      '@pi-desktop/importers':
-        specifier: workspace:*
-        version: link:../../packages/importers
-      '@pi-desktop/inference':
-        specifier: workspace:*
-        version: link:../../packages/inference
-      '@pi-desktop/mac-computer-use':
-        specifier: workspace:*
-        version: link:../../packages/mac-computer-use
-      '@pi-desktop/mac-connectors':
-        specifier: workspace:*
-        version: link:../../packages/mac-connectors
-      '@pi-desktop/mcp-lite':
-        specifier: workspace:*
-        version: link:../../packages/mcp-lite
-      '@pi-desktop/model-store':
-        specifier: workspace:*
-        version: link:../../packages/model-store
-      '@pi-desktop/pi-mac':
-        specifier: workspace:*
-        version: link:../../packages/pi-mac
-      '@pi-desktop/provider-afm':
-        specifier: workspace:*
-        version: link:../../packages/provider-afm
-      '@pi-desktop/provider-llamacpp':
-        specifier: workspace:*
-        version: link:../../packages/provider-llamacpp
-      '@pi-desktop/provider-mlx':
-        specifier: workspace:*
-        version: link:../../packages/provider-mlx
-      '@pi-desktop/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
-      '@pi-desktop/themes':
-        specifier: workspace:*
-        version: link:../../packages/themes
-      '@pi-desktop/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
-      '@pi-desktop/web-tools':
-        specifier: workspace:*
-        version: link:../../packages/web-tools
       '@xterm/addon-fit':
         specifier: ^0.10.0
         version: 0.10.0(@xterm/xterm@5.5.0)
@@ -217,7 +217,7 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -232,12 +232,12 @@ importers:
 
   packages/browser-use:
     dependencies:
+      '@bobble/tool-bus':
+        specifier: workspace:*
+        version: link:../tool-bus
       '@mariozechner/pi-coding-agent':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
-      '@pi-desktop/tool-bus':
-        specifier: workspace:*
-        version: link:../tool-bus
       '@sinclair/typebox':
         specifier: ^0.34.49
         version: 0.34.49
@@ -245,7 +245,7 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/jsdom':
@@ -266,6 +266,15 @@ importers:
 
   packages/canvas:
     dependencies:
+      '@bobble/charts':
+        specifier: workspace:*
+        version: link:../charts
+      '@bobble/coordination':
+        specifier: workspace:*
+        version: link:../coordination
+      '@bobble/ui':
+        specifier: workspace:*
+        version: link:../ui
       '@codemirror/lang-css':
         specifier: ^6.3.1
         version: 6.3.1
@@ -293,15 +302,6 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.3
         version: 1.2.3
-      '@pi-desktop/charts':
-        specifier: workspace:*
-        version: link:../charts
-      '@pi-desktop/coordination':
-        specifier: workspace:*
-        version: link:../coordination
-      '@pi-desktop/ui':
-        specifier: workspace:*
-        version: link:../ui
       codemirror:
         specifier: ^6.0.2
         version: 6.0.2
@@ -330,7 +330,7 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/jsdom':
@@ -375,7 +375,7 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -393,19 +393,22 @@ importers:
       '@biomejs/biome':
         specifier: ^2.3.5
         version: 2.5.2
+      '@types/node':
+        specifier: ^24.13.2
+        version: 24.13.2
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
       vitest:
         specifier: ^3.2.4
-        version: 3.2.7(@types/debug@4.1.13)(@types/node@26.1.0)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@2.2.0))(lightningcss@1.32.0)(msw@2.14.6(@types/node@26.1.0)(typescript@5.9.3))(yaml@2.9.0)
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@24.13.2)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@2.2.0))(lightningcss@1.32.0)(msw@2.14.6(@types/node@24.13.2)(typescript@5.9.3))(yaml@2.9.0)
 
   packages/code-themes:
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -423,10 +426,10 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/engine':
+      '@bobble/engine':
         specifier: workspace:*
         version: link:../engine
-      '@pi-desktop/harness':
+      '@bobble/harness':
         specifier: workspace:*
         version: link:../harness
       typescript:
@@ -438,7 +441,7 @@ importers:
 
   packages/design-kit:
     dependencies:
-      '@pi-desktop/charts':
+      '@bobble/charts':
         specifier: workspace:*
         version: link:../charts
     devDependencies:
@@ -460,12 +463,12 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
+      '@bobble/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@mariozechner/pi-coding-agent':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
-      '@pi-desktop/shared':
-        specifier: workspace:*
-        version: link:../shared
       '@sinclair/typebox':
         specifier: ^0.34.49
         version: 0.34.49
@@ -481,17 +484,17 @@ importers:
 
   packages/gen-canvas:
     dependencies:
-      '@pi-desktop/canvas':
+      '@bobble/canvas':
         specifier: workspace:*
         version: link:../canvas
-      '@pi-desktop/ui':
+      '@bobble/ui':
         specifier: workspace:*
         version: link:../ui
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -521,14 +524,14 @@ importers:
 
   packages/gen-service:
     dependencies:
-      '@pi-desktop/inference':
+      '@bobble/inference':
         specifier: workspace:*
         version: link:../inference
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -543,15 +546,15 @@ importers:
 
   packages/gen-tools:
     dependencies:
+      '@bobble/gen-service':
+        specifier: workspace:*
+        version: link:../gen-service
+      '@bobble/tool-bus':
+        specifier: workspace:*
+        version: link:../tool-bus
       '@mariozechner/pi-coding-agent':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
-      '@pi-desktop/gen-service':
-        specifier: workspace:*
-        version: link:../gen-service
-      '@pi-desktop/tool-bus':
-        specifier: workspace:*
-        version: link:../tool-bus
       '@sinclair/typebox':
         specifier: ^0.34.49
         version: 0.34.49
@@ -559,7 +562,7 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -589,12 +592,12 @@ importers:
 
   packages/google-workspace:
     dependencies:
+      '@bobble/tool-bus':
+        specifier: workspace:*
+        version: link:../tool-bus
       '@mariozechner/pi-coding-agent':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
-      '@pi-desktop/tool-bus':
-        specifier: workspace:*
-        version: link:../tool-bus
       '@sinclair/typebox':
         specifier: ^0.34.49
         version: 0.34.49
@@ -614,36 +617,36 @@ importers:
 
   packages/harness:
     dependencies:
+      '@bobble/browser-use':
+        specifier: workspace:*
+        version: link:../browser-use
+      '@bobble/charts':
+        specifier: workspace:*
+        version: link:../charts
+      '@bobble/design-kit':
+        specifier: workspace:*
+        version: link:../design-kit
+      '@bobble/google-workspace':
+        specifier: workspace:*
+        version: link:../google-workspace
+      '@bobble/mac-computer-use':
+        specifier: workspace:*
+        version: link:../mac-computer-use
+      '@bobble/mac-connectors':
+        specifier: workspace:*
+        version: link:../mac-connectors
+      '@bobble/mathviz':
+        specifier: workspace:*
+        version: link:../mathviz
+      '@bobble/tool-bus':
+        specifier: workspace:*
+        version: link:../tool-bus
       '@mariozechner/pi-ai':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
       '@mariozechner/pi-coding-agent':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
-      '@pi-desktop/browser-use':
-        specifier: workspace:*
-        version: link:../browser-use
-      '@pi-desktop/charts':
-        specifier: workspace:*
-        version: link:../charts
-      '@pi-desktop/design-kit':
-        specifier: workspace:*
-        version: link:../design-kit
-      '@pi-desktop/google-workspace':
-        specifier: workspace:*
-        version: link:../google-workspace
-      '@pi-desktop/mac-computer-use':
-        specifier: workspace:*
-        version: link:../mac-computer-use
-      '@pi-desktop/mac-connectors':
-        specifier: workspace:*
-        version: link:../mac-connectors
-      '@pi-desktop/mathviz':
-        specifier: workspace:*
-        version: link:../mathviz
-      '@pi-desktop/tool-bus':
-        specifier: workspace:*
-        version: link:../tool-bus
       '@sinclair/typebox':
         specifier: ^0.34.49
         version: 0.34.49
@@ -651,10 +654,10 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/provider-llamacpp':
+      '@bobble/provider-llamacpp':
         specifier: workspace:*
         version: link:../provider-llamacpp
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -699,7 +702,7 @@ importers:
 
   packages/importers:
     dependencies:
-      '@pi-desktop/engine':
+      '@bobble/engine':
         specifier: workspace:*
         version: link:../engine
       smol-toml:
@@ -709,7 +712,7 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -727,7 +730,7 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -742,12 +745,12 @@ importers:
 
   packages/mac-computer-use:
     dependencies:
+      '@bobble/tool-bus':
+        specifier: workspace:*
+        version: link:../tool-bus
       '@mariozechner/pi-coding-agent':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
-      '@pi-desktop/tool-bus':
-        specifier: workspace:*
-        version: link:../tool-bus
       '@sinclair/typebox':
         specifier: ^0.34.49
         version: 0.34.49
@@ -755,7 +758,7 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -770,12 +773,12 @@ importers:
 
   packages/mac-connectors:
     dependencies:
+      '@bobble/tool-bus':
+        specifier: workspace:*
+        version: link:../tool-bus
       '@mariozechner/pi-coding-agent':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
-      '@pi-desktop/tool-bus':
-        specifier: workspace:*
-        version: link:../tool-bus
       '@sinclair/typebox':
         specifier: ^0.34.49
         version: 0.34.49
@@ -783,7 +786,7 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -798,7 +801,7 @@ importers:
 
   packages/mathviz:
     dependencies:
-      '@pi-desktop/design-kit':
+      '@bobble/design-kit':
         specifier: workspace:*
         version: link:../design-kit
       katex:
@@ -808,7 +811,7 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -823,10 +826,10 @@ importers:
 
   packages/mcp-lite:
     dependencies:
-      '@pi-desktop/tool-bus':
+      '@bobble/tool-bus':
         specifier: workspace:*
         version: link:../tool-bus
-      '@pi-desktop/web-tools':
+      '@bobble/web-tools':
         specifier: workspace:*
         version: link:../web-tools
       '@sinclair/typebox':
@@ -839,12 +842,12 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
+      '@bobble/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@mariozechner/pi-coding-agent':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
-      '@pi-desktop/shared':
-        specifier: workspace:*
-        version: link:../shared
       '@types/node':
         specifier: ^24.13.2
         version: 24.13.2
@@ -872,14 +875,14 @@ importers:
 
   packages/model-store:
     dependencies:
-      '@pi-desktop/inference':
+      '@bobble/inference':
         specifier: workspace:*
         version: link:../inference
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -897,7 +900,7 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -927,20 +930,20 @@ importers:
 
   packages/provider-afm:
     dependencies:
+      '@bobble/afm':
+        specifier: workspace:*
+        version: link:../afm
       '@mariozechner/pi-ai':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
       '@mariozechner/pi-coding-agent':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
-      '@pi-desktop/afm':
-        specifier: workspace:*
-        version: link:../afm
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -965,10 +968,10 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/inference':
+      '@bobble/inference':
         specifier: workspace:*
         version: link:../inference
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -983,20 +986,20 @@ importers:
 
   packages/provider-mlx:
     dependencies:
+      '@bobble/provider-llamacpp':
+        specifier: workspace:*
+        version: link:../provider-llamacpp
       '@mariozechner/pi-ai':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
       '@mariozechner/pi-coding-agent':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
-      '@pi-desktop/provider-llamacpp':
-        specifier: workspace:*
-        version: link:../provider-llamacpp
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -1023,20 +1026,20 @@ importers:
 
   packages/themes:
     dependencies:
+      '@bobble/code-themes':
+        specifier: workspace:*
+        version: link:../code-themes
       '@fontsource-variable/inter':
         specifier: ^5.2.8
         version: 5.2.8
       '@fontsource-variable/source-serif-4':
         specifier: ^5.2.9
         version: 5.2.9
-      '@pi-desktop/code-themes':
-        specifier: workspace:*
-        version: link:../code-themes
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -1058,12 +1061,15 @@ importers:
       '@biomejs/biome':
         specifier: ^2.3.5
         version: 2.5.2
+      '@types/node':
+        specifier: ^24.13.2
+        version: 24.13.2
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
       vitest:
         specifier: ^3.2.4
-        version: 3.2.7(@types/debug@4.1.13)(@types/node@26.1.0)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@2.2.0))(lightningcss@1.32.0)(msw@2.14.6(@types/node@26.1.0)(typescript@5.9.3))(yaml@2.9.0)
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@24.13.2)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@2.2.0))(lightningcss@1.32.0)(msw@2.14.6(@types/node@24.13.2)(typescript@5.9.3))(yaml@2.9.0)
 
   packages/training:
     devDependencies:
@@ -1116,15 +1122,15 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
+      '@bobble/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@bobble/themes':
+        specifier: workspace:*
+        version: link:../themes
       '@ladle/react':
         specifier: ^5.1.1
         version: 5.1.1(@types/node@26.1.0)(@types/react@19.2.17)(jiti@2.7.0)(lightningcss@1.32.0)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)(typescript@6.0.3)(yaml@2.9.0)
-      '@pi-desktop/shared':
-        specifier: workspace:*
-        version: link:../shared
-      '@pi-desktop/themes':
-        specifier: workspace:*
-        version: link:../themes
       '@types/katex':
         specifier: ^0.16.8
         version: 0.16.8
@@ -1185,15 +1191,15 @@ importers:
 
   packages/web-tools:
     dependencies:
+      '@bobble/tool-bus':
+        specifier: workspace:*
+        version: link:../tool-bus
       '@mariozechner/pi-coding-agent':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
       '@mozilla/readability':
         specifier: ^0.6.0
         version: 0.6.0
-      '@pi-desktop/tool-bus':
-        specifier: workspace:*
-        version: link:../tool-bus
       '@sinclair/typebox':
         specifier: ^0.34.49
         version: 0.34.49
@@ -1207,7 +1213,7 @@ importers:
       '@biomejs/biome':
         specifier: ^2.5.2
         version: 2.5.2
-      '@pi-desktop/shared':
+      '@bobble/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':
@@ -9838,14 +9844,14 @@ snapshots:
       chai: 6.2.2
       tinyrainbow: 3.1.0
 
-  '@vitest/mocker@3.2.7(msw@2.14.6(@types/node@26.1.0)(typescript@5.9.3))(vite@6.4.3(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0))':
+  '@vitest/mocker@3.2.7(msw@2.14.6(@types/node@24.13.2)(typescript@5.9.3))(vite@6.4.3(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0))':
     dependencies:
       '@vitest/spy': 3.2.7
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      msw: 2.14.6(@types/node@26.1.0)(typescript@5.9.3)
-      vite: 6.4.3(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0)
+      msw: 2.14.6(@types/node@24.13.2)(typescript@5.9.3)
+      vite: 6.4.3(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0)
 
   '@vitest/mocker@4.1.10(msw@2.14.6(@types/node@24.13.2)(typescript@6.0.3))(vite@8.1.3(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))':
     dependencies:
@@ -12224,6 +12230,32 @@ snapshots:
 
   ms@2.1.3: {}
 
+  msw@2.14.6(@types/node@24.13.2)(typescript@5.9.3):
+    dependencies:
+      '@inquirer/confirm': 6.1.1(@types/node@24.13.2)
+      '@mswjs/interceptors': 0.41.9
+      '@open-draft/deferred-promise': 3.0.0
+      '@types/statuses': 2.0.6
+      cookie: 1.1.1
+      graphql: 16.14.2
+      headers-polyfill: 5.0.1
+      is-node-process: 1.2.0
+      outvariant: 1.4.3
+      path-to-regexp: 6.3.0
+      picocolors: 1.1.1
+      rettime: 0.11.11
+      statuses: 2.0.2
+      strict-event-emitter: 0.5.1
+      tough-cookie: 6.0.1
+      type-fest: 5.8.0
+      until-async: 3.0.2
+      yargs: 17.7.3
+    optionalDependencies:
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - '@types/node'
+    optional: true
+
   msw@2.14.6(@types/node@24.13.2)(typescript@6.0.3):
     dependencies:
       '@inquirer/confirm': 6.1.1(@types/node@24.13.2)
@@ -12246,32 +12278,6 @@ snapshots:
       yargs: 17.7.3
     optionalDependencies:
       typescript: 6.0.3
-    transitivePeerDependencies:
-      - '@types/node'
-    optional: true
-
-  msw@2.14.6(@types/node@26.1.0)(typescript@5.9.3):
-    dependencies:
-      '@inquirer/confirm': 6.1.1(@types/node@26.1.0)
-      '@mswjs/interceptors': 0.41.9
-      '@open-draft/deferred-promise': 3.0.0
-      '@types/statuses': 2.0.6
-      cookie: 1.1.1
-      graphql: 16.14.2
-      headers-polyfill: 5.0.1
-      is-node-process: 1.2.0
-      outvariant: 1.4.3
-      path-to-regexp: 6.3.0
-      picocolors: 1.1.1
-      rettime: 0.11.11
-      statuses: 2.0.2
-      strict-event-emitter: 0.5.1
-      tough-cookie: 6.0.1
-      type-fest: 5.8.0
-      until-async: 3.0.2
-      yargs: 17.7.3
-    optionalDependencies:
-      typescript: 5.9.3
     transitivePeerDependencies:
       - '@types/node'
     optional: true
@@ -13420,13 +13426,13 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.3
 
-  vite-node@3.2.4(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0):
+  vite-node@3.2.4(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0):
     dependencies:
       cac: 6.7.14
       debug: 4.4.3
       es-module-lexer: 1.7.0
       pathe: 2.0.3
-      vite: 6.4.3(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0)
+      vite: 6.4.3(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0)
     transitivePeerDependencies:
       - '@types/node'
       - jiti
@@ -13455,6 +13461,21 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
       - typescript
+
+  vite@6.4.3(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0):
+    dependencies:
+      esbuild: 0.25.12
+      fdir: 6.5.0(picomatch@4.0.5)
+      picomatch: 4.0.5
+      postcss: 8.5.16
+      rollup: 4.62.2
+      tinyglobby: 0.2.17
+    optionalDependencies:
+      '@types/node': 24.13.2
+      fsevents: 2.3.3
+      jiti: 2.7.0
+      lightningcss: 1.32.0
+      yaml: 2.9.0
 
   vite@6.4.3(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0):
     dependencies:
@@ -13499,11 +13520,11 @@ snapshots:
       jiti: 2.7.0
       yaml: 2.9.0
 
-  vitest@3.2.7(@types/debug@4.1.13)(@types/node@26.1.0)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@2.2.0))(lightningcss@1.32.0)(msw@2.14.6(@types/node@26.1.0)(typescript@5.9.3))(yaml@2.9.0):
+  vitest@3.2.7(@types/debug@4.1.13)(@types/node@24.13.2)(jiti@2.7.0)(jsdom@29.1.1(@noble/hashes@2.2.0))(lightningcss@1.32.0)(msw@2.14.6(@types/node@24.13.2)(typescript@5.9.3))(yaml@2.9.0):
     dependencies:
       '@types/chai': 5.2.3
       '@vitest/expect': 3.2.7
-      '@vitest/mocker': 3.2.7(msw@2.14.6(@types/node@26.1.0)(typescript@5.9.3))(vite@6.4.3(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0))
+      '@vitest/mocker': 3.2.7(msw@2.14.6(@types/node@24.13.2)(typescript@5.9.3))(vite@6.4.3(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0))
       '@vitest/pretty-format': 3.2.7
       '@vitest/runner': 3.2.7
       '@vitest/snapshot': 3.2.7
@@ -13521,12 +13542,12 @@ snapshots:
       tinyglobby: 0.2.17
       tinypool: 1.1.1
       tinyrainbow: 2.0.0
-      vite: 6.4.3(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0)
-      vite-node: 3.2.4(@types/node@26.1.0)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0)
+      vite: 6.4.3(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0)
+      vite-node: 3.2.4(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.0)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/debug': 4.1.13
-      '@types/node': 26.1.0
+      '@types/node': 24.13.2
       jsdom: 29.1.1(@noble/hashes@2.2.0)
     transitivePeerDependencies:
       - jiti

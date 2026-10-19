@@ -45,7 +45,7 @@ const say = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const home = probeHome('sources-research');
 const extra = process.env.EXTRA_SETTINGS ? JSON.parse(process.env.EXTRA_SETTINGS) : {};
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify({ userMode: 'power', modelSelection: { mode: 'model', modelId: MODEL }, ...extra }, null, 2)}\n`,
 );
 

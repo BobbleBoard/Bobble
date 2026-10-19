@@ -1,4 +1,4 @@
-import { IconClose } from '@pi-desktop/ui';
+import { IconClose } from '@bobble/ui';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { pdFileUrl } from '../chat/canvas/file-preview';
 import type { MediaKind } from '../chat/thread-media';

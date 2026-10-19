@@ -17,9 +17,9 @@ const BURST = Number.parseInt(process.env.BURST ?? '120', 10);
 // A home with a couple of scheduled tasks already in it, so the list page has
 // rows to open and a ledger to expand.
 const home = probeHome('render-loop-screens');
-mkdirSync(path.join(home, '.pi', 'desktop'), { recursive: true });
+mkdirSync(path.join(home, '.bobble'), { recursive: true });
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify(
     {
       modelSelection: { mode: 'tier', tier: 'balanced' },

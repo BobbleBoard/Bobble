@@ -2,10 +2,10 @@
  * The app's typed IPC surface. Main, preload, and renderer all import from
  * this single module, so a contract change breaks the compile on every side.
  * Channel maps must be `type` aliases (not interfaces) to satisfy the
- * IpcInvokeMap / IpcEventMap constraints in @pi-desktop/shared.
+ * IpcInvokeMap / IpcEventMap constraints in @bobble/shared.
  */
-import type { CanvasState } from '@pi-desktop/browser-use/protocol';
-import type { IpcClient, IpcEventMap, IpcInvokeMap } from '@pi-desktop/shared';
+import type { CanvasState } from '@bobble/browser-use/protocol';
+import type { IpcClient, IpcEventMap, IpcInvokeMap } from '@bobble/shared';
 import { AFM_INVOKE_CHANNELS, type AfmInvokeMap } from './afm/afm-contract';
 import { APPLE_INVOKE_CHANNELS, type AppleInvokeMap } from './apple/apple-contract';
 import {
@@ -253,7 +253,7 @@ export interface SessionSummary {
 
 /**
  * One node in a bounded directory tree (fs:list-tree). Structural mirror of
- * @pi-desktop/canvas's `FileTreeNode` — kept as a plain contract type so the
+ * @bobble/canvas's `FileTreeNode` — kept as a plain contract type so the
  * main bundle never imports the canvas React package; the renderer passes the
  * shape straight through to `CanvasTab.fileTree`.
  */
@@ -981,12 +981,12 @@ export const LLM_INVOKE_CHANNELS = [
 
 // ---------------------------------------------------------------------------
 // Hugging Face model-search channels (Browse-HF view; proxied to the inference
-// supervisor, which owns @pi-desktop/inference's hf-search + the dynamic
+// supervisor, which owns @bobble/inference's hf-search + the dynamic
 // registry of discovered models). Structural DTO mirrors of the package's
 // HfModelHit / HfGgufFile keep this contract free of a package import.
 // ---------------------------------------------------------------------------
 
-/** One HF search hit (mirror of @pi-desktop/inference `HfModelHit`). */
+/** One HF search hit (mirror of @bobble/inference `HfModelHit`). */
 export interface HfModelHitDTO {
   id: string;
   author: string;
@@ -1077,7 +1077,7 @@ export const HF_INVOKE_CHANNELS = [
 // Canvas channels (artifact pop-out into a separate app window)
 // ---------------------------------------------------------------------------
 
-/** JSON-serializable mirror of @pi-desktop/canvas's `Artifact`. Kept structural
+/** JSON-serializable mirror of @bobble/canvas's `Artifact`. Kept structural
  * (not an import) so the electron contract stays free of the canvas React
  * package; the renderer maps its real Artifact onto this shape at the boundary. */
 export interface CanvasArtifactPayload {
@@ -1099,7 +1099,7 @@ export interface CanvasArtifactPayload {
 export type CanvasOpenWithAppId = string;
 
 /** One app the canvas "Open with" split button can shell out to (round-8 #14).
- * Mirrors @pi-desktop/canvas's `OpenWithApp` (kept inline so the electron
+ * Mirrors @bobble/canvas's `OpenWithApp` (kept inline so the electron
  * contract stays free of the canvas React package). The `iconDataUrl` is the
  * app's system icon extracted to a PNG data URL by the main process. */
 export interface CanvasOpenApp {

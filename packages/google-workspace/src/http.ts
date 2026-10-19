@@ -8,7 +8,7 @@
  * (./errors.ts) — never a stack, never a raw status line.
  *
  * A probe can point every `https://*.googleapis.com` call at a fake Google
- * (`apiBase`, from PI_GOOGLE_API_BASE — honoured only under PI_DESKTOP_E2E=1,
+ * (`apiBase`, from PI_GOOGLE_API_BASE — honoured only under BOBBLE_E2E=1,
  * see ./index.ts): the call goes to `<apiBase>/<host><path>`.
  */
 import { apiErrorText, networkErrorText } from './errors.js';

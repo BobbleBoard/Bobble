@@ -4,7 +4,7 @@
  * none it is the menu it was — the same rows, the same one rule — and with
  * some, they are one more group at the end, behind exactly one more rule.
  */
-import { type AddMenuEntry, ComposerAddMenu } from '@pi-desktop/ui';
+import { type AddMenuEntry, ComposerAddMenu } from '@bobble/ui';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';

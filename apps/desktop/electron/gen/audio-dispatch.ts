@@ -26,7 +26,7 @@
  * music model at a line of dialogue and gets thirty seconds of singing.
  */
 import path from 'node:path';
-import type { AudioJobSpec, GenJob, ModalityModel } from '@pi-desktop/gen-service';
+import type { AudioJobSpec, GenJob, ModalityModel } from '@bobble/gen-service';
 
 /** What the caller is asking for — see the file docstring for why this is explicit. */
 export type AudioKind = 'speech' | 'music' | 'sfx';

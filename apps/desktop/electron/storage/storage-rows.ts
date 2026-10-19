@@ -3,7 +3,7 @@
  *
  * Manage Storage shows the model library and the support root (engines, venvs,
  * tools). The push adds data that belongs to neither: what memory learned
- * (`~/.pi/desktop/memory`), training runs (`~/Bobble/Training`), the studios'
+ * (`~/.bobble/memory`), training runs (`~/Bobble/Training`), the studios'
  * documents (`~/Bobble/studio`), Ming's weights and environment. Each feature
  * registers its rows here instead of editing storage-main.ts
  * (deliverables/research/PLAN.md §2.3; the memory, training, studio and Ming

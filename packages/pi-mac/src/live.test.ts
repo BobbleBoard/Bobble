@@ -1,6 +1,6 @@
 /**
  * Live end-to-end test against the REAL compiled `pi-mac` binary. Gated behind
- * PI_MAC_E2E=1 (and a prior `pnpm --filter @pi-desktop/pi-mac build:swift`) so
+ * PI_MAC_E2E=1 (and a prior `pnpm --filter @bobble/pi-mac build:swift`) so
  * the default test run needs neither the binary nor the Accessibility grant.
  *
  * It proves the Node↔helper NDJSON chain: checkTcc, then a snapshot of TextEdit

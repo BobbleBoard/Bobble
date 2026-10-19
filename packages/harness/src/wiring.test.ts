@@ -11,6 +11,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { repairToolCallArguments } from '@bobble/provider-llamacpp';
+import { publishConnectors, publishTool, resetToolBus } from '@bobble/tool-bus';
 import type {
   ExtensionAPI,
   ExtensionCommandContext,
@@ -18,8 +20,6 @@ import type {
   ToolDefinition,
   ToolInfo,
 } from '@mariozechner/pi-coding-agent';
-import { repairToolCallArguments } from '@pi-desktop/provider-llamacpp';
-import { publishConnectors, publishTool, resetToolBus } from '@pi-desktop/tool-bus';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   forgetResidentPrefix,
@@ -978,14 +978,14 @@ const blockOf = (results: unknown): { reason?: string } | null => {
  */
 describe('forbidden tools', () => {
   const withEnv = async (value: string | undefined, fn: () => Promise<void>) => {
-    const prev = process.env.PI_DESKTOP_FORBID_TOOLS;
-    if (value === undefined) delete process.env.PI_DESKTOP_FORBID_TOOLS;
-    else process.env.PI_DESKTOP_FORBID_TOOLS = value;
+    const prev = process.env.BOBBLE_FORBID_TOOLS;
+    if (value === undefined) delete process.env.BOBBLE_FORBID_TOOLS;
+    else process.env.BOBBLE_FORBID_TOOLS = value;
     try {
       await fn();
     } finally {
-      if (prev === undefined) delete process.env.PI_DESKTOP_FORBID_TOOLS;
-      else process.env.PI_DESKTOP_FORBID_TOOLS = prev;
+      if (prev === undefined) delete process.env.BOBBLE_FORBID_TOOLS;
+      else process.env.BOBBLE_FORBID_TOOLS = prev;
     }
   };
 
@@ -1065,9 +1065,9 @@ describe('the per-tool rules hold at every door', () => {
   /* The bridge writes its socket, its token and its shim dir into process.env,
      so everything a session touches is put back. */
   const ENV_KEYS = [
-    'PI_DESKTOP_TOOL_CLI',
-    'PI_DESKTOP_FS_FENCE',
-    'PI_DESKTOP_WORKSPACE_ROOT',
+    'BOBBLE_TOOL_CLI',
+    'BOBBLE_FS_FENCE',
+    'BOBBLE_WORKSPACE_ROOT',
     'PATH',
     TOOL_CLI_SOCK_ENV,
     TOOL_CLI_TOKEN_ENV,
@@ -1098,9 +1098,9 @@ describe('the per-tool rules hold at every door', () => {
     ask = 'Draw a flow diagram of our order fulfilment process',
     tools: readonly string[] = TOOLS,
   ) => {
-    process.env.PI_DESKTOP_TOOL_CLI = mode === 'cli' ? '1' : '0';
-    process.env.PI_DESKTOP_FS_FENCE = '1';
-    delete process.env.PI_DESKTOP_WORKSPACE_ROOT;
+    process.env.BOBBLE_TOOL_CLI = mode === 'cli' ? '1' : '0';
+    process.env.BOBBLE_FS_FENCE = '1';
+    delete process.env.BOBBLE_WORKSPACE_ROOT;
     const cwd = mkdtempSync(path.join(tmpdir(), 'pd-doors-'));
     leftovers.push(cwd);
     const before = process.env[TOOL_CLI_SOCK_ENV];
@@ -1583,10 +1583,10 @@ describe('unfinished-plan steer', () => {
  * the active set) — so it is a full re-prefill for no capability at all.
  */
 describe('connectors the person added are named in the CLI prompt', () => {
-  const OLD = process.env.PI_DESKTOP_TOOL_CLI;
+  const OLD = process.env.BOBBLE_TOOL_CLI;
   afterEach(() => {
-    if (OLD === undefined) delete process.env.PI_DESKTOP_TOOL_CLI;
-    else process.env.PI_DESKTOP_TOOL_CLI = OLD;
+    if (OLD === undefined) delete process.env.BOBBLE_TOOL_CLI;
+    else process.env.BOBBLE_TOOL_CLI = OLD;
     resetToolBus();
   });
   const systemPromptOf = async () => {
@@ -1604,7 +1604,7 @@ describe('connectors the person added are named in the CLI prompt', () => {
   /* MEASURED (Qwen 3.5 4B, connector-call-probe): a working Time connector the
      prompt never named was never used — the model ran `date`. */
   it('one line per connector, beside the commands, as `pi-tool <id>`', async () => {
-    process.env.PI_DESKTOP_TOOL_CLI = '1';
+    process.env.BOBBLE_TOOL_CLI = '1';
     publishConnectors([
       {
         id: 'time',
@@ -1620,16 +1620,16 @@ describe('connectors the person added are named in the CLI prompt', () => {
   });
 
   it('nothing about connectors when none were added', async () => {
-    process.env.PI_DESKTOP_TOOL_CLI = '1';
+    process.env.BOBBLE_TOOL_CLI = '1';
     expect(await systemPromptOf()).not.toContain('pi-tool');
   });
 });
 
 describe('CLI mode keeps one advertised tool', () => {
-  const OLD = process.env.PI_DESKTOP_TOOL_CLI;
+  const OLD = process.env.BOBBLE_TOOL_CLI;
   afterEach(() => {
-    if (OLD === undefined) delete process.env.PI_DESKTOP_TOOL_CLI;
-    else process.env.PI_DESKTOP_TOOL_CLI = OLD;
+    if (OLD === undefined) delete process.env.BOBBLE_TOOL_CLI;
+    else process.env.BOBBLE_TOOL_CLI = OLD;
   });
 
   const activate = async (rig: ReturnType<typeof makeRig>, name: string) => {
@@ -1649,7 +1649,7 @@ describe('CLI mode keeps one advertised tool', () => {
    * that it is one particular list.
    */
   it('does not grow the tool set when a capability is turned on', async () => {
-    process.env.PI_DESKTOP_TOOL_CLI = '1';
+    process.env.BOBBLE_TOOL_CLI = '1';
     const rig = makeRig();
     await startSession(rig);
     await startTurn(rig);
@@ -1663,7 +1663,7 @@ describe('CLI mode keeps one advertised tool', () => {
   /* ...and says so honestly: nothing is pending, so do not spend a turn
    * announcing it. The schemas wording would cost exactly one reply. */
   it('tells the model the commands are usable in THIS reply', async () => {
-    process.env.PI_DESKTOP_TOOL_CLI = '1';
+    process.env.BOBBLE_TOOL_CLI = '1';
     const rig = makeRig();
     await startSession(rig);
     await startTurn(rig);
@@ -1681,7 +1681,7 @@ describe('CLI mode keeps one advertised tool', () => {
    * any addition is still a prefix.
    */
   it('advertises the preset, and the capability, in schemas mode', async () => {
-    process.env.PI_DESKTOP_TOOL_CLI = '0';
+    process.env.BOBBLE_TOOL_CLI = '0';
     const rig = makeRig();
     await startSession(rig);
     await startTurn(rig);
@@ -1708,8 +1708,8 @@ describe('the teach skill rides beside a message that asks to learn', () => {
   };
 
   it('attaches it once, hidden, to a learning request — and never to anything else', async () => {
-    const prev = process.env.PI_DESKTOP_SKILLS_DIR;
-    process.env.PI_DESKTOP_SKILLS_DIR = skills();
+    const prev = process.env.BOBBLE_SKILLS_DIR;
+    process.env.BOBBLE_SKILLS_DIR = skills();
     try {
       const rig = makeRig({ effort: 'medium' });
       const turn = async (prompt: string) => {
@@ -1734,8 +1734,8 @@ describe('the teach skill rides beside a message that asks to learn', () => {
       // Once per chat: the next learning request goes without it.
       expect(await turn('give me three practice problems like that')).toBeUndefined();
     } finally {
-      if (prev === undefined) delete process.env.PI_DESKTOP_SKILLS_DIR;
-      else process.env.PI_DESKTOP_SKILLS_DIR = prev;
+      if (prev === undefined) delete process.env.BOBBLE_SKILLS_DIR;
+      else process.env.BOBBLE_SKILLS_DIR = prev;
     }
   });
 });

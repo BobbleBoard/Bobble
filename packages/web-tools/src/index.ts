@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/web-tools — a pi extension providing three tools plus the
+ * @bobble/web-tools — a pi extension providing three tools plus the
  * malformed-image-block context sanitizer:
  *
  *   - web_search  pluggable backends (DuckDuckGo floor, Brave/Tavily opt-in)
@@ -12,12 +12,13 @@
  *
  * Structural / electron-free: everything here is plain Node + pi's public API.
  */
+
+import { shareTool } from '@bobble/tool-bus';
 import type {
   AgentToolResult,
   ExtensionAPI,
   ExtensionContext,
 } from '@mariozechner/pi-coding-agent';
-import { shareTool } from '@pi-desktop/tool-bus';
 import { Type } from '@sinclair/typebox';
 import {
   DEFAULT_MAX_BYTES,

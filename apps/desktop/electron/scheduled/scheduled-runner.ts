@@ -14,8 +14,8 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import type { PiBridgeEvent } from '@pi-desktop/engine';
-import { createLogger } from '@pi-desktop/shared';
+import type { PiBridgeEvent } from '@bobble/engine';
+import { createLogger } from '@bobble/shared';
 import { chatActivity } from '../activity/chat-activity';
 import { blockedPermission, blockedPermissionError } from './blocked-permission';
 import type {
@@ -28,7 +28,7 @@ import type {
 
 const log = createLogger('desktop:scheduled-runner');
 
-const RUNS_DIR = path.join(os.homedir(), '.pi', 'desktop', 'scheduled-runs');
+const RUNS_DIR = path.join(os.homedir(), '.bobble', 'scheduled-runs');
 /** Keep a task's history readable, not unbounded. */
 const KEEP_RUNS_PER_TASK = 20;
 /** A run must not hang a queue forever; long enough for a real video job. */

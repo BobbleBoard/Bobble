@@ -279,7 +279,7 @@ const WANT = new Set((process.env.TASKS ?? TASKS.map((t) => t.id).join(',')).spl
 
 const home = probeHome('visual-suite');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify(
     {
       userMode: 'power',
@@ -295,7 +295,7 @@ const { app, page, check, finish } = await launchApp('visual-suite', {
   env: {
     HOME: home,
     PI_BIN: undefined,
-    PI_DESKTOP_GEN: '1',
+    BOBBLE_GEN: '1',
     HF_HOME: path.join(homedir(), '.cache', 'huggingface'),
   },
   timeout: 120_000,

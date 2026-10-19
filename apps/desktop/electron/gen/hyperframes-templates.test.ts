@@ -1,4 +1,4 @@
-import { contrastRatio, oklch } from '@pi-desktop/charts';
+import { contrastRatio, oklch } from '@bobble/charts';
 import { describe, expect, it } from 'vitest';
 import { buildSceneDocument, secondsFromPrompt } from './hyperframes-still.js';
 import {

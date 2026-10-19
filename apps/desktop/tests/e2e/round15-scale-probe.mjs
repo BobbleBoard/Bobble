@@ -31,7 +31,7 @@ assert(existsSync(path.join(appRoot, 'dist/index.html')), 'app is not built — 
 
 const home = mkdtempSync(path.join(tmpdir(), 'pi-e2e-home-'));
 const userDataDir = mkdtempSync(path.join(tmpdir(), 'pi-e2e-udd-'));
-const settingsPath = path.join(home, '.pi', 'desktop', 'settings.json');
+const settingsPath = path.join(home, '.bobble', 'settings.json');
 const readSettings = () => JSON.parse(readFileSync(settingsPath, 'utf8'));
 
 async function waitFor(predicate, label, timeout = 5000) {

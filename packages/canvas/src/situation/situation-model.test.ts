@@ -4,7 +4,7 @@ import type {
   CoordinationEvent,
   OrgChartView,
   OrgNodeView,
-} from '@pi-desktop/coordination';
+} from '@bobble/coordination';
 import { describe, expect, it } from 'vitest';
 import {
   contractProgress,

@@ -10,9 +10,9 @@
  * the same → it does not, whatever was clicked on the way.
  */
 
-import { configFingerprint } from '@pi-desktop/inference/engine-flags';
-import { effectiveLaunchConfig } from '@pi-desktop/inference/portable-knobs';
-import { sayIfRaw } from '@pi-desktop/shared';
+import { configFingerprint } from '@bobble/inference/engine-flags';
+import { effectiveLaunchConfig } from '@bobble/inference/portable-knobs';
+import { sayIfRaw } from '@bobble/shared';
 import { useEffect, useMemo, useState } from 'react';
 import type {
   EngineFlagValue,

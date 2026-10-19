@@ -153,7 +153,7 @@ logline({ ev: 'launching', prompt: PROMPT });
 const app = await electron.launch({
   executablePath: electronBinary,
   args: [appRoot, `--user-data-dir=${userDataDir}`],
-  env: { ...process.env, PI_DESKTOP_CORP: '1', PI_E2E: '1' },
+  env: { ...process.env, BOBBLE_CORP: '1', PI_E2E: '1' },
 });
 const t0 = Date.now();
 try {

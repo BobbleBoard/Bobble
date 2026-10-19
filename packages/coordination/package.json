@@ -1,5 +1,5 @@
 {
-  "name": "@pi-desktop/coordination",
+  "name": "@bobble/coordination",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -17,8 +17,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
-    "@pi-desktop/engine": "workspace:*",
-    "@pi-desktop/harness": "workspace:*",
+    "@bobble/engine": "workspace:*",
+    "@bobble/harness": "workspace:*",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10"
   }

@@ -17,14 +17,13 @@
 
 import {
   type Artifact,
-  type CanvasTab,
   CanvasTabs,
   type NewTabKind,
   type SubagentItem,
   useCanvasTabs,
-} from '@pi-desktop/canvas';
-import type { OrgNodeView, ProductPeek } from '@pi-desktop/coordination';
-import { IconButton, IconClose } from '@pi-desktop/ui';
+} from '@bobble/canvas';
+import type { OrgNodeView, ProductPeek } from '@bobble/coordination';
+import { IconButton, IconClose } from '@bobble/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCanvasStore } from '../../state/canvas-store';
 import { useChildAgentStore } from '../../state/child-agent-store';

@@ -7,13 +7,13 @@
  * data, to `tools/office-gen/design_tokens.json` — generated from these
  * files, committed, and held to them by a test (`export.test.ts`: the file on
  * disk must equal `exportTokens()` byte for byte; `pnpm --filter
- * @pi-desktop/design-kit export-tokens` rewrites it). tools/office-gen's
+ * @bobble/design-kit export-tokens` rewrites it). tools/office-gen's
  * `design_tokens.py` reads it.
  *
  * Also here: a kit as CSS custom properties (a page, a slide, a title card
  * built in HTML), and as the colours a diagram is drawn in.
  */
-import { contrastRatio } from '@pi-desktop/charts';
+import { contrastRatio } from '@bobble/charts';
 import { fitContrast } from './brand.ts';
 import { DEFAULT_KIT_ID, KITS } from './kits.ts';
 import {
@@ -41,7 +41,7 @@ export function exportTokens(kits: readonly Kit[] = KITS): DesignTokensFile {
   return {
     schema: TOKENS_SCHEMA,
     generatedFrom:
-      'packages/design-kit/src/kits/*.json — do not edit; run `pnpm --filter @pi-desktop/design-kit export-tokens`',
+      'packages/design-kit/src/kits/*.json — do not edit; run `pnpm --filter @bobble/design-kit export-tokens`',
     default: DEFAULT_KIT_ID,
     order: kits.map((k) => k.id),
     kits: Object.fromEntries(kits.map((k) => [k.id, k])),

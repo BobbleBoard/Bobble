@@ -216,7 +216,7 @@ export function registerImageTools(
       const expanded = raw.startsWith('~/') ? join(homedir(), raw.slice(2)) : raw;
       const imagePath = isAbsolute(expanded)
         ? expanded
-        : resolve(env.PI_DESKTOP_WORKSPACE_ROOT ?? process.cwd(), expanded);
+        : resolve(env.BOBBLE_WORKSPACE_ROOT ?? process.cwd(), expanded);
       if (instruction === '') return errorResult(EDIT_IMAGE_TOOL, 'instruction is empty');
       return imageToolResult(
         EDIT_IMAGE_TOOL,

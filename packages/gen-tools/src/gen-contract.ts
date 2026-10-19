@@ -15,7 +15,7 @@
  * the request timeout here is far larger than the browser bridge's. Pure types +
  * string constants so both sides depend on it without coupling.
  */
-import type { GenOutput } from '@pi-desktop/gen-service';
+import type { GenOutput } from '@bobble/gen-service';
 
 /** Env var carrying the gen bridge socket path (Unix socket / Windows pipe). */
 export const GEN_SOCK_ENV = 'PI_GEN_SOCK';
@@ -28,7 +28,7 @@ export const GEN_TOKEN_ENV = 'PI_GEN_TOKEN';
  * deleting a chat stops its generations (the user, 2026-09-23: "clicking delete on
  * a chat should instantly terminate any generation of any kind").
  */
-export const GEN_AGENT_ENV = 'PI_DESKTOP_AGENT_ID';
+export const GEN_AGENT_ENV = 'BOBBLE_AGENT_ID';
 
 /**
  * RPC methods the app's gen bridge implements.

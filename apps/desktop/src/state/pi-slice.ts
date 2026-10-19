@@ -15,7 +15,7 @@ import {
   type ThinkingLevel,
   type ToolResultMsg,
   type UiDialogRequest,
-} from '@pi-desktop/engine';
+} from '@bobble/engine';
 import { create } from 'zustand';
 import { useCorpStore } from './corp-store';
 import { isChatDeleted } from './deleted-chats';

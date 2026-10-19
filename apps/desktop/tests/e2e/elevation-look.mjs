@@ -8,7 +8,7 @@
  * HOME has no 3D module, so its studio shot is the install gate over a blurred
  * studio and never shows the History card at all.
  *
- * So this opens the studio (PI_DESKTOP_TRIPO), shoots the install gate's card,
+ * So this opens the studio (BOBBLE_TRIPO), shoots the install gate's card,
  * lifts it with View, drops a real model into the viewport — which loads an
  * asset, and with it the History card and the viewport's floating panels — and
  * shoots the whole studio plus a crop around the History card in both modes.
@@ -28,7 +28,7 @@ if (GLB === '') throw new Error('set GLB=/path/to/model.glb');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const { page, check, finish, shotDir } = await launchApp('elevation', {
-  env: { PI_DESKTOP_TRIPO: '1' },
+  env: { BOBBLE_TRIPO: '1' },
   waitFor: '[data-testid="tp-rightpanel"]',
   timeout: 60_000,
 });

@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/mathviz — maths and physics visuals from a spec.
+ * @bobble/mathviz — maths and physics visuals from a spec.
  *
  * A model writes what to show (curves as expressions, a figure's shapes,
  * sliders, and steps that point at the parts); `renderMath` returns the one
@@ -7,7 +7,7 @@
  * tied to the figure — and the problems a person would see in it, measured,
  * so the model can fix the spec and draw again.
  */
-import { type Kit, kitOrDefault } from '@pi-desktop/design-kit';
+import { type Kit, kitOrDefault } from '@bobble/design-kit';
 import {
   compileSpec,
   fittedView,

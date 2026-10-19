@@ -12,7 +12,7 @@ import {
   IconFolderOpen,
   IconGlobe,
   IconQuill,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import type { JSX, ReactNode } from 'react';
 import { contextLabel, type QuickContext } from '../../electron/quick/context';
 import { type QuickAttachment, useQuickStore } from './quick-store';

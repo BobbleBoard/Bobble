@@ -84,7 +84,7 @@ const mkSession = (name, text, cwd) => {
     ].join('\n'),
   );
 };
-const sandbox = (n) => path.join(home, '.pi/desktop/sandbox', `conv-${n}`);
+const sandbox = (n) => path.join(home, '.bobble/sandbox', `conv-${n}`);
 mkSession('p1', 'Add a drag-and-drop zone to the converter', projectDir);
 mkSession('p2', 'Why does the HEIC path fail on Sonoma?', projectDir);
 mkSession('s1', 'Plan a launch checklist for the beta', sandbox(1));

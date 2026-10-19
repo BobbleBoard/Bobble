@@ -30,6 +30,31 @@
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+// Type-only: the corp turn taxonomy + the neutral live-activity record (both
+// stripped at runtime, so no cross-package value import — keeps this file loadable
+// under Node TS type-stripping).
+import type { CorpTurnPurpose, RoleAgentActivity } from '@bobble/harness/corp';
+// The rule-based scary-bash DENYLIST — the SAME deterministic checker the SOLO
+// agent registers (harness permissions/rules.ts). Value-imported from the
+// STANDALONE `./permissions` subpath, which resolves to the zero-dependency
+// rules module: it stays loadable under the smoke's Node TS type-stripping AND
+// can never drag in the LLM flagger (flag-bash.ts) or the mode wiring. Spec §9:
+// the permissions default is a static denylist flagged BY RULE — no LLM reviewer
+// in the loop.
+import { checkScaryBash } from '@bobble/harness/permissions';
+// The SAME `tool_search` a solo agent gets — full-harness parity for corp roles.
+// Value-imported from the zero-dependency `./tool-search` subpath (only a pi type
+// + typebox), so it stays loadable under Node TS type-stripping and drags in none
+// of the harness/pi barrel. A role starts with its curated tools ACTIVE, then can
+// search the full registered corpus and activate what it needs mid-run.
+import { registerToolSearch } from '@bobble/harness/tool-search';
+import { wouldHang } from '@bobble/harness/tools/hang-guard';
+// Zero-dependency subpath (no pi barrel) — see the note on writeSyntaxGate.
+import {
+  defaultRunSyntaxCheck,
+  type RunSyntaxCheck,
+  syntaxComplaint,
+} from '@bobble/harness/tools/syntax-check';
 // TYPE-ONLY import of the pi SDK — erased at build, so it emits NO runtime code.
 // `AuthStorage`/`ModelRegistry` double as VALUE constructors; they are pulled from
 // the dynamic loader below at runtime, and named here only for the type positions
@@ -50,31 +75,6 @@ import type {
   TurnEndEvent,
   TurnStartEvent,
 } from '@mariozechner/pi-coding-agent';
-// Type-only: the corp turn taxonomy + the neutral live-activity record (both
-// stripped at runtime, so no cross-package value import — keeps this file loadable
-// under Node TS type-stripping).
-import type { CorpTurnPurpose, RoleAgentActivity } from '@pi-desktop/harness/corp';
-// The rule-based scary-bash DENYLIST — the SAME deterministic checker the SOLO
-// agent registers (harness permissions/rules.ts). Value-imported from the
-// STANDALONE `./permissions` subpath, which resolves to the zero-dependency
-// rules module: it stays loadable under the smoke's Node TS type-stripping AND
-// can never drag in the LLM flagger (flag-bash.ts) or the mode wiring. Spec §9:
-// the permissions default is a static denylist flagged BY RULE — no LLM reviewer
-// in the loop.
-import { checkScaryBash } from '@pi-desktop/harness/permissions';
-// The SAME `tool_search` a solo agent gets — full-harness parity for corp roles.
-// Value-imported from the zero-dependency `./tool-search` subpath (only a pi type
-// + typebox), so it stays loadable under Node TS type-stripping and drags in none
-// of the harness/pi barrel. A role starts with its curated tools ACTIVE, then can
-// search the full registered corpus and activate what it needs mid-run.
-import { registerToolSearch } from '@pi-desktop/harness/tool-search';
-import { wouldHang } from '@pi-desktop/harness/tools/hang-guard';
-// Zero-dependency subpath (no pi barrel) — see the note on writeSyntaxGate.
-import {
-  defaultRunSyntaxCheck,
-  type RunSyntaxCheck,
-  syntaxComplaint,
-} from '@pi-desktop/harness/tools/syntax-check';
 import { compactionSettingsFor } from './compaction-settings';
 import { shellWrites } from './shell-writes';
 

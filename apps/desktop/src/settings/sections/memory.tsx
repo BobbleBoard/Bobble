@@ -6,7 +6,7 @@
  * and `hidden` goes. Placed after Custom instructions in the nav (PLAN.md Q14's
  * default; deliverables/research/hindsight-memory.md §4.8).
  */
-import { Glyph } from '@pi-desktop/ui';
+import { Glyph } from '@bobble/ui';
 import type { SettingsSectionDef } from './types';
 
 export const memorySection: SettingsSectionDef = {

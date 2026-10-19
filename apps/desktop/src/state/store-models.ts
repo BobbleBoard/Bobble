@@ -12,7 +12,7 @@
  * shape that assumes one would have to be unpicked first.
  */
 
-import type { StoredModel } from '@pi-desktop/model-store';
+import type { StoredModel } from '@bobble/model-store';
 import { create } from 'zustand';
 import type {
   StoreDownloadRequest,

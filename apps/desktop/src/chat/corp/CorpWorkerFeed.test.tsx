@@ -18,8 +18,8 @@
  *
  * Mounted with the repo's plain react-dom + act() pattern (no testing library).
  */
-import { CanvasProvider } from '@pi-desktop/canvas';
-import type { WorkerTranscriptView } from '@pi-desktop/coordination';
+import { CanvasProvider } from '@bobble/canvas';
+import type { WorkerTranscriptView } from '@bobble/coordination';
 import type { ReactNode } from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

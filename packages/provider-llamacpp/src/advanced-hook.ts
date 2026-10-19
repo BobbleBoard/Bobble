@@ -21,8 +21,8 @@
  * only impure parts.
  */
 import { appendFileSync, readFileSync, statSync } from 'node:fs';
+import { thinkingEndMessage } from '@bobble/inference/reasoning-budget';
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
-import { thinkingEndMessage } from '@pi-desktop/inference/reasoning-budget';
 
 /**
  * setStatus key the panel reads (via pi-slice `extensionStatus`). Kept in sync

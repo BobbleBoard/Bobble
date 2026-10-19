@@ -3,7 +3,7 @@
  * office-manager.ts. Split out from the manager so the manager stays a plain
  * module the tests can drive without an ipcMain.
  */
-import { createLogger } from '@pi-desktop/shared';
+import { createLogger } from '@bobble/shared';
 import { type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { isTrustedIpcEvent } from '../trusted-senders';
 import type { OfficeBounds, OfficeKind } from './office-contract';

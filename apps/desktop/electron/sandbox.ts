@@ -6,7 +6,7 @@
  * HOME (see engine pi-bridge: `cwd = existsSync(opts.cwd) ? opts.cwd :
  * os.homedir()`), so a bare "make me a file" landed in ~. Instead each such
  * conversation gets a DEDICATED sandbox directory under
- * `~/.pi/desktop/sandbox/<conversationId>/`, created lazily on first use, and
+ * `~/.bobble/sandbox/<conversationId>/`, created lazily on first use, and
  * pi is spawned rooted there. Because every downstream file surface keys off
  * pi's cwd — the built-in read/write/edit/ls tools (they resolve relative
  * paths against pi's process cwd), the harness + its subagents (they inherit
@@ -29,7 +29,7 @@ import { bobbleRootDir } from './workspace/project-dir';
  * allowed write root in fs-handlers so the canvas editor can save into a
  * sandbox even before pi has recorded a session there. */
 export function sandboxBaseDir(home: string = os.homedir()): string {
-  return path.join(home, '.pi', 'desktop', 'sandbox');
+  return path.join(home, '.bobble', 'sandbox');
 }
 
 /**

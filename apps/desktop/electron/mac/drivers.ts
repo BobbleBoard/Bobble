@@ -18,7 +18,7 @@
  *
  * Electron-free, so it unit-tests.
  */
-import { MAC_DRIVING_METHODS, type MacAgentMethod } from '@pi-desktop/mac-computer-use/protocol';
+import { MAC_DRIVING_METHODS, type MacAgentMethod } from '@bobble/mac-computer-use/protocol';
 
 /** A session: its bridge connection (or a fixed token for the e2e channel). */
 export type DriverId = object | symbol;

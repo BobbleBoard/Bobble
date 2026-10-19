@@ -1,4 +1,4 @@
-import type { StoredModel } from '@pi-desktop/model-store';
+import type { StoredModel } from '@bobble/model-store';
 import { describe, expect, it } from 'vitest';
 import { resolveWorkflow } from './studio-workflow';
 

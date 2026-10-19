@@ -14,7 +14,7 @@
  * this one). GEN-SEAM moves today's inline branches here and routes the queue
  * through {@link builderFor}; until then nothing reads this registry.
  */
-import type { GenJob, Modality, ModalityModel } from '@pi-desktop/gen-service';
+import type { GenJob, Modality, ModalityModel } from '@bobble/gen-service';
 import { EDIT_JOB_BUILDERS } from './edit';
 import { MLX_VLM_JOB_BUILDERS } from './mlx-vlm';
 

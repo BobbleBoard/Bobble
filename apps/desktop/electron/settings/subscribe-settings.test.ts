@@ -28,7 +28,7 @@ describe('subscribeSettings', () => {
     const seen: Array<[boolean, boolean]> = [];
     const off = main.subscribeSettings('memory.enabled', (next, before) => {
       // The document is already on disk when a listener runs.
-      const disk = JSON.parse(readFileSync(path.join(home, '.pi/desktop/settings.json'), 'utf8'));
+      const disk = JSON.parse(readFileSync(path.join(home, '.bobble/settings.json'), 'utf8'));
       expect(disk.memory.enabled).toBe(next.memory.enabled);
       seen.push([before.memory.enabled, next.memory.enabled]);
     });

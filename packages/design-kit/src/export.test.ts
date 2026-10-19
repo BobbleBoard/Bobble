@@ -1,4 +1,4 @@
-import { contrastRatio } from '@pi-desktop/charts';
+import { contrastRatio } from '@bobble/charts';
 import { describe, expect, it } from 'vitest';
 import { diagramTheme, type exportTokens, kitCssVars, over, tokensJson } from './export.ts';
 import { KITS, kitOrDefault } from './kits.ts';
@@ -8,7 +8,7 @@ describe('the tokens Python reads (tools/office-gen/design_tokens.json)', () => 
   /*
    * "Python and TS read the same tokens" — the file on disk IS the export of
    * these kits, byte for byte. When a kit changes, regenerate it:
-   *   pnpm --filter @pi-desktop/design-kit export-tokens
+   *   pnpm --filter @bobble/design-kit export-tokens
    * (tools/office-gen/tests/test_design_tokens.py reads the same file from
    * the Python side and checks it against the kit files too.)
    */

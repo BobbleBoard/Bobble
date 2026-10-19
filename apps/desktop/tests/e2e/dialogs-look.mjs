@@ -20,7 +20,7 @@ mkdirSync(SHOT_DIR, { recursive: true });
 // Power mode, so the composer's Advanced panel (a dialog too) is on the page.
 const home = probeHome('dialogs');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify({ userMode: 'power', modelSelection: { mode: 'tier', tier: 'balanced' } }, null, 2)}\n`,
 );
 const { page, check, finish } = await launchApp('dialogs', {

@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { normalizeChartSpec as normalize } from '@pi-desktop/charts';
+import { normalizeChartSpec as normalize } from '@bobble/charts';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { CAPABILITIES } from '../presets/capabilities.js';
 import {

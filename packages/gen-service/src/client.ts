@@ -12,7 +12,7 @@
 import { spawn as nodeSpawn } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 import { delimiter, join } from 'node:path';
-import { uvEnvCached } from '@pi-desktop/inference/uv-run';
+import { uvEnvCached } from '@bobble/inference/uv-run';
 import { type GenEvent, type GenJob, type GenOutput, NdjsonParser } from './protocol.js';
 import {
   buildWorkerUvArgs,

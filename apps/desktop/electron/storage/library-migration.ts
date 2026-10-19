@@ -4,7 +4,7 @@
  *
  * The user (2026-09-12): "all models and such are dumped in .cache … there is
  * currently 557gb in .cache." The library's shape is in
- * @pi-desktop/model-store's library.ts; this is how an existing machine gets
+ * @bobble/model-store's library.ts; this is how an existing machine gets
  * there.
  *
  * THREE RULES.
@@ -41,8 +41,8 @@ import {
   symlinkSync,
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import type { Shelf } from '@pi-desktop/model-store';
-import { hubEntryName, repoFolderName, repoFromHubEntry } from '@pi-desktop/model-store';
+import type { Shelf } from '@bobble/model-store';
+import { hubEntryName, repoFolderName, repoFromHubEntry } from '@bobble/model-store';
 
 export interface MigrationMove {
   /** What it is, for the log and the page. */

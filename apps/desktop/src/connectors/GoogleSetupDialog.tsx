@@ -13,12 +13,12 @@
  * A Google key of one's own (direct Drive, Docs, Sheets and Tasks; writing)
  * stays, folded under Advanced: offered, never asked for.
  */
-import { enableApisUrl } from '@pi-desktop/google-workspace/scopes';
+import { enableApisUrl } from '@bobble/google-workspace/scopes';
 import {
   GOOGLE_SERVICES,
   type GoogleAccess,
   type GoogleService,
-} from '@pi-desktop/google-workspace/tool-names';
+} from '@bobble/google-workspace/tool-names';
 import {
   Button,
   Checkbox,
@@ -37,7 +37,7 @@ import {
   IconMonitor,
   SegmentedControl,
   Spinner,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type DragEvent, type JSX, type ReactNode, useEffect, useRef, useState } from 'react';
 import { topicForGoogleSignIn } from '../../electron/explain/explain-topic';
 import { cx } from '../onboarding/cx';

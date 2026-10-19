@@ -39,7 +39,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 const home = probeHome('connector-call');
-const desk = path.join(home, '.pi', 'desktop');
+const desk = path.join(home, '.bobble');
 mkdirSync(desk, { recursive: true });
 writeFileSync(
   path.join(desk, 'settings.json'),

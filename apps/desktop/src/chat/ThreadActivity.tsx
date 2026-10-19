@@ -14,9 +14,9 @@
  * Media/preview steps route to a canvas tab via the shared controller.
  */
 
-import { useCanvasTabs } from '@pi-desktop/canvas';
-import type { ToolResultMsg } from '@pi-desktop/engine';
-import { ActivityChain } from '@pi-desktop/ui';
+import { useCanvasTabs } from '@bobble/canvas';
+import type { ToolResultMsg } from '@bobble/engine';
+import { ActivityChain } from '@bobble/ui';
 import { type ReactNode, useMemo, useRef } from 'react';
 import { useCanvasStore } from '../state/canvas-store';
 import { useLlmStore } from '../state/llm-store';

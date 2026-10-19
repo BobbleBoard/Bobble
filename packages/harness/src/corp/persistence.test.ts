@@ -39,7 +39,7 @@ function sampleChart(): OrgChart {
         input: 'in',
         output: 'out',
         slot: 'src/app.tsx',
-        available: { tools: ['read', 'write'], imports: ['@pi-desktop/ui'] },
+        available: { tools: ['read', 'write'], imports: ['@bobble/ui'] },
         reviewRubric: 'renders',
         dependsOn: [],
         workspace: 'shared',

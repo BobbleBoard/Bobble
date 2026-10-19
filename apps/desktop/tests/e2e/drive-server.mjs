@@ -36,10 +36,10 @@ mkdirSync(SHOT_DIR, { recursive: true });
 const LOG = path.join(SHOT_DIR, 'app.log');
 
 const home = probeHome('drive');
-mkdirSync(path.join(home, '.pi', 'desktop'), { recursive: true });
+mkdirSync(path.join(home, '.bobble'), { recursive: true });
 // A person's own setup (the user's, read once): power mode, medium effort, llama.cpp.
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify(
     {
       userMode: 'power',
@@ -69,7 +69,7 @@ const { app, page, finish } = await launchApp('drive', {
   env: {
     HOME: home,
     PI_BIN: undefined,
-    PI_DESKTOP_GEN: '1',
+    BOBBLE_GEN: '1',
     HF_HOME: path.join(homedir(), '.cache', 'huggingface'),
   },
   timeout: 120_000,

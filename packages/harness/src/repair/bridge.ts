@@ -2,7 +2,7 @@
  * Cross-extension repair bridge (harness side).
  *
  * The harness owns rungs 3–5, the rung-2 fixer, effort knobs, and telemetry, but
- * repair actually FIRES inside `@pi-desktop/provider-llamacpp`'s `streamSimple`.
+ * repair actually FIRES inside `@bobble/provider-llamacpp`'s `streamSimple`.
  * The two extensions are loaded separately (`-e`) and must not import each other,
  * so they rendezvous over `pi.events`. This is the harness half of that
  * handshake — a structural mirror of the provider's `repair-bridge.ts` (channel

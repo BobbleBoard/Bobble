@@ -2,7 +2,7 @@
  * cursor-parity-look — the user's 2026-09-21 list, photographed.
  *
  *   1. The built-in browser's cursor IS the computer-use cursor (one shared
- *      drawing, @pi-desktop/shared agent-cursor): the page is driven over the
+ *      drawing, @bobble/shared agent-cursor): the page is driven over the
  *      real bridge socket and its screenshot — cursor, typing pill — is taken.
  *      On the way: typing into a field that is NOT a native input (a maths
  *      editor's expression line) lands as keystrokes, and a page that refuses

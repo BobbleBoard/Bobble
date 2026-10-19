@@ -10,7 +10,7 @@
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { uvRunArgs } from '@pi-desktop/inference/uv-run';
+import { uvRunArgs } from '@bobble/inference/uv-run';
 import type { Backend } from './protocol.js';
 
 /**

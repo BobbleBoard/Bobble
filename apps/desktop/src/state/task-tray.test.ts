@@ -6,7 +6,7 @@
  * task is news (it ended while you were elsewhere) and when it stops being
  * news (you went there, or dismissed it).
  */
-import type { ChatMsg } from '@pi-desktop/engine';
+import type { ChatMsg } from '@bobble/engine';
 import { describe, expect, it } from 'vitest';
 import {
   type ChatSnapshot,

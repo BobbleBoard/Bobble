@@ -7,7 +7,7 @@ import {
   CONTEXT_CEILING,
   DEFAULT_MEMORY_FRACTION,
   estimateLaunchRamGB,
-} from '@pi-desktop/inference/context-cap';
+} from '@bobble/inference/context-cap';
 import type { LlmCatalogEntry } from '../../electron/ipc-contract';
 
 export type RamTone = 'success' | 'warning' | 'danger' | 'default';
@@ -305,13 +305,13 @@ export function displaySizeBytes(entry: LlmCatalogEntry, quant?: string): number
  * explaining that the package barrel could not be imported into the renderer
  * because it re-exports the node-only supervisor and downloader. True, but the
  * fix for that is a subpath export, not a second copy: `catalog.ts` has no
- * imports at all, so `@pi-desktop/inference/catalog` is safe in the bundle.
+ * imports at all, so `@bobble/inference/catalog` is safe in the bundle.
  *
  * Two hand-synced lists is a bug waiting for someone to add an org to one of
  * them — which is exactly what happened when the hub's Recommended filter
  * needed the first-party labs.
  */
-export { isReliablePublisher, RELIABLE_PUBLISHERS } from '@pi-desktop/inference/catalog';
+export { isReliablePublisher, RELIABLE_PUBLISHERS } from '@bobble/inference/catalog';
 
 // ---------------------------------------------------------------------------
 // De-duplicated model grouping — model → variant → quant (round-12 #1, #3)

@@ -13,13 +13,13 @@
  * accumulator. Polling remains ONLY as the fallback for a pinned, non-live node
  * with no buffered deltas (and a one-shot fetch sources the briefing).
  */
-import { type CanvasTabSpec, nodeElapsedMs, useCanvasTabs } from '@pi-desktop/canvas';
+import { type CanvasTabSpec, nodeElapsedMs, useCanvasTabs } from '@bobble/canvas';
 import type {
   OrgNodeView,
   WorkerBriefingView,
   WorkerTranscriptLine,
   WorkerTranscriptView,
-} from '@pi-desktop/coordination';
+} from '@bobble/coordination';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useCanvasStore } from '../../state/canvas-store';
 import { fetchWorkerTranscript } from '../../state/corp-connect';

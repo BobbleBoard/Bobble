@@ -6,7 +6,7 @@
  * FRONT — which, while the user is typing to Bobble, is Bobble. The model
  * below stands in for it, so these tests say where a request would really go.
  */
-import type { MacAgentMethod } from '@pi-desktop/mac-computer-use/protocol';
+import type { MacAgentMethod } from '@bobble/mac-computer-use/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { aimAwayFromSelf, type FrontApp, refuseSelf, SELF_REFUSAL } from './self-target';
 

@@ -6,7 +6,7 @@
  * gives the contract its channels (WP-M3b and WP-M7). Handlers go in the map below; the
  * type makes a missing one a compile error.
  */
-import { type IpcHandlers, registerIpcHandlers } from '@pi-desktop/shared';
+import { type IpcHandlers, registerIpcHandlers } from '@bobble/shared';
 import type { IpcMain } from 'electron';
 import type { MemoryInvokeMap } from './memory-contract';
 

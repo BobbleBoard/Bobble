@@ -32,7 +32,7 @@
  *     menu row height. That is the one measurement here that is genuinely local,
  *     so it lives in a `.pd-quant-menu` rule rather than in the shared recipe.
  */
-import { IconCheck, IconChevronDown, Tooltip } from '@pi-desktop/ui';
+import { IconCheck, IconChevronDown, Tooltip } from '@bobble/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cx } from '../onboarding/cx';
 import { type QuantOption, quantFit, recommendedQuant } from '../settings/model-manager-logic';

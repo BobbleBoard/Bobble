@@ -52,7 +52,7 @@ mark({ ev: 'launching', appRoot, out: OUT, holdHours: HOLD_MS / 3_600_000, promp
 const app = await electron.launch({
   executablePath: electronBinary,
   args: [appRoot, `--user-data-dir=${userDataDir}`],
-  env: { ...process.env, PI_DESKTOP_CORP: '1', PI_E2E: '1' },
+  env: { ...process.env, BOBBLE_CORP: '1', PI_E2E: '1' },
 });
 try {
   const page = await app.firstWindow();

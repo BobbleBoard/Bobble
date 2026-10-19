@@ -9,7 +9,7 @@
  * tools split into what looks things up and what changes things. Skills sit
  * at the end as playbooks, framed by the same question: they touch nothing.
  */
-import { Button, IconPlus, IconSearch, ScrollArea } from '@pi-desktop/ui';
+import { Button, IconPlus, IconSearch, ScrollArea } from '@bobble/ui';
 import {
   type JSX,
   type ReactNode,

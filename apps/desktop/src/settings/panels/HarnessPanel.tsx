@@ -13,7 +13,7 @@
  * serving, so they get the exact shell lines that point them at it. Presenting
  * both as one list of interchangeable options would be the lie worth avoiding.
  */
-import { SegmentedControl, Spinner, writeClipboardText } from '@pi-desktop/ui';
+import { SegmentedControl, Spinner, writeClipboardText } from '@bobble/ui';
 import { useCallback, useEffect, useState } from 'react';
 import type { HarnessDetected } from '../../../electron/ipc-contract';
 import type { ToolInterface } from '../../../electron/settings/settings-contract';

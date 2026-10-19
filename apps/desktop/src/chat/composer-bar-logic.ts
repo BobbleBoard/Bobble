@@ -14,12 +14,12 @@
  * The harness stays 4-level; Auto ↔ tier resolution lives entirely here + in
  * `state/model-selection` (imported, not redefined).
  */
-// Import from the harness SOURCE module, NOT the '@pi-desktop/harness' barrel:
+// Import from the harness SOURCE module, NOT the '@bobble/harness' barrel:
 // value-importing from the barrel (TIER_LABEL) drags the pi SDK →
 // @mistralai/@opentelemetry into the renderer bundle and breaks `vite build`
 // (matches auto-router.ts's source-import fix). Types from the barrel are fine
 // (erased at build).
-import type { ChatMsg } from '@pi-desktop/engine';
+import type { ChatMsg } from '@bobble/engine';
 import { type ModelTier, TIER_LABEL } from '../../../../packages/harness/src/model/tier.ts';
 import type { EffortLevel, EffortMode } from '../../electron/settings/settings-contract';
 import { EFFORT_STEPS, levelToSlider } from '../state/model-selection';
@@ -41,9 +41,9 @@ export function classificationHover(activeClass: string | null | undefined): str
 }
 
 /** Matches a working dir that lives inside the per-conversation sandbox root
- * `~/.pi/desktop/sandbox/<id>/` — home-independent so it holds wherever `$HOME`
+ * `~/.bobble/sandbox/<id>/` — home-independent so it holds wherever `$HOME`
  * is. Used by {@link usesSandbox} to detect the missing-project fallback. */
-const SANDBOX_CWD = /(^|\/)\.pi\/desktop\/sandbox(\/|$)/;
+const SANDBOX_CWD = /(^|\/)(?:\.bobble|\.pi\/desktop)\/sandbox(\/|$)/;
 
 /** A working dir that is the user's HOME, in either raw or `~`-labelled form.
  * Sessions recorded there exist — anything that reached pi without a usable cwd
@@ -67,7 +67,7 @@ export function isSandboxCwd(cwd: string | null | undefined): boolean {
  * LEFT (the user #13) — whether the composer's folder chip should surface the
  * per-conversation SANDBOX state instead of a (possibly stale) project name. It's
  * true when a project is selected but pi is actually running inside the
- * conversation sandbox `~/.pi/desktop/sandbox/<id>/`: the project folder went
+ * conversation sandbox `~/.bobble/sandbox/<id>/`: the project folder went
  * missing on disk and the harness rerouted the live working dir there (see the
  * CRITICAL missing-project wave) rather than the dead path.
  *

@@ -64,7 +64,7 @@ const CUSTOM_HELPER = process.env.PI_MAC_HELPER_PATH;
 const HELPER = CUSTOM_HELPER ?? path.join(PKG, 'swift/.build/release/pi-mac');
 const KEYCHAIN = path.join(homedir(), 'Library/Keychains/bobble-signing.keychain-db');
 const INSTALLED =
-  '/Applications/Bobble.app/Contents/Resources/app.asar.unpacked/node_modules/@pi-desktop/pi-mac/swift/.build/release/pi-mac';
+  '/Applications/Bobble.app/Contents/Resources/app.asar.unpacked/node_modules/@bobble/pi-mac/swift/.build/release/pi-mac';
 /** A process that would be the probe taking the screen if it came to the front. */
 const OURS = new Set(['pi-mac', 'Electron', 'Bobble']);
 

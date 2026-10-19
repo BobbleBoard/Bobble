@@ -34,7 +34,7 @@ import {
   SidebarSection,
   Spinner,
   writeClipboardText,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SessionSummary } from '../../electron/ipc-contract';
 import type { ChatProject } from '../../electron/settings/settings-contract';

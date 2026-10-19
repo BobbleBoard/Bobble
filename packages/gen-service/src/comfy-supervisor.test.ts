@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type { LlamaChildProcess } from '@pi-desktop/inference';
+import type { LlamaChildProcess } from '@bobble/inference';
 import { describe, expect, it } from 'vitest';
 import { buildComfyArgs, createComfySupervisor } from './comfy-supervisor.ts';
 

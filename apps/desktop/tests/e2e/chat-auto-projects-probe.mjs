@@ -44,7 +44,7 @@ const mkSession = (name, text, cwd) =>
 // One chat in a real project folder → auto-folder "GeometryDash"; one in the
 // per-conversation sandbox → stays ungrouped.
 mkSession('work', 'build the game', path.join(home, 'work', 'GeometryDash'));
-mkSession('sand', 'quick question', path.join(home, '.pi/desktop/sandbox', 'conv-x'));
+mkSession('sand', 'quick question', path.join(home, '.bobble/sandbox', 'conv-x'));
 
 const app = await electron.launch({
   executablePath: electronBinary,

@@ -21,12 +21,12 @@ const MODE = process.env.MODE ?? 'schemas';
 const OUT = process.env.OUT ?? path.join(tmpdir(), 'fresh-prompt', `${MODE}.md`);
 mkdirSync(path.dirname(OUT), { recursive: true });
 const home = probeHome('fresh-prompt');
-mkdirSync(path.join(home, '.pi', 'desktop'), { recursive: true });
+mkdirSync(path.join(home, '.bobble'), { recursive: true });
 // A pinned model, as a person's settings would have: with the selection left on
 // Auto the router re-tiers on every send (a server relaunch + a pi respawn), and
 // the numbers measure the router, not the prompt.
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({
     toolInterface: MODE,
     powerMode: 'low',
@@ -41,8 +41,8 @@ const app = await _electron.launch({
   env: {
     ...process.env,
     HOME: home,
-    PI_DESKTOP_CACHE_DIR: path.join(homedir(), '.cache', 'bobble'),
-    PI_DESKTOP_MODELS_DIR: process.env.PI_DESKTOP_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
+    BOBBLE_CACHE_DIR: path.join(homedir(), '.cache', 'bobble'),
+    BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
     PI_E2E: '1',
     PI_E2E_BACKGROUND: '1',
   },

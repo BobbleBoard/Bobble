@@ -148,7 +148,7 @@ writeFileSync(WAV, wav());
 const STEP = path.join(MEDIA, 'step.png');
 
 const { app, page, shot, check, finish } = await launchApp('gen-inline-card', {
-  env: { HOME: home, PI_DESKTOP_GEN: '1' },
+  env: { HOME: home, BOBBLE_GEN: '1' },
   args: ['--', '--piE2E=1'],
   timeout: 40_000,
 });

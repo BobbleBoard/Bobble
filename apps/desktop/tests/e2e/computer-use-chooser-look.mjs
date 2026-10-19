@@ -83,7 +83,7 @@ try {
   await page.waitForSelector('[data-testid="composer-input"]', { timeout: 15_000 });
 
   // The choice reached settings.json.
-  const file = path.join(home, '.pi', 'desktop', 'settings.json');
+  const file = path.join(home, '.bobble', 'settings.json');
   check(existsSync(file), 'settings.json written');
   const settings = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
   check(settings.computerUse?.enabled === true, 'computer use is on in settings');

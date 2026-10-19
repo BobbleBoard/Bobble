@@ -1,5 +1,5 @@
 {
-  "name": "@pi-desktop/mac-connectors",
+  "name": "@bobble/mac-connectors",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -17,14 +17,14 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
-    "@pi-desktop/shared": "workspace:*",
+    "@bobble/shared": "workspace:*",
     "@types/node": "^24.13.2",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10"
   },
   "dependencies": {
     "@mariozechner/pi-coding-agent": "0.68.1",
-    "@pi-desktop/tool-bus": "workspace:*",
+    "@bobble/tool-bus": "workspace:*",
     "@sinclair/typebox": "^0.34.49"
   }
 }

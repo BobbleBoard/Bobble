@@ -25,7 +25,7 @@
  * Pure, and shared by both call sites (activity-mapping's chain row and
  * file-tabs' canvas tab) so the two can never drift again.
  */
-import type { DiffFileData, DiffLine } from '@pi-desktop/ui';
+import type { DiffFileData, DiffLine } from '@bobble/ui';
 
 /**
  * Above this many lines per side, the quadratic LCS table is not worth it — a

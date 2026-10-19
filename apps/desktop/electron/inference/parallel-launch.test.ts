@@ -1,4 +1,4 @@
-import { assembleServerArgs, type LaunchConfig } from '@pi-desktop/inference';
+import { assembleServerArgs, type LaunchConfig } from '@bobble/inference';
 import { describe, expect, it } from 'vitest';
 import { fastTextSlotLaunch } from './parallel-launch';
 

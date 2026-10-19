@@ -17,7 +17,7 @@ import {
   IconKey,
   IconShield,
   Switch,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { ENGINES } from '../../settings/engine-catalog';
 import { useChatOrg } from '../../state/chat-org';

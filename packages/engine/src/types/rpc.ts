@@ -434,9 +434,9 @@ export type ExtensionUiDialogMethod = 'confirm' | 'select' | 'input' | 'editor';
 export type RendererDialogMethod = ExtensionUiDialogMethod | 'askUser' | 'permission';
 
 /** Sentinel prefixing an encoded {@link HarnessAskUserSpec} in an `input`
- * placeholder. MUST match the encoder in `@pi-desktop/harness`
+ * placeholder. MUST match the encoder in `@bobble/harness`
  * (tools/ask-user.ts `ASK_USER_SENTINEL`). */
-export const HARNESS_ASK_USER_SENTINEL = 'PI_DESKTOP_ASK_USER::v1::';
+export const HARNESS_ASK_USER_SENTINEL = 'BOBBLE_ASK_USER::v1::';
 
 export type HarnessAskUserMode = 'choice' | 'multi' | 'slider' | 'free';
 
@@ -479,10 +479,10 @@ export function decodeAskUserPlaceholder(
 
 /**
  * Sentinel prefixing an encoded {@link HarnessPermissionSpec} in an `input`
- * placeholder. MUST match the encoder in `@pi-desktop/harness`
+ * placeholder. MUST match the encoder in `@bobble/harness`
  * (permissions/prompt.ts `PERMISSION_SENTINEL`).
  */
-export const HARNESS_PERMISSION_SENTINEL = 'PI_DESKTOP_PERMISSION::v1::';
+export const HARNESS_PERMISSION_SENTINEL = 'BOBBLE_PERMISSION::v1::';
 
 /**
  * What the user is being asked to allow.

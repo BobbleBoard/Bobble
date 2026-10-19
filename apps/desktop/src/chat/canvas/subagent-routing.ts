@@ -1,7 +1,7 @@
 /**
  * Renderer half of the subagent → canvas bridge. The harness (running inside pi)
  * streams the live subagent list over the extension `setStatus` channel under the
- * `harness-subagents` key (see @pi-desktop/harness). This hook reads that key,
+ * `harness-subagents` key (see @bobble/harness). This hook reads that key,
  * maps it onto canvas `SubagentItem[]`, and opens/feeds a single live `subagent`
  * canvas tab — mirroring how `useBrowserAgent` / `useBashTerminalCanvasRouting`
  * open-once-then-quietly-refresh their live tabs.
@@ -11,14 +11,14 @@
  * force-reopened while the user has it closed mid-wave. Once open it updates in
  * place via `updateTab` so streaming step changes never steal focus.
  */
-import type { CanvasController, SubagentItem } from '@pi-desktop/canvas';
-import type { HarnessSubagentsStatus } from '@pi-desktop/harness';
+import type { CanvasController, SubagentItem } from '@bobble/canvas';
+import type { HarnessSubagentsStatus } from '@bobble/harness';
 import { useEffect, useRef } from 'react';
 import { useCanvasStore } from '../../state/canvas-store';
 import { useCorpStore } from '../../state/corp-store';
 import { usePiStore } from '../../state/pi-slice';
 
-/** Mirror of `HARNESS_SUBAGENTS_STATUS_KEY` in @pi-desktop/harness (kept local so
+/** Mirror of `HARNESS_SUBAGENTS_STATUS_KEY` in @bobble/harness (kept local so
  * this stays a type-only dependency on the harness package). */
 const SUBAGENTS_STATUS_KEY = 'harness-subagents';
 /** Stable upsert key so the one subagent tab is reused, never duplicated. */

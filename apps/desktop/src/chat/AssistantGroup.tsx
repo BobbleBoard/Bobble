@@ -12,7 +12,7 @@
  * rail while streaming (a thinking run is an ActivityChain, not a component that
  * swaps type when it settles), and real tool/file activity rows.
  */
-import type { AssistantMsg, ToolResultMsg } from '@pi-desktop/engine';
+import type { AssistantMsg, ToolResultMsg } from '@bobble/engine';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { type PendingKind, PendingMediaCard } from '../media/PendingMediaCard';

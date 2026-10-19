@@ -20,7 +20,7 @@ mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const home = probeHome('design-moments');
-const registryFile = path.join(home, '.pi', 'desktop', 'mcp-connectors.json');
+const registryFile = path.join(home, '.bobble', 'mcp-connectors.json');
 mkdirSync(path.dirname(registryFile), { recursive: true });
 /*
  * A stand-in calendar server, so the connector's page shows the state a person

@@ -5,7 +5,7 @@
  * user is composing, BEFORE they press Enter, so the real turn reuses it and
  * first-token latency collapses. Like resume (see resume-main.ts) it talks to the
  * llama-server DIRECTLY (the utility base URL the pi child also uses), NOT through
- * the pi bridge — the separated adapter (@pi-desktop/provider-llamacpp/prefill)
+ * the pi bridge — the separated adapter (@bobble/provider-llamacpp/prefill)
  * fires the same one-token, no-thinking `/v1/chat/completions` warm-up the harness
  * uses on model-load, but carrying the in-progress `[system, tools, …history,
  * draft]`. llama.cpp's default longest-common-prefix reuse does the rest.
@@ -15,8 +15,8 @@
  * a fast typist never stacks requests on the single slot. Gated to trusted app
  * frames like the other model-driving channels.
  */
-import { prefillCompletion } from '@pi-desktop/provider-llamacpp/prefill';
-import { createLogger } from '@pi-desktop/shared';
+import { prefillCompletion } from '@bobble/provider-llamacpp/prefill';
+import { createLogger } from '@bobble/shared';
 import { type IpcMainInvokeEvent, ipcMain } from 'electron';
 import { getInferenceUtility } from '../inference/llm-main';
 import { isTrustedIpcEvent } from '../trusted-senders';

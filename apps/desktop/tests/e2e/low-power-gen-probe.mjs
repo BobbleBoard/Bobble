@@ -34,9 +34,9 @@ const t0 = Date.now();
 const say = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s  ${m}`);
 
 const home = mkdtempSync(path.join(tmpdir(), 'pd-home-lowpower-'));
-mkdirSync(path.join(home, '.pi', 'desktop'), { recursive: true });
+mkdirSync(path.join(home, '.bobble'), { recursive: true });
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({ powerMode: POWER, modelSelection: { mode: 'model', modelId: MODEL } }),
 );
 
@@ -46,15 +46,15 @@ const app = await _electron.launch({
   env: {
     ...process.env,
     HOME: home,
-    PI_DESKTOP_CACHE_DIR: path.join(homedir(), '.cache', 'bobble'),
-    PI_DESKTOP_MODELS_DIR: process.env.PI_DESKTOP_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
+    BOBBLE_CACHE_DIR: path.join(homedir(), '.cache', 'bobble'),
+    BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
     // mflux and uv key their caches off HOME: without these the probe pulls a
     // 4 GB model and a Python into the throwaway HOME (SEEN, 6.5 GB in /tmp).
     HF_HOME: path.join(homedir(), '.cache', 'huggingface'),
     UV_CACHE_DIR: path.join(homedir(), '.cache', 'uv'),
     PI_E2E: '1',
     PI_E2E_BACKGROUND: '1',
-    PI_DESKTOP_GEN: '1',
+    BOBBLE_GEN: '1',
   },
 });
 const mainLog = [];

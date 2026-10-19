@@ -18,9 +18,9 @@
  * component because packages/ui's vitest has no DOM (renderToStaticMarkup only)
  * and these are re-render / remount assertions.
  */
-import { CanvasProvider } from '@pi-desktop/canvas';
-import type { ContentBlock, ToolResultMsg } from '@pi-desktop/engine';
-import { Spinner, WorkingIndicator } from '@pi-desktop/ui';
+import { CanvasProvider } from '@bobble/canvas';
+import type { ContentBlock, ToolResultMsg } from '@bobble/engine';
+import { Spinner, WorkingIndicator } from '@bobble/ui';
 import type { ReactNode } from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

@@ -12,7 +12,7 @@
  * are shown: a forty-result research turn does not fetch forty pages' heads to
  * draw three rows.
  */
-import { IconChevronDown } from '@pi-desktop/ui';
+import { IconChevronDown } from '@bobble/ui';
 import { useState } from 'react';
 import { SourceRow } from './SourceRow';
 import { useTurnSources } from './turn-sources';

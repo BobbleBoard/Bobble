@@ -45,7 +45,7 @@ mkdirSync(SHOT_DIR, { recursive: true });
  */
 const home = probeHome('tool-surface');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify({ userMode: 'power', modelSelection: { mode: 'model', modelId: MODEL } }, null, 2)}\n`,
 );
 const { app, page, shot, check, finish } = await launchApp('tool-surface', {
@@ -55,7 +55,7 @@ const { app, page, shot, check, finish } = await launchApp('tool-surface', {
   env: {
     HOME: home,
     PI_BIN: undefined,
-    PI_DESKTOP_GEN: '1',
+    BOBBLE_GEN: '1',
     /* The mflux / mlx-audio workers read the Hugging Face cache under HOME, and
        a throwaway home has none — the weights are in the real one. */
     HF_HOME: path.join(homedir(), '.cache', 'huggingface'),
@@ -334,7 +334,7 @@ try {
           'python3',
         );
         const cacheVenv = path.join(
-          process.env.PI_DESKTOP_CACHE_DIR ?? path.join(homedir(), '.cache', 'bobble'),
+          process.env.BOBBLE_CACHE_DIR ?? path.join(homedir(), '.cache', 'bobble'),
           'engines',
           'office-venv',
           'bin',

@@ -4,7 +4,7 @@
  * afm channels sit beside their main-process handler (afm-main.ts).
  */
 
-/** Renderer-facing mirror of @pi-desktop/afm's `AfmAvailability` — whether the
+/** Renderer-facing mirror of @bobble/afm's `AfmAvailability` — whether the
  * on-device model can serve a completion right now, and its shared limits. */
 export interface AfmAvailabilityInfo {
   available: boolean;

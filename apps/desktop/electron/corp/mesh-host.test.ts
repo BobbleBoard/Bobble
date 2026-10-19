@@ -17,7 +17,7 @@ import {
   type MeshAgent,
   RAISE_HAND_TOOL,
   WAIT_TOOL,
-} from '@pi-desktop/harness/corp';
+} from '@bobble/harness/corp';
 import { describe, expect, it } from 'vitest';
 import {
   CLEAN_LOAD,

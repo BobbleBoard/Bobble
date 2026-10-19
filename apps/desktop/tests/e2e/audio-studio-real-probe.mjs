@@ -26,7 +26,7 @@ const SHOT_DIR = process.env.SHOT_DIR ?? '/tmp/audio-real';
 mkdirSync(SHOT_DIR, { recursive: true });
 const home = probeHome('audio-real');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify({ userMode: 'power' }, null, 2)}\n`,
 );
 const { page, check, finish } = await launchApp('audio-real', {

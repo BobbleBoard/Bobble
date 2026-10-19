@@ -26,7 +26,7 @@
 
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { downloadFile, type HfRepoFile, listHfRepoFiles } from '@pi-desktop/inference';
+import { downloadFile, type HfRepoFile, listHfRepoFiles } from '@bobble/inference';
 import { entryDir, type ModelKind } from './layout.js';
 import type { ModelTask, StoredFile, StoredModel } from './manifest.js';
 import { readManifest, writeManifest } from './store.js';

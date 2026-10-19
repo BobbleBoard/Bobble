@@ -1,8 +1,8 @@
 @import "tailwindcss";
-@import "@pi-desktop/themes/themes.css";
-@import "@pi-desktop/ui/styles.css";
-@import "@pi-desktop/canvas/styles.css";
-@import "@pi-desktop/gen-canvas/styles.css";
+@import "@bobble/themes/themes.css";
+@import "@bobble/ui/styles.css";
+@import "@bobble/canvas/styles.css";
+@import "@bobble/gen-canvas/styles.css";
 
 /*
  * Tailwind consumes only `--pd-*` tokens: the default color palette is
@@ -2122,7 +2122,7 @@ h2.text-heading {
  * hue per attribute so a model's traits read at a glance:
  *   vision = rose · recommended = green · audio = amber · MTP = blue ·
  *   gated / size / quant = neutral.
- * App-local by design (NOT in @pi-desktop/ui — Wave B owns that). Each hue sets
+ * App-local by design (NOT in @bobble/ui — Wave B owns that). Each hue sets
  * its own bg / fg / border via the `--pill-*` locals, tuned for AA contrast of
  * the 12px label in BOTH modes (light defaults here, dark override below).
  */
@@ -2395,7 +2395,7 @@ h2.text-heading {
 
 /* LEFT — the relocated project chip, slimmed to fit the thin bar: borderless +
  * transparent so it reads as an inline control on the ledge (base chip lives in
- * @pi-desktop/canvas; this only trims it for the bar). */
+ * @bobble/canvas; this only trims it for the bar). */
 .pd-composer-bar .pd-project-chip {
   height: 24px;
   max-width: 160px;

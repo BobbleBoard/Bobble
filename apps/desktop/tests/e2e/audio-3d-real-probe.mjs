@@ -31,7 +31,7 @@ mkdirSync(outRoot, { recursive: true });
 const before = new Set(existsSync(outRoot) ? readdirSync(outRoot) : []);
 
 const { page, shot, check, finish, shotDir } = await launchApp('audio-3d-real-probe', {
-  env: { HOME: home, PI_DESKTOP_GEN: '1' },
+  env: { HOME: home, BOBBLE_GEN: '1' },
   realCache: true,
   args: ['--', '--piE2E=1'],
   timeout: 60_000,

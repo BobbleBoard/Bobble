@@ -11,7 +11,7 @@
  * check and drew it on 23 of 27 tools, which is the same noise at lower
  * contrast. The exception — a community server — is named in the detail.
  */
-import { Button, IconButton, IconPlus, Spinner, Switch, Tooltip } from '@pi-desktop/ui';
+import { Button, IconButton, IconPlus, Spinner, Switch, Tooltip } from '@bobble/ui';
 import type { JSX, ReactNode } from 'react';
 import { ConnectorIcon } from '../../connectors/ConnectorIcon';
 import {

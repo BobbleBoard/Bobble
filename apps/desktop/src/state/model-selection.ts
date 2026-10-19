@@ -7,10 +7,10 @@
  * The harness stays 4-level (low/medium/high/max); "auto" is resolved HERE,
  * app-side, and pushed through the existing `/harness effort <level>` command.
  */
-import type { ModelTier } from '@pi-desktop/harness';
+import type { ModelTier } from '@bobble/harness';
 import type { DesktopSettings, EffortLevel } from '../../electron/settings/settings-contract';
 
-export type { ModelTier } from '@pi-desktop/harness';
+export type { ModelTier } from '@bobble/harness';
 
 /** The persisted model-selection union (source of truth: settings-contract). */
 export type ModelSelection = DesktopSettings['modelSelection'];

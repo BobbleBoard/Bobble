@@ -31,7 +31,7 @@ const DIR = path.join(home, 'Bobble', 'generated', '_media-card-probe');
 mkdirSync(DIR, { recursive: true });
 
 const { page, shot, check, finish } = await launchApp('media-card-probe', {
-  env: { HOME: home, PI_DESKTOP_GEN: '1' },
+  env: { HOME: home, BOBBLE_GEN: '1' },
 });
 
 // A real PNG, drawn in the page and written where the protocol will serve it.

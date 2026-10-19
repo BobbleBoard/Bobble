@@ -1,6 +1,6 @@
 # Scheduled tab — four candidates (round 4)
 
-Rendered at `?candidates=schedule` (`PI_DESKTOP_CANDIDATES=schedule`), nothing
+Rendered at `?candidates=schedule` (`BOBBLE_CANDIDATES=schedule`), nothing
 outside this directory changed. Every colour, radius and duration is a `--pd-*`
 token; the shots in `shots/` are bobble dark + light for every state, the
 Claude and Codex flavours at rest, 900 px and 640 px content widths in dark,

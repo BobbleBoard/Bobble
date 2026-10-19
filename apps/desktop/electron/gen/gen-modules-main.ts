@@ -44,17 +44,17 @@ import {
   resolveWorkerScript,
   type WeightFile,
   warmUvEnv,
-} from '@pi-desktop/gen-service';
-import { cacheRoot, uvEnvCached } from '@pi-desktop/inference';
+} from '@bobble/gen-service';
+import { cacheRoot, uvEnvCached } from '@bobble/inference';
 import {
   downloadRepo,
   readManifest,
   removeStored,
   type StoredModel,
   writeManifest,
-} from '@pi-desktop/model-store';
-import { createLogger } from '@pi-desktop/shared';
-import { ensureUv } from '@pi-desktop/web-tools';
+} from '@bobble/model-store';
+import { createLogger } from '@bobble/shared';
+import { ensureUv } from '@bobble/web-tools';
 import {
   dictationModelDir,
   dictationPaths,

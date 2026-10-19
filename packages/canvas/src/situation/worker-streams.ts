@@ -13,12 +13,8 @@
  * any speed and tests can fold them.
  */
 
-import type {
-  OrgNodeView,
-  WorkerTranscriptLine,
-  WorkerTranscriptView,
-} from '@pi-desktop/coordination';
-import type { ActivityStepData } from '@pi-desktop/ui';
+import type { OrgNodeView, WorkerTranscriptLine, WorkerTranscriptView } from '@bobble/coordination';
+import type { ActivityStepData } from '@bobble/ui';
 
 /**
  * The stylized leading bubble: what this worker was ASKED to do. Rendered as a

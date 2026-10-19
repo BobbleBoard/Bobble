@@ -96,7 +96,7 @@ describe('Apple apps is a connector, off unless switched on', () => {
     expect([...tools.keys()]).toEqual([APPLE_STATUS_TOOL]);
   });
 
-  it('registers exactly the ticked apps, read from PI_DESKTOP_APPLE_APPS', () => {
+  it('registers exactly the ticked apps, read from BOBBLE_APPLE_APPS', () => {
     process.env[APPLE_APPS_ENV] = 'calendar, notes, nonsense';
     const tools = collectPi({ platform: 'darwin' });
     expect([...tools.keys()]).toEqual([
@@ -219,7 +219,7 @@ describe('apple messages send asks every time (tool-bus confirmOutward)', () => 
     });
   });
   afterEach(() => {
-    delete process.env.PI_DESKTOP_SUBAGENT_DEPTH;
+    delete process.env.BOBBLE_SUBAGENT_DEPTH;
   });
 
   const sendTool = (calls: { script: string; args: string[] }[]) =>
@@ -271,7 +271,7 @@ describe('apple messages send asks every time (tool-bus confirmOutward)', () => 
     const res = await run(sendTool(calls), { to: '+15555550100', text: 'hi' }, ctx);
     expect(calls).toHaveLength(0);
     expect(text(res)).toMatch(/nobody is here to approve/);
-    process.env.PI_DESKTOP_SUBAGENT_DEPTH = '1';
+    process.env.BOBBLE_SUBAGENT_DEPTH = '1';
     const asked: string[] = [];
     await run(sendTool(calls), { to: '+15555550100', text: 'hi' }, askCtx(true, asked));
     expect(asked).toHaveLength(0);
@@ -313,15 +313,15 @@ describe('Messages is read only by default (the user, 2026-10-10)', () => {
     });
 
   it('with no setting at all, there is no send command — only reading', () => {
-    const saved = process.env.PI_DESKTOP_APPLE_READ_ONLY;
-    delete process.env.PI_DESKTOP_APPLE_READ_ONLY;
+    const saved = process.env.BOBBLE_APPLE_READ_ONLY;
+    delete process.env.BOBBLE_APPLE_READ_ONLY;
     try {
       const names = [...tools({}).keys()];
       expect(names).not.toContain(APPLE_MESSAGES_SEND_TOOL);
       expect(names).toContain('apple_messages_recent');
       expect(names).toContain('apple_mail_read');
     } finally {
-      if (saved !== undefined) process.env.PI_DESKTOP_APPLE_READ_ONLY = saved;
+      if (saved !== undefined) process.env.BOBBLE_APPLE_READ_ONLY = saved;
     }
   });
 

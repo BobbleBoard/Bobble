@@ -27,15 +27,15 @@ import {
 import { cp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { repoAttribution } from '@pi-desktop/gen3d-engine';
-import { cacheRoot, getCatalogModel, legacyCacheRoot, libraryRoot } from '@pi-desktop/inference';
+import { repoAttribution } from '@bobble/gen3d-engine';
+import { cacheRoot, getCatalogModel, legacyCacheRoot, libraryRoot } from '@bobble/inference';
 import {
   defaultLibraryRoot,
   MODALITY_FOLDERS,
   repoFromHubEntry,
   shelfOf,
-} from '@pi-desktop/model-store';
-import { createLogger, registerIpcHandlers } from '@pi-desktop/shared';
+} from '@bobble/model-store';
+import { createLogger, registerIpcHandlers } from '@bobble/shared';
 import { dialog, type IpcMain, shell } from 'electron';
 import { getLoadedModel } from '../inference/llm-main';
 import { readSettings, writeSettingsPatch } from '../settings/settings-main';
@@ -77,7 +77,7 @@ let lastMigration: (MigrationResult & { ranAt: string; unsorted: readonly string
  * name already exists, or when the old one is not a real directory.
  */
 export function renameSupportRoot(): void {
-  if (process.env.PI_DESKTOP_CACHE_DIR !== undefined && process.env.PI_DESKTOP_CACHE_DIR !== '') {
+  if (process.env.BOBBLE_CACHE_DIR !== undefined && process.env.BOBBLE_CACHE_DIR !== '') {
     return;
   }
   const next = cacheRoot();
@@ -106,11 +106,11 @@ export function renameSupportRoot(): void {
  * wins over the setting.
  */
 export function applyLibraryEnv(): void {
-  if (process.env.PI_DESKTOP_MODELS_DIR !== undefined && process.env.PI_DESKTOP_MODELS_DIR !== '') {
+  if (process.env.BOBBLE_MODELS_DIR !== undefined && process.env.BOBBLE_MODELS_DIR !== '') {
     return;
   }
   const chosen = readSettings().modelsRoot;
-  process.env.PI_DESKTOP_MODELS_DIR = chosen ?? defaultLibraryRoot();
+  process.env.BOBBLE_MODELS_DIR = chosen ?? defaultLibraryRoot();
 }
 
 /**
@@ -128,7 +128,7 @@ export function runLibraryMigration(opts: { readonly skipRepos?: readonly string
   const lib = libraryRoot();
   // The explicit opt-in is for a probe whose cache AND library are both
   // scratch (tests/e2e/storage-probe.mjs); it lifts both guards.
-  if (process.env.PI_DESKTOP_MIGRATE_LIBRARY !== '1') {
+  if (process.env.BOBBLE_MIGRATE_LIBRARY !== '1') {
     if (process.env.PI_E2E === '1') {
       log.info('library migration skipped under PI_E2E', { lib });
       return;
@@ -971,13 +971,13 @@ export function registerStorageIpc(
         const to = p === null ? defaultLibraryRoot() : path.resolve(p);
         // A library under the temp folder would be swept by the OS; only the
         // scratch probe (its opt-in) may put one there.
-        if (to.startsWith(tmpdir()) && process.env.PI_DESKTOP_MIGRATE_LIBRARY !== '1') {
+        if (to.startsWith(tmpdir()) && process.env.BOBBLE_MIGRATE_LIBRARY !== '1') {
           return { ok: false, error: 'not under the temp folder' };
         }
         const res = await moveLibrary(to, (progress) => emit('storage:move', progress));
         if (!res.ok) return res;
         writeSettingsPatch({ modelsRoot: p === null ? null : to });
-        process.env.PI_DESKTOP_MODELS_DIR = to;
+        process.env.BOBBLE_MODELS_DIR = to;
         cached = null;
         return { ok: true, root: to };
       },

@@ -1,4 +1,4 @@
-import type { CanvasTab } from '@pi-desktop/canvas';
+import type { CanvasTab } from '@bobble/canvas';
 import { describe, expect, it } from 'vitest';
 import { toCanvasState } from './canvas-state-report';
 

@@ -4,7 +4,7 @@
  * trigger one-time TCC permission prompts), and strictly read-only — no events
  * are created and no messages are sent here.
  *
- * Run with:  PI_MAC_CONNECTORS_E2E=1 pnpm --filter @pi-desktop/mac-connectors test
+ * Run with:  PI_MAC_CONNECTORS_E2E=1 pnpm --filter @bobble/mac-connectors test
  *
  * Each check tolerates the "permission not yet granted" outcome: it asserts the
  * connector returns *either* structured data *or* an actionable error string,

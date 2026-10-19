@@ -36,7 +36,7 @@
  * what the engine actually said.
  */
 
-import { sayIfRaw } from '@pi-desktop/shared';
+import { sayIfRaw } from '@bobble/shared';
 import type { JSX } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import type { Gen3dRole } from '../../electron/gen3d/gen3d-contract';

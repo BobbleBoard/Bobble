@@ -4,7 +4,7 @@
  * engine is passed, for anyone checking. The user (2026-09-13): "show a circle
  * with i in it that shows the current blurb what this does."
  */
-import { Tooltip } from '@pi-desktop/ui';
+import { Tooltip } from '@bobble/ui';
 import type { ReactNode } from 'react';
 
 export function InfoDot({

@@ -23,9 +23,9 @@
 import { spawn } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { cacheRoot } from '@pi-desktop/inference';
-import { createLogger } from '@pi-desktop/shared';
-import { ensureUv } from '@pi-desktop/web-tools';
+import { cacheRoot } from '@bobble/inference';
+import { createLogger } from '@bobble/shared';
+import { ensureUv } from '@bobble/web-tools';
 import { app } from 'electron';
 
 const log = createLogger('desktop:office-gen');

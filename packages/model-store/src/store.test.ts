@@ -25,7 +25,7 @@ const model = (over: Partial<StoredModel> & { repo: string; dir: string }): Stor
  */
 async function scratch(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'model-store-'));
-  process.env.PI_DESKTOP_MODELS_DIR = join(root, 'library');
+  process.env.BOBBLE_MODELS_DIR = join(root, 'library');
   return root;
 }
 

@@ -2,7 +2,7 @@
  * THE PERMISSION EXPLAINER, MAIN SIDE — one question to the small local model.
  *
  * Local only: it asks the model server already running on this Mac (or the one
- * `PI_DESKTOP_EXPLAINER_BASE_URL` names, e.g. a tiny model kept for side
+ * `BOBBLE_EXPLAINER_BASE_URL` names, e.g. a tiny model kept for side
  * jobs), never anything online. The system prompt holds the permission's facts
  * and nothing else (explain-topic.ts); thinking is switched off and the answer
  * is short, so it comes back in a second or two on a small model.
@@ -11,7 +11,7 @@
  * the chat; its RAM cache brings most of it back when the turn goes on (see
  * the prompt-cache notes), and a person reading a permission is not mid-reply.
  */
-import { createLogger, type IpcHandlers, registerIpcHandlers } from '@pi-desktop/shared';
+import { createLogger, type IpcHandlers, registerIpcHandlers } from '@bobble/shared';
 import type { IpcMain } from 'electron';
 import { getInferenceUtility } from '../inference/llm-main';
 import type { ExplainInvokeMap } from './explain-contract';
@@ -20,9 +20,9 @@ import { cleanExplanation, explainSystemPrompt } from './explain-topic';
 const log = createLogger('explain');
 
 function endpoint(): { baseUrl: string; model: string } | null {
-  const base = process.env.PI_DESKTOP_EXPLAINER_BASE_URL;
+  const base = process.env.BOBBLE_EXPLAINER_BASE_URL;
   if (base !== undefined && base !== '') {
-    return { baseUrl: base, model: process.env.PI_DESKTOP_EXPLAINER_MODEL ?? 'explainer' };
+    return { baseUrl: base, model: process.env.BOBBLE_EXPLAINER_MODEL ?? 'explainer' };
   }
   return getInferenceUtility();
 }

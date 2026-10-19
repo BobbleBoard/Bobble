@@ -13,7 +13,7 @@ import {
   MANAGED_LLAMA_FLAGS,
   type ParsedCommandFlag,
   parseCommandLine,
-} from '@pi-desktop/inference/engine-flags';
+} from '@bobble/inference/engine-flags';
 import { useState } from 'react';
 import type { EngineFlagValue } from '../../../electron/settings/settings-contract';
 import type { EngineFlagsView } from '../../state/llm-store';

@@ -1,4 +1,4 @@
-import { SCOPE } from '@pi-desktop/google-workspace/scopes';
+import { SCOPE } from '@bobble/google-workspace/scopes';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({

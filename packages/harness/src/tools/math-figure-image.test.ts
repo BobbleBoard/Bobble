@@ -1,4 +1,4 @@
-import { renderMath } from '@pi-desktop/mathviz';
+import { renderMath } from '@bobble/mathviz';
 import { describe, expect, it } from 'vitest';
 import { MATH_MOVING_SPEC, mathFigureImage, mathFigureImageRefusal } from './math-figure-image';
 

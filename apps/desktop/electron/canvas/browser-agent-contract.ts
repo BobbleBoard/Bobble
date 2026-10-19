@@ -1,6 +1,6 @@
 /**
  * IPC contract for the browser-agent → renderer coordination (distinct from the
- * socket wire the pi child speaks, which is @pi-desktop/browser-use/protocol).
+ * socket wire the pi child speaks, which is @bobble/browser-use/protocol).
  *
  * The bridge (electron/canvas/browser-agent.ts) owns the WebContentsView it
  * drives, but only the RENDERER can create/focus a canvas browser tab (tabs are

@@ -144,7 +144,7 @@ export class McpStdioClient {
         : (command, args, envPath) =>
             resolveServerCommand(command, args, envPath, {
               ensureUv: async () => {
-                const { ensureUv } = await import('@pi-desktop/web-tools');
+                const { ensureUv } = await import('@bobble/web-tools');
                 return (await ensureUv()).uvPath;
               },
             }));

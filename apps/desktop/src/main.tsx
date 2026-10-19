@@ -1,4 +1,4 @@
-import { installFocusRingTracking } from '@pi-desktop/ui';
+import { installFocusRingTracking } from '@bobble/ui';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
@@ -23,7 +23,7 @@ import './styles/global.css';
 
 /*
  * Focus-ring modality, before React mounts so the very first paint is already
- * correct. See @pi-desktop/ui focus-ring.ts: `:focus-visible` alone lights up
+ * correct. See @bobble/ui focus-ring.ts: `:focus-visible` alone lights up
  * on Escape-dismissal and on window refocus, which is what the user kept seeing as
  * a blue box around controls the user had only clicked.
  */

@@ -91,10 +91,10 @@ function bridgeCall(sock, token, method, params, timeoutMs = 15 * 60_000) {
 }
 
 const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'pi-dn-home-')));
-mkdirSync(path.join(home, '.pi', 'desktop'), { recursive: true });
-writeFileSync(path.join(home, '.pi', 'desktop', 'onboarding.json'), JSON.stringify({ done: true }));
+mkdirSync(path.join(home, '.bobble'), { recursive: true });
+writeFileSync(path.join(home, '.bobble', 'onboarding.json'), JSON.stringify({ done: true }));
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({
     version: 1,
     theme: { flavor: 'bobble', mode: 'dark' },
@@ -162,8 +162,8 @@ async function runMode(mode) {
       ...process.env,
       HOME: home,
       PI_E2E: '1',
-      PI_DESKTOP_CACHE_DIR: realCache,
-      PI_DESKTOP_MODELS_DIR: process.env.PI_DESKTOP_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
+      BOBBLE_CACHE_DIR: realCache,
+      BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
       GEN3D_CACHE_DIR: path.join(realCache, 'gen3d'),
     },
   });
@@ -194,8 +194,8 @@ async function runMode(mode) {
     );
 
     const env = await app.evaluate(() => ({
-      sock: process.env.PI_DESKTOP_GEN3D_SOCK,
-      token: process.env.PI_DESKTOP_GEN3D_TOKEN,
+      sock: process.env.BOBBLE_GEN3D_SOCK,
+      token: process.env.BOBBLE_GEN3D_TOKEN,
     }));
     if (!env.sock) throw new Error('no gen3d bridge socket');
 

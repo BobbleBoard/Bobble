@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'sched-'));
 vi.spyOn(os, 'homedir').mockReturnValue(HOME);
 
-const STORE = path.join(HOME, '.pi', 'desktop', 'scheduled-tasks.json');
+const STORE = path.join(HOME, '.bobble', 'scheduled-tasks.json');
 
 // Imported AFTER the homedir mock so the module's STORE_PATH picks it up.
 const { registerScheduledTaskTool } = await import('./schedule-tool.js');

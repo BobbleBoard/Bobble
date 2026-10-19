@@ -3,7 +3,7 @@
  * request into a running mflux/MLX job and a live INLINE surface in the thread.
  *
  * It stands up a token-authed line-delimited JSON-RPC server on a Unix-domain
- * socket (@pi-desktop/gen-tools/contract), publishes the socket path + token on
+ * socket (@bobble/gen-tools/contract), publishes the socket path + token on
  * the env BEFORE the first pi spawn (mirroring browser-agent.ts), owns the
  * unified-memory-aware {@link JobQueue}, resolves the catalog model into a
  * {@link GenJob}, and streams each job's progress to the renderer as
@@ -11,8 +11,8 @@
  *
  * ── One-line app wire-ups this module needs (NOT done here, to keep round-12
  *    files untouched) ─────────────────────────────────────────────────────────
- *   1. apps/desktop/package.json deps: add `@pi-desktop/gen-service`,
- *      `@pi-desktop/gen-tools` (+ renderer `@pi-desktop/gen-canvas`).
+ *   1. apps/desktop/package.json deps: add `@bobble/gen-service`,
+ *      `@bobble/gen-tools` (+ renderer `@bobble/gen-canvas`).
  *   2. apps/desktop/electron/pi/pi-main.ts: add `'gen-tools'` to
  *      EXTENSION_PACKAGE_DIRS so the `generate_image` tool loads via `-e`.
  *   3. apps/desktop/electron/ipc-contract.ts: spread `GenEventMap` into
@@ -55,7 +55,7 @@ import {
   modelsForModality,
   previewCostGB,
   resolveWorkerScript,
-} from '@pi-desktop/gen-service';
+} from '@bobble/gen-service';
 import {
   GEN_SOCK_ENV,
   GEN_TOKEN_ENV,
@@ -68,8 +68,8 @@ import {
   type GenerateVideoParams,
   type GenerateVideoResult,
   type GenModelSummary,
-} from '@pi-desktop/gen-tools/contract';
-import { createLogger, registerIpcHandlers } from '@pi-desktop/shared';
+} from '@bobble/gen-tools/contract';
+import { createLogger, registerIpcHandlers } from '@bobble/shared';
 import { type IpcMain, type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { bobbleDir, GENERATED_DIR, slug, uniqueName } from '../bobble-paths';
 import { tierChild } from '../inference/worker-tier';
@@ -115,7 +115,7 @@ const log = createLogger('desktop:gen');
 
 /**
  * A job an agent asked for over the bridge. `agent` is the asking pi's
- * `PI_DESKTOP_AGENT_ID` — a subagent's id — and absent for the chat's own pi.
+ * `BOBBLE_AGENT_ID` — a subagent's id — and absent for the chat's own pi.
  * The studios call the handlers without one.
  */
 interface AgentSource {

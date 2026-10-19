@@ -4,7 +4,7 @@
  * The design kit documents, decks, charts and pages are made in
  * (deliverables/research/visual-quality.md §4.6, filled by VQ-04):
  *
- *   - `kit`    — which kit (`@pi-desktop/design-kit` ids: paper-blue, fog,
+ *   - `kit`    — which kit (`@bobble/design-kit` ids: paper-blue, fog,
  *                bone-oxblood, slate-cobalt, sage-moss, graphite-amber). A
  *                project's own `.bobble/brand.md` wins over it.
  *   - `images` — pictures in documents and pages: off, draft (FLUX.2 klein,
@@ -91,7 +91,7 @@ export const designSettings: FeatureSettingsGroup<'design', DesignSettings> = {
 };
 
 /**
- * The kit a pi child is told to wear (`PI_DESKTOP_DESIGN_KIT`), or nothing
+ * The kit a pi child is told to wear (`BOBBLE_DESIGN_KIT`), or nothing
  * while the Design setting is off — the harness then uses the project's brand
  * or the house default.
  */

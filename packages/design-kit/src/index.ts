@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/design-kit — Validated palettes, type scales and brand kits as token data, read by charts, decks, pages, motion and the studio and Ming presets.
+ * @bobble/design-kit — Validated palettes, type scales and brand kits as token data, read by charts, decks, pages, motion and the studio and Ming presets.
  *
  * One design kit for every visual surface (PLAN.md F10). Kits are data
  * (./kits/*.json), validated here (contrast, colour-blind separation, no

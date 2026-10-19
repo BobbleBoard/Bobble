@@ -27,7 +27,7 @@
  * `ExtensionAPI`, so this patch only ever sits in the harness's own path. The
  * claim held for long enough to build a CLI on it that listed the whole app and
  * could run a tenth of it. Cross-extension dispatch lives in
- * `@pi-desktop/tool-bus`, which every extension publishes into as it registers.
+ * `@bobble/tool-bus`, which every extension publishes into as it registers.
  */
 
 /** The shape we need from a tool definition — kept structural, no SDK import. */

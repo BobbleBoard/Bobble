@@ -25,9 +25,9 @@ import {
   textLoopStart,
   textStallStart,
   type VfigInput,
-} from '@pi-desktop/gen-service';
-import { cacheRoot, ensureLlamaCpp, libraryRoot } from '@pi-desktop/inference';
-import { createLogger } from '@pi-desktop/shared';
+} from '@bobble/gen-service';
+import { cacheRoot, ensureLlamaCpp, libraryRoot } from '@bobble/inference';
+import { createLogger } from '@bobble/shared';
 
 const log = createLogger('desktop:vfig');
 

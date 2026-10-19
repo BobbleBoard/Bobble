@@ -15,7 +15,7 @@ committed, so every claim can be re-checked.
 | `apps/desktop/tests/e2e/tripo-e2e-pipeline-probe.mjs` | **new** — runs EVERY pipeline stage against the REAL engines through the REAL UI, screenshots each, writes `report.json` |
 
 ```bash
-pnpm --filter @pi-desktop/desktop build          # the probes load dist
+pnpm --filter @bobble/desktop build          # the probes load dist
 export AUDIT_APP_ROOT=$PWD/apps/desktop AUDIT_OUT=/tmp/audit
 node apps/desktop/tests/e2e/tripo-parity-audit.mjs
 node apps/desktop/tests/e2e/tripo-parity-audit2.mjs
@@ -214,7 +214,7 @@ never gained the member. `'skintokens'` is correct, not a typo — `python/engin
 on `env_kind == "skintokens"`. *Fixed*; `pnpm typecheck` is green across all 24 packages.
 
 `pnpm test`: **767/767 TS + 3/3 Python green on entry, 767/767 + 6/6 on exit** (three new Python
-tests guard the part palette). `pnpm --filter @pi-desktop/desktop build` is green.
+tests guard the part palette). `pnpm --filter @bobble/desktop build` is green.
 
 **`tripo-ui-probe.mjs` — the studio's slot in the `pnpm e2e` chain — was also RED on `main`,**
 on four independent stale assertions, none of them mine:
@@ -520,7 +520,7 @@ before/after diff is one `diff` away. It is now the last link in `pnpm e2e`, so 
 cannot silently rot.
 
 ```bash
-pnpm --filter @pi-desktop/desktop build     # the probe loads dist
+pnpm --filter @bobble/desktop build     # the probe loads dist
 DECISIONS_OUT=/tmp/dec-after node apps/desktop/tests/e2e/tripo-decisions-probe.mjs
 # and for the "before" column, from the parent commit:
 DECISIONS_BASELINE=1 DECISIONS_OUT=/tmp/dec-before node apps/desktop/tests/e2e/tripo-decisions-probe.mjs

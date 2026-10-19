@@ -1,5 +1,5 @@
 {
-  "name": "@pi-desktop/design-kit",
+  "name": "@bobble/design-kit",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -21,6 +21,6 @@
     "vitest": "^4.1.10"
   },
   "dependencies": {
-    "@pi-desktop/charts": "workspace:*"
+    "@bobble/charts": "workspace:*"
   }
 }

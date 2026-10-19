@@ -1,4 +1,4 @@
-import type { CoordinationEvent } from '@pi-desktop/coordination';
+import type { CoordinationEvent } from '@bobble/coordination';
 import { describe, expect, it } from 'vitest';
 import { replayableEvents } from './replay-stream.ts';
 

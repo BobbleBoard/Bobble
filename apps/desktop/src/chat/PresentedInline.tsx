@@ -32,8 +32,8 @@ import {
   inlineTransitionStyle,
   sanitizeSvg,
   useCanvasTabs,
-} from '@pi-desktop/canvas';
-import { IconButton, PresentCard, type PresentCardProps } from '@pi-desktop/ui';
+} from '@bobble/canvas';
+import { IconButton, PresentCard, type PresentCardProps } from '@bobble/ui';
 import { type CSSProperties, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { useCanvasStore } from '../state/canvas-store';
 import {

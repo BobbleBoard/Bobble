@@ -10,8 +10,9 @@
  *
  * Both route through a single {@link ConnectorHost}.
  */
+
+import { shareTool } from '@bobble/tool-bus';
 import type { AgentToolResult, ExtensionAPI } from '@mariozechner/pi-coding-agent';
-import { shareTool } from '@pi-desktop/tool-bus';
 import { type Static, Type } from '@sinclair/typebox';
 import { renderCatalogText } from './catalog';
 import type { ConnectedServer, ConnectorHost } from './connector-host';

@@ -49,7 +49,7 @@ AMD's open-source local inference server (Ryzen AI NPU + Radeon), OpenAI-compati
 **Why it is worth looking at:** the fastest route to *shipping something that
 works on hardware we cannot test ourselves*. We already talk to an
 OpenAI-compatible endpoint through one indirection (`baseUrl` /
-`PI_DESKTOP_UTILITY_BASE_URL`), so pointing at Lemonade is a backend swap, not an
+`BOBBLE_UTILITY_BASE_URL`), so pointing at Lemonade is a backend swap, not an
 architecture change.
 
 **Honest caveat: I have not used it and cannot verify its claims.** Treat the

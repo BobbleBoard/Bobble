@@ -1,6 +1,6 @@
 /**
  * Regenerates src/generated/themes.css from src/tokens.ts.
- * Run via `pnpm --filter @pi-desktop/themes generate` (Node >= 24 runs
+ * Run via `pnpm --filter @bobble/themes generate` (Node >= 24 runs
  * TypeScript directly via type stripping — no build step).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';

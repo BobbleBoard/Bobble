@@ -28,7 +28,7 @@
  *
  * ## App hook
  * Titling activates automatically once a utility endpoint is configured
- * (`PI_DESKTOP_UTILITY_BASE_URL`, see model-call/call-model.ts) — the same seam
+ * (`BOBBLE_UTILITY_BASE_URL`, see model-call/call-model.ts) — the same seam
  * the fixer/review use. Absent endpoint ⇒ no titles, and nothing else changes.
  */
 

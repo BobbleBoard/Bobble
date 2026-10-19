@@ -18,8 +18,8 @@ import type {
   RpcExtensionUIRequest,
   RpcSessionState,
   RpcSlashCommand,
-} from '@pi-desktop/engine';
-import { MANUAL_COMPACTION_FOCUS } from '@pi-desktop/harness/compaction-focus';
+} from '@bobble/engine';
+import { MANUAL_COMPACTION_FOCUS } from '@bobble/harness/compaction-focus';
 
 import { chatActivity } from '../activity/chat-activity';
 import { takeVisionWant } from '../inference/vision-want';

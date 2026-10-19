@@ -2,7 +2,7 @@
  * "Which window?" — every window on screen with its app's real icon and a small
  * picture of it, Bobble's own never among them. Or click one on screen instead.
  */
-import { Button, IconPickWindow } from '@pi-desktop/ui';
+import { Button, IconPickWindow } from '@bobble/ui';
 import { type JSX, useEffect, useState } from 'react';
 import type { QuickProblem, QuickWindowChoice } from '../../electron/quick/quick-contract';
 import { captureInto } from './quick-panel';

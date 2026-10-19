@@ -20,9 +20,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { cacheRoot } from '@pi-desktop/inference';
-import { checkDenylist } from '@pi-desktop/mac-computer-use/permissions';
-import { createLogger } from '@pi-desktop/shared';
+import { cacheRoot } from '@bobble/inference';
+import { checkDenylist } from '@bobble/mac-computer-use/permissions';
+import { createLogger } from '@bobble/shared';
 
 const log = createLogger('desktop:mac-apps');
 const execFileAsync = promisify(execFile);

@@ -51,9 +51,9 @@ if (!existsSync(path.join(appRoot, 'dist-electron/main.js'))) {
 // A scratch HOME so the probe never pollutes the real session list, but the REAL
 // caches so the chat model and the image weights are actually found.
 const home = realpathSync(mkdtempSync(path.join(tmpdir(), 'pi-img-home-')));
-mkdirSync(path.join(home, '.pi', 'desktop'), { recursive: true });
+mkdirSync(path.join(home, '.bobble'), { recursive: true });
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({
     version: 1,
     theme: { flavor: 'bobble', mode: 'light' },
@@ -64,7 +64,7 @@ writeFileSync(
     effortMode: 'manual',
   }),
 );
-writeFileSync(path.join(home, '.pi', 'desktop', 'onboarding.json'), JSON.stringify({ done: true }));
+writeFileSync(path.join(home, '.bobble', 'onboarding.json'), JSON.stringify({ done: true }));
 
 const realCache = path.join(homedir(), '.cache', 'bobble');
 
@@ -76,8 +76,8 @@ const app = await electron.launch({
     HOME: home,
     PI_E2E: '1',
     // Real weights: the chat models + llama.cpp binaries, and the gen3d engine.
-    PI_DESKTOP_CACHE_DIR: realCache,
-    PI_DESKTOP_MODELS_DIR: process.env.PI_DESKTOP_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
+    BOBBLE_CACHE_DIR: realCache,
+    BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
     GEN3D_CACHE_DIR: path.join(realCache, 'gen3d'),
   },
 });
@@ -139,8 +139,8 @@ try {
 
   // ---- Stage A: the bridge env the pi child would read -------------------
   const env = await app.evaluate(() => ({
-    sock: process.env.PI_DESKTOP_GEN3D_SOCK,
-    token: process.env.PI_DESKTOP_GEN3D_TOKEN,
+    sock: process.env.BOBBLE_GEN3D_SOCK,
+    token: process.env.BOBBLE_GEN3D_TOKEN,
   }));
   record(
     'A1 bridge env published before any pi spawn',
@@ -345,9 +345,9 @@ try {
 if (!SKIP_CHAT) {
   console.log(`\n  … stage C: fresh app, real local model (${CHAT_MODEL}), plain-English request`);
   const homeC = realpathSync(mkdtempSync(path.join(tmpdir(), 'pi-img-home-c-')));
-  mkdirSync(path.join(homeC, '.pi', 'desktop'), { recursive: true });
+  mkdirSync(path.join(homeC, '.bobble'), { recursive: true });
   writeFileSync(
-    path.join(homeC, '.pi', 'desktop', 'settings.json'),
+    path.join(homeC, '.bobble', 'settings.json'),
     JSON.stringify({
       version: 1,
       theme: { flavor: 'bobble', mode: 'light' },
@@ -359,7 +359,7 @@ if (!SKIP_CHAT) {
     }),
   );
   writeFileSync(
-    path.join(homeC, '.pi', 'desktop', 'onboarding.json'),
+    path.join(homeC, '.bobble', 'onboarding.json'),
     JSON.stringify({
       version: 1,
       completedAt: new Date().toISOString(),
@@ -370,8 +370,8 @@ if (!SKIP_CHAT) {
   const envC = {
     ...process.env,
     HOME: homeC,
-    PI_DESKTOP_CACHE_DIR: realCache,
-    PI_DESKTOP_MODELS_DIR: process.env.PI_DESKTOP_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
+    BOBBLE_CACHE_DIR: realCache,
+    BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
     GEN3D_CACHE_DIR: path.join(realCache, 'gen3d'),
   };
   delete envC.PI_E2E;

@@ -6,7 +6,7 @@
  * This is a manual, model-in-the-loop harness for spec §12.1 ("does the worker
  * call create_production_hierarchy when — and only when — scope demands?") and
  * §12.2 ("does a manager write good contracts?"). It reuses the corp module
- * (@pi-desktop/harness/corp) end to end: the promotion system prompt, the tool
+ * (@bobble/harness/corp) end to end: the promotion system prompt, the tool
  * schema, the arg validator, buildManagerContractPrompt, and
  * parseManagerContracts. It does NOT launch a server — you point it at one.
  *

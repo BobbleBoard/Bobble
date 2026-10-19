@@ -46,7 +46,7 @@ const WIDTHS = { 1440: 1728, 1152: 1440, 900: 1188, 640: 928 };
 
 function fixtureHome(name) {
   const home = probeHome(name);
-  const desktop = path.join(home, '.pi', 'desktop');
+  const desktop = path.join(home, '.bobble');
   mkdirSync(desktop, { recursive: true });
   const servers = [
     {

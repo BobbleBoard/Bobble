@@ -5,14 +5,14 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-pnpm turbo run build --filter @pi-desktop/desktop
+pnpm turbo run build --filter @bobble/desktop
 # Build the Apple Foundation Models Swift helper (pi-afm) so it exists for
 # electron-builder to bundle (extraUnpackedDir via asarUnpack). No-op-safe on
 # non-arm64: the build just produces the mach-o under swift/.build/release.
-pnpm --filter @pi-desktop/afm build:swift
+pnpm --filter @bobble/afm build:swift
 # Build the Mac computer-use Swift helper (pi-mac) the same way — it is
 # asarUnpack'd and spawned by main (pi-mac --serve). arm64/macOS-only.
-pnpm --filter @pi-desktop/pi-mac build:swift
+pnpm --filter @bobble/pi-mac build:swift
 # THE OFFICE EDITORS ARE BUILD OUTPUTS, NOT SOURCES. vendor/genoffice's out/
 # folders and the sheets sidecar are ignored by git, so a fresh worktree has none
 # of them — and electron-builder packages their absence without a word
@@ -32,7 +32,7 @@ for need in \
     exit 1
   }
 done
-pnpm --filter @pi-desktop/desktop exec electron-builder --dir --config electron-builder.yml
+pnpm --filter @bobble/desktop exec electron-builder --dir --config electron-builder.yml
 
 # A STABLE signing identity (scripts/signing-identity.sh explains why ad-hoc
 # signing silently revoked computer use on every ship).
@@ -47,7 +47,7 @@ APP_SRC="apps/desktop/release/mac-arm64/Bobble.app"
 # Sign the pi-afm mach-o FIRST (codesign requires inner code signed before the
 # enclosing bundle). It is unpacked to app.asar.unpacked; ad-hoc is fine locally.
 # (Developer-ID signing + notarizing this helper as a separate mach-o is W11.)
-AFM_HELPER="$APP_SRC/Contents/Resources/app.asar.unpacked/node_modules/@pi-desktop/afm/swift/.build/release/pi-afm"
+AFM_HELPER="$APP_SRC/Contents/Resources/app.asar.unpacked/node_modules/@bobble/afm/swift/.build/release/pi-afm"
 if [ -f "$AFM_HELPER" ]; then
   sign "$AFM_HELPER"
   echo "ship-local: signed pi-afm helper"
@@ -58,7 +58,7 @@ fi
 # Sign the pi-mac mach-o (Mac computer-use helper) before the enclosing bundle,
 # same as pi-afm. The Accessibility + Screen-Recording TCC grants attribute to
 # the signed identity; ad-hoc is fine locally (stable Developer-ID signing is W11).
-MAC_HELPER="$APP_SRC/Contents/Resources/app.asar.unpacked/node_modules/@pi-desktop/pi-mac/swift/.build/release/pi-mac"
+MAC_HELPER="$APP_SRC/Contents/Resources/app.asar.unpacked/node_modules/@bobble/pi-mac/swift/.build/release/pi-mac"
 if [ -f "$MAC_HELPER" ]; then
   sign "$MAC_HELPER"
   echo "ship-local: signed pi-mac helper"

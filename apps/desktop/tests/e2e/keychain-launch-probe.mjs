@@ -1,8 +1,9 @@
 /**
  * A LAUNCH NEVER TOUCHES THE KEYCHAIN.
  *
- * The user (2026-10-17): macOS asked "Bobble wants to access key
- * '@pi-desktop/desktop Safe Storage' in your keychain" on every launch. The
+ * The user (2026-10-17): macOS asked "Bobble wants to access key '… Safe
+ * Storage' in your keychain" on every launch (the key was named after the
+ * workspace package before the app named itself Bobble). The
  * Google sheet is mounted at the app's root and reads Google's status on
  * mount; that status asked safeStorage whether encryption is available, which
  * on macOS reads the Keychain key. Bobble has no Apple team ID, so the

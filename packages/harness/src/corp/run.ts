@@ -29,7 +29,7 @@
  * and the node fs seams.
  */
 
-import { BROWSER_TOOL_NAMES } from '@pi-desktop/browser-use/tool-names';
+import { BROWSER_TOOL_NAMES } from '@bobble/browser-use/tool-names';
 import {
   ARCHITECT_PROMPT,
   buildArchitectPrompt,

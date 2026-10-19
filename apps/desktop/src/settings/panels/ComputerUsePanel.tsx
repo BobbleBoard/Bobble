@@ -10,7 +10,7 @@
  * `policy` bridge method), so a change here applies to the next click, not
  * the next session.
  */
-import { SegmentedControl } from '@pi-desktop/ui';
+import { SegmentedControl } from '@bobble/ui';
 import { AppGrid } from '../../computer-use/AppGrid';
 import { useSettingsStore } from '../../state/settings-store';
 import { SettingRow, SettingSection } from '../parts';

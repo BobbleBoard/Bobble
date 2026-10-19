@@ -49,7 +49,7 @@ const PROMPT =
 
 const home = probeHome('childrens-book');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({
     toolInterface: MODE,
     powerMode: 'low',
@@ -64,13 +64,13 @@ const app = await _electron.launch({
   env: {
     ...process.env,
     HOME: home,
-    PI_DESKTOP_CACHE_DIR: path.join(homedir(), '.cache', 'bobble'),
-    PI_DESKTOP_MODELS_DIR: process.env.PI_DESKTOP_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
+    BOBBLE_CACHE_DIR: path.join(homedir(), '.cache', 'bobble'),
+    BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
     HF_HOME: path.join(homedir(), '.cache', 'huggingface'),
     UV_CACHE_DIR: path.join(homedir(), '.cache', 'uv'),
     PI_E2E: '1',
     PI_E2E_BACKGROUND: '1',
-    PI_DESKTOP_GEN: '1',
+    BOBBLE_GEN: '1',
   },
 });
 for (const st of [app.process().stdout, app.process().stderr]) {

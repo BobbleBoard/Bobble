@@ -1,4 +1,4 @@
-import { IconSparkles } from '@pi-desktop/ui';
+import { IconSparkles } from '@bobble/ui';
 import { CapabilitiesPanel } from '../panels/CapabilitiesPanel';
 import type { SettingsSectionDef } from './types';
 

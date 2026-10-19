@@ -30,9 +30,9 @@ import type {
   CoordinationEvent,
   ExerciseSessionView,
   OrgNodeView,
-} from '@pi-desktop/coordination';
-import { plainError } from '@pi-desktop/shared';
-import { ActivityRow, IconCheck, IconChevronDown, ShimmerText, Spinner } from '@pi-desktop/ui';
+} from '@bobble/coordination';
+import { plainError } from '@bobble/shared';
+import { ActivityRow, IconCheck, IconChevronDown, ShimmerText, Spinner } from '@bobble/ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ExercisePanel } from './exercise-panel.tsx';
 import { PlanPanel } from './plan-panel.tsx';

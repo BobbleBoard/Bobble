@@ -19,7 +19,7 @@
  * Comfy a graph with a placeholder filename in it, which fails several minutes
  * later inside a Python traceback.
  */
-import type { StoredModel } from '@pi-desktop/model-store';
+import type { StoredModel } from '@bobble/model-store';
 
 export interface ResolvedWorkflow {
   /** Template id in the gen-service registry. */

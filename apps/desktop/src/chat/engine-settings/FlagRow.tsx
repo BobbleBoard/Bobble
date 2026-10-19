@@ -17,7 +17,7 @@
  * The chat-template row says Upload rather than Choose because the file is
  * copied into Bobble's storage on the way (see `llm:import-chat-template`).
  */
-import { IconClose, Select, SelectContent, SelectItem, SelectTrigger } from '@pi-desktop/ui';
+import { IconClose, Select, SelectContent, SelectItem, SelectTrigger } from '@bobble/ui';
 import { useState } from 'react';
 import type { LlmInvokeMap } from '../../../electron/ipc-contract';
 import type { EngineFlagValue } from '../../../electron/settings/settings-contract';

@@ -12,7 +12,7 @@ import { resolveBaseTools, TOOL_SEARCH_TOOL_NAME } from './presets.js';
  */
 
 // The full v0.1+ tool universe, as it would appear once every workstream lands.
-// The browser_* names are the REAL ones registered by @pi-desktop/browser-use.
+// The browser_* names are the REAL ones registered by @bobble/browser-use.
 const ALL_TOOLS = [
   /* The always-active baseline has to be IN the universe or the contract test
      below cannot see it (a tool is only listed when it is registered). */
@@ -60,7 +60,7 @@ const ALL_TOOLS = [
   'motion_graphics_render',
   'model_3d_generate',
   'model_3d_view',
-  // The REAL macOS connector tool names registered by @pi-desktop/mac-connectors.
+  // The REAL macOS connector tool names registered by @bobble/mac-connectors.
   'calendar_list_events',
   'calendar_create_event',
   'reminders_list',

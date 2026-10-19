@@ -178,7 +178,7 @@ export interface GuardianEvent {
 }
 
 /**
- * A plain, JSON-serializable mirror of one `@pi-desktop/gen-service`
+ * A plain, JSON-serializable mirror of one `@bobble/gen-service`
  * `ModalityModel` row — the model-browser DTO. Kept structural (NOT a package
  * import) so the RENDERER never value-imports the gen-service barrel; the
  * main-process gen-manager maps `MODALITY_CATALOG` onto this shape and answers

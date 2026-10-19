@@ -10,12 +10,7 @@
  * from `useConnectorsStore` / `useSkillsStore` / `useSettingsStore`, and every
  * action in {@link useActions} is the same IPC round-trip the real screen makes.
  */
-import type {
-  ConnectorCategory,
-  KnownConnector,
-  McpMode,
-  McpServerConfig,
-} from '@pi-desktop/mcp-lite';
+import type { ConnectorCategory, KnownConnector, McpMode, McpServerConfig } from '@bobble/mcp-lite';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { SkillListItem } from '../../../electron/skills/skills-contract';
 import { installedServer, useConnectorsStore } from '../../state/connectors-store';

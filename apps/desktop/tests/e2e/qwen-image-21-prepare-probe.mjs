@@ -5,7 +5,7 @@
  * release through the model store, `mflux-save` converts it to 4 bits on the
  * shelf, the release is removed, and the SAME job continues to a picture.
  *
- * The library is a throwaway of its own (PI_DESKTOP_MODELS_DIR), so nothing
+ * The library is a throwaway of its own (BOBBLE_MODELS_DIR), so nothing
  * on the real shelf is touched. FROM_CACHE=1 (the default when the release
  * is in ~/.cache/huggingface) hard-links the release's files into the store
  * first, so the store's own download finds them complete — it still lists
@@ -74,7 +74,7 @@ if (fromCache) {
 
 const { app, page, shot, check, finish } = await launchApp('qwen-image-21-prepare', {
   realCache: true,
-  env: { PI_DESKTOP_MODELS_DIR: library, PI_DESKTOP_GEN: '1' },
+  env: { BOBBLE_MODELS_DIR: library, BOBBLE_GEN: '1' },
   args: ['--', '--piE2E=1'],
   timeout: 60_000,
 });

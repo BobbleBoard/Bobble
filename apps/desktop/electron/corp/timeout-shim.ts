@@ -35,7 +35,7 @@ exit $rc
 
 /** Where the shim lives — beside the app's other state, not in the user's tree. */
 export function shimBinDir(home: string = os.homedir()): string {
-  return path.join(home, '.pi', 'desktop', 'bin');
+  return path.join(home, '.bobble', 'bin');
 }
 
 /**

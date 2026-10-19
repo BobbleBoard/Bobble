@@ -10,7 +10,7 @@
  * DTOs; a full corp run is a few hundred of them, so buffering is cheap.
  */
 
-import type { CoordinationEvent } from '@pi-desktop/coordination';
+import type { CoordinationEvent } from '@bobble/coordination';
 
 /**
  * Wrap a single-pass event stream into a re-iterable one. The source is

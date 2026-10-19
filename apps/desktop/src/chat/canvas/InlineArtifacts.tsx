@@ -11,7 +11,7 @@
  * message (ChatThread splices one `<InlineArtifact>` where each fence occurred),
  * not in a single block at the thread foot.
  */
-import { InlineWidget, useCanvasTabs } from '@pi-desktop/canvas';
+import { InlineWidget, useCanvasTabs } from '@bobble/canvas';
 import type { DetectedArtifact } from './artifacts';
 import { artifactGoesToCanvas, specForArtifact } from './tabs-routing';
 

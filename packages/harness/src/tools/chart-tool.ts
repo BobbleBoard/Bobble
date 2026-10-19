@@ -15,7 +15,7 @@
  * The formula is the whole point: the model already HAS the numbers, so the
  * tool takes them flat — a type, a title, the labels, the values — and draws.
  * No second model, no brief, nothing invented. It writes the spec beside a
- * static SVG of the same layout (`@pi-desktop/charts`, the one renderer the
+ * static SVG of the same layout (`@bobble/charts`, the one renderer the
  * chat card and the file share), and presents the SVG; the app reads the spec
  * beside it and renders the interactive card inline, with an Open-in-canvas
  * corner for the larger view.
@@ -28,7 +28,7 @@
  * chart in any way, eg. color, thinning bars, adding a second bar for each
  * year … it all needs to work. styling from image etc." So:
  *
- *   - every chart has a LOOK (style.ts in @pi-desktop/charts): the model
+ *   - every chart has a LOOK (style.ts in @bobble/charts): the model
  *     names one (`--look editorial`) or sets the knobs (`--palette`,
  *     `--accent coral`, `--radius pill`, `--bars thin`, `--grid none`,
  *     `--line smooth`, `--font serif`), and a chart that names none gets one
@@ -46,7 +46,6 @@
 
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import {
   ACCEPTED_NUMBER_FORMS,
   CHART_SIZE_NAMES,
@@ -77,8 +76,9 @@ import {
   pointCount,
   rgbaFromBase64,
   titleFromData,
-} from '@pi-desktop/charts';
-import { loadProjectKit } from '@pi-desktop/design-kit';
+} from '@bobble/charts';
+import { loadProjectKit } from '@bobble/design-kit';
+import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import { Type } from '@sinclair/typebox';
 import type { PresentBridge } from './present.js';
 import { pathForModel } from './workspace-relative.js';
@@ -113,7 +113,7 @@ export interface ChartToolDeps {
 /**
  * THE KIT A CHART WEARS, WHEN ONE IS IN FORCE (VQ-04): the project's own
  * `.bobble/brand.md`, or the kit the Design setting names while that setting
- * is on (`PI_DESKTOP_DESIGN_KIT`). With neither — every install today, until
+ * is on (`BOBBLE_DESIGN_KIT`). With neither — every install today, until
  * the Design panel ships (VQ-14) — there is none, and a chart keeps its
  * per-chat look: the user, "we CANNOT have 'all charts from bobble look the same
  * generic'", and the house default kit for every chart would be exactly that.
@@ -129,7 +129,7 @@ export async function projectChartKit(
 ): Promise<KitForChart | null> {
   const project = await loadProjectKit({
     root,
-    kitName: opts.kitName ?? process.env.PI_DESKTOP_DESIGN_KIT,
+    kitName: opts.kitName ?? process.env.BOBBLE_DESIGN_KIT,
     readFile: opts.readFile ?? ((p) => readFile(p, 'utf8')),
   });
   return project.source === 'default' ? null : project.kit;

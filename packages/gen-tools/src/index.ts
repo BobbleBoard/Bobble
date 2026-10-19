@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/gen-tools — a pi extension that gives the model a `generate_image`
+ * @bobble/gen-tools — a pi extension that gives the model a `generate_image`
  * tool. It generates on-device (Apple-Silicon MLX via mflux) by enqueuing a job
  * over a token-authed socket bridge to the app's JobQueue; progress streams to
  * the canvas and the produced image(s) return to the model.
@@ -33,7 +33,7 @@ export default function activate(pi: ExtensionAPI): void {
    * appears only once the OmniSVG connector's model is on disk — the app reads
    * the files at pi's spawn and says so here.
    */
-  const media = process.env.PI_DESKTOP_GEN_MEDIA === '1';
+  const media = process.env.BOBBLE_GEN_MEDIA === '1';
   // Two engines behind `svg`: OmniSVG draws pictures, VFIG writes figures and edits.
   const svgEngines = {
     omnisvg: process.env.PI_OMNISVG_READY === '1',

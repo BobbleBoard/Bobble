@@ -35,7 +35,7 @@ if (!existsSync(path.join(APP_ROOT, 'dist/index.html'))) {
 }
 
 const { page, shot, check, finish, home } = await launchApp('code-theme', { fixture: FIXTURE });
-const settingsPath = path.join(home, '.pi', 'desktop', 'settings.json');
+const settingsPath = path.join(home, '.bobble', 'settings.json');
 const readSettings = () => JSON.parse(readFileSync(settingsPath, 'utf8'));
 
 /** `#rrggbb` → the `rgb(r, g, b)` a computed style reports. */

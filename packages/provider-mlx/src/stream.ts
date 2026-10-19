@@ -2,7 +2,7 @@
  * MLX `mlx_lm.server` `streamSimple` for pi.
  *
  * `mlx_lm.server` speaks the SAME OpenAI `/v1/chat/completions` SSE shape
- * @pi-desktop/provider-llamacpp already parses, so this REUSES that package's
+ * @bobble/provider-llamacpp already parses, so this REUSES that package's
  * pure pieces verbatim — the request builder (`buildChatCompletionsRequest`),
  * the SSE line parser (`parseSSE`), and the tool-call repair ladder
  * (`repairToolCallArguments` + `validateAgainstSchema`, rungs 1–2 + the harness's
@@ -18,17 +18,7 @@
  * Electron-free; `fetchImpl` is injectable so tests feed fixture SSE without a
  * live server.
  */
-import {
-  type Api,
-  type AssistantMessage,
-  type AssistantMessageEventStream,
-  type Context,
-  calculateCost,
-  createAssistantMessageEventStream,
-  type Model,
-  type SimpleStreamOptions,
-  type ToolCall,
-} from '@mariozechner/pi-ai';
+
 import {
   buildChatCompletionsRequest,
   buildRequestHeaders,
@@ -65,7 +55,18 @@ import {
   validateAgainstSchema,
   watchStream,
   withoutWrittenToolCall,
-} from '@pi-desktop/provider-llamacpp';
+} from '@bobble/provider-llamacpp';
+import {
+  type Api,
+  type AssistantMessage,
+  type AssistantMessageEventStream,
+  type Context,
+  calculateCost,
+  createAssistantMessageEventStream,
+  type Model,
+  type SimpleStreamOptions,
+  type ToolCall,
+} from '@mariozechner/pi-ai';
 import { fitPicturesToVisionBudget } from './picture-budget.js';
 
 /** The engine closed the stream without finishing it and without a word in it. */
@@ -220,7 +221,7 @@ export function shapeForOpenAiServer(
    * calibration bench, the titler) is left alone. `preserve_thinking` (and the
    * spellings Ling's and froggeric's templates use) keeps every past turn's
    * think block in the rendered history, so the prefix cache holds across turns
-   * — see patchPreserveThinking in @pi-desktop/inference. Templates that never
+   * — see patchPreserveThinking in @bobble/inference. Templates that never
    * read a variable ignore it.
    */
   const kwargs =

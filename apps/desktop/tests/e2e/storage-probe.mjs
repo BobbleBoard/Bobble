@@ -8,7 +8,7 @@
  *
  * Builds a tiny replica of ~/.cache/bobble (the same names, 1-byte files,
  * HF-shaped repo dirs with relative blob links), lets the app migrate it at
- * boot (PI_DESKTOP_MIGRATE_LIBRARY=1 lifts the probe guard — on a scratch
+ * boot (BOBBLE_MIGRATE_LIBRARY=1 lifts the probe guard — on a scratch
  * cache and a scratch library only), then drives the page: the tree by
  * modality, sizes, Reveal on every row, Trash of a model (its hub link goes
  * with it), and a move of the whole library to another folder (links
@@ -104,9 +104,9 @@ touch(path.join(cache, 'engines', 'mlx-venv', 'bin', 'python3'), 50);
 touch(path.join(cache, 'llamacpp', 'b10603', 'llama-server'), 40);
 
 const home = probeHome('storage');
-mkdirSync(path.join(home, '.pi', 'desktop'), { recursive: true });
+mkdirSync(path.join(home, '.bobble'), { recursive: true });
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({ toolInterface: 'bash-cli', userMode: 'power' }),
 );
 const app = await _electron.launch({
@@ -115,10 +115,10 @@ const app = await _electron.launch({
   env: {
     ...process.env,
     HOME: home,
-    PI_DESKTOP_CACHE_DIR: cache,
-    PI_DESKTOP_MODELS_DIR: library,
+    BOBBLE_CACHE_DIR: cache,
+    BOBBLE_MODELS_DIR: library,
     // The probe guard is lifted deliberately: both roots are scratch.
-    PI_DESKTOP_MIGRATE_LIBRARY: '1',
+    BOBBLE_MIGRATE_LIBRARY: '1',
     PI_E2E: '1',
     PI_E2E_BACKGROUND: '1',
     PI_E2E_NO_SERVER: '1',

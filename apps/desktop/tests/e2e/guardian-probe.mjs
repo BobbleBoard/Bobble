@@ -26,7 +26,7 @@ mkdirSync(OUT, { recursive: true });
 const t0 = Date.now();
 const say = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s  ${m}`);
 
-const env = { ...process.env, PI_E2E: '1', PI_E2E_BACKGROUND: '1', PI_DESKTOP_GEN: '1' };
+const env = { ...process.env, PI_E2E: '1', PI_E2E_BACKGROUND: '1', BOBBLE_GEN: '1' };
 if (MODE === 'shed') env.PI_GUARDIAN_SHED_FREE = '0.99';
 // hold is proved on the NUMBERS, not the seam: a job of known size is admitted
 // when it fits, so the reserve is raised until nothing does (see below).
@@ -57,7 +57,7 @@ try {
   // enough to be a real generation, not enough to matter.
   if (MODE === 'hold') {
     /*
-     * settings.json is ~/.pi/desktop/settings.json — SHARED with the real app,
+     * settings.json is ~/.bobble/settings.json — SHARED with the real app,
      * not under the temp user-data dir. Whatever this changes must be put back,
      * or the probe leaves the user's Bobble holding every job for a 22 GB reserve.
      */

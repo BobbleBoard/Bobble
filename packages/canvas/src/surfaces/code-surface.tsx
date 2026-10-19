@@ -1,8 +1,8 @@
+import { IconCheck, IconCopy, writeClipboardText } from '@bobble/ui';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { Compartment, EditorState, type Extension, Transaction } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
-import { IconCheck, IconCopy, writeClipboardText } from '@pi-desktop/ui';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import type { ArtifactContent } from '../model.ts';
 import type { SurfaceProps } from '../registry.ts';

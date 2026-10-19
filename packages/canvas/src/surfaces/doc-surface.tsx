@@ -1,4 +1,4 @@
-import { Button, Spinner } from '@pi-desktop/ui';
+import { Button, Spinner } from '@bobble/ui';
 import DOMPurify from 'dompurify';
 import { unzipSync } from 'fflate';
 import * as mammoth from 'mammoth';

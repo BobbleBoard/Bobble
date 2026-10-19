@@ -2,7 +2,7 @@
  * WHAT A FEATURE PUTS ON EVERY PI CHILD'S ENVIRONMENT, from its own file.
  *
  * `buildPiEnv` (pi-main.ts) is the one place a pi child's environment is made,
- * and it is a hot file: memory wants `PI_DESKTOP_MEMORY_FILE` there (WP-M6),
+ * and it is a hot file: memory wants `BOBBLE_MEMORY_FILE` there (WP-M6),
  * the cross-platform shell wants its bash (XP-13), and more will follow. Each
  * registers a contributor instead of editing it
  * (deliverables/research/PLAN.md §2.3, R1).

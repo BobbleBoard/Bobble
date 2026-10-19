@@ -99,7 +99,7 @@ a photoreal prompt image (Mage, 4 step events) → the UNTEXTURED geometry GLB
 pushed while texturing continued (1,265,748 triangles) → the Metal-baked
 textured GLB (199,150 tris, basecolor+MR). 56 job events, 42 with real step
 counts; both GLBs validate structurally; artifacts under
-`~/.pi/desktop/sandbox/gen3d/<jobId>/`. The retopo stage op (AutoRemesher CLI)
+`~/.bobble/sandbox/gen3d/<jobId>/`. The retopo stage op (AutoRemesher CLI)
 and the download→provision flow (dmg → hdiutil → stamp → catalog-changed)
 were verified through the sidecar the same way.
 

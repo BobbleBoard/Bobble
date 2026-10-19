@@ -1,8 +1,8 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { defaultVideoModel, getModel } from '@bobble/gen-service';
 import type { ExtensionAPI, ToolDefinition } from '@mariozechner/pi-coding-agent';
-import { defaultVideoModel, getModel } from '@pi-desktop/gen-service';
 import { describe, expect, it } from 'vitest';
 import type { GenBridge } from './gen-bridge-client.ts';
 import type { GenBridgeMethod } from './gen-contract.ts';

@@ -333,7 +333,7 @@ function writeRunFiles(runsDir, ids, now) {
 }
 
 function prepareRunsDir(home) {
-  const runsDir = path.join(home, '.pi', 'desktop', 'scheduled-runs');
+  const runsDir = path.join(home, '.bobble', 'scheduled-runs');
   mkdirSync(path.join(runsDir, 'task', 'run_h2'), { recursive: true });
   copyFileSync(PORTRAIT, path.join(runsDir, 'task', 'run_h2', 'portrait.png'));
   withRunsDir(runsDir);

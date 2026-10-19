@@ -1,10 +1,10 @@
 /**
- * @pi-desktop/canvas — the universal canvas surface registry + built-in
+ * @bobble/canvas — the universal canvas surface registry + built-in
  * renderers (code | markdown | html | svg), plus the `pd-preview://` sandboxed
  * HTML harness contract. Electron-free: the harness is a static asset + a
  * postMessage protocol; the app registers the protocol and mounts <Canvas>.
  *
- * Load `@pi-desktop/canvas/styles.css` once at the root (after themes + ui).
+ * Load `@bobble/canvas/styles.css` once at the root (after themes + ui).
  */
 
 export type { CanvasPlacement, CanvasProps } from './canvas.tsx';

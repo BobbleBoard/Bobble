@@ -2,7 +2,7 @@
  * The engine picker of the Advanced panel — the app's own dropdown, not a
  * native <select> (the user: "use the app's custom dropdown styling universally").
  */
-import { Select, SelectContent, SelectItem, SelectTrigger } from '@pi-desktop/ui';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@bobble/ui';
 
 export function EngineSelect({
   engine,

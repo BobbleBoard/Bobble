@@ -36,7 +36,7 @@
  * the window.
  */
 
-import { contrastRatio, fromOklch, normalizeHex, oklch } from '@pi-desktop/charts';
+import { contrastRatio, fromOklch, normalizeHex, oklch } from '@bobble/charts';
 
 /** What the title card shows and how. */
 export interface TitleCard {

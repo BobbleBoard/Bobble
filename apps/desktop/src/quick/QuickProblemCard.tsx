@@ -1,7 +1,7 @@
 /**
  * What could not happen, in words, with the button that fixes it.
  */
-import { Button, IconButton, IconClose, IconInfo, IconShield } from '@pi-desktop/ui';
+import { Button, IconButton, IconClose, IconInfo, IconShield } from '@bobble/ui';
 import type { JSX } from 'react';
 import type { QuickProblem } from '../../electron/quick/quick-contract';
 import { runFix } from './quick-panel';

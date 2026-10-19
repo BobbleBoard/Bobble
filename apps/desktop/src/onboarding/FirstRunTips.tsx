@@ -9,7 +9,7 @@
  * Rendered by App over the chat view; self-contained (fetches its own state) so
  * App only mounts it.
  */
-import { Button, IconChevronRight, IconClose, IconInfo } from '@pi-desktop/ui';
+import { Button, IconChevronRight, IconClose, IconInfo } from '@bobble/ui';
 import { useEffect, useState } from 'react';
 import { useNoModelYet } from './first-run-setup';
 

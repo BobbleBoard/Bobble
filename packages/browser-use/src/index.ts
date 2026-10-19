@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/browser-use — a pi extension that gives the model a set of
+ * @bobble/browser-use — a pi extension that gives the model a set of
  * `browser_*` tools to DRIVE the canvas browser (navigate/snapshot/click/type/
  * scroll/read/wait/back/forward/key), with a live virtual cursor the user
  * watches.

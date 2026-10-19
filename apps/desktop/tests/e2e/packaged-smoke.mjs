@@ -132,7 +132,7 @@ await proveExtensionsLoad();
 //      this reads a font file from inside the bundle.
 // ---------------------------------------------------------------------------
 async function proveMathRenders() {
-  const entry = path.join(asar, 'node_modules/@pi-desktop/mathviz/src/index.ts');
+  const entry = path.join(asar, 'node_modules/@bobble/mathviz/src/index.ts');
   const pi = path.join(asar, 'node_modules/@mariozechner/pi-coding-agent');
   const script = `
     const { createJiti } = require(require.resolve('@mariozechner/jiti', { paths: [${JSON.stringify(pi)}] }));

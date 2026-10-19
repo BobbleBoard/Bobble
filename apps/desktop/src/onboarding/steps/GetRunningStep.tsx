@@ -19,7 +19,7 @@ import {
   IconMic,
   IconPuzzle,
   Spinner,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import type { ReactNode } from 'react';
 import type { GenerationCapabilities } from '../../../electron/import/import-contract';
 import { type EngineSpec, installPrerequisites } from '../../settings/engine-catalog';

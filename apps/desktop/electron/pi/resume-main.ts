@@ -5,7 +5,7 @@
  * running llama-server DIRECTLY (the utility base URL the pi child also uses),
  * NOT through the pi bridge — the pause aborted the generation but left the
  * reply's KV resident on the single slot, so the separated llama.cpp adapter
- * (@pi-desktop/provider-llamacpp/resume) re-renders the exact prompt via
+ * (@bobble/provider-llamacpp/resume) re-renders the exact prompt via
  * `/apply-template` and continues it over the raw `/completion` endpoint with
  * `cache_prompt`, reusing that KV. Continuation tokens stream back to the
  * renderer over `pi:resume-delta` (tagged with the call's `resumeId`); the
@@ -15,8 +15,8 @@
  * the other pi channels. One resume runs per window at a time — a fresh call (or
  * `pi:resume-abort`) cancels any in-flight one for that sender.
  */
-import { resumeCompletion, serializePartialAssistant } from '@pi-desktop/provider-llamacpp/resume';
-import { createIpcEventSender, createLogger } from '@pi-desktop/shared';
+import { resumeCompletion, serializePartialAssistant } from '@bobble/provider-llamacpp/resume';
+import { createIpcEventSender, createLogger } from '@bobble/shared';
 import { type IpcMainInvokeEvent, ipcMain } from 'electron';
 import { getInferenceUtility } from '../inference/llm-main';
 import type { AppEventMap } from '../ipc-contract';

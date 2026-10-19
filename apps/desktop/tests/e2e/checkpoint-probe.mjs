@@ -42,7 +42,7 @@ try {
 
   // The APP's home, not this process's — they are different now, and the fence
   // is scoped to the app's.
-  const probe = path.join(PROBE_HOME, '.pi/desktop/checkpoints/.probe-write-test');
+  const probe = path.join(PROBE_HOME, '.bobble/checkpoints/.probe-write-test');
   const wrote = await page.evaluate(
     async (p) => window.piDesktop.invoke('fs:write-file', { path: p, content: 'ok' }),
     probe,

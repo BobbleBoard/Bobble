@@ -9,7 +9,7 @@
  *                memory for its hour; a dead grant is said in words.
  */
 
-import { signedOutText } from '@pi-desktop/google-workspace/errors';
+import { signedOutText } from '@bobble/google-workspace/errors';
 import {
   buildAuthUrl,
   exchangeCode,
@@ -19,9 +19,9 @@ import {
   makePkce,
   makeState,
   refreshAccessToken,
-} from '@pi-desktop/google-workspace/oauth';
-import { missingServices, scopesFor } from '@pi-desktop/google-workspace/scopes';
-import type { GoogleAccess, GoogleService } from '@pi-desktop/google-workspace/tool-names';
+} from '@bobble/google-workspace/oauth';
+import { missingServices, scopesFor } from '@bobble/google-workspace/scopes';
+import type { GoogleAccess, GoogleService } from '@bobble/google-workspace/tool-names';
 import type { GoogleStore } from './google-store';
 import type { LoopbackHandle } from './loopback';
 

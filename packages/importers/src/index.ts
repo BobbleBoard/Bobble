@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/importers — Claude / Codex config and session importers.
+ * @bobble/importers — Claude / Codex config and session importers.
  *
  * Every export is a pure function over injected file contents or an injected fs
  * (electron-free, fixture-tested). The electron IPC layer (apps/desktop) reads

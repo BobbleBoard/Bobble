@@ -44,7 +44,7 @@ export type Engine = 'llamacpp' | 'mlx';
 export type LaunchMode = 'fast-text' | 'multimodal';
 
 /**
- * Coarse model-capability tier hint. Mirrors `ModelTier` in `@pi-desktop/harness`
+ * Coarse model-capability tier hint. Mirrors `ModelTier` in `@bobble/harness`
  * (kept local so this low-level package does not depend on the harness). The
  * recommender's {@link resolveTierModels} is the authority for per-RAM resolution;
  * this per-model hint is a display/grouping aid for the model manager.
@@ -1676,7 +1676,7 @@ const NANBEIGE42_3B: CatalogModel = {
  * OmniSVG 1.1 4B — text/image → SVG. Qwen2.5-VL-3B with its vocabulary grown to
  * 197,000 entries: everything it generates is an SVG token (command,
  * coordinate on a 200×200 grid, arc parameter, 12-bit colour), decoded by
- * `@pi-desktop/gen-service`'s `decodeOmniSvg`, which is checked byte-for-byte
+ * `@bobble/gen-service`'s `decodeOmniSvg`, which is checked byte-for-byte
  * against the authors' own decoder.
  *
  * Converted here from the authors' PyTorch checkpoint (state dict → HF layout →

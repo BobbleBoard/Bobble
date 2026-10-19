@@ -9,7 +9,7 @@
  * Kinds are mixed in both panes: a skill and a server are both rows in the
  * ledger, both rows in the directory. Adding something moves it left.
  */
-import { Button, IconChevronLeft, IconPlus, IconSearch, ScrollArea } from '@pi-desktop/ui';
+import { Button, IconChevronLeft, IconPlus, IconSearch, ScrollArea } from '@bobble/ui';
 import { type JSX, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { AddServerDialog } from '../../connectors/AddServerDialog';
 import { cx } from '../../onboarding/cx';

@@ -24,7 +24,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..', '..', '..');
 const pyDir = path.join(repoRoot, 'packages', 'gen3d-engine', 'python');
 const cacheDir = path.join(os.homedir(), '.cache', 'bobble', 'gen3d');
-const sandboxDir = path.join(os.homedir(), '.pi', 'desktop', 'sandbox', 'gen3d');
+const sandboxDir = path.join(os.homedir(), '.bobble', 'sandbox', 'gen3d');
 
 const log = (...a) => console.log('[gen3d-probe]', ...a);
 const fail = (msg) => {

@@ -36,7 +36,7 @@ mkdirSync(SHOT_DIR, { recursive: true });
    from the next morning. The card draws what the file carries, so the
    fixtures are bakes from after the fix; the segmentation is vertex-coloured
    (no atlas) and was never affected. */
-const SANDBOX = path.join(homedir(), '.pi', 'desktop', 'sandbox', 'gen3d');
+const SANDBOX = path.join(homedir(), '.bobble', 'sandbox', 'gen3d');
 const OLD_SANDBOX = path.join(homedir(), '.cache', 'bobble', 'gen3d', 'sandbox');
 /* The rig of 385fa85ad18b (62cbf654a14b, Aug 19) with its TEXCOORD_0 V put the
    right way up — the skinned writer's own fix of 2026-09-18 (_glbskin.py),
@@ -62,7 +62,7 @@ const { page, check, finish, home } = await launchApp('model-card', {
 });
 const FILES = {};
 for (const [k, f] of Object.entries(SOURCES)) {
-  const dir = path.join(home, '.pi', 'desktop', 'sandbox', 'gen3d', `probe-${k}`);
+  const dir = path.join(home, '.bobble', 'sandbox', 'gen3d', `probe-${k}`);
   mkdirSync(dir, { recursive: true });
   FILES[k] = path.join(dir, path.basename(f));
   copyFileSync(f, FILES[k]);

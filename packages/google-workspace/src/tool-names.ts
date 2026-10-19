@@ -26,11 +26,11 @@ export type GoogleService = (typeof GOOGLE_SERVICES)[number];
 export type GoogleAccess = 'read' | 'read-write';
 
 /** The ticked services, comma-separated — set only while on AND signed in. */
-export const GOOGLE_ENV = 'PI_DESKTOP_GOOGLE';
+export const GOOGLE_ENV = 'BOBBLE_GOOGLE';
 /** `off` | `setup` (on, not signed in) | `on` — what `google status` explains. */
-export const GOOGLE_STATE_ENV = 'PI_DESKTOP_GOOGLE_STATE';
+export const GOOGLE_STATE_ENV = 'BOBBLE_GOOGLE_STATE';
 /** `read` | `read-write`. */
-export const GOOGLE_ACCESS_ENV = 'PI_DESKTOP_GOOGLE_ACCESS';
+export const GOOGLE_ACCESS_ENV = 'BOBBLE_GOOGLE_ACCESS';
 /**
  * READ ONLY, STRICTLY, BY DEFAULT (the user, 2026-10-10: "a strict by default
  * read only toggle on messages and emails specifically"): the services whose
@@ -39,13 +39,13 @@ export const GOOGLE_ACCESS_ENV = 'PI_DESKTOP_GOOGLE_ACCESS';
  * itself cannot send. ABSENT means the strict default (Gmail read only); empty
  * means Gmail follows `access`.
  */
-export const GOOGLE_READ_ONLY_ENV = 'PI_DESKTOP_GOOGLE_READ_ONLY';
+export const GOOGLE_READ_ONLY_ENV = 'BOBBLE_GOOGLE_READ_ONLY';
 /** The bridge into main that hands out short-lived access tokens. */
 export const GOOGLE_SOCK_ENV = 'PI_GOOGLE_SOCK';
 export const GOOGLE_TOKEN_ENV = 'PI_GOOGLE_TOKEN';
 /**
  * A fake Google for probes: every `https://*.googleapis.com` URL is sent here
- * instead. Honoured ONLY with `PI_DESKTOP_E2E=1`.
+ * instead. Honoured ONLY with `BOBBLE_E2E=1`.
  */
 export const GOOGLE_API_BASE_ENV = 'PI_GOOGLE_API_BASE';
 

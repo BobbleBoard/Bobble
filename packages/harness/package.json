@@ -1,5 +1,5 @@
 {
-  "name": "@pi-desktop/harness",
+  "name": "@bobble/harness",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -34,20 +34,20 @@
   "dependencies": {
     "@mariozechner/pi-ai": "0.68.1",
     "@mariozechner/pi-coding-agent": "0.68.1",
-    "@pi-desktop/browser-use": "workspace:*",
-    "@pi-desktop/charts": "workspace:*",
-    "@pi-desktop/design-kit": "workspace:*",
-    "@pi-desktop/google-workspace": "workspace:*",
-    "@pi-desktop/mac-computer-use": "workspace:*",
-    "@pi-desktop/mac-connectors": "workspace:*",
-    "@pi-desktop/mathviz": "workspace:*",
-    "@pi-desktop/tool-bus": "workspace:*",
+    "@bobble/browser-use": "workspace:*",
+    "@bobble/charts": "workspace:*",
+    "@bobble/design-kit": "workspace:*",
+    "@bobble/google-workspace": "workspace:*",
+    "@bobble/mac-computer-use": "workspace:*",
+    "@bobble/mac-connectors": "workspace:*",
+    "@bobble/mathviz": "workspace:*",
+    "@bobble/tool-bus": "workspace:*",
     "@sinclair/typebox": "^0.34.49"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
-    "@pi-desktop/provider-llamacpp": "workspace:*",
-    "@pi-desktop/shared": "workspace:*",
+    "@bobble/provider-llamacpp": "workspace:*",
+    "@bobble/shared": "workspace:*",
     "@types/node": "^24.13.2",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10"

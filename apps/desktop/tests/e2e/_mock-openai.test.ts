@@ -3,14 +3,14 @@
  *
  * The point of the double is that everything downstream of the model is the
  * app's own code, so the most important test here is not "the JSON has the
- * right keys" but "@pi-desktop/provider-llamacpp's own stream parser turns
+ * right keys" but "@bobble/provider-llamacpp's own stream parser turns
  * these frames into the text, thinking and tool call that were scripted".
  */
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createLlamaCppStream } from '@pi-desktop/provider-llamacpp';
+import { createLlamaCppStream } from '@bobble/provider-llamacpp';
 import { afterEach, describe, expect, it } from 'vitest';
 // @ts-expect-error - the mock is plain ESM for probes, not typed app code.
 import { renderPrompt, startMockOpenAI, writeModelsJson } from './_mock-openai.mjs';

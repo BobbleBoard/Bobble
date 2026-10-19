@@ -82,7 +82,7 @@ const mock = await startMockOpenAI({
 const home = probeHome('unsend-real');
 // Vision switched off: a picture goes to pi as it is (no model relaunch).
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify({ modelSelection: { mode: 'tier', tier: 'balanced' }, loadVision: false }, null, 2)}\n`,
 );
 writeModelsJson(home, {

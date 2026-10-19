@@ -4,7 +4,7 @@
  * that never finishes on its own, so "it ran" and "it was stopped" are both
  * visible.
  */
-import { type GenJob, JobQueue, type JobRunner } from '@pi-desktop/gen-service';
+import { type GenJob, JobQueue, type JobRunner } from '@bobble/gen-service';
 import { describe, expect, it } from 'vitest';
 import { CANCELED, PendingJobs, unlessStopped } from './pending-jobs';
 

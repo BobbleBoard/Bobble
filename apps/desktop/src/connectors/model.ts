@@ -15,13 +15,8 @@
  * lines, key help, and the example prompt each connector's detail leads with.
  */
 
-import type {
-  ConnectorCategory,
-  KnownConnector,
-  McpMode,
-  McpServerConfig,
-} from '@pi-desktop/mcp-lite';
-import { sayIfRaw } from '@pi-desktop/shared';
+import type { ConnectorCategory, KnownConnector, McpMode, McpServerConfig } from '@bobble/mcp-lite';
+import { sayIfRaw } from '@bobble/shared';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import type {
   ConnectorToolListing,

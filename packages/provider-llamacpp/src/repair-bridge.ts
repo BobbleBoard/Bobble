@@ -3,7 +3,7 @@
  *
  * The tool-call repair ladder is split across two independently-loaded pi
  * extensions: THIS provider owns rungs 1–2 + where repair actually fires
- * (inside `streamSimple`), and `@pi-desktop/harness` owns rungs 3–5, the
+ * (inside `streamSimple`), and `@bobble/harness` owns rungs 3–5, the
  * fixer-model call, effort knobs, and telemetry. They must NOT import each other
  * (layering + no build cycle), and the app loads both via `-e` with no way to
  * hand-wire them. So they rendezvous over `pi.events` — pi's sanctioned

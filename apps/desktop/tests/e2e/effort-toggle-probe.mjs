@@ -18,7 +18,7 @@
  *
  * A HOME OF ITS OWN, and not for isolation's sake: `launchApp` gives each probe
  * a fresh user-data dir but leaves HOME alone, and the effort mode is persisted
- * to ~/.pi/desktop/settings.json. An earlier version of this probe pressed an
+ * to ~/.bobble/settings.json. An earlier version of this probe pressed an
  * arrow key on the real profile and left the actual app pinned to `level`.
  */
 import { mkdirSync, mkdtempSync } from 'node:fs';

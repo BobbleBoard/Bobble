@@ -11,7 +11,7 @@
  * Electron (deliverables/research/PLAN.md §2.3: `createScopedPiBridge`,
  * extracted from `createChildBridge`).
  */
-import type { PiBridgeOptions } from '@pi-desktop/engine/main';
+import type { PiBridgeOptions } from '@bobble/engine/main';
 
 /**
  * `--no-extensions`: only our bundled `-e` extensions, never pi's auto-discovered

@@ -33,7 +33,7 @@
  * (`pmset -g therm`, which reports a CPU speed limit when throttling) — is
  * sampled throughout and reported.
  *
- * ## Run it deliberately: `pnpm --filter @pi-desktop/desktop e2e:stress`
+ * ## Run it deliberately: `pnpm --filter @bobble/desktop e2e:stress`
  *
  * Kept OUT of the default e2e suite. It holds gigabytes for minutes, and a
  * routine suite run should not do that to whatever machine it happens to land

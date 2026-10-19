@@ -34,7 +34,7 @@ mkdirSync(OUT, { recursive: true });
 const app = await electron.launch({
   executablePath: require('electron'),
   args: [appRoot, `--user-data-dir=${mkdtempSync(path.join(tmpdir(), 'vis-'))}`],
-  env: { ...process.env, PI_E2E: '1', PI_E2E_BACKGROUND: '1', PI_DESKTOP_TRIPO: '1' },
+  env: { ...process.env, PI_E2E: '1', PI_E2E_BACKGROUND: '1', BOBBLE_TRIPO: '1' },
 });
 const win = await app.firstWindow();
 await win.waitForLoadState('domcontentloaded');

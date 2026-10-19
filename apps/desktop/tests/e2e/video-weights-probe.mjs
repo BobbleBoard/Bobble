@@ -47,7 +47,7 @@ const until = async (fn, timeout, arg) => {
 };
 try {
   if (process.env.RESERVE_GB !== undefined) {
-    const file = path.join(home, '.pi', 'desktop', 'settings.json');
+    const file = path.join(home, '.bobble', 'settings.json');
     const current = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
     writeFileSync(
       file,

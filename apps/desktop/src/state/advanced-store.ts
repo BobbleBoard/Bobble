@@ -1,6 +1,6 @@
 /**
  * Ground-truth request capture for the power-user advanced panel. The pi child's
- * provider hook (before_provider_request, in @pi-desktop/provider-llamacpp) pushes
+ * provider hook (before_provider_request, in @bobble/provider-llamacpp) pushes
  * the EXACT body it is about to send to llama-server on each turn — the system
  * prompt (which, under `--jinja --chat-template-file`, is what the model actually
  * reads, tool defs merged server-side), the `tools` array, and the message list —

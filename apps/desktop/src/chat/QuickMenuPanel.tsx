@@ -15,7 +15,7 @@
  * The sort and search rules live in quick-menu.ts with their reasoning; this
  * file only draws them.
  */
-import { IconCheck, IconPin, IconSearch } from '@pi-desktop/ui';
+import { IconCheck, IconPin, IconSearch } from '@bobble/ui';
 import { type JSX, useMemo, useState } from 'react';
 import { compactBytes } from '../models/models-layout';
 import { OrgAvatar } from '../settings/brand-icons';

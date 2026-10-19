@@ -26,7 +26,7 @@ import type {
   ModuleRegionView,
   OrgChartView,
   OrgNodeView,
-} from '@pi-desktop/coordination';
+} from '@bobble/coordination';
 
 /** One scheduled event on the compressed demo clock (`at` = ms from start). */
 export interface TimedCoordinationEvent {

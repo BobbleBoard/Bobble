@@ -23,9 +23,9 @@ const MODEL = process.env.MODEL ?? 'qwen3.5-4b-mtp';
 const PROJECT = path.join(tmpdir(), 'specialist-cli', 'project');
 mkdirSync(PROJECT, { recursive: true });
 const home = probeHome('specialist-cli');
-mkdirSync(path.join(home, '.pi', 'desktop'), { recursive: true });
+mkdirSync(path.join(home, '.bobble'), { recursive: true });
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({ toolInterface: 'schemas', powerMode: 'low' }),
 );
 const debugLog = path.join(tmpdir(), 'specialist-cli', 'tools.log');
@@ -37,9 +37,8 @@ const app = await _electron.launch({
   env: {
     ...process.env,
     HOME: home,
-    PI_DESKTOP_CACHE_DIR: path.join(homedir(), '.cache', 'bobble'),
-    PI_DESKTOP_MODELS_DIR:
-      process.env.PI_DESKTOP_MODELS_DIR ?? path.join(homedir(), 'Bobble', 'Models'),
+    BOBBLE_CACHE_DIR: path.join(homedir(), '.cache', 'bobble'),
+    BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? path.join(homedir(), 'Bobble', 'Models'),
     PI_E2E: '1',
     PI_E2E_BACKGROUND: '1',
     PI_ADV_DEBUG_TOOLS: debugLog,

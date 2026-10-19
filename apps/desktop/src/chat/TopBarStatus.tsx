@@ -15,7 +15,7 @@
  * spinner alone starts reading as stuck at about four seconds, and the digits
  * going up are the part that reassures.
  */
-import { Spinner } from '@pi-desktop/ui';
+import { Spinner } from '@bobble/ui';
 import { type ReactNode, useState } from 'react';
 import { useLlmStore } from '../state/llm-store';
 import { usePiStore } from '../state/pi-slice';

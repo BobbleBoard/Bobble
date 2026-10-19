@@ -17,8 +17,8 @@ const readings: {
   memory?: 'normal' | 'warn' | 'critical';
   swapIoPerSec?: number;
 }[] = [];
-vi.mock('@pi-desktop/inference', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@pi-desktop/inference')>();
+vi.mock('@bobble/inference', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@bobble/inference')>();
   return {
     ...real,
     samplePressure: async () => ({

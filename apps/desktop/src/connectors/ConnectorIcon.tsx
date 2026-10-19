@@ -12,8 +12,8 @@
  * hex. The markup is trusted: it originates from the in-repo connector catalog
  * (packages/mcp-lite), never user input or the network.
  */
-import type { KnownConnector } from '@pi-desktop/mcp-lite';
-import { IconConnector } from '@pi-desktop/ui';
+import type { KnownConnector } from '@bobble/mcp-lite';
+import { IconConnector } from '@bobble/ui';
 
 export function ConnectorIcon({
   connector,

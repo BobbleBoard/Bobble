@@ -58,7 +58,7 @@ const BUNDLED_CLI_SEGMENTS = ['@mariozechner', 'pi-coding-agent', 'dist', 'cli.j
  * child as an APPLICATION — it inherits the bundle's CFBundleIdentifier, gets its
  * own ASN, and takes a DOCK TILE, one per pi instance. Verified live: the pi
  * child came back as `LSDisplayName="pi"`, `CFBundleIdentifier=
- * "app.pidesktop.desktop"`, `LSASN=0x0-0x4146142`, listed alongside the real app.
+ * "app.bobble.desktop"`, `LSASN=0x0-0x4146142`, listed alongside the real app.
  * Electron's Helper bundle sets `LSUIElement=true`, so the identical Node runtime
  * launched through it is never registered and never takes a tile. This is purely
  * about which binary hosts the process — the ELECTRON_RUN_AS_NODE runtime, args,

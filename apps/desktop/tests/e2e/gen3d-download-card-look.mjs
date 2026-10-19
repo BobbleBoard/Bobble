@@ -25,7 +25,7 @@ const {
 } = await launchApp('gen3d-download-card-look', {
   waitFor: '[data-testid="tp-root"]',
   env: {
-    PI_DESKTOP_TRIPO: '1',
+    BOBBLE_TRIPO: '1',
     GEN3D_PY_DIR: '/nonexistent-gen3d-py-dir',
     GEN3D_CACHE_DIR: emptyCache,
   },

@@ -12,7 +12,7 @@ const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url)).replac
 // failed with a raw ENOENT that read like a product bug).
 const GLB =
   process.env.SKEL_GLB ??
-  execSync('ls -t "$HOME"/.pi/desktop/sandbox/gen3d/*/rigged.glb 2>/dev/null | head -1', {
+  execSync('ls -t "$HOME"/.bobble/sandbox/gen3d/*/rigged.glb 2>/dev/null | head -1', {
     shell: '/bin/zsh',
     encoding: 'utf8',
   }).trim();
@@ -25,7 +25,7 @@ mkdirSync(OUT, { recursive: true });
 const app = await electron.launch({
   executablePath: `${REPO_ROOT}/apps/desktop/release/mac-arm64/Bobble.app/Contents/MacOS/Bobble`,
   args: [`--user-data-dir=${mkdtempSync(path.join(tmpdir(), 'pi-e2e-udd-'))}`],
-  env: { ...process.env, HOME: homedir(), PI_E2E: '1', PI_DESKTOP_TRIPO: '1' },
+  env: { ...process.env, HOME: homedir(), PI_E2E: '1', BOBBLE_TRIPO: '1' },
 });
 const win = await app.firstWindow();
 await win.waitForLoadState('domcontentloaded');

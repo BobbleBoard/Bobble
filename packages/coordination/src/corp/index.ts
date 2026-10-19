@@ -1,5 +1,5 @@
 /**
- * `@pi-desktop/coordination/corp` — the REAL {@link CorpEngine}: the corporation
+ * `@bobble/coordination/corp` — the REAL {@link CorpEngine}: the corporation
  * harness behind the {@link CoordinationEngine} boundary (docs/harness-architecture
  * spec §1/§11).
  *
@@ -23,7 +23,7 @@
  *
  * NODE-SIDE ONLY (engines run in the Electron main process); the renderer never
  * imports this subpath — it consumes the neutral DTOs from the package root over
- * IPC (the RENDERER-BARREL rule). `@pi-desktop/harness/corp` pulls in `node:fs`,
+ * IPC (the RENDERER-BARREL rule). `@bobble/harness/corp` pulls in `node:fs`,
  * so keeping this behind a subpath (not re-exported from the root) is what keeps
  * the browser bundle clean.
  */
@@ -51,7 +51,7 @@ import {
   runCorp,
   type WorkspaceFs,
   type WorkspaceReadFs,
-} from '@pi-desktop/harness/corp';
+} from '@bobble/harness/corp';
 import type {
   Activity,
   ArtifactRef,

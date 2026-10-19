@@ -1,6 +1,6 @@
 /**
  * Importer + onboarding IPC contract. Composed into the app-wide maps in
- * ../ipc-contract.ts. Type-only imports from @pi-desktop/importers keep the
+ * ../ipc-contract.ts. Type-only imports from @bobble/importers keep the
  * importers runtime out of the sandboxed preload bundle (only the main-process
  * handler in ./import-main.ts pulls it in).
  *
@@ -14,7 +14,7 @@ import type {
   CodexSessionIndexEntry,
   DetectResult,
   ImportedMcpServer,
-} from '@pi-desktop/importers';
+} from '@bobble/importers';
 
 /** config.toml import plus the `~/.codex/skills` directory listing. */
 export interface CodexConfigImportResult extends CodexConfigImport {
@@ -86,7 +86,7 @@ export type ImportInvokeMap = {
     request: { files: string[] };
     response: { written: number; targets: string[]; errors: string[] };
   };
-  /** Merge imported MCP servers into the mcp-lite registry (~/.pi/desktop/mcp-connectors.json). */
+  /** Merge imported MCP servers into the mcp-lite registry (~/.bobble/mcp-connectors.json). */
   'import:apply-mcp': {
     request: { servers: ImportedMcpServer[] };
     response: { applied: number; registryPath: string };

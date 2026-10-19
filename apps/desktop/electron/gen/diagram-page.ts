@@ -46,12 +46,12 @@
  *     a unit test; `runDiagramLive` is one frame of a diagram still being
  *     typed (the live card, diagram-live.ts).
  */
-import { type DiagramTheme, over } from '@pi-desktop/design-kit';
+import { type DiagramTheme, over } from '@bobble/design-kit';
 import type {
   DiagramDrawing,
   DiagramRenderReply,
   DiagramRenderRequest,
-} from '@pi-desktop/harness/tools/present';
+} from '@bobble/harness/tools/present';
 
 export type { DiagramDrawing, DiagramRenderReply, DiagramRenderRequest };
 

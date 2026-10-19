@@ -19,7 +19,7 @@ import { launchApp, probeHome } from './harness.mjs';
 
 const home = probeHome('ws-env');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({
     userMode: 'power',
     modelSelection: { mode: 'model', modelId: 'qwen3.5-4b-mtp' },
@@ -30,7 +30,7 @@ const { page, check, finish } = await launchApp('ws-env', {
   env: {
     HOME: home,
     PI_BIN: undefined,
-    PI_DESKTOP_GEN: '1',
+    BOBBLE_GEN: '1',
     HF_HOME: path.join(homedir(), '.cache', 'huggingface'),
   },
   timeout: 120_000,
@@ -56,7 +56,7 @@ try {
     ws,
   );
   await sleep(3000);
-  const after = await bash('echo "root=$PI_DESKTOP_WORKSPACE_ROOT"');
+  const after = await bash('echo "root=$BOBBLE_WORKSPACE_ROOT"');
   console.log('after workspace:', after.trim());
   check(after.includes(`root=${ws}`), 'the pi process env carries the working folder');
   const svg = await bash('svg --prompt="a dot" --out=dot.svg');
@@ -86,7 +86,7 @@ try {
     { timeout: 180_000 },
   );
   await sleep(2000);
-  const decided = await bash('echo "root=$PI_DESKTOP_WORKSPACE_ROOT"');
+  const decided = await bash('echo "root=$BOBBLE_WORKSPACE_ROOT"');
   console.log('after first message:', decided.trim());
   const folder = /root=(\S+)/.exec(decided)?.[1] ?? '';
   check(
@@ -101,7 +101,7 @@ try {
     { timeout: 120_000 },
   );
   await sleep(4000);
-  const again = await bash('echo "root=$PI_DESKTOP_WORKSPACE_ROOT"');
+  const again = await bash('echo "root=$BOBBLE_WORKSPACE_ROOT"');
   console.log('after restart:', again.trim());
   check(
     again.includes(`root=${folder}`),

@@ -1,9 +1,9 @@
 /**
- * @pi-desktop/ui — Pi Desktop design system, rebuilt strictly FROM the
+ * @bobble/ui — Pi Desktop design system, rebuilt strictly FROM the
  * Claude/Codex component spec book (element-extraction/spec-book/). Every
  * component styles exclusively through --pd-* tokens so one component renders
- * faithfully in both flavors; consumers load `@pi-desktop/ui/styles.css` once
- * at the root, after `@pi-desktop/themes/themes.css`.
+ * faithfully in both flavors; consumers load `@bobble/ui/styles.css` once
+ * at the root, after `@bobble/themes/themes.css`.
  */
 
 export type {

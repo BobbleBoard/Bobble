@@ -40,8 +40,8 @@
 import { createHash } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { GenAbortError, type GenOutput } from '@pi-desktop/gen-service';
-import { createLogger } from '@pi-desktop/shared';
+import { GenAbortError, type GenOutput } from '@bobble/gen-service';
+import { createLogger } from '@bobble/shared';
 import { writeApngFile } from './apng.js';
 import {
   durationFromPrompt,

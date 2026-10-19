@@ -27,7 +27,7 @@
  * navigation is refused by design — see the IPC contract for why that made the
  * buttons inert in the first place.
  */
-import type { CanvasState } from '@pi-desktop/canvas';
+import type { CanvasState } from '@bobble/canvas';
 import { lastKnownCanvas, restoreCanvasWhenReady } from './state/canvas-store';
 
 /** Where the thread was, so a re-mount does not scroll you back to the top. */

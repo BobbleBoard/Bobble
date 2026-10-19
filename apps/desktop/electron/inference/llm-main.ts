@@ -8,13 +8,13 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { cacheRoot, getCatalogModel, type LaunchProfile, libraryRoot } from '@pi-desktop/inference';
+import { cacheRoot, getCatalogModel, type LaunchProfile, libraryRoot } from '@bobble/inference';
 import {
   createIpcEventSender,
   createLogger,
   type IpcHandlers,
   registerIpcHandlers,
-} from '@pi-desktop/shared';
+} from '@bobble/shared';
 import {
   app,
   BrowserWindow,
@@ -83,7 +83,7 @@ let lastParked: string | undefined | null = null;
 /**
  * The OpenAI-compatible endpoint of the currently-running local model, or null
  * when no server is up. `baseUrl` already ends in `/v1` (supervisor.baseUrl), so
- * it feeds `PI_DESKTOP_UTILITY_BASE_URL` directly; `model` is the served id.
+ * it feeds `BOBBLE_UTILITY_BASE_URL` directly; `model` is the served id.
  * pi-main reads this at spawn to point the harness fixer/review/classifier at
  * the same local server. Never a hardcoded URL — absent server ⇒ null ⇒ the
  * harness degrades to its heuristic fallback.
@@ -144,7 +144,7 @@ export function visionStateFilePath(): string {
 /**
  * Keep that file current.
  *
- * A pi process gets `PI_DESKTOP_VISION` fixed at spawn, and a SUBAGENT spawns
+ * A pi process gets `BOBBLE_VISION` fixed at spawn, and a SUBAGENT spawns
  * mid-turn — normally before anything has asked for vision — so it inherited `0`
  * and kept it for life, reporting "text only mode" long after the server had
  * relaunched multimodal. A one-byte file both parent and children re-read is the
@@ -153,7 +153,7 @@ export function visionStateFilePath(): string {
 /**
  * The LIVE utility endpoint, for a pi child that started before the server did.
  *
- * `PI_DESKTOP_UTILITY_BASE_URL` is fixed at spawn, and on a normal app open pi
+ * `BOBBLE_UTILITY_BASE_URL` is fixed at spawn, and on a normal app open pi
  * starts FIRST — so the harness saw no endpoint, and everything that needs one
  * was dead for that process: the fixer, the reviewer, and above all the
  * system-prompt WARM-UP. Measured consequence: a first message paid a full cold

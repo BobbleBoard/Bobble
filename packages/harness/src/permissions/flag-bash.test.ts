@@ -253,10 +253,10 @@ describe("the chat's own folder never goes to the model (2026-10-01 student run)
   it('the sandbox root counts as the chat’s too', () => {
     const folder: ChatFolder = {
       cwd: '/Users/user/Bobble/chat',
-      roots: ['/Users/user/Bobble/chat', '/Users/user/.pi/desktop/sandbox'],
+      roots: ['/Users/user/Bobble/chat', '/Users/user/.bobble/sandbox'],
     };
     expect(
-      needsModelReview('echo x > /Users/user/.pi/desktop/sandbox/abc/x.txt', folder, '/Users/user'),
+      needsModelReview('echo x > /Users/user/.bobble/sandbox/abc/x.txt', folder, '/Users/user'),
     ).toBe(false);
   });
 

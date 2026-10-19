@@ -9,7 +9,7 @@ import {
   bobbleLight,
   type CodeTheme,
   houseFallbackVariables,
-} from '@pi-desktop/code-themes';
+} from '@bobble/code-themes';
 import type { ThemeTokens } from './tokens.ts';
 import { parseThemeId, themeIds, themes } from './tokens.ts';
 
@@ -363,7 +363,7 @@ const MENU_CURRENT: Record<string, string> = {
  * not." Then the terminal: xterm's default red on that same ground was "a dark
  * red colour that's a bit unreadable".
  *
- * The palette lives in `@pi-desktop/code-themes` now, as the house themes
+ * The palette lives in `@bobble/code-themes` now, as the house themes
  * Bobble Light and Bobble Dark, beside the well-known editor themes a person can
  * pick instead. What is emitted HERE, into every flavour's block, is the house
  * theme of that mode: the fallback every code surface resolves to before any
@@ -393,7 +393,7 @@ export function emitThemesCss(): string {
   lines.push(' * Source of truth: packages/themes/src/tokens.ts');
   lines.push(' * (the code palette — --pd-syntax-*, --pd-code-*, --pd-diff-*, --pd-ansi-*,');
   lines.push(' * --pd-terminal-* — from packages/code-themes, the house Bobble themes)');
-  lines.push(' * Regenerate with: pnpm --filter @pi-desktop/themes generate');
+  lines.push(' * Regenerate with: pnpm --filter @bobble/themes generate');
   lines.push(' */');
   lines.push('');
   lines.push('/* Open-licensed (OFL) fonts for the claude flavor, via fontsource. */');

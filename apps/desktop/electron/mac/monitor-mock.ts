@@ -21,7 +21,7 @@
  */
 import { existsSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
-import { createLogger } from '@pi-desktop/shared';
+import { createLogger } from '@bobble/shared';
 import { BrowserWindow, nativeImage } from 'electron';
 import { macMonitor, type StreamChild } from './monitor';
 import { macOverlay } from './overlay-controller';

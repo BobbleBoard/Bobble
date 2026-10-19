@@ -4,7 +4,7 @@
  * of text, an optional muted word on the right and an optional line under).
  * Every card is made of these, so the five of them cannot drift apart.
  */
-import { IconChevronRight } from '@pi-desktop/ui';
+import { IconChevronRight } from '@bobble/ui';
 import type { ReactNode } from 'react';
 
 export function OverviewCard({

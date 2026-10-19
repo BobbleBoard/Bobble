@@ -4,13 +4,13 @@
  *
  * Two doors have to open together, because a mode that opens one and not the
  * other is worse than either: the model's own write fence (the harness's
- * sandbox-fs override, installed from `PI_DESKTOP_FS_FENCE` at spawn) and the
+ * sandbox-fs override, installed from `BOBBLE_FS_FENCE` at spawn) and the
  * app's write channel (`allowedWriteRoots`). These check the second directly and
  * the first through the flag that decides it.
  *
  * HOME is redirected at a temp dir for the whole file — both modules read
  * `os.homedir()` at import time, and a test that edited the real
- * `~/.pi/desktop/projects.json` would be one crash away from wiping someone's
+ * `~/.bobble/projects.json` would be one crash away from wiping someone's
  * project list.
  */
 import * as fs from 'node:fs';
@@ -21,7 +21,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pd-fa-home-')));
 const realHome = process.env.HOME;
 process.env.HOME = home;
-const PROJECTS = path.join(home, '.pi', 'desktop', 'projects.json');
+const PROJECTS = path.join(home, '.bobble', 'projects.json');
 
 beforeEach(() => {
   // Both modules capture paths (and read the doc) at import, so each case gets a

@@ -21,7 +21,7 @@
  *      says why on the error toast.
  */
 
-import { plainError } from '@pi-desktop/shared';
+import { plainError } from '@bobble/shared';
 import type { SessionSummary } from '../../electron/ipc-contract';
 import { cancelJobsOf } from './chat-jobs';
 import { deleteChat } from './chat-org';

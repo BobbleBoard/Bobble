@@ -16,7 +16,7 @@
  */
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { cacheRoot as inferenceCacheRoot, legacyModelsDir, modelsDir } from '@pi-desktop/inference';
+import { cacheRoot as inferenceCacheRoot, legacyModelsDir, modelsDir } from '@bobble/inference';
 import {
   discardRepo,
   downloadRepo,
@@ -26,8 +26,8 @@ import {
   type StoredFile,
   type StoredModel,
   totalBytes,
-} from '@pi-desktop/model-store';
-import { registerIpcHandlers } from '@pi-desktop/shared';
+} from '@bobble/model-store';
+import { registerIpcHandlers } from '@bobble/shared';
 import type { IpcMain } from 'electron';
 import { spaceRefusal } from '../storage/storage-main';
 import type { StoreDownloadUpdate, StoreInvokeMap } from './store-contract';

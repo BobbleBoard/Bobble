@@ -174,7 +174,7 @@ async function clipShot(page, name, selector, pad = 8) {
 // ── B: relaunched with it chosen — mlx-vlm's server, then a chat ────────────
 {
   writeFileSync(
-    path.join(home, '.pi', 'desktop', 'settings.json'),
+    path.join(home, '.bobble', 'settings.json'),
     JSON.stringify({ userMode: 'power', modelSelection: { mode: 'model', modelId: MODEL } }),
   );
   const { app, page, check, finish } = await launchApp('diffusion-engine-run', {

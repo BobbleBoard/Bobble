@@ -14,7 +14,7 @@
  * nothing opens on hover; a probe asks with `window.__pi_tip(id)`.
  */
 
-import { Glyph } from '@pi-desktop/ui';
+import { Glyph } from '@bobble/ui';
 import { type JSX, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { create } from 'zustand';
@@ -144,7 +144,7 @@ export function useFeatureTip(id: TipId, ref: RefObject<HTMLElement | null>): vo
 
 /**
  * The same, for a control this app does not render itself (the composer's +
- * lives in @pi-desktop/ui): found by selector once it is on the page.
+ * lives in @bobble/ui): found by selector once it is on the page.
  */
 export function useFeatureTipAt(id: TipId, selector: string): void {
   const ref = useRef<HTMLElement | null>(null);

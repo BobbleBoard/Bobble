@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { tapRequest } from '@pi-desktop/provider-llamacpp';
+import { tapRequest } from '@bobble/provider-llamacpp';
 /**
  * The "call a model" seam.
  *
@@ -14,14 +14,14 @@ import { tapRequest } from '@pi-desktop/provider-llamacpp';
  * function), and already configures other extensions through env vars. So the
  * utility endpoint is configured the same way — {@link callModelFromEnv} reads:
  *
- *   - `PI_DESKTOP_UTILITY_BASE_URL`  openai-compat base, e.g. the local
+ *   - `BOBBLE_UTILITY_BASE_URL`  openai-compat base, e.g. the local
  *                                    llama-server (`http://127.0.0.1:PORT/v1`)
  *                                    or a separate small model. NO default —
  *                                    absent ⇒ every model-dependent feature
  *                                    degrades gracefully (fixer skipped, review
  *                                    skipped, classify stays heuristic-only).
- *   - `PI_DESKTOP_UTILITY_MODEL`     model id (default `"utility"`).
- *   - `PI_DESKTOP_UTILITY_API_KEY`   optional bearer token.
+ *   - `BOBBLE_UTILITY_MODEL`     model id (default `"utility"`).
+ *   - `BOBBLE_UTILITY_API_KEY`   optional bearer token.
  *
  * A programmatic caller (or a future app-bridge) can instead pass a custom
  * `callModel` to `wireHarness(pi, { callModel })`.
@@ -212,11 +212,11 @@ export function createOpenAiCompatCallModel(config: OpenAiCompatConfig): CallMod
 }
 
 /** Env var the app sets to point at the utility/fixer model endpoint. */
-export const UTILITY_BASE_URL_ENV = 'PI_DESKTOP_UTILITY_BASE_URL';
+export const UTILITY_BASE_URL_ENV = 'BOBBLE_UTILITY_BASE_URL';
 /** Env var for the utility model id. */
-export const UTILITY_MODEL_ENV = 'PI_DESKTOP_UTILITY_MODEL';
+export const UTILITY_MODEL_ENV = 'BOBBLE_UTILITY_MODEL';
 /** Env var for an optional bearer token. */
-export const UTILITY_API_KEY_ENV = 'PI_DESKTOP_UTILITY_API_KEY';
+export const UTILITY_API_KEY_ENV = 'BOBBLE_UTILITY_API_KEY';
 
 /**
  * A stable path the app REWRITES whenever the local server comes up or changes.
@@ -233,10 +233,10 @@ export const UTILITY_API_KEY_ENV = 'PI_DESKTOP_UTILITY_API_KEY';
  * "processing" on a question worth a hundred milliseconds. It only ever worked
  * in the probe, which restarts pi AFTER the server is up.
  *
- * Same fix the codebase already uses for vision (`PI_DESKTOP_VISION_FILE`): a
+ * Same fix the codebase already uses for vision (`BOBBLE_VISION_FILE`): a
  * live file the child re-reads, rather than a value captured once.
  */
-export const UTILITY_FILE_ENV = 'PI_DESKTOP_UTILITY_FILE';
+export const UTILITY_FILE_ENV = 'BOBBLE_UTILITY_FILE';
 
 /** The endpoint as the app writes it. */
 interface UtilityEndpoint {

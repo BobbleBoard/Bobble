@@ -453,15 +453,15 @@ export function specTotalBytes(spec: Gen3dModelSpec): number {
 /** Root for everything the engine stores: weights (hf/), tool sources+venvs
  * (src/), binaries (bin/), install stamps (installed/). */
 export function engineCacheDir(home: string = os.homedir()): string {
-  const override = process.env.PI_DESKTOP_CACHE_DIR;
+  const override = process.env.BOBBLE_CACHE_DIR;
   if (override !== undefined && override.length > 0) return path.join(override, 'gen3d');
   return path.join(home, '.cache', 'bobble', 'gen3d');
 }
 
 /** Job artifacts must live inside the renderer-readable sandbox fence:
- * `~/.pi/desktop/sandbox/gen3d/<jobId>/` (see fs-handlers allowedWriteRoots). */
+ * `~/.bobble/sandbox/gen3d/<jobId>/` (see fs-handlers allowedWriteRoots). */
 export function gen3dSandboxDir(home: string = os.homedir()): string {
-  return path.join(home, '.pi', 'desktop', 'sandbox', 'gen3d');
+  return path.join(home, '.bobble', 'sandbox', 'gen3d');
 }
 
 /** The sidecar writes `installed/<id>.json` after weights + env are verified;

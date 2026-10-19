@@ -18,8 +18,8 @@ import type {
   PreviewKind,
 } from './present.js';
 
-const SOCK_ENV = 'PI_DESKTOP_PRESENT_SOCK';
-const TOKEN_ENV = 'PI_DESKTOP_PRESENT_TOKEN';
+const SOCK_ENV = 'BOBBLE_PRESENT_SOCK';
+const TOKEN_ENV = 'BOBBLE_PRESENT_TOKEN';
 
 /** How long to wait for the app; a render+capture is the slow case. */
 const TIMEOUT_MS = 30_000;

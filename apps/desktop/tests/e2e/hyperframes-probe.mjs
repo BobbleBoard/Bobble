@@ -113,7 +113,7 @@ const framesDir = path.join(outputDir, 'frames');
 mkdirSync(outputDir, { recursive: true });
 
 const { app, page, shot, check, finish } = await launchApp('hyperframes-probe', {
-  env: { HOME: home, PI_DESKTOP_GEN: '1' },
+  env: { HOME: home, BOBBLE_GEN: '1' },
   args: ['--', '--piE2E=1'],
   timeout: 40_000,
 });

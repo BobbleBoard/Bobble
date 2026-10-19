@@ -1,7 +1,7 @@
 /**
  * Stable on-disk cache locations for downloaded llama.cpp binaries and GGUF
  * models. Everything lives under a single root so a user can wipe it in one
- * `rm -rf`. The root is overridable via `PI_DESKTOP_CACHE_DIR` — tests point it
+ * `rm -rf`. The root is overridable via `BOBBLE_CACHE_DIR` — tests point it
  * at a scratch dir so they never touch the user's real cache.
  *
  * This module imports nothing electron-specific; `homedir()` is plain Node.
@@ -13,7 +13,7 @@ import { join } from 'node:path';
 /**
  * THE SUPPORT ROOT — `~/.cache/bobble`: engines, venvs, tool binaries, the
  * workers' Hugging Face cache, scratch. Models are NOT here any more (see
- * `libraryRoot`). `PI_DESKTOP_CACHE_DIR` overrides it (tests and probes point
+ * `libraryRoot`). `BOBBLE_CACHE_DIR` overrides it (tests and probes point
  * it at a scratch dir, or at the real one from a throwaway HOME).
  *
  * It was `~/.cache/pi-desktop` until 2026-09-13 (the user: "purge any 'pi desktop'
@@ -22,7 +22,7 @@ import { join } from 'node:path';
  * path baked into its scripts — see storage-main's `renameSupportRoot`.
  */
 export function cacheRoot(): string {
-  const override = process.env.PI_DESKTOP_CACHE_DIR;
+  const override = process.env.BOBBLE_CACHE_DIR;
   if (override !== undefined && override.length > 0) return override;
   return join(homedir(), '.cache', 'bobble');
 }
@@ -75,13 +75,13 @@ export function llamacppDir(tag: string): string {
  *
  * The user (2026-09-12): "all models and such are dumped in .cache … let's not be
  * like that." Weights live here now, sorted by what they make (see
- * @pi-desktop/model-store's library.ts for the shelves); the support root
- * above keeps engines, venvs and scratch. `PI_DESKTOP_MODELS_DIR` overrides it
+ * @bobble/model-store's library.ts for the shelves); the support root
+ * above keeps engines, venvs and scratch. `BOBBLE_MODELS_DIR` overrides it
  * — the app sets it from the storage setting before anything reads a path,
  * and a probe points it at the real library while keeping a throwaway HOME.
  */
 export function libraryRoot(): string {
-  const override = process.env.PI_DESKTOP_MODELS_DIR;
+  const override = process.env.BOBBLE_MODELS_DIR;
   if (override !== undefined && override.length > 0) return override;
   return join(homedir(), 'Bobble', 'Models');
 }

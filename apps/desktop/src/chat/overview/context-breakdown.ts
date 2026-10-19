@@ -26,7 +26,7 @@
  * engine's ratio and what the gauge counts beyond the request — the reply
  * that answered it — is the latest reply's, which is where it belongs.
  */
-import type { ChatMsg } from '@pi-desktop/engine';
+import type { ChatMsg } from '@bobble/engine';
 
 /** What the provider captured: the system prompt, the tools, the messages. */
 export interface GroundTruthLike {

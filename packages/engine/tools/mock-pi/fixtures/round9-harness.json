@@ -70,7 +70,7 @@
             "id": "ask-multi-1",
             "method": "input",
             "title": "Pick the areas to refactor",
-            "placeholder": "PI_DESKTOP_ASK_USER::v1::{\"v\":1,\"mode\":\"multi\",\"question\":\"Pick the areas to refactor\",\"options\":[{\"value\":\"api\",\"label\":\"API layer\"},{\"value\":\"ui\",\"label\":\"UI layer\"},{\"value\":\"db\",\"label\":\"Database\"}]}"
+            "placeholder": "BOBBLE_ASK_USER::v1::{\"v\":1,\"mode\":\"multi\",\"question\":\"Pick the areas to refactor\",\"options\":[{\"value\":\"api\",\"label\":\"API layer\"},{\"value\":\"ui\",\"label\":\"UI layer\"},{\"value\":\"db\",\"label\":\"Database\"}]}"
           }
         },
         { "awaitUi": "ask-multi-1" },
@@ -90,7 +90,7 @@
             "id": "ask-slider-1",
             "method": "input",
             "title": "How aggressive should the cleanup be?",
-            "placeholder": "PI_DESKTOP_ASK_USER::v1::{\"v\":1,\"mode\":\"slider\",\"question\":\"How aggressive should the cleanup be?\",\"min\":0,\"max\":100,\"step\":5,\"defaultValue\":20}"
+            "placeholder": "BOBBLE_ASK_USER::v1::{\"v\":1,\"mode\":\"slider\",\"question\":\"How aggressive should the cleanup be?\",\"min\":0,\"max\":100,\"step\":5,\"defaultValue\":20}"
           }
         },
         { "awaitUi": "ask-slider-1" },

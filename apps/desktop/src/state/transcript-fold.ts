@@ -10,7 +10,7 @@ import type {
   ChatMsg,
   ContentBlock,
   ToolResultMsg,
-} from '@pi-desktop/engine';
+} from '@bobble/engine';
 
 /** Map the assistant message with `id`, leaving every other row untouched. */
 export function mutateAssistant(

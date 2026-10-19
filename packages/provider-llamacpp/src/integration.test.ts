@@ -1,10 +1,10 @@
 /**
  * REAL end-to-end integration test (the point of W4).
  *
- * Guarded behind PI_DESKTOP_LLAMACPP_E2E=1 so CI skips it (it downloads a 3GB
+ * Guarded behind BOBBLE_LLAMACPP_E2E=1 so CI skips it (it downloads a 3GB
  * GGUF + the llama.cpp binary and spawns a real server). Run locally with:
  *
- *   PI_DESKTOP_LLAMACPP_E2E=1 pnpm --filter @pi-desktop/provider-llamacpp test
+ *   BOBBLE_LLAMACPP_E2E=1 pnpm --filter @bobble/provider-llamacpp test
  *
  * It downloads the pinned llama.cpp binary and the verified Gemma4 E2B Q4 model
  * into the real cache (~/.cache/pi-desktop, so reruns are fast), spawns
@@ -13,8 +13,7 @@
  * stream, TPS is extracted from llama.cpp timings (>0), and a deliberately
  * malformed tool call is repaired. The observed TPS is printed.
  */
-import type { AssistantMessageEvent, Context, Model } from '@mariozechner/pi-ai';
-import { Type } from '@mariozechner/pi-ai';
+
 import {
   downloadModel,
   ensureLlamaCpp,
@@ -22,11 +21,13 @@ import {
   LlamaServerSupervisor,
   type LlamaTimings,
   probeServerFeatures,
-} from '@pi-desktop/inference';
+} from '@bobble/inference';
+import type { AssistantMessageEvent, Context, Model } from '@mariozechner/pi-ai';
+import { Type } from '@mariozechner/pi-ai';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createLlamaCppStream, repairToolCallArguments } from './index.js';
 
-const RUN = process.env.PI_DESKTOP_LLAMACPP_E2E === '1';
+const RUN = process.env.BOBBLE_LLAMACPP_E2E === '1';
 
 async function consumeText(
   stream: AsyncIterable<AssistantMessageEvent>,

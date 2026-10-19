@@ -109,12 +109,12 @@ export const MODALITY_FOLDERS: readonly { folder: string; label: string; blurb: 
 ];
 
 /**
- * Root of the library. `PI_DESKTOP_MODELS_DIR` overrides it (the app sets it
+ * Root of the library. `BOBBLE_MODELS_DIR` overrides it (the app sets it
  * from the storage setting before anything reads a path; probes point it at
  * the real library while keeping a throwaway HOME).
  */
 export function libraryRoot(): string {
-  const override = process.env.PI_DESKTOP_MODELS_DIR;
+  const override = process.env.BOBBLE_MODELS_DIR;
   if (override !== undefined && override.length > 0) return override;
   return join(homedir(), 'Bobble', 'Models');
 }

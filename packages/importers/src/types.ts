@@ -2,7 +2,7 @@
  * Shared importer types. Everything here is JSON-serializable so the electron
  * IPC layer can hand these straight to the renderer.
  */
-import type { SessionEntry, SessionHeader } from '@pi-desktop/engine';
+import type { SessionEntry, SessionHeader } from '@bobble/engine';
 
 /** A migrated MCP server definition, source-app agnostic. Auth-bearing `env`
  * values belong to the user's OWN server config and are migrated intentionally;

@@ -25,8 +25,8 @@ import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { DiagramRenderReply, DiagramRenderRequest } from '@pi-desktop/harness/tools/present';
-import { createIpcEventSender, createLogger } from '@pi-desktop/shared';
+import type { DiagramRenderReply, DiagramRenderRequest } from '@bobble/harness/tools/present';
+import { createIpcEventSender, createLogger } from '@bobble/shared';
 import { nativeImage, type WebContents } from 'electron';
 import { apngMoments } from '../gen/apng';
 import { getInferenceVisionReady } from '../inference/llm-main';
@@ -657,8 +657,8 @@ export function registerPresentBridge(deps: {
   // Published on the MAIN process env so every pi child inherits it through
   // buildPiEnv — same mechanism as the subagent and gen3d bridges, and it must
   // happen BEFORE the first spawn or the harness sees no bridge.
-  process.env.PI_DESKTOP_PRESENT_SOCK = socketPath;
-  process.env.PI_DESKTOP_PRESENT_TOKEN = token;
+  process.env.BOBBLE_PRESENT_SOCK = socketPath;
+  process.env.BOBBLE_PRESENT_TOKEN = token;
   server.listen(socketPath, () => log.info('present bridge live', { socketPath }));
 }
 

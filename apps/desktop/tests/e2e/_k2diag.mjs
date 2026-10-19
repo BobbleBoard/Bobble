@@ -5,7 +5,7 @@ app.process().stdout?.on('data', (d) => process.stdout.write(`[main] ${d}`));
 app.process().stderr?.on('data', (d) => process.stdout.write(`[err ] ${d}`));
 console.log(
   'cache dir the app sees:',
-  await app.evaluate(() => process.env.PI_DESKTOP_CACHE_DIR ?? '(unset)'),
+  await app.evaluate(() => process.env.BOBBLE_CACHE_DIR ?? '(unset)'),
 );
 console.log('home the app sees:', await app.evaluate(() => process.env.HOME));
 const r = await page.evaluate(async () => {

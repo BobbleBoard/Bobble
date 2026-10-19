@@ -57,7 +57,7 @@ const mkSession = (name, text, cwd, stepMs) => {
     ].join('\n'),
   );
 };
-const sandbox = (n) => path.join(home, '.pi/desktop/sandbox', `conv-${n}`);
+const sandbox = (n) => path.join(home, '.bobble/sandbox', `conv-${n}`);
 // Spread over a day and a half, so the rows carry different ages, as a real rail does.
 mkSession('p1', 'Add a drag-and-drop zone to the converter', projectDir, 2 * 3600_000);
 mkSession('p2', 'Why does the HEIC path fail on Sonoma?', projectDir, 5 * 3600_000);

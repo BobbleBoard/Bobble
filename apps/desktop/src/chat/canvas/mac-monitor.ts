@@ -31,8 +31,8 @@ import type {
   MacMonitorFeed,
   MacMonitorSessionState,
   MacMonitorViewMode,
-} from '@pi-desktop/canvas';
-import { IDLE_MAC_MONITOR_SESSION } from '@pi-desktop/canvas';
+} from '@bobble/canvas';
+import { IDLE_MAC_MONITOR_SESSION } from '@bobble/canvas';
 import { useEffect, useRef } from 'react';
 import { introduce } from '../../intro/intro-store';
 import { useCanvasStore } from '../../state/canvas-store';

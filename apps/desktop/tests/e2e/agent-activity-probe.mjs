@@ -28,7 +28,7 @@ const app = await electron.launch({
   executablePath: require('electron'),
   args: [appRoot],
   // ?corphud exposes __corpStore; PI_E2E exposes the canvas controller.
-  env: { ...process.env, PI_E2E: '1', PI_E2E_BACKGROUND: '1', PI_DESKTOP_CORP_HUD: '1' },
+  env: { ...process.env, PI_E2E: '1', PI_E2E_BACKGROUND: '1', BOBBLE_CORP_HUD: '1' },
 });
 
 let failures = 0;

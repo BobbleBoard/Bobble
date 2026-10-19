@@ -4,7 +4,7 @@
  * editor's CodeMirror highlight style reads, so a fence in a reply and the
  * file on the canvas are coloured from one place — the code theme chosen in
  * Appearance → Code appearance, with the house palette as every flavour's
- * fallback (packages/themes emits it from @pi-desktop/code-themes).
+ * fallback (packages/themes emits it from @bobble/code-themes).
  *
  * hljs has more scopes than there are slots; each is folded onto the slot it
  * reads as (a built-in is a function, a class name a type, a tag name a

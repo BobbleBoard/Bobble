@@ -28,7 +28,7 @@ import {
   DialogHeader,
   DialogTitle,
   SegmentedControl,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type ReactNode, useState } from 'react';
 import { DEFAULT_ADVANCED } from '../../electron/settings/settings-contract';
 import { SettingGroup, SettingSection, SettingSlider } from '../settings/parts';

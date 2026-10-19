@@ -18,7 +18,7 @@
  * Pure: the raw error text in, a description out. The raw text is kept as
  * `detail`, behind "Details", never as the message.
  */
-import { cleanErrorText, isAbortMessage, stripAnsi } from '@pi-desktop/engine';
+import { cleanErrorText, isAbortMessage, stripAnsi } from '@bobble/engine';
 
 /** The fixes a turn problem can offer, each a button wired by the card. */
 export type TurnFix =

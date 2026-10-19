@@ -29,8 +29,8 @@ const { page, check, finish, home } = await launchApp('connectors-probe', {
   env: { PI_CONNECTORS_APPS_DIR: appsDir },
 });
 
-const settingsPath = path.join(home, '.pi', 'desktop', 'settings.json');
-const mcpPath = path.join(home, '.pi', 'desktop', 'mcp-connectors.json');
+const settingsPath = path.join(home, '.bobble', 'settings.json');
+const mcpPath = path.join(home, '.bobble', 'mcp-connectors.json');
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 const servers = () => (existsSync(mcpPath) ? readJson(mcpPath).servers : []);
 const serverById = (id) => servers().find((s) => s.id === id);

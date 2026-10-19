@@ -1,4 +1,4 @@
-import { contrastRatio } from '@pi-desktop/charts';
+import { contrastRatio } from '@bobble/charts';
 import { describe, expect, it } from 'vitest';
 import { dePurple, fitContrast, kitFromBrand, kitFromPixels, parseBrandMd } from './brand.ts';
 import { kitOrDefault } from './kits.ts';

@@ -36,14 +36,23 @@ try {
     const t0 = Date.now();
     for (let i = 0; i < 8; i++) {
       await sleep(130);
-      const on = await page.evaluate(() => document.querySelector('[data-testid="theme-cascade"]') !== null);
+      const on = await page.evaluate(
+        () => document.querySelector('[data-testid="theme-cascade"]') !== null,
+      );
       sawCanvas ||= on;
-      writeFileSync(path.join(OUT, `${pass}-${String(Date.now() - t0).padStart(4, '0')}ms.png`), await page.screenshot());
+      writeFileSync(
+        path.join(OUT, `${pass}-${String(Date.now() - t0).padStart(4, '0')}ms.png`),
+        await page.screenshot(),
+      );
     }
     await sleep(900);
     const after = await page.evaluate(() => document.documentElement.getAttribute('data-mode'));
-    const gone = await page.evaluate(() => document.querySelector('[data-testid="theme-cascade"]') === null);
-    console.log(`  ${pass}: ${before} → ${after}; cascade ran: ${sawCanvas}; cleared after: ${gone}`);
+    const gone = await page.evaluate(
+      () => document.querySelector('[data-testid="theme-cascade"]') === null,
+    );
+    console.log(
+      `  ${pass}: ${before} → ${after}; cascade ran: ${sawCanvas}; cleared after: ${gone}`,
+    );
     check(before !== after, `${pass}: the theme did not change`);
     check(sawCanvas, `${pass}: the cascade never ran`);
     check(gone, `${pass}: the cascade canvas stayed`);

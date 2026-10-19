@@ -169,7 +169,7 @@ async function run(label, { engine }) {
         `${label}: after Add the connector is on (${detail.status})`,
       );
       const settings = JSON.parse(
-        readFileSync(path.join(home, '.pi', 'desktop', 'settings.json'), 'utf8'),
+        readFileSync(path.join(home, '.bobble', 'settings.json'), 'utf8'),
       );
       check(
         settings.moduleConnectors?.['3d'] === true,
@@ -203,9 +203,7 @@ async function run(label, { engine }) {
       );
       await page.click('[data-testid="connector-remove-confirm"]');
       await sleep(1500);
-      const after = JSON.parse(
-        readFileSync(path.join(home, '.pi', 'desktop', 'settings.json'), 'utf8'),
-      );
+      const after = JSON.parse(readFileSync(path.join(home, '.bobble', 'settings.json'), 'utf8'));
       check(
         after.moduleConnectors?.['3d'] === false,
         `${label}: removed = the flag is off (${JSON.stringify(after.moduleConnectors)})`,

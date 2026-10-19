@@ -147,7 +147,7 @@ writeFileSync(DIAG, '');
 writeFileSync(`${DIAG}.bodies.jsonl`, '');
 const home = probeHome('blender-edit');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({ userMode: 'power', modelSelection: { mode: 'model', modelId: MODEL } }),
 );
 const { app, page, check, shot, finish } = await launchApp('blender-edit', {

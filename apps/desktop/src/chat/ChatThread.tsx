@@ -11,7 +11,7 @@
  * inline artifact widgets (THEME 2), and auto-scroll.
  */
 
-import { useCanvasTabs } from '@pi-desktop/canvas';
+import { useCanvasTabs } from '@bobble/canvas';
 import type {
   AssistantMsg,
   BashExecMsg,
@@ -20,7 +20,7 @@ import type {
   NoticeMsg,
   ToolResultMsg,
   UserMsg,
-} from '@pi-desktop/engine';
+} from '@bobble/engine';
 import {
   ActivityRow,
   BranchSwitcher,
@@ -32,7 +32,7 @@ import {
   Spinner,
   Thread,
   writeClipboardText,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import {
   Fragment,
   type ReactNode,

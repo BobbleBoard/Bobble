@@ -11,7 +11,7 @@
  * lock-step — one fix here propagates to the bar AND the footer.
  */
 
-import { sayIfRaw } from '@pi-desktop/shared';
+import { sayIfRaw } from '@bobble/shared';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,7 +24,7 @@ import {
   IconCheck,
   IconChevronRight,
   IconPin,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import type { ReactNode } from 'react';
 import type { ModelTier } from '../../../../packages/harness/src/model/tier.ts';
 import { DownloadBar } from '../models/DownloadBar';

@@ -26,7 +26,7 @@ import {
   IconSettings,
   IconShrink,
   IconSparkles,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react';
 import { isReadableBrowser } from '../../electron/quick/browsers';
 import { paletteScore } from '../chat/CommandPalette';

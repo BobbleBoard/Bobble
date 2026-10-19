@@ -22,8 +22,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { hardwareKey, modelDir, PINNED_LLAMACPP } from '@pi-desktop/inference';
-import { entryDir, slugFor, writeManifest } from '@pi-desktop/model-store';
+import { hardwareKey, modelDir, PINNED_LLAMACPP } from '@bobble/inference';
+import { entryDir, slugFor, writeManifest } from '@bobble/model-store';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LlmCompanion, LlmStatus } from '../ipc-contract';
 import {
@@ -50,8 +50,8 @@ const h = vi.hoisted(() => ({
   hold: null as Promise<void> | null,
 }));
 
-vi.mock('@pi-desktop/inference', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@pi-desktop/inference')>();
+vi.mock('@bobble/inference', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@bobble/inference')>();
   class FakeServer {
     running = false;
     parked = false;

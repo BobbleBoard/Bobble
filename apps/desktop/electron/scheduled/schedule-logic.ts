@@ -10,7 +10,7 @@
  * rather than in the maths.
  */
 
-import { describeScheduleWords, formatClockTime, nameFrom, nameWasCut } from '@pi-desktop/shared';
+import { describeScheduleWords, formatClockTime, nameFrom, nameWasCut } from '@bobble/shared';
 
 export type Frequency = 'manual' | 'hourly' | 'daily' | 'weekdays' | 'weekly';
 

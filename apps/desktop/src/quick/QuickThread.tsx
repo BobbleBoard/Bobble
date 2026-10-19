@@ -6,7 +6,7 @@
  * thread in Bobble, and — when the question was about selected text that can
  * be edited — put the answer where the selection was.
  */
-import type { AssistantMsg, ToolResultMsg } from '@pi-desktop/engine';
+import type { AssistantMsg, ToolResultMsg } from '@bobble/engine';
 import {
   ActivityChain,
   type ActivityStepData,
@@ -19,7 +19,7 @@ import {
   ShimmerText,
   Tooltip,
   useCopyFeedback,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type JSX, useMemo } from 'react';
 import {
   type ActivityBlock,

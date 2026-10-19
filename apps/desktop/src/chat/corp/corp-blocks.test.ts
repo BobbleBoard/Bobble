@@ -6,8 +6,8 @@
  * and the "only the current action shimmers" synthetic-result set.
  */
 
-import type { WorkerTranscriptLine, WorkerTranscriptView } from '@pi-desktop/coordination';
-import type { AssistantMsg, ChatMsg, ContentBlock, UserMsg } from '@pi-desktop/engine';
+import type { WorkerTranscriptLine, WorkerTranscriptView } from '@bobble/coordination';
+import type { AssistantMsg, ChatMsg, ContentBlock, UserMsg } from '@bobble/engine';
 import { describe, expect, it } from 'vitest';
 import { mapToolStep } from '../activity-mapping';
 import { corpArtifacts, transcriptToAssistantView, transcriptToBlocks } from './corp-blocks';

@@ -4,7 +4,7 @@
  * red heart" → an .svg lands in Generated.
  *
  * The bytes come from a loopback mirror serving the real GGUFs (HF_ENDPOINT),
- * and the download lands in a scratch cache (PI_DESKTOP_CACHE_DIR) that links
+ * and the download lands in a scratch cache (BOBBLE_CACHE_DIR) that links
  * the chat models in — so the user's own cache stays "Not downloaded" for HIS run.
  */
 import {
@@ -52,8 +52,8 @@ const app = await electron.launch({
   env: {
     ...process.env,
     HOME,
-    PI_DESKTOP_CACHE_DIR: CACHE,
-    PI_DESKTOP_MODELS_DIR: process.env.PI_DESKTOP_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
+    BOBBLE_CACHE_DIR: CACHE,
+    BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
     HF_ENDPOINT: MIRROR,
     PI_E2E: '1',
     PI_E2E_BACKGROUND: '1',

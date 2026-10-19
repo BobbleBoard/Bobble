@@ -5,7 +5,7 @@
  * round-trips through IPC and adopts the returned list so the tab stays in sync;
  * the pi engine picks up an installed skill on the next session/spawn.
  */
-import { sayIfRaw } from '@pi-desktop/shared';
+import { sayIfRaw } from '@bobble/shared';
 import { create } from 'zustand';
 import type { SkillListItem } from '../../electron/skills/skills-contract';
 import { usePiStore } from './pi-slice';

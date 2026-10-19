@@ -7,7 +7,7 @@
  * registry's svg surface would have put it: the finished card that takes
  * over from a live one lays the same picture out to the same pixel.
  */
-import { sanitizeSvg } from '@pi-desktop/canvas';
+import { sanitizeSvg } from '@bobble/canvas';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DiagramMorph } from './diagram-morph';
 

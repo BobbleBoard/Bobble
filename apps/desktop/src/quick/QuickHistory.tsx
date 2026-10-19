@@ -2,7 +2,7 @@
  * The threads started in the panel, newest first — continue one here, or open
  * it in Bobble. They are ordinary chats too, so they are in the sidebar as well.
  */
-import { IconButton, IconChat, IconExternal } from '@pi-desktop/ui';
+import { IconButton, IconChat, IconExternal } from '@bobble/ui';
 import { type JSX, useEffect, useState } from 'react';
 import type { QuickThread } from '../../electron/quick/quick-contract';
 import { openInMain, openThread } from './quick-panel';

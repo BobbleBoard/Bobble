@@ -10,7 +10,7 @@ export — the SAME tokens the chart tool and the diagram renderer read — so
 Python never keeps a palette of its own (deliverables/research/
 visual-quality.md §4.0: five disconnected style systems was the bug).
 
-Never edit design_tokens.json by hand: `pnpm --filter @pi-desktop/design-kit
+Never edit design_tokens.json by hand: `pnpm --filter @bobble/design-kit
 export-tokens` writes it, and a test on each side holds it to the kit files.
 
     import design_tokens as dt

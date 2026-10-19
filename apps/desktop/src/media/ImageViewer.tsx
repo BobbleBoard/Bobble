@@ -32,7 +32,7 @@
  */
 import '../tripo/tripo.css';
 import './image-viewer.css';
-import { sayIfRaw } from '@pi-desktop/shared';
+import { sayIfRaw } from '@bobble/shared';
 import {
   Button,
   IconChat,
@@ -45,7 +45,7 @@ import {
   Spinner,
   Tooltip,
   useCopyFeedback,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import {
   type CSSProperties,
   type JSX,

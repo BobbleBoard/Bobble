@@ -42,8 +42,8 @@ async function run(tool: ToolDefinition, params: unknown) {
 
 describe('pdFileUrl', () => {
   it('builds the app media-scheme URL, encoding each segment', () => {
-    expect(pdFileUrl('/Users/j/.pi/desktop/sandbox/gen3d/ab12/prompt-image.png')).toBe(
-      'pd-file://f/Users/j/.pi/desktop/sandbox/gen3d/ab12/prompt-image.png',
+    expect(pdFileUrl('/Users/j/.bobble/sandbox/gen3d/ab12/prompt-image.png')).toBe(
+      'pd-file://f/Users/j/.bobble/sandbox/gen3d/ab12/prompt-image.png',
     );
     // A space must survive as %20, not break the URL.
     expect(pdFileUrl('/tmp/my images/a b.png')).toBe('pd-file://f/tmp/my%20images/a%20b.png');
@@ -53,17 +53,15 @@ describe('pdFileUrl', () => {
 describe('imageBridgeFromEnv', () => {
   it('is null without the desktop bridge env (plain CLI pi)', () => {
     expect(imageBridgeFromEnv({})).toBeNull();
-    expect(imageBridgeFromEnv({ PI_DESKTOP_GEN3D_SOCK: '/tmp/s.sock' })).toBeNull();
-    expect(imageBridgeFromEnv({ PI_DESKTOP_GEN3D_TOKEN: 't' })).toBeNull();
-    expect(
-      imageBridgeFromEnv({ PI_DESKTOP_GEN3D_SOCK: '', PI_DESKTOP_GEN3D_TOKEN: '' }),
-    ).toBeNull();
+    expect(imageBridgeFromEnv({ BOBBLE_GEN3D_SOCK: '/tmp/s.sock' })).toBeNull();
+    expect(imageBridgeFromEnv({ BOBBLE_GEN3D_TOKEN: 't' })).toBeNull();
+    expect(imageBridgeFromEnv({ BOBBLE_GEN3D_SOCK: '', BOBBLE_GEN3D_TOKEN: '' })).toBeNull();
   });
 
   it('is a bridge when both env keys are present', () => {
     const b = imageBridgeFromEnv({
-      PI_DESKTOP_GEN3D_SOCK: '/tmp/s.sock',
-      PI_DESKTOP_GEN3D_TOKEN: 't',
+      BOBBLE_GEN3D_SOCK: '/tmp/s.sock',
+      BOBBLE_GEN3D_TOKEN: 't',
     });
     expect(b).not.toBeNull();
   });
@@ -84,7 +82,7 @@ describe('registerImageTools — graceful degradation', () => {
 });
 
 describe('generate_image', () => {
-  const IMG = '/Users/j/.pi/desktop/sandbox/gen3d/abc/prompt-image.png';
+  const IMG = '/Users/j/.bobble/sandbox/gen3d/abc/prompt-image.png';
 
   it('returns the pd-file URL FIRST and the disk path second', async () => {
     const { pi, get } = captureTools();
@@ -159,7 +157,7 @@ describe('generate_image', () => {
 });
 
 describe('edit_image', () => {
-  const EDITED = '/Users/j/.pi/desktop/sandbox/gen3d/def/edited-image.png';
+  const EDITED = '/Users/j/.bobble/sandbox/gen3d/def/edited-image.png';
 
   it('passes image_path + instruction through and renders the result inline', async () => {
     const { pi, get } = captureTools();

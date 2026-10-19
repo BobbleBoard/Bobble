@@ -42,7 +42,7 @@ const mark = async (page, phase) => {
 
 const home = mkdtempSync(path.join(tmpdir(), 'pd-settings-home-'));
 mkdirSync(path.join(home, '.pi', 'agent', 'sessions', 'proj'), { recursive: true });
-const settingsPath = path.join(home, '.pi', 'desktop', 'settings.json');
+const settingsPath = path.join(home, '.bobble', 'settings.json');
 
 /** What is actually ON DISK — the only witness that a control did anything. */
 const persisted = () => {

@@ -3,14 +3,14 @@
  *
  * These are the single source of truth for the browser tool identifiers. They
  * live apart from {@link ./tools.ts} (which pulls in typebox + the bridge) so
- * other packages — notably `@pi-desktop/harness`'s toolset presets — can import
+ * other packages — notably `@bobble/harness`'s toolset presets — can import
  * the names WITHOUT dragging in the whole extension. Importing the constant (vs.
  * hand-typing the string) makes a rename a COMPILE error instead of a silent
  * runtime miss (round-10 bug #9: the browser preset had drifted to non-existent
  * `browser_eval`/`browser_screenshot` names and omitted `browser_snapshot`).
  *
  * Re-exported from `./tools.ts` and the package root, and exposed as the
- * `@pi-desktop/browser-use/tool-names` subpath for cheap name-only imports.
+ * `@bobble/browser-use/tool-names` subpath for cheap name-only imports.
  */
 
 export const BROWSER_NAVIGATE_TOOL = 'browser_navigate';

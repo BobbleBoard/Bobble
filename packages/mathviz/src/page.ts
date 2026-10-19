@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { currentPlatform, type Kit, type KitColours } from '@pi-desktop/design-kit';
+import { currentPlatform, type Kit, type KitColours } from '@bobble/design-kit';
 import katex from 'katex';
 import { type Compiled, evaluatorsScript } from './build.js';
 import {

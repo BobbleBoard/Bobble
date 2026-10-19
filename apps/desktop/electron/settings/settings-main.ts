@@ -1,11 +1,11 @@
 /**
- * Main-process settings handlers. Owns `~/.pi/desktop/settings.json` (mode 0600
+ * Main-process settings handlers. Owns `~/.bobble/settings.json` (mode 0600
  * — it holds API keys) and the side effects that make the frozen extensions
  * observe a change:
  *   - web search keys → the main process env (`PI_BRAVE_API_KEY` /
  *     `PI_TAVILY_API_KEY`), which a (re)spawned pi child inherits so its
  *     web-tools extension reads them (web-tools reads keys from env only).
- *   - MCP mode → the `mode` field of `~/.pi/desktop/mcp-connectors.json`, the
+ *   - MCP mode → the `mode` field of `~/.bobble/mcp-connectors.json`, the
  *     registry mcp-lite loads (servers preserved).
  *
  * Seeding is pure/read-only: an absent settings.json yields an in-memory
@@ -19,7 +19,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { createLogger, type IpcHandlers, registerIpcHandlers } from '@pi-desktop/shared';
+import { createLogger, type IpcHandlers, registerIpcHandlers } from '@bobble/shared';
 import type { IpcMain } from 'electron';
 import type { OnboardingChoices } from '../import/import-contract';
 import { macOverlay } from '../mac/overlay-controller';
@@ -36,14 +36,14 @@ import {
 const log = createLogger('desktop:settings');
 
 const HOME = os.homedir();
-const SETTINGS_PATH = path.join(HOME, '.pi', 'desktop', 'settings.json');
-const ONBOARDING_PATH = path.join(HOME, '.pi', 'desktop', 'onboarding.json');
-const MCP_REGISTRY_PATH = path.join(HOME, '.pi', 'desktop', 'mcp-connectors.json');
-const SCHEDULED_TASKS_PATH = path.join(HOME, '.pi', 'desktop', 'scheduled-tasks.json');
+const SETTINGS_PATH = path.join(HOME, '.bobble', 'settings.json');
+const ONBOARDING_PATH = path.join(HOME, '.bobble', 'onboarding.json');
+const MCP_REGISTRY_PATH = path.join(HOME, '.bobble', 'mcp-connectors.json');
+const SCHEDULED_TASKS_PATH = path.join(HOME, '.bobble', 'scheduled-tasks.json');
 /** Dedicated sidecar the pi child reads for live per-request sampling overrides
  * (provider-llamacpp's advanced-params hook). Kept SEPARATE from settings.json so
  * the hot request path parses a tiny file, never the whole (key-bearing) doc. */
-const SAMPLING_PATH = path.join(HOME, '.pi', 'desktop', 'advanced-sampling.json');
+const SAMPLING_PATH = path.join(HOME, '.bobble', 'advanced-sampling.json');
 
 /** Absolute path to the sampling-override sidecar; handed to the pi child via
  * the `PI_ADV_SAMPLING_FILE` env (see pi-main's buildPiEnv). */
@@ -174,7 +174,7 @@ function writeSamplingSidecar(settings: DesktopSettings): void {
 /**
  * A PROBE MUST NEVER WRITE THE PERSON'S SETTINGS.
  *
- * `~/.pi/desktop/settings.json` is shared with the real app. Twice now a
+ * `~/.bobble/settings.json` is shared with the real app. Twice now a
  * headless probe launched without a throwaway HOME has set what it needed for
  * its run — `powerMode: 'full'` before the freeze of 2026-09-11, and
  * `toolInterface: 'schemas'` + `powerMode: 'full'` (gen-chat-capture) — and
@@ -269,11 +269,11 @@ export function applySettingsEnvFromDisk(): void {
 
 /**
  * Whether the generation stack is on: ALWAYS. It was an experiment behind a
- * Settings toggle (`experimentalGeneration`) and the `PI_DESKTOP_GEN=1` env
+ * Settings toggle (`experimentalGeneration`) and the `BOBBLE_GEN=1` env
  * override; the user (2026-09-20): "remove from experimental the 'on device
  * generation' button, that's just a bit silly, the whole app is that". The
  * persisted flag is still parsed so an old settings file reads cleanly, and
- * ignored. pi-main reads this for PI_DESKTOP_GEN_MEDIA (which gen tools
+ * ignored. pi-main reads this for BOBBLE_GEN_MEDIA (which gen tools
  * register).
  */
 export function generationExperimentEnabled(): boolean {

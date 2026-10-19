@@ -16,7 +16,7 @@ import { launchApp, probeHome } from './harness.mjs';
 
 const home = probeHome('present-canvas');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({
     userMode: 'power',
     modelSelection: { mode: 'model', modelId: 'qwen3.5-4b-mtp' },

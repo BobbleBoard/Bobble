@@ -7,7 +7,7 @@
  * (PLAN.md Q14's default; deliverables/research/visual-quality.md §4.6). The
  * glyph is a placeholder from the batch until VQ picks one.
  */
-import { Glyph } from '@pi-desktop/ui';
+import { Glyph } from '@bobble/ui';
 import type { SettingsSectionDef } from './types';
 
 export const designSection: SettingsSectionDef = {

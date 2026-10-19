@@ -22,7 +22,7 @@ import type {
   OrgChartView,
   OrgNodeView,
   TaskResult,
-} from '@pi-desktop/coordination';
+} from '@bobble/coordination';
 
 /** How many activity lines the feed keeps (the lower-third shows the tail). */
 const ACTIVITY_CAP = 120;

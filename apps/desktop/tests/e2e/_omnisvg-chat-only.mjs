@@ -31,8 +31,8 @@ const app = await electron.launch({
   env: {
     ...process.env,
     HOME,
-    PI_DESKTOP_CACHE_DIR: CACHE,
-    PI_DESKTOP_MODELS_DIR: process.env.PI_DESKTOP_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
+    BOBBLE_CACHE_DIR: CACHE,
+    BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
     PI_E2E: '1',
     PI_E2E_BACKGROUND: '1',
     PI_ADV_DEBUG_PROMPT: path.join(OUT, 'prompt.txt'),

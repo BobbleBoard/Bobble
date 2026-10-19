@@ -2,7 +2,7 @@
  * A large selectable card (radio-like) used by the source + experience steps.
  * Token-styled so it renders faithfully in all four flavor/mode themes.
  */
-import { Badge, IconCheck } from '@pi-desktop/ui';
+import { Badge, IconCheck } from '@bobble/ui';
 import type { ReactNode } from 'react';
 import { cx } from './cx';
 

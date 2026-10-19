@@ -10,7 +10,7 @@ import {
   describeMisses,
   flatten,
   SYNTAX_SLOTS,
-} from '@pi-desktop/code-themes';
+} from '@bobble/code-themes';
 import { describe, expect, it } from 'vitest';
 import { parseThemeId, themeIds, themes } from './tokens.ts';
 

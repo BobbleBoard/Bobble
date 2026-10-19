@@ -9,7 +9,7 @@
  * page to page. The head is anchored to the top and the buttons to the
  * bottom; only the middle changes.
  */
-import { Button, Spinner } from '@pi-desktop/ui';
+import { Button, Spinner } from '@bobble/ui';
 import { useEffect, useMemo } from 'react';
 import { cx } from './cx';
 import { useFirstRunSetup } from './first-run-setup';

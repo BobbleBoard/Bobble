@@ -1,12 +1,12 @@
 /**
  * Canvas-local icons — the type/chrome glyphs the tab bar and surfaces need that
- * @pi-desktop/ui does not ship. Same 16×16 stroke anatomy as the ui icon set
+ * @bobble/ui does not ship. Same 16×16 stroke anatomy as the ui icon set
  * (decorative, aria-hidden); icon-only controls carry their own aria-labels.
  * Reuse ui's IconGlobe/IconTerminal/IconFile/IconImage/IconRefresh/… where they
  * exist — these fill the gaps (pdf, subagent, expand, minimize, download, nav).
  */
 
-import { Glyph, iconBaseStyle } from '@pi-desktop/ui';
+import { Glyph, iconBaseStyle } from '@bobble/ui';
 import type { ReactNode, SVGProps } from 'react';
 
 export type IconProps = SVGProps<SVGSVGElement> & { size?: number };

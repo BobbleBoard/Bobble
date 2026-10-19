@@ -1,4 +1,4 @@
-import type { CoordinationEvent, EtaEvent } from '@pi-desktop/coordination';
+import type { CoordinationEvent, EtaEvent } from '@bobble/coordination';
 import { describe, expect, it } from 'vitest';
 import {
   buildMockCorpRunScript,

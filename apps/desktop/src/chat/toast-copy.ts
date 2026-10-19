@@ -10,7 +10,7 @@
  * `null` means stay quiet: the line has a better surface already (the bridge
  * exit's own toast). Pure.
  */
-import { plainError } from '@pi-desktop/shared';
+import { plainError } from '@bobble/shared';
 
 export interface ToastCopy {
   readonly title: string;

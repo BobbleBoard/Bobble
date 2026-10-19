@@ -16,7 +16,7 @@ import { existsSync, unlinkSync } from 'node:fs';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createLogger } from '@pi-desktop/shared';
+import { createLogger } from '@bobble/shared';
 import { type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { runCorpForBridge } from '../corp/corp-main';
 import { isTrustedIpcEvent } from '../trusted-senders';
@@ -26,8 +26,8 @@ const log = createLogger('desktop:subagent-bridge');
 
 /** Env keys the harness's bridge client reads (keep in sync with
  * packages/harness subagent/bridge-contract.ts). */
-const SOCK_ENV = 'PI_DESKTOP_SUBAGENT_SOCK';
-const TOKEN_ENV = 'PI_DESKTOP_SUBAGENT_TOKEN';
+const SOCK_ENV = 'BOBBLE_SUBAGENT_SOCK';
+const TOKEN_ENV = 'BOBBLE_SUBAGENT_TOKEN';
 
 const DEFAULT_TIMEOUT_MS = 300_000;
 

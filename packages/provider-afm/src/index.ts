@@ -1,11 +1,11 @@
 /**
- * @pi-desktop/provider-afm — a pi extension that registers a custom
+ * @bobble/provider-afm — a pi extension that registers a custom
  * `streamSimple` handler for the Apple Foundation Models (on-device) provider.
  *
  * The provider's model + dummy baseUrl come from `models.json` (written by the
  * desktop app when the user sets "Apple Intelligence" active); this extension
  * only attaches the raw stream handler that bridges pi's Context → the on-device
- * model via @pi-desktop/afm's `streamAfm`.
+ * model via @bobble/afm's `streamAfm`.
  *
  * ## Why `api: 'afm-stream'` (a distinct custom api)
  * pi requires an `api` whenever `streamSimple` is registered (otherwise
@@ -21,14 +21,14 @@
  * The `-e` load mechanism passes no options, so the desktop app injects the
  * resolved `pi-afm` binary path via the `PI_AFM_HELPER_PATH` env var on the pi
  * child; `activate` reads it and threads it into the stream handler. With none,
- * streamAfm falls back to the dev build output (see @pi-desktop/afm helper-path).
+ * streamAfm falls back to the dev build output (see @bobble/afm helper-path).
  *
  * The default export is the extension factory pi loads via `-e`.
  */
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import { type AfmStreamDeps, createAfmStream } from './stream.js';
 
-export const packageName = '@pi-desktop/provider-afm';
+export const packageName = '@bobble/provider-afm';
 
 /**
  * The custom pi `api` identifier this provider registers `streamSimple` under.

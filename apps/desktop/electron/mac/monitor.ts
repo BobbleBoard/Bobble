@@ -11,7 +11,7 @@
  * as `stream:'unavailable'` after a bounded retry rather than a respawn loop.
  */
 import { spawn } from 'node:child_process';
-import { createIpcEventSender, createLogger } from '@pi-desktop/shared';
+import { createIpcEventSender, createLogger } from '@bobble/shared';
 import {
   BrowserWindow,
   type IpcMainInvokeEvent,

@@ -11,8 +11,8 @@
  * arrive, and the finished card (PresentedInline) taking its place when the
  * tool answers. Same frame, same position, so nothing jumps.
  */
-import { ChartView, IconChart } from '@pi-desktop/canvas';
-import { type ChartSpec, normalizeChartSpec } from '@pi-desktop/charts';
+import { ChartView, IconChart } from '@bobble/canvas';
+import { type ChartSpec, normalizeChartSpec } from '@bobble/charts';
 import { useEffect, useMemo } from 'react';
 import { markLiveChart } from './live-handover';
 import { partialJsonString } from './partial-json';

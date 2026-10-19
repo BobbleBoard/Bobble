@@ -11,8 +11,8 @@
  * engine bridge swaps the mock for `corp:worker-transcript` (CorpWorkerPane).
  */
 
-import { mockWorkerStreamEndMs, mockWorkerTranscriptAt } from '@pi-desktop/canvas';
-import type { OrgNodeView } from '@pi-desktop/coordination';
+import { mockWorkerStreamEndMs, mockWorkerTranscriptAt } from '@bobble/canvas';
+import type { OrgNodeView } from '@bobble/coordination';
 import { useEffect, useMemo, useState } from 'react';
 import { WorkerPaneShell } from '../chat/corp/CorpWorkerPane';
 

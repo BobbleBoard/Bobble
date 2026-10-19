@@ -10,7 +10,7 @@
  * pi-sessions.ts split so it unit-tests in plain Node.
  */
 
-import type { PiBridgeEvent } from '@pi-desktop/engine';
+import type { PiBridgeEvent } from '@bobble/engine';
 import { chatActivity } from '../activity/chat-activity';
 import type { ChildAgentInfo } from './contract';
 import type { SessionLog, SessionSender } from './pi-sessions';

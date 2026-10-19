@@ -1,7 +1,7 @@
 # The CoordinationEngine boundary — today's flow → the interface
 
 This is the companion to [`harness-architecture.md`](./harness-architecture.md) §1 for the
-`@pi-desktop/coordination` package. It records **how the app runs today**, **how that flow maps
+`@bobble/coordination` package. It records **how the app runs today**, **how that flow maps
 onto the `CoordinationEngine` interface**, and the **Phase-2 rewire checklist** to move the live app
 behind the boundary. Phase 1 landed the interface + DTOs + the `SoloEngine` skeleton; nothing live is
 rewired yet (additive, non-breaking).
@@ -10,8 +10,8 @@ rewired yet (additive, non-breaking).
 
 | Thing | Path | Renderer-safe? |
 |---|---|---|
-| The interface + DTOs (`CoordinationEngine`, events, `OrgChartView`, …) | `packages/coordination/src/index.ts` (`@pi-desktop/coordination`) | **Yes** — plain DTOs, no `node:*`, no harness value-imports |
-| The solo adapter skeleton (`SoloEngine`) | `packages/coordination/src/solo/index.ts` (`@pi-desktop/coordination/solo`) | No — Node-side (main process); renderer never imports it |
+| The interface + DTOs (`CoordinationEngine`, events, `OrgChartView`, …) | `packages/coordination/src/index.ts` (`@bobble/coordination`) | **Yes** — plain DTOs, no `node:*`, no harness value-imports |
+| The solo adapter skeleton (`SoloEngine`) | `packages/coordination/src/solo/index.ts` (`@bobble/coordination/solo`) | No — Node-side (main process); renderer never imports it |
 | Shape/smoke test | `packages/coordination/src/coordination-engine.test.ts` | — |
 
 The root export is the UI's dependency. The `/solo` subpath is an engine implementation and stays on
@@ -24,13 +24,13 @@ apps/desktop/src (renderer)
     │  IPC (DTOs: ChatMsg, RPC types)
     ▼
 Electron main
-    │  @pi-desktop/engine/main → PiBridge  (spawns `pi --mode rpc`, JSONL over stdio)
+    │  @bobble/engine/main → PiBridge  (spawns `pi --mode rpc`, JSONL over stdio)
     ▼
-pi child process  ──loads──▶  @pi-desktop/harness  (pi extension: classifier, tool_search,
+pi child process  ──loads──▶  @bobble/harness  (pi extension: classifier, tool_search,
     │  AgentEvents (JSONL)                          repair 3–5, permissions, effort, /harness)
     ▼
 PiBridge onEvent(PiBridgeEvent)
-    │  @pi-desktop/engine → createEventRouter(sink) translates events → ChatMsg rows
+    │  @bobble/engine → createEventRouter(sink) translates events → ChatMsg rows
     ▼
 renderer store (chat transcript, canvas artifacts)
 ```
@@ -43,7 +43,7 @@ Concrete symbols (verified in-repo):
 - **`createEventRouter(sink, options)`** (`packages/engine/src/renderer/event-router.ts`) — turns pi
   `AgentEvent`s into `ChatMsg` rows; helpers `opFor(name)` (`read|write|edit`) and
   `extractToolResultText(tr)` are exactly what the file-touch / artifact translation needs.
-- **`@pi-desktop/harness/corp`** (`packages/harness/src/corp/*`) — the org-chart/contract/queue data
+- **`@bobble/harness/corp`** (`packages/harness/src/corp/*`) — the org-chart/contract/queue data
   model (`OrgChart`, `Contract`, `QueueEdge`), `loadOrgChart`/`saveOrgChart` persistence, and the
   DAG helpers (`readyContracts`, `topologicalOrder`, `findCycle`). This is the corp engine's internal
   model; the interface's `OrgChartView` is a neutral projection of it.
@@ -79,7 +79,7 @@ Concrete symbols (verified in-repo):
 The interface stays engine-agnostic: an opencode/BYO adapter must be able to produce `OrgChartView`
 without adopting our on-disk schema. The corp engine maps its internal model in:
 
-| `@pi-desktop/harness/corp` `OrgChart` | → `OrgChartView` |
+| `@bobble/harness/corp` `OrgChart` | → `OrgChartView` |
 |---|---|
 | `nodes: OrgNode[]` (`role`, `name`, `parentId`) | `nodes: OrgNodeView[]` (same role set + `solo`) |
 | `nodeStatus[nodeId]` (`idle|working|blocked|done|retired`) | `OrgNodeView.state` |
@@ -96,10 +96,10 @@ Ordered, each step additive and independently testable:
 1. **Host the engine in main.** Instantiate the engine (SoloEngine now; CorpEngine later) in Electron
    main and expose it over IPC: request channels `coordination:startTask|steer|abort|getOrgChart|respondPermission`
    plus a one-way `coordination:event` push. The renderer gets a thin typed client that speaks only
-   DTOs — **no value-import** of `@pi-desktop/engine|harness|coordination/solo` (RENDERER-BARREL rule);
+   DTOs — **no value-import** of `@bobble/engine|harness|coordination/solo` (RENDERER-BARREL rule);
    type-only + DTO + IPC.
 2. **Wire `SoloEngine.startTask` to `PiBridge`.** Replace `emitScriptedRun` with: construct a
-   `PiBridge` (`@pi-desktop/engine/main`), `await ready()`, `prompt(prompt, { images: ctx.images })`,
+   `PiBridge` (`@bobble/engine/main`), `await ready()`, `prompt(prompt, { images: ctx.images })`,
    and forward the constructor's `onEvent` into `translate()`. Keep the `PushStream` — it now buffers
    real events.
 3. **Implement `translate(PiBridgeEvent) → CoordinationEvent`** per the table above; reuse

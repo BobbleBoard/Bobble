@@ -6,15 +6,15 @@
  * for the app to hand back its final answer as the summary — so the model still
  * gets the result in-context, exactly like the in-process runner did.
  *
- * Transport mirrors @pi-desktop/browser-use's bridge client: connect to the Unix
+ * Transport mirrors @bobble/browser-use's bridge client: connect to the Unix
  * socket, send one `{id, token, method:'spawn', params}` line, await the reply.
  * Env keys are kept in sync with apps/desktop electron/pi/subagent-bridge.ts.
  */
 import net from 'node:net';
 import type { ChildAgentResult, RunChildAgentOptions } from './child-agent.js';
 
-const SOCK_ENV = 'PI_DESKTOP_SUBAGENT_SOCK';
-const TOKEN_ENV = 'PI_DESKTOP_SUBAGENT_TOKEN';
+const SOCK_ENV = 'BOBBLE_SUBAGENT_SOCK';
+const TOKEN_ENV = 'BOBBLE_SUBAGENT_TOKEN';
 const CONNECT_TIMEOUT_MS = 5_000;
 
 /** The subagent name is carried alongside the standard runChild options so the

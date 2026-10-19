@@ -12,7 +12,7 @@
  *
  * …and then: "square not rounded looks bad. can it style them on its own? …
  * we CANNOT have 'all charts from bobble look the same generic'." So the card
- * wears the spec's LOOK (@pi-desktop/charts style.ts): its palette, its bar
+ * wears the spec's LOOK (@bobble/charts style.ts): its palette, its bar
  * radius and width, its grid, its line style, its type. A theme-following look
  * takes ink and grid from the app's tokens (a dark chat, a dark chart); a
  * fixed-ground look (slate, terminal, paper) paints its own ground inside the
@@ -34,7 +34,7 @@ import {
   roundedBarPath,
   seriesColour,
   sliceColour,
-} from '@pi-desktop/charts';
+} from '@bobble/charts';
 import {
   type CSSProperties,
   useCallback,

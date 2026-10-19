@@ -7,7 +7,7 @@ describe('extensionPackageDirs (gen-tools flag gating)', () => {
    * OmniSVG connector's `svg` tool lives in it, and a default build has to be
    * able to offer that after a download. What keeps the default model surface
    * clean moved INSIDE the extension — the media tools register only under
-   * PI_DESKTOP_GEN_MEDIA, `svg` only under PI_OMNISVG_READY.
+   * BOBBLE_GEN_MEDIA, `svg` only under PI_OMNISVG_READY.
    */
   it('loads gen-tools even with the generation flag off (the tools inside are gated)', () => {
     const dirs = extensionPackageDirs(false);

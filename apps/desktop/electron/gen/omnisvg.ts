@@ -31,15 +31,15 @@ import {
   loopStart,
   MEDIA_MARKER,
   pickScore,
-} from '@pi-desktop/gen-service';
+} from '@bobble/gen-service';
 import {
   cacheRoot,
   ensureLlamaCpp,
   getCatalogModel,
   libraryRoot,
   modelDir,
-} from '@pi-desktop/inference';
-import { createLogger } from '@pi-desktop/shared';
+} from '@bobble/inference';
+import { createLogger } from '@bobble/shared';
 
 const log = createLogger('desktop:omnisvg');
 

@@ -75,7 +75,7 @@ const SHOT_DIR = process.env.SHOT_DIR ?? '/tmp/model-real';
 mkdirSync(SHOT_DIR, { recursive: true });
 const home = probeHome('model-real');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify(
     {
       userMode: 'power',
@@ -101,8 +101,8 @@ const { page, check, finish } = await launchApp('model-real', {
     HOME: home,
     HF_HOME: path.join(homedir(), '.cache', 'huggingface'),
     // The app publishes these for pi; stated here so the probe can be pi.
-    PI_DESKTOP_GEN3D_SOCK: SOCK,
-    PI_DESKTOP_GEN3D_TOKEN: TOKEN,
+    BOBBLE_GEN3D_SOCK: SOCK,
+    BOBBLE_GEN3D_TOKEN: TOKEN,
     MOCK_PI_LOG: piLog,
   },
   timeout: 120_000,
@@ -196,8 +196,8 @@ try {
    */
   // A bake from AFTER the dark-crackle fix (65b6ae02): the retopo re-bakes
   // from the source's texture, so a pre-fix source would hand its gutters on.
-  const OLD = path.join(homedir(), '.pi', 'desktop', 'sandbox', 'gen3d', '385fa85ad18b');
-  const dir = path.join(home, '.pi', 'desktop', 'sandbox', 'gen3d', 'probe-src');
+  const OLD = path.join(homedir(), '.bobble', 'sandbox', 'gen3d', '385fa85ad18b');
+  const dir = path.join(home, '.bobble', 'sandbox', 'gen3d', 'probe-src');
   mkdirSync(dir, { recursive: true });
   const modelPath = path.join(dir, 'model.glb');
   const imagePath = path.join(dir, 'prompt-image.png');
@@ -229,7 +229,7 @@ try {
       `the retopo is a NEW .glb on disk (${retopo.path}, ${existsSync(retopo.path) ? statSync(retopo.path).size : 0} B)`,
     );
     check(
-      retopo.path.startsWith(path.join(home, '.pi', 'desktop', 'sandbox', 'gen3d')),
+      retopo.path.startsWith(path.join(home, '.bobble', 'sandbox', 'gen3d')),
       `…inside the fence the card can read (${retopo.path})`,
     );
     thread.push(

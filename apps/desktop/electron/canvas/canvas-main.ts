@@ -1,14 +1,14 @@
 /**
  * Canvas main-process wiring:
  *   1. the `pd-preview://` sandboxed-harness protocol (privileged / standard /
- *      secure) that serves @pi-desktop/canvas's static harness files, and
+ *      secure) that serves @bobble/canvas's static harness files, and
  *   2. the artifact pop-out channel that hands the current artifact to a
  *      standalone canvas window.
  *
  * The canvas iframe is isolated by the frame sandbox (allow-scripts, NO
  * allow-same-origin) plus this distinct scheme origin — the app preload is
  * NEVER attached to it (see trusted-senders.ts). This module deliberately does
- * NOT import @pi-desktop/canvas: that barrel re-exports the React/CodeMirror
+ * NOT import @bobble/canvas: that barrel re-exports the React/CodeMirror
  * surfaces, which must not enter the Node main bundle. The two wire constants
  * below mirror the frozen source of truth in
  * packages/canvas/src/harness/protocol.ts (PD_PREVIEW_SCHEME /
@@ -32,7 +32,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { createIpcEventSender, createLogger } from '@pi-desktop/shared';
+import { createIpcEventSender, createLogger } from '@bobble/shared';
 import {
   app,
   BrowserWindow,

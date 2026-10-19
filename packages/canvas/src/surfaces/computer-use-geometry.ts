@@ -242,7 +242,7 @@ export function annotationScale(windowScale: number, floor = 0.62): number {
 
 /*
  * The status bubble's placement beside the cursor lives with the cursor itself
- * now — `agentPillPlacement` in @pi-desktop/shared, the overlay's own rule
+ * now — `agentPillPlacement` in @bobble/shared, the overlay's own rule
  * (below-right by 11×15, flipped and clamped inside the window it belongs to).
  * The `bubbleAnchor` that sat here parked it 27×40 away and flipped at the
  * viewport's edge: the pill the user saw "really far away from" the cursor.

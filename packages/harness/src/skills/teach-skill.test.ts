@@ -50,13 +50,13 @@ describe('the skill, attached once', () => {
       join(dir, 'teach', 'SKILL.md'),
       '---\nname: teach\ndescription: x\n---\n\n# Teach\nSmall steps.\n',
     );
-    const body = loadTeachSkill({ PI_DESKTOP_SKILLS_DIR: dir });
+    const body = loadTeachSkill({ BOBBLE_SKILLS_DIR: dir });
     expect(body).toBe('# Teach\nSmall steps.');
     expect(teachNote(body ?? '')).toMatch(
       /^This message asks to learn[\s\S]*<skill_instructions name="teach">\n# Teach/,
     );
     expect(loadTeachSkill({})).toBeNull();
-    expect(loadTeachSkill({ PI_DESKTOP_SKILLS_DIR: join(dir, 'nope') })).toBeNull();
+    expect(loadTeachSkill({ BOBBLE_SKILLS_DIR: join(dir, 'nope') })).toBeNull();
     expect(skillBody('no frontmatter')).toBe('no frontmatter');
   });
 
@@ -84,7 +84,7 @@ describe('the skill, attached once', () => {
 
   it('the shipped skill is there and says what it must', async () => {
     const shipped = join(__dirname, '../../../../apps/desktop/resources/skills');
-    const body = loadTeachSkill({ PI_DESKTOP_SKILLS_DIR: shipped }) ?? '';
+    const body = loadTeachSkill({ BOBBLE_SKILLS_DIR: shipped }) ?? '';
     for (const must of [
       'Picture it',
       'Small steps',

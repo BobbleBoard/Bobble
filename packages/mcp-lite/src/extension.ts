@@ -9,12 +9,12 @@
  *   pi -e /abs/path/packages/mcp-lite/src/extension.ts
  * The desktop app spawns pi with this file passed as a repeated `-e` flag.
  *
- * Config path resolution: options.configPath → $PI_DESKTOP_MCP_CONFIG →
- * ~/.pi/desktop/mcp-connectors.json.
+ * Config path resolution: options.configPath → $BOBBLE_MCP_CONFIG →
+ * ~/.bobble/mcp-connectors.json.
  */
 import * as os from 'node:os';
+import { publishConnectors } from '@bobble/tool-bus';
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
-import { publishConnectors } from '@pi-desktop/tool-bus';
 import { type BashCliHandle, type BashCliOptions, registerBashCliTools } from './bash-cli';
 import { ConnectorHost } from './connector-host';
 import { registerNativeTools, registerProxyTools } from './pi-tools';
@@ -61,7 +61,7 @@ export async function activateMcpLite(
 ): Promise<McpLiteActivation> {
   const home = options.homedir ?? os.homedir();
   const configPath =
-    options.configPath ?? process.env.PI_DESKTOP_MCP_CONFIG ?? defaultRegistryPath(home);
+    options.configPath ?? process.env.BOBBLE_MCP_CONFIG ?? defaultRegistryPath(home);
   const io = options.io ?? nodeRegistryIO;
   const registry = loadRegistry(configPath, io);
   const host = options.host ?? new ConnectorHost();

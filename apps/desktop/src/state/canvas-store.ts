@@ -1,11 +1,11 @@
 /**
  * Canvas rail width (drag-resize) state — the only chat-owned canvas UI state
  * left after the tabbed rework (THEME 1): open/collapse/fullscreen/active-tab
- * now live in the shared `CanvasController` (@pi-desktop/canvas), and inline-vs-
+ * now live in the shared `CanvasController` (@bobble/canvas), and inline-vs-
  * canvas routing is derived per-artifact via `shouldGoToCanvas`. Width is kept
  * here so the rail persists a user's drag independent of the tab set.
  */
-import type { CanvasController, CanvasState } from '@pi-desktop/canvas';
+import type { CanvasController, CanvasState } from '@bobble/canvas';
 import { useCallback, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 
@@ -52,7 +52,7 @@ function noteSwap(): void {
 }
 
 // ── Canvas controller bridge (per-session isolation) ───────────────────────
-// The canvas TAB set lives in the React-owned CanvasController (@pi-desktop/
+// The canvas TAB set lives in the React-owned CanvasController (@bobble/
 // canvas), which the non-React session lifecycle (pi-connect's newSession /
 // switchSession) can't reach directly. The app shell registers the live
 // controller here on mount, so the session lifecycle can reset / SNAPSHOT /

@@ -40,12 +40,12 @@ describe('devices.json', () => {
 
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(tmpdir(), 'devices-'));
-    file = path.join(dir, '.pi', 'desktop', 'devices.json');
+    file = path.join(dir, '.bobble', 'devices.json');
   });
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-  it('lives at ~/.pi/desktop/devices.json', () => {
-    expect(devicesFilePath('/Users/someone')).toBe('/Users/someone/.pi/desktop/devices.json');
+  it('lives at ~/.bobble/devices.json', () => {
+    expect(devicesFilePath('/Users/someone')).toBe('/Users/someone/.bobble/devices.json');
   });
 
   it('is created on first load with a device id, owner-only (0600)', async () => {

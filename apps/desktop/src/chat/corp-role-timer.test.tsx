@@ -10,8 +10,8 @@
  * id of its first thought in the first run, and inherited that start time
  * (review of the 2026-09-23 wave, renderer-ui).
  */
-import { CanvasProvider } from '@pi-desktop/canvas';
-import type { AssistantMsg } from '@pi-desktop/engine';
+import { CanvasProvider } from '@bobble/canvas';
+import type { AssistantMsg } from '@bobble/engine';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

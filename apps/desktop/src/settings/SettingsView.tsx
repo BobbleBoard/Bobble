@@ -12,7 +12,7 @@
  * because the composer's model chip and the sidebar both address it; App routes
  * that id to the standalone view instead of opening this panel.
  */
-import { IconClose, ScrollArea } from '@pi-desktop/ui';
+import { IconClose, ScrollArea } from '@bobble/ui';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { cx } from '../onboarding/cx';
 import {

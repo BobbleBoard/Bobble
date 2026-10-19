@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { MacAgentMethod } from '@pi-desktop/mac-computer-use/protocol';
+import type { MacAgentMethod } from '@bobble/mac-computer-use/protocol';
 import { describe, expect, it } from 'vitest';
 
 /** Kept in step with the union in mac-computer-use/protocol.ts by the test below. */

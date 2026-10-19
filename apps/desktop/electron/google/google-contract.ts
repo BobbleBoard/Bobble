@@ -12,7 +12,7 @@
  *
  * The switch and the ticks are the `googleWorkspace` setting (settings:set).
  */
-import type { GoogleAccess, GoogleService } from '@pi-desktop/google-workspace/tool-names';
+import type { GoogleAccess, GoogleService } from '@bobble/google-workspace/tool-names';
 
 export interface GoogleUiStatus {
   /** A Desktop-app client has been added. */

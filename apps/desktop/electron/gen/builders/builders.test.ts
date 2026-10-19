@@ -1,4 +1,4 @@
-import type { GenJob, ModalityModel } from '@pi-desktop/gen-service';
+import type { GenJob, ModalityModel } from '@bobble/gen-service';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   builderFor,

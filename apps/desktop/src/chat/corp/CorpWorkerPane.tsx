@@ -24,9 +24,9 @@
  * honestly. {@link WorkerPaneShell} + {@link CorpWorkerFeed} are shared with the
  * demo route's pane so the demo renders EXACTLY what a live run renders.
  */
-import { formatDuration, TaskBriefingBubble } from '@pi-desktop/canvas';
-import type { OrgNodeView, WorkerTranscriptView } from '@pi-desktop/coordination';
-import { ContextGauge, ShimmerText, Spinner, Thread } from '@pi-desktop/ui';
+import { formatDuration, TaskBriefingBubble } from '@bobble/canvas';
+import type { OrgNodeView, WorkerTranscriptView } from '@bobble/coordination';
+import { ContextGauge, ShimmerText, Spinner, Thread } from '@bobble/ui';
 import { useEffect, useRef, useState } from 'react';
 import { fetchWorkerTranscript } from '../../state/corp-connect';
 import { useCorpStore } from '../../state/corp-store';

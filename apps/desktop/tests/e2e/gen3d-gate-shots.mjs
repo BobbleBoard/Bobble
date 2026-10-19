@@ -6,7 +6,7 @@
  * is that the studio is still LOOKABLE — the user: "so we're not gatekeeping the UI
  * from being seen at all as if it's a paid service".
  *
- * TWO launches, deliberately. `PI_DESKTOP_TRIPO=1` forces `?tripo=1`, which
+ * TWO launches, deliberately. `BOBBLE_TRIPO=1` forces `?tripo=1`, which
  * re-enters the studio the instant "Chat" exits it — so the sidebar has to be
  * photographed WITHOUT that flag or the back button looks broken when it is not.
  */
@@ -46,7 +46,7 @@ const base = { ...process.env, PI_E2E: '1', PI_E2E_BACKGROUND: '1', GEN3D_CACHE_
   const app = await _electron.launch({
     args: ['.'],
     cwd: process.cwd(),
-    env: { ...base, PI_DESKTOP_TRIPO: '1' },
+    env: { ...base, BOBBLE_TRIPO: '1' },
   });
   const win = await app.firstWindow();
   await win.waitForLoadState('domcontentloaded');

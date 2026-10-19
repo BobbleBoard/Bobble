@@ -1,4 +1,4 @@
-import { CodeBlock, Prose } from '@pi-desktop/ui';
+import { CodeBlock, Prose } from '@bobble/ui';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { SurfaceProps } from '../registry.ts';

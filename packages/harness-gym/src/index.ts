@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/harness-gym — Headless pi with the app's real extensions and a plain-Node bridge host, for Bobble 4B task runs, data generation and evals.
+ * @bobble/harness-gym — Headless pi with the app's real extensions and a plain-Node bridge host, for Bobble 4B task runs, data generation and evals.
  *
  * One task = one sandboxed pi session with exactly the advertised tools the app
  * gives (deliverables/research/harness-lora.md §4). Never imported by the app.

@@ -10,8 +10,8 @@
  * it); the `@`/`/` autocomplete stays. Drag-drop attach is handled by the
  * window-level fullscreen overlay (#A8) which feeds files through `useDropStore`.
  */
-import type { Model } from '@pi-desktop/engine';
-import { CAPABILITIES } from '@pi-desktop/harness/presets/capabilities';
+import type { Model } from '@bobble/engine';
+import { CAPABILITIES } from '@bobble/harness/presets/capabilities';
 import {
   ComposerAddMenu,
   FileGlyph,
@@ -25,7 +25,7 @@ import {
   IconPlaySolid,
   IconStopSolid,
   Spinner,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import type { SerializedEditorState } from 'lexical';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFeatureTipAt, useOneTimeTip } from '../intro/FeatureTip';

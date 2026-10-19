@@ -3,7 +3,7 @@
  * sessions (with a per-session picker from the cheap session index) and skills.
  * "Neither" sources see a start-fresh note instead.
  */
-import { Badge, Checkbox } from '@pi-desktop/ui';
+import { Badge, Checkbox } from '@bobble/ui';
 import type { ReactNode } from 'react';
 import { cx } from '../cx';
 import { useOnboardingStore } from '../useOnboarding';

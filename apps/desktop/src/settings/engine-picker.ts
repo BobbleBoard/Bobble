@@ -33,7 +33,7 @@
  * on the table. Hiding that gap would make the ranking a lie; deleting the
  * unwired entries would make the roadmap invisible.
  */
-import type { GpuVendor } from '@pi-desktop/inference';
+import type { GpuVendor } from '@bobble/inference';
 import {
   ENGINES,
   type EngineFormat,

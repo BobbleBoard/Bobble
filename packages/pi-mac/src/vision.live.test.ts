@@ -2,7 +2,7 @@
  * MacVisionClient against the REAL compiled helper, on the fixture pictures.
  * Gated like live.test.ts: PI_MAC_E2E=1 and a prior
  * `bash packages/pi-mac/scripts/build-signed.sh` (or `pnpm --filter
- * @pi-desktop/pi-mac build:swift`). Vision on files needs no permission, so
+ * @bobble/pi-mac build:swift`). Vision on files needs no permission, so
  * unlike the computer-use live test nothing here depends on a TCC grant.
  *
  * Expectations come from fixtures/vision/fixtures.json, whose boxes were

@@ -44,9 +44,9 @@ const sample: McpRegistryConfig = {
 };
 
 describe('defaultRegistryPath', () => {
-  it('lands under ~/.pi/desktop', () => {
+  it('lands under ~/.bobble', () => {
     expect(defaultRegistryPath('/home/the user')).toBe(
-      '/home/the user/.pi/desktop/mcp-connectors.json',
+      '/home/the user/.bobble/mcp-connectors.json',
     );
   });
 });

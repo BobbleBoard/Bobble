@@ -16,7 +16,7 @@ describe('assembleSidecarArgs', () => {
       serverScript: '/pkg/python/server.py',
       port: 4242,
       cacheDir: '/home/u/.cache/pi-desktop/gen3d',
-      sandboxDir: '/home/u/.pi/desktop/sandbox/gen3d',
+      sandboxDir: '/home/u/.bobble/sandbox/gen3d',
       registryPath: '/home/u/.cache/pi-desktop/gen3d/registry.json',
     });
     expect(args).toEqual([
@@ -32,7 +32,7 @@ describe('assembleSidecarArgs', () => {
       '--cache-dir',
       '/home/u/.cache/pi-desktop/gen3d',
       '--sandbox-dir',
-      '/home/u/.pi/desktop/sandbox/gen3d',
+      '/home/u/.bobble/sandbox/gen3d',
       '--registry',
       '/home/u/.cache/pi-desktop/gen3d/registry.json',
     ]);

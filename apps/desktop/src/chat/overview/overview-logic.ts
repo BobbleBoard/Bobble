@@ -7,9 +7,9 @@
  * files. Nothing is estimated; a fact that cannot be known is left out, and
  * the card leaves out its row.
  */
-import type { ArtifactCandidate, ChatMsg } from '@pi-desktop/engine';
-import type { FileFamily } from '@pi-desktop/ui';
-import { fileExtensionOf, fileTypeOf } from '@pi-desktop/ui';
+import type { ArtifactCandidate, ChatMsg } from '@bobble/engine';
+import type { FileFamily } from '@bobble/ui';
+import { fileExtensionOf, fileTypeOf } from '@bobble/ui';
 import type { PermissionMode } from '../../../electron/settings/settings-contract';
 import { allFileWrites, basename, dirname, resolvePath } from '../canvas/file-writes';
 import { editDiffLines } from '../edit-diff';

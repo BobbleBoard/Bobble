@@ -7,7 +7,7 @@
  * Selected from the nested sidebar dropdown (childAgentStore.viewedChildId); a
  * back affordance returns to the main chat.
  */
-import { IconChevronDown, Spinner } from '@pi-desktop/ui';
+import { IconChevronDown, Spinner } from '@bobble/ui';
 import type { ReactNode } from 'react';
 import { useChildAgentStore } from '../state/child-agent-store';
 import { AgentTranscript } from './AgentTranscript';

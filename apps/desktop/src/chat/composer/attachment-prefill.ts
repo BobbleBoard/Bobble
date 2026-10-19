@@ -18,7 +18,7 @@
  * tools) to `pi:prefill`, which renders that exact prompt, TRUNCATES it right
  * after the attachment (so it's a true, unclosed prefix of the real turn's
  * prompt), and primes it over the raw `/completion` endpoint — see
- * @pi-desktop/provider-llamacpp/prefill for why the closed /chat/completions
+ * @bobble/provider-llamacpp/prefill for why the closed /chat/completions
  * shape only reuses partially. System + tools come from the harness (published
  * over `harness-prefill-*`); the attachment prefix is the exact `buildAgentMessage`
  * output for the text attachments alone, so the real turn's user message begins
@@ -30,7 +30,7 @@
  * one prefill in flight per window (the main handler supersedes); never while a
  * turn streams; aborted the instant a turn is dispatched.
  */
-import type { ContentBlock } from '@pi-desktop/engine';
+import type { ContentBlock } from '@bobble/engine';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLlmStore } from '../../state/llm-store';
 import { usePiStore } from '../../state/pi-slice';

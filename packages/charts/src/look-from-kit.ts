@@ -4,7 +4,7 @@
  * The research found a deck, its charts and its title card dressed by three
  * unrelated systems (visual-quality.md D29: "The chart tool's look and the
  * document's font are unrelated unless set by hand"). A design kit
- * (@pi-desktop/design-kit) is the one system; this reads the part a chart
+ * (@bobble/design-kit) is the one system; this reads the part a chart
  * needs — the series colours, the highlight, the typeface family and the
  * geometry knobs — into a ChartStyle every renderer here already understands.
  *

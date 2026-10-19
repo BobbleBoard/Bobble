@@ -18,8 +18,8 @@
  *
  * Pure (the policy and denylist modules are pure too).
  */
-import { checkDenylist } from '@pi-desktop/mac-computer-use/permissions';
-import { type ComputerUsePolicy, policyVerdict } from '@pi-desktop/mac-computer-use/policy';
+import { checkDenylist } from '@bobble/mac-computer-use/permissions';
+import { type ComputerUsePolicy, policyVerdict } from '@bobble/mac-computer-use/policy';
 
 export type ComputerUseGate = 'off' | 'never' | 'allowed' | 'ask';
 

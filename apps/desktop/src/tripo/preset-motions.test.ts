@@ -7,7 +7,7 @@
  * it moves.
  */
 
-import { THREE } from '@pi-desktop/canvas/three';
+import { THREE } from '@bobble/canvas/three';
 import { describe, expect, it } from 'vitest';
 import {
   buildPresetClip,

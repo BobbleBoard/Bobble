@@ -15,7 +15,7 @@
  * Kept out of settings-store deliberately: none of this should persist to
  * settings.json, and the router must be able to read/write it synchronously.
  */
-import type { ModelTier } from '@pi-desktop/harness';
+import type { ModelTier } from '@bobble/harness';
 import { create } from 'zustand';
 import type { LlmTierPick } from '../../electron/ipc-contract';
 

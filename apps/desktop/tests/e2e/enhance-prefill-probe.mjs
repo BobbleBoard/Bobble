@@ -17,7 +17,7 @@
  * chat turns and nothing else, so it can only catch the chat path evicting
  * itself. But the studios' PROMPT ENHANCER runs on the SAME server by default —
  * `resolveEnhancerEndpoint` falls through to `getInferenceUtility()` unless
- * PI_DESKTOP_ENHANCER_BASE_URL points somewhere else (main.ts) — and it sends a
+ * BOBBLE_ENHANCER_BASE_URL points somewhere else (main.ts) — and it sends a
  * completely different conversation. If that evicts, then writing a picture
  * prompt in the Image Studio silently costs your next chat message a full cold
  * prefill, and nobody would ever connect the two.
@@ -80,7 +80,7 @@ const background = backgroundLaunch();
 const app = await electron.launch({
   executablePath: APP,
   args: [`--user-data-dir=${mkdtempSync(path.join(tmpdir(), 'pd-enh-udd-'))}`],
-  env: { ...process.env, HOME: homedir(), PI_E2E: '1', PI_DESKTOP_GEN: '1', ...background.env },
+  env: { ...process.env, HOME: homedir(), PI_E2E: '1', BOBBLE_GEN: '1', ...background.env },
 });
 
 let failed = false;

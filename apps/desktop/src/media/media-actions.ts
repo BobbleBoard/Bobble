@@ -6,7 +6,7 @@
  * separately at each call site, which is how one of them quietly ends up with a
  * hand-built `pd-file://` URL that 404s (it happened; see `pdFileUrl`).
  */
-import { plainError } from '@pi-desktop/shared';
+import { plainError } from '@bobble/shared';
 import { reportOpen } from '../chat/canvas/open-outcome';
 import { markSystemClipboard } from '../chat/composer/clipboard-epoch';
 import { usePiStore } from '../state/pi-slice';

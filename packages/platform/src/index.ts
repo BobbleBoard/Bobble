@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/platform — The portability layer: local IPC endpoints (Unix sockets / named pipes), spawnTracked with windowsHide, process list/tree/kill/suspend, venv and exe paths, zip/tar, links and junctions, support dirs, a bash for pi. Electron-free.
+ * @bobble/platform — The portability layer: local IPC endpoints (Unix sockets / named pipes), spawnTracked with windowsHide, process list/tree/kill/suspend, venv and exe paths, zip/tar, links and junctions, support dirs, a bash for pi. Electron-free.
  *
  * Every new bridge or long-lived process uses this from W2 on (PLAN.md R9):
  * `localEndpoint`, `spawnTracked`, `venvPython`, `killTree`. Sweep A (XP-02b) moves the

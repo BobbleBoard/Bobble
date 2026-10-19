@@ -11,7 +11,7 @@
  *     which `mlx_lm.server` auto-downloads into the HF cache on first launch.
  *   - **Health:** `mlx_lm.server` exposes NO `/health`; readiness is a 200 on
  *     `GET /v1/models`. It also emits no `timings` block, so TPS is computed
- *     CLIENT-side by @pi-desktop/provider-mlx (this manager only owns lifecycle).
+ *     CLIENT-side by @bobble/provider-mlx (this manager only owns lifecycle).
  *
  * `assembleMlxServerArgs` is pure + exported so the argv is inspectable/testable
  * without spawning anything (mirrors `assembleServerArgs`). MTP/EAGLE/mmproj do

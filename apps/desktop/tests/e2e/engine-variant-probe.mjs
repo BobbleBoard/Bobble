@@ -167,7 +167,7 @@ async function clipShot(page, name, selector, pad = 8) {
     log('library:', onDisk.join(', '));
     check(onDisk.includes(FILE), 'weights missing');
     check(onDisk.includes('Ternary-Bonsai-2-27B-mmproj-Q8_0.gguf'), 'projector missing');
-    const hubFile = path.join(home, '.pi', 'desktop', 'hf-models.json');
+    const hubFile = path.join(home, '.bobble', 'hf-models.json');
     const hub = existsSync(hubFile) ? readFileSync(hubFile, 'utf8') : '[]';
     check(!/Bonsai/i.test(hub), 'a bare hub entry was registered instead of the curated one');
     await sleep(1200);
@@ -185,7 +185,7 @@ async function clipShot(page, name, selector, pad = 8) {
 const markerTime = existsSync(engineMarker) ? statSync(engineMarker).mtimeMs : -1;
 {
   writeFileSync(
-    path.join(home, '.pi', 'desktop', 'settings.json'),
+    path.join(home, '.bobble', 'settings.json'),
     JSON.stringify({ userMode: 'power', modelSelection: { mode: 'model', modelId: MODEL } }),
   );
   const { app, page, check, finish } = await launchApp('engine-variant-run', {

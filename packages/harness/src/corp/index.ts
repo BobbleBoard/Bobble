@@ -1,11 +1,11 @@
 /**
- * `@pi-desktop/harness/corp` — the corporation data-model backbone (spec §4/§5/
+ * `@bobble/harness/corp` — the corporation data-model backbone (spec §4/§5/
  * §6/§7/§8/§9): the org-chart/contract/queue types + guards, the dependency-DAG
  * helpers, per-project persistence, the predefined system-prompt library, and the
  * completion path — product assembly, the evidence-grounded verify pass, the CEO
  * sign-off (the false-completion cure), and one-level escalation.
  *
- * Exposed as a DEDICATED SUBPATH, not the root `@pi-desktop/harness` barrel, on
+ * Exposed as a DEDICATED SUBPATH, not the root `@bobble/harness` barrel, on
  * purpose: {@link ./persistence.js} imports `node:fs`, and the renderer
  * (apps/desktop/src) value-imports the root barrel — so folding corp into it
  * would leak `node:fs` into the browser bundle and break `vite build`. Node /

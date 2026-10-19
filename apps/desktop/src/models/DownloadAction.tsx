@@ -22,7 +22,7 @@
  * THE X IS DESTRUCTIVE AND LOOKS IT. Pausing keeps the `.part` file and cancel
  * throws it away, so cancel is red — the same reading as any other discard.
  */
-import { IconCheck } from '@pi-desktop/ui';
+import { IconCheck } from '@bobble/ui';
 import type { JSX } from 'react';
 import { DownloadBar } from './DownloadBar';
 import { Pill } from './Pill';

@@ -27,7 +27,7 @@
  * file in the studio was clean. One helper for both rooms, so the card can
  * never drift from the viewer again.
  */
-import { THREE } from '@pi-desktop/canvas/three';
+import { THREE } from '@bobble/canvas/three';
 
 export type AnyMaterial = InstanceType<typeof THREE.Material>;
 

@@ -1,4 +1,4 @@
-import { IconSearch } from '@pi-desktop/ui';
+import { IconSearch } from '@bobble/ui';
 import { SearchPanel } from '../panels/SearchPanel';
 import type { SettingsSectionDef } from './types';
 

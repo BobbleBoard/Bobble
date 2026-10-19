@@ -4,7 +4,7 @@
  * Two ways in (deliverables/research/visual-quality.md §4.0 principle 2, §4.6):
  *
  *   - FROM A PICTURE: a logo, a screenshot, a brand page. `paletteFromPixels`
- *     (@pi-desktop/charts, the reader `chart --from_image` already uses) finds
+ *     (@bobble/charts, the reader `chart --from_image` already uses) finds
  *     its colours; the most present becomes the accent.
  *   - FROM `brand.md`: `<project>/.bobble/brand.md`, HyperFrames' `frame.md`
  *     idea — the normative tokens in a frontmatter block, the do's and don'ts
@@ -21,7 +21,7 @@
  *
  * Pure: the picture arrives as RGBA bytes (the app decodes it), the file as text.
  */
-import { contrastRatio, fromOklch, oklch, paletteFromPixels } from '@pi-desktop/charts';
+import { contrastRatio, fromOklch, oklch, paletteFromPixels } from '@bobble/charts';
 import { kitOrDefault } from './kits.ts';
 import {
   type FontStacks,

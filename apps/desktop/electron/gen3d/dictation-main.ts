@@ -21,7 +21,7 @@ import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createLogger } from '@pi-desktop/shared';
+import { createLogger } from '@bobble/shared';
 
 const log = createLogger('desktop:dictation');
 

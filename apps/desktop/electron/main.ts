@@ -4,10 +4,10 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import path from 'node:path';
-import { claudePaths, parseClaudeWindowState } from '@pi-desktop/importers';
-import { excludeCacheFromIndexing } from '@pi-desktop/inference';
-import { createIpcEventSender, createLogger, registerIpcHandlers } from '@pi-desktop/shared';
-import { ensureUv } from '@pi-desktop/web-tools';
+import { claudePaths, parseClaudeWindowState } from '@bobble/importers';
+import { excludeCacheFromIndexing } from '@bobble/inference';
+import { createIpcEventSender, createLogger, registerIpcHandlers } from '@bobble/shared';
+import { ensureUv } from '@bobble/web-tools';
 import {
   app,
   BrowserWindow,
@@ -199,7 +199,7 @@ function firstRunClaudeBounds(): Pick<
   if (process.env.PI_E2E === '1') return null;
   const home = os.homedir();
   try {
-    if (fs.existsSync(path.join(home, '.pi', 'desktop', 'onboarding.json'))) return null;
+    if (fs.existsSync(path.join(home, '.bobble', 'onboarding.json'))) return null;
   } catch {
     return null;
   }
@@ -425,32 +425,31 @@ function createMainWindow(): BrowserWindow {
     });
   }
 
-  // Dev overrides for the experimental features: `PI_DESKTOP_CORP=1` surfaces a
+  // Dev overrides for the experimental features: `BOBBLE_CORP=1` surfaces a
   // `?corp=1` param (settings-store `productionHarnessEnabled`) so a dev launch
-  // drives the corp flow, and `PI_DESKTOP_GEN=1` surfaces `?gen=1`
+  // drives the corp flow, and `BOBBLE_GEN=1` surfaces `?gen=1`
   // (`generationEnabled`) so a dev launch mounts the live gen surface + hook —
   // both without toggling the persisted settings. No env ⇒ no param ⇒ default app.
   const devQuery: Record<string, string> = {};
-  if (process.env.PI_DESKTOP_CORP === '1') devQuery.corp = '1';
+  if (process.env.BOBBLE_CORP === '1') devQuery.corp = '1';
   // Testing only: force the first message of a chat into a corporation, so a probe
   // can exercise a corp run without depending on the model choosing to promote.
-  if (process.env.PI_DESKTOP_CORP_FORCE === '1') devQuery.corpForce = '1';
-  if (process.env.PI_DESKTOP_GEN === '1') devQuery.gen = '1';
+  if (process.env.BOBBLE_CORP_FORCE === '1') devQuery.corpForce = '1';
+  if (process.env.BOBBLE_GEN === '1') devQuery.gen = '1';
   // Separate opt-in for the live activity HUD (CorpDebugHud) — decoupled from the
-  // corp feature flag so a normal `PI_DESKTOP_CORP=1` run shows no debug overlay.
-  if (process.env.PI_DESKTOP_CORP_HUD === '1') devQuery.corphud = '1';
-  // Tripo 3D workspace preview (UI-only view): PI_DESKTOP_TRIPO=1 surfaces `?tripo=1`.
-  if (process.env.PI_DESKTOP_TRIPO === '1') devQuery.tripo = '1';
+  // corp feature flag so a normal `BOBBLE_CORP=1` run shows no debug overlay.
+  if (process.env.BOBBLE_CORP_HUD === '1') devQuery.corphud = '1';
+  // Tripo 3D workspace preview (UI-only view): BOBBLE_TRIPO=1 surfaces `?tripo=1`.
+  if (process.env.BOBBLE_TRIPO === '1') devQuery.tripo = '1';
   /*
    * Candidate designs for a screen, off to one side of the shipping one:
-   * PI_DESKTOP_CANDIDATES=schedule → `?candidates=schedule`. Dev/probe only —
+   * BOBBLE_CANDIDATES=schedule → `?candidates=schedule`. Dev/probe only —
    * nothing in the app links to it, so the real Scheduled and Connectors
    * screens keep working while a replacement is being drawn.
    */
-  const candidates = process.env.PI_DESKTOP_CANDIDATES;
+  const candidates = process.env.BOBBLE_CANDIDATES;
   if (candidates === 'schedule' || candidates === 'connectors') devQuery.candidates = candidates;
-  if (process.env.PI_DESKTOP_CANDIDATE_V !== undefined)
-    devQuery.v = process.env.PI_DESKTOP_CANDIDATE_V;
+  if (process.env.BOBBLE_CANDIDATE_V !== undefined) devQuery.v = process.env.BOBBLE_CANDIDATE_V;
   /*
    * CLAMP TO THE SCREEN — the DEFAULT size too, not just adopted bounds.
    *
@@ -867,7 +866,7 @@ function registerAppIpc(): void {
   // EXPERIMENTAL generation stack (default OFF). The full generation socket
   // bridge (`generate_image` / `generate_video` → JobQueue → mflux/MLX/ComfyUI,
   // progress streamed to the gen-image canvas surface) stands up ONLY when the
-  // `experimentalGeneration` flag / `PI_DESKTOP_GEN=1` gate is on — so a signed
+  // `experimentalGeneration` flag / `BOBBLE_GEN=1` gate is on — so a signed
   // /Applications build with the flag off is byte-for-byte its current self (no
   // gen socket, no gen env published, and pi-main omits the `gen-tools`
   // extension too). Sibling to the corp gate. Standing this up BEFORE the first
@@ -889,7 +888,7 @@ function registerAppIpc(): void {
    * resident until a job runs — and the OmniSVG connector needs it in a default
    * build: a person installs OmniSVG from the Connectors page and expects `svg`
    * to work, experiment flag or no. What the experiment still gates is WHICH
-   * TOOLS pi registers (pi-main publishes that as PI_DESKTOP_GEN_MEDIA), so a
+   * TOOLS pi registers (pi-main publishes that as BOBBLE_GEN_MEDIA), so a
    * default build's model surface stays exactly as clean as before unless the
    * user installs something that adds to it.
    */
@@ -1033,7 +1032,7 @@ function registerAppIpc(): void {
       /*
        * THE PROMPT ENHANCER'S MODEL.
        *
-       * `PI_DESKTOP_ENHANCER_BASE_URL` first, so a dedicated tiny model can be
+       * `BOBBLE_ENHANCER_BASE_URL` first, so a dedicated tiny model can be
        * pointed at without touching the chat model at all — that is the intended
        * shape, because the rewrite is a one-second job and the chat model is
        * often 27B and mid-conversation.
@@ -1045,9 +1044,9 @@ function registerAppIpc(): void {
        * per-turn background call that has repeatedly wrecked TTFT here.
        */
       resolveEnhancerEndpoint: () => {
-        const base = process.env.PI_DESKTOP_ENHANCER_BASE_URL;
+        const base = process.env.BOBBLE_ENHANCER_BASE_URL;
         if (base !== undefined && base !== '') {
-          return { baseUrl: base, model: process.env.PI_DESKTOP_ENHANCER_MODEL ?? 'utility' };
+          return { baseUrl: base, model: process.env.BOBBLE_ENHANCER_MODEL ?? 'utility' };
         }
         return getInferenceUtility();
       },
@@ -1106,7 +1105,7 @@ function registerAppIpc(): void {
   });
 
   // Connectors gallery: catalog + registry read/mutate + /Applications scan.
-  // Owns ~/.pi/desktop/mcp-connectors.json (the file the mcp-lite pi extension
+  // Owns ~/.bobble/mcp-connectors.json (the file the mcp-lite pi extension
   // reads); the model sees changes on the next pi session/spawn.
   registerConnectorsIpc(ipcMain, allowSender, {
     // A module connector (Bobble 3D) installs its engine through the same
@@ -1115,7 +1114,7 @@ function registerAppIpc(): void {
   });
 
   // The Apple apps connector: its switch reaches every pi spawn as
-  // PI_DESKTOP_APPLE_APPS, plus the Full Disk Access check, "Allow now" and the
+  // BOBBLE_APPLE_APPS, plus the Full Disk Access check, "Allow now" and the
   // Privacy & Security panes. Registered before the first spawn.
   registerAppleAppsIpc(ipcMain, allowSender);
   // The Google Workspace connector: the person's own sign-in key, the loopback
@@ -1132,7 +1131,7 @@ function registerAppIpc(): void {
   // EXPERIMENTAL coordination harness (CorpEngine): runs the harness `runCorp`
   // behind the local model server and streams situation-room events to the
   // window. Channels are always registered but only reached when the
-  // experimental flag / `PI_DESKTOP_CORP=1` gate is on (sender-gated internally).
+  // experimental flag / `BOBBLE_CORP=1` gate is on (sender-gated internally).
   registerCorpIpc();
 
   /*

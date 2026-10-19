@@ -14,8 +14,8 @@
  * status (the harness stage/timer/repair cluster, the "switching…" pill) left the
  * footer for the ONE thread indicator, so the input bar shows no run state.
  */
-import type { ChatMsg, Model, Usage } from '@pi-desktop/engine';
-import { Button, IconButton, IconChevronDown, IconInfo, Tooltip } from '@pi-desktop/ui';
+import type { ChatMsg, Model, Usage } from '@bobble/engine';
+import { Button, IconButton, IconChevronDown, IconInfo, Tooltip } from '@bobble/ui';
 import { useLlmStore } from '../state/llm-store';
 import { usePiStore } from '../state/pi-slice';
 import { useModelSelection, useUserMode } from '../state/settings-store';

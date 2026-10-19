@@ -30,7 +30,7 @@ let purifier: typeof DOMPurify | undefined;
 function getPurifier(): typeof DOMPurify {
   if (purifier) return purifier;
   if (typeof window === 'undefined') {
-    throw new Error('@pi-desktop/canvas sanitizers require a DOM (window).');
+    throw new Error('@bobble/canvas sanitizers require a DOM (window).');
   }
   // Bind to the live window lazily so importing the package in a DOM-less
   // context (e.g. the Electron main process) does not throw at import time.

@@ -3,7 +3,7 @@
  * a restart affordance when the pi bridge exits or goes unhealthy. Radix Toast
  * is declarative, so the store's notifications drive `open` directly.
  */
-import { Button, Toast, ToastViewport } from '@pi-desktop/ui';
+import { Button, Toast, ToastViewport } from '@bobble/ui';
 import { restartPi } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
 import { toastCopy } from './toast-copy';

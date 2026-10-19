@@ -10,7 +10,7 @@
  * localhost, at a speed and with a failure mode the test chooses.
  *
  * The app is pointed here with HF_ENDPOINT (see `hfEndpoint` in
- * @pi-desktop/inference), which is the variable huggingface_hub itself honours
+ * @bobble/inference), which is the variable huggingface_hub itself honours
  * — so this is the same seam a mirror or an air-gapped proxy uses, not a
  * test-only backdoor.
  *

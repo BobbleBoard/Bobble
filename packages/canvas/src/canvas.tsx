@@ -8,7 +8,7 @@ import {
   IconSidebar,
   IconTerminal,
   writeClipboardText,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type ReactNode, useMemo, useState } from 'react';
 import { type CanvasConfig, CanvasConfigContext, defaultCanvasConfig } from './context.ts';
 import { downloadArtifact } from './export-artifact.ts';

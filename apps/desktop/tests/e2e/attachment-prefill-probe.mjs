@@ -65,7 +65,7 @@ rmSync(`${DIAG}.bodies.jsonl`, { force: true });
 
 const home = probeHome('attachment-prefill');
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({
     userMode: 'power',
     modelSelection: { mode: 'model', modelId: MODEL },

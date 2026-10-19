@@ -11,14 +11,14 @@
  *      (preserving other providers) so a pi restart + set-model routes the
  *      on-device model through provider-afm's `afm-stream` streamSimple handler.
  *
- * @pi-desktop/afm stays electron-free; this module is the seam where Electron
+ * @bobble/afm stays electron-free; this module is the seam where Electron
  * specifics (bundle path, packaged asar) are injected as `helperPath`.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { type AfmAvailability, checkAvailability } from '@pi-desktop/afm';
-import { createLogger, type IpcHandlers, registerIpcHandlers } from '@pi-desktop/shared';
+import { type AfmAvailability, checkAvailability } from '@bobble/afm';
+import { createLogger, type IpcHandlers, registerIpcHandlers } from '@bobble/shared';
 import { app, type IpcMain } from 'electron';
 import { resolveBundledPackageAsset } from '../app-paths';
 import type { AfmAvailabilityInfo, AfmInvokeMap } from './afm-contract';

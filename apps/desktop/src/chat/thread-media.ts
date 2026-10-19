@@ -11,7 +11,7 @@
  * reaches the store, so the paths are genuinely only available as prose.
  *
  * It is safe HERE and would not be in general, because both ends of this string
- * are ours: the generate tools in `@pi-desktop/gen-tools` emit a numbered list of
+ * are ours: the generate tools in `@bobble/gen-tools` emit a numbered list of
  * absolute paths and this reads it back. The tool name gate is what keeps it
  * honest — an arbitrary tool that happens to mention a .png in its output does
  * not get its file mounted as a player in the transcript.

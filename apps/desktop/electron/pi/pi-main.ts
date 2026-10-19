@@ -9,15 +9,15 @@
 
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import type { PiBridgeEvent } from '@pi-desktop/engine';
-import { PiBridge } from '@pi-desktop/engine/main';
-// The NAME-ONLY subpath, not the barrel. Importing `@pi-desktop/harness` here
+import type { PiBridgeEvent } from '@bobble/engine';
+import { PiBridge } from '@bobble/engine/main';
+// The NAME-ONLY subpath, not the barrel. Importing `@bobble/harness` here
 // drags the whole extension — and pi-coding-agent with it — into this CJS main
 // bundle, where an ESM-only package compiles to `require()` and hangs boot with
 // no window and no visible error. Same trap `loadPi` documents; this module is
 // dependency-free for exactly this reason.
-import { FORBID_TOOLS_ENV, OUTWARD_TOOLS } from '@pi-desktop/harness/permissions/forbidden';
-import { createIpcEventSender, createLogger } from '@pi-desktop/shared';
+import { FORBID_TOOLS_ENV, OUTWARD_TOOLS } from '@bobble/harness/permissions/forbidden';
+import { createIpcEventSender, createLogger } from '@bobble/shared';
 import { app, type IpcMainInvokeEvent, ipcMain, nativeImage, type WebContents } from 'electron';
 import { resolveBundledPackageAsset } from '../app-paths';
 import { registerDiagramLiveIpc } from '../gen/diagram-live';
@@ -97,7 +97,7 @@ const events = createIpcEventSender<AppEventMap>();
  * built by the pure {@link extensionPackageDirs} helper: always-on providers +
  * tools (provider-llamacpp/afm/mlx, harness, web-tools, browser-use,
  * mac-connectors, mac-computer-use, mcp-lite), PLUS the `gen-tools` generation
- * tools ONLY when the EXPERIMENTAL generation flag / `PI_DESKTOP_GEN=1` is on —
+ * tools ONLY when the EXPERIMENTAL generation flag / `BOBBLE_GEN=1` is on —
  * so a default build never exposes the generation tools. Each dir is resolved to
  * its `<pkg>/src/index.ts` — repo-relative in dev, bundle-relative (in the asar)
  * when packaged — and only those that actually `export default` an activate are
@@ -106,7 +106,7 @@ const events = createIpcEventSender<AppEventMap>();
  *
  * The flag is read once at module load (whenReady). A mid-session toggle applies
  * on the NEXT app launch — matching how an experimental extension-loading flag
- * behaves (the dev `PI_DESKTOP_GEN=1` override is the immediate path).
+ * behaves (the dev `BOBBLE_GEN=1` override is the immediate path).
  */
 const EXTENSION_PACKAGE_DIRS = extensionPackageDirs(generationExperimentEnabled());
 
@@ -195,24 +195,24 @@ function buildPiEnv(cwd: string | undefined): Record<string, string | undefined>
      * composer shows a red warning for as long as it is on. Read at SPAWN, which
      * is why the renderer restarts pi when it is flipped.
      */
-    PI_DESKTOP_FS_FENCE: activeProjectFullAccess() ? '0' : '1',
+    BOBBLE_FS_FENCE: activeProjectFullAccess() ? '0' : '1',
     // The sampling-override sidecar the provider's advanced-params hook reads for
     // live per-request sampling (power-user panel). Pointing at a stable path;
     // the file may not exist yet (default profile) — the hook no-ops then.
     PI_ADV_SAMPLING_FILE: advancedSamplingFilePath(),
-    PI_DESKTOP_VISION: vision,
+    BOBBLE_VISION: vision,
     /*
      * THE TOOL INTERFACE. '1' turns on the user's bash-CLI experiment: the harness
      * advertises `bash` and little else, installs a shim per capability group on
      * PATH, and puts the command list in the system prompt. Default is off, so
      * this is '0' unless the Harness settings panel says otherwise.
      */
-    PI_DESKTOP_TOOL_CLI: readSettings().toolInterface === 'bash-cli' ? '1' : '0',
+    BOBBLE_TOOL_CLI: readSettings().toolInterface === 'bash-cli' ? '1' : '0',
     /* Which gen-tools register: the media tools only under the experiment, and
        `svg` only once the OmniSVG connector's model is on disk — a command that
        can only fail costs prompt and invites a dead end. Read at spawn; the
        connector install restarts pi so the change is live at once. */
-    PI_DESKTOP_GEN_MEDIA: generationExperimentEnabled() ? '1' : '0',
+    BOBBLE_GEN_MEDIA: generationExperimentEnabled() ? '1' : '0',
     PI_OMNISVG_READY: omniSvgFiles().ready ? '1' : '0',
     /* VFIG — figures to SVG code, and SVG edits — beside OmniSVG: `svg` is
        there when either is on disk, and sends each job to the one that can do it. */
@@ -226,34 +226,34 @@ function buildPiEnv(cwd: string | undefined): Record<string, string | undefined>
     PI_BOBBLE_3D_READY: bobble3dOn() ? '1' : '0',
     /* The bundled skills, for the ones the harness attaches itself (teach —
        packages/harness teach-skill.ts), installed or not. */
-    PI_DESKTOP_SKILLS_DIR: bundledSkillsDir(),
+    BOBBLE_SKILLS_DIR: bundledSkillsDir(),
     /* The document pipeline — where `office.py` is, a Python that has its
        libraries, and a scratch dir — so the harness's `office` tool registers
        and runs in every chat, not only inside a corp run. See office-gen-env.ts. */
     ...officeGenEnv(),
     // …and the live file, which children re-read. The env value above is a
     // spawn-time snapshot and a subagent outlives it — see serverCanSeeImages.
-    PI_DESKTOP_VISION_FILE: visionStateFilePath(),
-    PI_DESKTOP_ENGINE_FILE: engineStateFilePath(),
-    ...(cwd !== undefined ? { PI_DESKTOP_WORKSPACE_ROOT: cwd } : {}),
+    BOBBLE_VISION_FILE: visionStateFilePath(),
+    BOBBLE_ENGINE_FILE: engineStateFilePath(),
+    ...(cwd !== undefined ? { BOBBLE_WORKSPACE_ROOT: cwd } : {}),
     ...(utility !== null
-      ? { PI_DESKTOP_UTILITY_BASE_URL: utility.baseUrl, PI_DESKTOP_UTILITY_MODEL: utility.model }
+      ? { BOBBLE_UTILITY_BASE_URL: utility.baseUrl, BOBBLE_UTILITY_MODEL: utility.model }
       : {}),
     // …and the LIVE file, always. The env pair above is a spawn-time snapshot and
     // on app open pi starts BEFORE the server, so without this the harness never
     // learns there is an endpoint at all — which is what kept the system-prompt
     // warm-up from ever running outside a probe.
-    PI_DESKTOP_UTILITY_FILE: utilityStateFilePath(),
+    BOBBLE_UTILITY_FILE: utilityStateFilePath(),
   };
 }
 
 const sessions = createPiSessions<WebContents>({
   createBridge: (req, onEvent, opts) => {
     // No project/working-folder + no session to resume → root this conversation
-    // at its dedicated `~/.pi/desktop/sandbox/<id>/` sandbox (created on demand)
+    // at its dedicated `~/.bobble/sandbox/<id>/` sandbox (created on demand)
     // rather than letting pi fall back to HOME. An explicit project cwd still
     // wins; resuming a session defers to its recorded cwd. See electron/sandbox.ts.
-    // Also published to the pi child (buildPiEnv) as PI_DESKTOP_WORKSPACE_ROOT so
+    // Also published to the pi child (buildPiEnv) as BOBBLE_WORKSPACE_ROOT so
     // the harness file-tool override roots relative writes here, not HOME (#2).
     // Root EVERY spawn at the active project when one is selected: a resume /
     // model-switch respawn carries no explicit cwd, so without this the session's
@@ -387,13 +387,13 @@ function createChildBridge(
       env: {
         // Matches SUBAGENT_DEPTH_ENV (packages/harness subagent/types.ts): a child
         // at depth >= 1 does NOT register the spawn tool.
-        PI_DESKTOP_SUBAGENT_DEPTH: '1',
+        BOBBLE_SUBAGENT_DEPTH: '1',
         /*
          * WHO IS ASKING, on every job this child starts (gen-tools' GEN_AGENT_ENV).
          * The renderer maps it back to the chat that owns the child, so deleting
          * that chat stops the picture, the clip or the mesh it was making.
          */
-        ...(opts.agentId !== undefined ? { PI_DESKTOP_AGENT_ID: opts.agentId } : {}),
+        ...(opts.agentId !== undefined ? { BOBBLE_AGENT_ID: opts.agentId } : {}),
         /*
          * A SPECIALIST CHILD IS PINNED TO ITS OWN TOOLS. The user: "with just these
          * tools loaded, those subagents are only for that purpose, we aren't
@@ -402,7 +402,7 @@ function createChildBridge(
          * activation step, nothing else reachable. Keyed to SPECIALIST_ENV in
          * packages/harness subagent/specialist-env.ts.
          */
-        ...(opts.specialist !== undefined ? { PI_DESKTOP_SPECIALIST: opts.specialist } : {}),
+        ...(opts.specialist !== undefined ? { BOBBLE_SPECIALIST: opts.specialist } : {}),
         /*
          * A CHILD'S TOOL INTERFACE IS ITS OWN SETTING. The user: "ensure there is
          * a cli connector for the specialists that is by default there and
@@ -412,7 +412,7 @@ function createChildBridge(
          * `cliVisibleTools` narrows the commands to its kit, and the harness's
          * coverage test guarantees every tool it may hold has a command.
          */
-        PI_DESKTOP_TOOL_CLI: readSettings().specialistToolInterface === 'bash-cli' ? '1' : '0',
+        BOBBLE_TOOL_CLI: readSettings().specialistToolInterface === 'bash-cli' ? '1' : '0',
       },
     },
     onEvent,
@@ -564,7 +564,7 @@ export function registerPiIpc(
      charts) wear — from the Design setting, while that setting is on; off, the
      harness falls back to the project's brand.md or the house default. Read at
      every spawn (settings/features/design-settings.ts). */
-  registerPiEnvContributor(() => ({ PI_DESKTOP_DESIGN_KIT: designKitEnv(readSettings().design) }));
+  registerPiEnvContributor(() => ({ BOBBLE_DESIGN_KIT: designKitEnv(readSettings().design) }));
   /* A diagram call's card, drawn as its Mermaid arrives — the same renderer
      as the tool's own drawing, frame by frame (gen/diagram-live.ts). */
   registerDiagramLiveIpc();

@@ -4,7 +4,7 @@
  * old ones were about the person ("I know what llama.cpp is"), which left
  * them to guess what picking it would do.
  */
-import { IconCompass, IconGauge, IconSpeed } from '@pi-desktop/ui';
+import { IconCompass, IconGauge, IconSpeed } from '@bobble/ui';
 import type { ReactNode } from 'react';
 import type { ExperienceLevel } from '../onboarding-logic';
 import { SelectCard } from '../SelectCard';

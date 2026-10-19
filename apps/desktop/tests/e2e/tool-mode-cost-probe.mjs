@@ -64,7 +64,7 @@ const discoverPort = () => {
  *  the thing being measured, so it must not carry over. */
 async function measure(mode) {
   const home = probeHome(`tool-mode-${mode}`);
-  mkdirSync(join(home, '.pi', 'desktop'), { recursive: true });
+  mkdirSync(join(home, '.bobble'), { recursive: true });
   const { page, finish, check } = await launchApp(`tool-mode-${mode}`, {
     env: {
       HOME: home,

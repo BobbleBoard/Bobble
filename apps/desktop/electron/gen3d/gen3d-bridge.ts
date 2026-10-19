@@ -20,7 +20,7 @@ import { existsSync, unlinkSync } from 'node:fs';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { createLogger } from '@pi-desktop/shared';
+import { createLogger } from '@bobble/shared';
 import type { ImageJobResult } from './image-jobs';
 
 const log = createLogger('desktop:gen3d-bridge');
@@ -59,8 +59,8 @@ let runModel: ModelRunners | null = null;
 
 /** Env keys the harness's bridge client reads (keep in sync with
  * packages/harness src/tools/image-bridge-client.ts). */
-const SOCK_ENV = 'PI_DESKTOP_GEN3D_SOCK';
-const TOKEN_ENV = 'PI_DESKTOP_GEN3D_TOKEN';
+const SOCK_ENV = 'BOBBLE_GEN3D_SOCK';
+const TOKEN_ENV = 'BOBBLE_GEN3D_TOKEN';
 
 let token = '';
 let server: net.Server | null = null;
@@ -69,7 +69,7 @@ interface BridgeRequest {
   id: number;
   token: string;
   method: string;
-  /** Which pi is asking (PI_DESKTOP_AGENT_ID); absent = the chat's own pi. */
+  /** Which pi is asking (BOBBLE_AGENT_ID); absent = the chat's own pi. */
   agent?: string;
   params?: {
     prompt?: string;

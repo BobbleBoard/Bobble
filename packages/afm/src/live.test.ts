@@ -1,6 +1,6 @@
 /**
  * Live end-to-end test against the REAL compiled `pi-afm` binary + on-device
- * model. Gated behind PI_AFM_E2E=1 (and a prior `pnpm --filter @pi-desktop/afm
+ * model. Gated behind PI_AFM_E2E=1 (and a prior `pnpm --filter @bobble/afm
  * build:swift`) so the default test run needs neither the binary nor Apple
  * Intelligence. When the model is unavailable on this box, the streaming
  * assertion is skipped but the check still runs.

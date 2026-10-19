@@ -11,7 +11,7 @@
  * Outside a turn (a thought, a user bubble, a corp brief) there is no provider,
  * no source is known, and every link stays an ordinary link.
  */
-import type { AssistantMsg, ToolResultMsg } from '@pi-desktop/engine';
+import type { AssistantMsg, ToolResultMsg } from '@bobble/engine';
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import { CITE_TAG, rehypeCitations } from './rehype-citations';
 import {

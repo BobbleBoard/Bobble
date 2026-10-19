@@ -39,7 +39,7 @@ const mode = process.argv[2] ?? 'shipping';
 
 function fixtureHome(name, { fresh = false } = {}) {
   const home = probeHome(name);
-  const desktop = path.join(home, '.pi', 'desktop');
+  const desktop = path.join(home, '.bobble');
   mkdirSync(desktop, { recursive: true });
   const servers = fresh
     ? []
@@ -835,7 +835,7 @@ function shipping() {
 function candidate() {
   return withApp(
     'review-candidate',
-    { PI_DESKTOP_CANDIDATES: 'connectors', PI_DESKTOP_CANDIDATE_V: 'shelf-plus' },
+    { BOBBLE_CANDIDATES: 'connectors', BOBBLE_CANDIDATE_V: 'shelf-plus' },
     '[data-testid="candidate-shell"]',
     async (page) => {
       const P = 'cand-';
@@ -1257,7 +1257,7 @@ function candidate() {
 function fresh() {
   return withApp(
     'review-fresh',
-    { PI_DESKTOP_CANDIDATES: 'connectors', PI_DESKTOP_CANDIDATE_V: 'shelf-plus' },
+    { BOBBLE_CANDIDATES: 'connectors', BOBBLE_CANDIDATE_V: 'shelf-plus' },
     '[data-testid="candidate-shell"]',
     async (page) => {
       await page.setViewportSize({ width: 1152, height: 900 });

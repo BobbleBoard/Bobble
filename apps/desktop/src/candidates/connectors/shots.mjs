@@ -75,7 +75,7 @@ const GOOD_TOKEN = 'ghp_fixture_token_0000000000000000';
  */
 function fixtureHome(name, { fresh = false, githubReady = false } = {}) {
   const home = probeHome(name);
-  const desktop = path.join(home, '.pi', 'desktop');
+  const desktop = path.join(home, '.bobble');
   mkdirSync(desktop, { recursive: true });
   const servers = fresh
     ? []
@@ -506,7 +506,7 @@ async function openCandidate(page, id) {
 function candidate(id) {
   return withApp(
     `cand-connectors-${id}`,
-    { PI_DESKTOP_CANDIDATES: 'connectors', PI_DESKTOP_CANDIDATE_V: id },
+    { BOBBLE_CANDIDATES: 'connectors', BOBBLE_CANDIDATE_V: id },
     '[data-testid="candidate-shell"]',
     async (page) => {
       await openCandidate(page, id);
@@ -945,7 +945,7 @@ async function notResponding(page, id, file) {
 function freshInstall() {
   return withApp(
     'cand-connectors-fresh',
-    { PI_DESKTOP_CANDIDATES: 'connectors', PI_DESKTOP_CANDIDATE_V: 'shelf-plus' },
+    { BOBBLE_CANDIDATES: 'connectors', BOBBLE_CANDIDATE_V: 'shelf-plus' },
     '[data-testid="candidate-shell"]',
     async (page) => {
       await openCandidate(page, 'shelf-plus');
@@ -967,7 +967,7 @@ function freshInstall() {
 function reachTools() {
   return withApp(
     'cand-connectors-reach-tools',
-    { PI_DESKTOP_CANDIDATES: 'connectors', PI_DESKTOP_CANDIDATE_V: 'reach' },
+    { BOBBLE_CANDIDATES: 'connectors', BOBBLE_CANDIDATE_V: 'reach' },
     '[data-testid="candidate-shell"]',
     async (page) => {
       await openCandidate(page, 'reach');

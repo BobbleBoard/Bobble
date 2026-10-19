@@ -64,7 +64,7 @@ mkdirSync(GEN, { recursive: true });
 const PICTURE = path.join(GEN, 'fox-in-snow.png');
 
 const { app, page, check, finish } = await launchApp('image-viewer-probe', {
-  env: { HOME: home, PI_DESKTOP_GEN: '1', PI_E2E_NO_SERVER: '1' },
+  env: { HOME: home, BOBBLE_GEN: '1', PI_E2E_NO_SERVER: '1' },
   /* The real weights for a real edit. REAL_CACHE=1 also points a UI run at them
      — read only, the generator stays stubbed — so the room shows the image
      module as installed (as on a Mac that has it) instead of its Download card. */

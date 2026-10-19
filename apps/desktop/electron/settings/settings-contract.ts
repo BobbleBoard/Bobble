@@ -2,13 +2,13 @@
  * Desktop settings IPC contract. Composed into the app-wide maps in
  * ../ipc-contract.ts. The renderer Settings view reads/writes `settings:get` /
  * `settings:set`; the main-process handler (./settings-main.ts) owns the single
- * on-disk source of truth (`~/.pi/desktop/settings.json`) and the side effects
+ * on-disk source of truth (`~/.bobble/settings.json`) and the side effects
  * that make the frozen extensions observe a change (search-key env, mcp-lite
  * registry `mode`). Trusted-sender gated exactly like every other app channel:
  * settings carry API keys + drive an exec-capable agent, so only the main frame
  * of an app-created window may reach them.
  */
-import { REASONING_BUDGET_MESSAGE } from '@pi-desktop/inference/reasoning-budget';
+import { REASONING_BUDGET_MESSAGE } from '@bobble/inference/reasoning-budget';
 import type { FeatureSettings, FeatureSettingsPatch } from './features';
 
 export type ThemeFlavor = 'claude' | 'codex' | 'bobble';
@@ -26,7 +26,7 @@ export type EffortLevel = 'low' | 'medium' | 'high' | 'max';
 export type UserMode = 'user' | 'power';
 /** Valid user modes, in UI (segmented) order. */
 export const USER_MODES = ['user', 'power'] as const satisfies readonly UserMode[];
-/** Connector surfacing mode; mirrors @pi-desktop/mcp-lite's McpMode. `bash-cli`
+/** Connector surfacing mode; mirrors @bobble/mcp-lite's McpMode. `bash-cli`
  * exposes connectors through the real bash tool via a generated `pi-tool`. */
 /**
  * HOW TOOLS ARE OFFERED TO THE MODEL.
@@ -114,7 +114,7 @@ export const ENGINE_PREFERENCES = [
 ] as const satisfies readonly EnginePreference[];
 
 /** The model-capability tier a pinned selection targets. Structural mirror of
- * `ModelTier` in @pi-desktop/harness (inlined so this contract stays dependency-free). */
+ * `ModelTier` in @bobble/harness (inlined so this contract stays dependency-free). */
 export type ModelSelectionTier = 'fast' | 'balanced' | 'intelligent';
 export const MODEL_SELECTION_TIERS = [
   'fast',
@@ -313,7 +313,7 @@ export interface ComputerUseSettings {
 /**
  * The code colour theme, one per mode — the light one applies while the app
  * is light, the dark one while it is dark, so the mode toggle switches both.
- * Ids are `@pi-desktop/code-themes` registry ids (`bobble-dark`, `dracula`);
+ * Ids are `@bobble/code-themes` registry ids (`bobble-dark`, `dracula`);
  * an id of the wrong mode or of no theme resolves to the house theme.
  */
 export interface CodeThemeChoice {
@@ -436,7 +436,7 @@ export interface DesktopSettings extends FeatureSettings {
    * EXPERIMENTAL (default FALSE): route a submitted prompt through the
    * production coordination harness (the CorpEngine → situation room) instead of
    * the normal solo pi chat turn. Off = the app is byte-for-byte its current
-   * self. Also force-enabled for a dev launch via `PI_DESKTOP_CORP=1` (surfaced
+   * self. Also force-enabled for a dev launch via `BOBBLE_CORP=1` (surfaced
    * to the renderer as a `?corp=1` query param). Gates ALL corp wiring.
    */
   experimentalProductionHarness: boolean;
@@ -446,7 +446,7 @@ export interface DesktopSettings extends FeatureSettings {
    * `generate_video` pi tools, and the live gen-image canvas surface. Off = the
    * app is byte-for-byte its current self (no gen bridge, no gen tools, no gen
    * surface), so a signed /Applications build stays clean. Also force-enabled for
-   * a dev launch via `PI_DESKTOP_GEN=1` (surfaced to the renderer as a `?gen=1`
+   * a dev launch via `BOBBLE_GEN=1` (surfaced to the renderer as a `?gen=1`
    * query param). Sibling to {@link experimentalProductionHarness}.
    */
   experimentalGeneration: boolean;
@@ -466,7 +466,7 @@ export interface DesktopSettings extends FeatureSettings {
   /**
    * The settings that mean the same thing on every engine (context window, KV
    * cache quantization, …), kept once and spelled out per engine at launch —
-   * see `@pi-desktop/inference/portable-knobs`. Keyed by knob id. An engine's
+   * see `@bobble/inference/portable-knobs`. Keyed by knob id. An engine's
    * own explicit flag for the same thing wins; an engine with no spelling for a
    * knob ignores it and the value stays for the ones that have one.
    */

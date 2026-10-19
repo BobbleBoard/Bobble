@@ -24,7 +24,7 @@ const REAL_LIBRARY_DEFAULT = path.join(homedir(), 'Bobble', 'Models');
 const MODEL = process.env.MODEL ?? 'qwen3.5-4b-mtp';
 const OUT = process.env.OUT ?? path.join(tmpdir(), 'write-rows');
 mkdirSync(OUT, { recursive: true });
-const CACHE = process.env.PI_DESKTOP_CACHE_DIR ?? path.join(homedir(), '.cache', 'bobble');
+const CACHE = process.env.BOBBLE_CACHE_DIR ?? path.join(homedir(), '.cache', 'bobble');
 const home = probeHome('write-rows');
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const failures = [];
@@ -41,8 +41,8 @@ const app = await _electron.launch({
   env: {
     ...process.env,
     HOME: home,
-    PI_DESKTOP_CACHE_DIR: CACHE,
-    PI_DESKTOP_MODELS_DIR: process.env.PI_DESKTOP_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
+    BOBBLE_CACHE_DIR: CACHE,
+    BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
     PI_E2E: '1',
     PI_E2E_BACKGROUND: '1',
   },

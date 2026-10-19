@@ -61,7 +61,7 @@ export interface RegisterableTool {
 // biome-ignore lint/suspicious/noExplicitAny: mirrors pi's own registerTool signature.
 type RegistrarLike = { registerTool: (def: any) => unknown };
 
-const BUS_KEY = Symbol.for('@pi-desktop/tool-bus');
+const BUS_KEY = Symbol.for('@bobble/tool-bus');
 type BusHost = { [BUS_KEY]?: Map<string, SharedTool> };
 
 function busMap(): Map<string, SharedTool> {
@@ -108,7 +108,7 @@ export function sharedToolNames(): string[] {
 export function resetToolBus(): void {
   busMap().clear();
   delete (globalThis as unknown as { [k: symbol]: unknown })[
-    Symbol.for('@pi-desktop/tool-bus/connectors')
+    Symbol.for('@bobble/tool-bus/connectors')
   ];
 }
 
@@ -130,7 +130,7 @@ export interface SharedConnector {
   readonly description?: string;
 }
 
-const CONNECTORS_KEY = Symbol.for('@pi-desktop/tool-bus/connectors');
+const CONNECTORS_KEY = Symbol.for('@bobble/tool-bus/connectors');
 type ConnectorHost = { [CONNECTORS_KEY]?: readonly SharedConnector[] };
 
 /** Replace the published list (mcp-lite, once it has read the registry). */
@@ -170,7 +170,7 @@ export async function confirmOutward(
   ask: { readonly title: string; readonly body: string },
   env: Record<string, string | undefined> = process.env,
 ): Promise<OutwardAnswer> {
-  const depth = Number(env.PI_DESKTOP_SUBAGENT_DEPTH ?? '0');
+  const depth = Number(env.BOBBLE_SUBAGENT_DEPTH ?? '0');
   if (ctx?.hasUI !== true || ctx.ui === undefined || (Number.isFinite(depth) && depth > 0)) {
     return 'nobody';
   }

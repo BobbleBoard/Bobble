@@ -1,7 +1,7 @@
 /**
  * Tripo workspace icon set — small stroke SVGs, all `currentColor`, sized via
  * a `size` prop (default 18). Local to the tripo module on purpose: the shared
- * `@pi-desktop/ui` icon file is owned by other threads, and these glyphs are
+ * `@bobble/ui` icon file is owned by other threads, and these glyphs are
  * workspace-specific (rail tools, viewer chrome, DCC targets).
  */
 import type { JSX, ReactNode } from 'react';

@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/memory — The memory pi extension: recalls what Bobble learned (Hindsight) as a note AFTER the user's message, hands finished turns to main's outbox, and registers the memory tools.
+ * @bobble/memory — The memory pi extension: recalls what Bobble learned (Hindsight) as a note AFTER the user's message, hands finished turns to main's outbox, and registers the memory tools.
  *
  * Loaded by pi after the harness (electron/pi/extension-dirs.ts, WP-M6). Nothing per
  * turn ever goes into the system prompt: recall is a custom message after the user

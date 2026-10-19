@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { contrastRatio } from '@pi-desktop/charts';
+import { contrastRatio } from '@bobble/charts';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_KIT_ID, KIT_IDS, KITS, kitById, kitOrDefault } from './kits.ts';
 import { COLOUR_ROLES, parseKit } from './schema.ts';

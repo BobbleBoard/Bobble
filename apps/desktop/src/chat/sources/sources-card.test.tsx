@@ -4,7 +4,7 @@
  * that matter most, the rest folded (inert, asking main nothing) until "Show
  * all". And the letter a site's tile shows before (or instead of) its icon.
  */
-import type { AssistantMsg, ToolResultMsg } from '@pi-desktop/engine';
+import type { AssistantMsg, ToolResultMsg } from '@bobble/engine';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';

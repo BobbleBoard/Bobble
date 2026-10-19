@@ -6,7 +6,7 @@
  * Split from ImageEditor.tsx, which keeps the room's state and what the send
  * runs; everything here is drawn from props.
  */
-import { Button } from '@pi-desktop/ui';
+import { Button } from '@bobble/ui';
 import { type CSSProperties, type JSX, useEffect, useRef } from 'react';
 import { PresetGlyph } from './editor-icons';
 import { centredCrop, type Preset, ratioOf, START_PRESETS, waitingLine } from './editor-model';

@@ -41,7 +41,7 @@ export function extensionPackageDirs(_genEnabled: boolean): readonly string[] {
    * that made the OmniSVG connector impossible in a default build: the `svg`
    * tool lives in this extension, and a person who has just downloaded 5 GB
    * from the Connectors page would find no command. The experiment flag still
-   * decides which tools the extension REGISTERS (PI_DESKTOP_GEN_MEDIA) — image,
+   * decides which tools the extension REGISTERS (BOBBLE_GEN_MEDIA) — image,
    * video and audio stay behind it; `svg` follows the connector's install.
    */
   return [...BASE_EXTENSION_PACKAGE_DIRS, 'gen-tools'];

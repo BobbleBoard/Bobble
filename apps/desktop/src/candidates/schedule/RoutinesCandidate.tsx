@@ -22,7 +22,7 @@ import {
   SearchInput,
   SegmentedControl,
   Switch,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { describeSchedule, type ScheduledTask } from '../../../electron/scheduled/schedule-logic';
 import type { TaskDraft, TaskRun } from '../../../electron/scheduled/scheduled-contract';

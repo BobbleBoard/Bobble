@@ -1,6 +1,6 @@
 /**
  * Main-process project (working-folder) handlers. Owns
- * `~/.pi/desktop/projects.json` — the list of working folders + which one is
+ * `~/.bobble/projects.json` — the list of working folders + which one is
  * active. The active project scopes the renderer's pi session cwd + canvas
  * file-tree root; this module only persists the list and runs the native
  * folder picker for "New project". Trusted-sender gated like the other channels.
@@ -9,7 +9,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { createLogger, type IpcHandlers, registerIpcHandlers } from '@pi-desktop/shared';
+import { createLogger, type IpcHandlers, registerIpcHandlers } from '@bobble/shared';
 import { dialog, type IpcMain } from 'electron';
 import { ensureSandboxDir } from '../sandbox';
 import { resolveProjectDir } from '../workspace/project-dir';
@@ -23,7 +23,7 @@ const log = createLogger('desktop:project');
  *
  * MEASURED: `createChildBridge` (subagents and corp roles) passed no
  * conversationId and, with no project selected, no cwd either — so every child
- * fell through to the SHARED `~/.pi/desktop/sandbox/default`. A role would then
+ * fell through to the SHARED `~/.bobble/sandbox/default`. A role would then
  * be working in a different directory from the chat that created it, which is
  * the one thing the workspace rule exists to prevent. The user: the workspace covers
  * "all the model's write commands, terminal python etc ... including engineers
@@ -35,7 +35,7 @@ export function currentWorkspaceDir(): string | null {
 }
 
 const HOME = os.homedir();
-const PROJECTS_PATH = path.join(HOME, '.pi', 'desktop', 'projects.json');
+const PROJECTS_PATH = path.join(HOME, '.bobble', 'projects.json');
 
 interface ProjectsDoc {
   version: 1;
@@ -315,7 +315,7 @@ const handlers: IpcHandlers<ProjectInvokeMap> = {
   },
 
   'project:project-sandbox': (req) => {
-    // A stable per-project sandbox: `~/.pi/desktop/sandbox/project-<id>`. Reusing
+    // A stable per-project sandbox: `~/.bobble/sandbox/project-<id>`. Reusing
     // the conversation-sandbox machinery keeps it inside the fs write-fence and
     // sanitizes the id. Created on demand so resolveSessionCwd accepts it as an
     // explicit (existing) cwd.

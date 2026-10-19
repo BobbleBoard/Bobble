@@ -1,4 +1,4 @@
-import { IconTerminal } from '@pi-desktop/ui';
+import { IconTerminal } from '@bobble/ui';
 import type { ReactNode } from 'react';
 import { type ContentSlotOptions, useContentSlot } from './content-slot.ts';
 

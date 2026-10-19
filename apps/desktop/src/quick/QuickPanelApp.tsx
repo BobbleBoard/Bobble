@@ -23,7 +23,7 @@
  * · ⌘Y recent · ⌘↩ open in Bobble · ⌘1 this window · ⌘2 pick a window · ⌘3 an
  * area · ⌘4 the screen · ⌘E bigger/smaller · ⌘⇧P pin. The + menu lists them.
  */
-import { CanvasProvider, createCanvasController } from '@pi-desktop/canvas';
+import { CanvasProvider, createCanvasController } from '@bobble/canvas';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,7 +60,7 @@ import {
   ToastProvider,
   Tooltip,
   TooltipProvider,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import {
   type CSSProperties,
   type DragEvent,

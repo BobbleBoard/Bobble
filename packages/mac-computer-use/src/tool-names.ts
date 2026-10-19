@@ -1,14 +1,14 @@
 /**
  * The canonical `mac_*` computer-use tool NAMES, in one dependency-free module
- * (mirrors `@pi-desktop/browser-use/tool-names`).
+ * (mirrors `@bobble/browser-use/tool-names`).
  *
  * These live apart from {@link ./tools.ts} (which pulls in typebox + the bridge)
- * so other packages — notably `@pi-desktop/harness`'s toolset presets + preload
+ * so other packages — notably `@bobble/harness`'s toolset presets + preload
  * — can import the names WITHOUT dragging in the whole extension. They form one
  * PIPELINE: a snapshot is useless without launch/click/type/key/scroll, so the
  * harness treats them as a peer group (load one ⇒ load all).
  *
- * Exposed as the `@pi-desktop/mac-computer-use/tool-names` subpath; re-exported
+ * Exposed as the `@bobble/mac-computer-use/tool-names` subpath; re-exported
  * from `./tools.ts` so the strings have a single source of truth (a rename is a
  * COMPILE error, not a silent runtime miss).
  */

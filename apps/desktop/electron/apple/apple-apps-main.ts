@@ -2,7 +2,7 @@
  * THE APPLE APPS CONNECTOR, MAIN'S HALF.
  *
  *  - An env contributor (../pi/pi-env.ts): every pi spawn gets
- *    `PI_DESKTOP_APPLE_APPS` — the ticked apps while the connector is on, empty
+ *    `BOBBLE_APPLE_APPS` — the ticked apps while the connector is on, empty
  *    while it is off — so mac-connectors registers exactly those tools (or only
  *    `apple status`). Read fresh at each spawn, so a flip plus a respawn is live.
  *  - `apple:status`: whether Messages history can be read. Main opens chat.db
@@ -27,13 +27,13 @@ import {
   type OsascriptRunner,
   runOsascript,
   systemOsascriptRunner,
-} from '@pi-desktop/mac-connectors/osascript';
+} from '@bobble/mac-connectors/osascript';
 import {
   APPLE_APPS_ENV,
   APPLE_READ_ONLY_ENV,
   type AppleApp,
-} from '@pi-desktop/mac-connectors/tool-names';
-import { createLogger, type IpcHandlers, registerIpcHandlers } from '@pi-desktop/shared';
+} from '@bobble/mac-connectors/tool-names';
+import { createLogger, type IpcHandlers, registerIpcHandlers } from '@bobble/shared';
 import { type IpcMain, shell } from 'electron';
 import { registerPiEnvContributor } from '../pi/pi-env';
 import { appleAppsEnvValue, appleReadOnlyEnvValue } from '../settings/features/apple-apps-settings';

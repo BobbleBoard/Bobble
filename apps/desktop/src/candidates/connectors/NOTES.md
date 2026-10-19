@@ -1,7 +1,7 @@
 # Connectors — candidate designs
 
-Four candidates for the Connectors tab, reachable at `?candidates=connectors` (`PI_DESKTOP_CANDIDATES=connectors`,
-`PI_DESKTOP_CANDIDATE_V=shelf-plus|shelf|ledger|reach`). Nothing outside this directory changed. Screenshots are in
+Four candidates for the Connectors tab, reachable at `?candidates=connectors` (`BOBBLE_CANDIDATES=connectors`,
+`BOBBLE_CANDIDATE_V=shelf-plus|shelf|ledger|reach`). Nothing outside this directory changed. Screenshots are in
 `shots/`; `node src/candidates/connectors/shots.mjs all` regenerates them, headless, against the renderer-only dev
 server `npx vite --config src/candidates/connectors/vite.candidates.config.mjs` (:5312; it builds no
 `dist-electron`, so an e2e suite running against the built app is undisturbed). `shots.mjs current` shoots the
@@ -313,7 +313,7 @@ with their images side by side. `UI-AUDIT.md` D2's 12px floor is respected.
 ### Proposed changes outside this directory (round 3, continuing the round-2 list)
 
 7. `electron/connectors/connectors-main.ts` — persist each server's last tool list beside the registry
-   (`~/.pi/desktop/mcp-tools.json`: id, command line, listed-at, tools), written by `connectors:tools` and — the
+   (`~/.bobble/mcp-tools.json`: id, command line, listed-at, tools), written by `connectors:tools` and — the
    real win — by the pi child's ConnectorHost at chat start through the extension seam, so the screen never spawns
    a server to describe it. `connectors:list` returns it; the renderer cache in `data.ts` becomes a mirror.
 8. Same file — return the server's last stderr line with `error` (`ConnectorHost` already collects it through
@@ -428,7 +428,7 @@ in `shots/` is from it.
 Two things about the run itself, both in "Things I noticed" (§28, §30): three of nine launches this pass died at
 `waiting for navigation to finish` because another session's packaging into `apps/desktop/release/` made vite
 reload every page, and each was absorbed by `withRetry`; and the retried launches' first Electrons outlived close
-and were reaped by `withApp` (§25). `pnpm turbo run build --filter @pi-desktop/desktop` passed after all of it.
+and were reaped by `withApp` (§25). `pnpm turbo run build --filter @bobble/desktop` passed after all of it.
 
 ## The position on connectors vs skills vs servers, second look
 

@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/workflows — Workflow engine core: schema, validate, interpolate, executor, journal, events and the step controllers — code runs the user's saved procedure, the model does bounded jobs.
+ * @bobble/workflows — Workflow engine core: schema, validate, interpolate, executor, journal, events and the step controllers — code runs the user's saved procedure, the model does bounded jobs.
  *
  * Pure and IO-injected, so it unit-tests like corp/mesh.ts; the main-side host is
  * electron/workflows/* (WF-02). See deliverables/research/workflows.md §4.

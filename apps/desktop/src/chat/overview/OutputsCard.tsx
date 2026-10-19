@@ -3,7 +3,7 @@
  * newest first, each one click from the canvas. Five show; the rest are one
  * "Show more" away, so a long chat does not push every other card off screen.
  */
-import { FileTypeGlyph } from '@pi-desktop/ui';
+import { FileTypeGlyph } from '@bobble/ui';
 import { useMemo, useState } from 'react';
 import { getCanvasController, useCanvasStore } from '../../state/canvas-store';
 import { usePiStore } from '../../state/pi-slice';

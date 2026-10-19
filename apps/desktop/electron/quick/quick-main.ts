@@ -53,7 +53,7 @@ import {
   createLogger,
   type IpcHandlers,
   registerIpcHandlers,
-} from '@pi-desktop/shared';
+} from '@bobble/shared';
 import {
   app,
   BrowserWindow,
@@ -757,7 +757,7 @@ function deliverToMain(win: BrowserWindow, action: QuickMainAction): void {
 // ── history ─────────────────────────────────────────────────────────────────
 
 function historyFile(): string {
-  return path.join(os.homedir(), '.pi', 'desktop', 'quick-panel.json');
+  return path.join(os.homedir(), '.bobble', 'quick-panel.json');
 }
 
 function readHistory(): QuickThread[] {

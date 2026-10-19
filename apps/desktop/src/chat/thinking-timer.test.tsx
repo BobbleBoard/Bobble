@@ -8,7 +8,7 @@
  * same slot in every chat: a new chat's first thought picked up the start time
  * of the first thought seen that session. The chain key makes it unique.
  */
-import { CanvasProvider } from '@pi-desktop/canvas';
+import { CanvasProvider } from '@bobble/canvas';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';

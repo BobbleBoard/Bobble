@@ -1,7 +1,7 @@
 /**
  * SCHEDULED TASKS — storage and the clock.
  *
- * Owns `~/.pi/desktop/scheduled-tasks.json` and a 30-second tick. All of the
+ * Owns `~/.bobble/scheduled-tasks.json` and a 30-second tick. All of the
  * WHEN lives in schedule-logic.ts; this file is the part that has to touch disk
  * and the wall clock.
  *
@@ -21,13 +21,13 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import type { PiBridgeEvent } from '@pi-desktop/engine';
+import type { PiBridgeEvent } from '@bobble/engine';
 import {
   createIpcEventSender,
   createLogger,
   type IpcHandlers,
   registerIpcHandlers,
-} from '@pi-desktop/shared';
+} from '@bobble/shared';
 import type { BrowserWindow, IpcMain } from 'electron';
 import {
   dueTasks,
@@ -54,7 +54,7 @@ const log = createLogger('desktop:scheduled');
  */
 const events = createIpcEventSender<ScheduledEventMap>();
 
-const STORE_PATH = path.join(os.homedir(), '.pi', 'desktop', 'scheduled-tasks.json');
+const STORE_PATH = path.join(os.homedir(), '.bobble', 'scheduled-tasks.json');
 
 /** How often we look. Fine-grained enough that "at 9:00" means 9:00, cheap
  *  enough to be invisible — the check is arithmetic over a handful of tasks. */

@@ -20,7 +20,7 @@ import {
   IconPauseSolid,
   IconStopSolid,
   Spinner,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 
 import { pausePi, stopRunningForQueue } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';

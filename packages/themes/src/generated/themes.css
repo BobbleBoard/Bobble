@@ -5,7 +5,7 @@
  * Source of truth: packages/themes/src/tokens.ts
  * (the code palette — --pd-syntax-*, --pd-code-*, --pd-diff-*, --pd-ansi-*,
  * --pd-terminal-* — from packages/code-themes, the house Bobble themes)
- * Regenerate with: pnpm --filter @pi-desktop/themes generate
+ * Regenerate with: pnpm --filter @bobble/themes generate
  */
 
 /* Open-licensed (OFL) fonts for the claude flavor, via fontsource. */

@@ -35,9 +35,9 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 const DIAG = process.env.PI_DIAG_PROMPTS ?? path.join(OUT, 'diag.log');
 const home = probeHome('effort-prefill');
-mkdirSync(path.join(home, '.pi', 'desktop'), { recursive: true });
+mkdirSync(path.join(home, '.bobble'), { recursive: true });
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   `${JSON.stringify(
     {
       userMode: 'power',

@@ -78,7 +78,7 @@ export type LabeledRole = CoreRole | SpecialistKind | 'architect';
  * `balanced` / `intelligent`), never to a hardcoded model. This is the SAME
  * three-tier vocabulary the inference package exposes as
  * `ModelTier` — deliberately kept as a local literal type so `corp` carries NO
- * dependency on `@pi-desktop/inference` (the corp is pure structure; it must not
+ * dependency on `@bobble/inference` (the corp is pure structure; it must not
  * know which models exist).
  *
  * The resolution path (documented, NOT wired here — that is the memory-scheduler

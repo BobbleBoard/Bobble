@@ -18,7 +18,7 @@ import { launchApp } from './harness.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const { page, check, finish, shotDir } = await launchApp('hf-live', {
-  env: { PI_DESKTOP_GEN: '1' },
+  env: { BOBBLE_GEN: '1' },
   args: ['--', '--piE2E=1'],
   waitFor: '[data-testid="composer-input"]',
 });

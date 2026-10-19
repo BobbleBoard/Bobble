@@ -71,7 +71,7 @@ mkdirSync(OUT, { recursive: true });
 
 /*
  * A THROWAWAY HOME, THE REAL WEIGHTS. This used to pin the model by rewriting
- * the person's own ~/.pi/desktop/settings.json (and restoring it at the end —
+ * the person's own ~/.bobble/settings.json (and restoring it at the end —
  * unless the run died first) and to work in their real ~/Bobble. A probe never
  * writes the person's settings: the home is a fresh one, the weights and
  * engines come from the real library and cache (harness REAL_LIBRARY /
@@ -79,7 +79,7 @@ mkdirSync(OUT, { recursive: true });
  * (PI_PROBE_HUB_MODELS, as launchApp does).
  */
 const home = probeHome('model-bench');
-const settingsPath = path.join(home, '.pi/desktop/settings.json');
+const settingsPath = path.join(home, '.bobble/settings.json');
 mkdirSync(path.dirname(settingsPath), { recursive: true });
 writeFileSync(
   settingsPath,
@@ -87,7 +87,7 @@ writeFileSync(
 );
 if (process.env.PI_PROBE_HUB_MODELS) {
   writeFileSync(
-    path.join(home, '.pi/desktop/hf-models.json'),
+    path.join(home, '.bobble/hf-models.json'),
     readFileSync(process.env.PI_PROBE_HUB_MODELS, 'utf8'),
   );
 }
@@ -115,8 +115,8 @@ const app = await electron.launch({
     ...process.env,
     HOME: home,
     HF_HOME: path.join(homedir(), '.cache', 'huggingface'),
-    PI_DESKTOP_CACHE_DIR: REAL_CACHE,
-    PI_DESKTOP_MODELS_DIR: REAL_LIBRARY,
+    BOBBLE_CACHE_DIR: REAL_CACHE,
+    BOBBLE_MODELS_DIR: REAL_LIBRARY,
     PI_E2E: '1',
     PI_E2E_BACKGROUND: '1',
   },

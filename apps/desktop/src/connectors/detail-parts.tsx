@@ -8,8 +8,8 @@
  * facts (About). The outcome before the inventory.
  */
 
-import type { McpMode, McpServerConfig } from '@pi-desktop/mcp-lite';
-import { sayIfRaw } from '@pi-desktop/shared';
+import type { McpMode, McpServerConfig } from '@bobble/mcp-lite';
+import { sayIfRaw } from '@bobble/shared';
 import {
   Button,
   DropdownMenu,
@@ -24,7 +24,7 @@ import {
   Markdown,
   Spinner,
   Switch,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type CSSProperties, type JSX, type ReactNode, useEffect, useState } from 'react';
 import { cx } from '../onboarding/cx';
 import { useConnectorsStore } from '../state/connectors-store';
@@ -489,7 +489,7 @@ export function SetupSection({
           </p>
         ) : null}
         <p className="text-caption text-text-muted">
-          Stays on this Mac, in ~/.pi/desktop/mcp-connectors.json.
+          Stays on this Mac, in ~/.bobble/mcp-connectors.json.
         </p>
         <Button
           type="submit"

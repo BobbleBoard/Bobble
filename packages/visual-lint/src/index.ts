@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/visual-lint — Rules that measure a rendered chart, slide or page (overflow, contrast, crowding, the AI tells) and drive the bounded auto-fix loop.
+ * @bobble/visual-lint — Rules that measure a rendered chart, slide or page (overflow, contrast, crowding, the AI tells) and drive the bounded auto-fix loop.
  *
  * Hooked into the office, chart and present tools and the diagram and HyperFrames
  * results (VQ-07); a card footer reports "n fixes"

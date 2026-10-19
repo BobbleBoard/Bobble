@@ -1,4 +1,4 @@
-/* Generation image surface — load once after @pi-desktop/canvas styles. */
+/* Generation image surface — load once after @bobble/canvas styles. */
 .pd-gen {
   display: flex;
   flex-direction: column;

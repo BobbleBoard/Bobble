@@ -18,7 +18,7 @@ import {
   type TaskChecklistItem,
   type TaskState,
   ToolIcon,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type CSSProperties, type ReactElement, useEffect, useRef, useState } from 'react';
 import { useLlmStore } from '../state/llm-store';
 import { useModelSelectionStore } from '../state/model-selection-store';

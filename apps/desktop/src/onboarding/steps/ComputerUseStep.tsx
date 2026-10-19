@@ -12,7 +12,7 @@
  * every Mac-driving action. Nothing here is a permission macOS grants — the
  * Accessibility / Screen Recording prompts come when Bobble first acts.
  */
-import { SegmentedControl } from '@pi-desktop/ui';
+import { SegmentedControl } from '@bobble/ui';
 import { AppGrid } from '../../computer-use/AppGrid';
 import { useOnboardingStore } from '../useOnboarding';
 

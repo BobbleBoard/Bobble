@@ -12,7 +12,7 @@ import type {
   PiBridgeEvent,
   RpcSessionState,
   RpcSlashCommand,
-} from '@pi-desktop/engine';
+} from '@bobble/engine';
 
 /** Structured ack for commands whose payload the renderer doesn't need.
  * Errors come back as data (not thrown) so callers get clean typed handling
@@ -25,7 +25,7 @@ export interface PiCommandAck {
 export type PiInvokeMap = {
   /** Spawn (or reuse) the window's pi child and await first-event readiness.
    * `conversationId` (Wave D) roots a projectless conversation at its own
-   * `~/.pi/desktop/sandbox/<conversationId>/` sandbox when no `cwd`/`sessionPath`
+   * `~/.bobble/sandbox/<conversationId>/` sandbox when no `cwd`/`sessionPath`
    * is given (see electron/sandbox.ts); an explicit `cwd` still wins. */
   'pi:start': {
     request: { cwd?: string; sessionPath?: string; conversationId?: string };
@@ -168,7 +168,7 @@ export type PiInvokeMap = {
 
   // ── Predictive prefill ───────────────────────────────────────────────────
   /** PRIME the slot's KV with the message being composed BEFORE it is sent, so
-   * the real turn reuses it (see @pi-desktop/provider-llamacpp/prefill). Talks to
+   * the real turn reuses it (see @bobble/provider-llamacpp/prefill). Talks to
    * the running llama-server DIRECTLY (the utility base URL), NOT the pi child.
    * Fire-and-forget: a superseding call (or `pi:prefill-abort`) cancels any
    * in-flight one for that sender; a cancelled prefill resolves `aborted:true`.

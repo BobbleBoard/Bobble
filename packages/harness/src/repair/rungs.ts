@@ -1,7 +1,7 @@
 /**
  * Repair ladder rungs 3–5 (the harness's half of the tool-call repair ladder).
  *
- * The provider (`@pi-desktop/provider-llamacpp`) owns:
+ * The provider (`@bobble/provider-llamacpp`) owns:
  *   RUNG 1 — syntactic recovery (fences, truncation, trailing commas).
  *   RUNG 2 — schema validation + one optional fixer-model call.
  *
@@ -148,7 +148,7 @@ export function createRung5(deps: HarnessRepairDeps): RepairRung {
  * `extraRungs`. This is the exact export W3 wires:
  *
  * ```ts
- * import { createHarnessExtraRungs } from '@pi-desktop/harness';
+ * import { createHarnessExtraRungs } from '@bobble/harness';
  * const result = await repairToolCallArguments(raw, {
  *   toolName, schema, fixer,
  *   extraRungs: createHarnessExtraRungs(deps),

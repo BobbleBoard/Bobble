@@ -15,11 +15,11 @@
  * the feature; sending a message on their behalf while they are asleep is not,
  * and no prompt wording is a guarantee against it.
  *
- * Set `PI_DESKTOP_FORBID_TOOLS` to a comma-separated list. The app sets it for
+ * Set `BOBBLE_FORBID_TOOLS` to a comma-separated list. The app sets it for
  * scheduled runs; nothing else in the product does.
  */
 
-export const FORBID_TOOLS_ENV = 'PI_DESKTOP_FORBID_TOOLS';
+export const FORBID_TOOLS_ENV = 'BOBBLE_FORBID_TOOLS';
 
 /** Parse the env list. Empty, absent or whitespace-only means "nothing forbidden". */
 export function forbiddenTools(env: NodeJS.ProcessEnv = process.env): ReadonlySet<string> {

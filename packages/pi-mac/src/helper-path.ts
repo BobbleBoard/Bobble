@@ -6,7 +6,7 @@
  * the binary via `resolveBundledPackageAsset('pi-mac', 'swift/.build/release/pi-mac')`
  * (extraResources / asarUnpack) and passes it in as `helperPath`, or sets
  * `PI_MAC_HELPER_PATH`. With neither, we fall back to the dev build output.
- * (Identical resolution strategy to @pi-desktop/afm's helper-path.ts.)
+ * (Identical resolution strategy to @bobble/afm's helper-path.ts.)
  */
 import { execFile } from 'node:child_process';
 import path from 'node:path';

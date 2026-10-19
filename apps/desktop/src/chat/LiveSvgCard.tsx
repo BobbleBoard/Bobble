@@ -13,8 +13,8 @@
  * the finished file arrives as a presented card (gen-stream → presentFromMain)
  * in the same place, so the drawing settles rather than blinks.
  */
-import { InlineWidget } from '@pi-desktop/canvas';
-import { sayIfRaw } from '@pi-desktop/shared';
+import { InlineWidget } from '@bobble/canvas';
+import { sayIfRaw } from '@bobble/shared';
 import { useSvgLive } from '../state/svg-live';
 
 /** An empty page in OmniSVG's own frame, for the moment before the first shape. */

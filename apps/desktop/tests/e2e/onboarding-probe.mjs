@@ -151,10 +151,7 @@ const commonEnv = {
 
     // The computer-use choice reached settings.json: on, with the ticked app.
     const settings = JSON.parse(
-      (await import('node:fs')).readFileSync(
-        path.join(home, '.pi', 'desktop', 'settings.json'),
-        'utf8',
-      ),
+      (await import('node:fs')).readFileSync(path.join(home, '.bobble', 'settings.json'), 'utf8'),
     );
     assert(settings.computerUse?.enabled === true, 'computer use should be on');
     assert(
@@ -167,13 +164,10 @@ const commonEnv = {
 
   // Imports actually landed on disk.
   assert(
-    existsSync(path.join(home, '.pi', 'desktop', 'onboarding.json')),
+    existsSync(path.join(home, '.bobble', 'onboarding.json')),
     'onboarding flag not persisted',
   );
-  assert(
-    existsSync(path.join(home, '.pi', 'desktop', 'mcp-connectors.json')),
-    'mcp registry not written',
-  );
+  assert(existsSync(path.join(home, '.bobble', 'mcp-connectors.json')), 'mcp registry not written');
   assert(
     existsSync(path.join(home, '.pi', 'agent', 'skills', 'demo-skill', 'SKILL.md')),
     'skill not copied',

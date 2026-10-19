@@ -13,7 +13,7 @@
 import {
   CHROME_TOOL_NAMES,
   MAC_COMPUTER_USE_TOOL_NAMES,
-} from '@pi-desktop/mac-computer-use/tool-names';
+} from '@bobble/mac-computer-use/tool-names';
 import { firstCommandWord } from './activity-cli';
 
 const COMPUTER_USE_TOOLS: ReadonlySet<string> = new Set<string>([

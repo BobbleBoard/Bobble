@@ -1,6 +1,6 @@
 /**
- * Main-process connectors handlers. Owns `~/.pi/desktop/mcp-connectors.json`
- * through the @pi-desktop/mcp-lite registry helpers (the SAME file the mcp-lite
+ * Main-process connectors handlers. Owns `~/.bobble/mcp-connectors.json`
+ * through the @bobble/mcp-lite registry helpers (the SAME file the mcp-lite
  * pi extension reads at activation), so an install/enable/disable persists and
  * the next pi session (or a session reload) picks up the change — the
  * ConnectorHost lives inside the pi child and re-reads the registry on spawn.
@@ -12,7 +12,7 @@
 import { existsSync } from 'node:fs';
 import * as os from 'node:os';
 import path from 'node:path';
-import { getCatalogModel, modelDir } from '@pi-desktop/inference';
+import { getCatalogModel, modelDir } from '@bobble/inference';
 import {
   ConnectorHost,
   connectorNeedsConfig,
@@ -35,8 +35,8 @@ import {
   saveRegistry,
   setServerEnabled,
   upsertServer,
-} from '@pi-desktop/mcp-lite';
-import { createLogger, type IpcHandlers, registerIpcHandlers } from '@pi-desktop/shared';
+} from '@bobble/mcp-lite';
+import { createLogger, type IpcHandlers, registerIpcHandlers } from '@bobble/shared';
 import type { IpcMain } from 'electron';
 import { GEN_MODULE_META, type GenModuleId, type GenModulesManager } from '../gen/gen-modules';
 import { model3dReady } from '../gen3d/gen3d-main';

@@ -11,7 +11,7 @@
  * The switch itself is the `appleApps` setting (settings:set); main reads it at
  * every pi spawn (apple-apps-main.ts).
  */
-import type { AppleApp } from '@pi-desktop/mac-connectors/tool-names';
+import type { AppleApp } from '@bobble/mac-connectors/tool-names';
 
 export type MessagesHistoryState =
   /** chat.db opened: Full Disk Access is on. */

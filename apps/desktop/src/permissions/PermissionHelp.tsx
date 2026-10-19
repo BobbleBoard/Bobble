@@ -15,7 +15,7 @@
  * Keys stay inside it: Escape here closes the explainer, never answers the
  * card it sits in (whose Escape means "Don't").
  */
-import { Glyph, IconArrowUp, IconButton, Spinner } from '@pi-desktop/ui';
+import { Glyph, IconArrowUp, IconButton, Spinner } from '@bobble/ui';
 import { type JSX, useState } from 'react';
 import type { ExplainTurn } from '../../electron/explain/explain-contract';
 import { type ExplainTopic, SUGGESTED_QUESTIONS } from '../../electron/explain/explain-topic';

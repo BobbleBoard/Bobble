@@ -1,5 +1,5 @@
 {
-  "name": "@pi-desktop/provider-mlx",
+  "name": "@bobble/provider-mlx",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -24,11 +24,11 @@
   "dependencies": {
     "@mariozechner/pi-ai": "0.68.1",
     "@mariozechner/pi-coding-agent": "0.68.1",
-    "@pi-desktop/provider-llamacpp": "workspace:*"
+    "@bobble/provider-llamacpp": "workspace:*"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
-    "@pi-desktop/shared": "workspace:*",
+    "@bobble/shared": "workspace:*",
     "@types/node": "^24.13.2",
     "typescript": "^6.0.3",
     "vitest": "^4.1.10"

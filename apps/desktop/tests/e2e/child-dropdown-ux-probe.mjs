@@ -41,7 +41,7 @@ writeFileSync(
       version: 3,
       id: 'sess-alpha',
       timestamp: 't',
-      cwd: path.join(home, '.pi/desktop/sandbox/conv-alpha'),
+      cwd: path.join(home, '.bobble/sandbox/conv-alpha'),
     }),
     l({
       type: 'message',

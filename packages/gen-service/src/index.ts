@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/gen-service — the generation backend core: a REMOTE-CAPABLE job
+ * @bobble/gen-service — the generation backend core: a REMOTE-CAPABLE job
  * protocol, the verified modality catalog, a uv-managed Python worker
  * (mflux/MLX for image today; audio/video/3d pluggable behind the same
  * envelope), a Node client that streams the worker's NDJSON events, and a

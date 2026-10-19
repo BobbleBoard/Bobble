@@ -28,7 +28,6 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import nodePath from 'node:path';
-import type { ExtensionFactory, ToolDefinition } from '@mariozechner/pi-coding-agent';
 import {
   AgentMesh,
   buildCorpRoster,
@@ -71,8 +70,9 @@ import {
   WAIT_TOOL_DEF,
   type WaitOutcome,
   withHandAlerts,
-} from '@pi-desktop/harness/corp';
-import { createLogger } from '@pi-desktop/shared';
+} from '@bobble/harness/corp';
+import { createLogger } from '@bobble/shared';
+import type { ExtensionFactory, ToolDefinition } from '@mariozechner/pi-coding-agent';
 import { app } from 'electron';
 import { getInferenceContextWindow, getInferenceUtility } from '../inference/llm-main';
 import { AgentPool } from './agent-pool';
@@ -1298,7 +1298,7 @@ export type MeshAgentHost = RunAgentTurn & {
 };
 
 /**
- * Build the {@link RunAgentTurn} the {@link import('@pi-desktop/harness/corp').AgentMesh}
+ * Build the {@link RunAgentTurn} the {@link import('@bobble/harness/corp').AgentMesh}
  * calls: each turn runs the target agent as a real pi run ({@link runRoleAgent}) with
  * its system prompt, its built-in tools, and its communication tools, prompting it with
  * its accumulated MEMORY + the incoming message, and returning its reply. The agent's

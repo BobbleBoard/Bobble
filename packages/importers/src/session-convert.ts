@@ -24,7 +24,7 @@ import type {
   SessionMessageEntry,
   ToolResultMessage,
   UserMessage,
-} from '@pi-desktop/engine';
+} from '@bobble/engine';
 import type { ConvertedCodexSession } from './types';
 
 function isRecord(v: unknown): v is Record<string, unknown> {

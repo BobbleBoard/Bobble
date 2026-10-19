@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { type GenJob, type GenOutput, getModel } from '@pi-desktop/gen-service';
+import { type GenJob, type GenOutput, getModel } from '@bobble/gen-service';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { encodeApng, isApng, readPngFrame } from './apng';
 import { FRAMES_DIR, frameFileName } from './hyperframes-still';

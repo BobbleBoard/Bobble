@@ -35,7 +35,7 @@
  * to disagree with the first.
  */
 
-import { sayIfRaw } from '@pi-desktop/shared';
+import { sayIfRaw } from '@bobble/shared';
 import {
   Checkbox,
   Dialog,
@@ -55,7 +55,7 @@ import {
   IconRefresh,
   IconShare,
   IconTrash,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { StorageNode, StorageOverview } from '../../electron/storage/storage-contract';
 import { OrgAvatar } from '../settings/brand-icons';

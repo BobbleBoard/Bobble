@@ -1,6 +1,6 @@
 /**
  * Small UI primitives for the Tripo workspace — anchored popover, switch,
- * segmented control, slider row, menu item. Hand-rolled (not @pi-desktop/ui)
+ * segmented control, slider row, menu item. Hand-rolled (not @bobble/ui)
  * so the workspace can match the reference's density/geometry exactly while
  * still drawing every color from the pd token set via tripo.css.
  *

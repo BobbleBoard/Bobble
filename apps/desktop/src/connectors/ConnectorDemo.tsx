@@ -14,7 +14,7 @@
  * when the page opens and again on Replay; with Reduce Motion it shows the
  * finished exchange.
  */
-import { ActivityChain, type ActivityStepData, IconRefresh } from '@pi-desktop/ui';
+import { ActivityChain, type ActivityStepData, IconRefresh } from '@bobble/ui';
 import { type JSX, useCallback, useEffect, useRef, useState } from 'react';
 import { examplePrompt, humanizeTool, type Item, serverIdOf, type Tool, toolVerb } from './model';
 

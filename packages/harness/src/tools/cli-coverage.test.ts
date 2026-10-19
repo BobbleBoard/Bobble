@@ -135,7 +135,7 @@ describe('every schema tool is reachable as a command', () => {
  * The user: "ensure there is a cli connector for the specialists that is by
  * default there and enabled, cli tools are a good context saver so it's
  * important that they're just the same power as schemas." The desktop spawns
- * every specialist child with PI_DESKTOP_TOOL_CLI=1 (its own setting), and
+ * every specialist child with BOBBLE_TOOL_CLI=1 (its own setting), and
  * `cliVisibleTools` narrows the commands to that specialist's kit — so every
  * tool a kit names has to have a command, or the kit is quietly smaller in the
  * mode it now runs in.

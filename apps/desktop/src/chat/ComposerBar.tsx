@@ -19,7 +19,7 @@
  * pushes `/harness effort`). Imports the tier/effort mapping — it does not
  * redefine it (state/model-selection + composer-bar-logic own that).
  */
-import { ProjectPicker } from '@pi-desktop/canvas';
+import { ProjectPicker } from '@bobble/canvas';
 import {
   ContextGauge,
   ContextGaugeTooltip,
@@ -28,7 +28,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { useMemo } from 'react';
 import { assignChat, createProject, useChatOrg } from '../state/chat-org';
 import { restartPi } from '../state/pi-connect';

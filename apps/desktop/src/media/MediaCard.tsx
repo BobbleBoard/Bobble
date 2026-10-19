@@ -30,7 +30,7 @@ import {
   IconShare,
   IconStudio3d,
   useCopyFeedback,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type JSX, type MouseEvent, useMemo, useRef, useState } from 'react';
 import { pdFileUrl } from '../chat/canvas/file-preview';
 import { ThreadAudio } from '../chat/ThreadAudio';

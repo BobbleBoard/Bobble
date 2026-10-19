@@ -3,11 +3,11 @@
  *
  * These are the single source of truth for the connector tool identifiers. They
  * live apart from {@link ./index.ts} (which pulls in typebox + the AppleScript /
- * sqlite runners) so other packages — notably `@pi-desktop/harness`'s toolset
+ * sqlite runners) so other packages — notably `@bobble/harness`'s toolset
  * presets — can import the names WITHOUT dragging in the whole extension.
  * Importing the constant (vs. hand-typing the string) makes a rename a COMPILE
  * error instead of a silent runtime miss (the same discipline as
- * `@pi-desktop/browser-use/tool-names`).
+ * `@bobble/browser-use/tool-names`).
  *
  * APPLE APPS IS A CONNECTOR NOW, OFF BY DEFAULT (the user, 2026-10-09: "have the
  * apple stuffs as a connector aswell, rather than having apple stuffs default").
@@ -18,7 +18,7 @@
  * apps on — a command is reached for where a prompt line is not.
  *
  * Re-exported from `./index.ts` and exposed as the
- * `@pi-desktop/mac-connectors/tool-names` subpath for cheap name-only imports.
+ * `@bobble/mac-connectors/tool-names` subpath for cheap name-only imports.
  */
 
 /** The apps the connector reaches, in the order the UI lists them. */
@@ -45,7 +45,7 @@ export const APPLE_APPS_BEFORE_NOTES: readonly AppleApp[] = [
  * The env the app sets at every pi spawn: the switched-on apps, comma-separated.
  * Empty or absent = the connector is off (only `apple status` registers).
  */
-export const APPLE_APPS_ENV = 'PI_DESKTOP_APPLE_APPS';
+export const APPLE_APPS_ENV = 'BOBBLE_APPLE_APPS';
 
 export const APPLE_CALENDAR_LIST_TOOL = 'apple_calendar_list';
 export const APPLE_CALENDAR_CREATE_TOOL = 'apple_calendar_create';
@@ -139,7 +139,7 @@ export function parseAppleApps(raw: string | undefined): AppleApp[] {
  * so a pi started any other way can read but never send. Empty = sending on
  * (still asked about every time — tool-bus confirmOutward).
  */
-export const APPLE_READ_ONLY_ENV = 'PI_DESKTOP_APPLE_READ_ONLY';
+export const APPLE_READ_ONLY_ENV = 'BOBBLE_APPLE_READ_ONLY';
 
 /** The apps a read-only switch governs: the ones that can send. (Mail only reads today.) */
 export const APPLE_SENDING_APPS: readonly AppleApp[] = ['messages'];

@@ -1,4 +1,4 @@
-import { normalizeChartSpec, pointCount } from '@pi-desktop/charts';
+import { normalizeChartSpec, pointCount } from '@bobble/charts';
 import {
   highlightCode,
   IconButton,
@@ -7,7 +7,7 @@ import {
   IconCopy,
   IconEye,
   useCopyFeedback,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Artifact } from './model.ts';
 import { defaultSurfaceRegistry, type SurfaceRegistry } from './registry.ts';

@@ -9,7 +9,7 @@
  * ./register.ts) under a distinct `gen-image` kind, so it never rewrites the
  * canvas core or collides with the built-in single-image media surface.
  */
-import { Spinner } from '@pi-desktop/ui';
+import { Spinner } from '@bobble/ui';
 
 export type GenCandidateStatus = 'pending' | 'generating' | 'done' | 'error';
 

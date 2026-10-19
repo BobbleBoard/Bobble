@@ -98,7 +98,7 @@ size recorded. Tested both directions.
 by `messageNeedsVision({ imageDataUris })` — which only sees images **the user
 attaches in the composer**. Every image the *model* produces missed it.
 
-**Fix:** the host publishes whether the server can see (`PI_DESKTOP_VISION`); a
+**Fix:** the host publishes whether the server can see (`BOBBLE_VISION`); a
 screenshot taken on a blind server records a want, spent at the next `agent_end`
 (never mid-turn — going multimodal restarts llama-server and would kill the turn
 that took the screenshot).

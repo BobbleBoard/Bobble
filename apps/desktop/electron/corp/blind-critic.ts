@@ -30,7 +30,7 @@
  * look hung for twelve minutes. That is why it runs ONCE, at handback, and never
  * per iteration: one prefill, not N. It is also why it is off unless asked for.
  */
-import { createLogger } from '@pi-desktop/shared';
+import { createLogger } from '@bobble/shared';
 import type { CorpModelHandle } from './role-agent';
 import { openRoleSession } from './role-agent';
 

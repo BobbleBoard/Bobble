@@ -1,5 +1,5 @@
 {
-  "name": "@pi-desktop/cluster",
+  "name": "@bobble/cluster",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.3.5",
+    "@types/node": "^24.13.2",
     "typescript": "^5.9.3",
     "vitest": "^3.2.4"
   }

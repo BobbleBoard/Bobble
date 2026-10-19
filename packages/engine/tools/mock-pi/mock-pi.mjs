@@ -47,7 +47,7 @@ log({
   gates: {
     PI_BOBBLE_3D_READY: process.env.PI_BOBBLE_3D_READY,
     PI_OMNISVG_READY: process.env.PI_OMNISVG_READY,
-    PI_DESKTOP_GEN_MEDIA: process.env.PI_DESKTOP_GEN_MEDIA,
+    BOBBLE_GEN_MEDIA: process.env.BOBBLE_GEN_MEDIA,
   },
 });
 

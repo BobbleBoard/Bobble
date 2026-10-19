@@ -39,7 +39,7 @@ import {
   PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import {
   type JSX,
   type ReactNode,

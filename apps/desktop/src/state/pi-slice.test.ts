@@ -1,4 +1,4 @@
-import { type ChatMsg, createEventRouter, type PiBridgeEvent } from '@pi-desktop/engine';
+import { type ChatMsg, createEventRouter, type PiBridgeEvent } from '@bobble/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { canDrainQueue, createPiSink, createQueueDrain, usePiStore } from './pi-slice';
 

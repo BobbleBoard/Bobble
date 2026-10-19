@@ -1,4 +1,4 @@
-import type { ChatMsg } from '@pi-desktop/engine';
+import type { ChatMsg } from '@bobble/engine';
 import { describe, expect, it } from 'vitest';
 import {
   type ContextGaugeView,
@@ -50,7 +50,7 @@ describe('classificationHover', () => {
  */
 describe('usesSandbox', () => {
   const proj = '/tmp/pi-rt8-project';
-  const sandbox = '/Users/user/.pi/desktop/sandbox/abc123';
+  const sandbox = '/Users/user/.bobble/sandbox/abc123';
 
   it('true when a project is selected but pi fell back to the conversation sandbox', () => {
     expect(usesSandbox(proj, sandbox)).toBe(true);

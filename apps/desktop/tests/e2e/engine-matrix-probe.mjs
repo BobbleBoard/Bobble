@@ -33,11 +33,11 @@ const ONLY = (process.env.ONLY ?? '').split(',').filter(Boolean);
 const SKIP = (process.env.SKIP ?? '').split(',').filter(Boolean);
 const OUT = process.env.OUT ?? path.join(tmpdir(), 'engine-matrix');
 mkdirSync(OUT, { recursive: true });
-const CACHE = process.env.PI_DESKTOP_CACHE_DIR ?? path.join(homedir(), '.cache', 'bobble');
+const CACHE = process.env.BOBBLE_CACHE_DIR ?? path.join(homedir(), '.cache', 'bobble');
 const home = probeHome('engine-matrix');
-mkdirSync(path.join(home, '.pi', 'desktop'), { recursive: true });
+mkdirSync(path.join(home, '.bobble'), { recursive: true });
 writeFileSync(
-  path.join(home, '.pi', 'desktop', 'settings.json'),
+  path.join(home, '.bobble', 'settings.json'),
   JSON.stringify({
     userMode: 'power',
     modelSelection: { mode: 'model', modelId: MODEL },
@@ -66,8 +66,8 @@ const app = await _electron.launch({
   env: {
     ...process.env,
     HOME: home,
-    PI_DESKTOP_CACHE_DIR: CACHE,
-    PI_DESKTOP_MODELS_DIR: process.env.PI_DESKTOP_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
+    BOBBLE_CACHE_DIR: CACHE,
+    BOBBLE_MODELS_DIR: process.env.BOBBLE_MODELS_DIR ?? REAL_LIBRARY_DEFAULT,
     PI_E2E: '1',
     PI_E2E_BACKGROUND: '1',
   },

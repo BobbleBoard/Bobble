@@ -29,8 +29,8 @@
 
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
+import type { DiagramTheme } from '@bobble/design-kit';
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
-import type { DiagramTheme } from '@pi-desktop/design-kit';
 import { Type } from '@sinclair/typebox';
 import { HANDMADE_MATH_NOTE, handmadeMathVisual } from './handmade-math.js';
 import { fixesToPush } from './math-open-fixes.js';

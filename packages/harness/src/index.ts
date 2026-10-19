@@ -1,5 +1,5 @@
 /**
- * @pi-desktop/harness — the Pi Desktop agent-harness pi extension (workstream W5).
+ * @bobble/harness — the Pi Desktop agent-harness pi extension (workstream W5).
  *
  * Loaded into a pi session via `-e /abs/path/to/packages/harness/src/index.ts`
  * (the default export is the extension factory). It wires:
@@ -28,14 +28,14 @@ import {
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
+import { currentAppleToolName } from '@bobble/mac-connectors/tool-names';
+import { isElidedArgument } from '@bobble/provider-llamacpp';
 import type {
   ExtensionAPI,
   ExtensionCommandContext,
   ExtensionContext,
 } from '@mariozechner/pi-coding-agent';
 import { createBashToolDefinition } from '@mariozechner/pi-coding-agent';
-import { currentAppleToolName } from '@pi-desktop/mac-connectors/tool-names';
-import { isElidedArgument } from '@pi-desktop/provider-llamacpp';
 
 /**
  * pi's tool context with `cwd` swapped for the shell's — everything else read
@@ -62,7 +62,7 @@ const ELIDED_ARGUMENT_REFUSAL =
   'earlier, longer argument was trimmed from the conversation, not something to run or write. ' +
   'Write the full command or text out again.';
 
-import { sharedConnectors, sharedTool, sharedToolNames } from '@pi-desktop/tool-bus';
+import { sharedConnectors, sharedTool, sharedToolNames } from '@bobble/tool-bus';
 import { registerCompactionGate } from './compaction-gate.js';
 import { corpToolEnabled, registerCreateHierarchyTool } from './corp/promote-tool.js';
 import { CREATE_PRODUCTION_HIERARCHY } from './corp/promotion.js';
@@ -387,7 +387,7 @@ export function withDefaultTimeout<T extends { execute: (...a: never[]) => unkno
   } as T;
 }
 
-export const packageName = '@pi-desktop/harness';
+export const packageName = '@bobble/harness';
 
 /**
  * Extension-status key carrying whether the system-prompt prefix is RESIDENT:
@@ -515,7 +515,7 @@ interface HarnessRuntime {
 export interface WireHarnessOptions {
   /**
    * The utility-model call powering the fixer, reviewer, and classifier
-   * escalation. Omitted → built from env (`PI_DESKTOP_UTILITY_*`); still absent →
+   * escalation. Omitted → built from env (`BOBBLE_UTILITY_*`); still absent →
    * every model-dependent feature degrades to heuristic/skip.
    */
   readonly callModel?: CallModel;
@@ -1133,7 +1133,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
    * their commits. The app allowlists this path for writes.
    */
   function checkpointRoot(): string {
-    return join(homedir(), '.pi', 'desktop', 'checkpoints');
+    return join(homedir(), '.bobble', 'checkpoints');
   }
 
   /**
@@ -1149,7 +1149,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
    * with generation on offered `media edit image` and nothing else, and the
    * model correctly concluded it could not make a sound effect.
    *
-   * `@pi-desktop/tool-bus` closes it. Every extension publishes its executors
+   * `@bobble/tool-bus` closes it. Every extension publishes its executors
    * into one process-level map as it registers them, so the CLI can dispatch
    * across the boundary. The registry capture stays as the first source — it is
    * this extension's own tools, and it is authoritative for them.
@@ -1210,7 +1210,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     }
     return narrowed;
   }
-  const toolCliMode = process.env.PI_DESKTOP_TOOL_CLI === '1';
+  const toolCliMode = process.env.BOBBLE_TOOL_CLI === '1';
   /** The call in flight, so a result can tell whether it is a verbatim repeat. */
   let lastCallInput: { tool: string; input: unknown } | null = null;
   /* The user: what the model actually looked at, per session — see ./modality.ts.
@@ -1298,7 +1298,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     options.verify?.detectCheck ?? ((cwd) => detectProjectCheck(makeFsProbe(cwd)));
 
   // The utility model powering fixer + reviewer + classifier escalation. Absent
-  // (no PI_DESKTOP_UTILITY_BASE_URL and no injected callModel) → those features
+  // (no BOBBLE_UTILITY_BASE_URL and no injected callModel) → those features
   // degrade to heuristic/skip; the rest of the harness is unaffected.
   /*
    * RE-RESOLVED, not captured once.
@@ -2309,7 +2309,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   // File-spill containment (blind-test round-2 #2): override pi's built-in
   // write/edit/read/ls so a RELATIVE path resolves against the resolved
   // sandbox/project cwd — never HOME — and mutating ops are fenced to the
-  // workspace + sandbox roots. No-op unless the desktop set PI_DESKTOP_FS_FENCE=1,
+  // workspace + sandbox roots. No-op unless the desktop set BOBBLE_FS_FENCE=1,
   // so a plain CLI `pi` user keeps the unfenced built-ins. See tools/sandbox-fs.ts.
   /*
    * All four resolve against the LIVE workspace (runtime.workspaceRoot), falling
@@ -2353,7 +2353,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
    *
    * liveRoot() calls resolveWorkspaceRoot, which CREATES its `_fallback`
    * directory when nothing resolves — and at registration time nothing has, so
-   * every launch left an empty ~/.pi/desktop/sandbox/_fallback behind. Measured
+   * every launch left an empty ~/.bobble/sandbox/_fallback behind. Measured
    * after purging the sandbox: it came straight back.
    *
    * The static value is irrelevant anyway: the spawnHook rewrites cwd on every
@@ -2875,7 +2875,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   /*
    * `math` — a maths or physics visual from a spec: plots with sliders,
    * figures, steps tied to them, one standard page, checked (math-tool.ts,
-   * @pi-desktop/mathviz). Pure TypeScript like the chart, so in every chat.
+   * @bobble/mathviz). Pure TypeScript like the chart, so in every chat.
    */
   const mathDeps: MathToolDeps = {
     bridge: readSubagentDepth(process.env) === 0 ? presentBridgeFromEnv() : null,
@@ -2902,7 +2902,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       render: (req) => drawDiagram(req),
       bridge: readSubagentDepth(process.env) === 0 ? diagramBridge : null,
       root: (ctxCwd) => resolveWorkspaceRoot(ctxCwd),
-      settingsKit: () => process.env.PI_DESKTOP_DESIGN_KIT,
+      settingsKit: () => process.env.BOBBLE_DESIGN_KIT,
     });
   }
 
@@ -3138,7 +3138,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         try {
           appendFileSync(
             dbg,
-            `cwd: process=${process.cwd()} workspace=${runtime.workspaceRoot ?? '-'} env=${process.env.PI_DESKTOP_WORKSPACE_ROOT ?? '-'} promptLine=${/Current working directory: (.*)$/m.exec(base)?.[1] ?? '-'}\n`,
+            `cwd: process=${process.cwd()} workspace=${runtime.workspaceRoot ?? '-'} env=${process.env.BOBBLE_WORKSPACE_ROOT ?? '-'} promptLine=${/Current working directory: (.*)$/m.exec(base)?.[1] ?? '-'}\n`,
           );
         } catch {
           /* diagnostic */

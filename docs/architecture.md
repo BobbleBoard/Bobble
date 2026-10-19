@@ -80,7 +80,7 @@ preload simplifies the toolchain. All *source* is strict ESM TypeScript.
   (`"exports": { ".": "./src/index.ts" }`); the app's bundler compiles them. No per-package
   build step; `typecheck` (`tsc --noEmit`) and `lint` run per package via Turbo.
 - **Dependency flow:** `apps/desktop` → `packages/*`; packages never import from apps;
-  `@pi-desktop/shared` imports from nothing (not even `electron` — see IPC below).
+  `@bobble/shared` imports from nothing (not even `electron` — see IPC below).
 - **tsconfig:** every package extends `packages/shared/tsconfig.base.json`
   (strict, ES2023, moduleResolution bundler, verbatimModuleSyntax, noUncheckedIndexedAccess).
 - TypeScript strict everywhere; no `any` except at validated process/wire boundaries
@@ -118,16 +118,16 @@ contract module, so any drift is a compile error on every side.
 ## Theming mechanism (proven in W0, filled in by W1)
 
 `<html data-flavor="claude|codex" data-mode="dark|light">` drives token resolution:
-`@pi-desktop/themes/themes.css` (generated from `packages/themes/src/tokens.ts` via
-`pnpm --filter @pi-desktop/themes generate`) defines the full `--pd-*` vocabulary per
+`@bobble/themes/themes.css` (generated from `packages/themes/src/tokens.ts` via
+`pnpm --filter @bobble/themes generate`) defines the full `--pd-*` vocabulary per
 attribute combo, and Tailwind's default palette is cleared (`--color-*: initial`) with
 utilities mapped via `@theme inline` onto `var(--pd-*)` only — so flipping the attributes
 restyles everything live, no reload. The Zustand theme store writes the attributes.
-`@pi-desktop/ui` primitives style exclusively through `--pd-*` tokens (plus the shared
-`pd-*` keyframes emitted alongside them); consumers load `@pi-desktop/themes/themes.css`
-and `@pi-desktop/ui/styles.css` once at the root.
+`@bobble/ui` primitives style exclusively through `--pd-*` tokens (plus the shared
+`pd-*` keyframes emitted alongside them); consumers load `@bobble/themes/themes.css`
+and `@bobble/ui/styles.css` once at the root.
 
-Code has a theme of its own on top of that: `@pi-desktop/code-themes` holds the house pair
+Code has a theme of its own on top of that: `@bobble/code-themes` holds the house pair
 (Bobble Light / Bobble Dark, checked to WCAG 4.5:1 on every surface the app paints code on,
 and never purple) and the well-known editor themes as typed palettes — syntax slots, diff
 rows, the terminal's sixteen ANSI colours. The generated theme sheet emits the house pair as

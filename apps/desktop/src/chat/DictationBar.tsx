@@ -15,7 +15,7 @@
  * what I said"; a frozen waveform reads as "it is working on that".
  */
 
-import { IconArrowUp, IconButton, IconClose } from '@pi-desktop/ui';
+import { IconArrowUp, IconButton, IconClose } from '@bobble/ui';
 import type { JSX } from 'react';
 import type { DictationPhase } from './useDictation';
 

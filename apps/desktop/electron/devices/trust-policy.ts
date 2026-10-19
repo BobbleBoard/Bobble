@@ -22,7 +22,7 @@
  * both sides), so an address that moves to another machine gets nothing.
  *
  * Pure functions over structural types: the identity shape matches
- * `@pi-desktop/cluster`'s `WhoisResult`, which the gateway will pass straight
+ * `@bobble/cluster`'s `WhoisResult`, which the gateway will pass straight
  * in (DEV-4), without this file depending on that package.
  */
 

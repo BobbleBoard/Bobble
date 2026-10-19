@@ -8,7 +8,7 @@
  */
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { buildOmniSvgRequest } from '@pi-desktop/gen-service';
+import { buildOmniSvgRequest } from '@bobble/gen-service';
 import { afterEach, describe, expect, it } from 'vitest';
 import { streamCompletion } from './omnisvg';
 

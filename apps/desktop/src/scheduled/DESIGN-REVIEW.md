@@ -391,7 +391,7 @@ value now, the value wanted, and the frame it is visible in.
 35. **Template icons are Unicode characters** (☀ ⟲ ✎ ◷ ✓ ↑ ⇢ ◎ ☰) rendered at
     13 px in the muted colour, each a different weight and optical size
     (`R/ship/ship-empty-bobble-dark.png`). The app has stroked icons
-    (`@pi-desktop/ui`), and `candidates/schedule/icons.tsx` already has all
+    (`@bobble/ui`), and `candidates/schedule/icons.tsx` already has all
     nine replacements in 32 px tiles (`R/cand-empty/cand-empty-bobble-dark.png`).
 
 36. **The h1 is 22 px regular (400)** where the candidate and the Model hub use

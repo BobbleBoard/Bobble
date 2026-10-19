@@ -4,7 +4,7 @@
  * PI_MCP_INTEGRATION=1 because it needs network on first run to fetch the npx
  * package. The mock-server suite is the always-on equivalent.
  *
- *   PI_MCP_INTEGRATION=1 pnpm --filter @pi-desktop/mcp-lite test
+ *   PI_MCP_INTEGRATION=1 pnpm --filter @bobble/mcp-lite test
  */
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

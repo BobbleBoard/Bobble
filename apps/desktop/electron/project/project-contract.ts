@@ -1,7 +1,7 @@
 /**
  * Project (working-folder) IPC contract. A "project" is just a named working
  * folder the app can scope pi's session cwd + the canvas file-tree root to. The
- * list + active id persist to `~/.pi/desktop/projects.json`. Composed into the
+ * list + active id persist to `~/.bobble/projects.json`. Composed into the
  * app-wide maps in ../ipc-contract.ts.
  */
 
@@ -95,7 +95,7 @@ export type ProjectInvokeMap = {
     response: { path: string | null };
   };
   /** Ensure (mkdir -p) and return a STABLE shared sandbox directory for a sidebar
-   * chat-org project that has no working folder — `~/.pi/desktop/sandbox/project-<id>`.
+   * chat-org project that has no working folder — `~/.bobble/sandbox/project-<id>`.
    * All of that project's projectless chats root here, so they share files while the
    * user only ever sees the project name. */
   'project:project-sandbox': {

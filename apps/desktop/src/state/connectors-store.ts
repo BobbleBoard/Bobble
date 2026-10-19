@@ -1,6 +1,6 @@
 /**
  * Renderer connectors state for the Connectors screen. Mirrors the
- * main-process `~/.pi/desktop/mcp-connectors.json` registry (via the connectors:*
+ * main-process `~/.bobble/mcp-connectors.json` registry (via the connectors:*
  * IPC), the full connector catalog, and the /Applications scan that powers
  * "Recommended for you". Mutations (install / enable / disable / remove) round-
  * trip through IPC and adopt the returned registry so the screen stays in sync.
@@ -14,7 +14,7 @@ import type {
   KnownConnector,
   McpRegistryConfig,
   McpServerConfig,
-} from '@pi-desktop/mcp-lite';
+} from '@bobble/mcp-lite';
 import { create } from 'zustand';
 import type {
   ConnectorToolListing,

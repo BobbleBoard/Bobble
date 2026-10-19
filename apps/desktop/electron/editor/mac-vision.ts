@@ -39,7 +39,7 @@ import {
   type VisionOcrParams,
   type VisionOcrResult,
   type VisionWarmResult,
-} from '@pi-desktop/pi-mac';
+} from '@bobble/pi-mac';
 
 /** The slice of MacVisionClient the executor drives (a fake in tests). */
 export interface VisionClientLike {

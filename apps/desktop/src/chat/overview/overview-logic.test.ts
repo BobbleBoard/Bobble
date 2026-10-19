@@ -1,4 +1,4 @@
-import type { ArtifactCandidate, ChatMsg } from '@pi-desktop/engine';
+import type { ArtifactCandidate, ChatMsg } from '@bobble/engine';
 import { describe, expect, it } from 'vitest';
 import {
   abbreviateHome,

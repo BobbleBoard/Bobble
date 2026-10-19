@@ -1,4 +1,4 @@
-import { IconTerminal } from '@pi-desktop/ui';
+import { IconTerminal } from '@bobble/ui';
 import { HarnessPanel } from '../panels/HarnessPanel';
 import type { SettingsSectionDef } from './types';
 

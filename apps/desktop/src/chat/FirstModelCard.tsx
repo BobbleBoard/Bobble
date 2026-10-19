@@ -13,7 +13,7 @@
  * Same card as a generation module's Download (`.pd-module-card`), so the two
  * read as one kind of thing.
  */
-import { sayIfRaw } from '@pi-desktop/shared';
+import { sayIfRaw } from '@bobble/shared';
 import { useEffect } from 'react';
 import {
   START_MODEL_ID,

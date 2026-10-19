@@ -21,9 +21,9 @@ import {
   type OpenWithApp,
   planEditAnimation,
   useCanvasTabs,
-} from '@pi-desktop/canvas';
-import type { ChatMsg } from '@pi-desktop/engine';
-import type { DiffFileData } from '@pi-desktop/ui';
+} from '@bobble/canvas';
+import type { ChatMsg } from '@bobble/engine';
+import type { DiffFileData } from '@bobble/ui';
 import { useEffect, useReducer, useRef } from 'react';
 import { usePiStore } from '../../state/pi-slice';
 import { useProjectStore } from '../../state/project-store';

@@ -10,7 +10,7 @@
  * One job carries every candidate seed: the adapter POSTs one prompt per seed
  * and the picture lands as `candidate` events, the same as an mflux batch.
  */
-import type { ComfyJobSpec, GenJob, ModalityModel } from '@pi-desktop/gen-service';
+import type { ComfyJobSpec, GenJob, ModalityModel } from '@bobble/gen-service';
 
 export interface ComfyImageJobParams {
   readonly prompt: string;

@@ -9,7 +9,7 @@
  * schemas mode its name is one more word in the `capability` menu. Every byte
  * of the summary is in the canonical prompt where it shows (PLAN.md R8).
  */
-import { BLENDER_TOOLS } from '@pi-desktop/mac-connectors/tool-names';
+import { BLENDER_TOOLS } from '@bobble/mac-connectors/tool-names';
 import type { Capability } from './types.js';
 
 export const blender: Capability = {

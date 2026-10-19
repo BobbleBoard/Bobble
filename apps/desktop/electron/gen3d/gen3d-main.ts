@@ -10,14 +10,14 @@
  * a cheap TS-side installed probe (stamp files), and every action returns a
  * clear error instead of pretending.
  *
- * Artifacts land under ~/.pi/desktop/sandbox/gen3d/<jobId>/ — inside the
+ * Artifacts land under ~/.bobble/sandbox/gen3d/<jobId>/ — inside the
  * pd-file fence — while model weights live in ~/.cache/pi-desktop/gen3d/.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import * as path from 'node:path';
-import { default3dModel, type GenEvent, getModel } from '@pi-desktop/gen-service';
+import { default3dModel, type GenEvent, getModel } from '@bobble/gen-service';
 import {
   CORE_MODULE_MODELS,
   consumeNdjsonStream,
@@ -38,14 +38,14 @@ import {
   specTotalBytes,
   TRELLIS_RESOLUTIONS,
   toSidecarRegistry,
-} from '@pi-desktop/gen3d-engine';
+} from '@bobble/gen3d-engine';
 import {
   createIpcEventSender,
   createLogger,
   type IpcHandlers,
   registerIpcHandlers,
-} from '@pi-desktop/shared';
-import { ensureUv } from '@pi-desktop/web-tools';
+} from '@bobble/shared';
+import { ensureUv } from '@bobble/web-tools';
 import { app, BrowserWindow, type IpcMain, shell, type WebContents } from 'electron';
 import type { Run3dFn } from '../gen/gen-manager';
 import { GenModuleMissingError, moduleMissingMessage } from '../gen/gen-modules';
@@ -120,7 +120,7 @@ function prebuiltDir(): string {
 function sidecarScriptPath(): string {
   const override = process.env.GEN3D_PY_DIR;
   if (override !== undefined && override.length > 0) return path.join(override, 'server.py');
-  // Packaged app: the @pi-desktop/gen3d-engine dependency is copied into the
+  // Packaged app: the @bobble/gen3d-engine dependency is copied into the
   // asar and UNPACKED to real disk (electron-builder.yml asarUnpack), because
   // uv/python cannot exec a script from inside the asar.
   const packaged = path.join(

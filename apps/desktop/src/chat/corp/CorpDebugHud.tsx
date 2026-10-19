@@ -1,6 +1,6 @@
 /**
  * CORP LIVE ACTIVITY HUD — a dev diagnostic overlay (shown only when the corp env
- * override `?corp` is set, i.e. a `PI_DESKTOP_CORP=1` / observed run) that answers,
+ * override `?corp` is set, i.e. a `BOBBLE_CORP=1` / observed run) that answers,
  * at every instant: what does the system BELIEVE it is doing right now, and what
  * SHOULD the canvas be showing? It reads the same corp store the feed/canvas do,
  * so a "frozen with no streaming" moment can be diagnosed on the spot:
@@ -23,7 +23,7 @@ import { type CorpBlock, shownCorpNode, useCorpStore } from '../../state/corp-st
  * diagnostic, never shown to a settings-enabled user. */
 // The visual HUD is a DEV diagnostic — it must NOT ride the `?corp` feature flag
 // (that's just "corp mode is on", which every corp user has). It requires its own
-// explicit opt-in `?corphud` (PI_DESKTOP_CORP_HUD=1), so a normal corp run shows
+// explicit opt-in `?corphud` (BOBBLE_CORP_HUD=1), so a normal corp run shows
 // no debug overlay.
 function hudEnabled(): boolean {
   try {

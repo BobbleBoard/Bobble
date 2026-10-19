@@ -19,13 +19,13 @@ import {
   nodeElapsedMs,
   reduceSituation,
   type SituationState,
-} from '@pi-desktop/canvas';
+} from '@bobble/canvas';
 import type {
   CoordinationEvent,
   OrgChartView,
   OrgNodeView,
   WorkerActivityEvent,
-} from '@pi-desktop/coordination';
+} from '@bobble/coordination';
 import { create } from 'zustand';
 
 /**

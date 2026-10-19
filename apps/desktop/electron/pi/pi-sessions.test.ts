@@ -1,4 +1,4 @@
-import type { PiBridgeEvent } from '@pi-desktop/engine';
+import type { PiBridgeEvent } from '@bobble/engine';
 import { describe, expect, it } from 'vitest';
 import { createPiSessions, type SessionBridge, type SessionSender } from './pi-sessions';
 

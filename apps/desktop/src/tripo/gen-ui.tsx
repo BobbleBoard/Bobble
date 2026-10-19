@@ -15,7 +15,7 @@
  *    live message ("Geometry done — texturing (step 12/30)…"), the input-image
  *    thumbnail, and Cancel. Geometry lands in the viewer the moment it exists.
  */
-import { sayIfRaw } from '@pi-desktop/shared';
+import { sayIfRaw } from '@bobble/shared';
 import type { CSSProperties, JSX } from 'react';
 import { useEffect, useRef } from 'react';
 import type { Gen3dModelId, Gen3dRole } from '../../electron/gen3d/gen3d-contract';

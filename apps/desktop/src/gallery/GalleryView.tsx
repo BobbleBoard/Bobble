@@ -1,11 +1,11 @@
 /**
- * Dev-only component gallery (W1R): every @pi-desktop/ui component in a
+ * Dev-only component gallery (W1R): every @bobble/ui component in a
  * labeled, scrollable grid so real builds allow click-through review of the
  * spec-book components under all four themes (toggles live in App.tsx).
  * No engine/store coupling — presentational demo data only.
  */
 
-import { type Artifact, Canvas } from '@pi-desktop/canvas';
+import { type Artifact, Canvas } from '@bobble/canvas';
 import {
   ActivityGroupCard,
   ActivityRow,
@@ -80,7 +80,7 @@ import {
   TooltipProvider,
   TopBar,
   TopBarTitle,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {

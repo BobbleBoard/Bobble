@@ -34,7 +34,7 @@
  * multiplier has to quote the pessimistic one.
  */
 
-import type { GpuVendor } from '@pi-desktop/inference';
+import type { GpuVendor } from '@bobble/inference';
 
 export type EnginePlatform = 'darwin' | 'win32' | 'linux';
 

@@ -116,7 +116,7 @@ function fakeSpawn(reply: Record<string, unknown> | null, stderrLines: string[] 
 
 const ENV = {
   PI_OFFICE_GEN_DIR: fileURLToPath(new URL('../../../../tools/office-gen', import.meta.url)),
-  PI_DESKTOP_UTILITY_BASE_URL: 'http://127.0.0.1:4242/v1',
+  BOBBLE_UTILITY_BASE_URL: 'http://127.0.0.1:4242/v1',
   PI_OFFICE_GEN_PYTHON: '/usr/bin/python3',
 };
 

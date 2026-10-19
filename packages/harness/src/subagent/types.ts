@@ -26,7 +26,7 @@ export const SPAWN_SUBAGENT_TOOL_NAME = 'spawn_subagent';
  * subagents can't recursively spawn subagents (nested subagents are deferred —
  * flip {@link maxSubagentDepth} to allow them).
  */
-export const SUBAGENT_DEPTH_ENV = 'PI_DESKTOP_SUBAGENT_DEPTH';
+export const SUBAGENT_DEPTH_ENV = 'BOBBLE_SUBAGENT_DEPTH';
 
 /** Max nesting depth at which the spawn tool is registered. v1 = 1 (top level
  * only). Raising this enables nested subagents. */

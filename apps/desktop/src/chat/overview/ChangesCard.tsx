@@ -4,7 +4,7 @@
  * here (no commit, no pull request), so the action is the one that is real:
  * show the folder in Finder. Hidden while the chat has changed nothing.
  */
-import { Button } from '@pi-desktop/ui';
+import { Button } from '@bobble/ui';
 import { useMemo } from 'react';
 import { usePiStore } from '../../state/pi-slice';
 import { OverviewCard } from './OverviewCard';

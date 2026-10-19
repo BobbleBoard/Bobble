@@ -8,7 +8,7 @@
  * way through → report when the geometry actually became visible relative to
  * when the engine said it existed.
  *
- * Long (minutes). `pnpm --filter @pi-desktop/desktop build` first.
+ * Long (minutes). `pnpm --filter @bobble/desktop build` first.
  */
 import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -36,7 +36,7 @@ const app = await electron.launch({
     HOME: home,
     PI_BIN: mockPi,
     PI_E2E: '1',
-    PI_DESKTOP_TRIPO: '1',
+    BOBBLE_TRIPO: '1',
     GEN3D_CACHE_DIR: path.join(homedir(), '.cache/bobble/gen3d'),
   },
 });

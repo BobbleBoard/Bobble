@@ -1,5 +1,5 @@
 {
-  "name": "@pi-desktop/browser-use",
+  "name": "@bobble/browser-use",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
-    "@pi-desktop/shared": "workspace:*",
+    "@bobble/shared": "workspace:*",
     "@types/jsdom": "^28.0.3",
     "@types/node": "^24.13.2",
     "jsdom": "^29.1.1",
@@ -26,7 +26,7 @@
   },
   "dependencies": {
     "@mariozechner/pi-coding-agent": "0.68.1",
-    "@pi-desktop/tool-bus": "workspace:*",
+    "@bobble/tool-bus": "workspace:*",
     "@sinclair/typebox": "^0.34.49"
   }
 }

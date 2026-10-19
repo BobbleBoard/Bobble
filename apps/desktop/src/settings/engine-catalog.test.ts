@@ -4,7 +4,7 @@
  * cannot run it wastes a download and ends in a failure the user can't explain.
  */
 
-import { LLAMACPP_VARIANTS } from '@pi-desktop/inference/llamacpp-variants';
+import { LLAMACPP_VARIANTS } from '@bobble/inference/llamacpp-variants';
 import { describe, expect, it } from 'vitest';
 import {
   baselineEngine,

@@ -1,4 +1,4 @@
-import type { PiBridgeEvent } from '@pi-desktop/engine';
+import type { PiBridgeEvent } from '@bobble/engine';
 import { describe, expect, it, vi } from 'vitest';
 import { type ChildBridge, createChildAgents } from './child-agents';
 
@@ -126,7 +126,7 @@ describe('createChildAgents', () => {
  * can do any of these as specialist workflows, with just these tools loaded".
  *
  * The kind has to survive all the way to createChildBridge, because that is
- * where it becomes PI_DESKTOP_SPECIALIST on the child's env and the child's
+ * where it becomes BOBBLE_SPECIALIST on the child's env and the child's
  * harness pins its tool set from it. Both spawn paths are covered: the bridge
  * uses spawnAndWait, the renderer uses spawn, and it would be easy to wire one
  * and not the other — so this asserts both.

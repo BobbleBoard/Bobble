@@ -13,7 +13,7 @@
  *   5. buildOrgChartQueue → sanitize (drop dangling deps, de-collide slots, drop
  *      duplicate ids) → edges → acyclicity (break cycles deterministically) → queue.
  *
- * It reuses @pi-desktop/harness/corp end to end and NEVER launches a server —
+ * It reuses @bobble/harness/corp end to end and NEVER launches a server —
  * you point it at one. Slice 2 is PLANNING ONLY: no dispatch, engineers, merge,
  * or review are exercised.
  *

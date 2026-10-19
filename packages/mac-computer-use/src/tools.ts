@@ -80,7 +80,7 @@ export {
   MAC_TYPE_TOOL,
 } from './tool-names.js';
 
-import { shareTool } from '@pi-desktop/tool-bus';
+import { shareTool } from '@bobble/tool-bus';
 import { type Embedder, nearMissNote, type PageLine, searchPageBoth } from './page-search.js';
 import {
   CHROME_CLICK_TOOL,

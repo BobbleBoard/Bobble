@@ -664,7 +664,7 @@ describe('event router — bridge exit finalizes the in-flight turn', () => {
 });
 
 describe('event router — harness ask_user (rich QuestionCard over input)', () => {
-  const sentinel = 'PI_DESKTOP_ASK_USER::v1::';
+  const sentinel = 'BOBBLE_ASK_USER::v1::';
 
   it('decodes a sentinel-tagged input placeholder into a synthetic askUser dialog', () => {
     const { sink, route } = makeRouter();

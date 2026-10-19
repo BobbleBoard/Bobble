@@ -143,10 +143,10 @@ export function locateFile(requested: string, roots: readonly string[]): string 
 
 const AGENT_DIR = path.join(HOME, '.pi', 'agent');
 const SESSIONS_DIR = path.join(AGENT_DIR, 'sessions');
-const PROJECTS_PATH = path.join(HOME, '.pi', 'desktop', 'projects.json');
+const PROJECTS_PATH = path.join(HOME, '.bobble', 'projects.json');
 /** Chats the user deleted — see session-tombstones.ts for why they are remembered. */
 const tombstones = createSessionTombstones({
-  storePath: path.join(HOME, '.pi', 'desktop', 'deleted-sessions.json'),
+  storePath: path.join(HOME, '.bobble', 'deleted-sessions.json'),
 });
 
 function safeRead(file: string): string | null {
@@ -847,23 +847,23 @@ function allowedWriteRoots(): string[] {
   for (const p of sessionCwdRoots()) roots.add(normalizeRoot(p));
   roots.add(normalizeRoot(AGENT_DIR));
   // Per-conversation sandbox base (Wave D): pi is spawned rooted at
-  // `~/.pi/desktop/sandbox/<conversationId>/` when no project is selected, so
+  // `~/.bobble/sandbox/<conversationId>/` when no project is selected, so
   // the canvas live-editor must be able to save there too — even before pi has
   // recorded a session for that cwd (which is when it would show up via
   // sessionCwdRoots). Allowing the base covers every conversation's sandbox;
   // the realpath/O_NOFOLLOW checks below still fence out any symlink escape.
   roots.add(normalizeRoot(sandboxBaseDir()));
-  // Scheduled runs write their deliverables under ~/.pi/desktop/scheduled-runs;
+  // Scheduled runs write their deliverables under ~/.bobble/scheduled-runs;
   // the past-runs view serves them back through pd-file://, which fences to these
   // roots. Read AND write, since main writes the run's output here.
-  roots.add(normalizeRoot(path.join(HOME, '.pi', 'desktop', 'scheduled-runs')));
+  roots.add(normalizeRoot(path.join(HOME, '.bobble', 'scheduled-runs')));
   /*
    * Per-turn file checkpoints (harness verify/checkpoints.ts): a copy of every
    * file a turn is about to change, so the user can put one back. Written by
    * the pi child through the fenced tools, which is why it has to be a root —
    * without it the safety net is refused by the safety net.
    */
-  roots.add(normalizeRoot(path.join(HOME, '.pi', 'desktop', 'checkpoints')));
+  roots.add(normalizeRoot(path.join(HOME, '.bobble', 'checkpoints')));
   /*
    * WHERE GENERATED MEDIA LANDS. `~/Bobble/generated` is the app's OWN output
    * directory — every image, video and audio file a generation writes — and it

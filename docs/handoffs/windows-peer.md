@@ -44,7 +44,7 @@ tailscale status --json | Select-Object -First 20
 ```powershell
 pnpm install
 pnpm check
-pnpm --filter @pi-desktop/desktop build
+pnpm --filter @bobble/desktop build
 ```
 
 Expect: POSIX assumptions in scripts, `/`-joined paths, shelling out to `sh`,

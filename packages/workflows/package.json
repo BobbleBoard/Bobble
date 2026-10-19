@@ -1,5 +1,5 @@
 {
-  "name": "@pi-desktop/workflows",
+  "name": "@bobble/workflows",
   "version": "0.0.0",
   "private": true,
   "type": "module",

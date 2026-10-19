@@ -42,7 +42,7 @@ const say = (m) => console.log(`${((Date.now() - t0) / 1000).toFixed(1)}s  ${m}`
 const app = await _electron.launch({
   args: ['.', `--user-data-dir=${mkdtempSync(path.join(tmpdir(), 'chat-cap-udd-'))}`],
   cwd: process.cwd(),
-  env: { ...process.env, PI_E2E: '1', PI_E2E_BACKGROUND: '1', PI_DESKTOP_GEN: '1' },
+  env: { ...process.env, PI_E2E: '1', PI_E2E_BACKGROUND: '1', BOBBLE_GEN: '1' },
 });
 
 let frames = 0;
@@ -280,7 +280,7 @@ try {
       );
       say(`reserve restored (${previousReserve ?? 'default'})`);
     } catch {
-      /* the window is gone; check ~/.pi/desktop/settings.json by hand */
+      /* the window is gone; check ~/.bobble/settings.json by hand */
     }
   }
   await app.close().catch(() => {});

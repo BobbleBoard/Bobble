@@ -1,4 +1,4 @@
-import { FileGlyph, FolderGlyph, IconClose, Spinner } from '@pi-desktop/ui';
+import { FileGlyph, FolderGlyph, IconClose, Spinner } from '@bobble/ui';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ExpandedScrim } from '../media/ExpandedScrim';

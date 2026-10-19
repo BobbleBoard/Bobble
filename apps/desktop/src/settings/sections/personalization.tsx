@@ -1,4 +1,4 @@
-import { IconPencil } from '@pi-desktop/ui';
+import { IconPencil } from '@bobble/ui';
 import { PersonalizationPanel } from '../panels/PersonalizationPanel';
 import type { SettingsSectionDef } from './types';
 

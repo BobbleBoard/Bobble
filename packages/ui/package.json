@@ -1,5 +1,5 @@
 {
-  "name": "@pi-desktop/ui",
+  "name": "@bobble/ui",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -20,8 +20,8 @@
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
     "@ladle/react": "^5.1.1",
-    "@pi-desktop/shared": "workspace:*",
-    "@pi-desktop/themes": "workspace:*",
+    "@bobble/shared": "workspace:*",
+    "@bobble/themes": "workspace:*",
     "@types/katex": "^0.16.8",
     "@types/node": "^26.1.0",
     "@types/react": "^19.2.17",

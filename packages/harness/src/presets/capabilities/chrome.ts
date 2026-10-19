@@ -8,7 +8,7 @@
  * change (the snapshot test in ../../prompt, the prefix ledger, a BENCH TTFT
  * check; PLAN.md R8).
  */
-import { CHROME_TOOL_NAMES } from '@pi-desktop/mac-computer-use/tool-names';
+import { CHROME_TOOL_NAMES } from '@bobble/mac-computer-use/tool-names';
 import type { Capability } from './types.js';
 
 export const chrome: Capability = {

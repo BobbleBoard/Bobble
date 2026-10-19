@@ -8,17 +8,17 @@
  * routes to a canvas tab instead of expanding inline. No React here — unit-testable.
  */
 
-import type { CanvasTabSpec } from '@pi-desktop/canvas';
-import type { AssistantMsg, ContentBlock, ToolResultMsg } from '@pi-desktop/engine';
-import { findToolCallOpener } from '@pi-desktop/provider-llamacpp/repair';
+import type { CanvasTabSpec } from '@bobble/canvas';
+import type { AssistantMsg, ContentBlock, ToolResultMsg } from '@bobble/engine';
+import { findToolCallOpener } from '@bobble/provider-llamacpp/repair';
 import type {
   ActivityStepData,
   ActivityStepKind,
   DiffFileData,
   WebSearchResultData,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
 // Deep source import of the PURE connector-icons module (only pulls
-// `simple-icons`), NOT the `@pi-desktop/mcp-lite` barrel — value-importing the
+// `simple-icons`), NOT the `@bobble/mcp-lite` barrel — value-importing the
 // barrel would drag the MCP/pi SDK into the renderer bundle and break `vite build`
 // (the renderer-barrel gotcha). Same sanctioned deep-path seam
 // `HarnessStatus.tsx`/`composer-bar-logic.ts` use for harness/src.

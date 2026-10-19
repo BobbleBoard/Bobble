@@ -1,4 +1,4 @@
-import { Button, Spinner } from '@pi-desktop/ui';
+import { Button, Spinner } from '@bobble/ui';
 import { useEffect, useRef, useState } from 'react';
 // The three.js runtime + addon loaders are imported at module scope ON PURPOSE:
 // this surface is consumed through React.lazy, so keeping the heavy imports here

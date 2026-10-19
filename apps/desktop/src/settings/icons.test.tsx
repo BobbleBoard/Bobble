@@ -6,7 +6,7 @@ import { IconCheckCircle, IconCpu, IconDownload, IconShield, IconWarning } from 
  * THE APP-LOCAL ICONS ARE PART OF THE SHARED SET, OR THEY ARE NOT.
  *
  * This module's own docstring promises these glyphs "compose identically" with
- * @pi-desktop/ui's frozen set — and for a long time they did not, because the
+ * @bobble/ui's frozen set — and for a long time they did not, because the
  * wrapper omitted the `.pd-icon` class the shared one applies. Two consequences,
  * both invisible until one of these sat beside a shared glyph:
  *

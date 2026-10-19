@@ -43,7 +43,7 @@ let stamp = Date.now() - 30 * 3600_000;
 const mkSession = (name, text, stepMs) => {
   stamp += stepMs;
   const l = (o) => JSON.stringify(o);
-  const cwd = path.join(home, '.pi/desktop/sandbox', `conv-${name}`);
+  const cwd = path.join(home, '.bobble/sandbox', `conv-${name}`);
   writeFileSync(
     path.join(sessionsDir, `${name}.jsonl`),
     [

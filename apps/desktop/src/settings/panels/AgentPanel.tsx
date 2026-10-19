@@ -5,7 +5,7 @@
  * `/harness preset <x>` directly (pi-connect) and reflects the harness's live
  * active task class. The descriptions mirror what each level actually changes.
  */
-import { SegmentedControl } from '@pi-desktop/ui';
+import { SegmentedControl } from '@bobble/ui';
 import type { EffortLevel, PermissionMode } from '../../../electron/settings/settings-contract';
 import { useSettingsStore } from '../../state/settings-store';
 import { SettingRow, SettingSection } from '../parts';

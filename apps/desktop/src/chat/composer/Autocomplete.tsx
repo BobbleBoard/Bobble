@@ -3,7 +3,7 @@
  * the parent owns the item list, selection index, and pick handler. Anchored
  * above the composer input; sections group files/skills/plugins/commands.
  */
-import { IconConnector, IconFile, IconSearch, IconTerminal, Kbd } from '@pi-desktop/ui';
+import { IconConnector, IconFile, IconSearch, IconTerminal, Kbd } from '@bobble/ui';
 import type { ReactNode } from 'react';
 
 export type AcItemKind = 'file' | 'command' | 'plugin' | 'skill' | 'connector';

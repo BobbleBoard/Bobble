@@ -10,8 +10,8 @@
  * tokens and as a share of the window), each tool's schema, and Compact.
  * Measuring and calibration live in context-breakdown.ts.
  */
-import { replyReserveTokens } from '@pi-desktop/provider-llamacpp/context-trim';
-import { Button, IconChevronRight, Tooltip } from '@pi-desktop/ui';
+import { replyReserveTokens } from '@bobble/provider-llamacpp/context-trim';
+import { Button, IconChevronRight, Tooltip } from '@bobble/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useGroundTruth } from '../../state/advanced-store';
 import { useCorpStore } from '../../state/corp-store';

@@ -12,7 +12,7 @@
  * footer component pulls in `window`-touching modules).
  */
 
-// Imported from the harness SOURCE (not the barrel): the '@pi-desktop/harness'
+// Imported from the harness SOURCE (not the barrel): the '@bobble/harness'
 // barrel drags the extension + pi-coding-agent SDK into the renderer bundle and
 // breaks `vite build`; tier.ts is pure + browser-safe. See auto-router.ts.
 import {

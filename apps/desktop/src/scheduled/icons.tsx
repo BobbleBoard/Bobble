@@ -3,7 +3,7 @@
  * drawn in the same 16-box / 1.5-stroke / `.pd-icon` recipe as packages/ui
  * icons.tsx so they take the app's stroke token and sit on the same baseline.
  */
-import { iconBaseStyle } from '@pi-desktop/ui';
+import { iconBaseStyle } from '@bobble/ui';
 import type { SVGProps } from 'react';
 
 type P = SVGProps<SVGSVGElement> & { size?: number };

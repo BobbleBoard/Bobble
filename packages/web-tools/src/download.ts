@@ -1,7 +1,7 @@
 /**
  * Minimal streamed, sha256-verified file downloader.
  *
- * A deliberately small, self-contained mirror of @pi-desktop/inference's
+ * A deliberately small, self-contained mirror of @bobble/inference's
  * downloader (this package must not depend on inference). The uv binary is
  * ~22MB, so this skips the resume/`.part` machinery inference needs for
  * multi-GB GGUFs and just streams to a temp file, hashes, verifies, and renames.

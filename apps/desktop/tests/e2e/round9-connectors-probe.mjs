@@ -7,7 +7,7 @@
  *      (mcp-connectors.json .mode) AND is reflected in the renderer settings
  *      store (window.__settings_store). [The tool-registry wiring itself — the
  *      generated pi-tool shim dir + socket + PATH injection — lives in the pi
- *      child via @pi-desktop/mcp-lite and is covered by that package's unit
+ *      child via @bobble/mcp-lite and is covered by that package's unit
  *      tests, out of reach of a mock-pi desktop probe.]
  *  #9  SKILLS: skills are rows in the one list, under their own section; a
  *      skill's "+" COPIES it into the isolated skills dir
@@ -30,8 +30,8 @@ const { page, check, finish, home } = await launchApp('round9-connectors-probe',
   waitFor: '[data-testid="composer-input"]',
 });
 
-const settingsPath = path.join(home, '.pi', 'desktop', 'settings.json');
-const mcpPath = path.join(home, '.pi', 'desktop', 'mcp-connectors.json');
+const settingsPath = path.join(home, '.bobble', 'settings.json');
+const mcpPath = path.join(home, '.bobble', 'mcp-connectors.json');
 const skillFile = path.join(home, '.pi', 'agent', 'skills', 'code-review', 'SKILL.md');
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 

@@ -16,7 +16,7 @@
 # Signing with a self-signed certificate instead gives a requirement that does
 # not move:
 #
-#   designated => identifier "app.pidesktop.desktop" and certificate leaf = H"…"
+#   designated => identifier "app.bobble.desktop" and certificate leaf = H"…"
 #
 # The certificate is not trusted by the system (nor does it need to be — this is
 # not Gatekeeper distribution, and a locally built app carries no quarantine

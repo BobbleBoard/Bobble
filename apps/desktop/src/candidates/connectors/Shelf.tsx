@@ -14,7 +14,7 @@
  * of overlapping it; the empty state says what to clear and clears it. The
  * slide-over sheet that reflows the list is what Shelf+ replaces.
  */
-import { Button, IconClose, IconPlus, IconSearch, ScrollArea, Tooltip } from '@pi-desktop/ui';
+import { Button, IconClose, IconPlus, IconSearch, ScrollArea, Tooltip } from '@bobble/ui';
 import { type JSX, useMemo, useState } from 'react';
 import { AddServerDialog } from '../../connectors/AddServerDialog';
 import {

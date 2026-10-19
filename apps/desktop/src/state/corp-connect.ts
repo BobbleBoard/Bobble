@@ -16,7 +16,7 @@ import type {
   ProductPeek,
   TaskContext,
   WorkerTranscriptView,
-} from '@pi-desktop/coordination';
+} from '@bobble/coordination';
 import { forgetJob, noteAgentJob } from './chat-jobs';
 import { resolveEffort } from './model-selection';
 import { conversationId as piConversationId, resolvedWorkspace } from './pi-connect';

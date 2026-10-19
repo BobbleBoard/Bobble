@@ -68,10 +68,10 @@ if (!existsSync(inputPath)) {
 const before = new Set(existsSync(outRoot) ? readdirSync(outRoot) : []);
 
 const { page, shot, check, finish, shotDir } = await launchApp('image-edit-real-probe', {
-  // `?gen=1` is main.ts's surfacing of PI_DESKTOP_GEN — generation is behind an
+  // `?gen=1` is main.ts's surfacing of BOBBLE_GEN — generation is behind an
   // experimental flag, and a probe should not have to write the user's settings
   // to get at it.
-  env: { HOME: home, PI_DESKTOP_GEN: '1' },
+  env: { HOME: home, BOBBLE_GEN: '1' },
   realCache: true,
   args: ['--', '--piE2E=1'],
   timeout: 60_000,

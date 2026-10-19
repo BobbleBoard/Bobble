@@ -21,7 +21,7 @@
  * apart from the centre — and reports back what the file actually has, so the
  * strip never offers a Skeleton for a model without one.
  */
-import { GLTFLoader, OrbitControls, RoomEnvironment, THREE } from '@pi-desktop/canvas/three';
+import { GLTFLoader, OrbitControls, RoomEnvironment, THREE } from '@bobble/canvas/three';
 import { type JSX, useEffect, useMemo, useRef, useState } from 'react';
 import { disableMipmaps } from '../tripo/generated-mesh';
 import { countParts, createModelView, fileFacts, type ModelView } from './model-view';

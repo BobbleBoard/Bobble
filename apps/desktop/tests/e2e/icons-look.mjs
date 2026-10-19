@@ -21,7 +21,7 @@ mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const home = probeHome('icons-look');
-const registryFile = path.join(home, '.pi', 'desktop', 'mcp-connectors.json');
+const registryFile = path.join(home, '.bobble', 'mcp-connectors.json');
 mkdirSync(path.dirname(registryFile), { recursive: true });
 // A stand-in server: answers the handshake and tools/list, touches nothing.
 const fakeServer = path.join(home, 'fake-calendar-mcp.mjs');

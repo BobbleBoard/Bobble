@@ -13,7 +13,7 @@ afterEach(() => resetStorageRowsForTests());
 
 const memoryRow: StorageNode = {
   name: 'Memory',
-  path: '/h/.pi/desktop/memory',
+  path: '/h/.bobble/memory',
   bytes: 300,
   kind: 'dir',
   note: 'What Bobble learned',
@@ -29,7 +29,7 @@ describe('storage rows (the W0 registry)', () => {
   it("collects each provider's rows and roots, in registration order", async () => {
     registerStorageRows({
       id: 'memory',
-      roots: () => ['/h/.pi/desktop/memory'],
+      roots: () => ['/h/.bobble/memory'],
       rows: () => [memoryRow],
     });
     registerStorageRows({
@@ -38,7 +38,7 @@ describe('storage rows (the W0 registry)', () => {
       rows: async () => [{ ...memoryRow, name: 'Training runs', path: '/h/Bobble/Training' }],
     });
     expect((await featureStorageRows()).map((r) => r.name)).toEqual(['Memory', 'Training runs']);
-    expect(featureStorageRoots()).toEqual(['/h/.pi/desktop/memory', '/h/Bobble/Training']);
+    expect(featureStorageRoots()).toEqual(['/h/.bobble/memory', '/h/Bobble/Training']);
   });
 
   it('a provider whose scan fails is reported and left out; the rest still show', async () => {

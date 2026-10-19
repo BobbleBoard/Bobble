@@ -18,7 +18,7 @@
  * A SWITCH APPLIES TO THIS CHAT (../connectors/apply-to-chat.ts): the chat's own
  * session is re-opened once the person stops flipping and no reply is running.
  */
-import { type AddMenuEntry, IconCompass, IconConnector, IconSettings } from '@pi-desktop/ui';
+import { type AddMenuEntry, IconCompass, IconConnector, IconSettings } from '@bobble/ui';
 import { useEffect, useMemo } from 'react';
 import {
   APPLE_APPS_ID,

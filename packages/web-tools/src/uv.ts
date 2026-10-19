@@ -1,6 +1,6 @@
 /**
  * uv runtime bootstrap — self-contained in this package (W6 owns its Python
- * runtime independently of @pi-desktop/inference).
+ * runtime independently of @bobble/inference).
  *
  * Detects an existing `uv` on PATH first; otherwise downloads the pinned
  * standalone uv build FOR THIS MACHINE (uv-platform.ts picks it: macOS arm64 /

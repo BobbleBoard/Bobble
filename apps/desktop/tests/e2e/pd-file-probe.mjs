@@ -35,10 +35,10 @@ assert(
   'app is not built — run `pnpm build` first',
 );
 
-// Stage test files under the per-conversation SANDBOX base (~/.pi/desktop/sandbox),
+// Stage test files under the per-conversation SANDBOX base (~/.bobble/sandbox),
 // which the media scheme always allows — no project registration, so the user's
 // project picker is never modified.
-const sandboxBase = path.join(homedir(), '.pi', 'desktop', 'sandbox');
+const sandboxBase = path.join(homedir(), '.bobble', 'sandbox');
 mkdirSync(sandboxBase, { recursive: true });
 const stageDir = mkdtempSync(path.join(sandboxBase, 'pi-probe-'));
 

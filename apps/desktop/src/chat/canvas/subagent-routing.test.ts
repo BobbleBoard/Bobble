@@ -4,8 +4,8 @@
  * refresh thereafter, respect a user close). No React / IPC here — driven by a
  * real CanvasController.
  */
-import { CanvasController } from '@pi-desktop/canvas';
-import type { HarnessSubagentsStatus } from '@pi-desktop/harness';
+import { CanvasController } from '@bobble/canvas';
+import type { HarnessSubagentsStatus } from '@bobble/harness';
 import { describe, expect, it, vi } from 'vitest';
 import { applySubagentStatus, parseSubagentStatus, toSubagentItems } from './subagent-routing';
 

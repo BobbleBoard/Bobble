@@ -9,7 +9,7 @@
  * (pi-connect `retryHeldSend`). One at a time: a later send carries a held
  * one with it (sendPrompt).
  */
-import type { ImageContent } from '@pi-desktop/engine';
+import type { ImageContent } from '@bobble/engine';
 import { create } from 'zustand';
 import type { ServerProblem } from '../chat/auto-router';
 

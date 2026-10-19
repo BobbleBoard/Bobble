@@ -3,11 +3,11 @@
  *
  * These used to be a second hand-drawn 16-grid set. The user (2026-10-08): "I
  * still like the hugeicons better than drawn". Every one is now the shared
- * Hugeicons drawing from @pi-desktop/ui, so a Settings row and the sidebar draw
+ * Hugeicons drawing from @bobble/ui, so a Settings row and the sidebar draw
  * the same idea the same way, at the same `--pd-icon-stroke`. The names stay so
  * no caller changes.
  */
-export type { IconProps as LocalIconProps } from '@pi-desktop/ui';
+export type { IconProps as LocalIconProps } from '@bobble/ui';
 export {
   IconBolt,
   IconCheckCircle,
@@ -36,4 +36,4 @@ export {
   IconTrash,
   IconWarning,
   IconWaveform,
-} from '@pi-desktop/ui';
+} from '@bobble/ui';
