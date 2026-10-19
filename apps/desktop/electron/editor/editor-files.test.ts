@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isPicturePath, isPng, pictureFileName } from './editor-files';
+import {
+  cutProblem,
+  isPicturePath,
+  isPng,
+  isVideoPath,
+  pictureFileName,
+  videoFileName,
+} from './editor-files';
 
 describe('pictureFileName', () => {
   it('keeps the hint readable and stamps it so two edits never collide', () => {
@@ -41,5 +48,32 @@ describe('isPicturePath', () => {
     expect(isPicturePath('/x/fox.JPG')).toBe(true);
     expect(isPicturePath('fox.png')).toBe(false);
     expect(isPicturePath('/x/notes.txt')).toBe(false);
+  });
+});
+
+describe("the Video editor's cut", () => {
+  it('reads only clips AVFoundation can open', () => {
+    expect(isVideoPath('/v/take.mp4')).toBe(true);
+    expect(isVideoPath('/v/take.MOV')).toBe(true);
+    expect(isVideoPath('/v/take.webm')).toBe(false);
+    expect(isVideoPath('take.mp4')).toBe(false);
+  });
+
+  it('names a saved cut safely, as an MP4', () => {
+    const name = videoFileName('../a red boat, at dusk', 5, 'ff');
+    expect(name).toMatch(/^a-red-boat-at-dusk-[a-z0-9]+\.mp4$/);
+    expect(videoFileName('', 5, 'ff')).toMatch(/^video-.*\.mp4$/);
+  });
+
+  it('says plainly what is wrong with a cut', () => {
+    const ok = [{ path: '/v/a.mp4', start: 0.4, end: 3.2 }];
+    expect(cutProblem(ok)).toBeNull();
+    expect(cutProblem([])).toMatch(/nothing to export/);
+    expect(cutProblem([{ path: '/v/a.webm', start: 0, end: 1 }])).toMatch(/MP4 or MOV/);
+    expect(cutProblem([{ path: '/v/a.mp4', start: 2, end: 2 }])).toMatch(/no length/);
+    expect(cutProblem([{ path: '/v/a.mp4', start: -1, end: 2 }])).toMatch(/no length/);
+    expect(
+      cutProblem(Array.from({ length: 65 }, () => ({ path: '/v/a.mp4', start: 0, end: 1 }))),
+    ).toMatch(/too many shots/);
   });
 });

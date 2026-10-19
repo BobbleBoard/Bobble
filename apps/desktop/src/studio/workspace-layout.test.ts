@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  EDITOR_HINT,
   hasEditor,
   LAYOUT_KEY,
   type LayoutStorage,
@@ -38,7 +39,7 @@ describe('parseLayouts', () => {
     expect(parseLayouts('[1,2]')).toEqual({});
     expect(parseLayouts('"editor"')).toEqual({});
     // A layout name from some future build, and a workspace with no editor.
-    expect(parseLayouts('{"image":"grid","video":"editor"}')).toEqual({});
+    expect(parseLayouts('{"image":"grid","3d":"editor"}')).toEqual({});
   });
 });
 
@@ -49,9 +50,20 @@ describe('layoutOf', () => {
   });
 
   it('keeps a workspace with no editor Simple whatever is stored', () => {
-    expect(hasEditor('video')).toBe(false);
-    expect(layoutOf({ video: 'editor' } as never, 'video')).toBe('simple');
+    expect(hasEditor('3d')).toBe(false);
+    expect(layoutOf({ '3d': 'editor' } as never, '3d')).toBe('simple');
     expect(layoutOf({}, '3d')).toBe('simple');
+  });
+
+  it('offers the Editor in the Image and Video workspaces, each remembered apart', () => {
+    expect(hasEditor('image')).toBe(true);
+    expect(hasEditor('video')).toBe(true);
+    expect(EDITOR_HINT.image).toMatch(/picture/);
+    expect(EDITOR_HINT.video).toMatch(/clip/);
+    const layouts = parseLayouts('{"image":"editor","video":"simple"}');
+    expect(layoutOf(layouts, 'image')).toBe('editor');
+    expect(layoutOf(layouts, 'video')).toBe('simple');
+    expect(layoutOf(parseLayouts('{"video":"editor"}'), 'video')).toBe('editor');
   });
 });
 
@@ -108,7 +120,7 @@ describe('useWorkspaceLayout — across launches', () => {
 
   it('ignores a switch for a workspace with no editor', async () => {
     const mod = await import('./workspace-layout');
-    mod.useWorkspaceLayout.getState().setLayout('video', 'editor');
+    mod.useWorkspaceLayout.getState().setLayout('3d', 'editor');
     expect(mod.useWorkspaceLayout.getState().layouts).toEqual({});
     expect(storage.data.has(LAYOUT_KEY)).toBe(false);
   });

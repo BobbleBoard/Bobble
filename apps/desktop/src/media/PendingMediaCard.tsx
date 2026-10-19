@@ -391,6 +391,7 @@ export function PendingMediaCard({
   progressKey,
   steps,
   edit = false,
+  maxBoard,
 }: {
   kind: PendingKind;
   /** width / height, as soon as the job says — the box takes it immediately. */
@@ -423,6 +424,9 @@ export function PendingMediaCard({
   steps?: number;
   /** The job changes a picture rather than making one — the words say so. */
   edit?: boolean;
+  /** The loader's board stops growing past this many px (BobbleLoader `maxBoard`):
+   * a workspace editor's canvas is far larger than a card in the chat. */
+  maxBoard?: number;
 }): JSX.Element {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const [swept, setSwept] = useState(false);
@@ -560,6 +564,7 @@ export function PendingMediaCard({
             <BobbleLoader
               fill
               bare
+              {...(maxBoard !== undefined ? { maxBoard } : {})}
               variant={VARIANT[kind]}
               label={label}
               exit={revealing}

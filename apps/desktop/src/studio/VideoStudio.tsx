@@ -23,6 +23,7 @@ import { type JSX, useCallback, useMemo } from 'react';
 import { ThreadMedia } from '../chat/ThreadMedia';
 import { ModuleCard } from '../media/ModuleCard';
 import { useGenStore } from '../state/gen-store';
+import { VideoEditor } from './editor/video/VideoEditor';
 import { aspectOf, RunHeader, StudioJob, widthOf } from './StudioRun';
 import {
   Knob,
@@ -39,48 +40,25 @@ import { useStudioUiStore } from './studio-ui-store';
 import { useEnhancer } from './use-enhancer';
 import { useStudioInput } from './use-handoff';
 import { studioBlockedReason, useStudio } from './use-studio';
+import { EXAMPLES, FPS, LENGTHS, SHAPES, type Shape, SIZES } from './video-options';
+import { useLayoutOf } from './workspace-layout';
 
 /**
- * SHAPE × SIZE, written out for the same reason as the image studio: computing
- * a ratio and snapping to a multiple of 64 silently breaks the ratio (16:9 at a
- * 512 long edge becomes 512×320, which is 16:10).
+ * THE ROOM, IN WHICHEVER LAYOUT IT IS SET TO.
+ *
+ * Simple is the layout below, unchanged: describe, generate, a column of
+ * clips. Editor (./editor/video/VideoEditor) works on one clip with tools:
+ * takes, trim, split and join, a frame grabbed out of it. The switch is in the
+ * top bar (WorkspaceLayoutToggle) and remembered per workspace; both layouts
+ * read the same drafts and the same runs, so switching keeps what you typed
+ * and what you made.
  */
-const SHAPES = [
-  { value: 'landscape', label: '16:9', of: (n: number) => `${n}x${(n * 9) / 16}` },
-  { value: 'square', label: '1:1', of: (n: number) => `${n}x${n}` },
-  { value: 'portrait', label: '9:16', of: (n: number) => `${(n * 9) / 16}x${n}` },
-] as const;
-
-/**
- * The long edge. Far smaller numbers than the image studio's, and that is not
- * timidity — a clip is this many pixels times twenty-four times the number of
- * seconds, so the same step costs about two orders of magnitude more here than
- * it does for one still.
- */
-const SIZES = [
-  { value: 512, label: 'Draft', hint: 'Fastest' },
-  { value: 768, label: 'Standard', hint: 'Trained size' },
-  { value: 1024, label: 'Large', hint: 'Minutes per clip' },
-] as const;
-
-type Shape = (typeof SHAPES)[number]['value'];
-
-/** 24fps, fixed. The only reason this was ever a control was to multiply cost. */
-const FPS = 24;
-
-const LENGTHS = [
-  { value: 2, label: '2s', hint: '48 frames' },
-  { value: 4, label: '4s', hint: '96 frames' },
-  { value: 8, label: '8s', hint: '192 frames' },
-] as const;
-
-const EXAMPLES = [
-  'A paper boat drifting down a rain gutter, close up',
-  'Steam rising from a coffee cup by a window',
-  'Neon sign flickering in the rain at night',
-];
-
 export function VideoStudio(): JSX.Element {
+  const layout = useLayoutOf('video');
+  return layout === 'editor' ? <VideoEditor /> : <VideoSimple />;
+}
+
+function VideoSimple(): JSX.Element {
   /* Drafts, not plain state: the room's inputs are still here when you come
      back to it (studio-draft.ts). */
   const [prompt, setPrompt] = useStudioDraft('video', 'prompt', '');

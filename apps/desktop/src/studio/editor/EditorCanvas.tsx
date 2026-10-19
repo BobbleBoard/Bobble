@@ -1,15 +1,15 @@
 /**
- * What the Image editor draws ON its canvas and around it: the start screen,
- * the waiting line, a cutout's new background, a pin and its region, the crop
- * frame, text being set, and the colour swatches the strips use.
+ * What the Image editor draws ON its canvas and around it: the waiting line
+ * (shared with the Video editor), a cutout's new background, a pin, its region
+ * and its chip in the composer, the crop frame, text being set, and the colour
+ * swatches the strips use. (The empty room is the shared EditorStart.)
  *
  * Split from ImageEditor.tsx, which keeps the room's state and what the send
  * runs; everything here is drawn from props.
  */
-import { Button } from '@bobble/ui';
+import { Button, IconClose } from '@bobble/ui';
 import { type CSSProperties, type JSX, useEffect, useRef } from 'react';
-import { PresetGlyph } from './editor-icons';
-import { centredCrop, type Preset, ratioOf, START_PRESETS, waitingLine } from './editor-model';
+import { centredCrop, ratioOf, waitingLine } from './editor-model';
 import type { PinOnPicture } from './editor-store';
 import { srcOf } from './picture-ops';
 
@@ -72,11 +72,14 @@ export function WaitingLine({
   box,
   job,
   takes,
+  extra,
   onStop,
 }: {
   box: { x: number; y: number; w: number; h: number };
   job: { step?: number; total?: number; note?: string; startedAt: number };
   takes: number;
+  /** What is being made, at the line's end ("4 s at 768 × 432"). */
+  extra?: string;
   onStop: (() => void) | undefined;
 }): JSX.Element {
   return (
@@ -85,7 +88,7 @@ export function WaitingLine({
       data-testid="editor-waiting"
       style={{ left: box.x, width: box.w, top: box.y + box.h + 16 }}
     >
-      <span>{waitingLine(job, Date.now() - job.startedAt, takes)}</span>
+      <span>{waitingLine(job, Date.now() - job.startedAt, takes, extra)}</span>
       {onStop !== undefined ? (
         <Button variant="ghost" size="sm" data-testid="editor-stop" onClick={onStop}>
           Stop
@@ -305,59 +308,32 @@ export function TextOnCanvas({
   );
 }
 
-export function StartScreen({
-  onPick,
-  onAllPresets,
-  onAddPicture,
-  bottom,
+/** A pin's place in the composer's attachment row: its number, what it is, the edit it runs. */
+export function PinChip({
+  pin,
+  onRemove,
 }: {
-  onPick: (p: Preset) => void;
-  onAllPresets: () => void;
-  onAddPicture: () => void;
-  bottom: number;
+  pin: PinOnPicture;
+  onRemove: () => void;
 }): JSX.Element {
   return (
-    <div className="ed-empty" data-testid="editor-start" style={{ bottom }}>
-      <h2 className="pd-display-l ed-empty-title">Start a picture</h2>
-      <p className="ed-empty-body">
-        Describe it below, drop one in to edit, or begin from a preset.
-      </p>
-      <div className="ed-starters">
-        {START_PRESETS.slice(0, 4).map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className="ed-starter pd-focusable"
-            data-testid={`editor-starter-${p.id}`}
-            onClick={() => onPick(p)}
-          >
-            <span className="ed-starter-art">
-              <PresetGlyph id={p.id} size={20} />
-            </span>
-            <span className="ed-starter-title">{p.title}</span>
-            <span className="ed-starter-hint">{p.hint}</span>
-          </button>
-        ))}
-      </div>
-      <div className="ed-empty-more">
-        <button
-          type="button"
-          className="pd-btn pd-btn--ghost pd-btn--sm ed-more-btn pd-focusable"
-          data-testid="editor-all-presets"
-          onClick={onAllPresets}
-        >
-          <PresetGlyph id="all" size={14} />
-          All presets
-        </button>
-        <button
-          type="button"
-          className="ed-drop pd-focusable"
-          data-testid="editor-add-picture"
-          onClick={onAddPicture}
-        >
-          or drop a picture anywhere
-        </button>
-      </div>
-    </div>
+    <span className="ed-pinchip" data-testid="editor-pin-chip">
+      <span className="ed-hnum" style={{ ['--c' as string]: 'var(--ed-pin-1)' }}>
+        {pin.n}
+      </span>
+      <span className="ed-pinchip-text">
+        {pin.label}
+        <span className="ed-pinchip-op">Region edit</span>
+      </span>
+      <button
+        type="button"
+        className="ed-pinchip-x pd-focusable"
+        aria-label="Remove pin"
+        data-testid="editor-pin-remove"
+        onClick={onRemove}
+      >
+        <IconClose size={12} />
+      </button>
+    </span>
   );
 }

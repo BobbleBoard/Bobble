@@ -16,16 +16,14 @@
 import type { JSX } from 'react';
 import { Segmented } from './Segmented';
 import {
+  EDITOR_HINT,
   hasEditor,
   useLayoutOf,
   useWorkspaceLayout,
   type WorkspaceLayout,
 } from './workspace-layout';
 
-const OPTIONS = [
-  { value: 'simple', label: 'Simple', hint: 'Describe it and generate, one result after another' },
-  { value: 'editor', label: 'Editor', hint: 'Work on one picture with tools' },
-] as const;
+const SIMPLE_HINT = 'Describe it and generate, one result after another';
 
 export function WorkspaceLayoutToggle({ workspace }: { workspace: string }): JSX.Element | null {
   const layout = useLayoutOf(workspace);
@@ -37,7 +35,10 @@ export function WorkspaceLayoutToggle({ workspace }: { workspace: string }): JSX
       testid="workspace-layout"
       ariaLabel="Workspace layout"
       value={layout}
-      options={OPTIONS}
+      options={[
+        { value: 'simple', label: 'Simple', hint: SIMPLE_HINT },
+        { value: 'editor', label: 'Editor', hint: EDITOR_HINT[workspace] ?? 'Work with tools' },
+      ]}
       onChange={(next) => setLayout(workspace, next)}
     />
   );

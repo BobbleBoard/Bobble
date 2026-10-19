@@ -14,7 +14,16 @@
  * and a picture made here is in Simple's list and the other way round.
  */
 import { sayIfRaw } from '@bobble/shared';
-import { Button, IconClose } from '@bobble/ui';
+import {
+  Button,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  Glyph,
+  IconClose,
+  IconImage,
+  IconPencil,
+  IconUpload,
+} from '@bobble/ui';
 import {
   type CSSProperties,
   type DragEvent,
@@ -26,7 +35,9 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useFeatureTip } from '../../intro/FeatureTip';
 import { editSize } from '../../media/image-edit';
+import { ModuleCard } from '../../media/ModuleCard';
 import { PendingMediaCard } from '../../media/PendingMediaCard';
 import { useGenStore } from '../../state/gen-store';
 import { exitModality } from '../../state/modality-store';
@@ -44,9 +55,9 @@ import {
   type Background,
   CropFrame,
   type Fill,
+  PinChip,
   PinMarks,
   rectStyle,
-  StartScreen,
   SWATCHES,
   Swatches,
   TEXT_SIZES,
@@ -55,7 +66,16 @@ import {
   WaitingLine,
 } from './EditorCanvas';
 import { EditorComposer, type ModelChoice } from './EditorComposer';
-import { EditorPanel, EditorRail, PictureSettingsBody, PresetsGallery, Strip } from './EditorParts';
+import {
+  EditorPanel,
+  EditorRail,
+  PictureSettingsBody,
+  PresetsGallery,
+  type RailItem,
+  Strip,
+} from './EditorParts';
+import { EditorStart, EditorStartAction } from './EditorStart';
+import { imageToolIcon, PresetGlyph } from './editor-icons';
 import {
   type ComposerContext,
   CROP_SHAPES,
@@ -63,6 +83,8 @@ import {
   centredCrop,
   discRadius,
   fitPicture,
+  imageToolOff,
+  LOADER_MAX_BOARD,
   MAX_SCALE_EDGE,
   NOT_YET,
   type NotYet,
@@ -70,9 +92,11 @@ import {
   type Preset,
   placeholderFor,
   presetsFor,
+  RAIL,
   ratioOf,
   regionBox,
   SCALE_STEPS,
+  START_PRESETS,
   scaledSize,
   sendKind,
   type ToolId,
@@ -191,6 +215,9 @@ export function ImageEditor(): JSX.Element {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const presetsRef = useRef<HTMLButtonElement | null>(null);
+  const pinRef = useRef<HTMLButtonElement | null>(null);
+  /* The one first-use hint the design keeps: beside the Pin tool, once. */
+  useFeatureTip('pin', pinRef);
   const roomRef = useRef<HTMLDivElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
   const docRef = useRef<HTMLDivElement | null>(null);
@@ -964,6 +991,7 @@ export function ImageEditor(): JSX.Element {
                   ? { progress: Math.min(1, job.step / job.total), steps: job.total }
                   : {})}
                 {...(job.items !== undefined && job.items.length > 0 ? { item: job.items[0] } : {})}
+                maxBoard={LOADER_MAX_BOARD}
                 onRevealed={() => {
                   finishReveal();
                   setRunning(null);
@@ -1053,21 +1081,61 @@ export function ImageEditor(): JSX.Element {
             ) : null}
           </>
         ) : (
-          <StartScreen
-            onPick={(p) => {
-              setPrompt(p.prompt);
-              inputRef.current?.focus();
-            }}
-            onAllPresets={() => {
-              setPresetsOpen(true);
-              setTool('presets');
-            }}
-            onAddPicture={() => fileRef.current?.click()}
+          <EditorStart
+            title="Start a picture"
+            line="Describe it below, drop one in to edit, or begin from a preset."
+            cards={START_PRESETS.slice(0, 4).map((p) => ({
+              id: p.id,
+              icon: <PresetGlyph id={p.id} size={24} />,
+              title: p.title,
+              line: p.hint,
+              onPick: () => {
+                setPrompt(p.prompt);
+                inputRef.current?.focus();
+              },
+            }))}
+            actions={
+              <>
+                <EditorStartAction
+                  strong
+                  icon={<Glyph name="presets" size={14} />}
+                  testid="editor-all-presets"
+                  onClick={() => {
+                    setPresetsOpen(true);
+                    setTool('presets');
+                  }}
+                >
+                  All presets
+                </EditorStartAction>
+                <EditorStartAction
+                  icon={<IconUpload size={14} />}
+                  testid="editor-add-picture"
+                  onClick={() => fileRef.current?.click()}
+                >
+                  or drop a picture anywhere
+                </EditorStartAction>
+              </>
+            }
             bottom={BAR_BOTTOM + barH}
           />
         )}
 
-        <EditorRail tool={tool} onTool={pickTool} disabled={!hasPicture} presetsRef={presetsRef} />
+        <EditorRail<ToolId>
+          tools={RAIL.map((t): RailItem<ToolId> | 'gap' => {
+            if (t === 'gap') return t;
+            const off = imageToolOff(t.id, hasPicture);
+            return {
+              ...t,
+              icon: imageToolIcon(t.id),
+              ...(off !== null
+                ? { off, explains: hasPicture && (t.id === 'erase' || t.id === 'markup') }
+                : {}),
+            };
+          })}
+          active={tool}
+          onTool={pickTool}
+          refFor={(id) => (id === 'pin' ? pinRef : id === 'presets' ? presetsRef : undefined)}
+        />
         <PresetsGallery
           open={presetsOpen}
           onOpenChange={(o) => {
@@ -1076,7 +1144,7 @@ export function ImageEditor(): JSX.Element {
           }}
           anchorRef={presetsRef}
           presets={presetsFor(hasPicture)}
-          hasPicture={hasPicture}
+          sub={hasPicture ? 'Each one uses this picture' : 'Each one starts a picture'}
           onPick={pickPreset}
         />
 
@@ -1123,13 +1191,83 @@ export function ImageEditor(): JSX.Element {
             placeholder={placeholderFor(ctx)}
             canSend={canSend}
             onSend={onSend}
-            pin={pin}
-            onRemovePin={() => setPin(null)}
-            hasPicture={hasPicture}
-            modelLabel={modelLabel}
-            model={model}
-            models={modelChoices}
-            onModel={setModel}
+            chips={pin !== null ? <PinChip pin={pin} onRemove={() => setPin(null)} /> : null}
+            modules={
+              <>
+                <ModuleCard id="image" place="studio" />
+                {wantedModel !== '' ? (
+                  <ModuleCard id={`weights:${wantedModel}`} place="studio" />
+                ) : null}
+              </>
+            }
+            model={{
+              label: modelLabel,
+              value: model,
+              choices: modelChoices,
+              onChange: setModel,
+              title: 'The picture model',
+            }}
+            menu={
+              <>
+                {hasPicture ? (
+                  <DropdownMenuItem
+                    icon={<IconPencil size={16} />}
+                    description="Start again from a description"
+                    data-testid="editor-plus-new"
+                    onSelect={() => {
+                      closeAll();
+                      setPin(null);
+                      setTool('select');
+                      startFresh();
+                    }}
+                  >
+                    New picture
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem
+                  icon={<IconImage size={16} />}
+                  description="Edit it, or start from it"
+                  data-testid="editor-plus-add"
+                  onSelect={() => fileRef.current?.click()}
+                >
+                  Add a picture…
+                </DropdownMenuItem>
+                {hasPicture ? (
+                  <>
+                    <DropdownMenuItem
+                      icon={<span className="ed-aa">Aa</span>}
+                      description="Set type on the picture"
+                      data-testid="editor-plus-text"
+                      onSelect={openText}
+                    >
+                      Add text
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      icon={<Glyph name="removeBackground" size={16} />}
+                      description="Cut out the subject"
+                      data-testid="editor-plus-removebg"
+                      onSelect={() => void openRemoveBackground()}
+                    >
+                      Remove background
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      icon={<Glyph name="upscale" size={16} />}
+                      description="Not available yet"
+                      data-testid="editor-plus-upscale"
+                      onSelect={() => {
+                        closeAll();
+                        setTool('select');
+                        setNotYet('upscale');
+                      }}
+                    >
+                      Upscale
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+              </>
+            }
+            settingsLabel="Picture settings"
             settingsOpen={settingsOpen}
             onSettingsOpen={setSettingsOpen}
             settings={
@@ -1152,21 +1290,6 @@ export function ImageEditor(): JSX.Element {
                 hasPicture={hasPicture}
               />
             }
-            onAddPicture={() => fileRef.current?.click()}
-            onNewPicture={() => {
-              closeAll();
-              setPin(null);
-              setTool('select');
-              startFresh();
-            }}
-            onAddText={openText}
-            onRemoveBackground={() => void openRemoveBackground()}
-            onUpscale={() => {
-              closeAll();
-              setTool('select');
-              setNotYet('upscale');
-            }}
-            wantedModel={wantedModel}
             inputRef={inputRef}
           />
         </div>

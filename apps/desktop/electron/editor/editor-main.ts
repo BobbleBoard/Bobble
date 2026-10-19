@@ -12,6 +12,9 @@
  *                             cutout outlives the daily prune.
  *   editor:segment-at         the object under a point, as a mask the window
  *                             can draw and composite with.
+ *   editor:render-video       the Video editor's cut as one MP4, encoded by
+ *                             AVFoundation through `pi-mac --video-export`
+ *                             (video-cut.ts), under the generated-media root.
  *
  * Every failure is a sentence (`reason`), never a stack: the editor shows it.
  */
@@ -22,16 +25,22 @@ import path from 'node:path';
 import { createLogger, type IpcHandlers, registerIpcHandlers } from '@bobble/shared';
 import type { IpcMain } from 'electron';
 import { bobbleDir, GENERATED_DIR } from '../bobble-paths';
+import { piMacHelperPath } from '../mac/pi-mac-path';
 import type { EditorInvokeMap } from './editor-contract';
 import {
+  cutProblem,
   EDITS_SUBDIR,
   isPicturePath,
   isPng,
   MAX_PICTURE_BYTES,
+  NO_VIDEO_HELPER_REASON,
   NO_VISION_REASON,
   pictureFileName,
+  VIDEO_EDITS_SUBDIR,
+  videoFileName,
 } from './editor-files';
 import { macVision } from './mac-vision-main';
+import { encodeCut } from './video-cut';
 
 const log = createLogger('editor');
 
@@ -119,6 +128,31 @@ const handlers: IpcHandlers<EditorInvokeMap> = {
     } catch (error) {
       log.warn('segment-at failed', { error: error instanceof Error ? error.message : error });
       return { ok: false, reason: "Couldn't find what's under the pin. A round region is used." };
+    }
+  },
+
+  'editor:render-video': async ({ segments, sound, name }) => {
+    const problem = cutProblem(segments);
+    if (problem !== null) return { ok: false, reason: problem };
+    for (const [i, s] of segments.entries()) {
+      if (!existsSync(s.path)) {
+        return { ok: false, reason: `Shot ${i + 1}'s clip is no longer on this Mac.` };
+      }
+    }
+    const helper = piMacHelperPath();
+    if (process.platform !== 'darwin' || !existsSync(helper)) {
+      return { ok: false, reason: NO_VIDEO_HELPER_REASON };
+    }
+    try {
+      const dir = path.join(bobbleDir(GENERATED_DIR), VIDEO_EDITS_SUBDIR);
+      await mkdir(dir, { recursive: true });
+      const out = path.join(dir, videoFileName(name, Date.now(), salt()));
+      const res = await encodeCut(helper, { segments, out, sound: sound !== false });
+      if (!res.ok) log.warn('render-video refused', { reason: res.reason });
+      return res;
+    } catch (error) {
+      log.warn('render-video failed', { error: error instanceof Error ? error.message : error });
+      return { ok: false, reason: "The video didn't finish saving. Try again." };
     }
   },
 };

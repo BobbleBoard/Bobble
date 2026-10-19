@@ -54,6 +54,46 @@ export function toolForKey(key: string): ToolId | null {
   return RAIL_TOOLS.find((t) => t.key === k)?.id ?? null;
 }
 
+/** What a tool says on hover when there is no picture to use it on. */
+export const NO_PICTURE = 'Make or add a picture first';
+
+/**
+ * WHY A TOOL CANNOT RUN NOW, or null when it can — what the rail dims and says.
+ *
+ * Only a tool that truly cannot run is dimmed (the user, on the first editor:
+ * "the whole rail looks disabled"). Select and Presets always can. With no
+ * picture, the tools that work on one cannot. With one, Erase and Markup still
+ * cannot — no engine here does them yet — and pressing them says why (NOT_YET).
+ */
+export function imageToolOff(id: ToolId, hasPicture: boolean): string | null {
+  if (id === 'select' || id === 'presets') return null;
+  if (!hasPicture) return NO_PICTURE;
+  if (id === 'erase' || id === 'markup') return 'Not available yet';
+  return null;
+}
+
+/**
+ * THE WAITING CARD'S BOARD STOPS GROWING HERE (BobbleLoader `maxBoard`). An
+ * editor's canvas is 600–700 px tall, and a board that grew with it drew the
+ * mark as a handful of giant blocks; at this size it is the loader as designed,
+ * with the dot field and cascade filling the frame around it.
+ */
+export const LOADER_MAX_BOARD = 340;
+
+/** How the top bar's engine chip says a running job's pace. */
+export type RateUnit = 'per-second' | 'per-step';
+
+/**
+ * "0.33 steps/s" for a picture, "75 s a step" for a clip — or null before
+ * there is an honest number (two steps in, and some time gone).
+ */
+export function engineRate(step: number, elapsedSec: number, unit: RateUnit): string | null {
+  if (!(step > 1) || !(elapsedSec > 0)) return null;
+  if (unit === 'per-second') return `${(step / elapsedSec).toFixed(2)} steps/s`;
+  const per = elapsedSec / step;
+  return per < 90 ? `${Math.round(per)} s a step` : `${Math.round(per / 60)} min a step`;
+}
+
 /**
  * WHAT HAS NO ENGINE ON THIS MAC YET, AND WHY — in the words the control says.
  *
@@ -375,11 +415,15 @@ export function clockOf(at: number): string {
 
 // ── the waiting line ──────────────────────────────────────────────────────
 
-/** "Step 14 of 30 · about 50 s left · 4 takes" — honest numbers or none. */
+/**
+ * "Step 14 of 30 · about 50 s left · 4 takes" — honest numbers or none.
+ * `extra` ends the line with what is being made ("4 s at 768 × 432").
+ */
 export function waitingLine(
   job: { readonly step?: number; readonly total?: number; readonly note?: string },
   elapsedMs: number,
   takes: number,
+  extra?: string,
 ): string {
   const parts: string[] = [];
   const stage = jobStage(job);
@@ -392,6 +436,7 @@ export function waitingLine(
     if (left !== undefined) parts.push(`about ${secondsLabel(left)} left`);
   }
   if (takes > 1) parts.push(`${takes} takes`);
+  if (extra !== undefined && extra !== '') parts.push(extra);
   return parts.join(' · ');
 }
 

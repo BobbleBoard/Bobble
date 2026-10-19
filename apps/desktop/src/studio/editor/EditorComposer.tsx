@@ -1,38 +1,33 @@
 /**
- * THE EDITOR'S INPUT IS THE CHAT COMPOSER, AS IT IS.
+ * THE EDITORS' INPUT IS THE CHAT COMPOSER, AS IT IS.
  *
  * Same classes and anatomy as ChatComposer.tsx — the card, the attachment row,
  * the 16px editor, a footer of + and the mic on the left and the chips and the
  * round send on the right — so a person who has learnt the chat has learnt
- * this. Everything is typed here: a prompt for the whole picture, a pin's
- * words (the pin's chip sits in the attachment row), a new background.
+ * this. Everything is typed here: a prompt, a pin's words (the pin's chip sits
+ * in the attachment row), a new background, a new take.
  *
- * Two departures from the design, both for honesty:
- *   - the chip beside Picture settings names the PICTURE model and picks it.
- *     The design's "Balanced" chat-model chip would name a model that reads
- *     nothing here — the editor runs what its tools say, it does not ask a
- *     language model to choose the edit. (The RATIONALE lists exactly this
- *     as the alternative: "If the chip should name the picture model instead,
- *     the Model row leaves the popover.")
- *   - the + menu has "New picture" at the top once a picture is up, the only
- *     way back to the start without a document switcher.
+ * Shared by every workspace editor. What differs is handed in: the attachment
+ * row's chips, the + menu's items, the settings chip's name and body, and —
+ * only where it is honest — a model chip:
+ *   - the Image editor's chip names the PICTURE model and picks it. The design's
+ *     "Balanced" chat-model chip would name a model that reads nothing here — the
+ *     editor runs what its tools say, it does not ask a language model to choose
+ *     the edit. (The image RATIONALE lists exactly this as the alternative.)
+ *   - the Video editor has no model chip at all: its model is a row in Video
+ *     settings and named in the top bar (the video RATIONALE, choice 1).
  */
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Glyph,
   IconArrowUp,
   IconButton,
   IconChevronDown,
   IconClose,
-  IconImage,
   IconMic,
-  IconPencil,
   IconPlus,
   IconSlider,
   Popover,
@@ -40,6 +35,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@bobble/ui';
+import { clsx } from 'clsx';
 import {
   type JSX,
   type ReactNode,
@@ -52,7 +48,6 @@ import {
 import { DictationBar } from '../../chat/DictationBar';
 import { useDictation } from '../../chat/useDictation';
 import { ModuleCard } from '../../media/ModuleCard';
-import type { PinOnPicture } from './editor-store';
 
 export interface ModelChoice {
   readonly value: string;
@@ -61,28 +56,31 @@ export interface ModelChoice {
   readonly disabled?: boolean;
 }
 
+/** The model chip beside the settings chip, for an editor where it is honest. */
+export interface ComposerModel {
+  readonly label: string;
+  readonly value: string;
+  readonly choices: readonly ModelChoice[];
+  readonly onChange: (v: string) => void;
+  /** Its hover title ("The picture model"). */
+  readonly title?: string;
+}
+
 export function EditorComposer({
   text,
   onText,
   placeholder,
   canSend,
   onSend,
-  pin,
-  onRemovePin,
-  hasPicture,
-  modelLabel,
-  model,
-  models,
-  onModel,
+  chips,
+  settingsLabel,
   settings,
   settingsOpen,
   onSettingsOpen,
-  onAddPicture,
-  onNewPicture,
-  onAddText,
-  onRemoveBackground,
-  onUpscale,
-  wantedModel,
+  settingsClassName,
+  model,
+  menu,
+  modules,
   inputRef,
 }: {
   text: string;
@@ -90,24 +88,21 @@ export function EditorComposer({
   placeholder: string;
   canSend: boolean;
   onSend: () => void;
-  pin: PinOnPicture | null;
-  onRemovePin: () => void;
-  hasPicture: boolean;
-  modelLabel: string;
-  model: string;
-  models: readonly ModelChoice[];
-  onModel: (v: string) => void;
-  /** The Picture settings popover's body. */
+  /** The attachment row's chips (a pin, a first frame); nothing draws no row. */
+  chips?: ReactNode;
+  /** The settings chip's words: "Picture settings", "Video settings". */
+  settingsLabel: string;
+  /** The settings popover's body. */
   settings: ReactNode;
   settingsOpen: boolean;
   onSettingsOpen: (open: boolean) => void;
-  onAddPicture: () => void;
-  onNewPicture: () => void;
-  onAddText: () => void;
-  onRemoveBackground: () => void;
-  onUpscale: () => void;
-  /** The model a run will use, so its weights' card can show when they are missing. */
-  wantedModel: string;
+  /** Extra classes on the settings popover (a wider one for more rows). */
+  settingsClassName?: string;
+  model?: ComposerModel;
+  /** The + menu's items (DropdownMenuItem, DropdownMenuSeparator). */
+  menu: ReactNode;
+  /** The engine's Download cards (ModuleCard), shown inside the composer when missing. */
+  modules?: ReactNode;
   inputRef: RefObject<HTMLTextAreaElement | null>;
 }): JSX.Element {
   /* Dictation APPENDS, as in the chat: half a sentence typed and then the mic
@@ -137,7 +132,7 @@ export function EditorComposer({
 
   /*
    * MENUS OPEN CLEAR OF THE CARD, so what you typed stays visible (the
-   * design's rule for Picture settings, and its + menu sits the same way).
+   * design's rule for the settings popover, and its + menu sits the same way).
    * The popover anchors to the card itself; a dropdown can only anchor to its
    * trigger, so it is offset by the trigger's distance from the card's top.
    */
@@ -172,12 +167,7 @@ export function EditorComposer({
           >
             {/* A missing engine shows the app's own Download card here, inside the
             composer, the way dictation's does. */}
-            <div className="ed-composer-modules">
-              <ModuleCard id="image" place="studio" />
-              {wantedModel !== '' ? (
-                <ModuleCard id={`weights:${wantedModel}`} place="studio" />
-              ) : null}
-            </div>
+            {modules !== undefined ? <div className="ed-composer-modules">{modules}</div> : null}
             {dictation.phase === 'needs-module' ? (
               <div className="pd-dictation-module" data-testid="dictation-needs-module">
                 <ModuleCard
@@ -208,26 +198,9 @@ export function EditorComposer({
               </div>
             ) : null}
 
-            {pin !== null ? (
-              <div className="pd-composer-attachments" data-testid="editor-pin-chips">
-                <span className="ed-pinchip" data-testid="editor-pin-chip">
-                  <span className="ed-hnum" style={{ ['--c' as string]: 'var(--ed-pin-1)' }}>
-                    {pin.n}
-                  </span>
-                  <span className="ed-pinchip-text">
-                    {pin.label}
-                    <span className="ed-pinchip-op">Region edit</span>
-                  </span>
-                  <button
-                    type="button"
-                    className="ed-pinchip-x pd-focusable"
-                    aria-label="Remove pin"
-                    data-testid="editor-pin-remove"
-                    onClick={onRemovePin}
-                  >
-                    <IconClose size={12} />
-                  </button>
-                </span>
+            {chips !== undefined && chips !== null ? (
+              <div className="pd-composer-attachments" data-testid="editor-chips">
+                {chips}
               </div>
             ) : null}
 
@@ -280,53 +253,7 @@ export function EditorComposer({
                  handing it back to + would steal the first keystrokes. */
                   onCloseAutoFocus={(e) => e.preventDefault()}
                 >
-                  {hasPicture ? (
-                    <DropdownMenuItem
-                      icon={<IconPencil size={16} />}
-                      description="Start again from a description"
-                      data-testid="editor-plus-new"
-                      onSelect={onNewPicture}
-                    >
-                      New picture
-                    </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem
-                    icon={<IconImage size={16} />}
-                    description="Edit it, or start from it"
-                    data-testid="editor-plus-add"
-                    onSelect={onAddPicture}
-                  >
-                    Add a picture…
-                  </DropdownMenuItem>
-                  {hasPicture ? (
-                    <>
-                      <DropdownMenuItem
-                        icon={<span className="ed-aa">Aa</span>}
-                        description="Set type on the picture"
-                        data-testid="editor-plus-text"
-                        onSelect={onAddText}
-                      >
-                        Add text
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        icon={<Glyph name="removeBackground" size={16} />}
-                        description="Cut out the subject"
-                        data-testid="editor-plus-removebg"
-                        onSelect={onRemoveBackground}
-                      >
-                        Remove background
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        icon={<Glyph name="upscale" size={16} />}
-                        description="Not available yet"
-                        data-testid="editor-plus-upscale"
-                        onSelect={onUpscale}
-                      >
-                        Upscale
-                      </DropdownMenuItem>
-                    </>
-                  ) : null}
+                  {menu}
                 </DropdownMenuContent>
               </DropdownMenu>
               <IconButton
@@ -350,44 +277,46 @@ export function EditorComposer({
                   data-state={settingsOpen ? 'open' : 'closed'}
                 >
                   <IconSlider size={14} />
-                  <span>Picture settings</span>
+                  <span>{settingsLabel}</span>
                 </button>
               </PopoverTrigger>
-              <DropdownMenu
-                onOpenChange={(open) => open && setModelGap(gapAbove(modelRef.current))}
-              >
-                <DropdownMenuTrigger asChild>
-                  <button
-                    ref={modelRef}
-                    type="button"
-                    className="pd-btn pd-btn--ghost pd-btn--sm ed-chip ed-chip--model pd-focusable"
-                    data-testid="editor-model-chip"
-                    title="The picture model"
-                  >
-                    <span>{modelLabel}</span>
-                    <IconChevronDown size={16} />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  side="top"
-                  align="end"
-                  sideOffset={modelGap}
-                  className="min-w-[230px]"
+              {model !== undefined ? (
+                <DropdownMenu
+                  onOpenChange={(open) => open && setModelGap(gapAbove(modelRef.current))}
                 >
-                  <DropdownMenuRadioGroup value={model} onValueChange={onModel}>
-                    {models.map((m) => (
-                      <DropdownMenuRadioItem
-                        key={m.value === '' ? 'recommended' : m.value}
-                        value={m.value}
-                        disabled={m.disabled === true}
-                        {...(m.hint !== undefined ? { description: m.hint } : {})}
-                      >
-                        {m.label}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      ref={modelRef}
+                      type="button"
+                      className="pd-btn pd-btn--ghost pd-btn--sm ed-chip ed-chip--model pd-focusable"
+                      data-testid="editor-model-chip"
+                      title={model.title}
+                    >
+                      <span>{model.label}</span>
+                      <IconChevronDown size={16} />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    side="top"
+                    align="end"
+                    sideOffset={modelGap}
+                    className="min-w-[230px]"
+                  >
+                    <DropdownMenuRadioGroup value={model.value} onValueChange={model.onChange}>
+                      {model.choices.map((m) => (
+                        <DropdownMenuRadioItem
+                          key={m.value === '' ? 'recommended' : m.value}
+                          value={m.value}
+                          disabled={m.disabled === true}
+                          {...(m.hint !== undefined ? { description: m.hint } : {})}
+                        >
+                          {m.label}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
               <IconButton
                 aria-label="Send"
                 variant="accent"
@@ -406,7 +335,7 @@ export function EditorComposer({
           side="top"
           align="center"
           sideOffset={12}
-          className="ed-settings"
+          className={clsx('ed-settings', settingsClassName)}
           data-testid="editor-settings"
           onOpenAutoFocus={(e) => e.preventDefault()}
         >

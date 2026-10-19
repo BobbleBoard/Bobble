@@ -12,6 +12,7 @@ import {
   type Block,
   BOARD,
   blockCount,
+  boardFor,
   cascadeHeat,
   cascadeT,
   cellOf,
@@ -24,6 +25,7 @@ import {
   type Field,
   fieldCells,
   fieldFor,
+  fieldForBoard,
   GRID,
   gridCell,
   type LoaderVariant,
@@ -542,6 +544,43 @@ describe('the field — the grid acts fill a box of any shape (the user, 2026-09
     expect(WIDE.y).toBe(0);
     expect(TALL.y).toBeGreaterThan(0);
     expect(TALL.x).toBe(0);
+  });
+
+  it('caps the board in a big frame, and snaps it so the rows land inside', () => {
+    // Under the cap, or with none, it is as it was: the short side times the fill.
+    expect(boardFor(400, 300, 1.04, 340)).toBeCloseTo(312, 5);
+    expect(boardFor(640, 360, 1.04)).toBeCloseTo(374.4, 5);
+    // Over it: 360 tall wants 8.5 rows at the cap, so 10 — a 288px board.
+    expect(boardFor(640, 360, 1.04, 340)).toBeCloseTo(288, 5);
+    // A workspace's canvas: 1180 × 664 would have been a 690px board.
+    for (const [w, h] of [
+      [1180, 664],
+      [670, 670],
+      [1240, 698],
+      [380, 676],
+    ] as const) {
+      const board = boardFor(w, h, 1.04, 340);
+      expect(board).toBeLessThanOrEqual(340);
+      expect(board).toBeGreaterThan(240);
+      const pitch = board / GRID;
+      const rows = h / pitch;
+      // A whole, even number of rows: the board sits on whole rows and the
+      // outermost row is half a pitch inside the edge, never cut by it.
+      expect(Math.abs(rows - Math.round(rows))).toBeLessThan(1e-6);
+      expect(Math.round(rows) % 2).toBe(0);
+      const boardTop = (h - board) / 2;
+      expect(Math.abs(boardTop / pitch - Math.round(boardTop / pitch))).toBeLessThan(1e-6);
+      // …and the field still reaches the frame's every edge around the smaller board.
+      const field = fieldForBoard(w, h, board);
+      const unit = board / BOARD;
+      expect((BOARD / 2 + field.x * (BOARD / GRID)) * unit).toBeGreaterThanOrEqual(w / 2);
+      expect((BOARD / 2 + field.y * (BOARD / GRID)) * unit).toBeGreaterThanOrEqual(h / 2);
+    }
+  });
+
+  it('gives the same field for a board as for the fill that makes it', () => {
+    expect(fieldForBoard(640, 360, 360 * 1.04)).toEqual(fieldFor(640, 360, 1.04));
+    expect(fieldForBoard(0, 360, 300)).toEqual(NO_FIELD);
   });
 
   it('reaches every edge of the box, and a cell past it', () => {

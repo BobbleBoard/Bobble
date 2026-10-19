@@ -77,6 +77,34 @@
   height: 100%;
   margin: 0;
 }
+/* The loader's board is capped here (LOADER_MAX_BOARD) and its rows snapped so
+   the top and bottom rows sit whole inside the frame, half a pitch from its
+   edges — so there is no fade at the top and bottom at all: the chat card's 9%
+   was a 60 px fade at this size that ate those rows and made them look cut off.
+   The sides keep a fade where the cascade runs off the frame through columns
+   cut by its edge — none where the columns land whole too (a square frame). */
+.ed-doc--pending .pd-media-card--pending .pd-bobble-loader-host[data-fill="true"][data-cols-whole] {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.ed-doc--pending
+  .pd-media-card--pending
+  .pd-bobble-loader-host[data-fill="true"]:not([data-cols-whole]) {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 44px,
+    #000 calc(100% - 44px),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 44px,
+    #000 calc(100% - 44px),
+    transparent
+  );
+}
 .ed-checker {
   position: absolute;
   inset: 0;
@@ -141,14 +169,18 @@
     0 0 0 1px var(--pd-border-default),
     var(--pd-shadow-md);
 }
+/* Tools that can run are drawn in the chrome's normal ink (the sidebar's), so
+   the rail reads as ready; only a tool that truly cannot run is dimmed, and its
+   hover label says why (EditorRail `off`). */
 .ed-tools .tp-float-btn {
   width: 36px;
   height: 36px;
   border: 0;
   background: transparent;
+  color: var(--pd-text-icon, var(--pd-text-primary));
   cursor: pointer;
 }
-.ed-tools .tp-float-btn:hover:not(:disabled) {
+.ed-tools .tp-float-btn:hover:not([aria-disabled="true"]) {
   background: var(--pd-bg-hover);
   color: var(--pd-text-primary);
 }
@@ -156,8 +188,13 @@
   background: var(--pd-accent-subtle);
   color: var(--pd-accent-primary);
 }
-.ed-tools .tp-float-btn:disabled {
-  opacity: 0.35;
+.ed-tools .tp-float-btn[data-off="true"] {
+  --ed-icon-opacity: 0.32;
+}
+.ed-tools .tp-float-btn > .pd-icon {
+  opacity: var(--ed-icon-opacity, 1);
+}
+.ed-tools .tp-float-btn[aria-disabled="true"] {
   cursor: default;
 }
 .ed-rail-gap {
@@ -191,7 +228,11 @@
   font: inherit;
   opacity: 0.6;
 }
-.ed-tools .tp-float-btn:hover:not(:disabled) .ed-tip,
+/* An unavailable tool's reason, where its key would be. */
+.ed-tip-why {
+  opacity: 0.78;
+}
+.ed-tools .tp-float-btn:hover .ed-tip,
 .ed-tools .tp-float-btn:focus-visible .ed-tip {
   opacity: 1;
   visibility: visible;
@@ -263,6 +304,51 @@
 }
 .ed-panel .tp-history-list {
   padding: 4px 0 0;
+}
+.ed-history .ed-branch > .tp-history-node {
+  position: relative;
+  padding-left: 30px;
+}
+.ed-history .ed-branch .tp-history-dot {
+  width: 14px;
+  height: 14px;
+  margin: 2px;
+}
+/* The main line runs on past a branch; the branch hangs off it on a short elbow. */
+.ed-history .ed-branch::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: calc(50% - 10.5px);
+  height: 21px;
+  width: 2px;
+  background:
+    linear-gradient(
+      to bottom,
+      transparent 1.5px,
+      var(--tp-history-line) 1.5px,
+      var(--tp-history-line) 5px,
+      transparent 5px
+    )
+    0 0 / 2px 6.5px round;
+}
+.ed-history .ed-branch > .tp-history-node::before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  width: 15px;
+  height: 2px;
+  margin-top: -1px;
+  background:
+    linear-gradient(
+      to right,
+      transparent 1.5px,
+      var(--tp-history-line) 1.5px,
+      var(--tp-history-line) 5px,
+      transparent 5px
+    )
+    0 0 / 6.5px 2px round;
 }
 .ed-layers {
   list-style: none;
@@ -923,100 +1009,136 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
-/* ── the empty document ───────────────────────────────────────────────── */
-.ed-empty {
+/* ── the empty room (EditorStart): title, line, compact cards ─────────────
+   One column centred above the composer. Each card is one object — the icon
+   on its plate with the title and line INSIDE it — as tall as its words, in an
+   even grid as wide as the widest card needs (`width: max-content` with `1fr`
+   columns). Shared by every workspace editor. */
+.ed-start {
   position: absolute;
   top: 0;
   left: 84px;
   right: 84px;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  z-index: 2;
+  container-type: inline-size;
 }
-.ed-empty-title {
+.ed-start-title {
   margin: 0;
   color: var(--pd-text-primary);
 }
-.ed-empty-body {
-  margin: 12px 0 0;
-  max-width: 48ch;
+.ed-start-line {
+  margin: 10px 0 0;
+  max-width: 54ch;
+  text-wrap: balance;
   font-size: var(--pd-font-size-body);
-  color: var(--pd-text-muted);
+  line-height: var(--pd-leading-body);
+  color: var(--pd-text-secondary);
 }
-.ed-starters {
+.ed-start-cards {
   display: grid;
-  grid-template-columns: repeat(4, 150px);
+  grid-template-columns: repeat(var(--ed-start-cols, 2), minmax(0, 1fr));
   gap: 12px;
-  margin-top: 36px;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 28px;
 }
-.ed-starter {
+.ed-start-card {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  padding: 6px 6px 10px;
-  border: 0;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px 16px 12px 12px;
+  border: 1px solid var(--pd-border-default);
   border-radius: var(--pd-radius-lg);
-  background: transparent;
+  background: var(--pd-bg-raised);
+  box-shadow: var(--pd-shadow-sm);
+  color: var(--pd-text-primary);
   text-align: left;
+  font: inherit;
   cursor: pointer;
+  transition:
+    background var(--pd-duration-fast) var(--pd-easing-standard),
+    border-color var(--pd-duration-fast) var(--pd-easing-standard);
 }
-.ed-starter:hover {
+.ed-start-card:hover {
   background: var(--pd-bg-hover);
 }
-.ed-starter-art {
-  align-self: stretch;
-  height: 76px;
-  margin-bottom: 8px;
+.ed-start-card-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
   border-radius: var(--pd-radius-md);
-  background: color-mix(in srgb, var(--pd-bg-raised) 60%, transparent);
+  background: var(--pd-bg-inset);
+  color: var(--pd-text-primary);
+}
+.ed-start .ed-start-card-icon .pd-icon {
+  width: 24px;
+  height: 24px;
+}
+.ed-start-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.ed-start-card-title {
+  font-size: var(--pd-font-size-body);
+  line-height: var(--pd-leading-body);
+  font-weight: var(--pd-font-weight-medium);
+  color: var(--pd-text-primary);
+}
+.ed-start-card-line {
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+  color: var(--pd-text-secondary);
+}
+.ed-start-actions {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--pd-text-secondary);
-  box-shadow: var(--pd-shadow-sm);
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 18px;
 }
-.ed-starter-title {
-  padding: 0 2px;
-  font-size: var(--pd-font-size-footnote);
-  font-weight: var(--pd-font-weight-semibold);
-  color: var(--pd-text-primary);
-}
-.ed-starter-hint {
-  padding: 0 2px;
-  font-size: var(--pd-font-size-caption);
-  line-height: var(--pd-leading-caption);
-  color: var(--pd-text-muted);
-}
-.ed-empty-more {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: 24px;
-}
-.ed-more-btn {
-  gap: 6px;
-  font-size: var(--pd-font-size-footnote);
-}
-.ed-drop {
+.ed-start-action {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--pd-text-muted);
-  font-size: var(--pd-font-size-footnote);
-  background: transparent;
+  height: 30px;
+  padding: 0 10px;
   border: 0;
+  border-radius: var(--pd-radius-full);
+  background: transparent;
+  font: inherit;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-secondary);
   cursor: pointer;
 }
-.ed-drop:hover {
+.ed-start-action--strong {
+  font-weight: var(--pd-font-weight-medium);
   color: var(--pd-text-primary);
 }
-@media (max-width: 1000px) {
-  .ed-starters {
-    grid-template-columns: repeat(2, 150px);
+.ed-start-action:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.ed-start-action-icon {
+  display: inline-flex;
+  color: inherit;
+}
+/* A room too narrow for the grid stacks the cards — the room's width, sidebar
+   open or closed, not the window's. */
+@container (max-width: 560px) {
+  .ed-start-cards {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1034,6 +1156,12 @@
 }
 .ed-panel-toggle {
   margin-left: 6px;
+}
+/* Nothing to send yet: INERT, NOT DIM — the app's own rule for the studio run
+   button (global.css .pd-studio-run-btn:disabled), so the words stay legible. */
+.ed-top-btn:disabled {
+  opacity: 1;
+  --pd-btn-fg: var(--pd-text-muted);
 }
 .tp-engine-chip.ed-engine-chip {
   border-color: transparent;

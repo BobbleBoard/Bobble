@@ -46,3 +46,51 @@ export function isPicturePath(file: string): boolean {
 /** The words for a Vision helper that is not there, kept in one place. */
 export const NO_VISION_REASON =
   "Remove background uses Apple Vision on this Mac, and this build of Bobble doesn't include its Vision helper yet.";
+
+// ── the Video editor's cut ────────────────────────────────────────────────
+
+/** The folder under the generated-media root that saved cuts land in. */
+export const VIDEO_EDITS_SUBDIR = 'video-edits';
+
+/** A cut is at most this many shots — far past anything the shot bar can show. */
+export const MAX_CUT_SHOTS = 64;
+
+/** The containers AVFoundation reads (a webm does not open there). */
+const VIDEO_EXT = new Set(['.mp4', '.mov', '.m4v']);
+
+/** An absolute path to a video file AVFoundation can read. */
+export function isVideoPath(file: string): boolean {
+  return path.isAbsolute(file) && VIDEO_EXT.has(path.extname(file).toLowerCase());
+}
+
+/** A saved cut's file name: the hint made safe, stamped so two never collide. */
+export function videoFileName(hint: string, now: number, salt: string): string {
+  return pictureFileName(hint, now, salt)
+    .replace(/\.png$/, '.mp4')
+    .replace(/^picture-/, 'video-');
+}
+
+/** The words for a Mac that cannot encode the cut, kept in one place. */
+export const NO_VIDEO_HELPER_REASON =
+  "Saving a trimmed or joined video uses this Mac's own video encoder through Bobble's Mac helper, and this build doesn't include it. A take that isn't cut can still be exported as it is.";
+
+/**
+ * What is wrong with a cut, as a sentence the editor shows — or null when it
+ * can be encoded. Only the shape is checked here; that each file is still on
+ * this Mac is the handler's question.
+ */
+export function cutProblem(
+  segments: readonly { readonly path: string; readonly start: number; readonly end: number }[],
+): string | null {
+  if (segments.length === 0) return 'There is nothing to export yet.';
+  if (segments.length > MAX_CUT_SHOTS) return 'That video has too many shots to save at once.';
+  for (const [i, s] of segments.entries()) {
+    if (!isVideoPath(s.path)) {
+      return `Shot ${i + 1} isn't a clip this Mac can encode (MP4 or MOV).`;
+    }
+    if (!Number.isFinite(s.start) || !Number.isFinite(s.end) || s.start < 0 || s.end <= s.start) {
+      return `Shot ${i + 1} has no length to save.`;
+    }
+  }
+  return null;
+}

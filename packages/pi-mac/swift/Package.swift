@@ -19,6 +19,8 @@ import PackageDescription
 // its screenshots through. Vision + CoreVideo serve `--vision` (instance masks,
 // instance-at-point, OCR on image files; Vision.swift) — both live in the dyld
 // shared cache, and `--check` was measured before and after linking them.
+// AVFoundation + CoreMedia serve `--video-export` (the Video editor's cut as one
+// MP4; VideoExport.swift), also from the shared cache.
 let package = Package(
   name: "pi-mac",
   platforms: [
@@ -37,6 +39,8 @@ let package = Package(
         .linkedFramework("ImageIO"),
         .linkedFramework("Vision"),
         .linkedFramework("CoreVideo"),
+        .linkedFramework("AVFoundation"),
+        .linkedFramework("CoreMedia"),
       ]
     )
   ]

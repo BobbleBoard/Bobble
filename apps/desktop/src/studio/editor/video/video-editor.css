@@ -1,0 +1,401 @@
+/*
+ * The Video workspace's Editor layout — direction A, "the clip on the table"
+ * (deliverables/ui-design/video-editor/proto-a: video-a.css and the shared
+ * frame.css are the source of these rules). Only what the video adds to the
+ * editors' shared `ed-*` vocabulary (../editor.css). Prefix `ved-`. Only
+ * `--pd-*` tokens; the black under a clip and the dark glass on a frame are the
+ * app's own media rules (global.css .pd-media-video-el, .pd-media-bigplay).
+ */
+
+/* ── the player ───────────────────────────────────────────────────────── */
+.ved-player {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #000;
+  box-shadow:
+    var(--pd-shadow-lg),
+    0 0 0 1px var(--pd-border-default);
+}
+.ved-player-el {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  cursor: pointer;
+  outline: none;
+}
+.ved-player:has(.ved-player-el:focus-visible) {
+  outline: 2px solid var(--pd-accent-primary);
+  outline-offset: 2px;
+}
+.ved-player .pd-media-bigplay {
+  border: 0;
+}
+/* A state on the clip ("Shot 3 · in point"), on the pending card's own pill. */
+.ved-tag {
+  top: 12px;
+  left: 12px;
+}
+/* An animation (HyperFrames) on screen: the picture plays itself. */
+.ved-still {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #000;
+  box-shadow:
+    var(--pd-shadow-lg),
+    0 0 0 1px var(--pd-border-default);
+}
+.ved-still > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* ── the shot bar: the video's frames under the player, one segment a shot ── */
+.ved-bar {
+  position: absolute;
+  z-index: 3;
+}
+.ved-track {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  cursor: pointer;
+  touch-action: none;
+}
+.ved-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 6px;
+  background: #000;
+  box-shadow: 0 0 0 1px var(--pd-border-default);
+}
+.ved-seg-frames {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.ved-seg-frames > img,
+.ved-seg-frames > i {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* The shot the tools act on: a crisp ring in the text colour (teal is the playhead's). */
+.ved-track[data-many="true"] .ved-seg[data-on="true"]:not([data-trim="true"]) {
+  box-shadow:
+    0 0 0 2px var(--pd-bg-base),
+    0 0 0 3.5px var(--pd-text-primary);
+}
+/* A shot's number on its frames, on a dark glass pill legible on any frame. */
+.ved-seg-name {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  z-index: 1;
+  padding: 1px 5px;
+  border-radius: var(--pd-radius-full);
+  background: color-mix(in srgb, #000 62%, transparent);
+  color: #fff;
+  font-size: 10.5px;
+  line-height: 12px;
+  font-weight: var(--pd-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+/* Trim: outside the kept range is dimmed; the kept range wears the frame and handles. */
+.ved-seg[data-trim="true"] {
+  box-shadow: none;
+}
+.ved-dim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  background: color-mix(in srgb, #000 62%, transparent);
+  pointer-events: none;
+}
+.ved-dim:first-of-type {
+  border-radius: 6px 0 0 6px;
+}
+.ved-dim:last-of-type {
+  border-radius: 0 6px 6px 0;
+}
+.ved-trim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  border-top: 2px solid var(--pd-accent-primary);
+  border-bottom: 2px solid var(--pd-accent-primary);
+  pointer-events: none;
+}
+.ved-handle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 12px;
+  background: var(--pd-accent-primary);
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+  outline: none;
+}
+.ved-handle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  height: 12px;
+  margin: -6px 0 0 -1px;
+  border-radius: 1px;
+  background: color-mix(in srgb, #fff 92%, transparent);
+}
+.ved-handle--in {
+  left: 0;
+  border-radius: 6px 0 0 6px;
+}
+.ved-handle--out {
+  right: 0;
+  border-radius: 0 6px 6px 0;
+}
+.ved-handle:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--pd-bg-base),
+    0 0 0 4px var(--pd-accent-primary);
+}
+.ved-playhead {
+  position: absolute;
+  top: -7px;
+  bottom: -7px;
+  z-index: 4;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--pd-accent-primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pd-bg-base) 60%, transparent);
+  pointer-events: none;
+}
+.ved-playhead::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  width: 9px;
+  height: 9px;
+  margin-left: -4.5px;
+  border-radius: 50%;
+  background: var(--pd-accent-primary);
+}
+.ved-time {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ved-time b {
+  margin-right: 4px;
+  font-weight: var(--pd-font-weight-medium);
+  color: var(--pd-text-primary);
+}
+
+/* ── the takes strip: the image editor's candidates strip, 16:9 ──────── */
+.ed-strip.ved-takes {
+  gap: 10px;
+  padding: 7px 14px 7px 18px;
+}
+.ved-takes .ed-strip-name {
+  margin-right: 4px;
+}
+.ved-take {
+  position: relative;
+  flex: none;
+  width: 72px;
+  aspect-ratio: 16 / 9;
+}
+.ved-take-pick {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pd-radius-md);
+  overflow: hidden;
+  background: #000;
+  box-shadow: 0 0 0 1px var(--pd-border-default);
+  cursor: pointer;
+}
+.ved-take-pick > img,
+.ved-take-pick > i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ved-take[data-on="true"] .ved-take-pick {
+  box-shadow:
+    0 0 0 2px var(--pd-bg-overlay),
+    0 0 0 4px var(--pd-accent-primary);
+}
+.ved-take-n,
+.ved-take-len {
+  position: absolute;
+  padding: 1px 5px;
+  border-radius: var(--pd-radius-full);
+  background: color-mix(in srgb, #000 62%, transparent);
+  color: #fff;
+  font-size: 10.5px;
+  line-height: 12px;
+  font-weight: var(--pd-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.ved-take-n {
+  left: 4px;
+  top: 4px;
+}
+.ved-take-len {
+  right: 4px;
+  bottom: 4px;
+  font-weight: var(--pd-font-weight-medium);
+}
+/* Join on as the next shot: a small round "+" that shows itself on hover. */
+.ved-take-add {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pd-bg-raised);
+  color: var(--pd-text-primary);
+  box-shadow:
+    0 0 0 1px var(--pd-border-default),
+    var(--pd-shadow-sm);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.ved-take:hover .ved-take-add,
+.ved-take-add:focus-visible {
+  opacity: 1;
+}
+.ved-take-add:hover {
+  background: var(--pd-bg-hover);
+}
+
+/* A quiet readout in a strip: label, then the number. */
+.ved-readout {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.ved-readout b {
+  font-weight: var(--pd-font-weight-medium);
+  color: var(--pd-text-primary);
+}
+
+/* ── Video settings: one more row than the picture's, same anatomy ────── */
+.pd-menu.ed-settings.ved-settings {
+  width: 476px;
+}
+.ved-settings .ed-set-rows {
+  gap: 11px;
+}
+
+/* ── the panel's Shots: Layers' rows, a 16:9 thumbnail and a length ───── */
+.ed-layer-thumb.ved-wide {
+  width: 44px;
+  height: 25px;
+  border-radius: 6px;
+  background: #000;
+}
+.ed-layer-thumb.ved-wide > img,
+.ed-layer-thumb.ved-wide > i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ved-shot {
+  padding: 2px 4px 2px 2px;
+}
+.ved-shot-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--pd-radius-row);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ved-shot[data-off="true"] .ved-shot-pick {
+  opacity: 0.5;
+}
+.ed-layer[data-selected="true"] .ed-layer-kind {
+  color: var(--pd-text-secondary);
+}
+.ved-mini-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pd-radius-full);
+  background: transparent;
+  color: var(--pd-text-secondary);
+  cursor: pointer;
+}
+.ved-mini-btn:hover:not(:disabled) {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.ved-mini-btn:disabled {
+  cursor: default;
+  color: var(--pd-text-muted);
+}
+.ved-mini-btn[aria-pressed="true"] {
+  color: var(--pd-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ved-take-add {
+    transition: none;
+  }
+}

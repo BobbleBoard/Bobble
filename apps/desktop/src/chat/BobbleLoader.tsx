@@ -31,11 +31,12 @@
 import { type CSSProperties, useEffect, useRef } from 'react';
 import {
   BOARD,
+  boardFor,
   EXIT_MS,
   exitReveal,
   exitSceneAt,
   type Field,
-  fieldFor,
+  fieldForBoard,
   type LoaderVariant,
   NO_FIELD,
   type Scene,
@@ -84,6 +85,15 @@ export interface BobbleLoaderProps {
    * "not locked to a square aspect ratio or anything").
    */
   fill?: boolean;
+  /**
+   * In `fill` mode, the largest the board may grow, in CSS px (`boardFor`).
+   *
+   * A chat card leaves it unset and the board follows the card. A workspace
+   * editor's canvas is several times larger, and there the same rule turned the
+   * mark into a handful of giant blocks; capped, the board stays the size the
+   * loader was designed at and the dot field and cascade fill the frame around it.
+   */
+  maxBoard?: number;
   /**
    * The result exists: play the closing sweep and then stop.
    *
@@ -159,6 +169,7 @@ export function BobbleLoader({
   label = 'Working',
   bare = false,
   fill = false,
+  maxBoard,
   exit = false,
   onExitDone,
   onSweep,
@@ -199,6 +210,9 @@ export function BobbleLoader({
     /* The grid acts fill the whole box, whatever its shape (the user, 2026-09-23:
        "not locked to a square aspect ratio"). A stamp keeps the icon's board. */
     let field: Field = NO_FIELD;
+    /* The board at the wide fill, in CSS px — the box's short side × the fill,
+       unless `maxBoard` caps it (boardFor). The tight fill is the same ratio. */
+    let wideBoard = size * BOARD_FILL_WIDE;
     /*
      * ASSIGNING A CANVAS'S SIZE CLEARS IT — to the same value, too. It ran on
      * every ResizeObserver callback, which comes after the frame's draw and
@@ -257,7 +271,7 @@ export function BobbleLoader({
       const fillNow = fill
         ? BOARD_FILL_TIGHT + (BOARD_FILL_WIDE - BOARD_FILL_TIGHT) * scene.spread
         : 1;
-      const board = Math.min(boxW, boxH) * fillNow;
+      const board = fill ? wideBoard * (fillNow / BOARD_FILL_WIDE) : Math.min(boxW, boxH);
       const k = (board * dpr) / BOARD;
       ctx.setTransform(k, 0, 0, k, ((boxW - board) / 2) * dpr, ((boxH - board) / 2) * dpr);
       ctx.fillStyle = ink;
@@ -356,7 +370,20 @@ export function BobbleLoader({
         if (r.width < 1 || r.height < 1) return;
         boxW = r.width;
         boxH = r.height;
-        field = fieldFor(boxW, boxH, BOARD_FILL_WIDE);
+        wideBoard = boardFor(boxW, boxH, BOARD_FILL_WIDE, maxBoard);
+        field = fieldForBoard(boxW, boxH, wideBoard);
+        // For a probe: the board it settled on, in CSS px.
+        host.dataset.board = String(Math.round(wideBoard));
+        /* Whether the field's columns land whole inside the frame too (a square
+           frame, with a capped board): a frame that fades its sides for the
+           columns the cascade runs off need not fade whole ones. */
+        const pitch = wideBoard / 8;
+        const offset = (boxW - wideBoard) / 2 / pitch;
+        if (maxBoard !== undefined && Math.abs(offset - Math.round(offset)) < 0.12) {
+          host.dataset.colsWhole = 'true';
+        } else {
+          delete host.dataset.colsWhole;
+        }
         if (resize()) repaint();
       };
       measure();
@@ -414,7 +441,7 @@ export function BobbleLoader({
       ro?.disconnect();
       themeWatch.disconnect();
     };
-  }, [size, variant, fill]);
+  }, [size, variant, fill, maxBoard]);
 
   useEffect(() => {
     if (exit) kickRef.current?.();
