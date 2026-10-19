@@ -65,6 +65,14 @@ describe('layoutOf', () => {
     expect(layoutOf(layouts, 'video')).toBe('simple');
     expect(layoutOf(parseLayouts('{"video":"editor"}'), 'video')).toBe('editor');
   });
+
+  it('offers the Editor in the Audio workspace too, remembered on its own', () => {
+    expect(hasEditor('audio')).toBe(true);
+    expect(EDITOR_HINT.audio).toMatch(/sound/);
+    const layouts = parseLayouts('{"image":"editor","audio":"simple"}');
+    expect(layoutOf(layouts, 'audio')).toBe('simple');
+    expect(layoutOf(parseLayouts('{"audio":"editor"}'), 'audio')).toBe('editor');
+  });
 });
 
 describe('readLayouts / writeLayouts', () => {

@@ -35,6 +35,7 @@ import { type JSX, useCallback, useMemo, useRef } from 'react';
 import { ThreadMedia } from '../chat/ThreadMedia';
 import { ModuleCard } from '../media/ModuleCard';
 import { useGenStore } from '../state/gen-store';
+import { AudioEditor } from './editor/audio/AudioEditor';
 import { RunHeader, StudioJob } from './StudioRun';
 import {
   Knob,
@@ -51,6 +52,7 @@ import { useStudioUiStore } from './studio-ui-store';
 import { useEnhancer } from './use-enhancer';
 import { useStudioInput } from './use-handoff';
 import { studioBlockedReason, useStudio } from './use-studio';
+import { useLayoutOf } from './workspace-layout';
 
 type Mode = 'speech' | 'music' | 'sfx';
 
@@ -118,7 +120,20 @@ const EXAMPLES: Record<Mode, readonly string[]> = {
   ],
 };
 
+/**
+ * THE ROOM, IN WHICHEVER LAYOUT IT IS SET TO.
+ *
+ * Simple is the layout below, unchanged. Editor (./editor/audio/AudioEditor)
+ * works on one sound at a time with tools. The switch is in the top bar
+ * (WorkspaceLayoutToggle) and remembered per workspace (workspace-layout.ts);
+ * both layouts read the same drafts and the same runs.
+ */
 export function AudioStudio(): JSX.Element {
+  const layout = useLayoutOf('audio');
+  return layout === 'editor' ? <AudioEditor /> : <AudioSimple />;
+}
+
+function AudioSimple(): JSX.Element {
   /* Drafts, not plain state: the room's inputs are still here when you come
      back to it (studio-draft.ts). */
   const [mode, setMode] = useStudioDraft<Mode>('audio', 'mode', 'speech');

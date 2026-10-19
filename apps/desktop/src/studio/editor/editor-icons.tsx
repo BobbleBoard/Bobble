@@ -9,12 +9,15 @@ import {
   IconAppWindow,
   IconBolt,
   IconCamera,
+  IconChat,
   IconCube,
   IconCursor,
   IconFilm,
   IconImage,
+  IconMic,
   IconMonitor,
   IconMoon,
+  IconMusic,
   IconPencil,
   IconPin,
   IconQuill,
@@ -24,6 +27,7 @@ import {
   IconStar,
   IconStudio3d,
   IconSun,
+  IconWaveform,
 } from '@bobble/ui';
 import type { JSX } from 'react';
 
@@ -56,6 +60,16 @@ const PRESET_GLYPHS: Record<string, (size: number) => JSX.Element> = {
   turntable: (s) => <IconCube size={s} />,
   dusk: (s) => <IconMoon size={s} />,
   firstFrame: (s) => <IconImage size={s} />,
+  // The Audio editor's presets: kinds of speech, music and effect.
+  podcast: (s) => <IconMic size={s} />,
+  narration: (s) => <IconQuill size={s} />,
+  announce: (s) => <IconChat size={s} />,
+  lofi: (s) => <IconMusic size={s} />,
+  ambient: (s) => <IconMoon size={s} />,
+  swell: (s) => <IconFilm size={s} />,
+  door: (s) => <IconBolt size={s} />,
+  footsteps: (s) => <IconWaveform size={s} />,
+  rain: (s) => <IconWaveform size={s} />,
 };
 
 export function PresetGlyph({ id, size = 18 }: { id: string; size?: number }): JSX.Element {
@@ -75,6 +89,25 @@ export function imageToolIcon(id: string, size = 18): JSX.Element {
       return <Glyph name="markup" size={size} />;
     case 'crop':
       return <Glyph name="expand" size={size} />;
+    default:
+      return <Glyph name="presets" size={size} />;
+  }
+}
+
+/**
+ * The Audio editor's rail. Trim is the image editor's crop glyph (it cuts the
+ * ends off, as a crop does); Split is the scissors — a cut at one point.
+ */
+export function audioToolIcon(id: string, size = 18): JSX.Element {
+  switch (id) {
+    case 'select':
+      return <IconCursor size={size} />;
+    case 'pin':
+      return <IconPin size={size} />;
+    case 'trim':
+      return <Glyph name="expand" size={size} />;
+    case 'split':
+      return <IconScissors size={size} />;
     default:
       return <Glyph name="presets" size={size} />;
   }

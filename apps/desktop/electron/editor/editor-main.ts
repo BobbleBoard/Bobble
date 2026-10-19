@@ -15,6 +15,9 @@
  *   editor:render-video       the Video editor's cut as one MP4, encoded by
  *                             AVFoundation through `pi-mac --video-export`
  *                             (video-cut.ts), under the generated-media root.
+ *   editor:save-sound         WAV bytes from the window (the Audio editor's
+ *                             trims, joins and splices) → a new file under
+ *                             audio-edits/.
  *
  * Every failure is a sentence (`reason`), never a stack: the editor shows it.
  */
@@ -32,10 +35,14 @@ import {
   EDITS_SUBDIR,
   isPicturePath,
   isPng,
+  isWav,
   MAX_PICTURE_BYTES,
+  MAX_SOUND_BYTES,
   NO_VIDEO_HELPER_REASON,
   NO_VISION_REASON,
   pictureFileName,
+  SOUND_EDITS_SUBDIR,
+  soundFileName,
   VIDEO_EDITS_SUBDIR,
   videoFileName,
 } from './editor-files';
@@ -128,6 +135,27 @@ const handlers: IpcHandlers<EditorInvokeMap> = {
     } catch (error) {
       log.warn('segment-at failed', { error: error instanceof Error ? error.message : error });
       return { ok: false, reason: "Couldn't find what's under the pin. A round region is used." };
+    }
+  },
+
+  'editor:save-sound': async ({ base64, name }) => {
+    const bytes = Buffer.from(base64, 'base64');
+    if (bytes.length > MAX_SOUND_BYTES) {
+      return { ok: false, reason: 'That sound is too long to keep in one file.' };
+    }
+    if (!isWav(bytes)) return { ok: false, reason: 'The editor did not hand over a sound.' };
+    try {
+      const dir = path.join(bobbleDir(GENERATED_DIR), SOUND_EDITS_SUBDIR);
+      await mkdir(dir, { recursive: true });
+      const file = path.join(dir, soundFileName(name, Date.now(), salt()));
+      await writeFile(file, bytes);
+      return { ok: true, path: file };
+    } catch (error) {
+      log.warn('save-sound failed', { error: error instanceof Error ? error.message : error });
+      return {
+        ok: false,
+        reason: "Couldn't save the sound. Check there is free space and try again.",
+      };
     }
   },
 

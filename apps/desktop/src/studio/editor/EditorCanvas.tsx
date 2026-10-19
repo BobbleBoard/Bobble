@@ -308,13 +308,18 @@ export function TextOnCanvas({
   );
 }
 
-/** A pin's place in the composer's attachment row: its number, what it is, the edit it runs. */
+/**
+ * A pin's place in the composer's attachment row: its number, what it is, the
+ * edit it runs (`op` — a picture's region edit, a sentence's re-read).
+ */
 export function PinChip({
   pin,
   onRemove,
+  op = 'Region edit',
 }: {
-  pin: PinOnPicture;
+  pin: Pick<PinOnPicture, 'n' | 'label'>;
   onRemove: () => void;
+  op?: string;
 }): JSX.Element {
   return (
     <span className="ed-pinchip" data-testid="editor-pin-chip">
@@ -323,7 +328,7 @@ export function PinChip({
       </span>
       <span className="ed-pinchip-text">
         {pin.label}
-        <span className="ed-pinchip-op">Region edit</span>
+        <span className="ed-pinchip-op">{op}</span>
       </span>
       <button
         type="button"
