@@ -4,7 +4,9 @@ import {
   isPicturePath,
   isPng,
   isVideoPath,
+  isWav,
   pictureFileName,
+  soundFileName,
   videoFileName,
 } from './editor-files';
 
@@ -75,5 +77,23 @@ describe("the Video editor's cut", () => {
     expect(
       cutProblem(Array.from({ length: 65 }, () => ({ path: '/v/a.mp4', start: 0, end: 1 }))),
     ).toMatch(/too many shots/);
+  });
+});
+
+describe('soundFileName', () => {
+  it('names a kept sound by its hint, stamped, always .wav', () => {
+    expect(soundFileName('Trimmed: Lo-fi bed', 1_700_000_000_000, 'a1b2c3')).toBe(
+      `trimmed-lo-fi-bed-${(1_700_000_000_000).toString(36)}a1b2c3.wav`,
+    );
+    expect(soundFileName('', 5, 'ff')).toMatch(/^sound-.*\.wav$/);
+    expect(soundFileName('../../x', 5, 'ff')).not.toContain('/');
+  });
+});
+
+describe('isWav', () => {
+  it('knows a WAV by its RIFF/WAVE header', () => {
+    expect(isWav(new TextEncoder().encode('RIFF\0\0\0\0WAVEfmt '))).toBe(true);
+    expect(isWav(new TextEncoder().encode('RIFF\0\0\0\0AVI LIST'))).toBe(false);
+    expect(isWav(new Uint8Array([0x89, 0x50]))).toBe(false);
   });
 });

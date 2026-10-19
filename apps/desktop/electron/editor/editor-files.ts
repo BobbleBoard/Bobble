@@ -29,6 +29,26 @@ export function pictureFileName(hint: string, now: number, salt: string): string
   return `${base}-${stamp}.png`;
 }
 
+/** A kept sound is at most this big — ten minutes of 16-bit stereo at 48 kHz is ~110 MB. */
+export const MAX_SOUND_BYTES = 160 * 1024 * 1024;
+
+/** The folder under the generated-media root that the Audio editor's edits land in. */
+export const SOUND_EDITS_SUBDIR = 'audio-edits';
+
+/** A file name for a sound the editor made: the same rules, always `.wav`. */
+export function soundFileName(hint: string, now: number, salt: string): string {
+  return pictureFileName(hint, now, salt)
+    .replace(/^picture-/, 'sound-')
+    .replace(/\.png$/, '.wav');
+}
+
+/** "RIFF....WAVE", so a sound save can only ever write a WAV. */
+export function isWav(bytes: Uint8Array): boolean {
+  if (bytes.length < 12) return false;
+  const tag = (at: number): string => String.fromCharCode(...bytes.subarray(at, at + 4));
+  return tag(0) === 'RIFF' && tag(8) === 'WAVE';
+}
+
 /** The PNG signature, so a save can only ever write a picture. */
 export function isPng(bytes: Uint8Array): boolean {
   const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];

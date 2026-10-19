@@ -155,6 +155,18 @@ const VideoEditorTopBarControls = lazyRoute(
   () => import('../studio/editor/video/VideoTopBar'),
   { pick: (m) => m.VideoEditorTopBarControls, variant: 'inline' },
 );
+/* The Audio workspace's Editor layout: the sound model at work, and Send To /
+   Export / History and Clips (studio/editor/audio/AudioTopBar.tsx). */
+const AudioEngineChip = lazyRoute(
+  'Audio engine chip',
+  () => import('../studio/editor/audio/AudioTopBar'),
+  { pick: (m) => m.AudioEngineChip, variant: 'inline' },
+);
+const AudioEditorTopBarControls = lazyRoute(
+  'Audio editor controls',
+  () => import('../studio/editor/audio/AudioTopBar'),
+  { pick: (m) => m.AudioEditorTopBarControls, variant: 'inline' },
+);
 
 /** Each workspace editor's two top-bar pieces: its engine chip, and its actions. */
 const EDITOR_TOPBAR: Record<
@@ -163,6 +175,7 @@ const EDITOR_TOPBAR: Record<
 > = {
   image: { Chip: () => <ImageEngineChip />, Controls: () => <ImageEditorTopBarControls /> },
   video: { Chip: () => <VideoEngineChip />, Controls: () => <VideoEditorTopBarControls /> },
+  audio: { Chip: () => <AudioEngineChip />, Controls: () => <AudioEditorTopBarControls /> },
 };
 
 /** The name each studio wears in the top bar. */

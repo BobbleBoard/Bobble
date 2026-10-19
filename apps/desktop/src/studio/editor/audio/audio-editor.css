@@ -1,0 +1,710 @@
+/*
+ * The Audio workspace's Editor layout — direction A
+ * (deliverables/ui-design/audio-editor/proto-a). Only what the take adds to
+ * the image editor's room: the card, its wave, ruler, words and footer, Trim's
+ * handles, the takes strip, the clips, the voice list. Everything else is the
+ * image editor's own `ed-*` rules (../editor.css). Only `--pd-*` tokens.
+ */
+
+.ae-host {
+  /* The wave's inks, read by Wave.tsx from the canvas's computed style. */
+  --ae-wave-ink: color-mix(in srgb, var(--pd-text-muted) 82%, var(--pd-bg-raised));
+  --ae-wave-accent: var(--pd-accent-primary);
+  --ae-wave-faint: color-mix(in srgb, var(--pd-text-muted) 32%, var(--pd-bg-raised));
+  --ae-wave-grid: var(--pd-border-subtle);
+}
+
+/* ── the take ─────────────────────────────────────────────────────────── */
+.ae-card {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  border-radius: 22px;
+  background: var(--pd-bg-raised);
+  box-shadow:
+    0 0 0 1px var(--pd-border-default),
+    var(--pd-shadow-lg);
+  user-select: none;
+}
+
+.ae-ruler {
+  position: absolute;
+  height: 30px;
+  pointer-events: none;
+}
+.ae-tick {
+  position: absolute;
+  top: 2px;
+  font-size: var(--pd-font-size-caption);
+  line-height: 16px;
+  color: var(--pd-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ae-tick::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 20px;
+  width: 1px;
+  height: 5px;
+  background: var(--pd-border-strong);
+}
+.ae-tick[data-last="true"] {
+  transform: translateX(-100%);
+}
+.ae-tick[data-last="true"]::after {
+  left: auto;
+  right: 0;
+}
+
+.ae-wave {
+  position: absolute;
+}
+.ae-card[data-tool="pin"] .ae-wave {
+  cursor: pointer;
+}
+.ae-card[data-tool="split"] .ae-wave {
+  cursor: crosshair;
+}
+.ae-wave-problem {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 24px;
+  text-align: center;
+  font-size: var(--pd-font-size-body);
+  color: var(--pd-text-secondary);
+}
+
+.ae-playhead {
+  position: absolute;
+  z-index: 3;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--pd-accent-primary);
+  pointer-events: none;
+}
+.ae-playhead::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--pd-accent-primary);
+  box-shadow: 0 0 0 2px var(--pd-bg-raised);
+}
+
+/* Under the wave: each sentence under its stretch, the tags, or the caption. */
+.ae-under {
+  position: absolute;
+}
+.ae-line {
+  position: absolute;
+  top: 4px;
+  box-sizing: border-box;
+  padding: 11px 4px 0 2px;
+  font-size: var(--pd-font-size-body);
+  line-height: 20px;
+  color: var(--pd-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The rule spans the sentence's own stretch; its words may run on past it. */
+.ae-line-rule {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--pd-text-muted) 26%, transparent);
+}
+.ae-line[data-state="now"] {
+  color: var(--pd-text-primary);
+}
+.ae-line[data-state="now"] .ae-line-rule {
+  background: var(--pd-text-primary);
+}
+.ae-line[data-state="pinned"] {
+  color: var(--pd-text-primary);
+}
+.ae-line[data-state="pinned"] .ae-line-rule {
+  background: var(--pd-accent-primary);
+}
+.ae-tags {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 8px;
+  overflow: hidden;
+}
+.ae-tag {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-bg-inset);
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-secondary);
+  white-space: nowrap;
+}
+.ae-caption {
+  position: absolute;
+  top: 12px;
+  left: 0;
+  right: 0;
+  font-size: var(--pd-font-size-body);
+  line-height: 20px;
+  color: var(--pd-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ae-foot {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ae-play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pd-bg-inset);
+  color: var(--pd-text-primary);
+  cursor: pointer;
+  transition: background var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.ae-play:hover:not(:disabled) {
+  background: var(--pd-bg-hover);
+}
+.ae-play:disabled {
+  color: var(--pd-text-muted);
+  cursor: default;
+}
+.ae-time {
+  font-size: var(--pd-font-size-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--pd-text-muted);
+  white-space: nowrap;
+}
+.ae-time b {
+  font-weight: var(--pd-font-weight-medium);
+  color: var(--pd-text-primary);
+}
+.ae-foot-meta {
+  margin-left: auto;
+  min-width: 0;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── a pinned sentence ────────────────────────────────────────────────── */
+.ae-pinrect {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  z-index: 2;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pd-accent-primary) 9%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--pd-accent-primary);
+  pointer-events: none;
+}
+.ae-pinrect .ae-pin {
+  left: 26px;
+  top: 26px;
+}
+.ae-pinrect-sweep {
+  inset: 0;
+  border-radius: 12px;
+}
+
+/* ── trim ─────────────────────────────────────────────────────────────── */
+.ae-trim {
+  position: absolute;
+  inset: 0;
+}
+.ae-hatch {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--pd-text-muted) 26%, transparent) 0 1px,
+    transparent 1px 8px
+  );
+  pointer-events: none;
+}
+.ae-fades {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.ae-fades path {
+  fill: none;
+  stroke: var(--pd-text-secondary);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 4;
+  stroke-linecap: round;
+}
+.ae-handle {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  z-index: 4;
+  width: 10px;
+  margin-left: -5px;
+  border-radius: 5px;
+  background: var(--pd-text-primary);
+  display: grid;
+  place-items: center;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.ae-handle i {
+  display: block;
+  width: 2px;
+  height: 18px;
+  border-radius: 1px;
+  background: var(--pd-bg-raised);
+  opacity: 0.75;
+}
+.ae-handle:focus-visible {
+  outline: 2px solid var(--pd-accent-primary);
+  outline-offset: 2px;
+}
+
+/* ── split ────────────────────────────────────────────────────────────── */
+.ae-cutline {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  z-index: 2;
+  width: 0;
+  border-left: 1.5px dashed var(--pd-text-secondary);
+  pointer-events: none;
+}
+.ae-cutline--hover {
+  border-left-color: var(--pd-accent-primary);
+  border-left-style: solid;
+}
+.ae-cut-tag {
+  position: absolute;
+  top: -30px;
+  left: 0;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-tooltip-bg);
+  color: var(--pd-tooltip-fg);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ── the generating card: the app's loader, its board capped ──────────── */
+.ae-card--pending {
+  overflow: hidden;
+}
+/* The loader fills the card; its field fades into the card's own ground at
+   the edge, so no block is cut by the frame (the waiting card's own rule). */
+.ae-card--pending .pd-bobble-loader-host[data-fill="true"] {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: inherit;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, #000 6%, #000 94%, transparent),
+    linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent, #000 6%, #000 94%, transparent),
+    linear-gradient(to bottom, transparent, #000 8%, #000 92%, transparent);
+  mask-composite: intersect;
+}
+/* The mark in the text's own ink on a light card, white on a dark one; no
+   scrim — the card is its ground. */
+:root .ae-host .ae-card--pending .pd-bobble-loader-host {
+  --pd-bobble-ink: color-mix(in srgb, var(--pd-text-primary) 82%, transparent);
+  --pd-bobble-scrim: transparent;
+}
+:root[data-mode="dark"] .ae-host .ae-card--pending .pd-bobble-loader-host {
+  --pd-bobble-ink: #ffffff;
+}
+.ae-card--pending .pd-bobble-canvas {
+  border-radius: 0;
+}
+.ae-pending-meta {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ae-pending-bar {
+  position: relative;
+  display: block;
+  height: 3px;
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-bg-track);
+  overflow: hidden;
+}
+.ae-pending-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pd-text-primary);
+  transition: width 320ms var(--pd-easing-standard);
+}
+.ae-pending-bar[data-indeterminate="true"] > i {
+  width: 32%;
+  animation: ae-bar-sweep 1.5s ease-in-out infinite;
+}
+@keyframes ae-bar-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+.ae-pending-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--pd-font-size-body);
+  color: var(--pd-text-secondary);
+  white-space: nowrap;
+}
+.ae-pending-line > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ae-pending-pct {
+  color: var(--pd-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── takes ────────────────────────────────────────────────────────────── */
+.ae-takes {
+  gap: 8px;
+  padding: 6px 6px 6px 20px;
+}
+.ae-takes .ed-strip-name {
+  margin-right: 6px;
+  font-size: var(--pd-font-size-body);
+}
+.ae-take {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pd-bg-inset);
+  cursor: pointer;
+  transition: background var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.ae-take:hover {
+  background: var(--pd-bg-hover);
+}
+.ae-take[data-on="true"] {
+  background: var(--pd-bg-raised);
+  box-shadow: inset 0 0 0 2px var(--pd-accent-primary);
+}
+.ae-take-n {
+  font-size: var(--pd-font-size-footnote);
+  font-weight: var(--pd-font-weight-semibold);
+  color: var(--pd-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.ae-take[data-on="true"] .ae-take-n {
+  color: var(--pd-text-primary);
+}
+
+/* A strip's own labels, between its controls. */
+.ae-strip-label {
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-secondary);
+}
+.ed-strip > .ae-strip-ghost {
+  color: var(--pd-text-primary);
+}
+
+/* ── clips ────────────────────────────────────────────────────────────── */
+.ae-clips .ae-clip {
+  position: relative;
+  padding: 0;
+}
+.ae-clip-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ae-clip:not([data-selected="true"]) .ae-clip-main:hover {
+  background: var(--pd-bg-hover);
+}
+.ae-clip-thumb canvas {
+  margin: auto;
+}
+.ae-clip-len {
+  margin-left: auto;
+  padding-left: 6px;
+  font-size: 11px;
+  color: var(--pd-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ae-clip-actions {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: none;
+  border-radius: var(--pd-radius-md);
+  background: var(--pd-bg-overlay);
+  box-shadow: 0 0 0 1px var(--pd-border-subtle);
+}
+.ae-clip:hover .ae-clip-actions,
+.ae-clip:focus-within .ae-clip-actions {
+  display: flex;
+}
+.ae-up {
+  transform: rotate(180deg);
+}
+
+/* ── settings ─────────────────────────────────────────────────────────── */
+.ae-voices {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  margin-top: -3px;
+}
+.ae-voice {
+  display: flex;
+  align-items: center;
+  border-radius: var(--pd-radius-md);
+}
+.ae-voice[data-on="true"] {
+  background: var(--pd-bg-selected);
+}
+.ae-voice-pick {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--pd-radius-md);
+  background: transparent;
+  color: var(--pd-text-primary);
+  font-size: var(--pd-font-size-body);
+  text-align: left;
+  cursor: pointer;
+}
+.ae-voice:not([data-on="true"]) .ae-voice-pick:hover {
+  background: var(--pd-bg-hover);
+}
+.ae-radio {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--pd-border-strong);
+}
+.ae-voice[data-on="true"] .ae-radio {
+  box-shadow: inset 0 0 0 5px var(--pd-accent-primary);
+}
+.ae-voice-note {
+  color: var(--pd-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ae-voice-hear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--pd-text-secondary);
+  cursor: pointer;
+}
+.ae-voice-hear:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.ae-voice-hear--busy {
+  animation: ae-pulse 1.1s ease-in-out infinite;
+}
+@keyframes ae-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.ae-voices-head {
+  padding: 10px 8px 3px;
+  font-size: var(--pd-font-size-caption);
+  color: var(--pd-text-muted);
+}
+.ae-clone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--pd-radius-md);
+  background: transparent;
+  color: var(--pd-text-secondary);
+  font-size: var(--pd-font-size-body);
+  cursor: pointer;
+}
+.ae-clone:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.ae-model-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: var(--pd-radius-md);
+  background: var(--pd-bg-inset);
+  color: var(--pd-text-primary);
+  font-size: var(--pd-font-size-footnote);
+  cursor: pointer;
+}
+.ae-model-pick > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ae-model-pick:hover {
+  background: var(--pd-bg-hover);
+}
+.ae-static {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  font-size: var(--pd-font-size-body);
+  color: var(--pd-text-primary);
+}
+.ae-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ae-genre {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-bg-inset);
+  color: var(--pd-text-secondary);
+  font-size: var(--pd-font-size-body);
+  cursor: pointer;
+}
+.ae-genre:hover {
+  color: var(--pd-text-primary);
+}
+.ae-genre[data-on="true"] {
+  background: var(--pd-accent-subtle);
+  color: var(--pd-text-primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pd-accent-primary) 45%, transparent);
+}
+.ae-tempo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 30px;
+}
+.ae-tempo-n {
+  font-size: var(--pd-font-size-body);
+  color: var(--pd-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.ae-range {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 156px;
+  height: 4px;
+  border-radius: var(--pd-radius-full);
+  background: linear-gradient(
+    to right,
+    var(--pd-text-primary) var(--ae-fill, 50%),
+    var(--pd-bg-track) var(--ae-fill, 50%)
+  );
+  cursor: pointer;
+}
+.ae-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--pd-bg-raised);
+  box-shadow:
+    0 0 0 1px var(--pd-border-default),
+    var(--pd-shadow-sm);
+}
+.ae-range:focus-visible {
+  outline: 2px solid var(--pd-accent-primary);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ae-pending-bar[data-indeterminate="true"] > i {
+    animation: none;
+    width: 100%;
+    opacity: 0.35;
+  }
+  .ae-voice-hear--busy {
+    animation: none;
+  }
+  .ae-play,
+  .ae-take {
+    transition: none;
+  }
+}

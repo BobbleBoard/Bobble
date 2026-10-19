@@ -25,6 +25,11 @@
  *     need no encoder to PLAY (the window plays the ranges in order); this is
  *     only for Export and Send To.
  *
+ * THE AUDIO WORKSPACE'S EDITOR:
+ *   - `editor:save-sound` is save-picture's twin: a trim, a join, a sentence
+ *     read again and spliced in — PCM edited in the window and written as a
+ *     WAV — kept as a new file beside every other made thing.
+ *
  * A Vision answer that cannot happen is `{ ok: false, reason }` with a sentence
  * a person can read — never a stack trace — because the editor shows it as is.
  */
@@ -74,6 +79,11 @@ export type EditorInvokeMap = {
         }
       | EditorFailure;
   };
+  'editor:save-sound': {
+    /** `base64`: a WAV's bytes. `name`: a hint for the file name (sanitised). */
+    request: { base64: string; name: string };
+    response: { readonly ok: true; readonly path: string } | EditorFailure;
+  };
   'editor:render-video': {
     /** `sound: false` leaves every shot's track out. `name`: a hint for the file name. */
     request: { segments: readonly EditorCutSegment[]; sound: boolean; name: string };
@@ -98,6 +108,7 @@ export const EDITOR_INVOKE_CHANNELS = [
   'editor:remove-background',
   'editor:segment-at',
   'editor:render-video',
+  'editor:save-sound',
 ] as const satisfies readonly (keyof EditorInvokeMap)[];
 
 export const EDITOR_EVENT_CHANNELS = [] as const satisfies readonly (keyof EditorEventMap)[];

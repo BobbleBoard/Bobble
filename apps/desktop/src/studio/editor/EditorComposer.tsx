@@ -16,6 +16,10 @@
  *     the edit. (The image RATIONALE lists exactly this as the alternative.)
  *   - the Video editor has no model chip at all: its model is a row in Video
  *     settings and named in the top bar (the video RATIONALE, choice 1).
+ *   - the Audio editor's chip is the KIND — Speech, Music, Effects — what the
+ *     words become (the audio RATIONALE, choice 1); its model follows the voice
+ *     and is a row in Voice/Music/Sound settings. While a take is being made,
+ *     its round send is Stop (`onStop`), as in the chat.
  */
 import {
   DropdownMenu,
@@ -30,6 +34,7 @@ import {
   IconMic,
   IconPlus,
   IconSlider,
+  IconStopSolid,
   Popover,
   PopoverAnchor,
   PopoverContent,
@@ -82,6 +87,7 @@ export function EditorComposer({
   menu,
   modules,
   inputRef,
+  onStop,
 }: {
   text: string;
   onText: (v: string) => void;
@@ -104,6 +110,8 @@ export function EditorComposer({
   /** The engine's Download cards (ModuleCard), shown inside the composer when missing. */
   modules?: ReactNode;
   inputRef: RefObject<HTMLTextAreaElement | null>;
+  /** Set while a job runs and can be stopped: the round send is Stop. */
+  onStop?: () => void;
 }): JSX.Element {
   /* Dictation APPENDS, as in the chat: half a sentence typed and then the mic
      means "and also this". */
@@ -317,17 +325,30 @@ export function EditorComposer({
                   </DropdownMenuContent>
                 </DropdownMenu>
               ) : null}
-              <IconButton
-                aria-label="Send"
-                variant="accent"
-                circle
-                className="ed-send"
-                data-testid="editor-send"
-                disabled={!canSend}
-                onClick={onSend}
-              >
-                <IconArrowUp size={17} />
-              </IconButton>
+              {onStop !== undefined ? (
+                <IconButton
+                  aria-label="Stop"
+                  variant="accent"
+                  circle
+                  className="ed-send"
+                  data-testid="editor-stop-send"
+                  onClick={onStop}
+                >
+                  <IconStopSolid size={12} />
+                </IconButton>
+              ) : (
+                <IconButton
+                  aria-label="Send"
+                  variant="accent"
+                  circle
+                  className="ed-send"
+                  data-testid="editor-send"
+                  disabled={!canSend}
+                  onClick={onSend}
+                >
+                  <IconArrowUp size={17} />
+                </IconButton>
+              )}
             </div>
           </div>
         </PopoverAnchor>
