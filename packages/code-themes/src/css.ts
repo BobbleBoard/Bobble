@@ -76,7 +76,9 @@ const FOLLOWS_APP: Readonly<Record<string, string>> = {
   '--pd-code-cursor': 'var(--pd-text-primary)',
   '--pd-terminal-fg': 'var(--pd-text-primary)',
   '--pd-terminal-bg': 'transparent',
-  '--pd-terminal-selection': 'var(--pd-bg-selected)',
+  // The terminal selects as the code view does. It once followed the list
+  // rows' `--pd-bg-selected`, a 5–12% wash a highlight can barely be seen in.
+  '--pd-terminal-selection': 'var(--pd-code-selection)',
 };
 
 /**

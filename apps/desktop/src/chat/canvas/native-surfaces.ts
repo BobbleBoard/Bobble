@@ -40,6 +40,10 @@ import { fileArtifactFromText, openFileInCanvas } from './file-tabs';
 import { freezeFrame } from './freeze-frame';
 import { type OpenOutcome, reportOpen } from './open-outcome';
 
+/** The canvas rail's open/close slide (global.css .pd-canvas-rail, 220ms) and a
+ * frame of margin, after which a native view is raised at its final place. */
+const PANEL_SLIDE_MS = 260;
+
 const MONO_STACK =
   'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
 
@@ -62,6 +66,61 @@ function xtermColor(name: string, fallback: string): string {
   if (value === 'transparent') return 'rgba(0, 0, 0, 0)';
   if (/^#[0-9a-f]{3,8}$/i.test(value) || /^rgba?\(/.test(value)) return value;
   return fallback;
+}
+
+type Rgba = { r: number; g: number; b: number; a: number };
+
+/**
+ * A CSS colour as the page computes it, in 0–255 channels. The computed form
+ * is `rgb()`/`rgba()` for plain colours and `color(srgb r g b / a)` for a
+ * `color-mix()`, the house selection's form; anything else is null.
+ */
+function resolveColor(value: string): Rgba | null {
+  if (typeof document === 'undefined' || value === '') return null;
+  const probe = document.createElement('span');
+  probe.style.display = 'none';
+  probe.style.backgroundColor = value;
+  document.documentElement.append(probe);
+  const computed = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  const rgb = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/.exec(computed);
+  if (rgb !== null) {
+    return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]), a: Number(rgb[4] ?? 1) };
+  }
+  const srgb = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?\)$/.exec(computed);
+  if (srgb !== null) {
+    return {
+      r: Number(srgb[1]) * 255,
+      g: Number(srgb[2]) * 255,
+      b: Number(srgb[3]) * 255,
+      a: Number(srgb[4] ?? 1),
+    };
+  }
+  return null;
+}
+
+/**
+ * THE SELECTION, ALREADY SOLID (the user, 2026-10-19: "I just tried to
+ * highlight in the terminal and it was totally black highlight").
+ *
+ * xterm paints a selection SOLID: it blends the theme's selection over the
+ * theme's background and fills the cells with the result. The background is
+ * transparent here (see below), which xterm blends as black — so a light
+ * theme's faint wash came out as near-black cells under dark text. The wash
+ * is laid over the ground the terminal actually sits on instead (its own when
+ * a code theme brings one, else the canvas panel's) and handed over opaque,
+ * which xterm uses as it is.
+ */
+function solidSelection(): string {
+  const fallback = 'rgba(138,162,255,0.28)';
+  const wash = resolveColor(cssVar('--pd-terminal-selection', fallback));
+  if (wash === null) return fallback;
+  const own = resolveColor(cssVar('--pd-terminal-bg', 'transparent'));
+  const ground =
+    own !== null && own.a === 1 ? own : resolveColor(cssVar('--pd-bg-raised', '#1e1e21'));
+  if (ground === null) return fallback;
+  const mix = (top: number, under: number) => Math.round(top * wash.a + under * (1 - wash.a));
+  return `rgb(${mix(wash.r, ground.r)}, ${mix(wash.g, ground.g)}, ${mix(wash.b, ground.b)})`;
 }
 
 /**
@@ -91,7 +150,7 @@ function terminalTheme(): ITheme {
   // accent (bobble blue, claude orange) but codex's accent is a near-black that
   // would be invisible against the terminal background.
   const caret = xtermColor('--pd-terminal-cursor', accent);
-  const selection = xtermColor('--pd-terminal-selection', 'rgba(138,162,255,0.28)');
+  const selection = solidSelection();
   // The character under a block caret is drawn in the ground's colour: the
   // theme's own when it has one, the app's code surface when it is transparent.
   const ground = xtermColor('--pd-terminal-bg', bg);
@@ -715,19 +774,67 @@ export class NativeSurfaces {
    */
   setPanelOpen(open: boolean): void {
     this.#panelOpen = open;
+    clearTimeout(this.#slideTimer);
     const activeId = this.#controller.getState().activeTabId;
-    for (const intent of browserBoundsForPanel(open, activeId, this.#browsers)) {
-      void window.piDesktop.invoke('browser:set-bounds', intent);
+    /*
+     * THE PAGE SLIDES WITH THE PANEL (the user, 2026-10-19: closing and opening
+     * the canvas made "no animation snap open the page and then border slide").
+     * A native view cannot follow the rail's CSS slide; it was raised at its
+     * last bounds the moment the panel opened, so the page snapped into place
+     * and the border slid in after it. Now the active view's last frame stands
+     * in its slot for the slide, as it does under the + menu: closing captures
+     * the page and lowers it, so the still slides out; opening slides the still
+     * in and raises the real page, at its measured final place, when the slide
+     * has ended.
+     */
+    const apply = () => {
+      for (const intent of browserBoundsForPanel(open, activeId, this.#browsers)) {
+        const entry = this.#browsers.get(intent.tabId);
+        const live =
+          open && entry?.el !== undefined ? rectToBounds(entry.el.getBoundingClientRect()) : null;
+        void window.piDesktop.invoke('browser:set-bounds', {
+          ...intent,
+          ...(live !== null && live.width > 0 ? { bounds: live } : {}),
+        });
+        if (open && entry !== undefined) freezeFrame(entry.el, null);
+      }
+      // Office views need the SAME re-assert. Without it, an editor created while
+      // the panel was still closed — the very first office tab in a session, since
+      // opening it is what opens the panel — stays setVisible(false) forever. It
+      // loads, lays out and finishes painting; it is simply never shown, which
+      // looks identical to an editor that failed to render.
+      for (const intent of browserBoundsForPanel(open, activeId, this.#offices)) {
+        void window.piDesktop.invoke('office:set-bounds', intent);
+      }
+    };
+    if (open) {
+      this.#slideTimer = setTimeout(apply, PANEL_SLIDE_MS);
+      return;
     }
-    // Office views need the SAME re-assert. Without it, an editor created while
-    // the panel was still closed — the very first office tab in a session, since
-    // opening it is what opens the panel — stays setVisible(false) forever. It
-    // loads, lays out and finishes painting; it is simply never shown, which
-    // looks identical to an editor that failed to render.
-    for (const intent of browserBoundsForPanel(open, activeId, this.#offices)) {
-      void window.piDesktop.invoke('office:set-bounds', intent);
+    const active = activeId === null ? undefined : this.#browsers.get(activeId);
+    if (active === undefined) {
+      apply();
+      return;
     }
+    let lowered = false;
+    const lower = () => {
+      if (lowered) return;
+      lowered = true;
+      apply();
+    };
+    const timer = setTimeout(lower, 180);
+    void window.piDesktop
+      .invoke('browser:capture', { tabId: activeId as string })
+      .then((res) => {
+        freezeFrame(active.el, (res as { dataUrl?: string | null } | undefined)?.dataUrl ?? null);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        clearTimeout(timer);
+        lower();
+      });
   }
+  #slideTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** The editor behind an office tab swapped to the file's new bytes. */
   applyOfficeReloaded(p: { tabId: string }): void {
@@ -1049,7 +1156,19 @@ export function useNativeSurfaces(controller: CanvasController): NativeSurfacesA
     // Next frame: the theme attributes are applied in a sibling effect, and
     // reading computed styles in the same tick can catch the previous palette.
     const id = requestAnimationFrame(push);
-    return () => cancelAnimationFrame(id);
+    /* AND WHEN THE ATTRIBUTES ACTUALLY FLIP. A light ⇄ dark switch applies them
+       late, after the window's still is taken for the cascade (App.tsx), so the
+       frame above read the old palette and every terminal kept it: the dark
+       terminal selected in the light theme's colours, and the reverse. */
+    const observer = new MutationObserver(() => requestAnimationFrame(push));
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-mode', 'data-flavor'],
+    });
+    return () => {
+      cancelAnimationFrame(id);
+      observer.disconnect();
+    };
   }, [flavor, mode, codeThemeLight, codeThemeDark, codeFont]);
 
   // Ask ONCE whether this build shipped the vendored office editors, and let

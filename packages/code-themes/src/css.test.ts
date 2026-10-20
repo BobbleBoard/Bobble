@@ -69,7 +69,7 @@ describe('the house fallback for the generated sheet', () => {
     );
     expect(map.get('--pd-terminal-fg')).toBe('var(--pd-text-primary)');
     expect(map.get('--pd-terminal-bg')).toBe('transparent');
-    expect(map.get('--pd-terminal-selection')).toBe('var(--pd-bg-selected)');
+    expect(map.get('--pd-terminal-selection')).toBe('var(--pd-code-selection)');
     // The caret stays the flavour's decision (see emit.ts TERMINAL_CURSOR).
     expect(map.has('--pd-terminal-cursor')).toBe(false);
   });

@@ -187,7 +187,7 @@
   --pd-diff-removed-marker: #c0392b;
   --pd-terminal-fg: var(--pd-text-primary);
   --pd-terminal-bg: transparent;
-  --pd-terminal-selection: var(--pd-bg-selected);
+  --pd-terminal-selection: var(--pd-code-selection);
   --pd-ansi-black: #1d1d1f;
   --pd-ansi-red: #c0392b;
   --pd-ansi-green: #0a6b3d;
@@ -383,7 +383,7 @@
   --pd-diff-removed-marker: #ff8a80;
   --pd-terminal-fg: var(--pd-text-primary);
   --pd-terminal-bg: transparent;
-  --pd-terminal-selection: var(--pd-bg-selected);
+  --pd-terminal-selection: var(--pd-code-selection);
   --pd-ansi-black: #5c5c64;
   --pd-ansi-red: #ff7a72;
   --pd-ansi-green: #5fd68a;
@@ -579,7 +579,7 @@
   --pd-diff-removed-marker: #c0392b;
   --pd-terminal-fg: var(--pd-text-primary);
   --pd-terminal-bg: transparent;
-  --pd-terminal-selection: var(--pd-bg-selected);
+  --pd-terminal-selection: var(--pd-code-selection);
   --pd-ansi-black: #1d1d1f;
   --pd-ansi-red: #c0392b;
   --pd-ansi-green: #0a6b3d;
@@ -775,7 +775,7 @@
   --pd-diff-removed-marker: #ff8a80;
   --pd-terminal-fg: var(--pd-text-primary);
   --pd-terminal-bg: transparent;
-  --pd-terminal-selection: var(--pd-bg-selected);
+  --pd-terminal-selection: var(--pd-code-selection);
   --pd-ansi-black: #5c5c64;
   --pd-ansi-red: #ff7a72;
   --pd-ansi-green: #5fd68a;
@@ -971,7 +971,7 @@
   --pd-diff-removed-marker: #c0392b;
   --pd-terminal-fg: var(--pd-text-primary);
   --pd-terminal-bg: transparent;
-  --pd-terminal-selection: var(--pd-bg-selected);
+  --pd-terminal-selection: var(--pd-code-selection);
   --pd-ansi-black: #1d1d1f;
   --pd-ansi-red: #c0392b;
   --pd-ansi-green: #0a6b3d;
@@ -1167,7 +1167,7 @@
   --pd-diff-removed-marker: #ff8a80;
   --pd-terminal-fg: var(--pd-text-primary);
   --pd-terminal-bg: transparent;
-  --pd-terminal-selection: var(--pd-bg-selected);
+  --pd-terminal-selection: var(--pd-code-selection);
   --pd-ansi-black: #5c5c64;
   --pd-ansi-red: #ff7a72;
   --pd-ansi-green: #5fd68a;

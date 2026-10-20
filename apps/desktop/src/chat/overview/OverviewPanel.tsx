@@ -45,20 +45,31 @@ const EXIT_MS = 400;
 function usePlacement(
   chatRef: RefObject<HTMLElement | null>,
   panelRef: RefObject<HTMLElement | null>,
-): 'dock' | 'overlay' {
+): { placement: 'dock' | 'overlay'; rightInset: number } {
   const [placement, setPlacement] = useState<'dock' | 'overlay'>('dock');
+  /*
+   * FLOATING, IT FLOATS OVER THE CHAT (the user, 2026-10-19: "it should just
+   * float above text if there's not enough room"). With the canvas open the
+   * floating sheet sat at the window's right edge, over the canvas, and in the
+   * app the browser is a native view drawn above every element, so the sheet
+   * was cut by it and stood apart from its own toggle. It now keeps to the
+   * chat column: inset from the window's right by whatever is beside the chat.
+   */
+  const [rightInset, setRightInset] = useState(0);
   useLayoutEffect(() => {
     const chat = chatRef.current;
     const panel = panelRef.current;
     if (chat === null || panel === null) return;
     const decide = (): void => {
       const docked = panel.dataset.placement !== 'overlay';
+      const rect = chat.getBoundingClientRect();
       setPlacement(
         overviewPlacement({
-          mainWidth: chat.getBoundingClientRect().width,
+          mainWidth: rect.width,
           panelLayoutWidth: docked ? panel.getBoundingClientRect().width : 0,
         }),
       );
+      setRightInset(Math.max(0, Math.round(window.innerWidth - rect.right)));
     };
     decide();
     const ro = new ResizeObserver(decide);
@@ -69,7 +80,7 @@ function usePlacement(
       window.removeEventListener('resize', decide);
     };
   }, [chatRef, panelRef]);
-  return placement;
+  return { placement, rightInset };
 }
 
 export function OverviewPanel({
@@ -84,7 +95,7 @@ export function OverviewPanel({
   const open = useOverviewStore((s) => s.open);
   const setOpen = useOverviewStore((s) => s.setOpen);
   const panelRef = useRef<HTMLElement | null>(null);
-  const placement = usePlacement(chatRef, panelRef);
+  const { placement, rightInset } = usePlacement(chatRef, panelRef);
   const publishPlacement = useOverviewStore((s) => s.setPlacement);
   useEffect(() => publishPlacement(placement), [placement, publishPlacement]);
 
@@ -131,6 +142,7 @@ export function OverviewPanel({
         {
           '--pd-overview-w': `${OVERVIEW_WIDTH}px`,
           '--pd-overview-top': `${TOP_BAR_HEIGHT}px`,
+          '--pd-overview-right': `${placement === 'overlay' ? rightInset : 0}px`,
         } as CSSProperties
       }
     >

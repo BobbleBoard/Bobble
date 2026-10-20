@@ -11099,7 +11099,8 @@ body[data-media-expanded="true"] .pd-studio-compose {
 .pd-overview[data-placement="overlay"] {
   position: absolute;
   top: var(--pd-overview-top, 46px);
-  right: 0;
+  /* Over the chat column, not the canvas beside it (OverviewPanel usePlacement). */
+  right: var(--pd-overview-right, 0px);
   bottom: 0;
   z-index: 30;
   height: auto;
