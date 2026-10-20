@@ -42,6 +42,24 @@ function fetchesPage(args: string): boolean {
     // checked by the caller on the whole line.
     return false;
   }
+  /*
+   * Headers only (`-I`, `-sI`, `--head`), or a plain-text FILE: neither is a page.
+   * SEEN 2026-10-19 (Nanbeige, a word list for a Wordle clone): `curl -sI` on
+   * raw.githubusercontent.com was refused as a page read, and the model never
+   * learnt the URL was a 404 — which is exactly what the header check was for.
+   */
+  if (/(?:^|\s)(?:--head\b|-[a-zA-Z]*I[a-zA-Z]*\b)/.test(args)) return false;
+  // The model's OWN server: checking that it answers is the point (the same
+  // run had `curl http://localhost:8080/` refused twice and never learnt the
+  // server was up).
+  if (/https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?(?:[/\s'"]|$)/i.test(args))
+    return false;
+  if (
+    /https?:\/\/(?:raw\.githubusercontent\.com|gist\.githubusercontent\.com)\//i.test(args) ||
+    /https?:\/\/[^\s'"]+\.(?:txt|csv|tsv|md|ya?ml)(?:\?|$|\s|['"])/i.test(args)
+  ) {
+    return false;
+  }
   // An API call: a method, a body, an auth header, or a JSON endpoint.
   if (
     /(?:^|\s)(?:-X\s*(?:POST|PUT|PATCH|DELETE)|--request\b|-d\s|--data\b|--json\b|-F\s|--form\b)/i.test(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failureNote, failuresIn, isEmptySearch } from './failure-salience.js';
+import { backgroundJobNote, failureNote, failuresIn, isEmptySearch } from './failure-salience.js';
 
 describe('failure salience — the measured FLIP Fluids run, line for line', () => {
   it('a 404 download is an error page, not the file', () => {
@@ -176,5 +176,23 @@ describe('failure salience — Blender names its exception (FLIP run 16)', () =>
     expect(failuresIn('Blender raised FileNotFoundError: No such file: /tmp/x.py\n\n…')).toEqual([
       'Blender raised FileNotFoundError: No such file: /tmp/x.py, so that code did not finish',
     ]);
+  });
+});
+
+describe('backgroundJobNote — a server started with & that still writes here', () => {
+  it('notes the starts Nanbeige tried', () => {
+    for (const cmd of [
+      'cd wordle-clone && python3 server.py &',
+      'cd wordle-clone && python3 server.py & echo "Server PID: $!"',
+      'python3 wordle-clone/server.py & disown; echo "Server started"',
+    ]) {
+      expect(backgroundJobNote(cmd)).toMatch(/nohup/);
+    }
+  });
+  it('stays quiet for a redirected job, && chains and redirections', () => {
+    expect(backgroundJobNote('nohup python3 server.py > server.log 2>&1 &')).toBeNull();
+    expect(backgroundJobNote('python3 server.py > /tmp/s.log 2>&1 & echo $!')).toBeNull();
+    expect(backgroundJobNote('npm install && npm run build')).toBeNull();
+    expect(backgroundJobNote('ls 2>&1 | head')).toBeNull();
   });
 });

@@ -24,6 +24,22 @@ describe('rawPageFetchUrl — a page read with curl', () => {
     expect(rawPageFetchUrl('curl -s https://example.com -o page.html')).toBeNull();
   });
 
+  it('lets a header check and a plain-text file through (Nanbeige, 2026-10-19)', () => {
+    const raw = 'https://raw.githubusercontent.com/o/r/main/Lists/six.txt';
+    expect(rawPageFetchUrl(`curl -sI "${raw}" 2>&1 | head -20`)).toBeNull();
+    expect(rawPageFetchUrl('curl --head https://www.nytimes.com/games/wordle')).toBeNull();
+    expect(rawPageFetchUrl(`curl -sL "${raw}" | head -40`)).toBeNull();
+    expect(rawPageFetchUrl('curl -s https://example.com/words.txt | wc -l')).toBeNull();
+    expect(rawPageFetchUrl('curl -s http://localhost:8080/index.html | head -5')).toBeNull();
+    expect(
+      rawPageFetchUrl('curl -s -w "%{http_code}" http://127.0.0.1:3000/ | tail -5'),
+    ).toBeNull();
+    // A page is still a page.
+    expect(rawPageFetchUrl('curl -sL "https://www.nytimes.com/games/wordle" | head -200')).toBe(
+      'https://www.nytimes.com/games/wordle',
+    );
+  });
+
   it('lets an API call through — JSON is what curl is for', () => {
     expect(
       rawPageFetchUrl(`curl -X POST https://api.example.com/v1/items -d '{"a":1}'`),

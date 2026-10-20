@@ -204,3 +204,29 @@ export function missingAgainNote(
     `What "${folder}" actually holds: ${shown.join(', ')}${more}. Use one of these names.]`
   );
 }
+
+/**
+ * A SERVER STARTED WITH `&` THAT STILL WRITES TO THIS CALL'S OUTPUT.
+ *
+ * SEEN 2026-10-19 (Nanbeige, "start a server"): about twenty tries — `&`,
+ * `& disown`, `setsid` — before `nohup … > log 2>&1 &` stuck. pi's bash call
+ * ends when its output closes; a job sent to the background with the call's
+ * own stdout keeps that open, so the call runs to its timeout and is killed
+ * with its whole process tree, the server included. Only a job whose output
+ * goes elsewhere outlives the call. Returns the note, or null.
+ */
+export function backgroundJobNote(command: string): string | null {
+  const jobs = command
+    .split(/\n|;|&&|\|\|/)
+    .map((part) => part.trim())
+    .filter((part) => /(?:^|[^&>|])&\s*(?:disown\b.*)?$/.test(part) || /[^&>]&\s+\S/.test(part));
+  const loose = jobs.find((job) => !/(?:^|\s)\d?>{1,2}\s*\S|&>\s*\S/.test(job.split('&')[0] ?? ''));
+  if (loose === undefined) return null;
+  return (
+    'Note: a job sent to the background with `&` while its output still comes here keeps ' +
+    'this call open, and when the call ends (or times out) it is stopped with everything it ' +
+    'started — a server started this way is gone by your next call. Send its output to a ' +
+    'file instead: `nohup python3 server.py > server.log 2>&1 &` keeps running, and ' +
+    '`cat server.log` shows what it said.'
+  );
+}

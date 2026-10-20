@@ -158,6 +158,7 @@ import { DIAGRAM_TOOL, registerDiagramTool } from './tools/diagram-tool.js';
 import { diskWalkRefusal, wouldWalkDisk } from './tools/disk-walk.js';
 import { diagnoseEditFailure } from './tools/edit-diagnosis.js';
 import {
+  backgroundJobNote,
   failureNote,
   missingAgainNote,
   missingPaths,
@@ -210,6 +211,7 @@ import { rawPageFetchRefusal, rawPageFetchUrl } from './tools/raw-page-fetch.js'
 import { withRepeatNotice } from './tools/repeat-notice.js';
 import {
   allowedWriteRoots,
+  nestsOwnFolder,
   registerSandboxFileTools,
   resolveWorkspaceRoot,
   WORKSPACE_ROOT_ENV,
@@ -925,6 +927,16 @@ export const OUTPUT_LIMIT_NUDGE =
   'about the contents in the reply itself.\n\n' +
   'Either way, start with the single most important next action rather than ' +
   'restating the plan.';
+
+/** How the last assistant message ended (`stop`, `toolUse`, `length`, `aborted`, `error`). */
+function lastStopReason(messages: readonly unknown[]): string | undefined {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const m = messages[i] as { role?: unknown; stopReason?: unknown };
+    if (m?.role !== 'assistant') continue;
+    return typeof m.stopReason === 'string' ? m.stopReason : undefined;
+  }
+  return undefined;
+}
 
 function lastAssistantText(messages: readonly unknown[]): string {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -3999,7 +4011,18 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       runtime.nudgedOutputLimit,
       runtime.nudgedUnfinished,
     ].join();
-    if (!runtime.nudgedHandback) {
+    /*
+     * A STOPPED TURN IS NOT A TURN THAT FORGOT TO GO ON (the user, 2026-10-19:
+     * "it hung and read as finished, it did not actually complete nor did the
+     * model claim so"). Nanbeige's stream was aborted while it began writing
+     * the files, and the announced-step nudge then told it "You ended by
+     * saying … but the turn stopped there" — blaming the model for a stop it
+     * did not make, as a message in the user's own voice. None of the nudges
+     * below may answer an aborted turn: a Stop is the person's, and any other
+     * abort is the app's to explain.
+     */
+    const stopped = lastStopReason(event.messages) === 'aborted';
+    if (!stopped && !runtime.nudgedHandback) {
       const finalText = lastAssistantText(event.messages);
       if (isChoiceHandback(finalText)) {
         runtime.nudgedHandback = true;
@@ -4018,7 +4041,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * Checked AFTER the handback nudge and gated on it not having fired, so a
      * single turn can never send two steers.
      */
-    if (!runtime.nudgedHandback && !runtime.nudgedOutputLimit) {
+    if (!stopped && !runtime.nudgedHandback && !runtime.nudgedOutputLimit) {
       if (endedAtOutputLimit(event.messages)) {
         runtime.nudgedOutputLimit = true;
         pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'steer', cause: 'output-limit' });
@@ -4043,7 +4066,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * Last of the three and gated on both, so one turn can never send two
      * steers, and once per session like its neighbours.
      */
-    if (!runtime.nudgedHandback && !runtime.nudgedOutputLimit && !runtime.nudgedUnfinished) {
+    if (
+      !stopped &&
+      !runtime.nudgedHandback &&
+      !runtime.nudgedOutputLimit &&
+      !runtime.nudgedUnfinished
+    ) {
       const left = unfinishedPlan(runtime.plan);
       if (left !== null) {
         runtime.nudgedUnfinished = true;
@@ -4062,7 +4090,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       [runtime.nudgedHandback, runtime.nudgedOutputLimit, runtime.nudgedUnfinished].join() !==
       steeredBefore;
     let announcedNow = false;
-    if (!steeredNow && !runtime.nudgedAnnounced && !endedAtOutputLimit(event.messages)) {
+    if (
+      !stopped &&
+      !steeredNow &&
+      !runtime.nudgedAnnounced &&
+      !endedAtOutputLimit(event.messages)
+    ) {
       const said = announcedNextStep(lastAssistantText(event.messages));
       if (said !== null) {
         runtime.nudgedAnnounced = true;
@@ -4075,6 +4108,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
        turn ended on "1 command failed, thought for 23s" and nothing else. Once
        per session; only when no other steer went out this turn. */
     if (
+      !stopped &&
       !steeredNow &&
       !announcedNow &&
       !runtime.nudgedSilent &&
@@ -4276,6 +4310,14 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         runtime.ranCommands.push(cmd);
         const hang = wouldHang(cmd, runtime.workspaceRoot ?? undefined);
         if (hang !== null) return { block: true, reason: hang };
+        /* A folder nested inside itself (sandbox-fs.ts `nestsOwnFolder`). */
+        const ownRoot =
+          runtime.workspaceRoot ?? (ctx !== null ? resolveWorkspaceRoot(ctx.cwd) : null);
+        const nested = ownRoot === null ? null : nestsOwnFolder(cmd, ownRoot);
+        if (nested !== null) {
+          pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'block', cause: 'nested-own-folder' });
+          return { block: true, reason: nested };
+        }
         /*
          * …AND A COMMAND THAT IS ONE TOKEN REPEATED IS NOT A COMMAND.
          *
@@ -5294,6 +5336,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       const cmd = typeof input?.command === 'string' ? input.command : '';
       const note = failureNote(said, cmd);
       if (note !== null) notes.push(note);
+      const loose = backgroundJobNote(cmd);
+      if (loose !== null) notes.push(loose);
       /* …and a missing path asked for AGAIN gets its folder's real listing. */
       const home = process.env.HOME ?? homedir();
       const cwd = workingDirOf(cmd, liveRoot(), home);

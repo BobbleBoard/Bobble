@@ -180,6 +180,38 @@ export function dropOwnRootSegment(
 }
 
 /**
+ * `mkdir -p hi-8/src` inside the working folder `…/hi-8` — the shell's half of
+ * {@link dropOwnRootSegment}. SEEN 2026-10-19 (Nanbeige, a Wordle clone): the
+ * model's first command was `mkdir -p make-an-as-close-as-possible/src && cd
+ * make-an-as-close-as-possible` from inside that very folder. bash is not
+ * fenced, so the nested folder now existed — and that turned off the file
+ * tools' repair (a real `hi-8/hi-8` is respected), so every later write went a
+ * level deeper, a third level once, and `node src/server.js` found nothing.
+ * Returns the refusal, or null when the command does not do this (or when the
+ * nested folder already exists for real).
+ */
+export function nestsOwnFolder(
+  command: string,
+  root: string,
+  isDir: (p: string) => boolean = isDirectory,
+): string | null {
+  const own = path.basename(normalizeRoot(root));
+  if (own.length < 3 || isDir(path.join(root, own))) return null;
+  const esc = own.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = new RegExp(
+    `(?:^|[;&|(]\\s*)(mkdir(?:\\s+-[a-zA-Z]+)*|cd)\\s+['"]?(?:\\./)?${esc}(?=[/'"\\s;&|)]|$)`,
+  ).exec(command.trim());
+  if (m === null) return null;
+  const verb = m[1]?.startsWith('cd') === true ? 'cd' : 'mkdir';
+  return (
+    `Not run: you are already inside \`${own}\` — it is your current directory. ` +
+    `\`${verb} ${own}/…\` names a second \`${own}\` folder inside it, and your files ` +
+    `would land a level too deep. Leave the folder's name off: \`mkdir -p src\` makes ` +
+    `\`${own}/src\`, and \`write src/app.js\` writes there.`
+  );
+}
+
+/**
  * Top-level directories that only ever exist AT the filesystem root.
  *
  * Nobody keeps a relative folder called `Users/` or `Applications/` inside their

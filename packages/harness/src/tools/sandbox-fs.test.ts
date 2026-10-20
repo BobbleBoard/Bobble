@@ -22,6 +22,7 @@ import {
   isInsideRoots,
   isNamedDestination,
   malformedPathComplaint,
+  nestsOwnFolder,
   outsideWorkspaceRefusal,
   registerSandboxFileTools,
   repairDroppedRootSlash,
@@ -902,5 +903,26 @@ describe('a path that is not a path', () => {
     expect(repairDroppedRootSlash('private/var/folders/x/T/w/out.json')).toBe(
       '/private/var/folders/x/T/w/out.json',
     );
+  });
+});
+
+describe('nestsOwnFolder — a folder nested inside itself by the shell', () => {
+  const root = '/w/Bobble/make-an-as-close-as-possible';
+  const none = () => false;
+  it('refuses the mkdir and cd Nanbeige ran from inside the folder', () => {
+    expect(
+      nestsOwnFolder(
+        'mkdir -p make-an-as-close-as-possible/src && cd make-an-as-close-as-possible && pwd',
+        root,
+        none,
+      ),
+    ).toMatch(/already inside `make-an-as-close-as-possible`/);
+    expect(nestsOwnFolder('cd make-an-as-close-as-possible', root, none)).toMatch(/Not run/);
+  });
+  it('leaves ordinary commands, absolute paths and a real nested folder alone', () => {
+    expect(nestsOwnFolder('mkdir -p src && cd src', root, none)).toBeNull();
+    expect(nestsOwnFolder(`mkdir -p ${root}/src`, root, none)).toBeNull();
+    expect(nestsOwnFolder('mkdir -p make-an-as-close-as-possible-2', root, none)).toBeNull();
+    expect(nestsOwnFolder('cd make-an-as-close-as-possible', root, () => true)).toBeNull();
   });
 });

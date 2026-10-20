@@ -284,7 +284,19 @@ export function registerWebTools(pi: ExtensionAPI, options: WebToolsOptions = {}
         ]
           .filter((l): l is string => l !== undefined)
           .join('\n');
-        const text = `${head}\n\n${result.markdown}`.trim();
+        /*
+         * A PAGE BUILT BY SCRIPTS READS AS NOTHING HERE (Nanbeige, 2026-10-19,
+         * "inspect the website to clone it"): NYT Wordle, Figma and DeepWiki
+         * came back as a title and "Loading..." and the model went on to guess
+         * the design. Say so where it reads the result, and name the tool that
+         * renders the page as a person sees it.
+         */
+        const body = result.markdown.trim();
+        const scripted = body.length < 160 || /^loading\.{0,3}$/i.test(body);
+        const note = scripted
+          ? `\n\nNote: this page has almost no text without running its scripts — what a person sees there is built in the browser. To look at it as they do, open it in the browser (\`browser navigate ${result.url}\`, then \`browser read\`).`
+          : '';
+        const text = `${head}\n\n${result.markdown}`.trim() + note;
         return textResult(text, {
           url: result.url,
           title: result.title,
