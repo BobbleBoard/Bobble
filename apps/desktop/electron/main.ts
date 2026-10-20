@@ -75,12 +75,15 @@ import {
   pushPowerSettings,
   registerLlmIpc,
   resumeChatModel,
+  setChatPace,
   shutdownInference,
 } from './inference/llm-main';
+import { startThermalGovernor, thermalReader } from './inference/thermal-governor';
 import { setVisionAllowed } from './inference/vision-want';
 import type { AppEventMap, CoreInvokeMap, FsInvokeMap } from './ipc-contract';
 import { reapRegisteredAtQuit, reapRegisteredOrphans } from './lifecycle';
 import { disposeMacAgent, registerMacAgentIpc } from './mac/mac-agent';
+import { piMacHelperPath } from './mac/pi-mac-path';
 import { registerMemoryIpc } from './memory/memory-main';
 import { registerStoreIpc } from './model-store/store-main';
 import { notifyDecision } from './notify-gate';
@@ -943,6 +946,19 @@ function registerAppIpc(): void {
       ],
     });
     app.on('will-quit', stopBusyMarker);
+
+    /* Low power keeps the fans off: the running chat server is paced by them
+       (inference/thermal-governor.ts). macOS only — the fans come from pi-mac. */
+    if (process.platform === 'darwin') {
+      const stopGovernor = startThermalGovernor({
+        enabled: () => readSettings().powerMode === 'low',
+        busy: () => chatActivity.snapshot().busy || genQueueRef?.running() === true,
+        read: thermalReader(piMacHelperPath()),
+        apply: setChatPace,
+        log: (line) => log.info('power', { line }),
+      });
+      app.on('will-quit', stopGovernor);
+    }
 
     const idleUnload = startIdleUnload({
       busy: () =>

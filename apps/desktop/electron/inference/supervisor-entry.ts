@@ -166,6 +166,7 @@ import type {
   ParkReason,
   UtilityParentPort,
 } from './protocol';
+import { createServerPacer } from './server-pacer';
 
 const parentPort = (process as unknown as { parentPort: UtilityParentPort }).parentPort;
 
@@ -426,6 +427,12 @@ interface CurrentServer {
 }
 
 let current: CurrentServer | null = null;
+/**
+ * Low power's compute lever for a RUNNING server (server-pacer.ts): main steers
+ * the share by the fans and sends `set-pace`. Released (the server continued)
+ * before every park, stop, relaunch and exit.
+ */
+const serverPacer = createServerPacer({ pid: () => current?.supervisor.pid });
 /**
  * A supervisor whose child is spawned but not yet healthy. `current` is only
  * set once `start()` resolves, and an engine can take minutes to load — a
@@ -2589,6 +2596,7 @@ function listLocalGgufs(): Array<{
 
 /** Apply: the same model, mode and profile, launched again with the current flags. */
 async function relaunch(): Promise<{ success: boolean; error?: string }> {
+  serverPacer.release();
   /* A load still in flight (the Vision switch flipped mid-load) has not set
      `current` yet, and captured the old flags: wait for it to land, then
      relaunch what landed. */
@@ -2706,6 +2714,7 @@ function startServer(
   /** `profile` is honoured as asked (planVisionEngine `explicit`); false = a verdict vision may move. */
   explicit = profile !== undefined,
 ): Promise<{ success: boolean; baseUrl?: string; error?: string }> {
+  serverPacer.release();
   const run = (startInFlight ?? Promise.resolve()).then(() =>
     startServerExclusive(modelId, quant, launchMode, parallel, profile, force, explicit),
   );
@@ -3304,6 +3313,7 @@ async function startServerExclusive(
 }
 
 async function stopServer(): Promise<{ success: boolean }> {
+  serverPacer.release();
   if (current !== null) {
     await current.supervisor.dispose();
     current = null;
@@ -3360,6 +3370,7 @@ async function serverBusy(baseUrl: string, assumeIdleWhenUnknown = false): Promi
 async function parkServer(
   why: ParkReason = 'room',
 ): Promise<{ ok: boolean; reason?: string; bytes?: number }> {
+  serverPacer.release();
   if (current === null) return { ok: false, reason: 'no server' };
   if (current.supervisor.parked) {
     // A generation's claim outranks an idle one: it is what decides the resume.
@@ -3451,6 +3462,10 @@ async function handle(req: LlmRequest): Promise<unknown> {
       return parkServer(req.reason);
     case 'resume-server':
       return resumeServer(req.onlyIf);
+    case 'set-pace': {
+      serverPacer.setDuty(req.duty);
+      return { success: true, duty: serverPacer.duty() };
+    }
     case 'set-power': {
       /*
        * The user's choice, applied from the NEXT launch. A running server keeps
@@ -3503,6 +3518,7 @@ let reaped = false;
 function reapAndExit(): void {
   if (reaped) return;
   reaped = true;
+  serverPacer.release();
   const c = current;
   const l = launching;
   current = null;
@@ -3519,6 +3535,7 @@ function reapAndExit(): void {
 process.once('SIGTERM', reapAndExit);
 process.once('SIGINT', reapAndExit);
 process.on('exit', () => {
+  serverPacer.release();
   for (const sup of [current?.supervisor, launching]) {
     try {
       sup?.killImmediately();

@@ -109,6 +109,12 @@ export type LlmRequestBody =
    * from the next launch; nothing here touches a running turn.
    */
   | { type: 'set-power'; mode: 'auto' | 'full' | 'low'; reserveGB?: number }
+  /**
+   * Low power's share of each ~250 ms slice the running server may work
+   * (server-pacer.ts); main steers it by the fans (thermal-pace.ts). 1 = never
+   * paused. Unlike set-power, this acts on the running server at once.
+   */
+  | { type: 'set-pace'; duty: number }
   | {
       type: 'hf-search';
       query: string;

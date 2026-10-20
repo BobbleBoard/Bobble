@@ -562,6 +562,13 @@ export function pushPowerSettings(): void {
   });
 }
 
+/** Low power's share for the running chat server (thermal-governor.ts). */
+export function setChatPace(duty: number): void {
+  void request<{ success: boolean }>({ type: 'set-pace', duty }).catch(() => {
+    // No worker yet, or it is going down: nothing is running to pace.
+  });
+}
+
 /** Who hears that input is being prepared — the idle unloader (main.ts). */
 let inputActivityHandler: (() => void) | null = null;
 export function onInputActivity(handler: () => void): void {

@@ -93,6 +93,8 @@ case "--apps":
   runAppsCommand(Array(arguments.dropFirst()))
 case "--app-icon":
   runAppIconCommand(Array(arguments.dropFirst()))
+case "--thermal":
+  runThermalCommand()
 case "--overlay":
   // `--overlay --headless`: the panel is driven and rendered, never shown —
   // what the app passes for a run that must not touch the screen.
@@ -101,6 +103,6 @@ default:
   writeStderr(
     "usage: pi-mac [--check | --snapshot [--frontmost|--pid N|--app NAME] [--screenshot]"
       + " | --act <json> | --serve | --apps [dir …] | --app-icon <app> <px> <out> | --overlay"
-      + " | --vision-serve | --vision <method> [json|path] | --video-export <json|path>]\n")
+      + " | --thermal | --vision-serve | --vision <method> [json|path] | --video-export <json|path>]\n")
   exit(2)
 }
