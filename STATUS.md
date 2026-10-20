@@ -71,6 +71,22 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
+- **Sources in the overview rail** (`57867744`): the Sources card left the chat for a Sources section in the rail (newest first, one row per page, five then Show all). A harness note no longer shows as a page's description. `sources-rail-look.mjs`; images in `deliverables/sources-rail-2026-10-19/`.
+- **The Wordle-clone run, replayed and fixed at the call** (`4d748280`; `wordle-clone-probe.mjs`, logs in `deliverables/wordle-clone-2026-10-19/`).
+  - No nudge answers an aborted turn. "You ended by saying … the turn stopped there" had blamed the model for a stop it never made.
+  - `mkdir -p <folder>/…` from inside that folder is refused with the right path. The nested folder had switched off the file tools' repair, so files landed one and two levels too deep.
+  - curl to localhost, a header check and plain-text files run. The replay had its own server check refused twice.
+  - A server started with `&` that still writes to the call dies with it; the result now says so and how to keep it. The replay spent about 20 calls on this.
+  - `web fetch` of a script-built page (NYT, Figma) says so and points to the browser.
+- **An install never quits Bobble mid-task** (`f1d45faf`): the app keeps `~/.bobble/busy.json` while anything runs, and ship-local waits for it. The user's run had been cut off at 21:27 by my install.
+- **Roadmap §6: tune a model and a DFlash drafter to the harness.** The process first, any model (Nanbeige likely first): data from our own runs, keep what the run proved good, a fixed benchmark that decides, LoRA, then a drafter trained on the tuned model's outputs.
+- **Open from this round (30-minute box, the user's).**
+  - Why the first stream aborted 37 s in, and the nudge's retry 2 s in: the abort came from the app (pi's own stop signal), not the harness. The replay with typing mid-turn did not reproduce it. Next: log every `pi:abort` caller in main.
+  - Prefill: after a big `write`, llama.cpp kept only 55% of its cache (`f_keep 0.551`). The re-sent tool call does not match what the model generated, so each big write is read again. Next: diff the rendered prompt (`/apply-template`) against the generated tokens.
+  - Decode ran about 24 tok/s for a 3B Q8 in low power. Check whether low power's scheduling tier slows Metal work, not just CPU.
+  - Low power, as the user asked: the guardian already follows real free memory (other apps, new ones, the session's own processes), and low holds new work earlier. Still to do: size the chat model's window from the memory actually free at launch instead of a fixed cut, and count processes the session started as ours to stop first.
+  - `web fetch --out` note still says "It takes --url" though the URL worked.
+  - `sources-look.mjs` and `arrival-film.mjs` still look for the old in-chat card.
 - **Canvas fixes from the user's try** (`4ee5e8df`; before/after in `deliverables/overview-canvas-2026-10-19/` and `deliverables/terminal-selection-2026-10-19/`).
   - When the canvas leaves too little room, the floating overview sits over the chat column, not the canvas. `overview-canvas-look.mjs`: right edge 1280 px past the chat's 840 before, 840 = 840 after.
   - A browser page slides with the canvas instead of snapping. The page's last frame rides the rail both ways, and the live page comes back where the slide ends. `canvas-browser-slide-probe.mjs`: before, the page came back 25 ms after opening, while the rail took 227 ms; after, the frame slides in and the page returns at 287 ms.

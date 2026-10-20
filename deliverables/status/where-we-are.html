@@ -189,6 +189,19 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>Sources moved to the overview rail.</b> The card left the chat; a Sources section in the rail lists the chat's pages, newest first. A harness note no longer shows up as a page's description.</li>
+      <li><b>Your Wordle-clone run, replayed and fixed at the call.</b>
+        <ul>
+          <li>No nudge after a stopped turn. The "you ended by saying…" message blamed the model for a stop it never made.</li>
+          <li>Making a folder inside itself is refused with the right path, so files no longer land two levels deep.</li>
+          <li>Checking your own server with curl works again.</li>
+          <li>A server started with <code>&amp;</code> no longer silently dies: the result says how to keep it running.</li>
+          <li>Pages built by scripts (NYT, Figma) say so and point to the browser.</li>
+        </ul>
+      </li>
+      <li><b>An install never quits Bobble in the middle of a task.</b> Mine cut your run off at 21:27; the installer now waits.</li>
+      <li><b>Roadmap: tune a model and a drafter to the harness.</b> The training process first, for any model.</li>
+      <li><b>Still open:</b> why the first stream was stopped 37 s in (it came from the app, not reproduced yet); a re-read of the prompt after every big file write; low power sizing the model from the memory actually free.</li>
       <li><b>Canvas fixes from your try.</b>
         <ul>
           <li>When there isn't room for both, the overview now floats over the chat, not over the canvas.</li>
