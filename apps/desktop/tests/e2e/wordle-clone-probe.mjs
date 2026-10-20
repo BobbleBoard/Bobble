@@ -66,7 +66,10 @@ writeFileSync(
 /* Stand-ins: the model may "open it in chrome" — that must not reach the screen. */
 const shims = path.join(home, 'shims');
 mkdirSync(shims, { recursive: true });
-for (const name of ['open', 'osascript']) {
+// OPEN_FOR_REAL=1 (a headed run the user is watching): the model's own `open`
+// reaches the desktop, so "open it in chrome" really happens.
+const STANDINS = process.env.OPEN_FOR_REAL === '1' ? ['osascript'] : ['open', 'osascript'];
+for (const name of STANDINS) {
   const p = path.join(shims, name);
   writeFileSync(p, `#!/bin/sh\necho "$0 $*" >> "${path.join(OUT, 'opened.log')}"\nexit 0\n`);
   chmodSync(p, 0o755);

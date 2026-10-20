@@ -179,10 +179,42 @@ export const PRISM_TERNARY_VARIANT: LlamaCppVariant = {
   why: 'Ternary Bonsai’s weights are a format only Prism ML’s build of llama.cpp reads, so it runs on that build.',
 };
 
+/**
+ * Upstream llama.cpp, newer than the pin, for Spark-X2.6 (`spark2_5`).
+ *
+ * Support landed upstream in b10828 ("[Model] Support for Spark2_5ForCausalLM",
+ * 2026-09-06); the pin is b10603, so the shipped engine cannot load the GGUF.
+ * This is the plain upstream release, not a fork, so it retires itself the day
+ * the pin passes b10828. Pinned to b11756, the release current when Spark-X2.6
+ * was first measured here (2026-10-20); its digest was checked against the
+ * downloaded archive.
+ */
+export const UPSTREAM_B11756_VARIANT: LlamaCppVariant = {
+  id: 'upstream-b11756',
+  displayName: 'llama.cpp (b11756)',
+  shortName: 'a newer llama.cpp',
+  architectures: ['spark2_5'],
+  source: {
+    repo: 'ggml-org/llama.cpp',
+    ref: 'b11756',
+    commit: 'd80619397c2ba5cf1366c29f7d43699ca3a159b9',
+  },
+  prebuilt: {
+    'darwin-arm64': {
+      name: 'llama-b11756-bin-macos-arm64.tar.gz',
+      url: 'https://github.com/ggml-org/llama.cpp/releases/download/b11756/llama-b11756-bin-macos-arm64.tar.gz',
+      sha256: 'f86b5eb838b985a17587e794dee9c6b34193aca6dceec018031a4ba7951fb7e6',
+      sizeBytes: 16_103_382,
+    },
+  },
+  why: 'Spark-X2.6 needs a newer llama.cpp than the one Bobble ships; this is the same project, a later release.',
+};
+
 /** Every declared variant. */
 export const LLAMACPP_VARIANTS: readonly LlamaCppVariant[] = [
   K2_HORIZON_VARIANT,
   PRISM_TERNARY_VARIANT,
+  UPSTREAM_B11756_VARIANT,
 ];
 
 /** A declared variant by id. */

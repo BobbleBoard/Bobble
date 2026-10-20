@@ -1668,6 +1668,41 @@ const NANBEIGE42_3B: CatalogModel = {
   quantRange: 'IQ2_M–Q8_0',
 };
 
+/**
+ * Spark-X2.6 4B (SparkLLM / XHToken, 2026-10-19). Its own architecture
+ * (`spark2_5`): 36 layers, three of every four attending only to the last 512
+ * tokens, so the KV held per token of context is a quarter of a dense 4B's.
+ * Self-reported agent scores well above Qwen3.5-4B (BFCL-V4 71.8, MCP-Atlas
+ * 62.4, SWE Verified 62.8); first measured here on the Wordle play and clone
+ * tasks. The pinned engine predates `spark2_5` (upstream b10828), so it runs on
+ * the upstream-b11756 variant. Tool calls are GLM-style XML
+ * (`<tool_call>name<arg_key>…</arg_key><arg_value>…</arg_value></tool_call>`);
+ * the GGUF carries its own template. Apache-2.0.
+ */
+const SPARK_X26_4B: CatalogModel = {
+  id: 'spark-x2.6-4b',
+  displayName: 'Spark-X2.6 4B',
+  hfRepo: 'XHToken/Spark-X2.6-4B-GGUF',
+  architecture: 'spark2_5',
+  files: [
+    {
+      name: 'Spark-X2.6-4B-Q8_0.gguf',
+      bytes: 4_375_021_824,
+      quant: 'Q8_0',
+      sha256: '145c2aa606820663f26ad530b8fc141ed885e2e9ca29f9be7c3bfe8931d58b81',
+    },
+  ],
+  license: 'Apache-2.0',
+  minRamGB: 8,
+  contextWindow: 32_768,
+  input: ['text'],
+  verified: true,
+  engine: 'llamacpp',
+  publisher: { handle: 'XHToken', reliable: false },
+  tier: 'fast',
+  quantRange: 'Q4_K_M–Q8_0',
+};
+
 // ---------------------------------------------------------------------------
 // OmniSVG — a tool's model, not a chat model (`purpose: 'svg'`).
 // ---------------------------------------------------------------------------
@@ -1852,6 +1887,7 @@ export const CATALOG: readonly CatalogModel[] = [
   QWEN35_2B_MTP,
   MINICPM5_2B,
   NANBEIGE42_3B,
+  SPARK_X26_4B,
   QWEN35_4B_MTP,
   QWEN35_9B_MTP,
   LING3_TINY,
