@@ -12,15 +12,15 @@
     }
   },
   "search": {
-    "familiesBefore": 27,
+    "familiesBefore": 30,
     "familiesKokoro": 1,
     "familiesVideo": 2,
     "familiesNone": 0,
     "emptyText": "Nothing in Recommended matches “zzzz”.Search all of Hugging Face"
   },
   "familyOpen": {
-    "from": 1440,
-    "to": 1705,
+    "from": 1194,
+    "to": 1459,
     "maxJump": 17,
     "frames": 85
   },

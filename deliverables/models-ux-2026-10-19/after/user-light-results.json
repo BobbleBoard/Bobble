@@ -12,16 +12,16 @@
     }
   },
   "search": {
-    "familiesBefore": 27,
+    "familiesBefore": 30,
     "familiesKokoro": 1,
     "familiesVideo": 2,
     "familiesNone": 0,
     "emptyText": "Nothing in Recommended matches “zzzz”.Search all of Hugging Face"
   },
   "familyOpen": {
-    "from": 1440,
-    "to": 1705,
-    "maxJump": 19,
+    "from": 1194,
+    "to": 1459,
+    "maxJump": 17,
     "frames": 85
   },
   "detailAfterPick": "Gemma 4 E4B",
@@ -29,7 +29,7 @@
     "from": 332,
     "to": 314,
     "maxJump": 1,
-    "frames": 85
+    "frames": 86
   },
   "quickDownload": {
     "paneBefore": "Gemma 4 E4B",
@@ -54,13 +54,13 @@
     "from": 146,
     "to": 146,
     "maxJump": 0,
-    "frames": 86
+    "frames": 85
   },
   "storageTop": 196,
   "storageExpand": {
     "from": 623,
     "to": 739,
-    "maxJump": 9,
+    "maxJump": 8,
     "frames": 85
   },
   "reducedMotionOpen": {

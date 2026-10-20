@@ -3744,11 +3744,12 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
   align-items: center;
   gap: 8px;
 }
-/* Thin, and blue end to end — the user on the download bars: "the unfilled part of
-   the bar isn't blue enough it seems grey it should read very blue still just
-   unfilled" — and (2026-09-25) "why such a pale blue for the notifications?":
-   the bar is the SOLID status hue, not `fg` (a text colour, lifted toward
-   white on dark). The track is the same hue thinned, so it stays blue. */
+/* Thin, and one hue end to end — the user on the download bars: "the unfilled
+   part of the bar isn't blue enough it seems grey it should read very blue
+   still just unfilled". The hue is the app's TEAL now (2026-10-19), the same as
+   the ring round the tray button: in the colour grammar teal means the app is
+   at work, and system blue said nothing of the kind. The track is the same
+   hue thinned, so the unfilled part still reads as the bar, not as grey. */
 .pd-transfer-bar {
   position: relative;
   flex: 1;
@@ -3756,7 +3757,7 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
   height: 3px;
   overflow: hidden;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--pd-status-info-solid) 35%, transparent);
+  background: color-mix(in oklab, var(--pd-accent-primary) 32%, transparent);
 }
 .pd-transfer-fill {
   position: absolute;
@@ -3764,7 +3765,7 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
   bottom: 0;
   left: 0;
   border-radius: inherit;
-  background: var(--pd-status-info-solid);
+  background: var(--pd-accent-primary);
   /* Updates land about once a second; the fill walks between them. */
   transition: width 1s linear;
 }
@@ -3861,10 +3862,10 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
   height: 6px;
   border-radius: 999px;
   overflow: hidden;
-  /* The user: "the unfilled part of the bar isn't blue enough it seems grey it
-     should read very blue still just unfilled." 22% against a dark surface
-     desaturates into grey; the solid hue thinned keeps it blue (see .pd-transfer-bar). */
-  background: color-mix(in oklab, var(--pd-status-info-solid) 35%, transparent);
+  /* The app's teal, as the tray's bars and ring (see .pd-transfer-bar): the
+     filled part the accent, the track the same hue thinned so it never reads
+     as grey. The stop X keeps its red. */
+  background: color-mix(in oklab, var(--pd-accent-primary) 32%, transparent);
   cursor: default;
 }
 .pd-dl-fill {
@@ -3873,7 +3874,7 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
   left: 0;
   display: block;
   border-radius: 999px;
-  background: var(--pd-status-info-solid);
+  background: var(--pd-accent-primary);
   transition: width 200ms var(--pd-easing-standard, ease);
 }
 .pd-dl-fill--sweep {

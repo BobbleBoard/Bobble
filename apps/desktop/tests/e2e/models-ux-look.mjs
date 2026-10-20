@@ -351,6 +351,9 @@ try {
   await sleep(500);
 
   // ── On this Mac ──────────────────────────────────────────────────────────
+  // Ask for the status again (the stub says Qwen3.5 4B is serving): the first
+  // ask can race the app's own boot-time read in a busy run.
+  await page.evaluate(() => window.__llm_store?.().getState().refreshStatus());
   await page.click('[data-testid="models-tab-device"]');
   await sleep(1000);
   results.deviceTop = await contentTop();

@@ -197,6 +197,10 @@ Ordered by impact. Ids are referenced in the commit and in "after" captions.
 
 I ran the same probe on the same stubbed Mac against the new build: `MODE=user|power THEME=dark|light PHASE=after node apps/desktop/tests/e2e/models-ux-look.mjs`. Images are in `after/` and numbers in `after/<mode>-<theme>-results.json`. Each row below holds in all four runs.
 
+The `after/` images are shot on the current branch base, which brings the `@bobble/*` packages, ink sidebar icons, "3D", and the teal ring round the tray button. The `before/` images are from the older base, so their sidebar differs.
+
+Every download bar (Discover's rows and pane, Top Recommended, the tray's download rows) is now the app's teal, `--pd-accent-primary`, matching the tray ring: in the colour grammar, teal means the app is at work. The track is the same teal thinned, and the stop X stays red.
+
 ### The user's four problems
 
 | # | Problem | Before | After |
