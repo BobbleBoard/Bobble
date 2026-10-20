@@ -71,6 +71,13 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
+- **Canvas fixes from the user's try** (`4ee5e8df`; before/after in `deliverables/overview-canvas-2026-10-19/` and `deliverables/terminal-selection-2026-10-19/`).
+  - When the canvas leaves too little room, the floating overview sits over the chat column, not the canvas. `overview-canvas-look.mjs`: right edge 1280 px past the chat's 840 before, 840 = 840 after.
+  - A browser page slides with the canvas instead of snapping. The page's last frame rides the rail both ways, and the live page comes back where the slide ends. `canvas-browser-slide-probe.mjs`: before, the page came back 25 ms after opening, while the rail took 227 ms; after, the frame slides in and the page returns at 287 ms.
+  - A terminal selection is a teal highlight, not a black block. Text on it reads at 11.8:1 in light and 10.4:1 in dark; before, light was 1.07:1. `terminal-selection-look.mjs`.
+  - Found on the way: after a light/dark switch, terminals and editors kept the old theme's colours, so dark-mode terminal text went nearly invisible. That came from the theme cascade; they now re-read when the theme actually changes.
+- **A frozen web page no longer breaks the browser tool** (`9a6aacac`): a hung page used to time out every later browser call in the chat, even example.com. The page is now restarted, and the next call answers in 5.5 s. `browser-wedge-probe.mjs`. Nanbeige's Wordle run then reached the browser; it built its own Wordle instead of opening the real site, which is the model, not the tool.
+- **A log line never crashes the app** (`74da5b51`): a closed output pipe had raised the EPIPE crash dialog.
 - **Workspace icons in ink on Models** (`8d3d5b6d`): On this Mac and Storage had put the 3D, Image and Audio glyphs on the retired hue tiles. The disk bar keeps its colour key.
 - **Models page and Storage, usable** (`dfc103e2`; review and before/after in `deliverables/models-ux-2026-10-19/`).
   - The user's four bugs:
