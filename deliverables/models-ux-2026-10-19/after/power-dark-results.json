@@ -1,0 +1,73 @@
+{
+  "mode": "power",
+  "theme": "dark",
+  "phase": "after",
+  "discoverTop": 196,
+  "quickHover": {
+    "rest": "rgb(0, 166, 166)",
+    "hover": {
+      "bg": "oklab(0.706813 -0.0908798 -0.0243927)",
+      "before": "rgba(0, 0, 0, 0)",
+      "cursor": "pointer"
+    }
+  },
+  "search": {
+    "familiesBefore": 27,
+    "familiesKokoro": 1,
+    "familiesVideo": 2,
+    "familiesNone": 0,
+    "emptyText": "Nothing in Recommended matches “zzzz”.Search all of Hugging Face"
+  },
+  "familyOpen": {
+    "from": 1440,
+    "to": 1705,
+    "maxJump": 17,
+    "frames": 85
+  },
+  "detailAfterPick": "Gemma 4 E4B",
+  "detailOpen": {
+    "from": 346,
+    "to": 328,
+    "maxJump": 1,
+    "frames": 86
+  },
+  "quickDownload": {
+    "paneBefore": "Gemma 4 E4B",
+    "paneAfter": "Gemma 4 E4B",
+    "calls": [
+      "hf:register",
+      "llm:download-model"
+    ]
+  },
+  "barOnPage": true,
+  "barAfterReturn": true,
+  "otherWhileRunning": "Qwen3.5 9B is downloading. One model downloads at a time, so this one can start when it finishes, or stop it first.Dismiss",
+  "deviceTop": 196,
+  "deviceRowClick": {
+    "from": 277,
+    "to": 277,
+    "maxJump": 0,
+    "frames": 85
+  },
+  "deviceUse": true,
+  "tabSwitch": {
+    "from": 146,
+    "to": 146,
+    "maxJump": 0,
+    "frames": 85
+  },
+  "storageTop": 196,
+  "storageExpand": {
+    "from": 798,
+    "to": 878,
+    "maxJump": 5,
+    "frames": 85
+  },
+  "reducedMotionOpen": {
+    "from": 567,
+    "to": 805,
+    "maxJump": 237,
+    "frames": 86
+  },
+  "trashCalls": 0
+}

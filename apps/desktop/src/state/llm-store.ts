@@ -227,6 +227,11 @@ function sampleSpeed(modelId: string, received: number): number | null {
   return db / dt;
 }
 
+/** Which `refreshCatalog` call is the newest (see there). */
+let catalogSeq = 0;
+/** Which status read or event is the newest (see refreshStatus). */
+let statusSeq = 0;
+
 export const useLlmStore = create<LlmStoreState>((set, get) => ({
   status: initialStatus,
   catalog: [],
@@ -245,6 +250,8 @@ export const useLlmStore = create<LlmStoreState>((set, get) => ({
   // finish/pause/cancel), so status transitions must NOT clear the bar — a
   // paused download settles the supervisor to idle while the bar stays up.
   applyStatus: (status) => {
+    // Newer than any read still in flight (see refreshStatus).
+    statusSeq += 1;
     const before = get().status;
     set({ status });
     // A different model (or launch) came up: the stored verdict shown is for
@@ -461,7 +468,13 @@ export const useLlmStore = create<LlmStoreState>((set, get) => ({
     })),
 
   refreshCatalog: async () => {
+    /* LAST ASKED WINS. A slow answer to an earlier ask (the boot-time read,
+       while the supervisor is still coming up) used to land after a newer one
+       and put a stale catalog back: the Models page then said a model on disk
+       was not, until something refreshed again. */
+    const seq = ++catalogSeq;
     const res = await window.piDesktop.invoke('llm:list-catalog', undefined);
+    if (seq !== catalogSeq) return;
     set({
       catalog: res.models,
       hardware: res.hardware,
@@ -471,7 +484,12 @@ export const useLlmStore = create<LlmStoreState>((set, get) => ({
   },
 
   refreshStatus: async () => {
+    /* Same rule as the catalog, and an event beats an answer asked before it:
+       a slow boot-time read (supervisor not up yet) used to land late and put
+       an idle status back over a model that was serving. */
+    const seq = ++statusSeq;
     const status = await window.piDesktop.invoke('llm:get-status', undefined);
+    if (seq !== statusSeq) return;
     set({ status });
   },
 

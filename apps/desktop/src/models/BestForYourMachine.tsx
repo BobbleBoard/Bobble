@@ -34,6 +34,7 @@ import { OrgAvatar } from '../settings/brand-icons';
 import { Carousel } from './Carousel';
 import { DownloadBar } from './DownloadBar';
 import { type ModelRecommendation, type RecommenderHost, recommendAll } from './model-recommender';
+import { taskWords } from './model-words';
 import { compactBytes } from './models-layout';
 import { hueForOutput, Pill } from './Pill';
 import { installKindOf, type ModelTask, type OutputModality } from './recommended-catalog';
@@ -65,6 +66,8 @@ export interface BestForYourMachineProps {
    * when it is here, else what is.
    */
   readonly uses?: Readonly<Record<string, { readonly quant: string; readonly bytes: number }>>;
+  /** Power mode: the quant beside the size, and the Hugging Face task tag verbatim. */
+  readonly power?: boolean;
 }
 
 /**
@@ -96,11 +99,13 @@ function Card({
   progress,
   pick,
   use,
+  power,
   onSelect,
   onDownload,
   onUse,
   onCancel,
 }: {
+  power: boolean;
   rec: ModelRecommendation;
   downloaded: ReadonlySet<string>;
   progress?: { readonly received: number; readonly total: number; readonly fraction: number };
@@ -167,15 +172,20 @@ function Card({
           >
             {/* A no-break space holds the line while the listing is on its way. */}
             {size ?? '\u00a0'}
-            {quant === undefined ? '' : ` · ${quant}`}
+            {/* The quant is power mode's; a newcomer reads the size and the job. */}
+            {power && quant !== undefined ? ` · ${quant}` : ''}
           </span>
         </span>
       </button>
 
       {/* The footer: what it does, and the one thing to do about it. */}
       <div className="mt-auto flex items-center gap-2">
-        <Pill tone={hueForOutput(rec.modality)} testid={`best-task-${rec.modality}`}>
-          {tag}
+        <Pill
+          tone={hueForOutput(rec.modality)}
+          testid={`best-task-${rec.modality}`}
+          {...(power ? {} : { title: tag })}
+        >
+          {power ? tag : taskWords(tag)}
         </Pill>
         {progress !== undefined ? (
           /* The button BECOMES the bar, in place and at the same width — the user:
@@ -197,12 +207,16 @@ function Card({
           <button
             type="button"
             data-testid={have ? `best-use-${rec.modality}` : `best-download-${rec.modality}`}
-            onClick={() => (have ? onUse(rec) : onDownload(rec))}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (have) onUse(rec);
+              else onDownload(rec);
+            }}
             /* The pill ends where the word ends — the user: "no extra akward blue
                space left and right, don't stretch the pill excessively at all".
                So no width class: the padding sizes it, and `ml-auto` keeps it
                against the right edge without stretching to meet it. */
-            className="pd-focusable ml-auto rounded-full bg-accent-primary px-4 py-1.5 text-body font-medium text-text-on-accent transition-opacity hover:opacity-90"
+            className="pd-model-btn pd-model-btn--md pd-focusable ml-auto"
           >
             {have ? 'Use' : 'Download'}
           </button>
@@ -218,6 +232,7 @@ export function BestForYourMachine({
   progress = {},
   picks = {},
   uses = {},
+  power = false,
   onSelect,
   onDownload,
   onUse,
@@ -238,6 +253,7 @@ export function BestForYourMachine({
           <Card
             key={rec.modality}
             rec={rec}
+            power={power}
             downloaded={downloaded}
             {...(progress[rec.variant.repo] === undefined
               ? {}

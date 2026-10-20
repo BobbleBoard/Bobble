@@ -38,6 +38,7 @@ import {
   type FitVerdict,
   fitFor,
   installKindOf,
+  OUTPUT_LABEL,
   type RecommendedFamily,
   type RecommendedVariant,
   TASK_LABEL,
@@ -68,6 +69,10 @@ export interface FamilyCardProps {
   >;
   /** The file a GGUF repo's Download fetches, where its listing has been read. */
   readonly picks?: Readonly<Record<string, { readonly quant: string; readonly bytes: number }>>;
+  /** Already here: put it to work (chat model, or the studio). Falls back to opening the card. */
+  readonly onUse?: (variant: RecommendedVariant) => void;
+  /** Power mode: the quant beside the quick pick. */
+  readonly power?: boolean;
 }
 
 /** "2.6B" / "820M" — the size column, from a parameter count in billions. */
@@ -80,16 +85,16 @@ const FIT_PILL: Record<
   Exclude<FitVerdict, 'unknown'>,
   { tone: 'success' | 'warning' | 'danger'; label: string; why: string }
 > = {
-  fits: { tone: 'success', label: 'Fits', why: 'Comfortably within this machine’s memory.' },
+  fits: { tone: 'success', label: 'Fits', why: 'Comfortably within this Mac’s memory.' },
   tight: {
     tone: 'warning',
-    label: 'Tight',
-    why: 'It will load with little room left. Expect swapping.',
+    label: 'Tight fit',
+    why: 'It will load with little room left, so expect slowdowns.',
   },
   'too-big': {
     tone: 'danger',
-    label: 'Too large',
-    why: 'Needs more memory than this machine has.',
+    label: 'Too big',
+    why: 'Needs more memory than this Mac has. It will download, but not run here.',
   },
 };
 
@@ -105,6 +110,8 @@ export function FamilyCard({
   onSelect,
   onDownload,
   onCancel,
+  onUse,
+  power = false,
 }: FamilyCardProps): JSX.Element {
   const [open, setOpen] = useState(false);
   const [height, setHeight] = useState<number | 'auto'>(0);
@@ -121,7 +128,9 @@ export function FamilyCard({
       return;
     }
     setHeight(el.scrollHeight);
-    const t = window.setTimeout(() => setHeight('auto'), 260);
+    // Released to `auto` once it has arrived (transitionend below); this is the
+    // backstop for a height that did not change, which fires no transition.
+    const t = window.setTimeout(() => setHeight('auto'), 420);
     return () => window.clearTimeout(t);
   }, [open]);
 
@@ -242,7 +251,7 @@ export function FamilyCard({
         </button>
         {have ? (
           <Pill tone="success" icon={<IconCheck size={11} />} testid={`on-disk-${v.repo}`}>
-            On disk
+            On this Mac
           </Pill>
         ) : pct !== undefined ? (
           /* The Download button becomes the bar in place — the user: "the download
@@ -266,7 +275,7 @@ export function FamilyCard({
                variant rows read as a different, weaker kind of control — and a
                user does not care which of two blues is more important, only
                which thing is the button. */
-            className="pd-focusable shrink-0 rounded-full bg-accent-primary px-3 py-1 text-caption font-medium text-text-on-accent transition-opacity hover:opacity-90"
+            className="pd-model-btn pd-focusable"
           >
             Download
           </button>
@@ -316,7 +325,7 @@ export function FamilyCard({
     >
       {/* The header is a row, not a single button: it now holds a second control
           and a button inside a button is invalid markup. */}
-      <div className="flex w-full items-center gap-3 px-3 py-2.5">
+      <div className="flex w-full items-center gap-2 px-1.5 py-1.5">
         <button
           type="button"
           data-testid={`family-toggle-${family.id}`}
@@ -333,7 +342,7 @@ export function FamilyCard({
             if (only !== undefined) onSelect(only.repo);
             else setOpen((v) => !v);
           }}
-          className="pd-focusable flex min-w-0 flex-1 items-center gap-3 text-left"
+          className="pd-family-head pd-focusable flex min-w-0 flex-1 items-center gap-3 px-1.5 py-1 text-left"
         >
           <OrgAvatar org={family.org} size={32} />
           {/* Name and tags only — the user: "no descriptions on the model cards
@@ -345,7 +354,7 @@ export function FamilyCard({
               <span className="truncate text-body text-text-primary">{family.name}</span>
               {family.fast === true ? (
                 <Pill
-                  tone="warning"
+                  tone="neutral"
                   testid={`fast-${family.id}`}
                   title="Unusually fast for its class"
                 >
@@ -356,13 +365,13 @@ export function FamilyCard({
                   it was the one grey hairline in a row of tinted pills, which
                   reads as disabled rather than informative. */}
               {installKindOf(family) === 'gen' ? (
-                <Pill tone={hueForOutput(family.output)} title="What this family generates">
-                  {family.output}
+                <Pill tone={hueForOutput(family.output)} title="What this family makes">
+                  {OUTPUT_LABEL[family.output]}
                 </Pill>
               ) : null}
               {onDisk > 0 ? (
                 <Pill tone="success" testid={`family-on-disk-${family.id}`}>
-                  {onDisk} on disk
+                  {onDisk === 1 ? 'On this Mac' : `${onDisk} on this Mac`}
                 </Pill>
               ) : null}
               {bestFit === 'too-big' ? (
@@ -371,7 +380,7 @@ export function FamilyCard({
                   title={FIT_PILL['too-big'].why}
                   testid={`family-fit-${family.id}`}
                 >
-                  Too large
+                  Too big
                 </Pill>
               ) : null}
               {/*
@@ -436,9 +445,18 @@ export function FamilyCard({
               /* The repo is not the variant: Mage Flow's three recipes are one
                  repo, int8 at 13 GB and bf16 at 17. */
               data-variant={quick.variant.label}
-              onClick={() => (quickHave ? onSelect(quick.variant.repo) : onDownload(quick.variant))}
-              title={`${quick.variant.label}${quickQuant === undefined ? '' : ` · ${quickQuant}`}`}
-              className="pd-focusable shrink-0 rounded-full bg-accent-primary px-4 py-1.5 text-body font-medium text-text-on-accent transition-opacity hover:opacity-90"
+              /* ITS OWN HIT TARGET, one click and done. It never opens the card
+                 (the header beside it does that): the user, 2026-10-19 — "Quick
+                 Download must be its own button, one click and done." */
+              onClick={(e) => {
+                e.stopPropagation();
+                if (quickHave) {
+                  if (onUse !== undefined) onUse(quick.variant);
+                  else onSelect(quick.variant.repo);
+                } else onDownload(quick.variant);
+              }}
+              title={`${quick.variant.label}${power && quickQuant !== undefined ? ` · ${quickQuant}` : ''}`}
+              className="pd-model-btn pd-model-btn--md pd-focusable"
             >
               {quickHave ? 'Use' : 'Quick Download'}
             </button>
@@ -447,14 +465,22 @@ export function FamilyCard({
       </div>
 
       <div
-        style={{ height: height === 'auto' ? undefined : height }}
-        className={cx(
-          'overflow-hidden',
-          // No transition once released to `auto` — transitioning to a height
-          // the browser has not computed yet is what makes these things jump.
-          height === 'auto' ? '' : 'transition-[height] duration-200 ease-out',
-        )}
+        style={{
+          height: height === 'auto' ? undefined : height,
+          // No transition once released to `auto` (transitioning to a height the
+          // browser has not computed is what makes these jump). The token
+          // collapses under reduced motion.
+          transition:
+            height === 'auto'
+              ? undefined
+              : 'height var(--pd-duration-slow) var(--pd-easing-standard)',
+        }}
+        className="overflow-hidden"
+        onTransitionEnd={(e) => {
+          if (e.target === e.currentTarget && open) setHeight('auto');
+        }}
         aria-hidden={!open}
+        inert={!open}
       >
         <div ref={bodyRef} className="flex flex-col gap-1 border-t border-border-subtle p-2">
           {shown.map(variantRow)}
