@@ -35,6 +35,7 @@ import { addressToUrl } from './address';
 import type { BrowserBounds, BrowserStateEvent } from './browser-contract';
 
 const log = createLogger('desktop:browser');
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const events = createIpcEventSender<AppEventMap>();
 
 /** Dedicated session so browser-tab cookies/storage stay off the app origin. */
@@ -436,9 +437,74 @@ async function capture(tabId: string, opts: { css?: boolean } = {}): Promise<str
 async function snapshotDom(tabId: string): Promise<string | null> {
   const entry = entries.get(tabId);
   if (entry === undefined) return null;
-  return (await entry.view.webContents.executeJavaScript(
+  return (await inPage(
+    entry.view.webContents,
     'document.documentElement.outerHTML',
+    SCRIPT_TIMEOUT_MS,
   )) as string;
+}
+
+/*
+ * A FROZEN PAGE MUST NOT WEDGE THE TOOL. The user (2026-10-19): playing the NYT
+ * Wordle, one click froze the page's renderer (a script that never yields), and
+ * from then on every `browser` call, even a navigate to example.com, waited on
+ * a script in that page and timed out at the bridge (30 s), for the rest of
+ * the chat. `executeJavaScript` into a frozen renderer never settles. So every
+ * script into the page has a deadline, and a navigation first checks the page
+ * still answers; if it does not, its renderer is restarted so the new page loads
+ * in a fresh one (browser-wedge-probe.mjs).
+ */
+const SCRIPT_TIMEOUT_MS = 15_000;
+/** How long a page may take to answer `1` before it counts as frozen. */
+const ALIVE_MS = 1_500;
+
+class PageNotResponding extends Error {
+  constructor(ms: number) {
+    super(
+      `The page is not responding (busy for over ${Math.round(ms / 1000)} s). Opening another address with browser navigate resets it.`,
+    );
+    this.name = 'PageNotResponding';
+  }
+}
+
+function inPage(wc: WebContents, script: string, ms: number, gesture = false): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new PageNotResponding(ms)), ms);
+    timer.unref?.();
+    wc.executeJavaScript(script, gesture).then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e: unknown) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+}
+
+/** True when the page answers a trivial script quickly; false when it is frozen. */
+async function responds(wc: WebContents): Promise<boolean> {
+  if (wc.isDestroyed() || wc.isCrashed()) return false;
+  try {
+    await inPage(wc, '1', ALIVE_MS);
+    return true;
+  } catch (e) {
+    return !(e instanceof PageNotResponding);
+  }
+}
+
+/** Restart a frozen page's renderer, so the next load gets a fresh one. */
+async function unfreeze(tabId: string, wc: WebContents): Promise<boolean> {
+  if (wc.isDestroyed() || (await responds(wc))) return false;
+  log.warn('browser page frozen; restarting its renderer', { tabId, url: wc.getURL() });
+  try {
+    wc.forcefullyCrashRenderer();
+  } catch {
+    /* already gone */
+  }
+  return true;
 }
 
 function click(tabId: string, x: number, y: number): void {
@@ -467,6 +533,8 @@ export interface AgentTabState {
   navigated?: boolean;
   /** The load's failure, when it failed outright (`ERR_NAME_NOT_RESOLVED`…). */
   loadError?: string;
+  /** The page before was frozen and its renderer was restarted for this load. */
+  restartedFrozenPage?: boolean;
 }
 
 /** Named keys → Electron `sendInputEvent` keyCodes. */
@@ -509,10 +577,14 @@ function stateOf(tabId: string): AgentTabState | null {
 
 /** Run a script in the page and return its (JSON-cloneable) value. `true` marks
  * it as a user gesture so gesture-gated actions (some submits) go through. */
-async function evaluate(tabId: string, script: string): Promise<unknown> {
+async function evaluate(
+  tabId: string,
+  script: string,
+  timeoutMs = SCRIPT_TIMEOUT_MS,
+): Promise<unknown> {
   const entry = entries.get(tabId);
   if (entry === undefined) return null;
-  return entry.view.webContents.executeJavaScript(script, true);
+  return inPage(entry.view.webContents, script, timeoutMs, true);
 }
 
 function sendKey(tabId: string, key: string): void {
@@ -579,6 +651,8 @@ async function navigateAndWait(
    * unload, the URL was junk) read as "navigated to" the OLD page. Watch for
    * the main frame actually setting off, and keep a load failure's code.
    */
+  // A frozen page would hold the load (and every script) hostage: restart it.
+  const restarted = await unfreeze(tabId, wc);
   let navigated = false;
   const onNav = (details: { isMainFrame?: boolean }, ...legacy: unknown[]): void => {
     const main =
@@ -591,15 +665,22 @@ async function navigateAndWait(
   // loadURL rejects on redirects/aborts (ERR_ABORTED) but did-stop-loading
   // still fires — lean on the event, not the promise. Any OTHER rejection is a
   // real failure worth naming.
-  await wc.loadURL(target).catch((err: unknown) => {
+  const loading = wc.loadURL(target).catch((err: unknown) => {
     const code = (err as { code?: unknown } | null)?.code;
     if (typeof code === 'string' && code !== 'ERR_ABORTED') loadError = code;
   });
-  await stopped;
+  // Whichever comes last of the load and the page settling, but never past the
+  // deadline: a load that never settles must not hold the tool.
+  await Promise.race([Promise.all([loading, stopped]), stopped.then(() => sleep(500))]);
   wc.removeListener('did-start-navigation', onNav);
   const state = stateOf(tabId);
   if (state === null) return null;
-  return { ...state, navigated, ...(loadError === undefined ? {} : { loadError }) };
+  return {
+    ...state,
+    navigated,
+    ...(restarted ? { restartedFrozenPage: true } : {}),
+    ...(loadError === undefined ? {} : { loadError }),
+  };
 }
 
 async function waitForLoad(tabId: string, timeoutMs: number): Promise<AgentTabState | null> {
@@ -617,6 +698,7 @@ async function historyAndWait(
   const entry = entries.get(tabId);
   if (entry === undefined) return null;
   const wc = entry.view.webContents;
+  await unfreeze(tabId, wc);
   const stopped = waitForStop(wc, timeoutMs);
   if (op === 'back') wc.navigationHistory.goBack();
   else if (op === 'forward') wc.navigationHistory.goForward();

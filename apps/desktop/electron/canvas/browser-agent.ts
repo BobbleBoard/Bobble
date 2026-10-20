@@ -175,7 +175,8 @@ function setDriving(driving: boolean): void {
 
 async function cursor(op: Parameters<typeof cursorCommand>[0]): Promise<void> {
   if (agentTabId === null) return;
-  await browserManager.evaluate(agentTabId, cursorCommand(op)).catch(() => undefined);
+  // The cursor is decoration: a page too busy to draw it must not hold the action.
+  await browserManager.evaluate(agentTabId, cursorCommand(op), 2_000).catch(() => undefined);
 }
 
 /** Animate the pointer to (x, y) and let it visibly travel before acting. */
@@ -200,7 +201,7 @@ async function reassertCursor(): Promise<void> {
 
 async function detectReduced(tabId: string): Promise<boolean> {
   try {
-    return Boolean(await browserManager.evaluate(tabId, REDUCED_MOTION_SCRIPT));
+    return Boolean(await browserManager.evaluate(tabId, REDUCED_MOTION_SCRIPT, 2_000));
   } catch {
     return false;
   }
