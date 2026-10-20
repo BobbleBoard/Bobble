@@ -103,6 +103,40 @@ clustering: `ComfyClient.resolveOrigin()` and the inference `baseUrl`.
 connection to be real first — fine-tuning on one Mac is a much smaller idea than
 fine-tuning across connected machines.
 
+### A model, and a drafter, tuned to the harness (the user, 2026-10-19)
+
+The user: get the **training process** right before worrying about the model —
+it should run on any model. Nanbeige 4.2 3B is the likely first, since we like
+it. Tune a **DFlash drafter** for the harness too: a drafter trained on our own
+traffic should accept far more tokens than a general one.
+
+The process, in order:
+1. **Data from our own runs.** Every chat and benchmark run already leaves a
+   session file and, with `PI_DIAG_PROMPTS`, the exact request bodies. Collect
+   them as `(rendered prompt, model output)` pairs, through the model's own
+   chat template, so the training text is byte-identical to what it sees.
+2. **Keep only what went well, judged by the run, not by eye.** A tool call
+   whose result was not an error. A step the harness did not have to block or
+   nudge (`harness/loop` entries mark the bad ones). A task that finished.
+   Then repair the near-misses: the call the harness had to correct, rewritten
+   the way it should have been made. That teaches the habits the notes keep
+   correcting (the nested folder, `&` servers, raw curl).
+3. **A fixed benchmark that decides.** The `corp-benchmarks.md` prompts plus
+   the probes that replay real failures (`wordle-clone-probe.mjs`, the
+   deep-task probes): pass rate, steps and wall time against the untuned model
+   on the same Mac. A tune ships only if it wins there.
+4. **LoRA first, on the Mac** (MLX `mlx_lm.lora`, or Unsloth where a GPU is
+   available), merged and quantised to the GGUF and MLX formats the engine
+   menu already serves. Any model in the catalog can go through the same steps.
+5. **The drafter, trained on the target's own outputs** from step 1 (DFlash /
+   DSpark style: the drafter learns to predict the TUNED target's next tokens
+   in our prompts). Measured as acceptance rate and tokens/s through
+   llama.cpp and dflash-mlx. Our prompts are mostly a long, fixed tool preamble
+   and tool-call JSON, which a specialised drafter should predict very well.
+
+Steps 1–3 need no new hardware and are worth doing before stage 5; the
+"strictly after 5" line above applies to training across connected machines.
+
 ---
 
 ## Product track, beside the path

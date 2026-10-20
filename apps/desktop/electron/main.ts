@@ -26,6 +26,7 @@ import {
   type WebContents,
   type WebPreferences,
 } from 'electron';
+import { startBusyMarker } from './activity/busy-marker';
 import { chatActivity } from './activity/chat-activity';
 import { registerAfmIpc } from './afm/afm-main';
 import { resolveBundledPackageAsset } from './app-paths';
@@ -931,6 +932,18 @@ function registerAppIpc(): void {
      * stops; the first keystroke after that loads the chat model back while
      * the message is still being typed.
      */
+    /* The installer waits while this says something is running (busy-marker.ts). */
+    const stopBusyMarker = startBusyMarker({
+      working: () => [
+        ...chatActivity
+          .snapshot()
+          .active.filter((m) => m.kind !== 'prime')
+          .map((m) => m.kind),
+        ...(genQueueRef?.running() === true ? ['generation'] : []),
+      ],
+    });
+    app.on('will-quit', stopBusyMarker);
+
     const idleUnload = startIdleUnload({
       busy: () =>
         chatActivity.snapshot().busy || genQueueRef?.running() === true || pausables.active(),

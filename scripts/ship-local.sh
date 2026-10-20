@@ -103,6 +103,30 @@ DEST="/Applications/Bobble.app"
 # way a person would (it saves and stops its own model servers), wait, and stop
 # here rather than force it — the user may be mid-task. (2026-09-24: a ship ran with
 # The user's Bobble open because the running-check and the ship shared one command.)
+# Never quit Bobble in the middle of work (2026-10-19: an install quit it during
+# the user's Wordle run and the chat simply stopped). The app keeps
+# ~/.bobble/busy.json while a turn, background run or generation is under way
+# (electron/activity/busy-marker.ts); wait for it to clear, up to
+# SHIP_WAIT_MIN minutes (default 20), and give up rather than quit it.
+# SHIP_FORCE=1 skips the wait.
+BUSY="$HOME/.bobble/busy.json"
+if [ "${SHIP_FORCE:-0}" != "1" ] && pgrep -f "$DEST/Contents/MacOS/Bobble" >/dev/null; then
+  waited=0
+  limit=$(( ${SHIP_WAIT_MIN:-20} * 60 ))
+  while [ -f "$BUSY" ]; do
+    pid=$(sed -n 's/.*"pid":\([0-9]*\).*/\1/p' "$BUSY")
+    if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then break; fi
+    if [ "$waited" -eq 0 ]; then
+      echo "ship-local: Bobble is working ($(sed -n 's/.*"working":\[\([^]]*\)\].*/\1/p' "$BUSY")) — waiting for it to finish"
+    fi
+    if [ "$waited" -ge "$limit" ]; then
+      echo "ship-local: Bobble is still working after ${SHIP_WAIT_MIN:-20} min — not quitting it; ship again later (or SHIP_FORCE=1)" >&2
+      exit 1
+    fi
+    sleep 5
+    waited=$((waited + 5))
+  done
+fi
 if pgrep -f "$DEST/Contents/MacOS/Bobble" >/dev/null; then
   echo "ship-local: Bobble is running — asking it to quit"
   # The Apple Event can go unheard (no Automation grant for whatever runs this
