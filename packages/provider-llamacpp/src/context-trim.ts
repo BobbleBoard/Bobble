@@ -46,6 +46,59 @@ export const MAX_OVERFLOW_RETRIES = 6;
  * sees that a tool ran here. */
 export const OVERFLOW_TRIM_PLACEHOLDER = '[earlier tool output trimmed to fit context]';
 
+/**
+ * TRIM ONCE, THEN KEEP IT (the user, 2026-10-19: "there started being huge
+ * prefill times between tool calls at some point").
+ *
+ * The headroom trim used to free exactly the overshoot, starting again from the
+ * untrimmed history on every request. As a conversation grows by a tool result
+ * a step, each request trimmed ONE more old result — and a newly trimmed result
+ * near the start changes the prompt there, so llama.cpp re-read everything after
+ * it. MEASURED (Spark-X2.6 4B cloning NYT Wordle, 2026-10-20): cache reuse fell
+ * from ~100% to 19-34% per request the moment trimming began, and stayed there.
+ *
+ * So a conversation keeps how far it has been trimmed, and every request applies
+ * exactly that much in one oldest-first pass: the trims land on the same
+ * messages, the prefix is byte-identical, the cache holds. When more room is
+ * needed it trims to a low-water mark ({@link TRIM_SLACK_FRACTION} of the
+ * window below the line), so the prefix breaks once every several steps rather
+ * than every step.
+ */
+export const TRIM_SLACK_FRACTION = 0.2;
+const stickyTrims = new Map<string, number>();
+const STICKY_KEEP = 64;
+
+/** Forget every remembered trim (tests share first messages; real chats never do). */
+export function resetStickyTrims(): void {
+  stickyTrims.clear();
+}
+
+/** A conversation's identity: its first user message (content and time). */
+export function conversationKey(context: Context): string | null {
+  const first = context.messages.find((m) => m.role === 'user') as
+    | { content?: unknown; timestamp?: unknown }
+    | undefined;
+  if (first === undefined) return null;
+  return `${String(first.timestamp ?? '')}:${JSON.stringify(first.content ?? '').slice(0, 400)}`;
+}
+
+/** How many tokens this conversation's requests are trimmed by (0 = none yet). */
+export function stickyTrimTarget(key: string | null): number {
+  return key === null ? 0 : (stickyTrims.get(key) ?? 0);
+}
+
+/** Remember a conversation's trim, so the next request trims the same messages. */
+export function rememberTrimTarget(key: string | null, target: number): void {
+  if (key === null) return;
+  stickyTrims.delete(key);
+  stickyTrims.set(key, target);
+  while (stickyTrims.size > STICKY_KEEP) {
+    const oldest = stickyTrims.keys().next().value;
+    if (oldest === undefined) break;
+    stickyTrims.delete(oldest);
+  }
+}
+
 /** Parsed shape of a llama-server context-overflow error. */
 export interface ContextOverflow {
   /** The server's configured context window (`n_ctx`). */

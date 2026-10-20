@@ -2,6 +2,7 @@ import type { Context, Message } from '@mariozechner/pi-ai';
 import { describe, expect, it } from 'vitest';
 import {
   cleanProviderError,
+  conversationKey,
   dropStaleScreenshots,
   elidedArgument,
   estimateTokens,
@@ -9,7 +10,10 @@ import {
   OVERFLOW_THOUGHT_PLACEHOLDER,
   OVERFLOW_TRIM_PLACEHOLDER,
   parseContextOverflow,
+  rememberTrimTarget,
   STALE_SHOT_PLACEHOLDER,
+  stickyTrimTarget,
+  TRIM_SLACK_FRACTION,
   trimContextForOverflow,
 } from './context-trim.js';
 
@@ -398,5 +402,63 @@ describe('dropping whole steps (FLIP run 18)', () => {
     // One step later, the same cut: everything up to step 8 is identical.
     expect(noteOf(b)).toBe(noteOf(a));
     expect(b.slice(0, a.length - 1)).toEqual(a.slice(0, a.length - 1));
+  });
+});
+
+describe('sticky trims — the prefix holds while a conversation grows', () => {
+  /** Where two prompts first differ, by message index (the cache breaks there). */
+  const firstDiff = (a: Context, b: Context): number => {
+    const n = Math.min(a.messages.length, b.messages.length);
+    for (let i = 0; i < n; i++) {
+      if (JSON.stringify(a.messages[i]) !== JSON.stringify(b.messages[i])) return i;
+    }
+    return n;
+  };
+  const tokensOf = (c: Context): number => estimateTokens(JSON.stringify(c.messages));
+
+  /** 30 steps of a growing chat (each adds a ~1k-token result) through a 16k budget. */
+  function simulate(sticky: boolean): number {
+    const window = 16_000;
+    const messages: Message[] = [user('make a wordle clone')];
+    let target = 0;
+    let previous: Context | null = null;
+    let breaks = 0;
+    for (let step = 0; step < 30; step++) {
+      messages.push(toolResult(`call-${step}`, 4_000));
+      const untrimmed = ctx(messages.slice());
+      let sent = target > 0 ? trimContextForOverflow(untrimmed, target).context : untrimmed;
+      const estimate = tokensOf(sent);
+      if (estimate > window) {
+        if (sticky) {
+          const already = target > 0 ? trimContextForOverflow(untrimmed, target).removedTokens : 0;
+          target = already + (estimate - window) + Math.round(window * TRIM_SLACK_FRACTION);
+          sent = trimContextForOverflow(untrimmed, target).context;
+        } else {
+          sent = trimContextForOverflow(untrimmed, estimate - window).context;
+        }
+      }
+      // A break is a difference before the previous prompt's end.
+      if (previous !== null && firstDiff(previous, sent) < previous.messages.length) breaks++;
+      previous = sent;
+    }
+    return breaks;
+  }
+
+  it('breaks the cache once every several steps, not every step', () => {
+    const before = simulate(false);
+    const after = simulate(true);
+    console.log(`cache breaks over 30 steps: ${before} before, ${after} after`);
+    expect(before).toBeGreaterThanOrEqual(10);
+    expect(after).toBeLessThanOrEqual(before / 3);
+  });
+
+  it('remembers a trim per conversation, keyed by its first message', () => {
+    const c = ctx([user('a task'), toolResult('t1', 10)]);
+    const key = conversationKey(c);
+    expect(key).not.toBeNull();
+    expect(stickyTrimTarget(key)).toBe(0);
+    rememberTrimTarget(key, 5_000);
+    expect(stickyTrimTarget(key)).toBe(5_000);
+    expect(stickyTrimTarget(conversationKey(ctx([user('another task')])))).toBe(0);
   });
 });

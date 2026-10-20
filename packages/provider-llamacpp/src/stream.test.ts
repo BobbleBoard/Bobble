@@ -9,7 +9,8 @@ import {
   type Model,
   Type,
 } from '@mariozechner/pi-ai';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetStickyTrims } from './context-trim.js';
 import {
   buildChatCompletionsRequest,
   contextHasImage,
@@ -746,6 +747,7 @@ describe('createLlamaCppStream — per-session relaxed schema (rung 4)', () => {
 });
 
 describe('createLlamaCppStream — context-overflow recovery', () => {
+  beforeEach(() => resetStickyTrims());
   /** A fetch that returns HTTP 400 overflow `failTimes` times, then a 200 SSE
    * with a single "ok" text delta. Records each request's parsed body. */
   function overflowThenOk(

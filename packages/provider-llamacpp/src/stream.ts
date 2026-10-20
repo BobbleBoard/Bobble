@@ -28,13 +28,17 @@ import {
 } from '@mariozechner/pi-ai';
 import {
   cleanProviderError,
+  conversationKey,
   dropStaleScreenshots,
   MAX_OVERFLOW_RETRIES,
   parseContextOverflow,
   REPLY_MARGIN_TOKENS,
+  rememberTrimTarget,
   replyReserveTokens,
   requestChars,
+  stickyTrimTarget,
   streamErrorMessage,
+  TRIM_SLACK_FRACTION,
   trimContextForOverflow,
 } from './context-trim.js';
 import {
@@ -964,7 +968,14 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
          * into. See dropStaleScreenshots for the measurement that found it.
          */
         const pruned = dropStaleScreenshots(context);
-        let sendContext = pruned.context;
+        /* The conversation's earlier trim, applied again (context-trim.ts, sticky
+           trims): the same messages trimmed, so the prompt's prefix — and the
+           engine's cache of it — survives the request. */
+        const untrimmed = pruned.context;
+        const convKey = conversationKey(untrimmed);
+        const stickyTarget = stickyTrimTarget(convKey);
+        const sticky = stickyTarget > 0 ? trimContextForOverflow(untrimmed, stickyTarget) : null;
+        let sendContext = sticky?.context ?? untrimmed;
         /** The body that got through (after any trimming) — what a stalled attempt sends again. */
         let sentBody: Record<string, unknown> | undefined;
         /** One cooler resend for output the engine could not parse (MALFORMED_OUTPUT). */
@@ -1005,9 +1016,16 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
               const estimate = Math.ceil(requestChars(body) * (tokensPerChar ?? 0.25));
               const room = window - replyReserveTokens(window);
               if (estimate > room) {
-                const trim = trimContextForOverflow(sendContext, estimate - room);
+                // From the untrimmed history in one pass, past the line by a margin,
+                // so the next several requests fit with this same trim.
+                const target =
+                  (sticky?.removedTokens ?? 0) +
+                  (estimate - room) +
+                  Math.round(window * TRIM_SLACK_FRACTION);
+                const trim = trimContextForOverflow(untrimmed, target);
                 if (trim.trimmedCount > 0) {
                   sendContext = trim.context;
+                  rememberTrimTarget(convKey, target);
                   // eslint-disable-next-line no-console
                   console.log(
                     `[pi-ctx] headroom: ~${estimate}/${window} tok leaves the reply under ${window - room} — trimmed ~${trim.removedTokens} tok from ${trim.trimmedCount} item(s) before sending`,
