@@ -69,6 +69,7 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
+- **Drop-ups open from their own control** (`024f9fe1`, the user: "never pushed to appear above the input bar"). In the editors the +, settings and model menus had opened 150–170 px above their controls; each now sits 9 px above the control that opened it. `composer-dropups-look.mjs` checks every drop-up in the chat and the six workspace layouts: 8 failures before, none after. **Less shadow**: the menu and popover shadow is about half as deep.
 - **Workspaces have editors** (the user: "wire in the best current candidate for each workspace"), each behind a sliding **Simple | Editor** toggle at the top-left. Simple is unchanged.
   - Image: direction A, the agreed design.
   - Video: A, the clip with a shot bar; B (storyboard) is shown as the alternative.

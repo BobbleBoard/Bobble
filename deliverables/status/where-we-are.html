@@ -173,7 +173,7 @@
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
     <span class="chip">Updated <b>2026-10-17</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>cd9111fd</b></span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>d968bd0c</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -189,6 +189,9 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>Menus open from their own control.</b> A menu opened from the input bar now sits just above the control you pressed, and is never pushed up past the input bar. The editors' +, settings and model menus had been opening 150–170 px above their controls. A probe checks every drop-up in the chat and all six workspace layouts. Menus and popovers also have about half the shadow.
+        <figure style="margin:10px 0 4px"><img src="images/dropups-before-after.png" alt="Editor menus before (floating above the input bar) and after (just above their controls)" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
       <li><b>The workspaces have editors.</b> Image, Video and Audio each have a sliding <b>Simple | Editor</b> toggle at the top-left; Simple is today's layout, unchanged. Image uses the design you chose. Video and Audio use direction A, after your review fixed the toggle's place, the chrome, the start cards and the loader. Each editor really generates, keeps takes and history, and exports. Image adds pin-and-region edits, crop, text, presets and background removal. Video adds trim, split, join, grabbing a frame, and exporting a cut through the Mac's own encoder. Audio draws waveforms from the real sound, re-reads one sentence, and can trim, fade, split and join. Tools that need a model Bobble doesn't have yet say so plainly. The B directions are below, for comparison.
         <figure style="margin:10px 0 4px"><img src="images/workspace-editors.png" alt="The three editors: image pin edit, video takes, audio sentence re-read" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
         <figure style="margin:6px 0 4px"><img src="images/video-editor-ab.png" alt="Video editor, direction A beside direction B" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
@@ -484,7 +487,7 @@
           <li><span class="x">main</span><span class="w"><code>8aaa5454</code>, the same as GitHub's main</span></li>
           <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">40 commits ahead of main (a push waits on your OK)</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
-          <li><span class="x">Installed build</span><span class="w"><code>cd9111fd</code> (the workspace editors)</span></li>
+          <li><span class="x">Installed build</span><span class="w"><code>d968bd0c</code> (drop-ups, less shadow)</span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
         </ul>
       </div>
