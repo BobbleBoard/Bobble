@@ -189,6 +189,9 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>Spark-X2.6 4B tested on our Wordle tasks.</b> Fast (2 s load, 55 tok/s) and every tool call well formed. But it built its own Wordle instead of playing NYT's, and on the clone it spent 15 minutes grepping NYT's code without writing a file.</li>
+      <li><b>Low power steers by the fans.</b> The model is paused in short slices whenever the fans come on, and stops being held back when the fans are running for something else. Not installed yet.</li>
+      <li><b>Found the "huge prefill between tool calls".</b> Trimming an over-long chat broke the prompt cache on every step. Trims now stay put: simulated, 15 cache breaks became 4.</li>
       <li><b>Fine-tuning plan on the roadmap.</b> Your goals for the tuned model, and the data plan: a local teacher in the real harness, keep only runs that verifiably worked, pairs from the harness's own corrections, and RL only on short decisions (one 3090 Ti). Drafter to try: DLite.</li>
       <li><b>Sources moved to the overview rail.</b> The card left the chat; a Sources section in the rail lists the chat's pages, newest first. A harness note no longer shows up as a page's description.</li>
       <li><b>Your Wordle-clone run, replayed and fixed at the call.</b>
