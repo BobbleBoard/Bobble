@@ -1,4 +1,6 @@
-// First, before any module reads a path: the app's name and data folder.
+// First: a log line can never crash main (stdio-guard.ts); then, before any
+// module reads a path, the app's name and data folder.
+import './stdio-guard';
 import './app-identity';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';

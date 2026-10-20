@@ -8,6 +8,8 @@
  * forked by llm-main.ts. Isolated from Electron main so a wedged download or a
  * crash-looping llama-server never takes the UI process down.
  */
+// A log line can never crash the supervisor (stdio-guard.ts).
+import '../stdio-guard';
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
