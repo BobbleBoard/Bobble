@@ -48,6 +48,8 @@ export interface DownloadActionProps {
   readonly eta?: string;
   readonly onDownload: () => void;
   readonly onCancel: () => void;
+  /** Already here: put it to work (opens the studio that runs it). */
+  readonly onUse?: () => void;
   readonly testid?: string;
 }
 
@@ -60,6 +62,7 @@ export function DownloadAction({
   eta,
   onDownload,
   onCancel,
+  onUse,
   testid = 'download-action',
 }: DownloadActionProps): JSX.Element {
   if (installed) {
@@ -70,10 +73,20 @@ export function DownloadAction({
      * fact, so it is shaped like every other statement of fact in the hub.
      */
     return (
-      <div className="mt-3 flex" data-testid={`${testid}-installed`}>
+      <div className="mt-3 flex items-center gap-2" data-testid={`${testid}-installed`}>
         <Pill tone="success" icon={<IconCheck size={11} />}>
-          On disk
+          On this Mac
         </Pill>
+        {onUse !== undefined ? (
+          <button
+            type="button"
+            className="pd-model-btn pd-model-btn--md"
+            onClick={onUse}
+            data-testid={`${testid}-use`}
+          >
+            Use
+          </button>
+        ) : null}
       </div>
     );
   }
@@ -94,7 +107,7 @@ export function DownloadAction({
         /* The SAME pill as the family cards: px-4 py-1.5. At px-5 py-2 it was
            visibly the biggest button in the hub for no reason other than having
            more room around it. */
-        className="pd-focusable mt-3 rounded-full bg-accent-primary px-4 py-1.5 text-body font-medium text-text-on-accent transition-opacity hover:opacity-90"
+        className="pd-model-btn pd-model-btn--md pd-focusable mt-3"
       >
         Download
       </button>

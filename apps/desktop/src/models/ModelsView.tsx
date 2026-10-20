@@ -42,17 +42,23 @@ import {
   IconCopy,
   IconDownload as IconDownloadShared,
   IconExternal,
-  IconLayoutLeft,
   IconLayoutRight,
   IconListCompact,
   IconMore,
-  IconRefresh,
   IconSlider,
   ScrollArea,
   Spinner,
   writeClipboardText,
 } from '@bobble/ui';
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type {
   DatasetHitDTO,
   HfGgufFileDTO,
@@ -67,7 +73,7 @@ import { useHfStore } from '../state/hf-store';
 import { downloadEtaSeconds, downloadFraction, formatEta, useLlmStore } from '../state/llm-store';
 import { activateLocalModel } from '../state/local-model';
 import { useModalityStore } from '../state/modality-store';
-import { setHfToken, useHfToken } from '../state/settings-store';
+import { setHfToken, useHfToken, useUserMode } from '../state/settings-store';
 import { hasRepo, useStoreModels } from '../state/store-models';
 import { BestForYourMachine } from './BestForYourMachine';
 import { DownloadAction } from './DownloadAction';
@@ -84,6 +90,8 @@ import {
 import { type LocalUse, pickLocalUse } from './local-use';
 import { ModelCard } from './ModelCard';
 import { CapabilityPills } from './model-pills';
+import { familyMatches, liveDownloadRepo, verdictWords } from './model-words';
+import './models.css';
 import { hostFor, type ModelRecommendation, recommendFor } from './model-recommender';
 import {
   CAPABILITY_OPTIONS,
@@ -104,6 +112,7 @@ import {
   type ViewMode,
   wantsNonGguf,
 } from './models-layout';
+import { OnThisMac } from './OnThisMac';
 import { QuantPicker } from './QuantPicker';
 import {
   fitFor,
@@ -501,16 +510,6 @@ function Chip({ label, value, icon }: { label?: string; value: string; icon?: Re
 }
 
 /**
- * The pinned panel's height.
- *
- * A HEIGHT, not a max-height: the dividing border has to run the whole column
- * whether the card is two lines or two thousand, and a max-height stops it
- * wherever the content happens to end. The subtrahend is the chrome above the
- * scroll area (title block, tabs, filter row) plus its bottom padding.
- */
-const DETAIL_HEIGHT = 'h-[calc(100vh-236px)]';
-
-/**
  * Does the model's own name already state its parameter count?
  *
  * Most do — "Qwen3.5 9B · MLX" — and appending "· 9B" to the line underneath
@@ -654,6 +653,8 @@ const COMPACT_GRID: Record<string, string> = {
   'caps-nocounts': 'grid-cols-[1fr_110px_80px_92px_36px]',
   'nocaps-counts': 'grid-cols-[1fr_80px_100px_80px_92px_36px]',
   'nocaps-nocounts': 'grid-cols-[1fr_80px_92px_36px]',
+  // User mode: name, size, downloads, the button, the menu — no capability blobs.
+  plain: 'grid-cols-[1fr_64px_88px_92px_36px]',
 };
 
 export function ModelsView() {
@@ -689,6 +690,11 @@ export function ModelsView() {
   const [datasetFilters, setDatasetFilters] = useState<HubFilters>(DEFAULT_DATASET_FILTERS);
   const [view, setView] = useState<ViewMode>('compact');
   const [tab, setTab] = useState<'discover' | 'device' | 'storage'>('discover');
+  /* Technical detail (quant names, repos, paths, engines) is power mode's. */
+  const power = useUserMode() === 'power';
+  /* On this Mac's "Show in Storage": the path Storage selects once its scan is in. */
+  const [storageFocus, setStorageFocus] = useState<string | null>(null);
+  const clearStorageFocus = useCallback(() => setStorageFocus(null), []);
   const [selected, setSelected] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -703,6 +709,7 @@ export function ModelsView() {
    */
   const progress = useLlmStore((s) => s.download);
   const cancelDownload = useLlmStore((s) => s.cancelDownload);
+  const clearDownloadError = useLlmStore((s) => s.clearDownloadError);
   /* The supervisor's refusal for a download this page did not call directly
      (the Discover path goes through the HF store) — a bar that flashed and
      vanished is not a message. */
@@ -981,6 +988,26 @@ export function ModelsView() {
   }, [refreshCatalog]);
 
   const all = useMemo(() => catalog.map((e) => toHubModel(e, hw?.ramGiB ?? 0)), [catalog, hw]);
+  /*
+   * THE REPO WHOSE MODEL DOWNLOAD IS RUNNING — read from the store on every
+   * render, never only from this component's state.
+   *
+   * The user (2026-10-19): start a download, leave the Models page, come back,
+   * and "the progress bar is gone, yet pressing Quick Download then says
+   * 'download already in progress'". The bar was keyed on `busyId`, which is set
+   * by the click and lives in this component, so it went with the component
+   * while main kept downloading. The store's record (`download`, fed by main's
+   * progress events, the same record the task tray reads) names the model, and
+   * the catalog names its repo. So a download started anywhere shows its bar on
+   * whichever card names that repo, however the page was reached. `busyId`
+   * still covers the moment between the click and the first progress tick.
+   */
+  const liveRepo = useMemo(() => liveDownloadRepo(progress, catalog), [progress, catalog]);
+  const ggufRepo = busyId ?? liveRepo;
+  const ggufName =
+    progress === null
+      ? undefined
+      : (catalog.find((e) => e.id === progress.modelId)?.displayName ?? progress.modelId);
   /* What is on disk, by REPO — the curated list names repos, while the local
      catalog is keyed by its own ids and carries the repo alongside. */
   const downloadedRepos = useMemo(() => {
@@ -1075,10 +1102,22 @@ export function ModelsView() {
    */
   const curated =
     kind === 'models' && tab === 'discover' && (filters.scope ?? 'recommended') === 'recommended';
+  /*
+   * SEARCH FILTERS RECOMMENDED. The user (2026-10-19): "Search seems broken,
+   * especially on Recommended." It was not slow, it was never wired: this list
+   * was built from the output pills alone and never read `filters.query`, so
+   * typing "kokoro" left all 27 families on screen. `familyMatches` reads the
+   * name, the publisher, what a model makes (and the everyday words for it),
+   * each version's label, note and jobs, and a size ("9b", "8gb").
+   */
   const families = useMemo(
-    () => (curated ? recommendedFamilies(filters.outputs ?? []) : []),
-    [curated, filters.outputs],
+    () =>
+      curated
+        ? recommendedFamilies(filters.outputs ?? []).filter((f) => familyMatches(f, filters.query))
+        : [],
+    [curated, filters.outputs, filters.query],
   );
+  const searching = filters.query.trim() !== '';
   /** repo → its family and variant, for turning a click into a detail pane. */
   const curatedIndex = useMemo(() => {
     const map = new Map<string, { family: RecommendedFamily; variant: RecommendedVariant }>();
@@ -1134,6 +1173,9 @@ export function ModelsView() {
   useEffect(() => {
     setError(null);
     setNeedsToken(false);
+    // The store's refusal too: "A download is already running" followed the
+    // user from tab to tab, because nothing ever cleared it.
+    clearDownloadError();
   }, [kind, tab, filters.query]);
 
   const detailRepo = detail?.id;
@@ -1421,8 +1463,23 @@ export function ModelsView() {
   };
 
   const download = async (id: string, quant?: string) => {
+    /*
+     * ONE MODEL DOWNLOAD AT A TIME, SAID BEFORE ASKING. The supervisor refuses
+     * a second one ("a download is already running"), which used to be the
+     * whole message, raw, after a click on a card whose bar had vanished. Now
+     * the bar cannot vanish (see `ggufRepo`), and a Download elsewhere while
+     * one runs names what is running instead.
+     */
+    const running = useLlmStore.getState().download;
+    if (running !== null && liveDownloadRepo(running, catalog) !== id && running.modelId !== id) {
+      setError(
+        `${ggufName ?? 'Another model'} is downloading. One model downloads at a time, so this one can start when it finishes, or stop it first.`,
+      );
+      return;
+    }
     setBusyId(id);
     setError(null);
+    clearDownloadError();
     try {
       const local = catalog.find((e) => e.id === id);
       if (local !== undefined) {
@@ -1433,16 +1490,12 @@ export function ModelsView() {
           setBusyId(null);
           return;
         }
-        const res = await window.piDesktop.invoke(
-          'llm:download-model',
-          quant === undefined ? { modelId: id } : { modelId: id, quant },
-        );
-        // A cancel comes back as `success: false`. Reading that as a failure
-        // put "the download could not start" on screen every time someone
-        // pressed the X — the one outcome they had just asked for.
-        if (res.success !== true && res.cancelled !== true && res.paused !== true) {
-          setError(res.error ?? 'the download could not start');
-        }
+        /* Through the store, as every other download is: it owns the progress
+           record the bars read, clears it when the transfer ends (a direct
+           invoke left the last tick standing forever), reports a refusal as
+           `downloadError`, and notes the result in the task tray. A cancel or
+           a pause is not a failure there either. */
+        await useLlmStore.getState().downloadModel(id, quant);
       } else {
         /*
          * A CURATED PICK IS NOT IN THE SEARCH RESULTS, and used to fail here.
@@ -1534,20 +1587,25 @@ export function ModelsView() {
   const downloadVariant = async (family: RecommendedFamily, variant: RecommendedVariant) => {
     /*
      * AN MLX MODEL ON ITS OWN SERVER (DiffusionGemma) has no GGUF ladder to pick
-     * from: the curated entry downloads its repo whole, on the same bar. Keyed
-     * by the repo, which is what this row's progress and On disk read.
+     * from: the curated entry downloads its repo whole, on the same bar. Through
+     * the store like every model download, so its record (the bar, here and in
+     * the tray) is cleared when it ends; keyed back to the repo by `ggufRepo`.
      */
     const mlxEntry = catalog.find((e) => e.hfRepo === variant.repo && e.engine === 'mlx');
     if (installKindOf(family) === 'gguf' && mlxEntry !== undefined) {
-      setSelected(variant.repo);
+      const running = useLlmStore.getState().download;
+      if (running !== null && running.modelId !== mlxEntry.id) {
+        setError(
+          `${ggufName ?? 'Another model'} is downloading. One model downloads at a time, so this one can start when it finishes, or stop it first.`,
+        );
+        return;
+      }
       setError(null);
+      clearDownloadError();
       if (!(await roomFor(mlxEntry.quants[0]?.bytes))) return;
       setBusyId(variant.repo);
       try {
-        const res = await window.piDesktop.invoke('llm:download-model', { modelId: mlxEntry.id });
-        if (res.success !== true && res.cancelled !== true && res.paused !== true) {
-          setError(res.error ?? 'the download could not start');
-        }
+        await useLlmStore.getState().downloadModel(mlxEntry.id);
       } catch (e) {
         setError(e instanceof Error ? e.message : 'the download could not start');
       }
@@ -1556,7 +1614,10 @@ export function ModelsView() {
       return;
     }
     if (installKindOf(family) === 'gguf') {
-      setSelected(variant.repo);
+      /* NO SELECTION. This used to `setSelected(variant.repo)` first, so Quick
+         Download swapped the model card out from under whatever the person was
+         reading (measured: "Gemma 4 E4B" → "Qwen3.5 9B"). One click, one job:
+         the download. The card beside it opens details. */
       // The recipe's own file when it names one (Ling 3.0's "tiny · Q4"), not
       // whatever the picker would recommend for this machine.
       await download(variant.repo, recipeQuant(variant.allow));
@@ -1647,6 +1708,37 @@ export function ModelsView() {
       );
   };
 
+  /** Start a chat model that is on disk, after the turn in flight; say why in words if it cannot. */
+  const startModel = async (modelId: string, quant: string, name: string): Promise<void> => {
+    setError(null);
+    const started = await activateLocalModel(modelId, quant, 'fast-text', {
+      waitForIdleTurn: true,
+    }).catch((e: unknown) => ({
+      success: false,
+      error: e instanceof Error ? e.message : String(e),
+    }));
+    if (!started.success) setError(sayIfRaw(started.error ?? `${name} did not start.`, 'run'));
+  };
+
+  /** A family row's Use: the chat model becomes the chat model; anything else opens its studio. */
+  const startVariant = (family: RecommendedFamily, variant: RecommendedVariant): void => {
+    if (family.output === 'text') {
+      const u = uses[variant.repo];
+      if (u === undefined) {
+        setSelected(variant.repo);
+        return;
+      }
+      void startModel(u.modelId, u.quant, `${family.name} ${variant.label}`);
+      return;
+    }
+    const out = family.output;
+    useModalityStore
+      .getState()
+      .setView(
+        out === '3d' ? '3d' : out === 'video' ? 'video' : out === 'audio' ? 'audio' : 'image',
+      );
+  };
+
   /** Stop whichever downloader is carrying this variant. */
   const cancelVariant = async (family: RecommendedFamily, variant: RecommendedVariant) => {
     if (installKindOf(family) === 'gguf') {
@@ -1659,13 +1751,6 @@ export function ModelsView() {
     for (const part of variant.parts ?? []) await storeCancel(part.repo);
   };
 
-  /** 0..1 per repo, for the bar on a family row. */
-  const storeFractions = useMemo(() => {
-    const out: Record<string, number> = {};
-    for (const [repo, p] of Object.entries(storeProgress)) out[repo] = p.fraction;
-    return out;
-  }, [storeProgress]);
-
   /*
    * Bytes as well as the fraction, because the recommendation cards reveal
    * "1.2 GB / 6.3 GB · 19%" on hover and a fraction alone cannot say that.
@@ -1677,10 +1762,13 @@ export function ModelsView() {
     for (const [repo, p] of Object.entries(storeProgress)) {
       out[repo] = { received: p.received, total: p.total, fraction: p.fraction };
     }
-    if (progress !== null && busyId !== null) {
+    if (progress !== null && ggufRepo !== undefined) {
       const total = progress.jobTotal ?? progress.total ?? 0;
       const received = progress.jobReceived ?? progress.received;
-      out[busyId] = { received, total, fraction: downloadFraction(progress) ?? 0 };
+      const live = { received, total, fraction: downloadFraction(progress) ?? 0 };
+      out[ggufRepo] = live;
+      // On this Mac and a local card key the same transfer by catalog id.
+      out[progress.modelId] = live;
     } else if (busyId !== null && out[busyId] === undefined) {
       /* Pressed, nothing counted yet — the listing is being read, or files
          already on disk are being checked (MEASURED: 16 GB of DiffusionGemma
@@ -1689,7 +1777,7 @@ export function ModelsView() {
       out[busyId] = { received: 0, total: 0, fraction: 0 };
     }
     return out;
-  }, [storeProgress, progress, busyId]);
+  }, [storeProgress, progress, ggufRepo, busyId]);
 
   /*
    * CANCEL, ACKNOWLEDGED FIRST. The user: "immediate feedback even if download
@@ -1739,31 +1827,770 @@ export function ModelsView() {
    */
   const capabilityOptions = CAPABILITY_OPTIONS;
 
+  /* What the toolbar's one search box searches, per tab. */
+  const searchPlaceholder =
+    kind === 'datasets'
+      ? 'Search datasets'
+      : tab === 'storage'
+        ? 'Search what is stored'
+        : tab === 'device'
+          ? 'Search models on this Mac'
+          : curated
+            ? 'Search by name or what it makes'
+            : 'Search all of Hugging Face';
+
+  /*
+   * THE NOTICE LINE — a refusal, a failure to start, said in words with the
+   * fix. It opens in place (grid rows 0fr → 1fr) rather than appearing and
+   * shoving the page down a row in one frame, and it keeps its last words while
+   * it closes.
+   */
+  const notice = error ?? downloadError?.error ?? null;
+  const lastNotice = useRef<string | null>(null);
+  if (notice !== null) lastNotice.current = notice;
+
+  /*
+   * THE FILTER ROW: Recommended or All, and what a model makes. It sits at the
+   * top of the LIST column now, not in the page chrome, so the chrome above the
+   * scroll area is the same height on every tab. Storage, which has no such
+   * row, used to start ~100px higher than Discover, and every tab switch
+   * jumped the content.
+   */
+  const filterRow = (
+    <>
+      <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="models-filter-row">
+        {/*
+         * RECOMMENDED / ALL. The user: "by default, the 'newest' will show just a
+         * bunch of random models, so if you could just have reputable
+         * organizations shown, for example a 'reccomended/all' toggle". A
+         * two-state pill: it is the biggest lever over what the list holds.
+         */}
+        {tab === 'discover' && kind === 'models' ? (
+          <div
+            className="flex rounded-full border border-border-subtle bg-bg-inset p-0.5"
+            data-testid="hub-scope"
+          >
+            {(['recommended', 'all'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                data-testid={`hub-scope-${v}`}
+                aria-pressed={(filters.scope ?? 'recommended') === v}
+                onClick={() => setFilters((f) => ({ ...f, scope: v }))}
+                className={cx(
+                  'rounded-full px-3 py-1 text-footnote transition-colors',
+                  (filters.scope ?? 'recommended') === v
+                    ? 'bg-bg-raised text-text-primary shadow-[0_1px_2px_rgba(0,0,0,0.05)]'
+                    : 'text-text-muted hover:text-text-primary',
+                )}
+              >
+                {v === 'recommended' ? 'Recommended' : 'All'}
+              </button>
+            ))}
+          </div>
+        ) : null}
+
+        {/* OUTPUT — what a model MAKES, the axis people arrive with. Multi-select, none = all. */}
+        {kind === 'models' ? (
+          <div className="flex items-center gap-1" data-testid="filter-output">
+            {(['text', 'image', 'video', 'audio', '3d'] as const).map((o) => {
+              const on = (filters.outputs ?? []).includes(o);
+              return (
+                <button
+                  key={o}
+                  type="button"
+                  data-testid={`filter-output-${o}`}
+                  aria-pressed={on}
+                  onClick={() =>
+                    setFilters((f) => {
+                      const cur = f.outputs ?? [];
+                      return {
+                        ...f,
+                        outputs: cur.includes(o)
+                          ? cur.filter((x) => x !== o)
+                          : ([...cur, o] as readonly OutputModality[]),
+                      };
+                    })
+                  }
+                  className={cx(
+                    'rounded-full border px-3 py-1.5 text-footnote transition-colors pd-focusable',
+                    on
+                      ? 'border-transparent bg-accent-primary text-text-on-accent'
+                      : 'border-border-subtle bg-bg-raised text-text-secondary hover:bg-bg-hover hover:text-text-primary',
+                  )}
+                >
+                  {OUTPUT_LABEL[o]}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {tab === 'discover' && !curated ? (
+          <button
+            type="button"
+            data-testid="hub-filters"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((v) => !v)}
+            className="pd-hub-quiet pd-focusable"
+          >
+            <IconSlider size={14} />
+            <span>Filters</span>
+            {refinements > 0 ? <span className="pd-hub-count">{refinements}</span> : null}
+            <IconChevronDown
+              size={13}
+              className={cx('text-text-muted transition-transform', filtersOpen && 'rotate-180')}
+            />
+          </button>
+        ) : null}
+        {isFiltered && tab !== 'storage' ? (
+          <button
+            type="button"
+            data-testid="filters-reset"
+            onClick={resetFilters}
+            className="pd-hub-quiet pd-focusable"
+          >
+            Reset
+          </button>
+        ) : null}
+      </div>
+      {tab === 'discover' && !curated ? (
+        <div className="pd-hub-reveal" data-open={filtersOpen} inert={!filtersOpen}>
+          <div>
+            <div className="flex flex-wrap items-center gap-2 pb-4" data-testid="hub-filters-panel">
+              {kind === 'models' ? (
+                <Dropdown
+                  testid="filter-format"
+                  value={filters.format}
+                  options={formatOptions}
+                  onChange={(format) => setFilters((f) => ({ ...f, format }))}
+                />
+              ) : null}
+              {kind === 'models' ? (
+                <CapabilityFilter
+                  selected={filters.capabilities}
+                  options={capabilityOptions}
+                  onChange={(capabilities) => setFilters((f) => ({ ...f, capabilities }))}
+                />
+              ) : null}
+              <Dropdown
+                testid="filter-sort"
+                value={filters.sort}
+                options={SORT_OPTIONS}
+                onChange={(sort) => setFilters((f) => ({ ...f, sort }))}
+                footer={
+                  <button
+                    type="button"
+                    data-testid="filter-only-fits"
+                    onClick={() => setFilters((f) => ({ ...f, onlyFits: !f.onlyFits }))}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-body text-text-secondary hover:bg-bg-hover"
+                  >
+                    <span
+                      className={cx(
+                        'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
+                        filters.onlyFits
+                          ? 'border-transparent bg-accent-primary text-text-on-accent'
+                          : 'border-border-strong',
+                      )}
+                    >
+                      {filters.onlyFits ? <IconCheck size={11} /> : null}
+                    </span>
+                    <span className="whitespace-nowrap">Only show models that fit</span>
+                  </button>
+                }
+              />
+              {/* SIZE CAP. A maximum: the question a hub gets asked is "what fits".
+                  Datasets have bytes; a Discover repo has a parameter count. */}
+              <label
+                className="flex items-center gap-2 rounded-full border border-border-subtle bg-bg-raised px-3.5 py-1.5 text-footnote text-text-secondary shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                data-testid="filter-size"
+              >
+                <span className="whitespace-nowrap">
+                  {filters.maxSize === undefined
+                    ? 'Any size'
+                    : `≤ ${filters.maxSize}${sizeUnit === 'gb' ? ' GB' : 'B params'}`}
+                </span>
+                <input
+                  type="range"
+                  min={1}
+                  max={SIZE_CAP_MAX}
+                  step={1}
+                  aria-label={sizeUnit === 'gb' ? 'Maximum size in GB' : 'Maximum parameters in B'}
+                  value={filters.maxSize ?? SIZE_CAP_MAX}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setFilters((f) => ({ ...f, maxSize: v >= SIZE_CAP_MAX ? undefined : v }));
+                  }}
+                  className="h-1 w-24 cursor-pointer accent-[var(--pd-accent-primary)]"
+                />
+              </label>
+              {/* How the list draws: a table or cards. The pane is always there now,
+                  so choosing a row never switches layouts under the pointer. */}
+              <div className="ml-auto flex rounded-lg border border-border-subtle bg-bg-raised p-0.5">
+                {(['compact', 'split'] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    data-testid={`view-${v}`}
+                    aria-pressed={view === v}
+                    aria-label={v === 'compact' ? 'Table' : 'Cards'}
+                    onClick={() => setView(v)}
+                    className={cx(
+                      'rounded-md px-2 py-1 text-footnote',
+                      view === v ? 'bg-bg-active text-text-primary' : 'text-text-muted',
+                    )}
+                  >
+                    <span className="flex h-4 w-4 items-center justify-center">
+                      {v === 'compact' ? (
+                        <IconListCompact size={14} />
+                      ) : (
+                        <IconLayoutRight size={14} />
+                      )}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+
+  const gridKey = power
+    ? `${hasCaps ? 'caps' : 'nocaps'}-${hasCounts ? 'counts' : 'nocounts'}`
+    : hasCounts
+      ? 'plain'
+      : 'nocaps-nocounts';
+
+  /* The pane's progress for the model on screen, from the same record as every bar. */
+  const detailProgress =
+    detail !== undefined &&
+    progress !== null &&
+    (ggufRepo === detail.id || progress.modelId === detail.id)
+      ? {
+          fraction: downloadFraction(progress),
+          received: progress.jobReceived ?? progress.received,
+          total: progress.jobTotal ?? progress.total,
+          eta: formatEta(downloadEtaSeconds(progress)),
+        }
+      : undefined;
+
+  /* Use for the model on screen: the entry and quant that are on disk. */
+  const useDetail = (quant: string) => {
+    if (detail === undefined) return;
+    if (localEntry !== undefined) {
+      void startModel(localEntry.id, quant, detail.name);
+      return;
+    }
+    const u = pickLocalUse(catalog, detail.id, {
+      pick: quant,
+      fit: { totalRamGB: hw?.ramGiB ?? 0 },
+    });
+    if (u !== undefined) void startModel(u.modelId, u.quant, detail.name);
+  };
+
+  /* THE PANE: one model, its fit in words, one action, then the README. */
+  const pane: ReactNode =
+    detail === undefined ? (
+      <p className="pd-pane-hint" data-testid="curated-detail-hint">
+        {kind === 'datasets'
+          ? 'Pick a dataset to read about it.'
+          : 'Pick a model to see what it makes, how big it is, and whether it fits this Mac.'}
+      </p>
+    ) : (
+      <div key={detail.id} className="pd-pane-swap" data-testid="model-detail" data-view={view}>
+        <div className="pd-pane-head">
+          <OrgAvatar org={detail.org} size={48} />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start gap-1.5">
+              <h3 className="pd-pane-title min-w-0 flex-1" data-testid="detail-title">
+                {detail.name}
+              </h3>
+              {/* The repo id and the Hub page are the expert's: power mode. */}
+              {power ? (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Copy model id"
+                    title="Copy model id"
+                    data-testid="detail-copy"
+                    onClick={() => copyId(detail.id)}
+                    className="shrink-0 rounded-md p-1 text-text-muted transition-colors hover:bg-bg-hover hover:text-text-primary pd-focusable"
+                  >
+                    <IconCopy size={14} />
+                  </button>
+                  {detail.id.includes('/') ? (
+                    <button
+                      type="button"
+                      aria-label="Open on Hugging Face"
+                      title="Open on Hugging Face"
+                      data-testid="detail-open"
+                      onClick={() => openOnHf(detail.id)}
+                      className="shrink-0 rounded-md p-1 text-text-muted transition-colors hover:bg-bg-hover hover:text-text-primary pd-focusable"
+                    >
+                      <IconExternal size={14} />
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
+            <p className="pd-pane-sub flex flex-wrap items-center gap-1.5">
+              <span className="flex items-center gap-1">
+                {detail.org}
+                {detail.verified === true ? (
+                  <IconCheck size={12} className="text-accent-primary" aria-label="verified" />
+                ) : null}
+              </span>
+              {detail.params !== undefined && !NAME_SAYS_SIZE.test(detail.name) ? (
+                <span>· {detail.params}</span>
+              ) : null}
+              {power ? <PipelineBadge tag={detail.pipelineTag} /> : null}
+            </p>
+            {power ? (
+              <p className="mt-0.5 truncate font-mono text-caption text-text-muted">{detail.id}</p>
+            ) : null}
+          </div>
+        </div>
+
+        {curatedPick !== undefined && (curatedPick.variant.note ?? curatedPick.family.blurb) ? (
+          <p className="mt-3 mb-0 text-footnote text-text-secondary" data-testid="detail-blurb">
+            {curatedPick.variant.note ?? curatedPick.family.blurb}
+          </p>
+        ) : null}
+
+        {detail.capabilities.length > 0 ? (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            <CapabilityPills caps={detail.capabilities} />
+          </div>
+        ) : null}
+
+        {kind === 'datasets' ? (
+          <button
+            type="button"
+            data-testid="dataset-open"
+            onClick={() => openOnHf(detail.id)}
+            className="pd-model-btn pd-model-btn--md mt-4"
+          >
+            <IconExternal size={14} /> Open on Hugging Face
+          </button>
+        ) : curatedPick !== undefined && installKindOf(curatedPick.family) === 'gen' ? (
+          /* A generation model downloads as a recipe into the store: no ladder,
+             the choice was made on the family card. Its fit, in words. */
+          <>
+            <div className="pd-fit mt-4" data-testid="detail-fit">
+              <span
+                className="pd-fit-dot"
+                data-tone={
+                  {
+                    fits: 'success',
+                    tight: 'warning',
+                    'too-big': 'danger',
+                    unknown: 'default',
+                  }[fitFor(curatedPick.variant, hw?.ramGiB ?? 0)]
+                }
+              />
+              <span>
+                {[
+                  curatedPick.variant.approxBytes === undefined
+                    ? ''
+                    : `${compactBytes(curatedPick.variant.approxBytes)} download`,
+                  verdictWords(fitFor(curatedPick.variant, hw?.ramGiB ?? 0)),
+                ]
+                  .filter((x) => x !== '')
+                  .join(' · ')}
+              </span>
+            </div>
+            <DownloadAction
+              installed={hasRepo(storeModels, detail.id)}
+              busy={storeProgress[detail.id] !== undefined}
+              fraction={storeProgress[detail.id]?.fraction ?? null}
+              received={storeProgress[detail.id]?.received}
+              total={storeProgress[detail.id]?.total}
+              onDownload={() => void downloadVariant(curatedPick.family, curatedPick.variant)}
+              onCancel={() => void cancelVariant(curatedPick.family, curatedPick.variant)}
+              onUse={() => startVariant(curatedPick.family, curatedPick.variant)}
+              testid="detail-download"
+            />
+            {fitFor(curatedPick.variant, hw?.ramGiB ?? 0) === 'too-big' ? (
+              <p
+                className="mt-2 text-caption text-status-warning-fg"
+                data-testid="detail-gen-install"
+              >
+                Needs more memory than this Mac has. It will download, but not run here.
+              </p>
+            ) : null}
+          </>
+        ) : catalog.some((e) => e.hfRepo === detail.id && e.engine === 'mlx') ? (
+          /* An MLX repo downloads whole: no ladder to pick from, one Download. */
+          <DownloadAction
+            installed={detail.downloaded === true}
+            busy={ggufRepo === detail.id}
+            fraction={detailProgress?.fraction ?? null}
+            received={detailProgress?.received}
+            total={detailProgress?.total}
+            eta={detailProgress?.eta}
+            onDownload={() =>
+              void (curatedPick !== undefined
+                ? downloadVariant(curatedPick.family, curatedPick.variant)
+                : download(detail.id))
+            }
+            onCancel={() => void cancelHere()}
+            testid="detail-download"
+          />
+        ) : (
+          <QuantPicker
+            options={quants?.repo === detail.id ? quants.options : []}
+            loading={quants?.repo === detail.id ? quants.loading : true}
+            totalRamGB={hw?.ramGiB ?? 0}
+            mmprojBytes={quants?.mmprojBytes}
+            format={detail.formats[0]?.toUpperCase()}
+            isDownloaded={quantOnDisk}
+            downloading={busyId === detail.id}
+            power={power}
+            {...(detailProgress === undefined ? {} : { progress: detailProgress })}
+            onCancel={() => void cancelHere()}
+            onUse={useDetail}
+            onDownload={(q) => void download(detail.id, q)}
+          />
+        )}
+        {/* "Comes with its own engine", said before the Download is pressed. */}
+        {kind === 'models' &&
+        detail.downloaded !== true &&
+        curatedPick?.variant.engineVariant !== undefined ? (
+          <EngineNote
+            variantId={curatedPick.variant.engineVariant}
+            className="mt-2"
+            testid="detail-engine-note"
+          />
+        ) : null}
+
+        {/* Only chips we actually have a value for. */}
+        {detail.updatedAt !== undefined ||
+        detail.downloads !== undefined ||
+        detail.likes !== undefined ||
+        (power && detail.formats.length > 0) ? (
+          <div className="mt-4 flex flex-wrap gap-1.5 text-footnote text-text-muted">
+            {detail.updatedAt !== undefined ? (
+              <Chip
+                icon={<IconClock size={12} />}
+                value={relativeAge(detail.updatedAt, Date.now())}
+              />
+            ) : null}
+            {detail.downloads !== undefined ? (
+              <Chip icon={<IconDownload size={12} />} value={compactCount(detail.downloads)} />
+            ) : null}
+            {detail.likes !== undefined ? (
+              <Chip icon={<IconHeart size={12} />} value={compactCount(detail.likes)} />
+            ) : null}
+            {power ? detail.formats.map((f) => <Chip key={f} value={f.toUpperCase()} />) : null}
+          </div>
+        ) : null}
+
+        <div className="mt-6" data-testid="model-card">
+          {card?.repo !== detail.id || card.loading === true ? (
+            <p className="flex items-center gap-2 text-footnote text-text-muted">
+              <Spinner size={12} /> Loading the model card…
+            </p>
+          ) : card.error !== undefined ? (
+            <p className="text-footnote text-text-muted">{sayIfRaw(card.error, 'search')}</p>
+          ) : (
+            <ModelCard
+              markdown={card.markdown ?? ''}
+              onOpenLink={(url) =>
+                void window.piDesktop.invoke('canvas:open-external', { url }).catch(() => undefined)
+              }
+            />
+          )}
+        </div>
+      </div>
+    );
+
+  /* Discover's Recommended list: the picks for this Mac, then every family. */
+  const curatedList = (
+    <>
+      {searching ? null : (
+        <>
+          <h2 className="pd-display-m mb-3 text-text-primary" data-testid="top-recommended-heading">
+            Top Recommended
+          </h2>
+          <BestForYourMachine
+            host={host}
+            downloaded={downloadedRepos}
+            picks={picks}
+            uses={uses}
+            power={power}
+            onSelect={setSelected}
+            onDownload={(rec) => void downloadVariant(rec.family, rec.variant)}
+            onUse={(rec) => void applyRecommendation(rec)}
+            onCancel={(rec) => void cancelVariant(rec.family, rec.variant)}
+            progress={storeProgressByRepo}
+          />
+        </>
+      )}
+      <div className="flex flex-col gap-2" data-testid="curated-families">
+        <h2
+          className={cx('pd-display-m mb-1 text-text-primary', searching ? '' : 'mt-4')}
+          data-testid="more-heading"
+        >
+          {searching ? 'Results' : 'More'}
+          {searching ? (
+            <span className="ml-3 align-middle font-sans text-footnote text-text-muted">
+              {families.length === 1 ? '1 family' : `${families.length} families`}
+            </span>
+          ) : null}
+        </h2>
+        {families.map((family) => (
+          <FamilyCard
+            key={family.id}
+            family={family}
+            downloaded={downloadedRepos}
+            selectedRepo={selected}
+            memoryGB={hw?.ramGiB ?? 0}
+            host={host}
+            progress={Object.fromEntries(
+              Object.entries(storeProgressByRepo).map(([r, p]) => [r, p.fraction]),
+            )}
+            bytes={storeProgressByRepo}
+            picks={picks}
+            power={power}
+            onSelect={setSelected}
+            onDownload={(variant) => void downloadVariant(family, variant)}
+            onCancel={(variant) => void cancelVariant(family, variant)}
+            onUse={(variant) => startVariant(family, variant)}
+          />
+        ))}
+        {families.length === 0 ? (
+          <div className="flex flex-col items-start gap-3 py-6" data-testid="curated-empty">
+            <p className="m-0 text-body text-text-secondary">
+              {searching
+                ? `Nothing in Recommended matches “${filters.query.trim()}”.`
+                : 'Nothing recommended makes that yet.'}
+            </p>
+            <button
+              type="button"
+              className="pd-model-btn pd-model-btn--quiet pd-model-btn--md"
+              onClick={() => setFilters((f) => ({ ...f, scope: 'all' }))}
+              data-testid="curated-empty-all"
+            >
+              Search all of Hugging Face
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </>
+  );
+
+  /* Discover's All list (and Datasets): a Hugging Face search, as a table or as cards. */
+  const allList = (
+    <>
+      {kind === 'models' && trending.length > 0 && filters.query.trim() === '' ? (
+        <section className="mb-7">
+          <h2 className="pd-models-h2">Trending now</h2>
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="trending-row">
+            {trending.map((mdl) => (
+              <button
+                key={mdl.id}
+                type="button"
+                onClick={() => setSelected(mdl.id)}
+                className="pd-hub-card cursor-pointer p-4 text-left pd-focusable"
+              >
+                <div className="flex items-start gap-2.5">
+                  <OrgAvatar org={mdl.org} size={32} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-body text-text-primary">{mdl.name}</span>
+                    {mdl.org !== '' ? (
+                      <span className="block truncate text-footnote text-text-muted">
+                        {mdl.org}
+                      </span>
+                    ) : null}
+                  </span>
+                </div>
+                <div className="mt-3 flex items-center gap-3 text-footnote text-text-muted">
+                  {hasCounts ? (
+                    <span className="inline-flex items-center gap-1">
+                      <IconDownload /> {compactCount(mdl.downloads)}
+                    </span>
+                  ) : null}
+                  {(mdl.params ?? mdl.bytes !== undefined) ? (
+                    <span className="ml-auto rounded-md bg-bg-inset px-2 py-0.5 font-medium text-text-secondary">
+                      {mdl.params ?? compactBytes(mdl.bytes)}
+                    </span>
+                  ) : null}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <div className="mb-3 flex items-center gap-2">
+        <h2 className="pd-models-h2 m-0">{kind === 'datasets' ? 'All datasets' : 'All models'}</h2>
+        <span className="ml-auto text-footnote text-text-muted">
+          {`${rows.length} ${kind === 'datasets' ? 'dataset' : 'model'}${rows.length === 1 ? '' : 's'}`}
+        </span>
+      </div>
+
+      {view === 'compact' ? (
+        <div className="pd-hub-card overflow-hidden" data-testid="models-layout" data-view={view}>
+          <div
+            className={cx(
+              'grid items-center gap-2 border-b border-border-subtle bg-bg-sunken px-4 py-2.5 text-footnote text-text-muted',
+              COMPACT_GRID[gridKey],
+            )}
+          >
+            <span>{kind === 'datasets' ? 'Dataset' : 'Model'}</span>
+            {power && hasCaps ? <span>Capabilities</span> : null}
+            <span>Size</span>
+            {hasCounts ? <span>Downloads</span> : null}
+            {power && hasCounts ? <span>Likes</span> : null}
+            <span className="sr-only">Download</span>
+            <span className="sr-only">Actions</span>
+          </div>
+          {rows.map((mdl) => (
+            <button
+              key={mdl.id}
+              type="button"
+              data-testid={`model-row-${mdl.id}`}
+              /* Opens the pane. The table stays a table: it no longer switches
+                 the whole layout to cards under the pointer. */
+              onClick={() => setSelected(mdl.id)}
+              className={cx(
+                'grid w-full cursor-pointer items-center gap-2 border-b border-border-subtle px-4 py-2.5 text-left transition-colors last:border-b-0 hover:bg-bg-hover',
+                COMPACT_GRID[gridKey],
+                detail?.id === mdl.id ? 'bg-bg-active' : '',
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <OrgAvatar org={mdl.org} size={28} />
+                <span className="min-w-0">
+                  <span className="block truncate text-body text-text-primary">{mdl.name}</span>
+                  <span className="flex items-center gap-1.5 text-footnote text-text-muted">
+                    {mdl.org !== '' ? <span className="truncate">{mdl.org}</span> : null}
+                    {power ? <PipelineBadge tag={mdl.pipelineTag} /> : null}
+                  </span>
+                </span>
+              </span>
+              {power && hasCaps ? <CapabilityPills caps={mdl.capabilities} dense max={4} /> : null}
+              <span className="text-footnote text-text-secondary">
+                {mdl.params ?? compactBytes(mdl.bytes)}
+              </span>
+              {hasCounts ? (
+                <span className="inline-flex items-center gap-1 text-footnote text-text-secondary">
+                  <IconDownload /> {compactCount(mdl.downloads)}
+                </span>
+              ) : null}
+              {power && hasCounts ? (
+                <span className="inline-flex items-center gap-1 text-footnote text-text-secondary">
+                  <IconHeart /> {compactCount(mdl.likes)}
+                </span>
+              ) : null}
+              {/* biome-ignore lint/a11y/useSemanticElements: nested inside the row <button> — button-in-button is invalid */}
+              <span
+                role="button"
+                tabIndex={0}
+                aria-label={`Download ${mdl.name}`}
+                data-testid={`row-download-${mdl.id}`}
+                aria-disabled={mdl.downloaded === true}
+                onClick={(ev) => {
+                  ev.stopPropagation();
+                  rowAction(mdl);
+                }}
+                onKeyDown={(ev) => {
+                  if (ev.key !== 'Enter' && ev.key !== ' ') return;
+                  ev.preventDefault();
+                  ev.stopPropagation();
+                  rowAction(mdl);
+                }}
+                className={cx(
+                  'pd-model-btn',
+                  (mdl.downloaded === true || ggufRepo === mdl.id) && 'pd-model-btn--quiet',
+                )}
+                style={{ height: 26, padding: '0 10px' }}
+              >
+                {kind === 'datasets' ? (
+                  <>
+                    <IconExternal size={12} /> Open
+                  </>
+                ) : mdl.downloaded === true ? (
+                  <>
+                    <IconCheck size={12} /> On this Mac
+                  </>
+                ) : ggufRepo === mdl.id ? (
+                  'Downloading'
+                ) : (
+                  'Download'
+                )}
+              </span>
+              <RowMenu
+                model={mdl}
+                kind={kind}
+                onDownload={() => void download(mdl.id)}
+                onOpenHf={() => openOnHf(mdl.id)}
+                onCopyId={() => copyId(mdl.id)}
+              />
+            </button>
+          ))}
+          {rows.length === 0 ? (
+            <p className="px-4 py-6 text-body text-text-muted" data-testid="models-empty">
+              {filters.query.trim() === ''
+                ? 'Nothing matches these filters.'
+                : `Nothing on Hugging Face matches “${filters.query.trim()}” with these filters.`}
+            </p>
+          ) : null}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2" data-testid="models-layout" data-view={view}>
+          {rows.map((mdl) => {
+            const active = detail?.id === mdl.id;
+            return (
+              <button
+                key={mdl.id}
+                type="button"
+                data-testid={`model-row-${mdl.id}`}
+                onClick={() => setSelected(mdl.id)}
+                className={cx(
+                  'pd-hub-card flex cursor-pointer items-center gap-3 px-3 py-2.5 text-left',
+                  active && 'bg-bg-active',
+                )}
+              >
+                <OrgAvatar org={mdl.org} size={32} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-body text-text-primary">{mdl.name}</span>
+                  <span className="block truncate text-footnote text-text-muted">{mdl.org}</span>
+                </span>
+                <span className="shrink-0 text-footnote text-text-muted">
+                  {mdl.params ?? compactBytes(mdl.bytes)}
+                </span>
+              </button>
+            );
+          })}
+          {rows.length === 0 ? (
+            <p className="py-6 text-body text-text-muted" data-testid="models-empty">
+              Nothing matches these filters.
+            </p>
+          ) : null}
+        </div>
+      )}
+    </>
+  );
+
+  const loadingList =
+    kind === 'datasets'
+      ? dsLoading && datasets.length === 0
+      : tab === 'discover' && !curated && hfLoading && hits.length === 0;
+
   return (
     /*
      * `flex-1 min-h-0`, NOT `h-full`. The hub sits under the 48px top bar
-     * inside the main surface's column; `h-full` measured against the whole
-     * surface, so the page ran 48px past the bottom of the window (MEASURED:
-     * root 48→915 in an 867px window) and the last row of every list was cut
-     * off behind the edge — the "stable 3 audio is cut off" report, which had
-     * been treated with extra bottom padding. The column's own remaining
-     * height is the honest size.
+     * inside the main surface's column; `h-full` ran the page 48px past the
+     * window (MEASURED: root 48→915 in an 867px window).
      */
     <div className="flex min-h-0 flex-1 flex-col bg-bg-base" data-testid="models-view">
-      {/* No traffic-light strip: the hub renders INSIDE the chat shell now, which
-          already owns the drag region and the top bar. A second one here left a
-          dead 44px band and a back button under the real title. */}
       {/*
-       * THE HEADER, FOR SOMEONE WHO JUST WANTS A MODEL.
-       *
-       * The user (2026-10-08): "'model hub' feels like a thing for technical users
-       * when it's put like this, but it's placed by default on the sidebar … we
-       * should make it more friendly", and the page was "a mess of filters and
-       * options all dumped there". So: one plain title; the three places
-       * (Discover, On this Mac, Storage) are the first control; the machine's
-       * specs fold into "This Mac"; datasets (for training) move into the ⋯
-       * menu; and the power filters (format, capabilities, sort, size, layout)
-       * sit behind one Filters button. The testids are unchanged.
+       * THE HEADER, FOR SOMEONE WHO JUST WANTS A MODEL (the user, 2026-10-08):
+       * one plain title, the three places as the first control, the machine's
+       * specs folded into "This Mac", datasets in the ⋯ menu.
        */}
       <div className="flex shrink-0 items-start justify-between gap-6 px-6 pt-4 pb-3">
         <div className="min-w-0">
@@ -1833,8 +2660,6 @@ export function ModelsView() {
       <div className="pd-hub-reveal shrink-0 px-6" data-open={macOpen} inert={!macOpen}>
         <div>
           <div className="flex flex-wrap items-center gap-1.5 pb-3" data-testid="hardware-strip">
-            <Chip label="downloaded" value={String(localCount)} />
-            <Chip label="available" value={String(all.length)} />
             {hw !== null ? (
               <>
                 <Chip label="GB RAM" value={String(hw.ramGiB)} />
@@ -1846,12 +2671,13 @@ export function ModelsView() {
                 <Chip label="GB free" value={String(Math.round(disk.free / 1024 ** 3))} />
               </span>
             ) : null}
+            <Chip label="chat models downloaded" value={String(localCount)} />
           </div>
         </div>
       </div>
 
-      {/* The three places, then search. */}
-      <div className="flex shrink-0 items-center gap-3 px-6 pb-3">
+      {/* The three places, then search — the same row on every tab. */}
+      <div className="flex shrink-0 items-center gap-3 px-6 pb-3" data-testid="models-toolbar">
         {kind === 'models' ? (
           <div className="pd-hub-tabs" role="tablist" aria-label="Models">
             {(['discover', 'device', 'storage'] as const).map((t) => (
@@ -1874,1069 +2700,129 @@ export function ModelsView() {
             ))}
           </div>
         ) : null}
-        {tab === 'storage' && kind === 'models' ? null : (
-          <input
-            data-testid="models-search"
-            value={filters.query}
-            onChange={(e) => setFilters((f) => ({ ...f, query: e.target.value }))}
-            placeholder={kind === 'datasets' ? 'Search datasets' : 'Search all models'}
-            className="min-w-0 flex-1 rounded-full border border-border-subtle bg-bg-raised px-4 py-2 text-body text-text-primary shadow-[0_1px_2px_rgba(0,0,0,0.03)] placeholder:text-text-muted pd-focusable"
-          />
-        )}
+        <input
+          data-testid="models-search"
+          type="search"
+          value={filters.query}
+          onChange={(e) => setFilters((f) => ({ ...f, query: e.target.value }))}
+          placeholder={searchPlaceholder}
+          aria-label={searchPlaceholder}
+          className="min-w-0 flex-1 rounded-full border border-border-subtle bg-bg-raised px-4 py-2 text-body text-text-primary shadow-[0_1px_2px_rgba(0,0,0,0.03)] placeholder:text-text-muted pd-focusable"
+        />
       </div>
 
-      {/*
-        WHAT THE LIST SHOWS. Recommended or All, and what a model makes, stay in
-        view — they are what people arrive with. Everything else is a refinement
-        of All and opens with Filters.
-
-        WHAT IS HIDDEN ON THE RECOMMENDED VIEW, AND WHY. The curated list has its
-        own order — smallest way into each family first — and its own shape: a
-        family, not a repo. So the sort, the quant format and the capability
-        filter have nothing to act on there. Left visible they were worse than
-        useless: the sort read "Newest" over a list that is not sorted by date.
-       */}
-      {tab === 'storage' && kind === 'models' ? null : (
-        <>
-          <div className="flex shrink-0 flex-wrap items-center gap-2 px-6 pb-3">
-            {/*
-             * RECOMMENDED / ALL. The user: "by default, the 'newest' will show just a
-             * bunch of random models, so if you could just have reputable
-             * organizations shown, for example a 'reccomended/all' toggle".
-             *
-             * A two-state pill rather than another dropdown: it has two values, it
-             * is the single biggest lever over what the list contains, and it should
-             * be visible without opening anything.
-             */}
-            <div
-              className={cx(
-                'flex rounded-full border border-border-subtle bg-bg-inset p-0.5',
-                // Recommended or All chooses what Discover lists; it does not
-                // touch what is on this Mac, so there it is not offered.
-                tab === 'device' && kind === 'models' && 'hidden',
-              )}
-              data-testid="hub-scope"
-            >
-              {(['recommended', 'all'] as const).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  data-testid={`hub-scope-${v}`}
-                  aria-pressed={(filters.scope ?? 'recommended') === v}
-                  onClick={() => setFilters((f) => ({ ...f, scope: v }))}
-                  className={cx(
-                    'rounded-full px-3 py-1 text-footnote transition-colors',
-                    (filters.scope ?? 'recommended') === v
-                      ? 'bg-bg-raised text-text-primary shadow-[0_1px_2px_rgba(0,0,0,0.05)]'
-                      : 'text-text-muted hover:text-text-primary',
-                  )}
-                >
-                  {v === 'recommended' ? 'Recommended' : 'All'}
-                </button>
-              ))}
-            </div>
-
-            {/*
-             * OUTPUT — what a model MAKES. The user: "everything filterable by output
-             * also".
-             *
-             * Pills rather than another dropdown, because this is the axis people
-             * arrive with ("I want to make a video") and there are only five of
-             * them: a menu would hide a five-item choice behind a click. Multi-select
-             * with none-means-all, the same grammar as the capability filter.
-             */}
-            <div className="flex items-center gap-1" data-testid="filter-output">
-              {(['text', 'image', 'video', 'audio', '3d'] as const).map((o) => {
-                const on = (filters.outputs ?? []).includes(o);
-                return (
-                  <button
-                    key={o}
-                    type="button"
-                    data-testid={`filter-output-${o}`}
-                    aria-pressed={on}
-                    onClick={() =>
-                      setFilters((f) => {
-                        const cur = f.outputs ?? [];
-                        return {
-                          ...f,
-                          outputs: cur.includes(o)
-                            ? cur.filter((x) => x !== o)
-                            : ([...cur, o] as readonly OutputModality[]),
-                        };
-                      })
-                    }
-                    className={cx(
-                      'rounded-full border px-3 py-1.5 text-footnote transition-colors pd-focusable',
-                      on
-                        ? 'border-transparent bg-accent-primary text-text-on-accent'
-                        : 'border-border-subtle bg-bg-raised text-text-secondary hover:bg-bg-hover hover:text-text-primary',
-                    )}
-                  >
-                    {OUTPUT_LABEL[o]}
-                  </button>
-                );
-              })}
-            </div>
-
-            {curated ? null : (
-              <button
-                type="button"
-                data-testid="hub-filters"
-                aria-expanded={filtersOpen}
-                onClick={() => setFiltersOpen((v) => !v)}
-                className="pd-hub-quiet pd-focusable"
-              >
-                <IconSlider size={14} />
-                <span>Filters</span>
-                {refinements > 0 ? <span className="pd-hub-count">{refinements}</span> : null}
-                <IconChevronDown
-                  size={13}
-                  className={cx(
-                    'text-text-muted transition-transform',
-                    filtersOpen && 'rotate-180',
-                  )}
-                />
-              </button>
-            )}
-            {isFiltered ? (
-              <button
-                type="button"
-                data-testid="filters-reset"
-                onClick={resetFilters}
-                className="rounded-full border border-border-subtle bg-bg-raised px-3 py-1.5 text-footnote text-text-secondary transition-colors hover:bg-bg-hover hover:text-text-primary pd-focusable"
-              >
-                Reset
-              </button>
-            ) : null}
-          </div>
-          {curated ? null : (
-            <div
-              className="pd-hub-reveal shrink-0 px-6"
-              data-open={filtersOpen}
-              inert={!filtersOpen}
-            >
-              <div>
-                <div
-                  className="flex flex-wrap items-center gap-2 pb-4"
-                  data-testid="hub-filters-panel"
-                >
-                  {/* A quant format is a model property; datasets have none, so offering
-                      the control there is offering a dead end. */}
-                  {kind === 'models' && !curated ? (
-                    <Dropdown
-                      testid="filter-format"
-                      value={filters.format}
-                      options={formatOptions}
-                      onChange={(format) => setFilters((f) => ({ ...f, format }))}
-                    />
-                  ) : null}
-                  {kind === 'models' && !curated ? (
-                    <CapabilityFilter
-                      selected={filters.capabilities}
-                      options={capabilityOptions}
-                      onChange={(capabilities) => setFilters((f) => ({ ...f, capabilities }))}
-                    />
-                  ) : null}
-                  {curated ? null : (
-                    <Dropdown
-                      testid="filter-sort"
-                      value={filters.sort}
-                      options={SORT_OPTIONS}
-                      onChange={(sort) => setFilters((f) => ({ ...f, sort }))}
-                      footer={
-                        <button
-                          type="button"
-                          data-testid="filter-only-fits"
-                          onClick={() => setFilters((f) => ({ ...f, onlyFits: !f.onlyFits }))}
-                          className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-body text-text-secondary hover:bg-bg-hover"
-                        >
-                          <span
-                            className={cx(
-                              'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
-                              filters.onlyFits
-                                ? 'border-transparent bg-accent-primary text-text-on-accent'
-                                : 'border-border-strong',
-                            )}
-                          >
-                            {filters.onlyFits ? <IconCheck size={11} /> : null}
-                          </span>
-                          <span className="whitespace-nowrap">Only show models that fit</span>
-                        </button>
-                      }
-                    />
-                  )}
-                  {/*
-                   * SIZE CAP. A maximum rather than a range: the question a hub gets asked
-                   * is "what fits", never "what is at least this big".
-                   *
-                   * The UNIT follows the rows, and the label says which. Datasets and
-                   * on-disk files have real bytes; a Discover repo only has a parameter
-                   * count, because its storage is every quant it publishes summed
-                   * together. Capping repo bytes would hide a 27B repo that holds a
-                   * perfectly good 8GB Q4 — so the axis there is B of parameters.
-                   */}
-                  {curated ? null : (
-                    <label
-                      className="flex items-center gap-2 rounded-full border border-border-subtle bg-bg-raised px-3.5 py-1.5 text-footnote text-text-secondary shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
-                      data-testid="filter-size"
-                    >
-                      <span className="whitespace-nowrap">
-                        {filters.maxSize === undefined
-                          ? 'Any size'
-                          : `≤ ${filters.maxSize}${sizeUnit === 'gb' ? ' GB' : 'B params'}`}
-                      </span>
-                      <input
-                        type="range"
-                        min={1}
-                        max={SIZE_CAP_MAX}
-                        step={1}
-                        aria-label={
-                          sizeUnit === 'gb' ? 'Maximum size in GB' : 'Maximum parameters in B'
-                        }
-                        value={filters.maxSize ?? SIZE_CAP_MAX}
-                        onChange={(e) => {
-                          const v = Number(e.target.value);
-                          // The top of the range means "no cap", so the slider can be
-                          // dismissed without a second control.
-                          setFilters((f) => ({ ...f, maxSize: v >= SIZE_CAP_MAX ? undefined : v }));
-                        }}
-                        className="h-1 w-24 cursor-pointer accent-[var(--pd-accent-primary)]"
-                      />
-                    </label>
-                  )}
-
-                  {/*
-                   * THE LAYOUT SWITCH HAS NO LAYOUT TO SWITCH ON THE CURATED VIEW.
-                   *
-                   * The user: "the layout buttons actually don't do anything except they
-                   * oddly resize the model card." Exactly right — the curated grid is
-                   * hardcoded to list-plus-420px-pane (a card list has nowhere to put a
-                   * table), so the only thing these three buttons still reached was the
-                   * pane's max-height, which made the card grow and shrink for no stated
-                   * reason. They belong to the table, so they appear with it.
-                   */}
-                  {curated ? null : (
-                    <div className="ml-auto flex rounded-lg border border-border-subtle bg-bg-raised p-0.5">
-                      {(['split', 'detail', 'compact'] as const).map((v) => (
-                        <button
-                          key={v}
-                          type="button"
-                          data-testid={`view-${v}`}
-                          aria-pressed={view === v}
-                          onClick={() => setView(v)}
-                          className={cx(
-                            'rounded-md px-2 py-1 text-footnote',
-                            view === v ? 'bg-bg-active text-text-primary' : 'text-text-muted',
-                          )}
-                        >
-                          <span className="flex h-4 w-4 items-center justify-center">
-                            {v === 'compact' ? (
-                              <IconListCompact size={14} />
-                            ) : v === 'split' ? (
-                              <IconLayoutRight size={14} />
-                            ) : (
-                              <IconLayoutLeft size={14} />
-                            )}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-        </>
-      )}
-
-      {hfError !== null ? (
-        <p
-          className="mx-6 mb-3 rounded-lg border border-border-default bg-bg-inset px-3 py-2 text-footnote text-text-secondary"
-          data-testid="models-hf-error"
-        >
-          {sayIfRaw(hfError, 'search')}
-        </p>
-      ) : null}
-
-      {needsToken ? (
-        <div
-          className="mx-6 mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-border-default bg-bg-inset px-3 py-2"
-          data-testid="hf-token-row"
-        >
-          <span className="text-footnote text-text-secondary">
-            This repo is gated or private. Paste a Hugging Face token to see its files.
-          </span>
-          <input
-            type="password"
-            value={tokenDraft}
-            onChange={(e) => setTokenDraft(e.target.value)}
-            placeholder="hf_…"
-            autoComplete="off"
-            spellCheck={false}
-            data-testid="hf-token-input"
-            className="min-w-[180px] flex-1 rounded-md border border-border-default bg-bg-base px-2 py-1 text-footnote text-text-primary placeholder:text-text-muted pd-focusable"
-          />
-          <button
-            type="button"
-            data-testid="hf-token-save"
-            disabled={tokenDraft.trim().length === 0}
-            onClick={() => {
-              void setHfToken(tokenDraft.trim());
-              setTokenDraft('');
-              setNeedsToken(false);
-            }}
-            className={cx(
-              'rounded-md px-2.5 py-1 text-footnote',
-              tokenDraft.trim().length === 0
-                ? 'bg-bg-active text-text-muted'
-                : 'bg-accent-primary text-text-on-accent hover:opacity-90',
-            )}
+      <div
+        className="pd-hub-reveal shrink-0 px-6"
+        data-open={notice !== null}
+        inert={notice === null}
+      >
+        <div>
+          <div
+            className="pd-models-notice"
+            data-testid={notice !== null ? 'models-error' : undefined}
+            role={notice !== null ? 'status' : undefined}
           >
-            Save
-          </button>
+            <span>{sayIfRaw(lastNotice.current ?? '', 'download')}</span>
+            <button
+              type="button"
+              className="pd-disclose"
+              onClick={() => {
+                setError(null);
+                clearDownloadError();
+              }}
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
-      ) : null}
+      </div>
 
-      {error !== null || downloadError !== null ? (
-        <p
-          className="mx-6 mb-3 rounded-lg border border-border-default bg-bg-inset px-3 py-2 text-footnote text-text-primary"
-          data-testid="models-error"
-        >
-          {sayIfRaw(error ?? downloadError?.error, 'download')}
-        </p>
-      ) : null}
-
-      {tab === 'storage' ? (
-        /*
-         * NO EDGE FADE HERE. The scroll-driven mask paints 16px of transparency
-         * over the top of the viewport once the page has moved, and this page
-         * pins its toolbar and its card to that very edge — so the search box,
-         * the sort and the top of the card were being faded out (the user: "fix the
-         * cutoff / fade out that shouldn't be happening at the top"). The
-         * toolbar carries its own background instead, and rows slide under it.
-         */
-        <ScrollArea className="min-h-0 flex-1" fade={false} data-testid="storage-scroll">
-          <div className="px-6 pb-16">
-            <StorageView />
-          </div>
-        </ScrollArea>
-      ) : (
-        <ScrollArea className="min-h-0 flex-1">
-          {/*
-          MORE ROOM AT THE BOTTOM. The user: "I scrolled to the bottom here and the
-          stable 3 audio is cut off on the bottom." At max scroll the last card
-          cleared the fold by exactly the 40px of padding — and the scroll area
-          paints a 16px bottom fade over that, so the final card was landing in
-          a 40px gap with a gradient across half of it. The last row of a long
-          list should end well clear of the edge, not just barely inside it.
-
-          FOUND LATER (2026-09-13): the bigger reason was the hub's root being
-          `h-full` under the 48px top bar — the whole page ran 48px past the
-          window, so the bottom of every list was behind the edge, fade or no
-          fade. That is fixed at the root (`flex-1 min-h-0`); the padding stays
-          because the last row still deserves air.
-        */}
-          <div className="px-6 pb-16">
-            {(
-              kind === 'datasets'
-                ? dsLoading && datasets.length === 0
-                : tab === 'discover'
-                  ? hfLoading && hits.length === 0
-                  : catalog.length === 0
-            ) ? (
-              <div className="flex items-center gap-2 py-10 text-body text-text-muted">
-                <Spinner size={16} />{' '}
-                {kind === 'datasets'
-                  ? 'Searching datasets…'
-                  : tab === 'discover'
-                    ? 'Searching Hugging Face…'
-                    : 'Loading models…'}
-              </div>
-            ) : (
-              <>
-                {!curated &&
-                kind === 'models' &&
-                tab === 'discover' &&
-                view !== 'detail' &&
-                trending.length > 0 ? (
-                  <section className="mb-7">
-                    <h2 className="mb-3 text-body font-medium text-text-primary">Trending Now</h2>
-                    <div className="grid grid-cols-4 gap-3" data-testid="trending-row">
-                      {trending.map((mdl) => (
-                        <button
-                          key={mdl.id}
-                          type="button"
-                          onClick={() => setSelected(mdl.id)}
-                          className="cursor-pointer rounded-2xl border border-border-subtle bg-bg-raised p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all hover:border-border-default hover:bg-bg-hover hover:shadow-[0_2px_8px_rgba(0,0,0,0.07)] pd-focusable"
-                        >
-                          <div className="flex items-start gap-2.5">
-                            <OrgAvatar org={mdl.org} size={36} />
-                            <span className="min-w-0">
-                              <span className="block truncate text-body text-text-primary">
-                                {mdl.name}
-                              </span>
-                              {mdl.org !== '' ? (
-                                <span className="flex items-center gap-1 text-footnote text-text-muted">
-                                  {mdl.org}
-                                  {mdl.verified === true ? (
-                                    <span className="text-accent-primary">✓</span>
-                                  ) : null}
-                                </span>
-                              ) : null}
-                            </span>
-                          </div>
-                          <div className="mt-3 flex items-center gap-3 text-footnote text-text-muted">
-                            {hasCounts ? (
-                              <span className="inline-flex items-center gap-1">
-                                <IconDownload /> {compactCount(mdl.downloads)}
-                              </span>
-                            ) : null}
-                            {hasCounts ? (
-                              <span className="inline-flex items-center gap-1">
-                                <IconHeart /> {compactCount(mdl.likes)}
-                              </span>
-                            ) : null}
-                            {(mdl.params ?? mdl.bytes !== undefined) ? (
-                              <span className="ml-auto rounded-md bg-bg-inset px-2 py-0.5 font-medium text-text-secondary">
-                                {mdl.params ?? compactBytes(mdl.bytes)}
-                              </span>
-                            ) : null}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </section>
+      <ScrollArea className="pd-models-scroll min-h-0 flex-1" data-testid="models-content">
+        <div className="px-6">
+          {kind === 'models' && tab === 'storage' ? (
+            <div className="pb-16">
+              <StorageView
+                power={power}
+                query={filters.query}
+                focusPath={storageFocus}
+                onFocusHandled={clearStorageFocus}
+              />
+            </div>
+          ) : kind === 'models' && tab === 'device' ? (
+            <OnThisMac
+              power={power}
+              query={filters.query}
+              kinds={filters.outputs ?? []}
+              totalRamGB={hw?.ramGiB ?? 0}
+              header={filterRow}
+              onShowInStorage={(dir) => {
+                setStorageFocus(dir);
+                setTab('storage');
+              }}
+              onDiscover={() => setTab('discover')}
+              onNotice={setError}
+            />
+          ) : (
+            <section className="pd-models-grid" data-testid="models-discover">
+              <div className="pd-models-list">
+                {filterRow}
+                {hfError !== null ? (
+                  <p className="pd-models-notice" data-testid="models-hf-error">
+                    <span>{sayIfRaw(hfError, 'search')}</span>
+                  </p>
                 ) : null}
-
-                {/*
-                 * THREE LAYOUTS, NOT TWO. `split` and `detail` rendered
-                 * identically — three buttons, two behaviours, which is worse
-                 * than offering two. They now differ in which side gets the room,
-                 * matching the reference's own toggle icons: split favours the
-                 * list, detail favours the card.
-                 */}
-                <section
-                  data-testid="models-layout"
-                  data-view={view}
-                  className={cx(
-                    'grid',
-                    // The curated list is cards, not a table, so it keeps the
-                    // detail pane beside it even in the compact view — otherwise
-                    // clicking a version would have nowhere to show it.
-                    //
-                    // NO GAP THERE. The pane is a panel divided from the list by
-                    // one hairline, not a card floating beside it, so the two
-                    // columns meet and the border does the separating.
-                    curated
-                      ? 'grid-cols-[minmax(0,1fr)_460px] gap-0'
-                      : view === 'compact'
-                        ? 'gap-5'
-                        : view === 'split'
-                          ? 'grid-cols-[minmax(0,1fr)_420px] gap-5'
-                          : 'grid-cols-[300px_minmax(0,1fr)] gap-5',
-                  )}
-                >
-                  {/* A gutter, so the cards do not run into the divider. With the
-                    columns flush the family cards' right borders sat ~8px from
-                    the panel's hairline and read as one crowded double line. */}
-                  <div className={curated ? 'pr-6' : undefined}>
-                    {/*
-                     * TWO HEADINGS ON THE CURATED TAB, not one. The user: "the little
-                     * 'recommended' text shouldn't be there, the 5 cards you show
-                     * should say 'Top Recommended' much larger and then 'More'
-                     * below."
-                     *
-                     * The old single "Recommended · 26 families, smallest first"
-                     * labelled the whole tab, which left the five picks and the
-                     * long browsable list looking like one undifferentiated pile.
-                     * They are different offers — here is what to get, and here is
-                     * everything else — so each gets its own heading and the
-                     * counting furniture goes.
-                     */}
-                    {!curated ? (
-                      <div className="mb-3 flex items-center gap-2">
-                        <h2 className="text-body font-medium text-text-primary">
-                          {kind === 'datasets'
-                            ? 'All datasets'
-                            : tab === 'device'
-                              ? 'On this Mac'
-                              : 'All models'}
-                        </h2>
-                        <button
-                          type="button"
-                          aria-label="Refresh"
-                          data-testid="models-refresh"
-                          onClick={() => void refreshCatalog()}
-                          className="rounded-md p-1 text-text-muted transition-colors hover:bg-bg-hover hover:text-text-primary pd-focusable"
-                        >
-                          <IconRefresh size={14} />
-                        </button>
-                        <span className="ml-auto text-footnote text-text-muted">
-                          {`${rows.length} ${kind === 'datasets' ? 'dataset' : 'model'}${rows.length === 1 ? '' : 's'}`}
-                        </span>
-                      </div>
-                    ) : null}
-
-                    {curated ? (
-                      <h2
-                        className="pd-display-m mb-3 text-text-primary"
-                        data-testid="top-recommended-heading"
-                      >
-                        Top Recommended
-                      </h2>
-                    ) : null}
-
-                    {curated ? (
-                      <BestForYourMachine
-                        host={host}
-                        downloaded={downloadedRepos}
-                        picks={picks}
-                        uses={uses}
-                        onSelect={setSelected}
-                        onDownload={(rec) => {
-                          setSelected(rec.variant.repo);
-                          void downloadVariant(rec.family, rec.variant);
-                        }}
-                        onUse={(rec) => void applyRecommendation(rec)}
-                        onCancel={(rec) => void cancelVariant(rec.family, rec.variant)}
-                        progress={storeProgressByRepo}
-                      />
-                    ) : null}
-                    {curated ? (
-                      /*
-                       * The curated list REPLACES the results table here rather
-                       * than sitting above it: two lists of models on one screen,
-                       * one hand-picked and one not, is exactly the ambiguity the
-                       * Recommended/All toggle exists to remove.
-                       */
-                      <div className="flex flex-col gap-2" data-testid="curated-families">
-                        <h2
-                          className="pd-display-m mt-4 mb-1 text-text-primary"
-                          data-testid="more-heading"
-                        >
-                          More
-                        </h2>
-                        {families.map((family) => (
-                          <FamilyCard
-                            key={family.id}
-                            family={family}
-                            downloaded={downloadedRepos}
-                            selectedRepo={selected}
-                            memoryGB={hw?.ramGiB ?? 0}
-                            host={host}
-                            progress={storeFractions}
-                            bytes={storeProgressByRepo}
-                            picks={picks}
-                            onSelect={setSelected}
-                            onDownload={(variant) => void downloadVariant(family, variant)}
-                            onCancel={(variant) => void cancelVariant(family, variant)}
-                          />
-                        ))}
-                        {families.length === 0 ? (
-                          <p className="py-6 text-body text-text-muted" data-testid="curated-empty">
-                            Nothing recommended makes that yet. Switch to All to search the Hub.
-                          </p>
-                        ) : null}
-                      </div>
-                    ) : view === 'compact' ? (
-                      <div className="overflow-hidden rounded-2xl border border-border-subtle bg-bg-raised shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-                        {/* Downloads/Likes only exist for HF-sourced entries. A
-                          column of em-dashes is worse than no column: it looks
-                          like the data failed to load rather than never
-                          applying to a bundled catalog. */}
-                        <div
-                          className={cx(
-                            'grid items-center gap-2 border-b border-border-subtle bg-bg-sunken px-4 py-2.5 text-footnote text-text-muted',
-                            COMPACT_GRID[
-                              `${hasCaps ? 'caps' : 'nocaps'}-${hasCounts ? 'counts' : 'nocounts'}`
-                            ],
-                          )}
-                        >
-                          <span>{kind === 'datasets' ? 'Dataset' : 'Model'}</span>
-                          {hasCaps ? <span>Capabilities</span> : null}
-                          <span>Size</span>
-                          {hasCounts ? <span>Downloads</span> : null}
-                          {hasCounts ? <span>Likes</span> : null}
-                          <span className="sr-only">Download</span>
-                          <span className="sr-only">Actions</span>
-                        </div>
-                        {rows.map((mdl) => (
-                          <button
-                            key={mdl.id}
-                            type="button"
-                            data-testid={`model-row-${mdl.id}`}
-                            /* Clicking anywhere on the row opens the card — the user:
-                             "maybe clicking generally on it shows the model
-                             cart". In compact there is no pane, so it switches
-                             to split, which is where the card lives. */
-                            onClick={() => {
-                              setSelected(mdl.id);
-                              if (view === 'compact') setView('split');
-                            }}
-                            className={cx(
-                              'grid w-full cursor-pointer items-center gap-2 border-b border-border-subtle px-4 py-2.5 text-left transition-colors last:border-b-0 hover:bg-bg-hover',
-                              hasCounts
-                                ? 'grid-cols-[1fr_110px_80px_100px_80px_92px_36px]'
-                                : 'grid-cols-[1fr_110px_80px_92px_36px]',
-                              selected === mdl.id ? 'bg-bg-active' : '',
-                            )}
-                          >
-                            <span className="flex min-w-0 items-center gap-2.5">
-                              <OrgAvatar org={mdl.org} size={30} />
-                              <span className="min-w-0">
-                                <span className="block truncate text-body text-text-primary">
-                                  {mdl.name}
-                                </span>
-                                <span className="flex items-center gap-1.5 text-footnote text-text-muted">
-                                  {mdl.org !== '' ? (
-                                    <span className="flex items-center gap-1 truncate">
-                                      {mdl.org}
-                                      {mdl.verified === true ? (
-                                        <span className="text-accent-primary">✓</span>
-                                      ) : null}
-                                    </span>
-                                  ) : null}
-                                  <PipelineBadge tag={mdl.pipelineTag} />
-                                </span>
-                              </span>
-                            </span>
-                            {hasCaps ? (
-                              <CapabilityPills caps={mdl.capabilities} dense max={4} />
-                            ) : null}
-                            {/* The reference's Size column is a PARAMETER COUNT
-                              (27B, 95B); bytes belong to a specific quant and
-                              only exist once a file is chosen. */}
-                            <span className="text-footnote text-text-secondary">
-                              {mdl.params ?? compactBytes(mdl.bytes)}
-                            </span>
-                            {hasCounts ? (
-                              <span className="inline-flex items-center gap-1 text-footnote text-text-secondary">
-                                <IconDownload /> {compactCount(mdl.downloads)}
-                              </span>
-                            ) : null}
-                            {hasCounts ? (
-                              <span className="inline-flex items-center gap-1 text-footnote text-text-secondary">
-                                <IconHeart /> {compactCount(mdl.likes)}
-                              </span>
-                            ) : null}
-                            {/* The compact table is the DEFAULT view and never
-                              renders the detail pane, so without this the hub
-                              had no download affordance at all on first open. */}
-                            {/* A real, prominent button. The user: "maybe a big blue
-                              quick download button on the right". The faint
-                              glyph read as decoration. */}
-                            {/* biome-ignore lint/a11y/useSemanticElements: nested inside the row <button> — button-in-button is invalid */}
-                            <span
-                              role="button"
-                              tabIndex={0}
-                              aria-label={`Download ${mdl.name}`}
-                              data-testid={`row-download-${mdl.id}`}
-                              aria-disabled={mdl.downloaded === true}
-                              onClick={(ev) => {
-                                ev.stopPropagation();
-                                rowAction(mdl);
-                              }}
-                              onKeyDown={(ev) => {
-                                if (ev.key !== 'Enter' && ev.key !== ' ') return;
-                                ev.preventDefault();
-                                ev.stopPropagation();
-                                rowAction(mdl);
-                              }}
-                              className={cx(
-                                'flex h-7 items-center justify-center gap-1 rounded-lg px-2.5 text-caption font-medium transition-opacity',
-                                mdl.downloaded === true
-                                  ? 'cursor-default bg-bg-active text-text-muted'
-                                  : busyId === mdl.id
-                                    ? 'cursor-default bg-bg-active text-text-muted'
-                                    : 'cursor-pointer bg-accent-primary text-text-on-accent hover:opacity-90',
-                              )}
-                            >
-                              {kind === 'datasets' ? (
-                                <>
-                                  <IconExternal size={12} /> Open
-                                </>
-                              ) : mdl.downloaded === true ? (
-                                <>
-                                  <IconCheck size={12} /> On disk
-                                </>
-                              ) : busyId === mdl.id ? (
-                                'Starting…'
-                              ) : (
-                                // The user: "the quick 'Get' buttons with the down arrow
-                                // should just be replaced with a no arrow 'Download'
-                                // button."
-                                'Download'
-                              )}
-                            </span>
-                            <RowMenu
-                              model={mdl}
-                              kind={kind}
-                              onDownload={() => void download(mdl.id)}
-                              onOpenHf={() => openOnHf(mdl.id)}
-                              onCopyId={() => copyId(mdl.id)}
-                            />
-                          </button>
-                        ))}
-                        {rows.length === 0 ? (
-                          tab === 'device' && kind === 'models' && localCount === 0 ? (
-                            /* Nothing installed is not "nothing matches these
-                               filters" — there were no filters to match. */
-                            <div
-                              className="flex items-center gap-3 px-4 py-6"
-                              data-testid="models-empty"
-                            >
-                              <span className="text-body text-text-secondary">
-                                No models on this Mac yet.
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setTab('discover')}
-                                className="pd-hub-quiet pd-focusable"
-                                data-testid="models-empty-discover"
-                              >
-                                <Glyph name="discover" size={14} />
-                                Find one in Discover
-                              </button>
-                            </div>
-                          ) : (
-                            <p
-                              className="px-4 py-6 text-body text-text-muted"
-                              data-testid="models-empty"
-                            >
-                              Nothing matches these filters.
-                            </p>
-                          )
-                        ) : null}
-                      </div>
-                    ) : (
-                      <div className="flex flex-col gap-2">
-                        {rows.map((mdl) => {
-                          const active = detail?.id === mdl.id;
-                          return (
-                            <button
-                              key={mdl.id}
-                              type="button"
-                              data-testid={`model-row-${mdl.id}`}
-                              onClick={() => setSelected(mdl.id)}
-                              className={cx(
-                                'flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors',
-                                active
-                                  ? 'border-accent-primary bg-bg-active'
-                                  : 'border-border-subtle bg-bg-raised shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-border-default',
-                              )}
-                            >
-                              <OrgAvatar org={mdl.org} size={view === 'detail' ? 28 : 34} />
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate text-body text-text-primary">
-                                  {mdl.name}
-                                </span>
-                                <span className="block truncate text-footnote text-text-muted">
-                                  {mdl.org}
-                                </span>
-                              </span>
-                              {/* The rail is 300px; a size column there would
-                                squeeze the name to nothing. */}
-                              {view === 'split' ? (
-                                <span className="shrink-0 text-footnote text-text-muted">
-                                  {mdl.params ?? compactBytes(mdl.bytes)}
-                                </span>
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
+                {needsToken ? (
+                  <div className="pd-models-notice flex-wrap" data-testid="hf-token-row">
+                    <span>
+                      This model is private or needs a licence accepted. Paste a Hugging Face token
+                      to see its files.
+                    </span>
+                    <input
+                      type="password"
+                      value={tokenDraft}
+                      onChange={(e) => setTokenDraft(e.target.value)}
+                      placeholder="hf_…"
+                      autoComplete="off"
+                      spellCheck={false}
+                      data-testid="hf-token-input"
+                      className="min-w-[180px] flex-1 rounded-md border border-border-default bg-bg-base px-2 py-1 text-footnote text-text-primary placeholder:text-text-muted pd-focusable"
+                    />
+                    <button
+                      type="button"
+                      data-testid="hf-token-save"
+                      disabled={tokenDraft.trim().length === 0}
+                      onClick={() => {
+                        void setHfToken(tokenDraft.trim());
+                        setTokenDraft('');
+                        setNeedsToken(false);
+                      }}
+                      className="pd-model-btn"
+                    >
+                      Save
+                    </button>
                   </div>
-
-                  {curated && detail === undefined ? (
-                    /* The pane is pinned and empty until something is picked;
-                     saying so beats a 420px hole beside the list. */
-                    <aside
-                      /* Same panel as the filled state, so nothing moves or
-                       changes shape when a version is picked. */
-                      className={cx(
-                        'pd-detail-panel sticky top-0 self-start text-footnote text-text-muted',
-                        DETAIL_HEIGHT,
-                      )}
-                      data-testid="curated-detail-hint"
-                    >
-                      Pick a model to see what it makes, how big it is, and whether it fits this
-                      Mac.
-                    </aside>
-                  ) : null}
-                  {(curated || view !== 'compact') && detail !== undefined ? (
-                    /*
-                     * PINNED. The user: "the right item showing the model card needs
-                     * to be pinned and not lost as we scroll down otherwise we
-                     * scroll down through the list find something we like, click
-                     * it and nothing appears on the right."
-                     *
-                     * It already had its own max-height and inner scroll, but it
-                     * sat in normal flow — so a list long enough to scroll carried
-                     * the pane off the top of the window with it, and by the time
-                     * you had scrolled to something worth clicking, the place its
-                     * details appear was somewhere above the viewport. `sticky`
-                     * with `self-start` is the whole fix: self-start stops the
-                     * grid stretching it to the row's full height, which is what
-                     * would otherwise leave it nothing to stick within.
-                     */
-                    <aside
-                      className={cx(
-                        // The same edge as every other card on the page. It used
-                        // to carry its own lighter border and a 5%-black shadow
-                        // that vanished on a dark theme, so the one pane that is
-                        // always on screen was the one with no visible edge.
-                        'pd-detail-scroll sticky top-0 self-start overflow-y-auto',
-                        // Curated: a full-height panel. Otherwise: the old card,
-                        // which still floats beside a TABLE and should.
-                        curated
-                          ? cx('pd-detail-panel', DETAIL_HEIGHT)
-                          : cx(
-                              'pd-hub-card p-5',
-                              view === 'detail'
-                                ? 'max-h-[calc(100vh-190px)]'
-                                : 'max-h-[calc(100vh-260px)]',
-                            ),
-                      )}
-                      data-testid="model-detail"
-                      data-view={view}
-                    >
-                      <div className="flex items-start gap-3">
-                        <OrgAvatar org={detail.org} size={48} />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-start gap-1.5">
-                            <h3 className="min-w-0 flex-1 break-words text-body font-medium text-text-primary">
-                              {detail.name}
-                            </h3>
-                            {/* Copy the repo id and open it on the Hub — both are
-                              in the reference beside the title, and both are
-                              what someone actually wants from a card. */}
-                            <button
-                              type="button"
-                              aria-label="Copy model id"
-                              data-testid="detail-copy"
-                              onClick={() => copyId(detail.id)}
-                              className="shrink-0 rounded-md p-1 text-text-muted transition-colors hover:bg-bg-hover hover:text-text-primary pd-focusable"
-                            >
-                              <IconCopy size={14} />
-                            </button>
-                            {detail.id.includes('/') ? (
-                              <button
-                                type="button"
-                                aria-label="Open on Hugging Face"
-                                data-testid="detail-open"
-                                onClick={() => openOnHf(detail.id)}
-                                className="shrink-0 rounded-md p-1 text-text-muted transition-colors hover:bg-bg-hover hover:text-text-primary pd-focusable"
-                              >
-                                <IconExternal size={14} />
-                              </button>
-                            ) : null}
-                          </div>
-                          <p className="flex flex-wrap items-center gap-1.5 text-footnote text-text-muted">
-                            <span className="flex items-center gap-1">
-                              {detail.org}
-                              {detail.verified === true ? (
-                                <span className="text-accent-primary">✓</span>
-                              ) : null}
-                            </span>
-                            {/* The parameter count belongs to the model's NAME, not
-                              to the popularity stats below. On its own down there
-                              it was a single stray tag floating between the
-                              Download button and the card. */}
-                            {detail.params !== undefined && !NAME_SAYS_SIZE.test(detail.name) ? (
-                              <span>· {detail.params}</span>
-                            ) : null}
-                            <PipelineBadge tag={detail.pipelineTag} />
-                          </p>
-                        </div>
-                      </div>
-
-                      {detail.capabilities.length > 0 ? (
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                          <CapabilityPills caps={detail.capabilities} />
-                        </div>
-                      ) : null}
-
-                      {kind === 'datasets' ? (
-                        /* No quant ladder exists for a dataset, and the picker's
-                         loading state never resolves without one — it would sit
-                         on "Loading files…" for as long as the pane is open. */
-                        <button
-                          type="button"
-                          data-testid="dataset-open"
-                          onClick={() => openOnHf(detail.id)}
-                          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-accent-primary px-3 py-2.5 text-footnote text-text-on-accent transition-opacity hover:opacity-90 pd-focusable"
-                        >
-                          <IconExternal size={14} /> Open on Hugging Face
-                        </button>
-                      ) : curatedPick !== undefined &&
-                        installKindOf(curatedPick.family) === 'gen' ? (
-                        /*
-                         * A GENERATION MODEL DOWNLOADS FOR REAL, into the store.
-                         * What it does NOT get is the quant ladder below: there is
-                         * no ladder to pick from, because the choice was already
-                         * made in the family card — which transformer, which
-                         * precision, which job — and travels here as the recipe
-                         * this variant names.
-                         */
-                        <>
-                          <DownloadAction
-                            installed={hasRepo(storeModels, detail.id)}
-                            busy={storeProgress[detail.id] !== undefined}
-                            fraction={storeProgress[detail.id]?.fraction ?? null}
-                            received={storeProgress[detail.id]?.received}
-                            total={storeProgress[detail.id]?.total}
-                            onDownload={() =>
-                              void downloadVariant(curatedPick.family, curatedPick.variant)
-                            }
-                            onCancel={() => void storeCancel(detail.id)}
-                            testid="detail-download"
-                          />
-                          {/*
-                           * The user: "that line about 'the whole repository in this
-                           * apps model store' or something is not needed and
-                           * especially not true in this case above." It was both:
-                           * noise on every card, and wrong wherever the variant is
-                           * a recipe rather than the repo. The size is already on
-                           * the row that was clicked; the only thing left worth
-                           * saying is when the machine cannot run what it is about
-                           * to fetch.
-                           */}
-                          {fitFor(curatedPick.variant, hw?.ramGiB ?? 0) === 'too-big' ? (
-                            <p
-                              className="mt-2 text-caption text-status-warning-fg"
-                              data-testid="detail-gen-install"
-                            >
-                              Needs more memory than this computer has. It will download, but not
-                              run here.
-                            </p>
-                          ) : null}
-                        </>
-                      ) : (
-                        <>
-                          {/* The headline action: one click, the recommended file,
-                            no question asked. The ladder below is for the people
-                            who want to answer that question anyway. */}
-                          {/*
-                          NO "ON DISK" SLAB ABOVE THE LADDER. The user: "there's a
-                          'on disk' and 'installed' greyed out here… 'on disk'
-                          has no place there." The ladder below already answers
-                          it per FILE, which is the answer that is true — the
-                          slab was a second, coarser reply to the same question,
-                          sitting directly on top of the accurate one.
-                        */}
-                          {detail.downloaded === true ? null : (
-                            <DownloadAction
-                              installed={false}
-                              busy={busyId === detail.id}
-                              fraction={progress === null ? null : downloadFraction(progress)}
-                              received={progress?.jobReceived ?? progress?.received}
-                              total={progress?.jobTotal ?? progress?.total}
-                              eta={
-                                progress === null
-                                  ? undefined
-                                  : formatEta(downloadEtaSeconds(progress))
-                              }
-                              onDownload={() =>
-                                void (curatedPick !== undefined
-                                  ? downloadVariant(curatedPick.family, curatedPick.variant)
-                                  : download(detail.id))
-                              }
-                              onCancel={() => void cancelHere()}
-                              testid="detail-download"
-                            />
-                          )}
-                          {detail.downloaded !== true &&
-                          curatedPick?.variant.engineVariant !== undefined ? (
-                            <EngineNote
-                              variantId={curatedPick.variant.engineVariant}
-                              className="mt-2"
-                              testid="detail-engine-note"
-                            />
-                          ) : null}
-                          {/* An MLX repo downloads whole: no GGUF ladder to pick from. */}
-                          {catalog.some(
-                            (e) => e.hfRepo === detail.id && e.engine === 'mlx',
-                          ) ? null : (
-                            <QuantPicker
-                              options={quants?.repo === detail.id ? quants.options : []}
-                              loading={quants?.repo === detail.id ? quants.loading : true}
-                              totalRamGB={hw?.ramGiB ?? 0}
-                              mmprojBytes={quants?.mmprojBytes}
-                              format={detail.formats[0]?.toUpperCase()}
-                              /* The per-QUANT truth. Without it the picker fell back
-                             to the repo-level flag and mislabelled every row. */
-                              isDownloaded={quantOnDisk}
-                              downloading={busyId === detail.id}
-                              onDownload={(q) => void download(detail.id, q)}
-                            />
-                          )}
-                        </>
-                      )}
-
-                      {/* Only chips we actually have a value for — a row of
-                        em-dashes is the thing this file already argues against
-                        for the table columns. */}
-                      <div className="mt-3 flex flex-wrap gap-1.5 text-footnote text-text-muted">
-                        {detail.updatedAt !== undefined ? (
-                          <Chip
-                            icon={<IconClock size={12} />}
-                            value={relativeAge(detail.updatedAt, Date.now())}
-                          />
-                        ) : null}
-                        {detail.downloads !== undefined ? (
-                          <Chip
-                            icon={<IconDownload size={12} />}
-                            value={compactCount(detail.downloads)}
-                          />
-                        ) : null}
-                        {detail.likes !== undefined ? (
-                          <Chip icon={<IconHeart size={12} />} value={compactCount(detail.likes)} />
-                        ) : null}
-                        {detail.formats.map((f) => (
-                          <Chip key={f} value={f.toUpperCase()} />
-                        ))}
-                      </div>
-
-                      {/* No rule above the card. The user: "that top border with the
-                        fade out of the model card has no need to happen." The
-                        README opens with its own heading, which separates it
-                        from the chips better than a hairline that reads as the
-                        pane's second top edge. */}
-                      <div className="mt-5" data-testid="model-card">
-                        {/* Spin only while a fetch is EXPLICITLY in flight. The
-                          old condition spun whenever the state held neither a
-                          body nor an error, so any path that set nothing left it
-                          spinning forever. */}
-                        {card?.repo !== detail.id || card.loading === true ? (
-                          <p className="flex items-center gap-2 text-footnote text-text-muted">
-                            <Spinner size={12} /> Loading model card…
-                          </p>
-                        ) : card.error !== undefined ? (
-                          <p className="text-footnote text-text-muted">
-                            {sayIfRaw(card.error, 'search')}
-                          </p>
-                        ) : (
-                          // Markdown renders its own .pd-prose container; do not
-                          // double-wrap it.
-                          <ModelCard
-                            markdown={card.markdown ?? ''}
-                            onOpenLink={(url) =>
-                              void window.piDesktop
-                                .invoke('canvas:open-external', { url })
-                                .catch(() => undefined)
-                            }
-                          />
-                        )}
-                      </div>
-                    </aside>
-                  ) : null}
-                </section>
-              </>
-            )}
-          </div>
-        </ScrollArea>
-      )}
+                ) : null}
+                {loadingList ? (
+                  <div className="flex items-center gap-2 py-10 text-body text-text-muted">
+                    <Spinner size={16} />
+                    {kind === 'datasets' ? 'Searching datasets…' : 'Searching Hugging Face…'}
+                  </div>
+                ) : curated ? (
+                  curatedList
+                ) : (
+                  allList
+                )}
+              </div>
+              <aside
+                className="pd-models-pane pd-detail-panel pd-detail-scroll"
+                data-testid="model-pane"
+              >
+                {pane}
+              </aside>
+            </section>
+          )}
+        </div>
+      </ScrollArea>
     </div>
   );
 }

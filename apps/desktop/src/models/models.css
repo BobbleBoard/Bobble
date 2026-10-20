@@ -1,0 +1,810 @@
+/*
+ * THE MODELS PAGE — Discover, On this Mac and Storage share one anatomy.
+ *
+ * The user (2026-10-19): "model manager needs to be actually usable and storage
+ * management UI needs to be much more in line with the rest of the app." So the
+ * three tabs share one layout. A list on the left and a pinned pane on the
+ * right, separated by one hairline (`.pd-detail-panel`). The rows rest on the
+ * universal wash (`.pd-row-rest`). There is one action button with a real
+ * hover and a real press. Sizes are in the body face. Colour carries meaning
+ * only: the accent on the thing to do, the design language's hues for what a
+ * model makes.
+ *
+ * Every duration is a `--pd-duration-*` token. The theme collapses those under
+ * prefers-reduced-motion, so nothing here needs its own reduced-motion branch
+ * except the press scale.
+ */
+
+/* ── the action button ─────────────────────────────────────────────────────
+ * Download, Quick Download and Use. The accent fill alone (the user: "the same
+ * as the others, blue background white text, exact same as the others"). The
+ * old hover was opacity 0.9, which on a teal pill is invisible (measured: the
+ * same rgb at rest and on hover). Hover now mixes the accent 16% toward the
+ * text colour (lighter on dark, darker on light) and rings it with the accent's
+ * own subtle halo. Press dips to the accent's active shade at 0.97. */
+.pd-model-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-accent-primary);
+  color: var(--pd-text-on-accent);
+  font: inherit;
+  font-size: var(--pd-font-size-footnote);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 0 0 0 transparent;
+  -webkit-app-region: no-drag;
+  transition:
+    background-color var(--pd-duration-fast) var(--pd-easing-standard),
+    box-shadow var(--pd-duration-base) var(--pd-easing-standard),
+    transform var(--pd-duration-base) var(--pd-easing-spring, var(--pd-easing-standard));
+}
+.pd-model-btn--md {
+  height: 32px;
+  padding: 0 16px;
+  font-size: var(--pd-font-size-body);
+}
+.pd-model-btn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--pd-accent-primary) 84%, var(--pd-text-primary));
+  box-shadow: 0 0 0 3px var(--pd-accent-subtle);
+}
+.pd-model-btn:active:not(:disabled) {
+  background: var(--pd-accent-active);
+  box-shadow: 0 0 0 2px var(--pd-accent-subtle);
+  transform: scale(var(--pd-press-scale, 0.97));
+  transition-duration: 60ms;
+}
+.pd-model-btn:focus-visible {
+  outline: 2px solid var(--pd-focus-ring);
+  outline-offset: 2px;
+}
+.pd-model-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* Second voice: Show in Finder, Show in Storage. */
+.pd-model-btn--quiet {
+  background: var(--pd-bg-raised);
+  color: var(--pd-text-primary);
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px var(--pd-border-default);
+}
+.pd-model-btn--quiet:hover:not(:disabled) {
+  background: var(--pd-bg-hover);
+  box-shadow: inset 0 0 0 1px var(--pd-border-strong);
+}
+.pd-model-btn--quiet:active:not(:disabled) {
+  background: var(--pd-bg-active);
+  box-shadow: inset 0 0 0 1px var(--pd-border-strong);
+}
+/* Remove…: red words on a red hairline, never a solid red slab. */
+.pd-model-btn--danger {
+  background: transparent;
+  color: var(--pd-status-danger-fg);
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--pd-status-danger-fg) 42%, transparent);
+}
+.pd-model-btn--danger:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--pd-status-danger-fg) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--pd-status-danger-fg) 62%, transparent);
+}
+.pd-model-btn--danger:active:not(:disabled) {
+  background: color-mix(in oklab, var(--pd-status-danger-fg) 16%, transparent);
+  box-shadow: inset 0 0 0 1px var(--pd-status-danger-fg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-model-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* "In use": a statement, shaped like every other tag in the hub. */
+.pd-inuse {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: var(--pd-radius-full);
+  background: color-mix(in oklab, var(--pd-status-success-fg) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--pd-status-success-fg) 34%, transparent);
+  color: var(--pd-status-success-fg);
+  font-size: var(--pd-font-size-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pd-inuse::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* ── the page's frame ──────────────────────────────────────────────────────
+ * The scroll area is a SIZE container, so the pinned pane can be exactly one
+ * viewport tall (100cqh) on every tab without a hard-coded chrome height. */
+.pd-models-scroll {
+  container-type: size;
+}
+.pd-models-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  align-items: start;
+}
+.pd-models-list {
+  min-width: 0;
+  padding-right: 24px;
+  padding-bottom: 64px;
+}
+.pd-models-pane {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100cqh;
+  overflow-y: auto;
+}
+@container (max-width: 980px) {
+  .pd-models-grid {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+/* What the pane says before anything is chosen. */
+.pd-pane-hint {
+  max-width: 300px;
+  margin: 0;
+  font-size: var(--pd-font-size-footnote);
+  line-height: 1.5;
+  color: var(--pd-text-muted);
+}
+/* A new model in the pane fades in, rather than replacing the old one in a frame. */
+.pd-pane-swap {
+  animation: pd-pane-swap var(--pd-duration-base) var(--pd-easing-enter, ease-out);
+}
+@keyframes pd-pane-swap {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Section headings inside a tab: the Connectors screen's .pdc-h2. */
+.pd-models-h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: var(--pd-font-weight-semibold, 600);
+  color: var(--pd-text-primary);
+}
+.pd-models-h2 small {
+  margin-left: 8px;
+  font-size: var(--pd-font-size-footnote);
+  font-weight: 400;
+  color: var(--pd-text-muted);
+}
+
+/* A notice (a refusal, a removal done) opens in place under the toolbar. */
+.pd-models-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--pd-border-default);
+  background: var(--pd-bg-raised);
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-primary);
+}
+.pd-models-notice > span {
+  flex: 1;
+  min-width: 0;
+}
+.pd-models-notice button {
+  flex: none;
+}
+
+/* ── the detail pane's anatomy ─────────────────────────────────────────── */
+.pd-pane-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.pd-pane-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--pd-text-primary);
+  overflow-wrap: anywhere;
+}
+.pd-pane-sub {
+  margin-top: 2px;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-muted);
+}
+/* "6 GB download · fits this Mac": the fit, in words, with its dot. */
+.pd-fit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-secondary);
+}
+.pd-fit-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--pd-border-strong);
+}
+.pd-fit-dot[data-tone="success"] {
+  background: var(--pd-status-success-fg);
+}
+.pd-fit-dot[data-tone="warning"] {
+  background: var(--pd-status-warning-fg);
+}
+.pd-fit-dot[data-tone="danger"] {
+  background: var(--pd-status-danger-fg);
+}
+.pd-pane-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+/* The pane's facts (a size, when it was added; power mode adds the raw ones). */
+.pd-pane-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0;
+  font-size: var(--pd-font-size-footnote);
+}
+.pd-pane-facts dt {
+  color: var(--pd-text-muted);
+}
+.pd-pane-facts dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--pd-text-primary);
+  overflow-wrap: anywhere;
+}
+.pd-pane-facts dd code {
+  font-family: var(--pd-font-mono);
+  font-size: 12px;
+  color: var(--pd-text-secondary);
+}
+/* "Show details" — the door to the technical half. */
+.pd-disclose {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pd-text-secondary);
+  font: inherit;
+  font-size: var(--pd-font-size-footnote);
+  cursor: pointer;
+  transition: background-color var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-disclose:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.pd-disclose svg {
+  transition: transform var(--pd-duration-base) var(--pd-easing-standard);
+}
+.pd-disclose[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+/* ── Discover's family header: one hit target for details, one for the button ─ */
+.pd-family-head {
+  border-radius: 10px;
+  transition: background-color var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-family-head:hover {
+  background: var(--pd-bg-hover);
+}
+
+/* ── On this Mac ───────────────────────────────────────────────────────── */
+.pd-mac-group + .pd-mac-group {
+  margin-top: 22px;
+}
+.pd-mac-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pd-mac-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 10px 8px 12px;
+  border-radius: 12px;
+  transition: background-color var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-mac-row:hover {
+  background: var(--pd-bg-hover);
+}
+.pd-mac-row[data-selected="true"],
+.pd-mac-row[data-selected="true"]:hover {
+  background: var(--pd-bg-active);
+}
+.pd-mac-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pd-mac-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pd-font-size-body);
+  color: var(--pd-text-primary);
+}
+.pd-mac-line {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-muted);
+}
+.pd-mac-size {
+  flex: none;
+  min-width: 56px;
+  font-size: var(--pd-font-size-footnote);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--pd-text-secondary);
+}
+.pd-mac-action {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  width: 132px;
+}
+.pd-kind-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--pd-bg-inset);
+  color: var(--pd-text-secondary);
+}
+.pd-kind-icon[data-hue="teal"] {
+  background: var(--pd-hue-teal-tint);
+  color: var(--pd-hue-teal-ink);
+}
+.pd-kind-icon[data-hue="sun"] {
+  background: var(--pd-hue-sun-tint);
+  color: var(--pd-hue-sun-ink);
+}
+.pd-kind-icon[data-hue="pink"] {
+  background: var(--pd-hue-pink-tint);
+  color: var(--pd-hue-pink-ink);
+}
+.pd-mac-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 28px 4px;
+  font-size: var(--pd-font-size-body);
+  color: var(--pd-text-secondary);
+}
+
+/* ── Storage ───────────────────────────────────────────────────────────────
+ * macOS Storage's shape in the app's own clothes: the disk in one bar, what is
+ * safe to clear, then everything by what it makes. */
+.pd-st-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 26px;
+  padding: 18px 20px 16px;
+  border: 1px solid color-mix(in oklab, var(--pd-text-primary) 12%, var(--pd-bg-raised));
+  border-radius: 14px;
+  background: var(--pd-bg-raised);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+.pd-st-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.pd-st-headline-big {
+  color: var(--pd-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.pd-st-headline-sub {
+  font-size: var(--pd-font-size-body);
+  color: var(--pd-text-secondary);
+}
+.pd-st-headline-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pd-st-bar {
+  display: flex;
+  height: 14px;
+  gap: 2px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--pd-bg-inset);
+}
+.pd-st-seg {
+  min-width: 3px;
+  height: 100%;
+  background: var(--pd-text-muted);
+  transition: flex-grow var(--pd-duration-slow) var(--pd-easing-standard);
+}
+.pd-st-seg:first-child {
+  border-radius: 7px 0 0 7px;
+}
+/* One hue per kind of thing (the design language): teal words, sun pictures,
+   pink things that move — the strongest pink for video, softer for 3D and sound. */
+[data-seg="text"] {
+  --seg: var(--pd-hue-teal);
+}
+[data-seg="image"] {
+  --seg: var(--pd-hue-sun);
+}
+[data-seg="video"] {
+  --seg: var(--pd-hue-pink);
+}
+[data-seg="3d"] {
+  --seg: color-mix(in oklab, var(--pd-hue-pink) 70%, var(--pd-bg-raised));
+}
+[data-seg="audio"] {
+  --seg: color-mix(in oklab, var(--pd-hue-pink) 45%, var(--pd-bg-raised));
+}
+[data-seg="helpers"] {
+  --seg: color-mix(in oklab, var(--pd-hue-teal) 45%, var(--pd-bg-raised));
+}
+[data-seg="leftovers"],
+[data-seg="data"] {
+  --seg: color-mix(in oklab, var(--pd-text-muted) 70%, var(--pd-bg-raised));
+}
+[data-seg="engines"] {
+  --seg: color-mix(in oklab, var(--pd-text-muted) 45%, var(--pd-bg-raised));
+}
+[data-seg="other"] {
+  --seg: color-mix(in oklab, var(--pd-text-primary) 16%, var(--pd-bg-inset));
+}
+[data-seg="free"] {
+  --seg: transparent;
+}
+.pd-st-seg[data-seg] {
+  background: var(--seg);
+}
+.pd-st-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-secondary);
+}
+.pd-st-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.pd-st-legend b {
+  font-weight: 500;
+  color: var(--pd-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.pd-st-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 3px;
+  background: var(--seg);
+}
+.pd-st-dot[data-seg="free"] {
+  box-shadow: inset 0 0 0 1px var(--pd-border-strong);
+}
+.pd-st-where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pd-border-subtle);
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-muted);
+}
+.pd-st-path {
+  font-family: var(--pd-font-mono);
+  font-size: 12px;
+  color: var(--pd-text-secondary);
+}
+.pd-st-where-gap {
+  flex: 1;
+}
+
+/* "Free up space" — one row per suggestion: a sentence and one button. */
+.pd-st-section {
+  margin-bottom: 26px;
+}
+.pd-st-suggest {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid color-mix(in oklab, var(--pd-text-primary) 12%, var(--pd-bg-raised));
+  border-radius: 14px;
+  background: var(--pd-bg-raised);
+  overflow: hidden;
+}
+.pd-st-suggest-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px 12px 16px;
+}
+.pd-st-suggest-row + .pd-st-suggest-row {
+  border-top: 1px solid var(--pd-border-subtle);
+}
+.pd-st-suggest-text {
+  flex: 1;
+  min-width: 0;
+}
+.pd-st-suggest-title {
+  display: block;
+  font-size: var(--pd-font-size-body);
+  color: var(--pd-text-primary);
+}
+.pd-st-suggest-detail {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-muted);
+}
+
+/* A category: a header row that opens, and its items under it. */
+.pd-st-cat + .pd-st-cat {
+  margin-top: 4px;
+}
+.pd-st-cat-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px 6px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--pd-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-st-cat-head:hover {
+  background: var(--pd-bg-hover);
+}
+.pd-st-cat-head > svg:first-child {
+  flex: none;
+  color: var(--pd-text-muted);
+  transition: transform var(--pd-duration-base) var(--pd-easing-standard);
+}
+.pd-st-cat-head[aria-expanded="true"] > svg:first-child {
+  transform: rotate(90deg);
+}
+.pd-st-cat-label {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--pd-font-size-body);
+  font-weight: 600;
+}
+.pd-st-cat-count {
+  font-size: var(--pd-font-size-footnote);
+  font-weight: 400;
+  color: var(--pd-text-muted);
+  margin-left: 6px;
+}
+.pd-st-cat-size {
+  flex: none;
+  font-size: var(--pd-font-size-footnote);
+  font-variant-numeric: tabular-nums;
+  color: var(--pd-text-secondary);
+}
+.pd-st-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 6px 26px;
+}
+.pd-st-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 6px 6px 6px 10px;
+  border-radius: 10px;
+  transition: background-color var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-st-row:hover {
+  background: var(--pd-bg-hover);
+}
+.pd-st-row[data-selected="true"],
+.pd-st-row[data-selected="true"]:hover {
+  background: var(--pd-bg-active);
+}
+.pd-st-row[data-depth] {
+  min-height: 34px;
+}
+/* The ⋯ — a bare glyph with a hover fill, no box; its menu is the universal .pd-menu. */
+.pd-st-more {
+  position: relative;
+  flex: none;
+}
+.pd-st-dots {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pd-text-secondary);
+  cursor: pointer;
+  transition:
+    background-color var(--pd-duration-fast) var(--pd-easing-standard),
+    color var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-st-dots:hover,
+.pd-st-dots[data-state="open"] {
+  background: var(--pd-bg-active);
+  color: var(--pd-text-primary);
+}
+.pd-st-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 2px);
+  z-index: 30;
+  min-width: 190px;
+}
+.pd-st-menu .pd-menu-item:disabled {
+  opacity: calc(var(--pd-menu-item-resting-opacity, 1) / 2);
+  pointer-events: none;
+}
+.pd-st-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.pd-st-toolbar .pd-models-h2 {
+  margin: 0;
+  flex: 1;
+}
+.pd-st-seg-ctl {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--pd-radius-full);
+  border: 1px solid var(--pd-border-subtle);
+  background: var(--pd-bg-inset);
+}
+.pd-st-seg-btn {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--pd-radius-full);
+  background: transparent;
+  color: var(--pd-text-secondary);
+  font: inherit;
+  font-size: var(--pd-font-size-caption);
+  cursor: pointer;
+}
+.pd-st-seg-btn[aria-pressed="true"] {
+  background: var(--pd-bg-raised);
+  color: var(--pd-text-primary);
+  box-shadow: var(--pd-shadow-sm);
+}
+.pd-st-chip {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--pd-border-subtle);
+  background: var(--pd-bg-inset);
+  font-size: 11px;
+  line-height: 17px;
+  color: var(--pd-text-secondary);
+}
+.pd-st-dialog-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-secondary);
+}
+.pd-st-dialog-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+.pd-st-dialog-list li span {
+  font-variant-numeric: tabular-nums;
+}
+.pd-st-selbar {
+  position: sticky;
+  bottom: 8px;
+  display: inline-flex;
+  margin-top: 10px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--pd-border-default);
+  background: linear-gradient(var(--pd-bg-overlay), var(--pd-bg-overlay)), var(--pd-bg-raised);
+  font-size: var(--pd-font-size-caption);
+  color: var(--pd-text-primary);
+  box-shadow: var(--pd-shadow-lg);
+}
+.pd-st-spin {
+  animation: pd-st-spin 1s linear infinite;
+}
+@keyframes pd-st-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-pane-swap {
+    animation: none;
+  }
+}
+
+/* Power mode's folder tree keeps the coloured, monospace sizes (sizeTone). */
+.pd-st-tree-size {
+  font-family: var(--pd-font-mono);
+  font-weight: 700;
+}
+.pd-st-tree-size[data-tone="green"] {
+  color: var(--pd-status-success-fg);
+}
+.pd-st-tree-size[data-tone="yellow"] {
+  color: var(--pd-status-warning-fg);
+}
+.pd-st-tree-size[data-tone="red"] {
+  color: var(--pd-status-danger-fg);
+}

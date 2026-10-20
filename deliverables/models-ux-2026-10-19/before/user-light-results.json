@@ -1,0 +1,73 @@
+{
+  "mode": "user",
+  "theme": "light",
+  "phase": "before",
+  "discoverTop": 240,
+  "quickHover": {
+    "rest": "rgb(0, 125, 125)",
+    "hover": {
+      "bg": "rgb(0, 125, 125)",
+      "before": "rgba(0, 0, 0, 0)",
+      "cursor": "pointer"
+    }
+  },
+  "search": {
+    "familiesBefore": 27,
+    "familiesKokoro": 27,
+    "familiesVideo": 27,
+    "familiesNone": 27,
+    "emptyText": null
+  },
+  "familyOpen": {
+    "from": 1444,
+    "to": 1704,
+    "maxJump": 39,
+    "frames": 85
+  },
+  "detailAfterPick": "Gemma 4 E4B",
+  "detailOpen": {
+    "from": 324,
+    "to": 324,
+    "maxJump": 0,
+    "frames": 85
+  },
+  "quickDownload": {
+    "paneBefore": "Gemma 4 E4B",
+    "paneAfter": "Qwen3.5 9B",
+    "calls": [
+      "hf:register",
+      "llm:download-model"
+    ]
+  },
+  "barOnPage": true,
+  "barAfterReturn": false,
+  "secondClick": "A download is already running.",
+  "deviceTop": 288,
+  "deviceRowClick": {
+    "from": 362,
+    "to": 322,
+    "maxJump": 40,
+    "frames": 85
+  },
+  "deviceUse": false,
+  "tabSwitch": {
+    "from": 146,
+    "to": 146,
+    "maxJump": 0,
+    "frames": 86
+  },
+  "storageTop": 244,
+  "storageExpand": {
+    "from": 331,
+    "to": 331,
+    "maxJump": 0,
+    "frames": 86
+  },
+  "reducedMotionOpen": {
+    "from": 613,
+    "to": 847,
+    "maxJump": 33,
+    "frames": 85
+  },
+  "trashCalls": 0
+}

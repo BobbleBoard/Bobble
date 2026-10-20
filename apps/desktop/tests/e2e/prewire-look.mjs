@@ -108,11 +108,14 @@ const pinDiskReadings = () =>
       }
     };
     for (const chip of document.querySelectorAll('[data-testid="hub-disk-free"]')) pin(chip);
-    for (const line of document.querySelectorAll('.pd-storage-sum-line')) {
-      if ((line.textContent ?? '').includes('free on this disk')) pin(line);
+    // Storage's headline ("61 GB available of 994 GB") and its legend move with the disk.
+    for (const el of document.querySelectorAll(
+      '[data-testid="storage-free"], [data-testid="storage-legend"]',
+    )) {
+      pin(el);
     }
   });
-const volatile = () => [page.locator('.pd-storage-diskbar')];
+const volatile = () => [page.locator('[data-testid="storage-bar"]')];
 
 /** Test ids in document order + the visible text: what a registry must not change. */
 const digest = () =>

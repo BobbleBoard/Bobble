@@ -27,10 +27,15 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron } from '@playwright/test';
 import { probeHome } from './harness.mjs';
+
+// The app's own Electron, as the harness launches it: Playwright's guess at a
+// global install fails in a fresh worktree ("Electron failed to install").
+const electronBinary = createRequire(import.meta.url)('electron');
 
 const SHOT_DIR = process.env.SHOT_DIR ?? path.join(tmpdir(), 'storage-probe');
 mkdirSync(SHOT_DIR, { recursive: true });
@@ -110,6 +115,7 @@ writeFileSync(
   JSON.stringify({ toolInterface: 'bash-cli', userMode: 'power' }),
 );
 const app = await _electron.launch({
+  executablePath: electronBinary,
   args: ['.', `--user-data-dir=${mkdtempSync(path.join(tmpdir(), 'storage-udd-'))}`],
   cwd: process.cwd(),
   env: {
@@ -186,9 +192,9 @@ try {
   );
   log('migration on disk OK');
 
-  // 2. The page: tree collapsed by default, no blurbs, a bare "…" on every row
-  //    (Reveal / Delete live in its menu), the summary card on the right, the
-  //    modalities in sidebar order, no edge fade over the pinned toolbar.
+  // 2. The page (power mode — this probe's settings): the disk summary leads,
+  //    then the folder tree, collapsed by default, a bare "…" on every row
+  //    (Show in Finder / Move to Trash live in its menu), the pane on the right.
   await win.click('[data-testid="nav-model-management"]');
   await win.waitForSelector('[data-testid="models-tab-storage"]', { timeout: 15000 });
   await win.click('[data-testid="models-tab-storage"]');
@@ -199,44 +205,42 @@ try {
     },
   );
   await win.waitForTimeout(400);
-  const page = await win.evaluate(() => {
-    const rows = [
-      ...document.querySelectorAll(
-        '[data-testid="storage-library"] > .pd-storage-node > .pd-storage-row',
-      ),
-    ].map((r) => ({
-      name: r.querySelector('.pd-storage-name-text')?.textContent,
+  const TOP = '[data-testid="storage-library"] .pd-st-row[data-depth="0"]';
+  const page = await win.evaluate((top) => {
+    const rows = [...document.querySelectorAll(top)].map((r) => ({
+      name: r.querySelector('.pd-st-name')?.textContent,
       size: r.querySelector('[data-testid="storage-size"]')?.textContent,
       tone: r.querySelector('[data-testid="storage-size"]')?.getAttribute('data-tone'),
       more: r.querySelector('[data-testid="storage-more"]') !== null,
       buttons: [...r.querySelectorAll('button')].map((b) => b.textContent?.trim()).filter(Boolean),
       rest: getComputedStyle(r).backgroundImage,
-      expanded: r.querySelector('.pd-storage-twisty')?.getAttribute('aria-expanded'),
+      expanded: r.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded'),
     }));
     const dots = document.querySelector('[data-testid="storage-more"]');
     const cs = dots ? getComputedStyle(dots) : null;
-    const scroll = document.querySelector('[data-testid="storage-scroll"]');
-    const inverse = document.querySelector('[data-testid="storage-reveal-root"]');
-    const ics = inverse ? getComputedStyle(inverse) : null;
+    const summary = document.querySelector('[data-testid="storage-summary"]');
+    const library = document.querySelector('[data-testid="storage-library"]');
+    const pane = document.querySelector('[data-testid="storage-pane"]');
     return {
       root: document.querySelector('[data-testid="storage-root"]')?.getAttribute('title'),
       rootShown: document.querySelector('[data-testid="storage-root"]')?.textContent,
       rows,
-      blurbs: document.querySelectorAll('.pd-storage-note-line').length,
-      summary: document
-        .querySelector('[data-testid="storage-summary"]')
-        ?.textContent?.slice(0, 120),
+      blurbs: document.querySelectorAll('[data-testid="storage-library"] .pd-st-row .pd-mac-line')
+        .length,
+      summary: summary?.textContent?.slice(0, 120),
+      summaryLeads:
+        summary !== null &&
+        library !== null &&
+        summary.getBoundingClientRect().bottom <= library.getBoundingClientRect().top,
+      bar: document.querySelectorAll('[data-testid="storage-bar"] .pd-st-seg').length,
       dotsBorder: cs?.borderStyle,
       dotsBg: cs?.backgroundColor,
-      fadeClass: scroll?.className ?? '',
-      maskImage: scroll ? getComputedStyle(scroll).maskImage : null,
-      revealRadius: ics?.borderRadius,
-      toolbarSticky: getComputedStyle(document.querySelector('.pd-storage-toolbar')).position,
+      reveal: document.querySelector('[data-testid="storage-reveal-root"]')?.textContent?.trim(),
       diskChip: document.querySelector('[data-testid="hub-disk-free"]')?.textContent,
       noTopLabel: !/YOUR MODELS LIVE IN/i.test(document.body.textContent ?? ''),
       layout: (() => {
-        const tree = document.querySelector('.pd-storage-tree')?.getBoundingClientRect();
-        const side = document.querySelector('.pd-storage-side')?.getBoundingClientRect();
+        const tree = library?.getBoundingClientRect();
+        const side = pane?.getBoundingClientRect();
         return tree && side
           ? {
               treeLeft: Math.round(tree.left),
@@ -247,9 +251,9 @@ try {
           : null;
       })(),
     };
-  });
+  }, TOP);
   log('page:', JSON.stringify(page));
-  check(page.root === library, `the summary card names the library (${page.root})`);
+  check(page.root === library, `the summary names the library (${page.root})`);
   const names = page.rows.map((r) => r.name);
   check(
     names.includes('LLM') && names.includes('Video') && names.includes('Engines & tools'),
@@ -264,8 +268,8 @@ try {
     'every row has a "…"',
   );
   check(
-    page.rows.every((r) => !r.buttons.includes('Reveal') && !r.buttons.includes('Delete')),
-    `no Reveal / Delete buttons on the rows themselves (${JSON.stringify(page.rows[0]?.buttons)})`,
+    page.rows.every((r) => !r.buttons.includes('Show in Finder') && !r.buttons.includes('Remove…')),
+    `no Show in Finder / Remove buttons on the rows themselves (${JSON.stringify(page.rows[0]?.buttons)})`,
   );
   check(
     page.dotsBorder === 'none' && /rgba\(0, 0, 0, 0\)|transparent/.test(page.dotsBg ?? ''),
@@ -276,23 +280,16 @@ try {
     'rows carry the resting gradient wash',
   );
   check(
-    !/pd-scroll-fade/.test(page.fadeClass) &&
-      (page.maskImage === 'none' || page.maskImage === null),
-    `no edge fade over the storage page (${page.fadeClass.trim()} / ${page.maskImage})`,
+    page.summaryLeads && page.bar > 0,
+    `the disk summary and its bar lead the page (${page.bar} segments)`,
   );
-  check(page.toolbarSticky === 'sticky', 'the search + sort toolbar is pinned');
   check(
     /GB free/.test(page.diskChip ?? ''),
     `free disk space sits in the top-right strip (${page.diskChip})`,
   );
-  check(page.blurbs === 0, 'no blurbs under the names');
+  check(page.blurbs === 0, 'no second lines under the folder names');
   check(page.noTopLabel, 'the "your models live in" label is gone');
-  check(
-    page.revealRadius !== undefined &&
-      !/999|9999/.test(page.revealRadius) &&
-      page.revealRadius !== '0px',
-    `Reveal is a rounded rectangle, not a pill (${page.revealRadius})`,
-  );
+  check(page.reveal === 'Show in Finder', `the library has its Show in Finder (${page.reveal})`);
   check(
     typeof page.rootShown === 'string' &&
       (page.root?.startsWith('/Users/')
@@ -302,103 +299,96 @@ try {
   );
   check(
     page.layout !== null &&
-      page.layout.sideLeft > page.layout.treeRight &&
+      page.layout.sideLeft >= page.layout.treeRight &&
       page.layout.sideWidth >= 260,
-    `the tree sits left with the card on the right (${JSON.stringify(page.layout)})`,
+    `the tree sits left with the pane on the right (${JSON.stringify(page.layout)})`,
   );
   writeFileSync(path.join(SHOT_DIR, '01-manage-storage.png'), await win.screenshot());
 
-  // Sizes are coloured by size, sort flips, search finds a nested model.
+  // Power mode's sizes are coloured by size, sort flips, search finds a nested model.
   const smallTone = page.rows.find((r) => r.name === 'Support')?.tone;
   check(smallTone === 'green', `a sub-GB folder reads green (${smallTone})`);
   await win.click('[data-testid="storage-sort-name"]');
   await win.waitForTimeout(150);
-  const byName = await win.evaluate(() =>
-    [
-      ...document.querySelectorAll(
-        '[data-testid="storage-library"] > .pd-storage-node > .pd-storage-row .pd-storage-name-text',
-      ),
-    ].map((n) => n.textContent),
+  const byName = await win.evaluate(
+    (top) => [...document.querySelectorAll(`${top} .pd-st-name`)].map((n) => n.textContent),
+    TOP,
   );
   check(
     byName.join(',') === [...byName].sort((a, b) => a.localeCompare(b)).join(','),
     `sort by name orders A→Z (${byName.join(',')})`,
   );
   await win.click('[data-testid="storage-sort-size"]');
-  await win.fill('[data-testid="storage-search"]', 'trellis');
+  await win.fill('[data-testid="models-search"]', 'trellis');
   await win.waitForTimeout(250);
   const found = await win.evaluate(() =>
-    [...document.querySelectorAll('[data-testid="storage-row-model"]')].map(
-      (r) => r.querySelector('.pd-storage-name-text')?.textContent,
-    ),
+    [
+      ...document.querySelectorAll(
+        '[data-testid="storage-library"] [data-testid="storage-row-model"]',
+      ),
+    ].map((r) => r.querySelector('.pd-st-name')?.textContent),
   );
+  // A search reads the catalog's names too, so TRELLIS's own image encoder
+  // (labelled for TRELLIS) is found beside it.
   check(
-    found.length === 1 && /TRELLIS/i.test(found[0] ?? ''),
+    found.some((n) => /^microsoft\/TRELLIS/i.test(n ?? '')) && found.length <= 2,
     `search opens the folders down to the match (${found.join(',')})`,
   );
   writeFileSync(path.join(SHOT_DIR, '02-search.png'), await win.screenshot());
-  await win.fill('[data-testid="storage-search"]', '');
+  await win.fill('[data-testid="models-search"]', '');
   await win.waitForTimeout(150);
 
-  // 3. Click a model → the card on the right shows it; its Reveal answers.
-  await win.click('[data-testid="storage-row-modality"][data-path$="/3D"] .pd-storage-twisty');
+  // 3. Click a model → the pane shows it; its Show in Finder answers.
+  await win.click('[data-testid="storage-row-modality"][data-path$="/3D"] button[aria-expanded]');
+  await win.waitForTimeout(350);
   await win.click(
-    '[data-testid="storage-row-shelf"][data-path$="/3D/Generation"] .pd-storage-twisty',
+    '[data-testid="storage-row-shelf"][data-path$="/3D/Generation"] button[aria-expanded]',
   );
-  await win.waitForTimeout(200);
+  await win.waitForTimeout(350);
   const trellisRow = win
     .locator('[data-testid="storage-row-model"][data-path$="microsoft__trellis.2-4b"]')
     .first();
   check((await trellisRow.count()) === 1, 'TRELLIS is a row under 3D → Generation');
   await trellisRow.locator('[data-testid="storage-name"]').click();
   await win.waitForSelector('[data-testid="storage-inspector"]', { timeout: 3000 });
+  await win.waitForTimeout(400);
   const insp = await win.evaluate(() => ({
-    name: document.querySelector('.pd-storage-card-name')?.textContent,
-    meta: document.querySelector('.pd-storage-card-meta')?.textContent,
-    size: document.querySelector('.pd-storage-card-size')?.textContent,
-    buttons: [...document.querySelectorAll('.pd-storage-card-actions button')].map((b) =>
-      b.textContent?.trim(),
-    ),
+    name: document.querySelector('[data-testid="inspector-name"]')?.textContent,
+    facts: document.querySelector('[data-testid="inspector-facts"]')?.textContent,
+    size: document.querySelector('[data-testid="inspector-size"]')?.textContent,
+    buttons: [
+      ...document.querySelectorAll('[data-testid="storage-inspector"] .pd-pane-actions button'),
+    ].map((b) => b.textContent?.trim()),
     avatar: document
       .querySelector('[data-testid="storage-inspector"] [data-testid^="org-avatar-"]')
       ?.getAttribute('data-testid'),
     blurb: document.querySelector('[data-testid="inspector-blurb"]')?.textContent,
-    chips: [...document.querySelectorAll('[data-testid="inspector-chips"] .pd-storage-chip')].map(
-      (c) => c.textContent?.trim(),
-    ),
     location: document.querySelector('[data-testid="inspector-location"]')?.textContent,
-    absolute: /\/Users\/|\/var\/folders|\/private\//.test(
-      document.querySelector('[data-testid="storage-inspector"]')?.textContent ?? '',
-    ),
   }));
   log('inspector:', JSON.stringify(insp));
   check(
     /TRELLIS/.test(insp.name ?? '') && !/__/.test(insp.name ?? ''),
-    `the card names the model as the catalog does, not as the folder does (${insp.name})`,
+    `the pane names the model as the catalog does, not as the folder does (${insp.name})`,
   );
   check(
-    /4B/.test(insp.meta ?? '') && /microsoft/.test(insp.meta ?? ''),
-    `parameters and org on the card (${insp.meta})`,
+    /microsoft\/TRELLIS/i.test(insp.facts ?? ''),
+    `power mode's facts name the repo (${insp.facts?.slice(0, 80)})`,
   );
   check(
     insp.avatar === 'org-avatar-microsoft',
-    `the card wears the publisher's avatar, as the picker does (${insp.avatar})`,
+    `the pane wears the publisher's avatar, as the picker does (${insp.avatar})`,
   );
   check(
     typeof insp.blurb === 'string' && insp.blurb.length > 20,
     `a short blurb on what it is for (${insp.blurb})`,
   );
   check(
-    insp.chips.some((c) => /3D/.test(c ?? '')),
-    `modality as a chip (${insp.chips.join(' | ')})`,
+    /Models\s*›\s*3D\s*›\s*Generation\s*›/.test(insp.location ?? ''),
+    `the folder reads as a breadcrumb (${insp.location})`,
   );
   check(
-    /Models\s*›\s*3D\s*›\s*Generation\s*›/.test(insp.location ?? '') && !insp.absolute,
-    `location reads as a breadcrumb, never an absolute path (${insp.location})`,
-  );
-  check(
-    insp.buttons?.join(',') === 'Delete,Reveal,Export',
-    `Delete · Reveal · Export on the card (${insp.buttons})`,
+    insp.buttons?.join(',') === 'Show in Finder,Remove…,Export…',
+    `Show in Finder · Remove… · Export… on the pane (${insp.buttons})`,
   );
   const revealed = await win.evaluate(
     (p) => window.piDesktop.invoke('storage:reveal', { path: p }),
@@ -411,12 +401,12 @@ try {
   check(outside.ok === false, 'Reveal refuses a path outside Bobble’s folders');
   writeFileSync(path.join(SHOT_DIR, '03-inspector.png'), await win.screenshot());
 
-  // 4. Delete from the row's "…" menu (the universal menu, edge-shadowed): a
-  //    dialog, not raw text; "don't show again" sticks.
+  // 4. Move to Trash from the row's "…" menu (the universal menu, edge-shadowed):
+  //    a dialog in plain words; "don't ask again" sticks.
   await trellisRow.locator('[data-testid="storage-more"]').click();
   await win.waitForSelector('[data-testid="storage-menu-delete"]', { timeout: 3000 });
   const menu = await win.evaluate(() => {
-    const m = document.querySelector('.pd-storage-menu');
+    const m = document.querySelector('.pd-st-menu');
     const cs = m ? getComputedStyle(m) : null;
     return {
       universal: m?.classList.contains('pd-menu') ?? false,
@@ -425,15 +415,13 @@ try {
       ),
       shadowLayers: ((cs?.boxShadow ?? '').match(/rgb|#/g) ?? []).length,
       edge: getComputedStyle(document.documentElement).getPropertyValue('--pd-shadow-edge').trim(),
-      dangerColor: getComputedStyle(document.querySelector('[data-testid="storage-menu-delete"]'))
-        .color,
     };
   });
   log('row menu:', JSON.stringify(menu));
   check(menu.universal, 'the row menu is the universal .pd-menu');
   check(
-    menu.items.join(',') === 'Reveal in Finder,Export…,Copy path,Delete',
-    `Reveal · Export · Copy path · Delete in the menu (${menu.items.join(',')})`,
+    menu.items.join(',') === 'Show in Finder,Export…,Copy path,Move to Trash…',
+    `Show in Finder · Export · Copy path · Move to Trash in the menu (${menu.items.join(',')})`,
   );
   check(
     menu.shadowLayers >= 3 && menu.edge !== '',
@@ -447,8 +435,8 @@ try {
     () => document.querySelector('[data-testid="delete-model-dialog"]')?.textContent ?? '',
   );
   check(
-    /Delete microsoft\/TRELLIS\.2-4B\?/.test(dlg) && /Don.t show again/.test(dlg),
-    `the dialog names the model and offers don't-show-again (${dlg.slice(0, 80)})`,
+    /Remove TRELLIS.*\?/.test(dlg) && /Trash/.test(dlg) && /Don.t ask again/.test(dlg),
+    `the dialog names the model in words and offers don't-ask-again (${dlg.slice(0, 100)})`,
   );
   writeFileSync(path.join(SHOT_DIR, '04-delete-dialog.png'), await win.screenshot());
   await win.click('[data-testid="delete-model-dontask"]');
@@ -465,14 +453,16 @@ try {
     .catch(() => '');
   check(/Trash/.test(noteText ?? ''), `the page says it went to the Trash (${noteText})`);
   const setting = await win.evaluate(() => window.piDesktop.invoke('settings:get', undefined));
-  check(setting.hideDeleteModelConfirm === true, 'don’t-show-again is remembered');
+  check(setting.hideDeleteModelConfirm === true, 'don’t-ask-again is remembered');
 
-  // 5. Select mode: tick a whole folder and a model, Delete (n) in the toolbar;
-  //    with the confirmation off it goes straight to the Trash.
+  // 5. Select mode: tick a whole folder and another, Move to Trash (n) in the
+  //    toolbar; with the confirmation off it goes straight to the Trash.
   await win.click('[data-testid="storage-select-mode"]');
   await win.waitForTimeout(150);
-  await win.click('[data-testid="storage-row-modality"][data-path$="/Audio"] .pd-storage-twisty');
-  await win.waitForTimeout(150);
+  await win.click(
+    '[data-testid="storage-row-modality"][data-path$="/Audio"] button[aria-expanded]',
+  );
+  await win.waitForTimeout(350);
   await win
     .locator(
       '[data-testid="storage-row-modality"][data-path$="/Audio"] [data-testid="storage-select"]',
@@ -496,7 +486,7 @@ try {
   }));
   log('selection:', JSON.stringify(sel));
   check(
-    sel.del === 'Delete (2)' && sel.exp === 'Export (2)',
+    sel.del === 'Move to Trash (2)' && sel.exp === 'Export (2)',
     `the toolbar counts the selection (${sel.del} / ${sel.exp})`,
   );
   check(

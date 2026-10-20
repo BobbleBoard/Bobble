@@ -1,45 +1,42 @@
 /**
- * THE QUANT ROW — pick which file of a model actually gets downloaded.
+ * WHICH FILE OF A MODEL TO GET — and the one button that gets it.
  *
  * THE FIT VERDICT AND THE RECOMMENDATION ARE NOT RE-DECIDED HERE.
  * `recommendedQuant` / `quantFit` in settings/model-manager-logic.ts own the RAM
- * maths that accounts for the projector and the launch context. This component
- * asks them and draws the answer; a second opinion about what fits is the one
- * thing it must not introduce.
+ * maths (the projector, the launch context, the Unsloth-style three-key order).
+ * This component asks them and draws the answer.
  *
- * WHAT THE LIST LOOKS LIKE, per the user, and why each part is that way:
+ * WHAT CHANGED (2026-10-19). The user: the model manager "needs to be more user
+ * friendly unless they want it to be technical." The pane used to show a
+ * headline Download button AND, under it, a quant row with a second Download
+ * button. It read "Q8_0 8.9 GB" with a coloured dot whose meaning lived in a
+ * tooltip. Now:
  *
- *   - "make it so that the quants are all in order of size, largest to smallest
- *     top to bottom". So the body is a plain size sort. It deliberately does NOT
- *     use `orderQuantsForDisplay`, whose three-key sort (downloaded → fit class →
- *     quality) exists to put the best choice first — a job now done by the pinned
- *     row above, which frees the list to be predictable instead of clever.
+ *   - ONE ACTION. The block owns the headline button: Download, then the bar
+ *     with its X while it runs, then "On this Mac" with Use once it is here.
+ *   - THE FIT IN WORDS, beside its dot: "Balanced · 5.2 GB download · fits this
+ *     Mac". The dot's tooltip still shows the working.
+ *   - THE QUANT NAMES ARE POWER MODE'S. In user mode the file is a quality
+ *     ("Balanced", "High quality") and the version list sits behind "Show
+ *     details". In power mode the raw names show and the list is always there.
  *
- *   - "at the top there is a line ____ and then above a single out of order quant
- *     that says 'reccomended' next to it. there is a duplicate of this one in
- *     order in the lower part of the dropdown… though that downloads the same
- *     item it acts as a seperate highlight if clicked in the dropdown, nothing
- *     about its display changes however." So a selection is (quant, WHERE it was
- *     clicked): two rows can name the same file and highlight independently, and
- *     the in-list copy carries no badge.
- *
- *   - "do not show 'tight will swap' or 'wont fit' unless a user hovers over the
- *     colored dot". The verdict is the dot's tooltip; the right-hand column is
- *     the file SIZE, which is what you are actually choosing between.
- *
- *   - "hover effect needs to be around same height as the download button" — the
- *     rows take their height from the button beside them rather than the shared
- *     menu row height. That is the one measurement here that is genuinely local,
- *     so it lives in a `.pd-quant-menu` rule rather than in the shared recipe.
+ * WHAT DID NOT CHANGE, per the user's earlier notes on this list. It is ordered
+ * largest to smallest, with the recommendation pinned above a rule. A
+ * selection is (quant, WHERE it was clicked), so the pinned row and its twin
+ * highlight independently. Rows take the hover height of the button beside
+ * them (`.pd-quant-menu`).
  */
-import { IconCheck, IconChevronDown, Tooltip } from '@bobble/ui';
+import { IconCheck, IconChevronDown, IconChevronRight, Tooltip } from '@bobble/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cx } from '../onboarding/cx';
 import { type QuantOption, quantFit, recommendedQuant } from '../settings/model-manager-logic';
+import { DownloadBar } from './DownloadBar';
+import { fitWords, quantWords } from './model-words';
 import { compactBytes } from './models-layout';
+import { Pill } from './Pill';
 import { useOutsideClose } from './use-outside-close';
 
-/** Tone → the dot's colour. `default` means "we could not tell". */
+/** Tone → the dot's colour in the menu rows. `default` means "we could not tell". */
 const TONE_CLASS: Record<string, string> = {
   success: 'bg-status-success-fg',
   warning: 'bg-status-warning-fg',
@@ -61,9 +58,21 @@ export interface QuantPickerProps {
   readonly isDownloaded?: (quant: string) => boolean;
   readonly loading?: boolean;
   readonly format?: string;
-  /** Called with the quant to fetch; undefined while none is resolvable. */
+  /** Called with the quant to fetch. */
   readonly onDownload: (quant: string | undefined) => void;
   readonly downloading?: boolean;
+  /** Raw quant names, the format, and the version list always open. */
+  readonly power?: boolean;
+  /** The transfer in flight for this model, for the bar that replaces the button. */
+  readonly progress?: {
+    readonly fraction: number | null;
+    readonly received?: number;
+    readonly total?: number | null;
+    readonly eta?: string;
+  };
+  readonly onCancel?: () => void;
+  /** Put an on-disk quant to work (the chat model). */
+  readonly onUse?: (quant: string) => void;
 }
 
 export function QuantPicker({
@@ -76,13 +85,16 @@ export function QuantPicker({
   format,
   onDownload,
   downloading = false,
+  power = false,
+  progress,
+  onCancel,
+  onUse,
 }: QuantPickerProps) {
   const fitInput = useMemo(
     () => ({ totalRamGB, modelMaxContext, mmprojBytes }),
     [totalRamGB, modelMaxContext, mmprojBytes],
   );
-  /* Largest → smallest, as asked. Ties break on name so the list cannot reorder
-     itself between renders. */
+  /* Largest → smallest, as asked. Ties break on name so the list cannot reorder. */
   const ordered = useMemo(
     () => [...options].sort((a, b) => b.bytes - a.bytes || a.quant.localeCompare(b.quant)),
     [options],
@@ -94,54 +106,50 @@ export function QuantPicker({
 
   const [picked, setPicked] = useState<Pick | undefined>(undefined);
   const [open, setOpen] = useState(false);
+  const [details, setDetails] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useOutsideClose(open, rootRef, close);
 
-  /* The recommendation moves when the model changes, so an explicit choice is
-     cleared rather than carried onto a different model's ladder. */
+  /* A different model's ladder clears an explicit choice. */
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset on ladder change
   useEffect(() => {
     setPicked(undefined);
   }, [options]);
 
-  /* Nothing picked means the recommendation — so pressing Download without ever
-     opening this gets the right file. */
-  const active = ordered.find((o) => o.quant === (picked?.quant ?? best?.quant)) ?? best;
-  const activeFit =
-    active === undefined ? undefined : quantFit({ ...fitInput, modelBytes: active.bytes });
-  const activeOnDisk = active !== undefined && isDownloaded(active.quant);
+  const name = (quant: string) => (power ? quant : quantWords(quant).label);
 
   if (loading) {
+    /* The same shape as the loaded block, so nothing below moves when it lands. */
     return (
-      <div
-        className="mt-3 flex items-center gap-2 rounded-xl border border-border-subtle bg-bg-inset px-3 py-2.5 text-footnote text-text-muted"
-        data-testid="quant-picker-loading"
-      >
-        Loading files…
+      <div className="mt-4 flex flex-col gap-3" data-testid="quant-picker-loading">
+        <div className="pd-fit">
+          <span className="pd-fit-dot" />
+          <span className="text-text-muted">Checking which version fits this Mac…</span>
+        </div>
+        <div className="pd-pane-actions">
+          <button type="button" className="pd-model-btn pd-model-btn--md" disabled>
+            Download
+          </button>
+        </div>
       </div>
     );
   }
 
+  /* Nothing picked means the recommendation — Download without opening the list gets the right file. */
+  const active = ordered.find((o) => o.quant === (picked?.quant ?? best?.quant)) ?? best;
   if (active === undefined) {
-    /*
-     * NOTHING TO PICK FROM MEANS NOTHING TO DRAW.
-     *
-     * An MLX or safetensors repo publishes no quant ladder, and this used to
-     * answer that with a full-width bordered slab reading "No downloadable
-     * files listed." — directly under a Download button that works fine. The
-     * picker is an optional refinement of a choice already made above it, so
-     * its absence is not news; the slab only managed to make a working card
-     * look broken.
-     */
+    // No ladder (an MLX or safetensors repo): nothing to choose between, so nothing to draw.
     return null;
   }
+  const activeFit = quantFit({ ...fitInput, modelBytes: active.bytes });
+  const activeOnDisk = isDownloaded(active.quant);
+  const fitText = fitWords(activeFit.tone);
+  const busy = downloading || progress !== undefined;
 
-  /** One row. `pinned` carries the badge; its twin in the list below does not. */
+  /** One row of the version list. `pinned` carries the badge; its twin below does not. */
   const row = (o: QuantOption, from: 'pinned' | 'list') => {
     const fit = quantFit({ ...fitInput, modelBytes: o.bytes });
-    // With nothing picked yet, the pinned row is the one that is live — it is
-    // what Download would fetch.
     const here =
       picked === undefined
         ? from === 'pinned' && o.quant === best?.quant
@@ -156,26 +164,23 @@ export function QuantPicker({
           setPicked({ quant: o.quant, from });
           setOpen(false);
         }}
-        className={cx(
-          'pd-menu-item',
-          // Selected reads as hover PLUS a little more weight, so the current
-          // choice is legible without introducing a second colour to the menu.
-          here && 'bg-bg-hover font-medium',
-        )}
+        className={cx('pd-menu-item', here && 'bg-bg-hover font-medium')}
       >
         <Tooltip label={fit.detail ?? fit.label} side="left">
           <span className={cx('h-2 w-2 shrink-0 rounded-full', TONE_CLASS[fit.tone])} />
         </Tooltip>
-        <span className="min-w-0 flex-1 truncate">{o.quant}</span>
+        <span className="min-w-0 flex-1 truncate">
+          {name(o.quant)}
+          {power ? null : <span className="ml-2 text-caption text-text-muted">{o.quant}</span>}
+        </span>
         {from === 'pinned' ? (
           <span className="shrink-0 rounded-full border border-border-default px-1.5 text-caption text-text-secondary">
             Recommended
           </span>
         ) : null}
         {isDownloaded(o.quant) ? (
-          <span className="shrink-0 text-caption text-text-muted">on disk</span>
+          <span className="shrink-0 text-caption text-text-muted">on this Mac</span>
         ) : null}
-        {/* The SIZE, not the verdict — the verdict is on the dot's tooltip. */}
         <span
           data-testid="quant-size"
           data-bytes={o.bytes}
@@ -188,89 +193,42 @@ export function QuantPicker({
     );
   };
 
-  return (
-    <div className="relative mt-3" ref={rootRef} data-testid="quant-picker">
-      <div className="flex items-center gap-2.5 rounded-xl border border-border-subtle bg-bg-inset px-3 py-2.5">
-        <Tooltip
-          label={activeFit?.detail ?? activeFit?.label ?? 'Fit unknown for this file.'}
-          side="top"
-        >
-          <span
-            data-testid="quant-fit-dot"
-            data-tone={activeFit?.tone ?? 'default'}
-            className={cx(
-              'h-2 w-2 shrink-0 rounded-full',
-              TONE_CLASS[activeFit?.tone ?? 'default'],
-            )}
-          />
-        </Tooltip>
-
-        <button
-          type="button"
-          data-testid="quant-current"
-          onClick={() => setOpen((v) => !v)}
-          disabled={ordered.length < 2}
-          className={cx(
-            // The hover fills a real target around the words (the user: "much
-            // more fitting, significantly larger all around"), grown outward so
-            // the row's text barely moves.
-            'pd-focusable -my-1.5 -ml-1 flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors',
-            ordered.length < 2 ? 'cursor-default' : 'hover:bg-bg-hover',
+  const chooser = (
+    <div className="relative" ref={rootRef}>
+      <button
+        type="button"
+        data-testid="quant-current"
+        onClick={() => setOpen((v) => !v)}
+        disabled={ordered.length < 2}
+        /* The hover fills a real target around the words (the user: "much more
+           fitting, significantly larger all around"). The trigger is the whole
+           version row now, so the fill is the row: rounded-lg, a generous
+           px-3 py-2.5, and nothing inside it moves on hover. */
+        className={cx(
+          'pd-focusable flex w-full min-w-0 items-center gap-2 rounded-lg border border-border-subtle bg-bg-inset px-3 py-2.5 text-left transition-colors',
+          ordered.length < 2 ? 'cursor-default' : 'hover:bg-bg-hover',
+        )}
+      >
+        <span className="shrink-0 text-footnote text-text-muted">Version</span>
+        <span className="min-w-0 flex-1 truncate text-footnote font-medium text-text-primary">
+          {name(active.quant)}
+          {power ? null : (
+            <span className="ml-1.5 font-normal text-text-muted">{active.quant}</span>
           )}
-        >
-          <span className="truncate font-medium text-footnote text-text-primary">
-            {active.quant}
+        </span>
+        {power && format !== undefined ? (
+          <span className="shrink-0 rounded-md bg-bg-raised px-1.5 py-0.5 text-caption text-text-secondary">
+            {format}
           </span>
-          {format !== undefined ? (
-            <span className="shrink-0 rounded-md bg-bg-raised px-1.5 py-0.5 text-caption text-text-secondary">
-              {format}
-            </span>
-          ) : null}
-          {/* The closed row states the SIZE. It used to say "Fits" / "Tight, will
-              swap" here, which the user asked to keep to the dot's tooltip. */}
-          <span className="shrink-0 text-footnote text-text-muted tabular-nums">
-            {compactBytes(active.bytes)}
-          </span>
-          {ordered.length > 1 ? (
-            <IconChevronDown size={14} className="shrink-0 text-text-muted" />
-          ) : null}
-        </button>
-
-        {/*
-         * THE STATE OF THE FILE THIS ROW NAMES, not of the repo it came from.
-         *
-         * `installed` was a per-REPO boolean, so owning a model at Q3_K_M put
-         * "Installed" on the BF16 row — 47 GB nobody had fetched, reported as
-         * already here. The picker is the one control on the page whose whole
-         * job is telling quants apart, so it is the last place that can afford
-         * to answer at repo granularity.
-         */}
-        <button
-          type="button"
-          data-testid="quant-download"
-          disabled={downloading || activeOnDisk}
-          onClick={() => onDownload(active.quant)}
-          className={cx(
-            'pd-focusable shrink-0 rounded-full px-3 py-1.5 text-footnote transition-opacity',
-            activeOnDisk
-              ? 'bg-bg-active text-text-muted'
-              : 'bg-accent-primary text-text-on-accent hover:opacity-90',
-          )}
-        >
-          {/* "Starting…" forever was the old story here, and it now sits under a
-              bar that is reporting real bytes — two controls disagreeing about
-              the same transfer. The headline action owns the progress; this one
-              just steps back while it runs. */}
-          {activeOnDisk ? 'On disk' : downloading ? 'Downloading…' : 'Download'}
-        </button>
-      </div>
-
+        ) : null}
+        <span className="shrink-0 text-footnote text-text-muted tabular-nums">
+          {compactBytes(active.bytes)}
+        </span>
+        {ordered.length > 1 ? (
+          <IconChevronDown size={14} className="shrink-0 text-text-muted" />
+        ) : null}
+      </button>
       {open ? (
-        /*
-         * No full-screen close overlay — see use-outside-close.ts. That overlay
-         * sat under the pointer across the whole window, which is what stopped
-         * the model card behind this from scrolling while the menu was open.
-         */
         <div
           data-testid="quant-menu"
           className="pd-menu pd-quant-menu absolute top-full right-0 left-0 z-20 mt-1 max-h-[360px]"
@@ -283,6 +241,104 @@ export function QuantPicker({
           ) : null}
           {ordered.map((o) => row(o, 'list'))}
         </div>
+      ) : null}
+    </div>
+  );
+
+  return (
+    <div className="mt-4 flex flex-col gap-3" data-testid="quant-picker">
+      {/* The fit, in words. */}
+      <div className="pd-fit" data-testid="quant-fit">
+        <Tooltip label={activeFit.detail ?? activeFit.label} side="top">
+          <span className="pd-fit-dot" data-testid="quant-fit-dot" data-tone={activeFit.tone} />
+        </Tooltip>
+        <span>
+          {name(active.quant)} · {compactBytes(active.bytes)}
+          {activeOnDisk ? ' on this Mac' : ' download'}
+          {fitText === '' ? '' : ` · ${fitText}`}
+        </span>
+      </div>
+
+      {/* The one action: Download → the bar → On this Mac + Use. */}
+      <div className="pd-pane-actions">
+        {activeOnDisk ? (
+          <>
+            <Pill tone="success" icon={<IconCheck size={11} />} testid="quant-on-disk">
+              On this Mac
+            </Pill>
+            {onUse !== undefined ? (
+              <button
+                type="button"
+                className="pd-model-btn pd-model-btn--md"
+                onClick={() => onUse(active.quant)}
+                data-testid="quant-use"
+              >
+                Use
+              </button>
+            ) : null}
+          </>
+        ) : busy ? (
+          <span className="flex min-w-0 flex-1 items-center" data-testid="detail-download-progress">
+            <DownloadBar
+              grow
+              fraction={
+                progress !== undefined && progress.fraction !== null && progress.fraction > 0
+                  ? progress.fraction
+                  : null
+              }
+              received={progress?.received}
+              total={progress?.total}
+              eta={progress?.eta}
+              testid="detail-download-bar"
+              onCancel={() => onCancel?.()}
+            />
+          </span>
+        ) : (
+          /* Two names for the one button: it is both the pane's headline
+             Download (`detail-download`) and the picker's (`quant-download`),
+             which used to be two buttons. */
+          <span className="inline-flex" data-testid="quant-download">
+            <button
+              type="button"
+              data-testid="detail-download"
+              onClick={() => onDownload(active.quant)}
+              className="pd-model-btn pd-model-btn--md"
+            >
+              Download
+            </button>
+          </span>
+        )}
+      </div>
+
+      {/* The versions: power mode's always; user mode's behind Show details. */}
+      {ordered.length > 1 ? (
+        power ? (
+          chooser
+        ) : (
+          <div>
+            <button
+              type="button"
+              className="pd-disclose"
+              aria-expanded={details}
+              onClick={() => setDetails((v) => !v)}
+              data-testid="quant-details"
+            >
+              <IconChevronRight size={13} />
+              {details ? 'Hide details' : 'Show details'}
+            </button>
+            <div className="pd-hub-reveal" data-open={details} inert={!details}>
+              <div>
+                <div className="pt-2">
+                  {chooser}
+                  <p className="mt-2 mb-0 text-caption text-text-muted">
+                    Smaller versions download faster and leave more room; bigger ones are a little
+                    sharper. The recommended one is the best fit for this Mac.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )
       ) : null}
     </div>
   );

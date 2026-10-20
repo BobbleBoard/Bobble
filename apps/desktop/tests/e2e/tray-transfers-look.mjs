@@ -235,8 +235,9 @@ try {
       probe.style.color = 'var(--pd-status-danger-fg)';
       document.body.append(probe);
       const danger = getComputedStyle(probe).color;
-      // The bar is the SOLID status blue, not the text blue (the user: "why such a pale blue").
-      probe.style.color = 'var(--pd-status-info-solid)';
+      // The bar is the app's teal (2026-10-19), as the ring round the tray button:
+      // teal is the app at work. It was the solid status blue before that.
+      probe.style.color = 'var(--pd-accent-primary)';
       const info = getComputedStyle(probe).color;
       probe.style.color = 'var(--pd-text-primary)';
       const primary = getComputedStyle(probe).color;
@@ -268,7 +269,7 @@ try {
       check(r.barH !== null && r.barH <= 4, `${r.key}: a thin bar (${r.barH}px)`);
       check(r.titleColor === card.primary, `${r.key}: the operation in the primary ink`);
       if (!r.indeterminate)
-        check(r.fill === card.info, `${r.key}: the fill is the blue (${r.fill})`);
+        check(r.fill === card.info, `${r.key}: the fill is the teal (${r.fill})`);
       if (r.key !== 'module:image')
         check(r.x === card.danger, `${r.key}: a red X (${r.x} vs ${card.danger})`);
     }
