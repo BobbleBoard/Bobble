@@ -71,6 +71,7 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
+- **Roadmap §6 filled in** (the user's tuning brief): what the tuned model must be, and where the data comes from. Online RL in the full harness won't fit one 3090 Ti, so the plan uses a local teacher with a richer brief, keeps only verified runs, adds pairs from the harness's own corrections, and runs GRPO only on short decisions. Scouted: the DLite drafter (strong agentic acceptance; CUDA-only release), REMORY (compaction memory; needs soft-token serving). FlashMask-3 is not for us.
 - **Sources in the overview rail** (`57867744`): the Sources card left the chat for a Sources section in the rail (newest first, one row per page, five then Show all). A harness note no longer shows as a page's description. `sources-rail-look.mjs`; images in `deliverables/sources-rail-2026-10-19/`.
 - **The Wordle-clone run, replayed and fixed at the call** (`4d748280`; `wordle-clone-probe.mjs`, logs in `deliverables/wordle-clone-2026-10-19/`).
   - No nudge answers an aborted turn. "You ended by saying … the turn stopped there" had blamed the model for a stop it never made.

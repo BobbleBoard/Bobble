@@ -137,6 +137,56 @@ The process, in order:
 Steps 1–3 need no new hardware and are worth doing before stage 5; the
 "strictly after 5" line above applies to training across connected machines.
 
+**What the tuned model should be** (the user, 2026-10-20): efficient and fast,
+direct and to the point; keeps the user updated as it works; reads ambiguity
+well (when to assume and say so, when to ask); uses the connectors (Blender,
+computer use, browser, office) across tasks from quick to large and complex;
+and careful before anything destructive, the way a good assistant hesitates
+before deleting.
+
+**Where the data comes from.** Online RL inside the real harness is not
+viable on one 24 GB GPU. Memory is not the limit: a 4B LoRA fits. Rollouts
+are: a real task takes minutes, a group of eight per prompt makes one step an
+hour. So, in order:
+1. **A local teacher in the real harness, with a richer prompt than the
+   student gets.** Qwen3.8 27B (or the strongest model the 3090 Ti box runs)
+   drives Bobble headlessly over the task bank, given an extra behaviour brief
+   (progress lines, caution rules, how to treat ambiguity). The student is
+   trained WITHOUT that brief, and with a much shorter harness prompt, so the
+   behaviour and most of the 1.8–9.4k-token preamble move into the weights:
+   faster turn 1 and more room in the window. Teachers are local, like
+   everything else.
+2. **Keep only what verifiably worked** (rejection sampling / expert
+   iteration): a check per task (the file exists and runs, the server answers,
+   the Blender scene holds the object, the computer-use end state is right),
+   and prefer the shortest successful run. Repeat with the tuned student as
+   its own generator.
+3. **Pairs from the harness's own corrections** for DPO/KTO: every step the
+   harness blocked or nudged (nested folder, `&` server, raw curl, unread
+   overwrite, rm outside the folder) against the corrected step.
+4. **Short-episode RL where it is viable**: single decisions with rule-checked
+   rewards, seconds per rollout, GRPO with LoRA on the 3090 Ti. Confirm or act
+   before a destructive step; ask or proceed on an ambiguous request; the right
+   path; the tool-call format; brevity.
+5. **The user's own sessions, opt-in and local**: a correction right after a
+   turn ("it hung", "use a real dictionary") marks that turn as a negative.
+
+Destructive scenarios and computer-use runs only in a throwaway home or a
+macOS VM, never on real files. Measured on the fixed benchmark: success, wall
+time, tokens per task, and harness interventions per task (the habits).
+
+**Drafters to try first.** DLite (arXiv 2610.23787, MIT): a history-free
+drafter for agentic workloads. It reuses the target's hidden states and keeps
+no draft KV. Reported acceptance on SWE-Bench (Qwen3-4B) is 3.15 against
+DSpark's 1.89. A Qwen3.5-4B checkpoint is out, but the release is inference
+code for CUDA only; its training framework (LiteSpec) is not public yet.
+Needs a port to llama.cpp or MLX before Bobble can use it.
+
+**Watch: REMORY** (arXiv 2610.11287, MIT): a 1.9B memory network that adds
+soft tokens after a compaction summary for Qwen3.8 27B. It is aimed at our
+compaction problem, but serving it needs soft-token input (SGLang today), so
+it is not usable on our engines without work.
+
 ---
 
 ## Product track, beside the path
