@@ -28,7 +28,6 @@ import { useSettingsStore } from '../state/settings-store';
 import { useStoreModels } from '../state/store-models';
 import { byKind, type MacModel, macMatches, macModels } from './mac-models';
 import { addedWords, fitWords, KIND_WORDS } from './model-words';
-import { hueForOutput } from './Pill';
 import {
   RemoveDialog,
   type RemoveTarget,
@@ -58,11 +57,7 @@ function doesWords(m: MacModel): string {
 function Face({ m, size = 32 }: { m: MacModel; size?: number }) {
   if (m.org !== '') return <OrgAvatar org={m.org} size={size} />;
   return (
-    <span
-      className="pd-kind-icon"
-      data-hue={hueForOutput(m.kind)}
-      style={{ width: size, height: size }}
-    >
+    <span className="pd-kind-icon" style={{ width: size, height: size }}>
       {categoryIcon(m.kind, Math.round(size * 0.5))}
     </span>
   );

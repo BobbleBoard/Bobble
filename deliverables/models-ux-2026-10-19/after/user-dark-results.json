@@ -21,7 +21,7 @@
   "familyOpen": {
     "from": 1194,
     "to": 1459,
-    "maxJump": 19,
+    "maxJump": 18,
     "frames": 85
   },
   "detailAfterPick": "Gemma 4 E4B",

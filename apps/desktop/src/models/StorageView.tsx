@@ -52,7 +52,6 @@ import type { StorageNode, StorageOverview } from '../../electron/storage/storag
 import { OrgAvatar } from '../settings/brand-icons';
 import { formatBytes } from '../settings/model-manager-logic';
 import { useSettingsStore } from '../state/settings-store';
-import { hueForOutput } from './Pill';
 import {
   RemoveDialog,
   type RemoveTarget,
@@ -175,10 +174,6 @@ function tildify(p: string): string {
   return m === null ? p : `~${m[1] ?? ''}`;
 }
 
-const CATEGORY_OUTPUT: Partial<
-  Record<StorageCategoryId, 'text' | 'image' | 'video' | 'audio' | '3d'>
-> = { text: 'text', image: 'image', video: 'video', audio: 'audio', '3d': '3d' };
-
 /** The category's mark: the sidebar's modality glyphs, so a shelf reads as the room it feeds. */
 export function categoryIcon(id: StorageCategoryId, size = 16): ReactNode {
   switch (id) {
@@ -206,13 +201,8 @@ function ItemFace({ item, size = 32 }: { item: StorageItem; size?: number }) {
   const org = item.node.meta?.org ?? recommendedFor(item.node.meta?.repo)?.family.org;
   if (org !== undefined && org !== '' && item.kind === 'model')
     return <OrgAvatar org={org} size={size} />;
-  const out = CATEGORY_OUTPUT[item.category];
   return (
-    <span
-      className="pd-kind-icon"
-      data-hue={out === undefined ? undefined : hueForOutput(out)}
-      style={{ width: size, height: size }}
-    >
+    <span className="pd-kind-icon" style={{ width: size, height: size }}>
       {categoryIcon(item.category, Math.round(size * 0.5))}
     </span>
   );
@@ -523,15 +513,7 @@ export function StorageView({
           style={sealed ? { cursor: 'default' } : undefined}
         >
           {sealed ? <span style={{ width: 14 }} /> : <IconChevronRight size={14} />}
-          <span
-            className="pd-kind-icon"
-            data-hue={
-              CATEGORY_OUTPUT[cat.id] === undefined
-                ? undefined
-                : hueForOutput(CATEGORY_OUTPUT[cat.id] as string)
-            }
-            style={{ width: 28, height: 28 }}
-          >
+          <span className="pd-kind-icon" style={{ width: 28, height: 28 }}>
             {categoryIcon(cat.id, 15)}
           </span>
           <span className="pd-st-cat-label">
