@@ -133,6 +133,21 @@ describe('parseFetchedPages', () => {
     ]);
     expect(parseFetchedPages('Fetch failed: HTTP 404 Not Found')).toEqual([]);
   });
+
+  it("never takes the harness's own notes for the page's words", () => {
+    // SEEN 2026-10-19: a page with no article text, then the unread-flag note.
+    const note =
+      'Note: --out is not an argument of `web fetch`, so it did nothing. ' +
+      'It takes --url — `web fetch --help` says what each does.';
+    const empty = `# Empty\nURL: https://a.example/p\n\n${note}`;
+    expect(parseFetchedPages(empty)).toEqual([{ url: 'https://a.example/p', title: 'Empty' }]);
+
+    const annotated =
+      '# Page\nURL: https://b.example/p\n\n[What this output says: exit code 2;\n' +
+      'start from this, not from what you expected.]\n\nThe real opening.\n\n' +
+      note;
+    expect(parseFetchedPages(annotated)[0]?.snippet).toBe('The real opening.');
+  });
 });
 
 describe('collectTurnSources', () => {

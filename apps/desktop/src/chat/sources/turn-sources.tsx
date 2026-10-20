@@ -6,12 +6,13 @@
  * one at a time, several per turn, with no idea which turn they belong to.
  * AssistantGroup knows (it holds the turn's calls and their results), so it
  * provides them here and everything below — the chips in any of the turn's
- * text segments, and the Sources card at its end — reads the same list.
+ * text segments — reads the same list. The Sources card lives in the overview
+ * rail (chat/overview/SourcesCard), over the whole chat: {@link chatSources}.
  *
  * Outside a turn (a thought, a user bubble, a corp brief) there is no provider,
  * no source is known, and every link stays an ordinary link.
  */
-import type { AssistantMsg, ToolResultMsg } from '@bobble/engine';
+import type { AssistantMsg, ChatMsg, ToolResultMsg } from '@bobble/engine';
 import { createContext, type ReactNode, useContext, useMemo } from 'react';
 import { CITE_TAG, rehypeCitations } from './rehype-citations';
 import {
@@ -71,6 +72,32 @@ export function buildTurnSources(
   const byKey = new Map(sources.map((s) => [s.key, s] as const));
   const cited = linkedKeys(answerText(group)).filter((k) => byKey.has(k));
   return { ordered: orderForCard(sources, cited), byKey, cited };
+}
+
+/**
+ * Every page the whole chat saw, for the overview's Sources card: the newest
+ * turn first, each turn in its own card order, a page seen in several turns
+ * listed once, where it was seen last. A user message starts a turn.
+ */
+export function chatSources(messages: readonly ChatMsg[]): TurnSource[] {
+  const turns: AssistantMsg[][] = [[]];
+  const resultFor = new Map<string, ToolResultMsg>();
+  for (const m of messages) {
+    if (m.kind === 'user') turns.push([]);
+    else if (m.kind === 'assistant') turns[turns.length - 1]?.push(m);
+    else if (m.kind === 'toolResult') resultFor.set(m.toolCallId, m);
+  }
+  const out: TurnSource[] = [];
+  const taken = new Set<string>();
+  for (const group of turns.reverse()) {
+    if (group.length === 0) continue;
+    for (const s of buildTurnSources(group, resultFor).ordered) {
+      if (taken.has(s.key)) continue;
+      taken.add(s.key);
+      out.push(s);
+    }
+  }
+  return out;
 }
 
 export function TurnSourcesProvider({

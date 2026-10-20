@@ -32,7 +32,6 @@ import { effectiveToolName, estimateFor, type JobKind, jobKindForTool, jobView }
 import { Markdown, TurnCardsContext } from './markdown';
 import { PendingChartCard, pendingChartArgs } from './PendingChartCard';
 import { PendingDiagramCard } from './PendingDiagramCard';
-import { SourcesCard } from './sources/SourcesCard';
 import { TurnSourcesProvider } from './sources/turn-sources';
 import { ThreadActivityChain } from './ThreadActivity';
 import { ThreadMedia } from './ThreadMedia';
@@ -222,11 +221,6 @@ export function AssistantGroup({
    * from the node's state rather than from rows happening to be still.
    */
   const streaming = live ?? group.some((m) => m.isStreaming === true);
-  // Whether this turn was still being written while on screen: what it adds as
-  // it finishes (the sources under it) comes up into place then; a turn
-  // switched back to is simply there.
-  const sawStreaming = useRef(streaming);
-  if (streaming) sawStreaming.current = true;
   // Owner-scoped result per tool-call id (avoids a bare-id collision with a
   // provider-reused toolCallId in a later user turn).
   const resultForBlock = new Map<string, ToolResultMsg>();
@@ -480,12 +474,11 @@ export function AssistantGroup({
   /*
    * THE PAGES THIS TURN SAW, for its citations. The user (2026-09-24): "source
    * citing (for research and such, examples from google search summary
-   * shown)". Links to them become chips in the text, and a finished answer
-   * that used the web ends with a Sources card (./sources). The corp feed
-   * (J3: text, thoughts and rows only) keeps the chips, which are text, and
-   * leaves out the card, which is a widget.
+   * shown)". Links to them become chips in the text (TurnSourcesProvider,
+   * below). The list of every page the chat read is not drawn here: it lives in
+   * the overview rail (overview/SourcesCard) — the user, 2026-10-19: "should be
+   * part of the session overview rail on the right, not put outright".
    */
-  const answered = segments.some((s) => s.kind === 'text');
   /*
    * THE CARDS AT THE FOOT OF THE REPLY. The user (2026-10-01, a student's circle
    * reply with the page's card ABOVE the words that explained it): "inline card
@@ -838,9 +831,6 @@ export function AssistantGroup({
         // Never the engine's words in red: what happened, plainly, and the fix
         // on a button (turn-problem.ts). The raw text sits under Details.
         <TurnProblemCard problem={problem} {...(onRetry !== undefined ? { onRetry } : {})} />
-      ) : null}
-      {!streaming && answered && !suppressInlineArtifacts ? (
-        <SourcesCard arriving={sawStreaming.current} />
       ) : null}
       {/* Every presented card, drawn once into its home — which the place it
           stands now has adopted (CardSlot). With the call it came from, for a

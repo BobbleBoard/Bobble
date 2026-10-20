@@ -30,7 +30,7 @@ import { bestTitle, cleanTitle, siteLabel, type TurnSource } from './source-mode
 import { useSourceMeta } from './use-source-meta';
 
 /** The page opened in the system browser — the one way out of the app. */
-function openOutside(url: string): void {
+export function openOutside(url: string): void {
   void window.piDesktop.invoke('canvas:open-external', { url }).catch(() => undefined);
 }
 

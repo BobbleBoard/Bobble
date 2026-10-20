@@ -4,9 +4,9 @@
  * The user (2026-10-14): "there's this new sidebar sort of 'overview' thing
  * showing attachments and stats and such and quick controls on the right
  * panel now, it's separate from the canvas … let's see what we can do with
- * it". Five cards, each its own component and each built only from what the
+ * it". Six cards, each its own component and each built only from what the
  * chat really did or what is really set: Environment, Context, Outputs,
- * Changes, Background.
+ * Sources, Changes, Background.
  *
  * RIGHTMOST, after the canvas, so the canvas stays next to the conversation it
  * belongs to. Its width slides from 0 like the canvas rail and the studio
@@ -34,6 +34,7 @@ import { ContextCard } from './ContextCard';
 import { EnvironmentCard } from './EnvironmentCard';
 import { OutputsCard } from './OutputsCard';
 import { OVERVIEW_WIDTH, overviewPlacement } from './overview-logic';
+import { SourcesCard } from './SourcesCard';
 
 /** Longer than the width transition, so the cards stay through the slide out. */
 const EXIT_MS = 400;
@@ -161,6 +162,7 @@ export function OverviewPanel({
               <EnvironmentCard />
               <ContextCard />
               <OutputsCard cwd={cwd} />
+              <SourcesCard />
               <ChangesCard cwd={cwd} folder={folder} />
               <BackgroundCard />
             </>

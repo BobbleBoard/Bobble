@@ -167,6 +167,16 @@ function plainText(md: string): string {
     .trim();
 }
 
+/*
+ * THE HARNESS'S WORDS ARE NOT THE PAGE'S. A result can carry lines the harness
+ * appended for the model — "Note: --out is not an argument of `web fetch` …"
+ * (tool-cli `unreadFlagsNote`) and "[What this output says: …]"
+ * (failure-salience) — and a page with no article text would otherwise hand
+ * one of them to its row as the page's description. SEEN 2026-10-19.
+ */
+const HARNESS_NOTE = /^Note:\s/;
+const ANNOTATION_OPEN = /^\[What this output says:/i;
+
 /**
  * The pages in a fetch's text body. Several when one shell line fetched
  * several; none for "Fetch failed: …", which read nothing.
@@ -188,13 +198,21 @@ export function parseFetchedPages(text: string): FetchedPage[] {
     }
     // The article starts after the header block; stop at the next page's header.
     const body: string[] = [];
+    let annotation = false;
     for (let k = i + 1; k < lines.length && body.join(' ').length < 400; k += 1) {
       const line = (lines[k] ?? '').trim();
       if (/^URL:\s*https?:\/\//i.test(line) || /^#\s/.test(line)) {
         if (body.length > 0) break;
         continue;
       }
-      if (line === '' || /^\(content truncated\)$/i.test(line)) continue;
+      // An annotation can wrap; it runs to the line that closes its bracket.
+      if (annotation || ANNOTATION_OPEN.test(line)) {
+        annotation = !line.endsWith(']');
+        continue;
+      }
+      if (line === '' || HARNESS_NOTE.test(line) || /^\(content truncated\)$/i.test(line)) {
+        continue;
+      }
       body.push(line);
     }
     const snippet = plainText(body.join(' ')).slice(0, 280);
