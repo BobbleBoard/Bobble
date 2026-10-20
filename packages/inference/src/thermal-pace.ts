@@ -25,6 +25,8 @@ export interface ThermalReading {
   readonly fanRpm: number;
   /** ProcessInfo.thermalState: 0 nominal, 1 fair, 2 serious, 3 critical. */
   readonly thermalState: number;
+  /** The fans' minimum running speed (the SMC's `F0Mn`), when known. */
+  readonly fanMin?: number;
 }
 
 export interface PaceState {
@@ -36,6 +38,13 @@ export interface PaceState {
   readonly calm: number;
   /** Readings left before another back-off may happen (fans spin down slowly). */
   readonly cooldown: number;
+  /** Readings in a row spent at the floor with the fans still on. */
+  readonly floorFor?: number;
+  /**
+   * The fans are on for reasons that are not ours (other apps, charging, a warm
+   * room): only a fan speeding up past its minimum counts as our heat now.
+   */
+  readonly external?: boolean;
 }
 
 /** Never slower than this: a paced model still has to finish. */
@@ -46,14 +55,63 @@ const RAISE_AFTER = 4;
 const CEILING_RETRY_AFTER = 40;
 /** Readings to wait after a back-off: a fan takes a while to spin down. */
 const COOLDOWN = 8;
+/** Readings at the floor with the fans on before the heat is judged not ours (~2 min). */
+const EXTERNAL_AFTER = 40;
+/** How far the share may climb back while the fans run for someone else. */
+const EXTERNAL_CEILING = 0.6;
+/** A fan this far above its minimum is speeding up: that is heat we add. */
+const RAMP_FACTOR = 1.15;
 
 export const INITIAL_PACE: PaceState = { duty: 0.7, ceiling: 1, calm: 0, cooldown: 0 };
 
 const clamp = (x: number): number => Math.min(1, Math.max(MIN_DUTY, Math.round(x * 100) / 100));
 
 /** The next state after one reading. Pure; the caller owns the clock. */
-export function nextPace(state: PaceState, reading: ThermalReading): PaceState {
-  const hot = reading.fanRpm > 0 || reading.thermalState >= 1;
+export function nextPace(input: PaceState, reading: ThermalReading): PaceState {
+  let state = input;
+  /*
+   * MEASURED (the same Spark run): with the share at the floor the fans stayed
+   * at their minimum for eight minutes — the Mac was charging and other apps
+   * were busy — so the model ran at 30% for nothing. Two minutes at the floor
+   * with the fans on means the heat is someone else's: from then on only a fan
+   * speeding up past its minimum counts, and the share may climb back toward
+   * EXTERNAL_CEILING. Fans going off ends it.
+   */
+  const fansOn = reading.fanRpm > 0;
+  const ramping = reading.fanRpm > (reading.fanMin ?? 0) * RAMP_FACTOR && fansOn;
+  const atFloor = state.duty <= MIN_DUTY + 1e-9;
+  const floorFor = fansOn && atFloor ? (state.floorFor ?? 0) + 1 : 0;
+  const external =
+    fansOn &&
+    (state.external === true || (floorFor >= EXTERNAL_AFTER && reading.fanMin !== undefined));
+  if (external && reading.thermalState < 1) {
+    if (ramping) {
+      if (state.cooldown > 0)
+        return { ...state, calm: 0, cooldown: state.cooldown - 1, floorFor, external };
+      return {
+        ...state,
+        duty: clamp(state.duty - 0.15),
+        calm: 0,
+        cooldown: COOLDOWN,
+        floorFor,
+        external,
+      };
+    }
+    const calm = state.calm + 1;
+    const cap = Math.min(EXTERNAL_CEILING, Math.max(state.ceiling, EXTERNAL_CEILING));
+    if (state.duty < cap && calm >= RAISE_AFTER) {
+      return {
+        ...state,
+        duty: clamp(Math.min(cap, state.duty + 0.05)),
+        calm: 0,
+        cooldown: Math.max(0, state.cooldown - 1),
+        floorFor,
+        external,
+      };
+    }
+    return { ...state, calm, cooldown: Math.max(0, state.cooldown - 1), floorFor, external };
+  }
+  const hot = fansOn || reading.thermalState >= 1;
   if (hot) {
     // Serious is not a fan question any more: the floor, at once.
     if (reading.thermalState >= 2) {
@@ -62,19 +120,24 @@ export function nextPace(state: PaceState, reading: ThermalReading): PaceState {
         ceiling: clamp(Math.min(state.ceiling, state.duty) - 0.1),
         calm: 0,
         cooldown: COOLDOWN,
+        floorFor,
+        external: false,
       };
     }
-    if (state.cooldown > 0) return { ...state, calm: 0, cooldown: state.cooldown - 1 };
+    if (state.cooldown > 0) return { ...state, calm: 0, cooldown: state.cooldown - 1, floorFor };
     const ceiling = clamp(Math.min(state.ceiling, state.duty) - 0.05);
     return {
       duty: clamp(Math.min(state.duty, ceiling) - 0.2),
       ceiling,
       calm: 0,
       cooldown: COOLDOWN,
+      floorFor,
     };
   }
   const calm = state.calm + 1;
   const cooldown = Math.max(0, state.cooldown - 1);
+  // Fans off: whatever was external is over.
+  state = { ...state, floorFor: 0, external: false };
   if (state.duty < state.ceiling && calm >= RAISE_AFTER) {
     return {
       duty: clamp(Math.min(state.ceiling, state.duty + 0.05)),

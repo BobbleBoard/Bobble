@@ -30,10 +30,15 @@ export function thermalReader(helperPath: string): () => Promise<ThermalReading 
       execFile(helperPath, ['--thermal'], { timeout: 2_000 }, (err, stdout) => {
         if (err !== null) return resolve(null);
         try {
-          const j = JSON.parse(String(stdout)) as { fans?: number[]; thermalState?: number };
+          const j = JSON.parse(String(stdout)) as {
+            fans?: number[];
+            fanMin?: number;
+            thermalState?: number;
+          };
           resolve({
             fanRpm: Math.max(0, ...(j.fans ?? [])),
             thermalState: typeof j.thermalState === 'number' ? j.thermalState : 0,
+            ...(typeof j.fanMin === 'number' ? { fanMin: j.fanMin } : {}),
           });
         } catch {
           resolve(null);

@@ -49,3 +49,24 @@ describe('sliceFor', () => {
     expect(sliceFor(1)).toEqual({ runMs: 250, restMs: 0 });
   });
 });
+
+describe('nextPace — fans that are on for someone else', () => {
+  const atMin = { fanRpm: 2320, thermalState: 0, fanMin: 2317 };
+  const ramping = { fanRpm: 3200, thermalState: 0, fanMin: 2317 };
+
+  it('after two minutes at the floor with the fans at minimum, climbs back toward 0.6', () => {
+    const s = run({ duty: MIN_DUTY, ceiling: 0.35, calm: 0, cooldown: 0 }, Array(120).fill(atMin));
+    expect(s.external).toBe(true);
+    expect(s.duty).toBeCloseTo(0.6);
+  });
+
+  it('still backs off when the fans speed up past their minimum', () => {
+    const external = { duty: 0.6, ceiling: 0.35, calm: 0, cooldown: 0, external: true };
+    expect(nextPace(external, ramping).duty).toBeCloseTo(0.45);
+  });
+
+  it('ends the moment the fans go off', () => {
+    const external = { duty: 0.6, ceiling: 0.35, calm: 0, cooldown: 0, external: true };
+    expect(nextPace(external, { fanRpm: 0, thermalState: 0, fanMin: 2317 }).external).toBe(false);
+  });
+});
