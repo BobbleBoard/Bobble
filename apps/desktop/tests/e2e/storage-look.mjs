@@ -41,7 +41,7 @@ try {
     chip: document.querySelector('[data-testid="hub-disk-free"]')?.textContent,
     rows: [...document.querySelectorAll('[data-testid="storage-row-modality"]')].map(
       (r) =>
-        `${r.querySelector('.pd-storage-name span')?.textContent}=${r.querySelector('[data-testid="storage-size"]')?.textContent}`,
+        `${r.querySelector('.pd-st-cat-label')?.firstChild?.textContent}=${r.querySelector('.pd-st-cat-size')?.textContent}`,
     ),
   }));
   console.log(JSON.stringify(summary));
@@ -49,13 +49,14 @@ try {
 
   // Open every modality, then the shelves under 3D and Image, for a page that
   // is longer than the window.
-  for (const r of await win.$$('[data-testid="storage-row-modality"] .pd-storage-twisty')) {
+  // Each category header is its own button; Bobble's engines stay one sealed line.
+  for (const r of await win.$$('[data-testid="storage-row-modality"][aria-expanded="false"]')) {
     await r.click();
   }
   await win.waitForTimeout(300);
   for (const sel of ['/3D/Generation', '/Image/Generation', '/LLM/MLX']) {
     const t = win.locator(
-      `[data-testid="storage-row-shelf"][data-path$="${sel}"] .pd-storage-twisty`,
+      `[data-testid="storage-row-shelf"][data-path$="${sel}"] button[aria-expanded]`,
     );
     if ((await t.count()) > 0) await t.first().click();
   }
@@ -69,15 +70,13 @@ try {
     await win.waitForSelector('[data-testid="storage-inspector"]', { timeout: 3000 });
     await win.waitForTimeout(900); // the avatar fetch
     const card = await win.evaluate(() => ({
-      name: document.querySelector('.pd-storage-card-name')?.textContent,
+      name: document.querySelector('[data-testid="inspector-name"]')?.textContent,
       avatar: document
         .querySelector('[data-testid="storage-inspector"] [data-testid^="org-avatar-"]')
         ?.getAttribute('data-testid'),
       img: document.querySelector('[data-testid="storage-inspector"] img') !== null,
       blurb: document.querySelector('[data-testid="inspector-blurb"]')?.textContent,
-      chips: [...document.querySelectorAll('[data-testid="inspector-chips"] .pd-storage-chip')].map(
-        (c) => c.textContent?.trim(),
-      ),
+      chips: document.querySelector('[data-testid="inspector-chips"]')?.textContent ?? null,
       location: document.querySelector('[data-testid="inspector-location"]')?.textContent,
     }));
     console.log('card:', JSON.stringify(card));
@@ -86,15 +85,17 @@ try {
 
   // Scroll a long way: the toolbar stays, the card stays, nothing fades.
   const scrolled = await win.evaluate(() => {
-    const el = document.querySelector('[data-testid="storage-scroll"]');
+    const el = document.querySelector('[data-testid="models-content"]');
     el.scrollTop = 420;
     return new Promise((r) =>
       requestAnimationFrame(() =>
         r({
           top: el.scrollTop,
-          toolbar: document.querySelector('.pd-storage-toolbar')?.getBoundingClientRect().top,
+          summary: document
+            .querySelector('[data-testid="storage-summary"]')
+            ?.getBoundingClientRect().top,
           scroll: el.getBoundingClientRect().top,
-          card: document.querySelector('.pd-storage-side')?.getBoundingClientRect().top,
+          card: document.querySelector('[data-testid="storage-pane"]')?.getBoundingClientRect().top,
           mask: getComputedStyle(el).maskImage,
         }),
       ),
@@ -108,7 +109,7 @@ try {
   const row = win.locator('[data-testid="storage-row-model"]').first();
   if ((await row.count()) > 0) {
     await row.locator('[data-testid="storage-more"]').click();
-    await win.waitForSelector('.pd-storage-menu', { timeout: 3000 });
+    await win.waitForSelector('.pd-st-menu', { timeout: 3000 });
     await win.waitForTimeout(250);
     await shot('05-real-menu');
     await win.keyboard.press('Escape');

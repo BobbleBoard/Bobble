@@ -86,6 +86,17 @@ export function bytesLabel(n: number): string {
   return formatBytes(n);
 }
 
+/**
+ * The technical tree's size colour — the user's 2026-09-13 spec ("<1gb green
+ * <10gb yellow otherwise red"), kept for power mode's folder view. The plain
+ * view states sizes in the body face: there, red read as an error.
+ */
+export function sizeTone(bytes: number): 'green' | 'yellow' | 'red' {
+  if (bytes < 1e9) return 'green';
+  if (bytes < 10e9) return 'yellow';
+  return 'red';
+}
+
 type SortKey = 'size' | 'recent' | 'name';
 
 /** Newest first / biggest first / A→Z, within one level of the tree. */
@@ -609,7 +620,7 @@ export function StorageView({
             aria-pressed={selected}
             data-testid="storage-name"
           >
-            <span className="min-w-0 flex-1 truncate font-mono text-footnote text-text-primary">
+            <span className="pd-st-name min-w-0 flex-1 truncate font-mono text-footnote text-text-primary">
               {node.name}
             </span>
             {node.hubLinked ? <span className="pd-st-chip">linked</span> : null}
@@ -618,7 +629,11 @@ export function StorageView({
             ) : null}
           </button>
           {node.inUse ? <span className="pd-inuse">Serving</span> : null}
-          <span className="pd-mac-size" data-testid="storage-size">
+          <span
+            className="pd-mac-size pd-st-tree-size"
+            data-testid="storage-size"
+            data-tone={sizeTone(node.bytes)}
+          >
             {bytesLabel(node.bytes)}
           </span>
           {menu(node.path, [

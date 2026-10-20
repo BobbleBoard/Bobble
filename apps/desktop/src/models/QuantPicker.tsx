@@ -294,14 +294,19 @@ export function QuantPicker({
             />
           </span>
         ) : (
-          <button
-            type="button"
-            data-testid="quant-download"
-            onClick={() => onDownload(active.quant)}
-            className="pd-model-btn pd-model-btn--md"
-          >
-            Download
-          </button>
+          /* Two names for the one button: it is both the pane's headline
+             Download (`detail-download`) and the picker's (`quant-download`),
+             which used to be two buttons. */
+          <span className="inline-flex" data-testid="quant-download">
+            <button
+              type="button"
+              data-testid="detail-download"
+              onClick={() => onDownload(active.quant)}
+              className="pd-model-btn pd-model-btn--md"
+            >
+              Download
+            </button>
+          </span>
         )}
       </div>
 

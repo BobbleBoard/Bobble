@@ -19,9 +19,9 @@
     "emptyText": "Nothing in Recommended matches “zzzz”.Search all of Hugging Face"
   },
   "familyOpen": {
-    "from": 1440,
-    "to": 1705,
-    "maxJump": 17,
+    "from": 1441,
+    "to": 1706,
+    "maxJump": 18,
     "frames": 85
   },
   "detailAfterPick": "Gemma 4 E4B",
@@ -67,7 +67,7 @@
     "from": 567,
     "to": 805,
     "maxJump": 237,
-    "frames": 86
+    "frames": 85
   },
   "trashCalls": 0
 }

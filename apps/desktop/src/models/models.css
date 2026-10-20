@@ -793,3 +793,18 @@
     animation: none;
   }
 }
+
+/* Power mode's folder tree keeps the coloured, monospace sizes (sizeTone). */
+.pd-st-tree-size {
+  font-family: var(--pd-font-mono);
+  font-weight: 700;
+}
+.pd-st-tree-size[data-tone="green"] {
+  color: var(--pd-status-success-fg);
+}
+.pd-st-tree-size[data-tone="yellow"] {
+  color: var(--pd-status-warning-fg);
+}
+.pd-st-tree-size[data-tone="red"] {
+  color: var(--pd-status-danger-fg);
+}

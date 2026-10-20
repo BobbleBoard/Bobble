@@ -121,7 +121,9 @@ try {
     if (!cond) throw new Error(`storage-shared-repo-look: ${msg}`);
   };
   const qwen = results['Qwen/Qwen3-VL-4B-Instruct'];
-  expect(qwen.name === 'Qwen/Qwen3-VL-4B-Instruct', `the Qwen card is titled "${qwen.name}"`);
+  // The pane names a repo by its model, not its folder (2026-10-19): the
+  // publisher is the avatar beside it.
+  expect(qwen.name === 'Qwen3-VL-4B-Instruct', `the Qwen card is titled "${qwen.name}"`);
   expect(
     qwen.blurb === 'Shared by Mage-Flow Turbo, Mage-Flow Edit and CubePart.',
     `the Qwen card says "${qwen.blurb}"`,
