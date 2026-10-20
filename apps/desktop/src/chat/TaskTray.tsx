@@ -55,6 +55,7 @@ import {
   trayTone,
   useTaskTray,
 } from '../state/task-tray';
+import { trayProgress } from '../state/tray-progress';
 import {
   expectedLoadMs,
   noticeTitle,
@@ -375,6 +376,8 @@ export function TaskTray({
   const newsTone =
     unseen && notices.length > 0 ? (notices[0]?.kind === 'failed' ? 'failed' : 'done') : null;
   const dot = tone ?? newsTone;
+  const progress = trayProgress(transfers, rows);
+  const percent = progress.kind === 'fraction' ? Math.round(progress.value * 100) : null;
 
   const go = (task: TrayTask): void => {
     setOpen(false);
@@ -411,9 +414,39 @@ export function TaskTray({
               className="[-webkit-app-region:no-drag] pd-focusable pd-task-tray-button"
               data-testid="task-tray"
               data-tone={dot ?? 'running'}
-              aria-label={trayLabel(rows, transfers, notices.length)}
-              title={rows.length > 0 ? 'Tasks you left' : 'Downloads and loading'}
+              data-progress={progress.kind}
+              aria-label={`${trayLabel(rows, transfers, notices.length)}${percent !== null ? ` ${percent}%.` : ''}`}
+              title={
+                percent !== null
+                  ? `${downloads.length > 0 ? 'Downloading' : 'Loading'}: ${percent}%`
+                  : rows.length > 0
+                    ? 'Tasks you left'
+                    : 'Downloads and loading'
+              }
             >
+              {progress.kind !== 'none' ? (
+                <svg
+                  className="pd-task-tray-ring"
+                  data-kind={progress.kind}
+                  viewBox="0 0 32 32"
+                  aria-hidden="true"
+                  data-testid="task-tray-ring"
+                >
+                  <circle className="pd-task-tray-ring-track" cx="16" cy="16" r="13" />
+                  <circle
+                    className="pd-task-tray-ring-fill"
+                    cx="16"
+                    cy="16"
+                    r="13"
+                    pathLength={100}
+                    strokeDasharray={
+                      progress.kind === 'fraction'
+                        ? `${Math.max(2, progress.value * 100)} 100`
+                        : '28 100'
+                    }
+                  />
+                </svg>
+              ) : null}
               <Glyph name="notifications" size={16} />
               {dot !== null ? (
                 <span className="pd-task-tray-dot" data-tone={dot} aria-hidden="true" />

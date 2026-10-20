@@ -3454,6 +3454,55 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
     transform: scale(1);
   }
 }
+/*
+ * THE RING (state/tray-progress.ts): while something downloads or loads, the
+ * button says how far without being opened — a teal ring filling round the
+ * bell (teal: the app at work, in the colour grammar). When nothing can say how
+ * far, a short arc turns instead.
+ */
+.pd-task-tray-ring {
+  position: absolute;
+  inset: 0;
+  width: 32px;
+  height: 32px;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.pd-task-tray-ring circle {
+  fill: none;
+  stroke-width: 2;
+}
+.pd-task-tray-ring-track {
+  stroke: var(--pd-bg-track);
+}
+.pd-task-tray-ring-fill {
+  stroke: var(--pd-accent-primary);
+  stroke-linecap: round;
+  transition: stroke-dasharray 400ms var(--pd-easing-standard, ease);
+}
+.pd-task-tray-ring[data-kind="busy"] {
+  animation: pd-task-tray-spin 1.1s linear infinite;
+}
+@keyframes pd-task-tray-spin {
+  from {
+    transform: rotate(-90deg);
+  }
+  to {
+    transform: rotate(270deg);
+  }
+}
+.pd-task-tray-button[data-progress="fraction"],
+.pd-task-tray-button[data-progress="busy"] {
+  color: var(--pd-text-secondary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-task-tray-ring[data-kind="busy"] {
+    animation: none;
+  }
+  .pd-task-tray-ring-fill {
+    transition: none;
+  }
+}
 /* The button's one mark: the most urgent row's colour, the sidebar's own dot. */
 .pd-task-tray-dot {
   position: absolute;
