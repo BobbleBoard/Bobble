@@ -62,6 +62,8 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 - Design language: mostly wired. The Made card and the toolbar are left. The five design prototypes are redrawn in it.
 - Big-push tracks: mostly prototypes or plans.
 
+**Paused 2026-10-19 at the user's word.** The model speed and competence run (Nanbeige 4.2-3B with DSpark, DiffusionGemma, Ling-3.0-tiny, plus the file-write loop diagnosis) is still with a background agent; its report lands in `deliverables/models-2026-10-19/REPORT.md`.
+
 **Waiting on the user (§2).** A try of the three workspace editors (Simple | Editor at the top-left); a pick among the neutral palettes (Today, Linen, Tidepool, Graphite; `deliverables/palette-2026-10-17/sheets/`); another try of the rebuilt quick panel (⌘;) and a word on its D′ idea; CI (unblocked). GitHub's old commits are left to GitHub's own clean-up (the user: fine within about a week).
 
 **Open (§7, §8).** 8 reliability gaps, 8 smaller bugs (the quick panel's short-answer one is fixed: its card fits the answer).
@@ -69,6 +71,7 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
+- **Workspace icons in ink on Models** (`8d3d5b6d`): On this Mac and Storage had put the 3D, Image and Audio glyphs on the retired hue tiles. The disk bar keeps its colour key.
 - **Models page and Storage, usable** (`dfc103e2`; review and before/after in `deliverables/models-ux-2026-10-19/`).
   - The user's four bugs:
     - search on Recommended was never wired (27/27 left for "kokoro"; now 1);
