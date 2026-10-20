@@ -47,7 +47,6 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
 } from 'react';
 import { DictationBar } from '../../chat/DictationBar';
 import { useDictation } from '../../chat/useDictation';
