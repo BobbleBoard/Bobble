@@ -443,6 +443,31 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
     ],
   },
   {
+    id: 'spark-x2.6',
+    name: 'Spark-X2.6',
+    org: 'XHToken',
+    output: 'text',
+    fast: true,
+    blurb: 'A 4B agent model whose sliding-window attention makes long chats cheap.',
+    /*
+     * MEASURED 2026-10-20/21 on the 24 GB M5 Pro: 2 s load, 55 tok/s, every
+     * one of 76 tool calls well formed. Only 9 of 36 layers keep the whole
+     * history (36 KiB a token), so 128k costs ~4.5 GB of memory. Needs a newer
+     * llama.cpp than the pin (`spark2_5`), fetched with the weights.
+     */
+    variants: [
+      {
+        repo: 'XHToken/Spark-X2.6-4B-GGUF',
+        label: '4B',
+        paramsB: 4,
+        note: 'Comes with a newer llama.cpp (16 MB), the same project.',
+        approxBytes: 4_375_021_824,
+        minMemoryGB: 8,
+        engineVariant: 'upstream-b11756',
+      },
+    ],
+  },
+  {
     id: 'gemma4',
     name: 'Gemma 4',
     org: 'unsloth',
