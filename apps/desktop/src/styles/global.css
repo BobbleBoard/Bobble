@@ -11367,6 +11367,21 @@ body[data-media-expanded="true"] .pd-studio-compose {
 .pd-ctx-window .pd-slider {
   width: 100%;
 }
+.pd-ctx-window-track {
+  position: relative;
+  display: flex;
+}
+/* The automatic rung: a notch under the track, where the thumb would sit. */
+.pd-ctx-window-auto {
+  position: absolute;
+  top: 15px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-text-muted);
+  pointer-events: none;
+}
 .pd-ctx-window-reset {
   padding: 0;
   border: 0;

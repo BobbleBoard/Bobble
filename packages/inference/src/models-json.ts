@@ -84,10 +84,14 @@ export function buildProviderBlock(
   model: CatalogModel,
   opts: BuildProviderBlockOptions,
 ): ProviderBlock {
-  /* The real ceiling, never the aspirational one — see launchedContextWindow. */
+  /* The real ceiling, never the aspirational one — see launchedContextWindow.
+     The launch may exceed the catalog's number: the catalog holds the window it
+     used to launch with, and the launch is bounded by the model file's own
+     trained window (supervisor-entry.ts). Clamping to the catalog here told pi
+     32k while the server ran 128k, so pi compacted at a quarter of its room. */
   const contextWindow =
     opts.launchedContextWindow !== undefined && opts.launchedContextWindow > 0
-      ? Math.min(opts.launchedContextWindow, model.contextWindow)
+      ? opts.launchedContextWindow
       : model.contextWindow;
   const maxTokens = opts.maxTokens ?? Math.max(1024, contextWindow - 4096);
   return {

@@ -113,6 +113,27 @@ try {
   }
   const saved = JSON.parse(readFileSync(path.join(home, '.bobble', 'settings.json'), 'utf8'));
   console.log('  saved override:', JSON.stringify(saved.contextOverrides));
+
+  // "Back to automatic" clears the override: the server returns to the automatic
+  // window, the thumb sits on the automatic notch, and the card says so.
+  const auto = first?.contextAuto ?? 0;
+  await page.click('.pd-ctx-window-reset');
+  await waitWindow(auto, 'back to automatic');
+  console.log('  after reset: server -c', serverWindow());
+  check(serverWindow() === auto, `server -c is ${serverWindow()} after the reset, not ${auto}`);
+  await sleep(600);
+  const value = await page.textContent('[data-testid="overview-context-window-value"]');
+  console.log('  value:', value);
+  check(/· automatic$/.test(value ?? ''), `the card does not say automatic: ${value}`);
+  check((await page.$('.pd-ctx-window-reset')) === null, 'the reset link is still shown');
+  const cleared = JSON.parse(readFileSync(path.join(home, '.bobble', 'settings.json'), 'utf8'));
+  check(cleared.contextOverrides?.[MODEL] === undefined, `override not cleared: ${JSON.stringify(cleared.contextOverrides)}`);
+  for (const mode of ['light', 'dark']) {
+    await page.evaluate((m) => document.documentElement.setAttribute('data-mode', m), mode);
+    await sleep(400);
+    const card = await page.$('[data-testid="overview-context"]');
+    if (card) writeFileSync(path.join(OUT, `context-card-auto-${mode}.png`), await card.screenshot({ scale: 'device' }));
+  }
 } catch (e) {
   check(false, `threw: ${e instanceof Error ? e.message : e}`);
 } finally {

@@ -121,11 +121,11 @@ describe('the declared context window is the one the SERVER has', () => {
     expect(block.models[0]?.contextWindow).toBe(65_536);
   });
 
-  it('never declares MORE than the model actually supports', () => {
+  it('declares a launch past the catalog window (the file allowed it)', () => {
     const block = buildProviderBlock(model, {
       baseUrl: 'http://127.0.0.1:8080/v1',
       launchedContextWindow: 131_072,
     });
-    expect(block.models[0]?.contextWindow).toBe(65_536);
+    expect(block.models[0]?.contextWindow).toBe(131_072);
   });
 });

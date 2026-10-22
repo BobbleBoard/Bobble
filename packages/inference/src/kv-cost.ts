@@ -25,6 +25,8 @@ export interface KvCost {
   readonly fixedBytes: number;
   readonly fullLayers: number;
   readonly windowLayers: number;
+  /** The window the model was trained for (`<arch>.context_length`), when the file says. */
+  readonly trainedContext?: number;
 }
 
 /** The header keys {@link kvCostFromMeta} reads for an architecture. */
@@ -39,6 +41,7 @@ export function kvCostKeys(arch: string): string[] {
     `${arch}.attention.sliding_window`,
     `${arch}.attention.sliding_window_pattern`,
     `${arch}.full_attention_interval`,
+    `${arch}.context_length`,
   ];
 }
 
@@ -99,5 +102,12 @@ export function kvCostFromMeta(
     }
   }
   if (fullLayers === 0 && windowLayers === 0) return null;
-  return { bytesPerToken, fixedBytes, fullLayers, windowLayers };
+  const trained = at(meta[`${arch}.context_length`], 0);
+  return {
+    bytesPerToken,
+    fixedBytes,
+    fullLayers,
+    windowLayers,
+    ...(trained !== undefined && trained > 0 ? { trainedContext: trained } : {}),
+  };
 }

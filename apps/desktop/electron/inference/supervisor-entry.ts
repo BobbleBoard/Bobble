@@ -3108,9 +3108,13 @@ async function startServerExclusive(
     /* The real per-token cost, when the file says (kv-cost.ts): past 64k for a
        sliding-window or hybrid model, and an honest window for a dense one. */
     const kv = await kvCostOfFile(modelPath);
+    /* The catalog's contextWindow is the window it used to launch with (32k for
+       Qwen3.5 4B, trained for 262k), so it capped the override and the slider
+       at the old launch size. The file's own trained window is the real limit. */
+    const modelMaxContext = Math.max(model.contextWindow, kv?.trainedContext ?? 0);
     const capInput = {
       modelBytes: file.bytes + mmprojBytes,
-      modelMaxContext: model.contextWindow,
+      modelMaxContext,
       totalRamGB: budgetGB,
       slots,
       memoryFraction: powerNow.memoryFraction,

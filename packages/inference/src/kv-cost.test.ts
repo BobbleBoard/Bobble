@@ -33,10 +33,12 @@ describe('kvCostFromMeta', () => {
         'qwen35.attention.key_length': 256,
         'qwen35.attention.value_length': 256,
         'qwen35.full_attention_interval': 4,
+        'qwen35.context_length': 262_144,
       },
       'qwen35',
     );
     expect(cost?.fullLayers).toBe(16);
+    expect(cost?.trainedContext).toBe(262_144);
     expect(cost?.bytesPerToken).toBe(16 * 4 * 512 * 2);
   });
 

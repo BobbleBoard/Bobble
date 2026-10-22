@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { windowRungs } from './WindowSlider';
+import { formatWindow, windowRungs } from './WindowSlider';
 
 describe('windowRungs', () => {
   it('runs from the floor to what fits, with the live window placed in order', () => {
@@ -11,5 +11,14 @@ describe('windowRungs', () => {
   });
   it('never offers more than fits', () => {
     expect(Math.max(...windowRungs(32_768, [65_536]))).toBe(32_768);
+  });
+});
+
+describe('formatWindow', () => {
+  it('says a rung the way people do', () => {
+    expect(formatWindow(131_072)).toBe('128k');
+    expect(formatWindow(196_608)).toBe('192k');
+    expect(formatWindow(49_152)).toBe('48k');
+    expect(formatWindow(1_048_576)).toBe('1M');
   });
 });
