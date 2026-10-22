@@ -189,7 +189,7 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
-      <li><b>Blender in one click.</b> Connecting Blender took four steps inside Blender: find Blender Lab's MCP extension, install it, allow online access, press Start. Now the Blender card has one button, Connect Blender. It puts a small connection of Bobble's own into Blender's startup folder, which Blender loads every time it opens. Nothing to switch on in Blender, no settings changed, your scene untouched, and it only listens on this Mac. Disconnect removes it, and a newer Blender gets it automatically. Checked on the real Blender 5.2 and end to end in the app. (Built and committed; the install is waiting on npm's registry, which timed out.)
+      <li><b>Blender in one click.</b> Connecting Blender took four steps inside Blender: find Blender Lab's MCP extension, install it, allow online access, press Start. Now the Blender card has one button, Connect Blender. It puts a small connection of Bobble's own into Blender's startup folder, which Blender loads every time it opens. Nothing to switch on in Blender, no settings changed, your scene untouched, and it only listens on this Mac. Disconnect removes it, and a newer Blender gets it automatically. Checked on the real Blender 5.2 and end to end in the app. Installed.
         <figure style="margin:10px 0 4px"><img src="images/blender-connect.png" alt="The Blender card before (Not connected, a Connect Blender button) and after (Connected, Blender open and answering, Try in chat)" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
       </li>
       <li><b>What else can be one click.</b> Of the 25 connectors, 11 need an account key and two need Docker or a GitHub token, so they can't be one click; the rest already are. The next candidates are the creative apps on this Mac: Unity (its own command-line tool is installed), Godot 4.7 (no connector yet, but it runs from the command line), Photoshop (scriptable with no setup) and DaVinci Resolve (one scripting preference).</li>
@@ -408,7 +408,7 @@
     <div class="table road">
       <div class="row now"><span class="idx">1</span><div><div class="t">Corp harness</div><div class="d">Done only when <b>the full 3D-game prompt runs end to end, autonomously, without collapse</b>. That has never happened yet. Built: the agent mesh, phases 1 and 2a–c (every role a persistent agent, one CEO↔manager channel, gated to the top efforts), the preflight gate, submit verification. Open: phase 3 (emergent concurrency, injecting messages mid tool call, file attachments), coarser decomposition at xhigh/max, inter-agent Q&A with KV caching, and the acceptance run itself.</div></div><span class="pill" data-s="progress">In progress</span></div>
       <div class="row"><span class="idx">2</span><div><div class="t">Lemonade (AMD) as a backend</div><div class="d">An alternative inference server behind the existing <code>baseUrl</code> seam: the fastest route to hardware we can't test.</div></div><span class="pill" data-s="todo">Not started</span></div>
-      <div class="row"><span class="idx">3</span><div><div class="t">Connectors with zero instructions</div><div class="d">Done so far: connectors are named in the prompt and shaped as CLI commands, with switches under + › Connectors, a demo card on every connector page, and <b>Blender in one click</b> (2026-10-22). Next: Unity, Godot, Photoshop and Resolve.</div></div><span class="pill" data-s="partly">Partly</span></div>
+      <div class="row"><span class="idx">3</span><div><div class="t">Connectors with zero instructions</div><div class="d">Done so far: connectors are named in the prompt and shaped as CLI commands, with switches under + › Connectors, a demo card on every connector page, and <b>Blender in one click</b> (2026-10-22). Next: Unity, Godot, Photoshop and Resolve, and replayable demos on each connector page that end on real work from a good run (your 10-22 note).</div></div><span class="pill" data-s="partly">Partly</span></div>
       <div class="row"><span class="idx">4</span><div><div class="t">Access from anywhere, universal hotkey UI</div><div class="d">The quick panel: ⌘; over any app, one field with everything else under +. Ask with the window, any window on screen (or Use it), a dragged area, the screen, selected text, the clipboard, Finder files or the browser page. Computer use on the app in front, a command palette, pinned and large modes, per-action hotkeys with conflict checks. Rebuilt after your try on 10-09 (no white flash, the answer as a card). Verified headless (76/76 and a frame-by-frame motion probe); click-through, dragging and ⌘; need your hands.</div></div><span class="pill" data-s="done">Built</span></div>
       <div class="milestone">After step 4, the original vision of the project is fulfilled.</div>
       <div class="row"><span class="idx">5</span><div><div class="t">Ubuntu and Windows, then clustering over Tailscale</div><div class="d">Groundwork only: a per-platform uv installer, and a Tailscale Devices backend (safe reads, adapter, pairing, tokens, trust) with no UI yet.</div></div><span class="pill" data-s="partly">Groundwork</span></div>
@@ -469,8 +469,9 @@
         </ul>
       </div>
       <div class="list">
-        <h3>Smaller known bugs (7)</h3>
+        <h3>Smaller known bugs (8)</h3>
         <ul>
+          <li><span class="x">Quitting Bobble with a model loaded took 83 s, and the quit request by app id never reaches it.</span></li>
           <li><span class="x">The office chip flickers (1 of 15 probe runs).</span></li>
           <li><span class="x">Image-to-image edits come out too subtle.</span></li>
           <li><span class="x">A finished card remounts into the chain when the next tool starts.</span></li>
@@ -561,7 +562,7 @@
           <li><span class="x">main</span><span class="w"><code>8aaa5454</code>, the same as GitHub's main</span></li>
           <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">94 commits ahead of main (a push waits on your OK)</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
-          <li><span class="x">Installed build</span><span class="w"><code>43c82930</code> (the blue accent, steady corner buttons, a responsive start)</span></li>
+          <li><span class="x">Installed build</span><span class="w"><code>75a8407c</code> (Blender in one click, the blue accent, steady corner buttons, a responsive start)</span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
         </ul>
       </div>

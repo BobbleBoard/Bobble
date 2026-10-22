@@ -70,8 +70,40 @@ The ideal, and the thing to design toward: **zero instructions for the user, one
 click, and the target app is connected.** An extension injected into Blender that
 turns on its MCP surface. The same for Unity. The same for whatever else.
 
-Nobody should read a setup guide. The mechanism is not yet designed — that is the
-work.
+Nobody should read a setup guide.
+
+**Built (2026-10-22): Blender in one click.** The card's Connect Blender puts
+Bobble's own bridge into each Blender version's `scripts/startup` (loaded on
+every start, nothing to enable, localhost only); Disconnect removes it
+(mac-connectors `blender-bridge.ts`). That is the mechanism for the rest: a
+small piece of Bobble's own that the app loads by itself, put in place by one
+click, never a step inside the app.
+
+**Next, the creative apps on the Mac** (the 2026-10-22 audit: of 25 catalog
+connectors, 11 need an account key and 2 need Docker or a GitHub token, so
+they cannot be one click; the rest already are, one "Add to Bobble"):
+- Unity — its official `unity` CLI (installed here, Unity 6000.4) can
+  configure Unity's MCP server; today's card is a third-party per-project bridge.
+- Godot 4.7 — no connector yet; its CLI runs projects and scripts headless, so
+  a `godot` command needs nothing inside the editor.
+- Photoshop — scriptable over AppleScript (`do javascript`) with no setup.
+- DaVinci Resolve — scripting needs one preference (External scripting: Local).
+
+**Replayable demos that show real work** (the user, 2026-10-22: "the
+connectors page needs more real examples with actual work to show for it
+(that is representative of what it can actually do, in a good case scenario)
+on the repayable demos"). Today each connector page plays one ask and a
+"Used <connector>" row ending in Done, with nothing made. Each should end on
+the work itself, from a real good-case run: the Blender scene rendered, the
+calendar week it read, the file it wrote, the page it found. Recorded once
+from real runs (the result kept as an asset), replayed on the page, and true
+to what the connector does at its best — not a mock-up of something it can't.
+
+**Open, found while shipping (2026-10-22):** quitting the installed Bobble
+with a model loaded took 83 s (the built app with no model quits in 0.1 s),
+and `tell application id "app.bobble.desktop" to quit` answers "Application
+isn't running", so ship-local's polite quit never lands and its 30 s SIGTERM
+wait gives up. Needs a model run to reproduce.
 
 ## 4. Access from anywhere / universal hotkey
 
