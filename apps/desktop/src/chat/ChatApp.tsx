@@ -364,8 +364,10 @@ export function ChatApp({
    * THE CORNER BUTTONS STAY IN THE CORNER while the overview is docked (the
    * user, 2026-10-17): the panel narrows the chat column, so the cluster is
    * carried right by the panel's width, on the panel's own curve, and sits
-   * over the panel's empty band. The canvas still moves them — it is a working
-   * surface with its own bar, not a side rail.
+   * over the panel's empty band. Not with the canvas open: the panel then docks
+   * at the window's edge, past the canvas, and held buttons would land on the
+   * canvas's tab bar (MEASURED 2026-10-22, overview-snap-2026-10-22/canvas).
+   * They ride with the chat column instead, as the canvas makes room.
    */
   const overviewOpen = useOverviewStore((s) => s.open);
   const overviewPlacement = useOverviewStore((s) => s.placement);

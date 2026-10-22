@@ -1027,13 +1027,23 @@ body {
 }
 /* The corner cluster: carried over the docked overview's band so it never
    moves (ChatApp's holdRight), above the panel that paints after it. */
+/*
+ * The hold is `left`, not a transform (the user, 2026-10-22: the buttons "snap
+ * around before sliding them back"). The panel opens by its width, a layout
+ * animation on the main thread; a transform runs on the compositor and kept
+ * going while the main thread was busy mounting the overview's cards, so the
+ * buttons overshot to the right and came back as the width caught up. Both on
+ * layout, they advance on the same frames and stall together
+ * (overview-snap-film.mjs).
+ */
 .pd-topbar-right-cluster {
   position: relative;
+  left: 0;
   z-index: 31;
-  transition: transform var(--pd-duration-base, 220ms) var(--pd-easing-standard, ease);
+  transition: left var(--pd-duration-base, 220ms) var(--pd-easing-standard, ease);
 }
 .pd-topbar-right-cluster[data-hold="true"] {
-  transform: translateX(var(--pd-hold-x, 296px));
+  left: var(--pd-hold-x, 296px);
 }
 @media (prefers-reduced-motion: reduce) {
   .pd-topbar-right-cluster {
