@@ -172,15 +172,15 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-10-17</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>8d3d5b6d</b></span>
+    <span class="chip">Updated <b>2026-10-22</b></span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>b9225eaa</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
 
   <div class="glance">
     <div class="stat"><div class="k">Roadmap</div><div class="v">Step 1 of 6</div><div class="n">The corp harness has never run the 3D-game prompt end to end</div></div>
-    <div class="stat"><div class="k">Waiting on you</div><div class="v">4 items</div><div class="n">A neutral palette, the quick panel's D′, Bonsai and Turbo as defaults, CI</div></div>
+    <div class="stat"><div class="k">Waiting on you</div><div class="v">6 items</div><div class="n">A push, the bench agent's loop fixes, a neutral palette, the quick panel's D′, Bonsai and Turbo as defaults, CI</div></div>
     <div class="stat"><div class="k">Reliability gaps</div><div class="v">8 open</div><div class="n">Loops, the 27B's cold start, compaction, swap</div></div>
     <div class="stat"><div class="k">Smaller bugs</div><div class="v">7 known</div><div class="n">None that blocks a task</div></div>
     <div class="stat"><div class="k">Roadmap step 4</div><div class="v">Rebuilt</div><div class="n">The quick panel, ⌘;, after your try</div></div>
@@ -189,6 +189,28 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>Long chats: the window is sized from the model itself.</b> You said 200k on a 12 GB budget would be "incredibly usable"; it is now wired and installed. Bobble reads what a token of history really costs from the model file, so Qwen3.5 4B and Spark get <b>128k automatically</b> when the memory is free, and the Context card's slider goes as far as the Mac fits (192k for the 4B). Past 32k it takes only memory that is free right now, measured the way Activity Monitor does: 18 GB free gave 128k, 7 GB gave 96k, 3 GB or a swapping Mac kept 32k. The first live run caught two bugs no test had: the slider was stuck at 32k (it read the catalog's old launch size, not the 262k the model was trained for), and pi would have been told 32k while the server ran 128k. First token is the same at 128k as at 32k (231 vs 232 ms). Spark filled 120k in 3.5 minutes, and a follow-up at 179k read in 1 s from the cache.
+        <figure style="margin:10px 0 4px"><img src="images/window-slider-dark.png" alt="The Context card's window slider at 48k, with a dot marking the automatic 128k and 'Fits up to 192k here'" style="max-width:280px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>The chat's oddities you listed, all five fixed.</b>
+        <ul>
+          <li>Snapping to the top: coming back to a long chat after a short one put you at its top. It now opens where you left it.</li>
+          <li>A thought's "Show more" grows to fit in 150 ms while its fade lifts.</li>
+          <li>"Getting ready" is said in one place, the top bar, and only while a warm-up really runs. Before, it showed in two places at once and was untrue for most of a turn.</li>
+          <li>The "100% reading your conversation" ring no longer flashes under the reply's first words.</li>
+          <li>A thought chain you opened stays open, and never says "Done" while the turn is still going (it shut itself in 1,110 of 1,550 frames).</li>
+        </ul>
+        <figure style="margin:10px 0 4px"><img src="images/chat-scroll-back.png" alt="Before: back from a short chat at the top of the thread. After: back where the reader was" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+        <figure style="margin:6px 0 4px"><img src="images/thought-show-more.png" alt="Show more, frame by frame: before, full height at once; after, a 150 ms fit with the fade lifting" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>CLI commands are their tool, never a terminal.</b> <code>cd x &amp;&amp; browser read</code>, <code>… | head</code>, <code>a; b</code>, <code>sleep 1 &amp;&amp; …</code> and <code>npm run build &amp;&amp; browser …</code> now show the browser and the tool's own row ("Searched the page · Play"). Only plain shell lines get the terminal. <code>browser find</code>, which models use and which used to fail, is a real command. Across 13 command shapes: 32 failures before, none after.
+        <figure style="margin:10px 0 4px"><img src="images/cli-rows.png" alt="A chat where every chained browser command is a browser row, and only ls and a plain echo line show in the terminal" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>The model menu, redone, and a preset editor.</b> Manage models is a button, not a fake submenu. More models splits On this Mac from Not downloaded, largest first. Search is a row of the menu. Presets fold away and can be re-pointed, renamed or added right there. With many pins, only the pinned list scrolls. On the Models page, presets are cards: drag a model on, drag it off, or press the minus in its corner.
+        <figure style="margin:10px 0 4px"><img src="images/model-menu.png" alt="The model menu with twelve pins: the pinned list scrolls on its own, presets below, Manage models as a button" style="max-width:300px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+        <figure style="margin:6px 0 4px"><img src="images/preset-editor-drag.png" alt="The preset editor mid-drag: a model chip carried onto the Fast preset, which is outlined" style="max-width:520px;width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>Spark-X2.6 is on the Recommended tab</b>, and its newer llama.cpp shows in the engine list with its disk use.</li>
       <li><b>Spark-X2.6 4B tested on our Wordle tasks.</b> Fast (2 s load, 55 tok/s) and every tool call well formed. But it built its own Wordle instead of playing NYT's, and on the clone it spent 15 minutes grepping NYT's code without writing a file.</li>
       <li><b>Low power steers by the fans.</b> The model is paused in short slices whenever the fans come on, and stops being held back when the fans are running for something else. Installed.</li>
       <li><b>Found the "huge prefill between tool calls".</b> Trimming an over-long chat broke the prompt cache on every step. Trims now stay put: simulated, 15 cache breaks became 4.</li>
@@ -353,7 +375,7 @@
       <div class="row head"><span>Limit</span><span>The number</span><span>What we do about it</span></div>
       <div class="row"><span class="t">Memory</span><span class="d">M5 Pro, <b>24 GB unified</b>, shared by the chat model, the generation models and macOS. An image model listed at 4.3 GB actually uses about 19 GB at 1024².</span><span class="d">Jobs are admitted by real footprint (the drop in free memory). One heavy job at a time. The guardian parks idle models.</span></div>
       <div class="row"><span class="t">The 27B's start-up</span><span class="d">First send waits <b>~122 s</b> from cold. Back from an idle unload in <b>~2 s</b> while its weights are cached; Enter at once from unloaded <b>~39 s</b>.</span><span class="d">Idle unload with load and prefill on the first keystroke: first token <b>0.6 s</b> if typing outlasts the load. No more parking between turns.</span></div>
-      <div class="row"><span class="t">Context window</span><span class="d"><b>32k</b> locally. pi's compaction is tuned for 200k: it fired at half the window and freed nothing.</span><span class="d">Compaction is now sized from the live window. Summarizing on a small window still costs a model call (open gap).</span></div>
+      <div class="row"><span class="t">Context window</span><span class="d"><b>128k</b> automatically for the 4Bs when memory is free, up to <b>~192k</b> by hand. Writing slows with depth: Spark 57 tok/s empty, 23 at 120k, 14 at 179k.</span><span class="d">Sized from the model file's real cost and the memory free at launch. Compaction is sized from the live window.</span></div>
       <div class="row"><span class="t">Prompt prefix</span><span class="d"><b>~9,400 tokens</b> with tool schemas, an 11.5 s warm-up. <b>1,770</b> in bash-CLI mode.</span><span class="d">Bash-CLI mode, warm-up on model select, and a price kept per tool.</span></div>
       <div class="row"><span class="t">One decode slot</span><span class="d">One conversation decodes at a time. The prompt cache reuses <b>92–99%</b> when a chat comes back, but it is a cliff: below ~1.5 GiB of cache, reuse drops to 0%.</span><span class="d">Never shrink <code>--cache-ram</code>. Keep background calls off the chat's slot: any call with a different prefix evicts it.</span></div>
       <div class="row"><span class="t">Vision</span><span class="d">The vision projector loads on demand, which means a relaunch when a picture arrives.</span><span class="d">Text chats pay nothing for vision. When it isn't available, a held send offers to send without the picture.</span></div>
@@ -408,6 +430,7 @@
     <div class="table decide">
       <div class="row head"><span>Decision</span><span>Options</span><span>Since</span></div>
       <div class="row"><span class="t">The quick panel's D′?</span><span class="d">A stays shipped. D′ puts the app and Commands ⌘K inside the bar and drops A's ledge when ⌘K opens; the side-by-side is above.</span><span class="d">10-17</span></div>
+      <div class="row"><span class="t">Push, and the bench agent's loop fixes</span><span class="d">The branch is well ahead of main. Three harness commits from the 10-19 bench agent (five causes of file-write loops) are still in their own worktree.</span><span class="d">10-21</span></div>
       <div class="row"><span class="t">CI</span><span class="d">Needs a push to the public GitHub repo</span><span class="d">09-23</span></div>
       <div class="row"><span class="t">Bonsai as the default 27B? Qwen-Image Turbo as the image default?</span><span class="d">Both are now in the app and recommended. Bonsai: 7.2 GB against Q3's 13, 25 tok/s against 16, the same tool scores; still to run a long agent task. Turbo: 37 s against 97 s, 6.5 GB against 7.4, exact text where the default garbled it. Each is a one-line switch.</span><span class="d">10-16</span></div>
       <div class="row"><span class="t">Which neutral palette?</span><span class="d">Today, Linen (warm paper, soft charcoal dark), Tidepool (greys tinted by the teal) or Graphite (true neutral); the sheets are above. Today stays until you pick; any of them is one token set. Still open from 10-14: name the model in the composer instead of "Balanced", sentence-case rail labels, two Overview cards instead of five.</span><span class="d">10-17</span></div>
@@ -525,9 +548,9 @@
         <h3>State</h3>
         <ul>
           <li><span class="x">main</span><span class="w"><code>8aaa5454</code>, the same as GitHub's main</span></li>
-          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">49 commits ahead of main (a push waits on your OK)</span></li>
+          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">87 commits ahead of main (a push waits on your OK)</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
-          <li><span class="x">Installed build</span><span class="w"><code>dfc103e2</code> (Models, Storage, status ring)</span></li>
+          <li><span class="x">Installed build</span><span class="w"><code>b9225eaa</code> (long context, the chat fixes, CLI rows, the model menu)</span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
         </ul>
       </div>

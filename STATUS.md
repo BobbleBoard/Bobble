@@ -28,7 +28,7 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 |---|---|
 | Memory | 24 GB unified, shared by every model and macOS. The 27B alone leaves 13-15% free |
 | 27B | Cold first send ~122 s. Back from an idle unload in ~2 s while its weights are still cached; first token 0.6 s after Enter if typing outlasts the load; Enter at once from unloaded ~39 s (load + reading 5k tokens) |
-| Context | 32k window. pi's compaction is tuned for 200k |
+| Context | Sized from the model file's real KV cost: 128k automatically when the memory is free (Qwen3.5 4B, Spark), up to ~192k by the Context card's slider. Past 32k the automatic window takes only memory free now. pi's compaction is tuned for 200k |
 | Prompt prefix | 9.4k tokens, or 1.8k in bash-CLI mode |
 | Decode slot | One decode slot. The prompt cache has a cliff below ~1.5 GiB |
 | Vision | Loads on demand |
@@ -62,15 +62,30 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 - Design language: mostly wired. The Made card and the toolbar are left. The five design prototypes are redrawn in it.
 - Big-push tracks: mostly prototypes or plans.
 
-**Paused 2026-10-19 at the user's word.** The model speed and competence run (Nanbeige 4.2-3B with DSpark, DiffusionGemma, Ling-3.0-tiny, plus the file-write loop diagnosis) is still with a background agent; its report lands in `deliverables/models-2026-10-19/REPORT.md`.
+**Resumed 2026-10-21 after the 10-20 pause.** The long-context work and the user's 10-20 UI batch are done, merged on `fix/chat-area-polish` and installed. The bench agent's three harness-loop commits (worktree `agent-ae670a407d49eaecb`) are still unmerged, waiting on the user.
 
-**Waiting on the user (§2).** A try of the three workspace editors (Simple | Editor at the top-left); a pick among the neutral palettes (Today, Linen, Tidepool, Graphite; `deliverables/palette-2026-10-17/sheets/`); another try of the rebuilt quick panel (⌘;) and a word on its D′ idea; CI (unblocked). GitHub's old commits are left to GitHub's own clean-up (the user: fine within about a week).
+**Waiting on the user (§2).** A push (the branch is well ahead of `main`); the bench agent's loop fixes; a try of the three workspace editors (Simple | Editor at the top-left); a pick among the neutral palettes (Today, Linen, Tidepool, Graphite; `deliverables/palette-2026-10-17/sheets/`); another try of the rebuilt quick panel (⌘;) and a word on its D′ idea; CI (unblocked). GitHub's old commits are left to GitHub's own clean-up (the user: fine within about a week).
 
 **Open (§7, §8).** 8 reliability gaps, 8 smaller bugs (the quick panel's short-answer one is fixed: its card fits the answer).
 
 **Pinned (the user, 2026-10-09).** Image models to support and suggest: SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo. One inference engine hyper-optimized for one model on the Mac (as NInfer is for a 5090): wait for Qwen4 27B (announced, hoped to bring the attention upgrades and native drafters) and start the day it lands; Qwen3.8 27B at Q4 is the fallback target.
 
 **Changed this update.**
+- **Long context, live** (`02b1d180`, `9a7ba6f3`, `1f8b16f5`; `deliverables/context-window-2026-10-20/SUMMARY.md`). The user: "budgeting 12gb for model we can have a ~200k context window? that's incredibly usable", then "wire".
+  - The window is sized from the model file's real KV cost (Spark 36 KiB a token, Qwen3.5 4B 32 KiB, Gemma 4 E2B 14 KiB, Nanbeige 88 KiB).
+  - The first live run found the slider stuck at 32k: the fit was capped by the catalog's old launch window, not the trained one (262k for Qwen3.5). Fixed, and pi is now told the launched window (it had been told 32k while the server ran 128k).
+  - Past 32k the automatic window grows only into memory free now, read the way Activity Monitor does (the kernel's own level said 84% free with an app holding 12 GB). Live: 18 GB free → 128k, 7.1 GB → 96k, 3.3 GB → 32k, swapping → 32k.
+  - The Context card's slider goes as far as the Mac fits (192k for the 4B), says "128k" not "131.1k", and marks the automatic rung.
+  - Spark at depth: 120k filled at 580 tok/s (23 tok/s writing); a follow-up at 179k read in 1 s from the cache (13.8 tok/s). First token 231 ms at 128k, 232 ms at 32k.
+- **The chat's five oddities** (merge `b9225eaa`; `deliverables/chat-oddities-2026-10-21/compare/`).
+  - Snapped to the top: a chat you come back to now opens where you left it (it opened at its top after a short chat, 205 frames at 0 before, 0 after).
+  - "Show more" on a thought grows to fit in 150 ms with the fade lifting.
+  - "Getting ready" is said in one place (the top bar) and only during a real warm-up: before, two places at once and untrue in ~270 frames a run; after, 0 and 0.
+  - The "100% reading your conversation" ring no longer lingers under the reply's first words (39 frames → 0).
+  - An opened thought chain stays open and never says "Done" while the turn runs (it shut itself in ~1,110 of 1,550 frames).
+- **Chained CLI commands are their tool, never a terminal** (merge `a557f9f9`; `deliverables/cli-surfaces-2026-10-21/`). `cd x && browser read`, `… | head`, `a; b`, `sleep 1 && …` and `npm run build && browser …` all show the browser and the tool's own row; only plain shell lines get the terminal. `browser find` is a real command now (it had failed), and the `web fetch` flag note no longer misleads. 13 command shapes: 32 failures before, 0 after.
+- **The model menu and a preset editor** (merge `43d8e550`; `deliverables/model-selector-2026-10-21/`). Manage models is a button; More models shows On this Mac / Not downloaded, largest first; search is a menu row; presets fold, and are edited in place (re-point, rename, add). Only the pinned list scrolls (the whole menu had). On the Models page, presets are cards with a minus badge, filled by dragging models on and off, with keyboard alternatives.
+- **Spark on the Recommended tab and its engine in the engine list** (`53a3c95a`): two tests had failed since it arrived.
 - **Spark-X2.6 4B, measured** (`72272873`; logs in `deliverables/spark-2026-10-20/`). It runs on an upstream llama.cpp b11756 engine variant, because the pin predates its architecture. It loads in 2 s and decodes at 55 tok/s unpaced. Its XML tool calls come back as proper tool calls, and all 76 calls across both runs were well formed.
   - "Play today's Wordle": like Nanbeige, it built its own Wordle and played that instead of nytimes.com.
   - Wordle clone: it went to the real NYT page, then spent 15 of 20 minutes grepping NYT's minified bundles. It wrote no files and never reached the server or Chrome.
@@ -99,8 +114,7 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
   - Why the first stream aborted 37 s in, and the nudge's retry 2 s in: the abort came from the app (pi's own stop signal), not the harness. The replay with typing mid-turn did not reproduce it. Next: log every `pi:abort` caller in main.
   - Prefill: after a big `write`, llama.cpp kept only 55% of its cache (`f_keep 0.551`). The re-sent tool call does not match what the model generated, so each big write is read again. Next: diff the rendered prompt (`/apply-template`) against the generated tokens.
   - Decode ran about 24 tok/s for a 3B Q8 in low power. Check whether low power's scheduling tier slows Metal work, not just CPU.
-  - Low power, as the user asked: the guardian already follows real free memory (other apps, new ones, the session's own processes), and low holds new work earlier. Still to do: size the chat model's window from the memory actually free at launch instead of a fixed cut, and count processes the session started as ours to stop first.
-  - `web fetch --out` note still says "It takes --url" though the URL worked.
+  - Low power, as the user asked: the guardian already follows real free memory (other apps, new ones, the session's own processes), and low holds new work earlier. The chat model's window now follows the memory actually free at launch (2026-10-21). Still to do: count the processes the session started (model-run servers, Blender) as ours to stop first.
   - `sources-look.mjs` and `arrival-film.mjs` still look for the old in-chat card.
 - **Canvas fixes from the user's try** (`4ee5e8df`; before/after in `deliverables/overview-canvas-2026-10-19/` and `deliverables/terminal-selection-2026-10-19/`).
   - When the canvas leaves too little room, the floating overview sits over the chat column, not the canvas. `overview-canvas-look.mjs`: right edge 1280 px past the chat's 840 before, 840 = 840 after.
