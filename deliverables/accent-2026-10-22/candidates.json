@@ -1,0 +1,87 @@
+[
+ {
+  "id": "teal",
+  "name": "Teal",
+  "short": "today",
+  "idea": "today",
+  "css": {}
+ },
+ {
+  "id": "electric",
+  "name": "Electric",
+  "short": "ultramarine, h234",
+  "idea": "ultramarine, h234",
+  "css": {
+   "light": {
+    "--pd-accent-primary": "#4152f5",
+    "--pd-accent-hover": "#4a5af7",
+    "--pd-accent-active": "#3343e6",
+    "--pd-accent-subtle": "#4152f51f",
+    "--pd-text-link": "#3343e6",
+    "--pd-border-focus": "#3343e6",
+    "--pd-text-on-accent": "#ffffff"
+   },
+   "dark": {
+    "--pd-accent-primary": "#6b78ff",
+    "--pd-accent-hover": "#7884ff",
+    "--pd-accent-active": "#5f6cf5",
+    "--pd-accent-subtle": "#6b78ff2e",
+    "--pd-text-link": "#9aa4ff",
+    "--pd-border-focus": "#9aa4ff",
+    "--pd-text-on-accent": "#0b1033"
+   }
+  }
+ },
+ {
+  "id": "cobalt",
+  "name": "Cobalt",
+  "short": "h229",
+  "idea": "h229",
+  "css": {
+   "light": {
+    "--pd-accent-primary": "#2d4fe0",
+    "--pd-accent-hover": "#3858e6",
+    "--pd-accent-active": "#2443cc",
+    "--pd-accent-subtle": "#2d4fe01f",
+    "--pd-text-link": "#2443cc",
+    "--pd-border-focus": "#2443cc",
+    "--pd-text-on-accent": "#ffffff"
+   },
+   "dark": {
+    "--pd-accent-primary": "#7d93ff",
+    "--pd-accent-hover": "#8a9eff",
+    "--pd-accent-active": "#6f86f5",
+    "--pd-accent-subtle": "#7d93ff2e",
+    "--pd-text-link": "#a4b3ff",
+    "--pd-border-focus": "#a4b3ff",
+    "--pd-text-on-accent": "#0b1033"
+   }
+  }
+ },
+ {
+  "id": "cerulean",
+  "name": "Cerulean",
+  "short": "h200",
+  "idea": "h200",
+  "css": {
+   "light": {
+    "--pd-accent-primary": "#0070a8",
+    "--pd-accent-hover": "#0078b3",
+    "--pd-accent-active": "#00608f",
+    "--pd-accent-subtle": "#0070a81f",
+    "--pd-text-link": "#00608f",
+    "--pd-border-focus": "#00608f",
+    "--pd-text-on-accent": "#ffffff"
+   },
+   "dark": {
+    "--pd-accent-primary": "#2bb3f0",
+    "--pd-accent-hover": "#3cbcf3",
+    "--pd-accent-active": "#1aa3e0",
+    "--pd-accent-subtle": "#2bb3f02e",
+    "--pd-text-link": "#7fd0f6",
+    "--pd-border-focus": "#7fd0f6",
+    "--pd-text-on-accent": "#062433"
+   }
+  }
+ }
+]

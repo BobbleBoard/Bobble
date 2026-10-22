@@ -36,8 +36,8 @@ export const bobbleLight: CodeTheme = {
     bg: '#ffffff',
     fg: '#1d1d1f',
     lineNumber: '#1d1d1f4d',
-    selection: '#007d7d40',
-    cursor: '#007d7d',
+    selection: '#4152f540',
+    cursor: '#4152f5',
   },
   syntax: {
     keyword: '#a3236b',
@@ -60,7 +60,7 @@ export const bobbleLight: CodeTheme = {
   terminal: {
     fg: '#1d1d1f',
     bg: '#00000000',
-    cursor: '#007d7d',
+    cursor: '#4152f5',
     selection: '#7878801f',
     ansi: {
       black: '#1d1d1f',
@@ -96,8 +96,8 @@ export const bobbleDark: CodeTheme = {
     bg: '#1e1e21',
     fg: '#f5f5f7',
     lineNumber: '#f5f5f74d',
-    selection: '#00a6a640',
-    cursor: '#00a6a6',
+    selection: '#6b78ff40',
+    cursor: '#6b78ff',
   },
   syntax: {
     keyword: '#ff9ac8',
@@ -120,7 +120,7 @@ export const bobbleDark: CodeTheme = {
   terminal: {
     fg: '#f5f5f7',
     bg: '#00000000',
-    cursor: '#00a6a6',
+    cursor: '#6b78ff',
     selection: '#ffffff17',
     ansi: {
       black: '#5c5c64',

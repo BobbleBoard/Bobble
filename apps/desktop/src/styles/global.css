@@ -10465,7 +10465,7 @@ body[data-media-expanded="true"] .pd-studio-compose {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 .pd-cdemo-switch[data-on="true"] {
-  background: var(--pd-hue-teal);
+  background: var(--pd-accent-primary);
 }
 .pd-cdemo-switch[data-on="true"] i {
   transform: translateX(10px);
@@ -10483,7 +10483,7 @@ body[data-media-expanded="true"] .pd-studio-compose {
   }
   36%,
   88% {
-    background: var(--pd-hue-teal);
+    background: var(--pd-accent-primary);
   }
   94%,
   100% {
@@ -10511,7 +10511,7 @@ body[data-media-expanded="true"] .pd-studio-compose {
     animation: none;
   }
   .pd-cdemo-switch--flip {
-    background: var(--pd-hue-teal);
+    background: var(--pd-accent-primary);
   }
   .pd-cdemo-switch--flip i {
     transform: translateX(10px);

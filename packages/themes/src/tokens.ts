@@ -1134,7 +1134,7 @@ const bobbleLight: ThemeTokens = {
     inverse: '#ffffff',
     icon: '#1d1d1f',
     onAccent: '#ffffff',
-    link: '#0a7272',
+    link: '#3343e6',
     placeholder: '#9d9da3',
     ghost: '#1d1d1f4d',
   },
@@ -1142,24 +1142,25 @@ const bobbleLight: ThemeTokens = {
     subtle: '#0000000f', // hairlines everywhere
     default: '#0000001a',
     strong: '#00000038',
-    focus: '#0a7272',
+    focus: '#4152f5',
   },
   /*
-   * THE ACCENT IS TEAL — the design language's (2026-10-07): the mark's own
-   * teal, at its ink step. System blue now belongs to the agent's cursor and
-   * its status pill alone (agent-cursor.ts), so a blue thing on screen is
-   * always Bobble at work.
+   * THE ACCENT IS ELECTRIC BLUE (2026-10-22; the user: "let's make our accent
+   * color, a little brighter/more unique blue"). It was the mark's teal
+   * (#007d7d). An ultramarine at h234, chosen over cobalt and cerulean in the
+   * real app (deliverables/accent-2026-10-22): brighter than either, and its own
+   * blue: 23 degrees off Apple's system blue and 14 off the agent cursor's
+   * cobalt glow (agent-cursor.ts). The mark keeps its teal; the hues of
+   * content (--pd-hue-*) are unchanged.
    *
-   * Fully saturated and a step lighter since 2026-10-14 (the user: "the accent
-   * color could use a little more saturation/brightness"): #0a7272 was 84%
-   * saturated with a grey in it. #007d7d holds white text at 5.0:1 and reads
-   * at 4.6:1 as text on the page, both over AA; the hover step keeps 4.6:1.
+   * #4152f5 holds white text at 5.6:1 and reads at 5.1:1 as text on the page;
+   * links and focus take the deeper #3343e6 (6.3:1).
    */
   accent: {
-    primary: '#007d7d', // teal — the ONLY accent in the chrome
-    hover: '#008282',
-    active: '#006767',
-    subtle: '#007d7d1f',
+    primary: '#4152f5', // electric blue — the ONLY accent in the chrome
+    hover: '#4a5af7',
+    active: '#3343e6',
+    subtle: '#4152f51f',
   },
   status: {
     info: { bg: '#e8f2fd', fg: '#0058b0', border: '#a7cdf7', solid: '#007aff' },
@@ -1248,9 +1249,9 @@ const bobbleDark: ThemeTokens = {
     muted: '#9a9aa1',
     inverse: '#1d1d1f',
     icon: '#ffffff',
-    // Dark ink on the bright teal: white on it is under 2:1.
-    onAccent: '#0b2626',
-    link: '#5ddcdb',
+    // Dark ink on the periwinkle: white on it is 3.7:1, dark ink 5.4:1.
+    onAccent: '#0b1033',
+    link: '#9aa4ff',
     placeholder: '#7c7c85',
     ghost: '#f5f5f74d',
   },
@@ -1258,18 +1259,17 @@ const bobbleDark: ThemeTokens = {
     subtle: '#ffffff14',
     default: '#ffffff1f',
     strong: '#ffffff3d',
-    focus: '#5ddcdb',
+    focus: '#9aa4ff',
   },
-  /* A mid teal, not the mark's neon #2bd0d0: a column of filled Download
-     buttons in that shade was the loudest thing on the Models page.
-     Fully saturated since 2026-10-14 (was #16a3a3, 76%), at the same lightness:
-     a switch's white knob holds 3:1 against it, which a brighter teal would
-     lose. Dark ink on it holds 5.3:1, and as text on graphite it holds 6.1:1. */
+  /* The electric blue, lifted to a periwinkle for graphite (2026-10-22; it
+     was the teal #00a6a6). A switch's white knob holds 3.7:1 against it; as
+     text on graphite it holds 5.0:1, and links take the lighter #9aa4ff
+     (7.6:1). */
   accent: {
-    primary: '#00a6a6', // teal (dark) — the design language's accent
-    hover: '#00b1b1',
-    active: '#009a9a',
-    subtle: '#00a6a62e',
+    primary: '#6b78ff', // electric blue (dark)
+    hover: '#7884ff',
+    active: '#5f6cf5',
+    subtle: '#6b78ff2e',
   },
   status: {
     info: { bg: '#0a84ff24', fg: '#6cb2ff', border: '#0a84ff66', solid: '#0a84ff' },

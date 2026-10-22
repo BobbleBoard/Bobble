@@ -51,7 +51,7 @@ interface OverlaySetup {
   readonly backdrop?: string;
 }
 
-/* The accent is the app's teal; the rest is neutral ink so it reads over any
+/* The accent is the app's electric blue, at its dark-mode step; the rest is neutral ink so it reads over any
    wallpaper. No brand marks, no emoji. */
 const OVERLAY_HTML = `<!doctype html>
 <html><head><meta charset="utf-8"><title>mode:region</title>
@@ -61,7 +61,7 @@ const OVERLAY_HTML = `<!doctype html>
   body.pick{cursor:default}
   #backdrop{position:fixed;inset:0;background-size:100% 100%;background-repeat:no-repeat}
   #dim{position:fixed;inset:0;background:rgba(12,14,16,.38)}
-  #sel{position:fixed;display:none;border:1px solid #fff;outline:1px solid rgba(22,163,163,.95);
+  #sel{position:fixed;display:none;border:1px solid #fff;outline:1px solid rgba(107,120,255,.95);
     box-shadow:0 0 0 9999px rgba(12,14,16,.38);background:transparent}
   body.dragging #dim{display:none}
   #size{position:fixed;display:none;padding:3px 7px;border-radius:6px;background:rgba(20,22,24,.86);color:#fff;
@@ -69,7 +69,7 @@ const OVERLAY_HTML = `<!doctype html>
   #hint{position:fixed;left:50%;top:40px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;
     padding:9px 16px;border-radius:999px;background:rgba(20,22,24,.86);color:#fff;
     font:500 13px/1.3 -apple-system,system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25);pointer-events:none;white-space:nowrap}
-  #hint .dot{width:8px;height:8px;border-radius:50%;background:#16a3a3;box-shadow:0 0 0 3px rgba(22,163,163,.3)}
+  #hint .dot{width:8px;height:8px;border-radius:50%;background:#6b78ff;box-shadow:0 0 0 3px rgba(107,120,255,.3)}
   #hint kbd{font:600 11px/1 -apple-system,system-ui,sans-serif;padding:3px 6px;border-radius:5px;background:rgba(255,255,255,.16)}
   #hint .sub{color:rgba(255,255,255,.72)}
   /* Window mode: every window outlined and named; the desktop between them dimmed. */
@@ -85,7 +85,7 @@ const OVERLAY_HTML = `<!doctype html>
   .chip .name{padding-right:2px}
   .chip .use{display:none;align-items:center;height:22px;padding:0 9px;border:0;border-radius:6px;
     background:#fff;color:#0a5e5e;font:600 12px/1 -apple-system,system-ui,sans-serif;cursor:pointer}
-  .chip.on{background:rgba(10,114,114,.96);transform:translateY(-1px)}
+  .chip.on{background:rgba(51,67,230,.96);transform:translateY(-1px)}
   .chip.on .use{display:inline-flex}
   .chip .use:hover{background:#e6f4f4}
 </style></head>
@@ -156,7 +156,7 @@ const OVERLAY_HTML = `<!doctype html>
     if (!g) return;
     if (w === null) { g.innerHTML = ''; return; }
     const i = cfg.windows.indexOf(w);
-    g.innerHTML = '<rect ' + rectAttrs(w.rect, -1) + ' rx="10" fill="rgba(22,163,163,.16)" stroke="rgb(22,163,163)" stroke-width="3" mask="url(#v' + i + ')"/>';
+    g.innerHTML = '<rect ' + rectAttrs(w.rect, -1) + ' rx="10" fill="rgba(107,120,255,.16)" stroke="rgb(107,120,255)" stroke-width="3" mask="url(#v' + i + ')"/>';
   }
   function setMode(m, announce) {
     mode = m;

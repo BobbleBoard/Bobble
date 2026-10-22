@@ -50,7 +50,7 @@ function readInks(el: Element): Inks {
     cs.getPropertyValue(name).trim() || fallback;
   return {
     ink: v('--ae-wave-ink', '#8e8e93'),
-    accent: v('--ae-wave-accent', '#0f8a8a'),
+    accent: v('--ae-wave-accent', '#4152f5'),
     faint: v('--ae-wave-faint', '#c7c7cc'),
     grid: v('--ae-wave-grid', 'rgba(0,0,0,0.06)'),
   };
