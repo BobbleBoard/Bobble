@@ -689,11 +689,37 @@ export function unreadFlagsNote(cli: CliModel, tool: string, unread: readonly st
   const flags = unread.map((k) => `--${k}`).join(', ');
   const [verb, it] =
     unread.length === 1 ? ['is not an argument', 'it'] : ['are not arguments', 'they'];
+  /*
+   * WHAT RAN IS SAID BEFORE WHAT IT TAKES. MEASURED (the cli-surfaces probe,
+   * 2026-10-20): `web fetch <url> --out page.md` fetched the page, and the note
+   * read "--out … did nothing. It takes --url" — which reads as though the URL
+   * had been the problem. The call ran with everything else on the line; the
+   * list is the command's arguments, not a missing one. And an output flag the
+   * command does not have has an answer in the shell itself: a redirect.
+   */
+  const wantedFile = unread.find((k) => OUTPUT_FLAG_WORDS.has(k));
+  const redirect =
+    wantedFile === undefined
+      ? ''
+      : ` To keep the output in a file, redirect it: \`${commandLine(cmd)} … > file\`.`;
   return (
-    `\n\nNote: ${flags} ${verb} of \`${commandLine(cmd)}\`, so ${it} did nothing. ` +
-    `It takes ${takes.join(', ')} — \`${commandLine(cmd)} --help\` says what each does.`
+    `\n\nNote: ${flags} ${verb} of \`${commandLine(cmd)}\`, so ${it} did nothing — the ` +
+    `rest of the command ran as written. Its arguments are ${takes.join(', ')} ` +
+    `(\`${commandLine(cmd)} --help\` says what each does).${redirect}`
   );
 }
+
+/** Flags a model writes to send a command's output to a file. */
+const OUTPUT_FLAG_WORDS: ReadonlySet<string> = new Set([
+  'out',
+  'output',
+  'o',
+  'save',
+  'save-to',
+  'save_to',
+  'file',
+  'dest',
+]);
 
 // ── a call named like a command ──────────────────────────────────────────────
 

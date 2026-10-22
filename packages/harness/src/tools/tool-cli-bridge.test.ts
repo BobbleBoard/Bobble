@@ -84,8 +84,9 @@ describe('dispatchToolCli', () => {
     expect(calls).toEqual([{ name: 'generate_image', args: { prompt: 'a fox', style: 'flat' } }]);
     expect(r.text).toBe(
       '`media generate image` ran\n\nNote: --style is not an argument of ' +
-        '`media generate image`, so it did nothing. It takes --prompt, --n — ' +
-        '`media generate image --help` says what each does.',
+        '`media generate image`, so it did nothing — the rest of the command ran as ' +
+        'written. Its arguments are --prompt, --n (`media generate image --help` says ' +
+        'what each does).',
     );
   });
 

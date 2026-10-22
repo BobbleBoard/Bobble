@@ -32,6 +32,7 @@ import { CORP_CHILD_PREFIX, corpChildId } from '../../state/corp-child-bridge';
 import { type CorpBlock, useCorpStore } from '../../state/corp-store';
 import { corpFileBaseName, corpHtmlArtifact } from '../corp/corp-file-canvas';
 import { corpBashSteps, currentCorpFile, isHtmlPath } from '../corp/corp-file-content';
+import { isTerminalCommand } from './activity-cli';
 import { mirrorCommandText, shortCommandTitle } from './agent-surfaces';
 import { fileArtifactFromText } from './file-tabs';
 
@@ -60,11 +61,16 @@ export const AGENT_ACTIVITY_TITLE = 'Agent activity';
  * Returns undefined before the agent has touched anything.
  */
 export function activitySpec(blocks: readonly CorpBlock[]): CanvasTabSpec | undefined {
-  const bash = corpBashSteps(blocks);
+  // Only SHELL lines are a terminal: an agent's `cd site && browser read` is
+  // its browser tool in CLI clothes, never a terminal (activity-cli readCliLine).
+  const bash = corpBashSteps(blocks).filter((s) => isTerminalCommand(s.command));
   const lastCommand = bash[bash.length - 1];
   const file = currentCorpFile(blocks);
   // Index of each candidate in the block list decides which is more recent.
-  const lastBashAt = lastIndex(blocks, (b) => b.kind === 'tool' && b.toolName === 'bash');
+  const lastBashAt = lastIndex(
+    blocks,
+    (b) => b.kind === 'tool' && b.toolName === 'bash' && isTerminalCommand(b.detail ?? ''),
+  );
   const lastFileAt = lastIndex(blocks, (b) => b.kind === 'file' && b.path.length > 0);
 
   if (lastCommand !== undefined && lastBashAt > lastFileAt) {

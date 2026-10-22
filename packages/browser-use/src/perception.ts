@@ -460,3 +460,67 @@ export function readScript(selector: string | undefined, maxChars: number): stri
   }
   return `(${readImpl.toString()})(window, ${sel}, ${max})`;
 }
+
+/** What `browser_find` hands back: the matching elements and lines of text. */
+export interface FindResult {
+  ok: true;
+  title: string;
+  url: string;
+  /** Interactive elements whose name, link or value contains the query — indexed. */
+  elements: SnapshotElement[];
+  /** Lines of the page's text that contain it, each trimmed around the match. */
+  lines: string[];
+  /** How many times the text contains it in all (more than `lines` can hold). */
+  textMatches: number;
+}
+
+/**
+ * A find payload: the page's elements and text that mention `query`,
+ * case-insensitively.
+ *
+ * It takes a FULL snapshot first (no cap) so every element is stamped with the
+ * same `data-pi-idx` a plain snapshot gives it — the first sixty in the same
+ * order — so an index found here is one `browser_click` can act on.
+ */
+export function findScript(query: string, maxItems: number): string {
+  function findImpl(win: PageWin, snapIn: PageSnapshot, q: string, max: number): FindResult {
+    const needle = q.toLowerCase().replace(/\s+/g, ' ').trim();
+    const elements: SnapshotElement[] = [];
+    for (let i = 0; i < snapIn.elements.length && elements.length < max; i++) {
+      const el = snapIn.elements[i];
+      if (!el) continue;
+      const hay = `${el.name} ${el.href || ''} ${el.value || ''}`.toLowerCase();
+      if (needle !== '' && hay.indexOf(needle) !== -1) elements.push(el);
+    }
+    const body = win.document.querySelectorAll('body')[0];
+    const raw = body ? body.innerText || body.textContent || '' : '';
+    const rows = raw.split('\n');
+    const lines: string[] = [];
+    let textMatches = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const row = (rows[i] || '').replace(/\s+/g, ' ').trim();
+      if (row === '' || needle === '') continue;
+      const lower = row.toLowerCase();
+      const first = lower.indexOf(needle);
+      if (first === -1) continue;
+      for (let at = first; at !== -1; at = lower.indexOf(needle, at + needle.length)) {
+        textMatches += 1;
+      }
+      if (lines.length < max) {
+        const start = Math.max(0, first - 60);
+        const end = Math.min(row.length, first + needle.length + 60);
+        lines.push(`${start > 0 ? '…' : ''}${row.slice(start, end)}${end < row.length ? '…' : ''}`);
+      }
+    }
+    return {
+      ok: true,
+      title: snapIn.summary.title,
+      url: snapIn.summary.url,
+      elements,
+      lines,
+      textMatches,
+    };
+  }
+  const snapshotCall = `(${collectSnapshot.toString()})(window, 0)`;
+  return `(${findImpl.toString()})(window, ${snapshotCall}, ${JSON.stringify(query)}, ${JSON.stringify(maxItems)})`;
+}

@@ -211,6 +211,8 @@ export type ActivityStepData =
       /** The text a `browser-type` step put into that element. */
       typed?: string;
       preview?: ReactNode;
+      /** The tool's answer, for a step that FAILED — StepContent shows it as the error. */
+      output?: string;
     })
   // Generic tool rows (tool-search + the NEUTRAL unknown-tool fallback) and
   // connector/MCP calls. All three reveal their raw args + result on click

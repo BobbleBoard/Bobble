@@ -623,3 +623,125 @@ describe('morphActivityTab — one tab, morphing in place', () => {
     expect(c.getState()).toBe(before);
   });
 });
+
+describe('detectActivity — a chained CLI line is its tool, never a terminal (the user, 2026-10-20)', () => {
+  /*
+   * "when commands contain && <custom eg. browser find> it shows the terminal
+   * still and not the browser … the user should never be shown results to
+   * these in the terminal and they should never appear as terminal tools."
+   */
+  const afterLs = [
+    assistant('a1', [call('c1', 'bash', { command: 'ls -la' })]),
+    result('c1', 'total 8'),
+  ];
+
+  it.each([
+    'cd wordle-clone && browser find "Play"',
+    'browser snapshot 2>&1 | head -30',
+    'browser click 2 2>&1 | head -2; browser click 3 2>&1 | head -2',
+    'cd wordle-clone && browser read "#board"',
+    'sleep 1 && browser read',
+    'PAGER=cat browser snapshot 2>&1 | grep -i button',
+    'echo building && ls > /dev/null && browser navigate http://127.0.0.1:8000/two',
+    'npm run build && browser navigate localhost:3000',
+  ])('%s → the browser, and no terminal entry', (command) => {
+    const stream = detectActivity(
+      [...afterLs, assistant('a2', [call('c2', 'bash', { command })]), result('c2', 'ok')],
+      {},
+      CWD,
+    );
+    expect(stream.focus?.kind).toBe('browser');
+    expect(stream.commands.map((c) => c.command)).toEqual(['ls -la']);
+  });
+
+  it('a `web fetch … || echo failed` leaves the canvas where it was and is no terminal', () => {
+    const stream = detectActivity(
+      [
+        ...afterLs,
+        assistant('a2', [call('c2', 'bash', { command: 'browser navigate http://x/' })]),
+        result('c2', 'Navigated'),
+        assistant('a3', [
+          call('c3', 'bash', { command: 'web fetch "http://x/two" 2>&1 || echo failed' }),
+        ]),
+        result('c3', '# Second page'),
+      ],
+      {},
+      CWD,
+    );
+    expect(stream.focus?.kind).toBe('browser');
+    expect(stream.commands).toHaveLength(1);
+  });
+
+  it('names the site the line went to, from any of its commands', () => {
+    const command = 'browser navigate https://example.com/a && browser snapshot | head';
+    const stream = detectActivity([assistant('a1', [call('c1', 'bash', { command })])], {}, CWD);
+    expect(stream.focus).toMatchObject({ kind: 'browser', label: 'example.com' });
+  });
+
+  it('a pure shell chain is still the terminal — the control', () => {
+    const command = 'cd wordle-clone && echo "browser navigate is just words here" && pwd';
+    const stream = detectActivity(
+      [assistant('a1', [call('c1', 'bash', { command })]), result('c1', 'x')],
+      {},
+      CWD,
+    );
+    expect(stream.focus?.kind).toBe('terminal');
+  });
+
+  it('flashes no terminal while `cd x && browser …` is still being typed', () => {
+    for (const partial of [
+      '{"command": "cd wordle-clone && ',
+      '{"command": "cd wordle-clone && bro',
+    ]) {
+      const stream = detectActivity(
+        [...afterLs, assistant('a2', [streamingCall('c2', 'bash', partial)])],
+        {},
+        CWD,
+      );
+      expect(
+        stream.commands.map((c) => c.command),
+        partial,
+      ).toEqual(['ls -la']);
+    }
+    const typed = detectActivity(
+      [
+        ...afterLs,
+        assistant('a2', [
+          streamingCall('c2', 'bash', '{"command": "cd wordle-clone && browser read \\"#bo'),
+        ]),
+      ],
+      {},
+      CWD,
+    );
+    expect(typed.focus?.kind).toBe('browser');
+  });
+
+  it('a half-typed shell line does not pull the tab off the page — a mixed line may end in ours', () => {
+    const onPage = [
+      assistant('a1', [call('c1', 'bash', { command: 'browser navigate http://x/' })]),
+      result('c1', 'Navigated'),
+    ];
+    const typing = detectActivity(
+      [
+        ...onPage,
+        assistant('a2', [streamingCall('c2', 'bash', '{"command": "echo building && ls ')]),
+      ],
+      {},
+      CWD,
+    );
+    expect(typing.focus?.kind).toBe('browser');
+    // Whole, and none of ours in it: now it is the terminal's.
+    const whole = detectActivity(
+      [...onPage, assistant('a2', [call('c2', 'bash', { command: 'echo building && ls' })])],
+      {},
+      CWD,
+    );
+    expect(whole.focus?.kind).toBe('terminal');
+  });
+
+  it('a mac command anywhere in the line is computer use', () => {
+    const command = 'sleep 1 && mac snapshot Notes';
+    const stream = detectActivity([assistant('a1', [call('c1', 'bash', { command })])], {}, CWD);
+    expect(stream.focus).toMatchObject({ kind: 'computer-use', label: 'mac snapshot' });
+  });
+});

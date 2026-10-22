@@ -173,3 +173,114 @@ describe("browser rows — the app's own kinds, not terminal lines (the user 202
     expect(l?.detail).toContain('smiley face');
   });
 });
+
+describe('a chained line reads as its tool (the user, 2026-10-20)', () => {
+  /*
+   * "when commands contain && <custom eg. browser find> it shows the terminal
+   * still … they should never appear as terminal tools from the user pov."
+   */
+  it('looks past cd, sleep, echo, env prefixes and plumbing to the command of ours', () => {
+    expect(cliCommandLabel('cd wordle-clone && browser read "#board"')).toMatchObject({
+      done: 'Read the page in the browser',
+      kind: 'browser-read',
+      target: '#board',
+    });
+    expect(cliCommandLabel('browser snapshot 2>&1 | head -30')).toMatchObject({
+      kind: 'browser-read',
+    });
+    // The plumbing is not what was acted on.
+    expect(cliCommandLabel('browser snapshot 2>&1 | head -30')?.detail).toBeUndefined();
+    expect(cliCommandLabel('sleep 1 && browser read')?.kind).toBe('browser-read');
+    expect(cliCommandLabel('PAGER=cat browser snapshot | grep -i button')?.kind).toBe(
+      'browser-read',
+    );
+    expect(cliCommandLabel('web fetch "http://x/two" 2>&1 || echo failed')).toMatchObject({
+      kind: 'page',
+      url: 'http://x/two',
+    });
+    expect(
+      cliCommandLabel('echo building && ls > /dev/null && browser navigate http://x/two'),
+    ).toMatchObject({ kind: 'browser-navigate', url: 'http://x/two' });
+  });
+
+  it('a mixed line is still the tool — the build is how it got to the page', () => {
+    expect(cliCommandLabel('npm run build && browser navigate localhost:3000')).toMatchObject({
+      kind: 'browser-navigate',
+      url: 'localhost:3000',
+    });
+  });
+
+  it('the same action twice names both targets; different actions read as the last', () => {
+    expect(
+      cliCommandLabel('browser click 2 2>&1 | head -2; browser click 3 2>&1 | head -2'),
+    ).toMatchObject({
+      done: 'Clicked in the browser',
+      kind: 'browser-click',
+      target: 'element 2, element 3',
+      steps: 2,
+    });
+    // Navigate then read: "Read the page", of the page the line went to.
+    expect(
+      cliCommandLabel('browser navigate https://example.com && browser snapshot | head'),
+    ).toMatchObject({ kind: 'browser-read', url: 'https://example.com', steps: 2 });
+  });
+
+  it('a shell line with none of ours is not ours, even when it SAYS a command', () => {
+    expect(cliCommandLabel('cd x && echo "browser navigate is just words" && pwd')).toBeNull();
+    expect(cliCommandLabel('grep -rn browser src')).toBeNull();
+    expect(cliCommandLabel('ls -la')).toBeNull();
+  });
+
+  it('`--help` piped through grep is reading the guide for the command, nothing more', () => {
+    expect(cliCommandLabel('browser --help 2>&1 | grep -i find')?.done).toBe(
+      'Read the guide for browser',
+    );
+  });
+});
+
+describe('`browser find` — the word models reach for', () => {
+  it('is a read of the page, naming what it looked for', () => {
+    expect(cliCommandLabel('browser find "Play"')).toMatchObject({
+      running: 'Searching the page in the browser',
+      done: 'Searched the page in the browser',
+      kind: 'browser-read',
+      target: 'Play',
+      detail: 'Play',
+    });
+    expect(cliCommandLabel('browser find --query "sign in"')?.target).toBe('sign in');
+  });
+});
+
+describe('every other command of ours is its tool, never "Ran a command"', () => {
+  it('names the registry tool the command path dispatches to', () => {
+    expect(cliCommandLabel('apple mail search --query "invoice"')).toMatchObject({
+      tool: 'apple_mail_search',
+      args: { query: 'invoice' },
+    });
+    expect(cliCommandLabel('cd notes && file write todo.md --content "x"')).toMatchObject({
+      tool: 'write',
+      positional: ['todo.md'],
+    });
+    expect(cliCommandLabel('coordinate ask "Which colour?"')).toMatchObject({
+      tool: 'ask_user',
+      positional: ['Which colour?'],
+    });
+    expect(cliCommandLabel('blender scene')?.tool).toBe('blender_scene');
+  });
+
+  it('reads `pi-tool <connector> <tool>` as that connector', () => {
+    expect(cliCommandLabel('pi-tool time get_current_time --timezone=UTC')).toMatchObject({
+      done: 'Used time',
+      connector: { id: 'time', tool: 'get_current_time' },
+      detail: 'get current time',
+    });
+  });
+
+  it('a verb nothing here knows is still a tool row, not a terminal one', () => {
+    expect(cliCommandLabel('browser frobnicate')).toMatchObject({
+      done: 'Used browser',
+      generic: true,
+    });
+    expect(cliCommandLabel('tools search voice')?.done).toBe('Looked up a command');
+  });
+});

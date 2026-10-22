@@ -11,6 +11,7 @@
     "browser_type",
     "browser_scroll",
     "browser_read",
+    "browser_find",
     "browser_wait",
     "browser_back",
     "browser_forward",
@@ -197,7 +198,7 @@
  "activated": [
   {
    "name": "browser",
-   "schemas": "\"browser\" is on, and takes effect on your NEXT reply: browser_navigate, browser_snapshot, browser_click, browser_type, browser_scroll, browser_read, browser_wait, browser_back, browser_forward, browser_key.\n\nThey are NOT callable in this reply — calling one now returns \"tool not found\". Finish this reply with what you can already do, or stop and say what you are about to do with them; they will be in your tool list from your next reply onward, and stay there.\n\nYour PRIMARY web control. browser_navigate and browser_snapshot are always in your list; this adds the rest — click, type, scroll, read, wait, back, forward, key. Never re-navigate to a page you are already on just to look at it: snapshot it. If a tab is already open, act on THAT tab rather than opening another.",
+   "schemas": "\"browser\" is on, and takes effect on your NEXT reply: browser_navigate, browser_snapshot, browser_click, browser_type, browser_scroll, browser_read, browser_find, browser_wait, browser_back, browser_forward, browser_key.\n\nThey are NOT callable in this reply — calling one now returns \"tool not found\". Finish this reply with what you can already do, or stop and say what you are about to do with them; they will be in your tool list from your next reply onward, and stay there.\n\nYour PRIMARY web control. browser_navigate and browser_snapshot are always in your list; this adds the rest — click, type, scroll, read, wait, back, forward, key. Never re-navigate to a page you are already on just to look at it: snapshot it. If a tab is already open, act on THAT tab rather than opening another.",
    "cli": "\"browser\" is available NOW, as `browser` — it always was, and it stays. Run `browser --help` to see what it does.\n\nNothing is pending and nothing changed: these are commands, not a tool list, so use them in THIS reply rather than stopping to announce them.\n\nYour PRIMARY web control. browser_navigate and browser_snapshot are always in your list; this adds the rest — click, type, scroll, read, wait, back, forward, key. Never re-navigate to a page you are already on just to look at it: snapshot it. If a tab is already open, act on THAT tab rather than opening another.",
    "none": "The \"browser\" capability is not available in this build — none of its tools are installed. Say so plainly rather than pretending to use it."
   },
@@ -300,6 +301,7 @@
   "browser_type": "browser",
   "browser_scroll": "browser",
   "browser_read": "browser",
+  "browser_find": "browser",
   "browser_wait": "browser",
   "browser_back": "browser",
   "browser_forward": "browser",
@@ -397,6 +399,7 @@
     "browser_type",
     "browser_scroll",
     "browser_read",
+    "browser_find",
     "browser_wait",
     "browser_back",
     "browser_forward",

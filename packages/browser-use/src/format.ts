@@ -6,7 +6,7 @@
  * from the text (the app resolves index → element); they live in `details` for
  * callers that want them.
  */
-import type { PageSnapshot, SnapshotElement } from './perception.js';
+import type { FindResult, PageSnapshot, SnapshotElement } from './perception.js';
 
 function elementLine(el: SnapshotElement): string {
   const marks: string[] = [];
@@ -43,4 +43,29 @@ export function formatSnapshot(snap: PageSnapshot): string {
     : '';
 
   return `${head.join('\n')}\n\nInteractive elements (act by index):\n${body}${cap}`;
+}
+
+/**
+ * The text `browser_find` answers with: the snapshot's own element lines (an
+ * index reads and acts the same as in a snapshot), then the lines of text.
+ */
+export function formatFind(query: string, found: FindResult): string {
+  const page = `"${found.title}" — ${found.url}`;
+  if (found.elements.length === 0 && found.textMatches === 0) {
+    return (
+      `Nothing on the page matches "${query}" — not in its text, not in an element. ` +
+      `Page: ${page}\n\nTry other words, or \`browser snapshot\` for everything you can act on.`
+    );
+  }
+  const out: string[] = [`Found "${query}" on ${page}`];
+  if (found.elements.length > 0) {
+    out.push('', 'Elements (act by index):', ...found.elements.map(elementLine));
+  }
+  if (found.lines.length > 0) {
+    const n = found.textMatches === 1 ? '1 match' : `${found.textMatches} matches`;
+    const shown =
+      found.textMatches > found.lines.length ? `, ${found.lines.length} lines shown` : '';
+    out.push('', `Text (${n}${shown}):`, ...found.lines.map((l) => `  ${l}`));
+  }
+  return out.join('\n');
 }

@@ -15,6 +15,11 @@
  * away; it stays as the row's detail for anyone who opens it.
  */
 
+import { commandNameFor, pathFor } from '../../../../packages/harness/src/tools/tool-cli.ts';
+import { toolCliGroups } from '../../../../packages/harness/src/tools/tool-cli-groups.ts';
+import { readCliLine } from './canvas/activity-cli';
+import { programOf } from './shell-line';
+
 export interface CliCommandLabel {
   /** Present tense, for a row that is still running. */
   readonly running: string;
@@ -70,6 +75,24 @@ export interface CliCommandLabel {
   readonly typed?: string;
   /** The one-line thing behind the row (a prompt, a brief, a query). */
   readonly detail?: string;
+  /**
+   * THE TOOL THIS COMMAND RUNS, for a command with no row of its own here
+   * (`apple mail search …`, `file write …`, `coordinate ask …`, `blender scene`).
+   * The CLI's registry says which tool a command path is (the same
+   * `pathFor` the shims dispatch through), and the row is then that tool's own
+   * row, read the way its native call is — never "Ran a command". `args` are
+   * the line's flags and `positional` its bare words, for the row to pick its
+   * detail from.
+   */
+  readonly tool?: string;
+  readonly args?: Readonly<Record<string, string>>;
+  readonly positional?: readonly string[];
+  /** `pi-tool <connector> <tool>`: a connector call, and the tool it named. */
+  readonly connector?: { readonly id: string; readonly tool?: string };
+  /** How many of our commands the line ran, when more than one. */
+  readonly steps?: number;
+  /** One of ours that nothing here reads more closely: a plain tool row. */
+  readonly generic?: boolean;
 }
 
 /**
@@ -171,6 +194,7 @@ const BROWSER_VERBS: Record<string, [string, string]> = {
   back: ['Going back', 'Went back'],
   forward: ['Going forward', 'Went forward'],
   key: ['Pressing a key', 'Pressed a key'],
+  find: ['Searching the page', 'Searched the page'],
 };
 
 /** Which of the app's kinds a browser verb is — the mark its native call draws. */
@@ -185,6 +209,8 @@ const BROWSER_KIND: Record<string, CliCommandLabel['kind']> = {
   snapshot: 'browser-read',
   read: 'browser-read',
   wait: 'browser-read',
+  // Finding something on the page is reading it, for a narrower answer.
+  find: 'browser-read',
 };
 
 /**
@@ -230,7 +256,9 @@ function browserLabel(verb: string, pair: [string, string], line: string): CliCo
         ? `(${flags.x}, ${flags.y})`
         : verb === 'scroll'
           ? [direction, distance].filter((w) => w !== undefined).join(' ') || undefined
-          : (flags.selector ?? direction ?? key);
+          : verb === 'find'
+            ? brief(flags.query ?? flags.text ?? (after.join(' ') || undefined))
+            : (flags.selector ?? (verb === 'read' ? after[0] : undefined) ?? direction ?? key);
   const typed = verb === 'type' ? (flags.text ?? rest[0]) : verb === 'key' ? key : undefined;
   const detail = url ?? (verb === 'type' ? brief(typed) : target);
   return {
@@ -266,12 +294,70 @@ const CHROME_VERBS: Record<string, [string, string]> = {
 };
 
 /**
- * Read one command line, or null when it is not one of ours — an ordinary
- * shell command keeps the ordinary "Ran a command" row, which is honest about
- * what it is.
+ * Read a bash line, or null when it is not one of ours — an ordinary shell
+ * command keeps the ordinary "Ran a command" row, which is honest about what it
+ * is.
+ *
+ * THE WHOLE LINE, NOT ITS FIRST WORD. `cd site && browser find "Play"`,
+ * `browser snapshot 2>&1 | head -30`, `sleep 1 && browser read` and `web fetch
+ * … || echo failed` are the browser's and the web's lines (the user,
+ * 2026-10-20: they "should never appear as terminal tools"), so the line is
+ * taken apart (readCliLine) and the command that speaks for it — the last of
+ * ours — is read. Several of ours in one line read as one row:
+ *
+ * - the same action twice (`browser click 2; browser click 3`) names every
+ *   target: "Clicked in the browser · element 2, element 3";
+ * - different actions read as the last one, carrying the page the line went to
+ *   (`browser navigate X && browser snapshot` is "Read the page" of X).
  */
 export function cliCommandLabel(command: string | undefined): CliCommandLabel | null {
-  const line = (command ?? '').trim();
+  const line = readCliLine(command);
+  const primary = line.primary;
+  if (primary === undefined) return null;
+  /*
+   * Ours, but nothing this file reads (`browser frobnicate`, a bare `mac`): it
+   * is still not a terminal command, so it is still not a terminal row. A
+   * plain tool row names the command; its reveal has the line and the answer.
+   */
+  const group = programOf(primary);
+  const label = commandLabel(primary.text) ?? {
+    running: `Using ${group}`,
+    done: `Used ${group}`,
+    generic: true,
+  };
+  const others = line.tools
+    .slice(0, -1)
+    .map((c) => commandLabel(c.text))
+    .filter((l): l is CliCommandLabel => l !== null);
+  let merged: CliCommandLabel = label;
+  if (others.length > 0) {
+    const same = others.every((o) => o.kind === label.kind && o.done === label.done);
+    const targets = [...others, label].map((l) => l.target);
+    if (same && label.target !== undefined && targets.every((t) => t !== undefined)) {
+      const joined = [...new Set(targets)].join(', ');
+      merged = {
+        ...merged,
+        target: joined,
+        ...(label.url === undefined ? { detail: joined } : {}),
+      };
+    }
+    const url =
+      label.url ??
+      others
+        .map((o) => o.url)
+        .filter((u) => u !== undefined)
+        .at(-1);
+    if (label.url === undefined && url !== undefined && label.kind?.startsWith('browser-')) {
+      merged = { ...merged, url, ...(merged.detail === undefined ? { detail: url } : {}) };
+    }
+    merged = { ...merged, steps: others.length + 1 };
+  }
+  return merged;
+}
+
+/** Read ONE command (no joins, no plumbing), or null when it is not one of ours. */
+function commandLabel(command: string): CliCommandLabel | null {
+  const line = command.trim();
   if (line === '') return null;
   const [group, ...rest] = words(line);
   if (group === undefined) return null;
@@ -493,8 +579,74 @@ export function cliCommandLabel(command: string | undefined): CliCommandLabel | 
     };
   }
 
+  /*
+   * `pi-tool <connector> <tool> --flags`: a connector call (mcp-lite's
+   * dispatcher). The row is the connector's — its mark and name — with the
+   * tool it named as the action.
+   */
+  if (group === CONNECTOR_DISPATCHER) {
+    const { flags, bare } = cliFlags(argsOf(line));
+    const id = bare[0];
+    if (id === undefined) return { running: 'Listing connectors', done: 'Listed connectors' };
+    const tool = bare[1];
+    return {
+      running: `Using ${id}`,
+      done: `Used ${id}`,
+      connector: { id, ...(tool === undefined ? {} : { tool }) },
+      args: flags,
+      positional: bare.slice(2),
+      ...(tool === undefined ? {} : { detail: tool.replace(/_/g, ' ') }),
+    };
+  }
+
+  /* `tools`, `tools search <words>`: the model looking a command up. */
+  if (group === 'tools') {
+    const q = brief(rest.filter((w) => !w.startsWith('-') && w !== 'search').join(' '));
+    return {
+      running: 'Looking up a command',
+      done: 'Looked up a command',
+      ...(q === undefined ? {} : { detail: q }),
+    };
+  }
+
+  /* Every other command of ours is the tool its path names (see `tool`). */
+  const tool = toolForCommand(group, rest);
+  if (tool !== undefined) {
+    const { flags, bare } = cliFlags(argsOf(line));
+    const words = pathFor(group, tool);
+    return {
+      running: `Running ${[group, ...words].join(' ')}`,
+      done: `Ran ${[group, ...words].join(' ')}`,
+      tool,
+      args: flags,
+      positional: bare.slice(words.length),
+    };
+  }
+
   return null;
 }
+
+/** mcp-lite's connector dispatcher on PATH. */
+const CONNECTOR_DISPATCHER = 'pi-tool';
+
+/**
+ * The registry tool `<group> <words…>` runs — the longest command path that
+ * matches, as resolveCli picks it — or undefined when the words name none.
+ */
+function toolForCommand(group: string, words: readonly string[]): string | undefined {
+  const spec = CLI_GROUPS.find((g) => commandNameFor(g.name) === group);
+  if (spec === undefined) return undefined;
+  const bare = words.filter((w) => !w.startsWith('-'));
+  let best: { tool: string; depth: number } | undefined;
+  for (const tool of spec.tools) {
+    const path = pathFor(group, tool);
+    if (!path.every((w, i) => bare[i] === w)) continue;
+    if (best === undefined || path.length > best.depth) best = { tool, depth: path.length };
+  }
+  return best?.tool;
+}
+
+const CLI_GROUPS = toolCliGroups();
 
 const CHART_TYPE_WORDS = new Set([
   'bar',
