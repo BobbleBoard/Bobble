@@ -232,6 +232,16 @@ function plausibleTps(tps: number | undefined): number | undefined {
   return tps;
 }
 
+/*
+ * WHERE THE READER WAS IN EACH CHAT — a scroll position, or `null` for
+ * "following the foot". Keyed by the chat's first message id, which changes in
+ * the same store write as the messages themselves (a session file can arrive a
+ * beat before or after them, and a position saved under the wrong chat is
+ * worse than none). For the life of the window; a chat never visited reads
+ * undefined and opens at its foot.
+ */
+const readerPlaces = new Map<string, number | null>();
+
 export function ChatThread() {
   const messages = usePiStore((s) => s.messages);
   const queuedSends = usePiStore((s) => s.queuedSends);
@@ -555,6 +565,56 @@ export function ChatThread() {
   }, []);
 
   /*
+   * A CHAT YOU COME BACK TO OPENS WHERE YOU LEFT IT — never at its top.
+   *
+   * The user (2026-10-20): "scrolling sometimes I get snapped back to the
+   * top". MEASURED (chat-oddities scroll probe): read a long chat from the
+   * middle, open a short one, come back — scrollTop 0, the very top. The
+   * scroller is the same element across chats; the short chat clamped its
+   * scrollTop to 0, and the long one came back under it with the follow
+   * released (the reader had scrolled up), so nothing moved it again.
+   *
+   * So each chat keeps where its reader was (`readerPlaces`), and arriving at
+   * one puts them back: at the foot, following, if that is where they were or
+   * the chat is new to this window; otherwise at their place — re-applied
+   * while the arriving thread is still laying out (pictures, code), until it
+   * is tall enough to hold it or the reader moves.
+   */
+  const readerKey = messages[0]?.id ?? '';
+  const readerKeyRef = useRef(readerKey);
+  const restoreRef = useRef<{ top: number; until: number } | null>(null);
+  const applyRestore = useCallback((): boolean => {
+    const r = restoreRef.current;
+    const el = scrollRef.current;
+    if (r === null || el === null) return false;
+    if (performance.now() > r.until) {
+      restoreRef.current = null;
+      return false;
+    }
+    if (Math.abs(el.scrollTop - r.top) > 1) el.scrollTop = r.top;
+    placedRef.current = el.scrollTop;
+    if (el.scrollHeight - el.clientHeight >= r.top - 1) restoreRef.current = null;
+    return true;
+  }, []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the chat's identity is the trigger; the effect reads the layout it produced.
+  useLayoutEffect(() => {
+    readerKeyRef.current = readerKey;
+    if (readerKey === '') return;
+    const place = readerPlaces.get(readerKey);
+    if (place === undefined || place === null) {
+      restoreRef.current = null;
+      pinnedRef.current = true;
+      intentRef.current = 'down';
+      follow();
+      return;
+    }
+    pinnedRef.current = false;
+    intentRef.current = 'up';
+    restoreRef.current = { top: place, until: performance.now() + 1500 };
+    applyRestore();
+  }, [readerKey]);
+
+  /*
    * A CLICK THAT OPENS OR SHUTS A BLOCK NEVER MOVES THE PAGE (the user,
    * 2026-10-17): "clicking to expand a tool block should never scroll the user
    * down even if they were already at the bottom, it should keep their cursor
@@ -602,13 +662,23 @@ export function ChatThread() {
     const el = scrollRef.current;
     if (el === null) return;
     const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+    // Remember this chat's place — after the decision below, so it is the
+    // reader's state as of this scroll. A restore still settling is not a place.
+    const remember = () => {
+      const key = readerKeyRef.current;
+      if (key !== '' && restoreRef.current === null) {
+        readerPlaces.set(key, pinnedRef.current ? null : el.scrollTop);
+      }
+    };
     if (Math.abs(el.scrollTop - placedRef.current) <= 1) {
       // Our own follow arriving. Content grew under it? Follow again.
       if (pinnedRef.current && gap > 2) follow();
+      remember();
       return;
     }
     if (gap > 2) pinnedRef.current = false;
     else if (intentRef.current === 'down') pinnedRef.current = true;
+    remember();
   };
 
   // Release the stick on any explicit upward intent BEFORE the next streaming
@@ -618,12 +688,15 @@ export function ChatThread() {
   useEffect(() => {
     const el = scrollRef.current;
     if (el === null) return;
+    // The reader moving ends any restore still settling: their hand wins.
     const releaseUp = () => {
       pinnedRef.current = false;
       intentRef.current = 'up';
+      restoreRef.current = null;
     };
     const meanDown = () => {
       intentRef.current = 'down';
+      restoreRef.current = null;
     };
     const onWheel = (e: WheelEvent) => {
       if (e.deltaY < 0) releaseUp();
@@ -669,6 +742,7 @@ export function ChatThread() {
 
   // Keep the newest content in view ONLY while pinned (never fights a scroll-up).
   useEffect(() => {
+    if (applyRestore()) return;
     if (pinnedRef.current) follow();
   });
   // A toggle just clicked stays put through the render its click caused.
@@ -685,7 +759,14 @@ export function ChatThread() {
    * reading. Only the reader's own send does.
    */
   const followRequests = useThreadFollow((s) => s.requests);
+  /* Only a send made while this thread is on screen. The count is global, so a
+     thread mounting (back from an empty chat or another page) saw every earlier
+     send as new and pulled the reader to the foot of a chat they had left
+     mid-way. A chat that is new here follows by itself (the arrival above). */
+  const followSeen = useRef(followRequests);
   useEffect(() => {
+    if (followRequests === followSeen.current) return;
+    followSeen.current = followRequests;
     if (followRequests === 0) return;
     pinnedRef.current = true;
     intentRef.current = 'down';
@@ -702,11 +783,12 @@ export function ChatThread() {
     if (el === null || !(content instanceof HTMLElement)) return;
     const ro = new ResizeObserver(() => {
       if (holdAnchor()) return;
+      if (applyRestore()) return;
       if (pinnedRef.current) follow();
     });
     ro.observe(content);
     return () => ro.disconnect();
-  }, [follow, holdAnchor]);
+  }, [follow, holdAnchor, applyRestore]);
 
   // Index tool results by both the assistant-scoped id and the bare callId so a
   // tool call finds its result whether streamed live or rehydrated.
