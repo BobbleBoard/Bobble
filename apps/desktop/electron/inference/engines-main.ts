@@ -43,8 +43,8 @@ import {
   libraryRoot,
   llamacppDir,
   PRISM_TERNARY_VARIANT,
-  UPSTREAM_B11756_VARIANT,
   prebuiltFor,
+  UPSTREAM_B11756_VARIANT,
 } from '@bobble/inference';
 import { ensureUv, findInstalledUv } from '@bobble/web-tools';
 import type { EngineState } from '../ipc-contract';
