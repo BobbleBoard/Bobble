@@ -1,0 +1,450 @@
+{
+  "base": "http://127.0.0.1:55705",
+  "steps": [
+    {
+      "step": "navigate-head",
+      "command": "browser navigate http://127.0.0.1:55705/ 2>&1 | head -40",
+      "active": {
+        "kind": "browser",
+        "title": "Wordle clone"
+      },
+      "activity": {
+        "kind": "browser",
+        "subtitle": "127.0.0.1:55705"
+      },
+      "tabs": [
+        "browser:pi:activity"
+      ],
+      "row": {
+        "kind": "browser-navigate",
+        "text": "Visited in the browserhttp://127.0.0.1:55705/",
+        "status": "done",
+        "failed": false
+      },
+      "result": {
+        "isError": false,
+        "text": "Navigated to http://127.0.0.1:55705/\nTitle: Wordle clone\n\nPage: \"Wordle clone\" — http://127.0.0.1:55705/\nHeadings: Wordle clone\nScroll: none\n\nInteractive elements (act by index):\n[1] button \"Play\"\n[2] button \"Reset\"\n[3] link \"Second page\"\n"
+      },
+      "succeeded": true
+    },
+    {
+      "step": "snapshot-head",
+      "command": "browser snapshot 2>&1 | head -30",
+      "active": {
+        "kind": "browser",
+        "title": "Wordle clone"
+      },
+      "activity": {
+        "kind": "browser",
+        "subtitle": "Reading the page"
+      },
+      "tabs": [
+        "browser:pi:activity"
+      ],
+      "row": {
+        "kind": "browser-read",
+        "text": "Read the page in the browserbrowser snapshot 2>&1 | head -30",
+        "status": "done",
+        "failed": false
+      },
+      "result": {
+        "isError": false,
+        "text": "Page: \"Wordle clone\" — http://127.0.0.1:55705/\nHeadings: Wordle clone\nScroll: none\n\nInteractive elements (act by index):\n[1] button \"Play\"\n[2] button \"Reset\"\n[3] link \"Second page\"\n"
+      },
+      "succeeded": true
+    },
+    {
+      "step": "cd-find",
+      "command": "cd wordle-clone && browser find \"Play\"",
+      "active": {
+        "kind": "terminal",
+        "title": "Activity"
+      },
+      "activity": {
+        "kind": "terminal",
+        "subtitle": "cd wordle-clone &&"
+      },
+      "tabs": [
+        "terminal:pi:activity"
+      ],
+      "row": {
+        "kind": "bash",
+        "text": "Ran a commandcd wordle-clone && browser find \"Play\"",
+        "status": "done",
+        "failed": true
+      },
+      "result": {
+        "isError": true,
+        "text": "browser find Play: no such command.\n\nbrowser — Drive the app's own built-in browser: navigate, click, type, read a page. THE way onto the web for any site or page — not the user's own Chrome, unless they name it.\n\nCommands:\n  browser navigate             Open a URL in the app’s OWN browser — the one the user is watching — and get the loaded page back with it: the title, the final URL, and an indexed list of what is on it.\n  browser snapshot             Return a COMPACT, indexed list of the page's interactive + salient elements plus a short summary (title, url, headings, landmarks, scroll).\n  b"
+      },
+      "succeeded": false
+    },
+    {
+      "step": "cd-read",
+      "command": "cd wordle-clone && browser read \"#board\"",
+      "active": {
+        "kind": "terminal",
+        "title": "Activity"
+      },
+      "activity": {
+        "kind": "terminal",
+        "subtitle": "cd wordle-clone &&"
+      },
+      "tabs": [
+        "terminal:pi:activity"
+      ],
+      "row": {
+        "kind": "bash",
+        "text": "Ran a commandcd wordle-clone && browser read \"#board\"",
+        "status": "done",
+        "failed": false
+      },
+      "result": {
+        "isError": false,
+        "text": "# Wordle clone\n\nC\nR\nA\nN\nE\n"
+      },
+      "succeeded": true
+    },
+    {
+      "step": "env-snapshot-grep",
+      "command": "PAGER=cat browser snapshot 2>&1 | grep -i button",
+      "active": {
+        "kind": "terminal",
+        "title": "Activity"
+      },
+      "activity": {
+        "kind": "terminal",
+        "subtitle": "cd wordle-clone &&"
+      },
+      "tabs": [
+        "terminal:pi:activity"
+      ],
+      "row": {
+        "kind": "bash",
+        "text": "Ran a commandPAGER=cat browser snapshot 2>&1 | grep -i button",
+        "status": "done",
+        "failed": false
+      },
+      "result": {
+        "isError": false,
+        "text": "[1] button \"Play\"\n[2] button \"Reset\"\n"
+      },
+      "succeeded": true
+    },
+    {
+      "step": "help-grep",
+      "command": "browser --help 2>&1 | grep -i find",
+      "active": {
+        "kind": "terminal",
+        "title": "Activity"
+      },
+      "activity": {
+        "kind": "terminal",
+        "subtitle": "cd wordle-clone &&"
+      },
+      "tabs": [
+        "terminal:pi:activity"
+      ],
+      "row": {
+        "kind": "bash",
+        "text": "Read the guide for browser 2>&1 | grep findbrowser --help 2>&1 | grep -i find",
+        "status": "done",
+        "failed": true
+      },
+      "result": {
+        "isError": true,
+        "text": "(no output)\n\nCommand exited with code 1\n\n\n[What this output says: the search found no match — exit code 1 is how grep says \"not there\". The search worked; what you looked for is not in what you searched.]"
+      },
+      "succeeded": false
+    },
+    {
+      "step": "click-click",
+      "command": "browser click 2 2>&1 | head -2; browser click 3 2>&1 | head -2",
+      "active": {
+        "kind": "browser",
+        "title": "Second page"
+      },
+      "activity": {
+        "kind": "browser",
+        "subtitle": "Clicking"
+      },
+      "tabs": [
+        "browser:pi:activity"
+      ],
+      "row": {
+        "kind": "browser-click",
+        "text": "Clicked in the browserelement 2",
+        "status": "done",
+        "failed": false
+      },
+      "result": {
+        "isError": false,
+        "text": "Clicked element [2]. Re-snapshot to see the result.\nClicked element [3]. Re-snapshot to see the result.\n"
+      },
+      "succeeded": true
+    },
+    {
+      "step": "fetch-or-echo",
+      "command": "web fetch \"http://127.0.0.1:55705/two\" 2>&1 || echo failed",
+      "active": {
+        "kind": "browser",
+        "title": "Second page"
+      },
+      "activity": {
+        "kind": "browser",
+        "subtitle": "Clicking"
+      },
+      "tabs": [
+        "browser:pi:activity"
+      ],
+      "row": {
+        "kind": "page",
+        "text": "Read a pagehttp://127.0.0.1:55705/two",
+        "status": "done",
+        "failed": false
+      },
+      "result": {
+        "isError": false,
+        "text": "# Second page\nURL: http://127.0.0.1:55705/two\n\nServed after the build.\n\nNote: this page has almost no text without running its scripts — what a person sees there is built in the browser. To look at it as they do, open it in the browser (`browser navigate http://127.0.0.1:55705/two`, then `browser read`).\n"
+      },
+      "succeeded": true
+    },
+    {
+      "step": "sleep-read",
+      "command": "sleep 1 && browser read",
+      "active": {
+        "kind": "terminal",
+        "title": "Activity"
+      },
+      "activity": {
+        "kind": "terminal",
+        "subtitle": "sleep 1 &&"
+      },
+      "tabs": [
+        "terminal:pi:activity"
+      ],
+      "row": {
+        "kind": "bash",
+        "text": "Ran a commandsleep 1 && browser read",
+        "status": "done",
+        "failed": false
+      },
+      "result": {
+        "isError": false,
+        "text": "# Second page\n\nSecond page\n\nServed after the build.\n"
+      },
+      "succeeded": true
+    },
+    {
+      "step": "find-or-true",
+      "command": "browser find \"no such words\" || true",
+      "active": {
+        "kind": "terminal",
+        "title": "Activity"
+      },
+      "activity": {
+        "kind": "terminal",
+        "subtitle": "sleep 1 &&"
+      },
+      "tabs": [
+        "terminal:pi:activity"
+      ],
+      "row": {
+        "kind": "bash",
+        "text": "Ran a commandbrowser find \"no such words\" || true",
+        "status": "done",
+        "failed": false
+      },
+      "result": {
+        "isError": false,
+        "text": "browser find no such words: no such command.\n\nbrowser — Drive the app's own built-in browser: navigate, click, type, read a page. THE way onto the web for any site or page — not the user's own Chrome, unless they name it.\n\nCommands:\n  browser navigate             Open a URL in the app’s OWN browser — the one the user is watching — and get the loaded page back with it: the title, the final URL, and an indexed list of what is on it.\n  browser snapshot             Return a COMPACT, indexed list of the page's interactive + salient elements plus a short summary (title, url, headings, landmarks, scr"
+      },
+      "succeeded": false
+    },
+    {
+      "step": "mixed-build-navigate",
+      "command": "echo building && ls > /dev/null && browser navigate http://127.0.0.1:55705/two",
+      "active": {
+        "kind": "terminal",
+        "title": "Second page"
+      },
+      "activity": {
+        "kind": "terminal",
+        "subtitle": "echo building &&"
+      },
+      "tabs": [
+        "terminal:pi:activity"
+      ],
+      "row": {
+        "kind": "bash",
+        "text": "Ran a commandecho building && ls > /dev/null && browser navigate http://127.0.0.1:55705/two",
+        "status": "done",
+        "failed": false
+      },
+      "result": {
+        "isError": false,
+        "text": "building\nNavigated to http://127.0.0.1:55705/two\nTitle: Second page\n\nPage: \"Second page\" — http://127.0.0.1:55705/two\nHeadings: Second page\nScroll: none\n\nInteractive elements (act by index):\n(no interactive elements found — try `browser read` or `browser scroll`)\n"
+      },
+      "succeeded": true
+    },
+    {
+      "step": "control-ls",
+      "command": "ls -la",
+      "active": {
+        "kind": "terminal",
+        "title": "Second page"
+      },
+      "activity": {
+        "kind": "terminal",
+        "subtitle": "ls -la"
+      },
+      "tabs": [
+        "terminal:pi:activity"
+      ],
+      "row": {
+        "kind": "bash",
+        "text": "Ran a commandls -la",
+        "status": "done",
+        "failed": false
+      },
+      "result": {
+        "isError": false,
+        "text": "total 8\ndrwxr-xr-x@ 4 <user>  staff  128 Oct 21 18:16 .\ndrwxr-xr-x@ 4 <user>  staff  128 Oct 21 18:16 ..\n-rw-r--r--@ 1 <user>  staff   36 Oct 21 18:16 .bobble-chat\ndrwxr-xr-x@ 2 <user>  staff   64 Oct 21 18:16 wordle-clone\n"
+      },
+      "succeeded": true
+    },
+    {
+      "step": "control-chain",
+      "command": "cd wordle-clone && echo \"browser navigate is just words here\" && pwd",
+      "active": {
+        "kind": "terminal",
+        "title": "Second page"
+      },
+      "activity": {
+        "kind": "terminal",
+        "subtitle": "cd wordle-clone &&"
+      },
+      "tabs": [
+        "terminal:pi:activity"
+      ],
+      "row": {
+        "kind": "bash",
+        "text": "Ran a commandcd wordle-clone && echo \"browser navigate is just words here\" && pwd",
+        "status": "done",
+        "failed": false
+      },
+      "result": {
+        "isError": false,
+        "text": "browser navigate is just words here\n<home>/Bobble/cli-surfaces-try-the-wordle-clone/wordle-clone\n"
+      },
+      "succeeded": true
+    }
+  ],
+  "kinds": [
+    {
+      "sig": "-|-|0",
+      "afterResults": 0,
+      "t": 1792631761167
+    },
+    {
+      "sig": "browser|browser|1",
+      "afterResults": 0,
+      "t": 1792631761218
+    },
+    {
+      "sig": "terminal|terminal|1",
+      "afterResults": 2,
+      "t": 1792631770129
+    },
+    {
+      "sig": "browser|browser|1",
+      "afterResults": 6,
+      "t": 1792631784571
+    },
+    {
+      "sig": "terminal|terminal|1",
+      "afterResults": 8,
+      "t": 1792631793368
+    }
+  ],
+  "finalRows": [
+    {
+      "kind": "browser-navigate",
+      "text": "Visited in the browserhttp://127.0.0.1:55705/",
+      "status": "done",
+      "failed": false
+    },
+    {
+      "kind": "browser-read",
+      "text": "Read the page in the browserbrowser snapshot 2>&1 | head -30",
+      "status": "done",
+      "failed": false
+    },
+    {
+      "kind": "bash",
+      "text": "Ran a commandcd wordle-clone && browser find \"Play\"",
+      "status": "done",
+      "failed": true
+    },
+    {
+      "kind": "bash",
+      "text": "Ran a commandcd wordle-clone && browser read \"#board\"",
+      "status": "done",
+      "failed": false
+    },
+    {
+      "kind": "bash",
+      "text": "Ran a commandPAGER=cat browser snapshot 2>&1 | grep -i button",
+      "status": "done",
+      "failed": false
+    },
+    {
+      "kind": "bash",
+      "text": "Read the guide for browser 2>&1 | grep findbrowser --help 2>&1 | grep -i find",
+      "status": "done",
+      "failed": true
+    },
+    {
+      "kind": "browser-click",
+      "text": "Clicked in the browserelement 2",
+      "status": "done",
+      "failed": false
+    },
+    {
+      "kind": "page",
+      "text": "Read a pagehttp://127.0.0.1:55705/two",
+      "status": "done",
+      "failed": false
+    },
+    {
+      "kind": "bash",
+      "text": "Ran a commandsleep 1 && browser read",
+      "status": "done",
+      "failed": false
+    },
+    {
+      "kind": "bash",
+      "text": "Ran a commandbrowser find \"no such words\" || true",
+      "status": "done",
+      "failed": false
+    },
+    {
+      "kind": "bash",
+      "text": "Ran a commandecho building && ls > /dev/null && browser navigate http://127.0.0.1:55705/two",
+      "status": "done",
+      "failed": false
+    },
+    {
+      "kind": "bash",
+      "text": "Ran a commandls -la",
+      "status": "done",
+      "failed": false
+    },
+    {
+      "kind": "bash",
+      "text": "Ran a commandcd wordle-clone && echo \"browser navigate is just words here\" && pwd",
+      "status": "done",
+      "failed": false
+    }
+  ]
+}
