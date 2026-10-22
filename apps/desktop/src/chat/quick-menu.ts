@@ -14,25 +14,26 @@
  *
  * THREE THINGS THIS ADDS, and the reasoning behind each:
  *
- * FAVOURITES lead the menu. A favourite is a model the user named, so it
+ * FAVOURITES (pins) lead the menu. A favourite is a model the user named, so it
  * outranks a tier the app inferred — anything else would be the app arguing
- * with them. They keep the order the user put them in rather than being
- * re-sorted by size or name, because a hand-made list is already in the order
- * its author wanted.
+ * with them. They are sorted, downloaded first and then largest first (see
+ * pinnedModels), because with a dozen of them the order they were pinned in is
+ * no order at all.
  *
- * SLOTS are the tiers, but editable: rename them, point them at a different
- * model, add more. THE RENAME IS A LABEL OVER A BINDING, never a replacement
- * for it — a slot always keeps the model id it resolves to, so renaming
- * "Balanced" to "Daily" cannot quietly change which model runs. That is the one
- * design rule here worth stating, because the obvious shortcut (store the label
- * and look the model up by it) breaks the moment two slots share a name or a
- * model is removed.
+ * SLOTS (the menu calls them presets) are the tiers, but editable: rename them,
+ * point them at a different model, add more. THE RENAME IS A LABEL OVER A
+ * BINDING, never a replacement for it — a slot always keeps the model id it
+ * resolves to, so renaming "Balanced" to "Daily" cannot quietly change which
+ * model runs. That is the one design rule here worth stating, because the
+ * obvious shortcut (store the label and look the model up by it) breaks the
+ * moment two slots share a name or a model is removed.
  *
- * THE FULL LIST is every model on disk, LARGEST FIRST. Largest-first is not an
- * arbitrary sort: size is the axis the user is trading against, so descending
- * size reads as a capability ladder, and the thing you scroll past first is the
- * most capable thing you own. A search box appears only once the list is long
- * enough to need one — a search field over four rows is furniture.
+ * THE FULL LIST is every model, DOWNLOADED FIRST, each half LARGEST FIRST.
+ * Largest-first is not an arbitrary sort: size is the axis the user is trading
+ * against, so descending size reads as a capability ladder, and the thing you
+ * scroll past first is the most capable thing you own. A search box appears
+ * only once the list is long enough to need one — a search field over four
+ * rows is furniture.
  */
 import type { ModelSelectionTier } from '../../electron/settings/settings-contract';
 
@@ -53,9 +54,15 @@ export interface QuickSlot {
 
 /** The user's quick-menu configuration, as persisted. */
 export interface QuickMenuConfig {
-  /** Model ids, in the order the user arranged them. */
+  /** Model ids, in the order the user pinned them. */
   readonly favourites: readonly string[];
   readonly slots: readonly QuickSlot[];
+  /**
+   * The menu's Presets group folded to its header. Remembered, because someone
+   * who folds it away is saying they pick from their pins, and the next open
+   * should not unfold it at them again.
+   */
+  readonly presetsCollapsed?: boolean;
 }
 
 /** What the app ships with: the three capability tiers, unrenamed, unpinned. */
@@ -84,7 +91,11 @@ export function shouldShowSearch(modelCount: number): boolean {
 export interface MenuModel {
   readonly id: string;
   readonly displayName: string;
-  /** Bytes on disk. Drives the sort and the size chip. */
+  /**
+   * Bytes on disk for a downloaded model; what a download would fetch for one
+   * that is not. Drives the sort and the size chip either way, because the
+   * question the size answers is the same: how much of the disk this is.
+   */
   readonly bytes: number;
   /** Publisher handle, for the org icon (`qwen`, `google`, …). */
   readonly org: string;
@@ -125,6 +136,25 @@ export function downloadedBySize(models: readonly MenuModel[]): MenuModel[] {
 }
 
 /**
+ * EVERY model, downloaded ones first, each half largest first.
+ *
+ * The user: "no distinction between downloaded or not in the more". The list
+ * held only what was on disk, so nothing in it could say what was NOT, and a
+ * model you had not fetched yet was simply absent. Now both are listed and the
+ * split is the first sort key: what runs right now is what you came for, and a
+ * model that would cost a download reads as the second thing on offer, not
+ * mixed in among the first. Inside each half the largest-first ladder holds.
+ */
+export function bySizeDownloadedFirst(models: readonly MenuModel[]): MenuModel[] {
+  return [...models].sort(
+    (a, b) =>
+      Number(b.downloaded) - Number(a.downloaded) ||
+      b.bytes - a.bytes ||
+      a.displayName.localeCompare(b.displayName),
+  );
+}
+
+/**
  * Filter the list by what the user typed.
  *
  * Matches the display name AND the org, because "qwen" is how people look for a
@@ -142,15 +172,29 @@ export function filterModels(models: readonly MenuModel[], query: string): MenuM
   );
 }
 
+/** Pin a model; pinning one already pinned changes nothing. */
+export function addFavourite(config: QuickMenuConfig, modelId: string): QuickMenuConfig {
+  if (config.favourites.includes(modelId)) return config;
+  return { ...config, favourites: [...config.favourites, modelId] };
+}
+
+/** Unpin a model. */
+export function removeFavourite(config: QuickMenuConfig, modelId: string): QuickMenuConfig {
+  if (!config.favourites.includes(modelId)) return config;
+  return { ...config, favourites: config.favourites.filter((id) => id !== modelId) };
+}
+
 /** Add or remove a favourite, keeping the user's order. */
 export function toggleFavourite(config: QuickMenuConfig, modelId: string): QuickMenuConfig {
-  const has = config.favourites.includes(modelId);
-  return {
-    ...config,
-    favourites: has
-      ? config.favourites.filter((id) => id !== modelId)
-      : [...config.favourites, modelId],
-  };
+  return config.favourites.includes(modelId)
+    ? removeFavourite(config, modelId)
+    : addFavourite(config, modelId);
+}
+
+/** Fold or unfold the menu's Presets group. */
+export function setPresetsCollapsed(config: QuickMenuConfig, collapsed: boolean): QuickMenuConfig {
+  if ((config.presetsCollapsed ?? false) === collapsed) return config;
+  return { ...config, presetsCollapsed: collapsed };
 }
 
 /** Rename a slot. The binding is untouched — see the file docstring. */
@@ -179,6 +223,19 @@ export function bindSlot(
   };
 }
 
+/** The id an added slot would get for this label: derived from it, never equal to another. */
+export function slotIdFor(config: QuickMenuConfig, label: string): string {
+  const base =
+    label
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'slot';
+  let id = base;
+  for (let n = 2; config.slots.some((s) => s.id === id); n++) id = `${base}-${n}`;
+  return id;
+}
+
 /**
  * Add a slot. Its id is derived from the label but kept unique, because ids are
  * what selections persist against and a duplicate would silently retarget one.
@@ -190,14 +247,101 @@ export function addSlot(
 ): QuickMenuConfig {
   const trimmed = label.trim();
   if (trimmed === '') return config;
-  const base =
-    trimmed
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'slot';
-  let id = base;
-  for (let n = 2; config.slots.some((s) => s.id === id); n++) id = `${base}-${n}`;
+  const id = slotIdFor(config, trimmed);
   return { ...config, slots: [...config.slots, { id, label: trimmed, modelId }] };
+}
+
+/** One of the three shipped slots (Fast, Balanced, Intelligent). */
+export function isDefaultSlot(slotId: string): boolean {
+  return DEFAULT_SLOTS.some((s) => s.id === slotId);
+}
+
+/**
+ * The name a new preset starts with: "New preset", then "New preset 2", … — a
+ * name that is not already a slot's, so two fresh presets are never two rows
+ * nobody can tell apart.
+ */
+export function nextPresetLabel(config: QuickMenuConfig): string {
+  const taken = new Set(config.slots.map((s) => s.label.trim().toLowerCase()));
+  if (!taken.has('new preset')) return 'New preset';
+  for (let n = 2; ; n++) if (!taken.has(`new preset ${n}`)) return `New preset ${n}`;
+}
+
+/**
+ * Take the model OFF a preset — the minus badge, or a drag off it.
+ *
+ * WHAT THAT MEANS FOR THE THREE DEFAULTS is the open question this answers:
+ * they cannot be deleted (see removeSlot), and an empty Fast would be a row
+ * that runs nothing. So taking the model off a default UNBINDS it: the slot
+ * goes back to following the app's own pick for its tier, which is exactly
+ * what it did before anyone touched it. An added preset has no tier to fall
+ * back on, so it is left empty, ready for the next model dropped on it. Either
+ * way the label is untouched — the name is the user's, the binding is what moved.
+ */
+export function clearSlot(config: QuickMenuConfig, slotId: string): QuickMenuConfig {
+  const slot = config.slots.find((s) => s.id === slotId);
+  if (slot === undefined || slot.modelId === null) return config;
+  return bindSlot(config, slotId, null);
+}
+
+/** Where a drag started: a model row in a list, a preset's model, or a pin. */
+export type QuickDragSource =
+  | { readonly kind: 'model'; readonly modelId: string }
+  | { readonly kind: 'preset'; readonly slotId: string; readonly modelId: string }
+  | { readonly kind: 'pinned'; readonly modelId: string };
+
+/** Where it ended: on a preset, on the pinned tray, or off everything. */
+export type QuickDropTarget =
+  | { readonly kind: 'preset'; readonly slotId: string }
+  | { readonly kind: 'pinned' }
+  | { readonly kind: 'off' };
+
+/** A drop target as the editor marks it in the page (`data-qe-drop`): "preset:<id>" or "pinned". */
+export function dropTargetOf(key: string | null): QuickDropTarget {
+  if (key === 'pinned') return { kind: 'pinned' };
+  if (key?.startsWith('preset:') === true && key.length > 7) {
+    return { kind: 'preset', slotId: key.slice(7) };
+  }
+  return { kind: 'off' };
+}
+
+/**
+ * A finished drag in the preset editor, as a config change.
+ *
+ * A model row from the list is a SOURCE, not a holder: dragging it copies it
+ * in and the list keeps it. A model already sitting in a preset or the pinned
+ * tray MOVES — it leaves where it was — because that is what dragging a thing
+ * means everywhere else on a Mac, and a copy would leave the user one more
+ * minus badge to press. Dropped off everything, a held model is taken off
+ * (clearSlot / unpin); a list row dropped nowhere changes nothing. Dropping a
+ * thing back where it came from changes nothing either.
+ */
+export function applyQuickDrop(
+  config: QuickMenuConfig,
+  source: QuickDragSource,
+  target: QuickDropTarget,
+): QuickMenuConfig {
+  // Back where it started.
+  if (source.kind === 'preset' && target.kind === 'preset' && source.slotId === target.slotId) {
+    return config;
+  }
+  if (source.kind === 'pinned' && target.kind === 'pinned') return config;
+  // Off everything.
+  if (target.kind === 'off') {
+    if (source.kind === 'preset') return clearSlot(config, source.slotId);
+    if (source.kind === 'pinned') return removeFavourite(config, source.modelId);
+    return config;
+  }
+  // A preset that is not there (removed while the drag was in the air).
+  if (target.kind === 'preset' && !config.slots.some((s) => s.id === target.slotId)) {
+    return config;
+  }
+  // Leave the old place first, then land.
+  let next = config;
+  if (source.kind === 'preset') next = clearSlot(next, source.slotId);
+  if (source.kind === 'pinned') next = removeFavourite(next, source.modelId);
+  if (target.kind === 'pinned') return addFavourite(next, source.modelId);
+  return bindSlot(next, target.slotId, source.modelId);
 }
 
 /**
@@ -207,8 +351,17 @@ export function addSlot(
  * one click away.
  */
 export function removeSlot(config: QuickMenuConfig, slotId: string): QuickMenuConfig {
-  if (DEFAULT_SLOTS.some((s) => s.id === slotId)) return config;
+  if (isDefaultSlot(slotId)) return config;
   return { ...config, slots: config.slots.filter((s) => s.id !== slotId) };
+}
+
+/** What the app itself would run for a tier, from the recommendation. */
+export interface TierPick {
+  readonly displayName: string;
+  readonly downloaded: boolean;
+  readonly bytes: number;
+  /** The catalog id, when known: the org avatar and the download read it. */
+  readonly modelId?: string;
 }
 
 /** A row the menu draws, in order. */
@@ -218,7 +371,12 @@ export interface QuickMenuRow {
   readonly label: string;
   /** Grey second line — the model behind the row, when it is known. */
   readonly secondary: string | null;
+  /** The model the user BOUND (null for a slot following the app's pick). */
   readonly modelId: string | null;
+  /** The model the row would actually run — the binding, or the app's pick. */
+  readonly runsModelId: string | null;
+  /** A slot with no binding of its own, running whatever the app picks. */
+  readonly following: boolean;
   readonly org: string;
   readonly downloaded: boolean;
   readonly bytes: number;
@@ -226,39 +384,66 @@ export interface QuickMenuRow {
 }
 
 /**
- * The menu, assembled: favourites first in the user's order, then the slots.
+ * The pinned models, in the order the menu shows them: DOWNLOADED FIRST, each
+ * half largest first.
  *
- * A favourite whose model is no longer on disk is DROPPED rather than shown
- * greyed — it was pinned because it was useful, and a menu that lists things
- * that cannot run teaches people to distrust it. It stays in the config, so
- * re-downloading brings it back where it was.
+ * The user: "these aren't sorted or indicated whether they're downloaded or
+ * not". They kept the order they were pinned in, which with a dozen pins is no
+ * order at all to someone scanning for one. Size is the ladder every other
+ * model list here uses, so the pins read the same way.
+ *
+ * A pin whose model is OFF DISK used to be dropped from the menu. That held
+ * while pinning was only possible from a list of downloaded models; now that
+ * "More models" lists everything, a pin on a model not yet fetched is a real
+ * thing to have, and a pin that vanished the moment you made it would read as
+ * a broken button. So it is shown, after the ones that run, marked as not
+ * downloaded and offering the download. A pin whose model the catalog no
+ * longer knows at all is still hidden — there is nothing to show or fetch —
+ * and stays in the config, so it comes back if the model does.
+ */
+export function pinnedModels(config: QuickMenuConfig, models: readonly MenuModel[]): MenuModel[] {
+  const byId = new Map(models.map((m) => [m.id, m]));
+  return bySizeDownloadedFirst(
+    config.favourites.flatMap((id) => {
+      const m = byId.get(id);
+      return m === undefined ? [] : [m];
+    }),
+  );
+}
+
+/**
+ * The menu, assembled: the pins first (see pinnedModels for their order), then
+ * the slots in the order the user arranged them — a hand-made ladder (Fast,
+ * Balanced, Intelligent, then theirs), which re-sorting would argue with.
  */
 export function quickMenuRows(
   config: QuickMenuConfig,
   models: readonly MenuModel[],
-  tierPicks: Partial<Record<string, { displayName: string; downloaded: boolean; bytes: number }>>,
+  tierPicks: Partial<Record<string, TierPick>>,
 ): QuickMenuRow[] {
   const byId = new Map(models.map((m) => [m.id, m]));
   const rows: QuickMenuRow[] = [];
 
-  for (const id of config.favourites) {
-    const model = byId.get(id);
-    if (model === undefined || !model.downloaded) continue;
+  for (const model of pinnedModels(config, models)) {
     rows.push({
       kind: 'favourite',
-      key: `fav:${id}`,
+      key: `fav:${model.id}`,
       label: model.displayName,
       secondary: null,
-      modelId: id,
+      modelId: model.id,
+      runsModelId: model.id,
+      following: false,
       org: model.org,
-      downloaded: true,
+      downloaded: model.downloaded,
       bytes: model.bytes,
     });
   }
 
   for (const slot of config.slots) {
     const pinned = slot.modelId === null ? undefined : byId.get(slot.modelId);
-    const auto = slot.tier === undefined ? undefined : tierPicks[slot.tier];
+    const following = slot.modelId === null;
+    const auto = following && slot.tier !== undefined ? tierPicks[slot.tier] : undefined;
+    const autoModel = auto?.modelId === undefined ? undefined : byId.get(auto.modelId);
     const name = pinned?.displayName ?? auto?.displayName ?? null;
     rows.push({
       kind: 'slot',
@@ -269,7 +454,9 @@ export function quickMenuRows(
       // other.
       secondary: name,
       modelId: slot.modelId,
-      org: pinned?.org ?? '',
+      runsModelId: slot.modelId ?? auto?.modelId ?? null,
+      following,
+      org: pinned?.org ?? autoModel?.org ?? '',
       downloaded: pinned?.downloaded ?? auto?.downloaded ?? false,
       bytes: pinned?.bytes ?? auto?.bytes ?? 0,
       ...(slot.tier === undefined ? {} : { tier: slot.tier }),

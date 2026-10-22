@@ -1,14 +1,28 @@
 /**
- * TierPickerMenu (round-14 keystone) — the ONE tier picker, extracted from the
- * footer model chip so it can be shared by both the footer chip (issue 4) and
- * the composer-bar "[Auto] · [<tier>]" control (issue 3). Renders a dropdown of
- * Auto + the three capability tiers (fast / balanced / intelligent) backed by
- * `selectAuto` / `selectTier`, plus a "More models" deep-link in power mode.
+ * TierPickerMenu (round-14 keystone) — the ONE model picker, shared by the
+ * footer chip and the composer bar. Auto, the user's pins, the presets (the
+ * capability tiers, editable), "More models" and the way to the Models page.
  *
- * Self-contained: it reads its own state (recommendation catalog, user mode,
- * current selection) so a consumer only supplies the trigger element (children)
- * and, optionally, an `onOpenManager` callback. Both consumers therefore stay in
- * lock-step — one fix here propagates to the bar AND the footer.
+ * Self-contained: it reads its own state (recommendation catalog, current
+ * selection, the user's quick-menu config) so a consumer only supplies the
+ * trigger element (children) and, optionally, an `onOpenManager` callback.
+ *
+ * THE SHAPE, after the user's notes of 2026-10-20 ("manage models has a > as if
+ * it's a hover to expand … the whole dropdown becomes scrollable if too many
+ * are pinned rather than just the pinned section"):
+ *
+ *   - The menu itself never scrolls. It is a column whose one flexible part is
+ *     the PINNED list: that list takes the room there is and scrolls inside it,
+ *     so Auto stays at the top and More models / Manage models at the foot
+ *     however many models are pinned.
+ *   - Pins and presets say whether their model is on this Mac: a size for one
+ *     that is, the app's Download button for one that is not. Pins are sorted,
+ *     downloaded first (quick-menu.ts › pinnedModels).
+ *   - The Presets group has a header that folds it away (remembered) and an
+ *     Edit switch that turns each preset into a flyout to re-point, rename or
+ *     remove it, plus "New preset" (PresetFlyout.tsx).
+ *   - "Manage models" goes to a page, so it is drawn as the button it is, at
+ *     the foot — not as a row with a chevron promising a flyout.
  */
 
 import { sayIfRaw } from '@bobble/shared';
@@ -16,16 +30,18 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   IconCheck,
-  IconChevronRight,
-  IconPin,
+  IconChevronDown,
+  IconPlus,
+  IconSlider,
 } from '@bobble/ui';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { ModelTier } from '../../../../packages/harness/src/model/tier.ts';
 import { DownloadBar } from '../models/DownloadBar';
 import { compactBytes } from '../models/models-layout';
@@ -33,28 +49,32 @@ import { downloadFraction, type LlmDownloadState, useLlmStore } from '../state/l
 import { useModelMenuStore } from '../state/model-menu-store';
 import { selectionTier } from '../state/model-selection';
 import { usePiStore } from '../state/pi-slice';
-import { useModelSelection, useQuickMenu, useSettingsStore } from '../state/settings-store';
+import { editQuickMenu, useModelSelection, useQuickMenu } from '../state/settings-store';
 import { selectAuto, selectModel, selectTier } from './auto-router';
-import { buildTierRows } from './footer-models';
+import { PresetFlyout } from './PresetFlyout';
 import { riskBadge, worthWarning } from './prefill-risk';
 import { prefillSeconds } from './prefill-speed';
 import { QuickMenuPanel } from './QuickMenuPanel';
 import {
-  DEFAULT_QUICK_MENU,
-  type MenuModel,
-  orgOf,
-  type QuickMenuConfig,
+  addSlot,
+  bindSlot,
+  nextPresetLabel,
+  type QuickMenuRow,
   quickMenuRows,
+  removeSlot,
+  renameSlot,
+  setPresetsCollapsed,
+  toggleFavourite,
 } from './quick-menu';
+import { useMenuModels, useTierPicks } from './use-menu-models';
 import { conversationTokens } from './use-reprefill-warning';
+import './model-selector.css';
 
 /*
- * NO GLYPHS ON THESE ROWS. The user: "model picker doesn't have to have icons."
- *
- * He is right and it took three passes to see why: every icon here was a
- * decoration on a row whose LABEL already said the whole thing. "Fast" does not
- * need a speedometer; the reason I kept reaching for one is that the row looked
- * bare without it, which is a want of the designer, not of the reader.
+ * NO GLYPHS ON THE MODEL ROWS. The user: "model picker doesn't have to have
+ * icons." Every icon there was a decoration on a row whose LABEL already said
+ * the whole thing. The two glyphs left are controls: the Presets disclosure and
+ * the Models page button.
  */
 
 /**
@@ -66,7 +86,7 @@ import { conversationTokens } from './use-reprefill-warning';
  * `DownloadBar` the Model hub uses, behind the same button, rather than a second
  * download affordance invented for a menu.
  *
- * IT MUST NOT SELECT THE ROW, and the row itself is what enforces that: a slot
+ * IT MUST NOT SELECT THE ROW, and the row itself is what enforces that: a row
  * whose model is not on disk cancels its own `onSelect` (see below), because
  * picking it would be asking to run something there is nothing to run. That one
  * rule also keeps the menu OPEN while you press Download, which is what lets you
@@ -121,13 +141,13 @@ export interface TierPickerMenuProps {
   children: ReactNode;
   side?: 'top' | 'bottom' | 'left' | 'right';
   align?: 'start' | 'center' | 'end';
-  /** Power-mode "More models" deep-link into the full manager (omit to hide). */
+  /** "Manage models" — the Models page (omit to hide). */
   onOpenManager?: (() => void) | undefined;
   /** Optional `data-testid` for the menu surface (e.g. the footer's). */
   menuTestId?: string;
 }
 
-/** The shared Auto + tiers picker. Opens instantly (no animation, round-10 #11). */
+/** The shared Auto + pins + presets picker. Opens instantly (no animation, round-10 #11). */
 export function TierPickerMenu({
   children,
   side = 'top',
@@ -137,7 +157,6 @@ export function TierPickerMenu({
 }: TierPickerMenuProps) {
   const recommendation = useLlmStore((s) => s.recommendation);
   const refreshCatalog = useLlmStore((s) => s.refreshCatalog);
-  const catalog = useLlmStore((s) => s.catalog);
   /* The download in flight, and the two actions the row's button drives. One
      download runs at a time, so a single state is all the menu needs to know
      whether THIS row is the one transferring. */
@@ -149,10 +168,13 @@ export function TierPickerMenu({
   // Open from here, or from a card that offers another model (TurnProblemCard).
   const menuOpen = useModelMenuStore((s) => s.open);
   const setMenuOpen = useModelMenuStore((s) => s.setOpen);
-  const updateSettings = useSettingsStore((s) => s.update);
   const selection = useModelSelection();
   const isAuto = selection.mode === 'auto';
   const activeTier = selectionTier(selection);
+  /* Edit mode for the presets, and which preset's flyout is open in it. Both
+     are this opening's: a menu that reopened mid-edit would be a surprise. */
+  const [editing, setEditing] = useState(false);
+  const [openPreset, setOpenPreset] = useState<string | null>(null);
   /*
    * WHAT A SWITCH FROM HERE WOULD COST. `conversationTokens` is the engine's own
    * prompt count for the last turn, so this is the real size of what a different
@@ -174,95 +196,97 @@ export function TierPickerMenu({
     });
     return secondary === undefined ? badge : `${secondary} · ${badge}`;
   };
-  /*
-   * NO MODE GATE. The User / Power-user toggle is gone (the user), and the honest
-   * consequence is that everyone gets what Power showed: leaving the persisted
-   * 'user' default in charge with no way to change it would have hidden the
-   * Model hub, which is reached from this very menu.
-   */
-  const tierRows = buildTierRows(recommendation?.tierModels, 'power');
   const showManager = onOpenManager !== undefined;
 
-  /* The catalog in the shape the menu logic reads. `bytesOnDisk` is what the
-     model actually occupies, which is the number the size-ordered list is
-     sorting on — `quants` describes what COULD be fetched. */
-  const menuModels: MenuModel[] = catalog.map((entry) => ({
-    id: entry.id,
-    displayName: entry.displayName,
-    bytes: entry.downloadedBytes ?? 0,
-    org: orgOf(entry.id, entry.hfRepo),
-    downloaded: entry.downloaded,
-  }));
-
-  /* Favourites first, then the slots — see quick-menu.ts for why that order. */
-  /* The app's own pick per tier, read from the RECOMMENDATION rather than from
-     the rendered rows. `buildTierRows` in power mode puts the model name in
-     `primary` and the tier label in `secondary`, so taking `secondary` as the
-     model name labelled every slot with its own tier — "Fast · Fast". The
-     recommendation is where the model actually lives. */
-  const tierPicks = Object.fromEntries(
-    tierRows.map((r) => {
-      const pick = recommendation?.tierModels?.[r.tier];
-      return [
-        r.tier,
-        {
-          displayName: pick?.displayName ?? r.primary,
-          downloaded: r.downloaded,
-          bytes: r.bytes,
-        },
-      ];
-    }),
-  );
+  const menuModels = useMenuModels();
+  const tierPicks = useTierPicks(menuModels);
   const rows = quickMenuRows(quickMenu, menuModels, tierPicks);
+  const pins = rows.filter((r) => r.kind === 'favourite');
+  const presets = rows.filter((r) => r.kind === 'slot');
+  const collapsed = quickMenu.presetsCollapsed === true && !editing;
   /* WHICH model a row would fetch. A slot pinned to a model names it directly;
      one still following the app's choice has to ask the recommendation, because
      the row itself only knows the tier. */
   const downloadIdFor = (row: { modelId: string | null; tier?: ModelTier }): string | null =>
     row.modelId ??
     (row.tier === undefined ? null : (recommendation?.tierModels?.[row.tier]?.modelId ?? null));
+  const downloading =
+    download === null ? null : { modelId: download.modelId, fraction: downloadFraction(download) };
+
+  const isSelected = (row: QuickMenuRow): boolean =>
+    row.kind === 'favourite' || row.modelId !== null
+      ? selection.mode === 'model' && selection.modelId === row.modelId
+      : row.tier !== undefined && activeTier === row.tier;
+
   /*
-   * APPLY AGAINST THE LATEST CONFIG, NOT THE RENDERED ONE.
-   *
-   * The panel builds its next config from the `config` it was rendered with,
-   * and settings round-trip through IPC — so two edits in quick succession both
-   * started from the pre-edit value and the second silently undid the first.
-   * MEASURED: pin a model, rename a slot a second later, and the favourite was
-   * gone from settings.json. Reading the store at apply time closes that
-   * window; the panel keeps its simple `(next) => …` shape.
+   * A ROW'S STATE, in the hint column: the model's size when it is on this Mac
+   * (ticked when it is the one chosen), the Download button when it is not.
+   * Both carry `model-state`, so the probe can ask every row the same question.
    */
-  const applyQuickMenu = (next: QuickMenuConfig): void => {
-    const live = useSettingsStore.getState().settings.modelQuickMenu ?? DEFAULT_QUICK_MENU;
-    void updateSettings({
-      modelQuickMenu: {
-        // Whichever half this edit did not touch keeps the live value.
-        favourites: [
-          ...(next.favourites === quickMenu.favourites ? live.favourites : next.favourites),
-        ],
-        slots: (next.slots === quickMenu.slots ? live.slots : next.slots).map((sl) => ({ ...sl })),
-      },
-    });
+  const stateOf = (row: QuickMenuRow): ReactNode =>
+    row.downloaded ? (
+      <span className="pd-qm-state" data-testid="model-state" data-state="on-disk">
+        {row.bytes > 0 ? <span className="pd-qm-size">{compactBytes(row.bytes)}</span> : null}
+        <span className="pd-qm-tick" aria-hidden="true">
+          {isSelected(row) ? <IconCheck size={14} /> : null}
+        </span>
+      </span>
+    ) : (
+      <span className="pd-qm-state" data-testid="model-state" data-state="not-downloaded">
+        <RowDownload
+          modelId={downloadIdFor(row)}
+          label={row.secondary ?? row.label}
+          download={download}
+          onStart={downloadModel}
+          onCancel={cancelDownload}
+        />
+      </span>
+    );
+
+  /* The refusal, where the button was pressed. The user: "clicking download on
+     the model picker … does not download them or show any user indication …
+     that there's not enough disk space". The bar flashed and vanished; the
+     reason stayed in a log. */
+  const errorFor = (row: QuickMenuRow): ReactNode =>
+    downloadError !== null && downloadError.modelId === downloadIdFor(row) ? (
+      <span className="pd-tier-download-error" data-testid="tier-download-error">
+        {sayIfRaw(downloadError.error, 'download')}
+      </span>
+    ) : null;
+
+  const pickRow = (row: QuickMenuRow, e: Event): void => {
+    /* A row whose model is not downloaded selects NOTHING and keeps the menu
+       open — its Download button is the only thing in it that does anything,
+       and closing the menu on the press would hide the bar it just started. */
+    if (!row.downloaded) {
+      e.preventDefault();
+      return;
+    }
+    // No preventDefault otherwise: the menu MUST close on selection (the user #3).
+    if (row.modelId !== null) void selectModel(row.modelId);
+    else if (row.tier !== undefined) void selectTier(row.tier);
   };
 
-  const favourites = rows.filter((r) => r.kind === 'favourite');
-  const slotRows = rows.filter((r) => r.kind === 'slot');
+  const togglePresets = (): void => {
+    void editQuickMenu((c) => setPresetsCollapsed(c, !(c.presetsCollapsed === true)));
+  };
 
   return (
     <DropdownMenu
       open={menuOpen}
       onOpenChange={(open) => {
         setMenuOpen(open);
+        if (!open) {
+          setEditing(false);
+          setOpenPreset(null);
+        }
         // Refresh the catalog so tierModels + downloaded flags are current.
         if (open) void refreshCatalog();
       }}
     >
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      {/* Mode-aware model picker: both modes list Auto (top, default) + the three
-          capability tiers; USER mode leads each tier with its friendly label
-          (real model name grey underneath), POWER mode leads with the real model
-          name (tier label grey) and keeps a "More models" path to the full
-          manager. Opens instantly (no animation, round-10 #11). */}
       <DropdownMenuContent
-        className="pd-menu--instant"
+        className="pd-menu--instant pd-qm"
         align={align}
         side={side}
         data-testid={menuTestId}
@@ -278,137 +302,200 @@ export function TierPickerMenu({
 
         <DropdownMenuSeparator />
 
-        {favourites.length > 0 ? (
+        {pins.length > 0 ? (
           <>
-            {favourites.map((fav) => (
-              <DropdownMenuItem
-                key={fav.key}
-                data-testid="footer-favourite"
-                description={fav.bytes > 0 ? compactBytes(fav.bytes) : undefined}
-                hint={
-                  selection.mode === 'model' && selection.modelId === fav.modelId ? (
-                    <IconCheck size={14} />
-                  ) : undefined
-                }
-                onSelect={() => {
-                  if (fav.modelId !== null) void selectModel(fav.modelId);
-                }}
-              >
-                <span className="flex items-center gap-1.5">
-                  <IconPin size={13} />
-                  {fav.label}
-                </span>
-              </DropdownMenuItem>
-            ))}
+            <DropdownMenuLabel className="pd-qm-label">Pinned</DropdownMenuLabel>
+            {/* THE ONE PART THAT SCROLLS (see the file docstring). */}
+            <div
+              className="pd-qm-pinned pd-scroll"
+              data-testid="quick-pinned-list"
+              data-count={pins.length}
+            >
+              {pins.map((row) => (
+                <DropdownMenuItem
+                  key={row.key}
+                  data-testid="footer-favourite"
+                  data-model={row.modelId ?? undefined}
+                  data-downloaded={row.downloaded}
+                  className="pd-qm-pin"
+                  hint={stateOf(row)}
+                  onSelect={(e) => pickRow(row, e)}
+                >
+                  <span className="pd-qm-pin-name" data-downloaded={row.downloaded}>
+                    {row.label}
+                  </span>
+                  {errorFor(row)}
+                </DropdownMenuItem>
+              ))}
+            </div>
             <DropdownMenuSeparator />
           </>
         ) : null}
 
-        {/* THE SLOT ROWS COME FROM THE USER'S CONFIG, not the fixed tier list.
-            They rendered from `tierRows` — the app's own three tiers — so a
-            renamed slot kept showing its old name and an added one never
-            appeared at all, even though both were correctly persisted. The
-            label is the user's word for the row; the model underneath is the
-            grey secondary, so renaming never hides which model runs. */}
-        {slotRows.map((row) => (
+        {/* PRESETS: a header that folds the group, and an Edit switch. Two items
+            side by side, so the arrow keys reach both. */}
+        <div className="pd-qm-head" role="none">
           <DropdownMenuItem
-            key={row.key}
-            data-testid="footer-tier"
-            /*
-             * The model's name, and nothing else. It used to read
-             * "qwen3.6 27b · download" — a word dressed as a link, in a grey
-             * caption, which is the least button-like place in the row. The user:
-             * "instead of the little dot and download put the blue download
-             * button that does the progressbar from the model manager." The
-             * control moved to the hint slot below, where the checkmark for a
-             * downloaded row already lives.
-             */
-            /*
-             * ...AND WHAT SWITCHING WOULD COST, when it would cost something.
-             *
-             * The user: "flagged to the user to my face right there whenever
-             * anything threatens to cause a full re prefill (including model
-             * switches) at over 16k context." The moment of choice is the
-             * honest place for it — a warning that arrives after the click is
-             * an apology, not a warning. Below the threshold it says nothing,
-             * because at that size the re-read reads as the model thinking.
-             */
-            description={
-              /* The refusal, where the button was pressed. The user: "clicking
-                 download on the model picker … does not download them or show
-                 any user indication … that there's not enough disk space". The
-                 bar flashed and vanished; the reason stayed in a log. */
-              downloadError !== null && downloadError.modelId === downloadIdFor(row) ? (
-                <span className="pd-tier-download-error" data-testid="tier-download-error">
-                  {sayIfRaw(downloadError.error, 'download')}
-                </span>
-              ) : (
-                describeRow(row.secondary ?? undefined, row.modelId)
-              )
-            }
-            // Only a DOWNLOADED row can read as the active model (the user #4): one
-            // whose model isn't on disk never shows a selected checkmark —
-            // picking it opens the download flow instead of pretending it's
-            // active.
-            hint={
-              row.downloaded ? (
-                (
-                  row.modelId !== null
-                    ? selection.mode === 'model' && selection.modelId === row.modelId
-                    : row.tier !== undefined && activeTier === row.tier
-                ) ? (
-                  <IconCheck size={14} />
-                ) : undefined
-              ) : (
-                <RowDownload
-                  modelId={downloadIdFor(row)}
-                  label={row.secondary ?? row.label}
-                  download={download}
-                  onStart={downloadModel}
-                  onCancel={cancelDownload}
-                />
-              )
-            }
-            // No preventDefault: the menu MUST close on selection (the user #3). A
-            // slot the user pinned to a model selects that model; one still
-            // following the app's choice selects the tier, as before.
+            data-testid="presets-collapse"
+            className="pd-qm-head-toggle"
+            aria-expanded={!collapsed}
             onSelect={(e) => {
-              /* A row whose model is not downloaded selects NOTHING and keeps
-                 the menu open — its Download button is the only thing in it
-                 that does anything, and closing the menu on the press would
-                 hide the bar that press just started. */
-              if (!row.downloaded) {
-                e.preventDefault();
-                return;
-              }
-              if (row.modelId !== null) void selectModel(row.modelId);
-              else if (row.tier !== undefined) void selectTier(row.tier);
+              e.preventDefault();
+              if (editing) return;
+              togglePresets();
             }}
           >
-            {row.label}
+            <span className="pd-qm-head-label">Presets</span>
+            <span className="pd-qm-disclosure" data-collapsed={collapsed} aria-hidden="true">
+              <IconChevronDown size={13} />
+            </span>
+            {/* Folded, the header still says the one thing worth knowing: which
+                preset is in use, if one is ("Presets › Balanced ✓" without
+                opening it). Otherwise how many are tucked away — never
+                "Presets › 3 presets", which says "presets" twice. */}
+            {collapsed ? (
+              <span className="pd-qm-head-summary" data-testid="presets-summary">
+                {presets.find((r) => r.downloaded && isSelected(r))?.label ?? presets.length}
+              </span>
+            ) : null}
           </DropdownMenuItem>
-        ))}
+          <DropdownMenuItem
+            data-testid="presets-edit"
+            className="pd-qm-head-edit"
+            data-editing={editing}
+            onSelect={(e) => {
+              e.preventDefault();
+              if (!editing && quickMenu.presetsCollapsed === true) {
+                void editQuickMenu((c) => setPresetsCollapsed(c, false));
+              }
+              setEditing((v) => !v);
+              setOpenPreset(null);
+            }}
+          >
+            {editing ? 'Done' : 'Edit'}
+          </DropdownMenuItem>
+        </div>
+
+        {collapsed ? null : (
+          <div className="pd-qm-presets" data-testid="quick-presets" data-editing={editing}>
+            {editing
+              ? presets.map((row) => {
+                  const slotId = row.key.slice('slot:'.length);
+                  const slot = quickMenu.slots.find((s) => s.id === slotId);
+                  if (slot === undefined) return null;
+                  const pick = row.tier === undefined ? undefined : tierPicks[row.tier];
+                  return (
+                    <DropdownMenuSub
+                      key={row.key}
+                      open={openPreset === slotId}
+                      onOpenChange={(o) => setOpenPreset(o ? slotId : null)}
+                    >
+                      <DropdownMenuSubTrigger
+                        data-testid={`preset-edit-${slotId}`}
+                        className="pd-menu-item--descriptive pd-qm-edit-row"
+                      >
+                        <span className="pd-menu-item-body">
+                          <span className="pd-menu-item-title">{row.label}</span>
+                          <span className="pd-menu-item-description">
+                            {row.secondary ?? 'No model yet'}
+                            {row.following && row.secondary !== null ? ' · the app’s pick' : ''}
+                            {!row.downloaded && row.secondary !== null ? ' · not downloaded' : ''}
+                          </span>
+                        </span>
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent
+                        data-testid={`preset-flyout-${slotId}`}
+                        alignOffset={-4}
+                        onKeyDown={(e) => e.stopPropagation()}
+                      >
+                        <PresetFlyout
+                          slot={slot}
+                          models={menuModels}
+                          appPick={pick?.displayName ?? null}
+                          placeholder={slot.label}
+                          onRename={(label) =>
+                            void editQuickMenu((c) => renameSlot(c, slotId, label))
+                          }
+                          onBind={(id) => {
+                            void editQuickMenu((c) => bindSlot(c, slotId, id));
+                            setOpenPreset(null);
+                          }}
+                          onCreate={() => undefined}
+                          onRemove={() => {
+                            void editQuickMenu((c) => removeSlot(c, slotId));
+                            setOpenPreset(null);
+                          }}
+                        />
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                  );
+                })
+              : presets.map((row) => (
+                  <DropdownMenuItem
+                    key={row.key}
+                    data-testid="footer-tier"
+                    data-downloaded={row.downloaded}
+                    /*
+                     * The model's name, and — when switching would cost a full
+                     * re-read of a long chat — what it would cost. The user:
+                     * "flagged to the user to my face right there whenever
+                     * anything threatens to cause a full re prefill (including
+                     * model switches) at over 16k context." The moment of choice
+                     * is the honest place for it.
+                     */
+                    description={
+                      errorFor(row) ?? describeRow(row.secondary ?? undefined, row.runsModelId)
+                    }
+                    hint={stateOf(row)}
+                    onSelect={(e) => pickRow(row, e)}
+                  >
+                    {row.label}
+                  </DropdownMenuItem>
+                ))}
+            {editing ? (
+              <DropdownMenuSub
+                open={openPreset === '__new'}
+                onOpenChange={(o) => setOpenPreset(o ? '__new' : null)}
+              >
+                <DropdownMenuSubTrigger
+                  data-testid="preset-add-menu"
+                  className="pd-qm-add"
+                  icon={<IconPlus size={14} />}
+                >
+                  New preset
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent
+                  data-testid="preset-flyout-new"
+                  alignOffset={-4}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
+                  <PresetFlyout
+                    slot={null}
+                    models={menuModels}
+                    appPick={null}
+                    placeholder={nextPresetLabel(quickMenu)}
+                    onRename={() => undefined}
+                    onBind={() => undefined}
+                    onRemove={() => undefined}
+                    onCreate={(label, id) => {
+                      void editQuickMenu((c) => addSlot(c, label, id));
+                      setOpenPreset(null);
+                    }}
+                  />
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            ) : null}
+          </div>
+        )}
 
         {showManager ? (
           <>
             <DropdownMenuSeparator />
             {/*
-             * "More models" FLIES OUT TO THE SIDE. The user: "I need to hover on
-             * the more models > and then have the stuff popup on the right
-             * side, not click and have a menu within a menu."
-             *
-             * It used to toggle the list open INSIDE this menu, which pushed
-             * every row below it down and grew the dropdown past the height of
-             * what it was covering. A submenu is the shape the chevron was
-             * already promising: hover to open, alongside rather than within,
-             * and the short chosen list stays exactly where it was while you
-             * browse the long one.
-             *
-             * The list still opens in the chat rather than jumping to the
-             * manager — the common case is picking something already
-             * downloaded, and leaving the chat for that is a bigger
-             * interruption than the choice deserves. The manager is one click
-             * further on.
+             * "More models" FLIES OUT TO THE SIDE — a real submenu, so its
+             * chevron is honest. The user: "I need to hover on the more models >
+             * and then have the stuff popup on the right side, not click and
+             * have a menu within a menu."
              */}
             <DropdownMenuSub>
               <DropdownMenuSubTrigger data-testid="footer-more-models">
@@ -424,19 +511,30 @@ export function TierPickerMenu({
               >
                 <QuickMenuPanel
                   models={menuModels}
-                  config={quickMenu}
+                  favourites={quickMenu.favourites}
                   activeModelId={selection.mode === 'model' ? selection.modelId : null}
-                  onConfigChange={applyQuickMenu}
+                  onToggleFavourite={(id) => void editQuickMenu((c) => toggleFavourite(c, id))}
                   onPick={(id) => void selectModel(id)}
+                  onDownload={(id) => void downloadModel(id)}
+                  downloading={downloading}
                 />
               </DropdownMenuSubContent>
             </DropdownMenuSub>
+            {/*
+             * "MANAGE MODELS" IS A BUTTON, SO IT LOOKS LIKE ONE. The user:
+             * "manage models has a > as if it's a hover to expand like the others
+             * that usually indicates rather than a button". It goes to the Models
+             * page; the chevron it wore is the mark of a flyout, the thing the
+             * row above it really is. Now: no chevron, no ellipsis (nothing asks
+             * a question first), a ringed button at the menu's foot.
+             */}
             <DropdownMenuItem
               data-testid="footer-open-manager"
-              hint={<IconChevronRight size={14} />}
+              className="pd-qm-manage"
               onSelect={() => onOpenManager?.()}
             >
-              Manage models…
+              <IconSlider size={14} />
+              <span>Manage models</span>
             </DropdownMenuItem>
           </>
         ) : null}

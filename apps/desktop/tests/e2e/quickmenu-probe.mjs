@@ -49,20 +49,20 @@ await win.waitForTimeout(900);
 await shot('qm-panel');
 console.log('panel box:', JSON.stringify(await menuBox()));
 
-// Customise: rename a slot and bind it, then confirm the menu reflects both.
-await win.click('[data-testid="quick-menu-edit-toggle"]').catch(() => {});
+// Customise: rename a preset from the menu's own Edit mode (the Customise… foot
+// of More models is gone — model-selector-look.mjs drives the whole editor).
+await win.click('[data-testid="presets-edit"]').catch(() => {});
 await win.waitForTimeout(500);
 console.log(
-  'editor rows:',
-  await win.evaluate(() => document.querySelectorAll('[data-testid="quick-menu-editrow"]').length),
+  'editable presets:',
+  await win.evaluate(() => document.querySelectorAll('[data-testid^="preset-edit-"]').length),
 );
-await win.evaluate(() => {
-  const names = document.querySelectorAll('[data-testid="quick-menu-slot-name"]');
-  const el = names[1];
-  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-  setter.call(el, 'Daily driver');
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-});
+await win.hover('[data-testid="preset-edit-balanced"]').catch(() => {});
+await win.waitForTimeout(500);
+await win
+  .fill('[data-testid="preset-flyout-balanced"] [data-testid="preset-name"]', 'Daily driver')
+  .catch(() => {});
+await win.keyboard.press('Enter');
 // Settings persist through an IPC round trip, so give it a beat before asking
 // whether the change survived — a fast re-read would test the render, not the
 // persistence, which is the half that fails silently.

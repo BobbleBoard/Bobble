@@ -143,6 +143,8 @@ export interface QuickMenuSettings {
   /** Model ids in the order the user arranged them. */
   favourites: string[];
   slots: QuickSlotSettings[];
+  /** The menu's Presets group folded to its header. */
+  presetsCollapsed?: boolean;
 }
 
 export type ModelSelection =

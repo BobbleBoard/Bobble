@@ -385,6 +385,33 @@ export function useQuickMenu(): QuickMenuConfig {
   return useSettingsStore((s) => s.settings.modelQuickMenu) ?? DEFAULT_QUICK_MENU;
 }
 
+/**
+ * EDIT THE QUICK MENU AGAINST THE LIVE CONFIG, NOT A RENDERED ONE.
+ *
+ * Settings round-trip through IPC, so an editor that builds its next config
+ * from the `config` it was rendered with loses an edit whenever two land close
+ * together: both started from the pre-edit value and the second silently undid
+ * the first. MEASURED (the menu, earlier): pin a model, rename a slot a second
+ * later, and the favourite was gone from settings.json. Every surface that
+ * edits the menu (the dropdown, More models, the Models page's preset editor)
+ * therefore hands over an EDIT — a function of the config — and this reads the
+ * store at apply time. `update` applies optimistically before it awaits main,
+ * so a second edit already sees the first.
+ */
+export function editQuickMenu(edit: (live: QuickMenuConfig) => QuickMenuConfig): Promise<void> {
+  const store = useSettingsStore.getState();
+  const live = store.settings.modelQuickMenu ?? DEFAULT_QUICK_MENU;
+  const next = edit(live);
+  if (next === live) return Promise.resolve();
+  return store.update({
+    modelQuickMenu: {
+      favourites: [...next.favourites],
+      slots: next.slots.map((sl) => ({ ...sl })),
+      ...(next.presetsCollapsed === true ? { presetsCollapsed: true } : {}),
+    },
+  });
+}
+
 export function useEffortMode(): EffortMode {
   return useSettingsStore(selectEffortMode);
 }
