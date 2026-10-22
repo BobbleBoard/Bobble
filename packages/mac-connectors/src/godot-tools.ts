@@ -294,7 +294,8 @@ export function registerGodotTools(
     label: 'Godot Shot',
     description:
       'Render a picture of a scene (default: the main scene) after a few frames, to a PNG, then ' +
-      'look at it. Godot opens in the background, off-screen, for a few seconds.',
+      'look at it. Godot opens off-screen for a few seconds and takes focus for a moment, ' +
+      'so take one picture when a change is done, not one per step.',
     promptSnippet: 'Render a Godot scene to a picture',
     parameters: Type.Object({
       project: projectParam,

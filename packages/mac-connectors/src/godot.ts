@@ -389,6 +389,18 @@ export async function godotShot(
   const work = mkdtempSync(path.join(tmpdir(), 'bobble-godot-shot-'));
   // An old picture at the same path must not read as this run's.
   rmSync(opts.out, { force: true });
+  /*
+   * GODOT TAKES FOCUS WHEN ITS WINDOW OPENS, even launched with `open -g`.
+   * MEASURED 2026-10-22, frontmost sampled every 100 ms: 0.8 s in front; with
+   * the window's no-focus setting (an override.cfg the project reads, here only
+   * for this run and only where the project has none of its own) 0.3 s, and
+   * focus comes back by itself when it quits. A background-only wrapper app was
+   * worse (1.7 s, and focus did not come back), so this is as quiet as Godot's
+   * macOS app gets; the tool's description says so.
+   */
+  const override = path.join(dir, 'override.cfg');
+  const ownOverride = !existsSync(override);
+  if (ownOverride) writeFileSync(override, '[display]\n\nwindow/size/no_focus=true\n');
   try {
     const script = path.join(work, 'shot.gd');
     writeFileSync(script, shotScript(opts.scene ?? '', opts.frames ?? 10));
@@ -445,6 +457,7 @@ export async function godotShot(
       ...(saved !== undefined ? { saved } : {}),
     };
   } finally {
+    if (ownOverride) rmSync(override, { force: true });
     rmSync(work, { recursive: true, force: true });
   }
 }

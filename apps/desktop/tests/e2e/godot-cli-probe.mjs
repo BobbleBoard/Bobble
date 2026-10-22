@@ -8,9 +8,11 @@
  * run it, look a class up, render a picture. Each result is checked against
  * what Godot really did, each row photographed, and the picture looked at.
  *
- * `godot shot` opens a real Godot in the background, off-screen; harness.mjs's
- * focus guard fails the run if anything came to the front (meaningful only
- * while the screen is unlocked — the probe says which).
+ * `godot shot` opens a real Godot off-screen, and Godot's macOS app takes focus
+ * for ~0.2-0.3 s whenever its window opens (MEASURED 2026-10-22; godot.ts
+ * godotShot). So that step runs only with GODOT_SHOT=1: an ordinary probe run
+ * must never touch the person's focus, and harness.mjs's focus guard would
+ * rightly fail it.
  *
  *   OUT=… node tests/e2e/godot-cli-probe.mjs
  */
@@ -92,11 +94,15 @@ const STEPS = [
     command: 'godot api CharacterBody2D --member move',
     result: /method move_and_slide\(\) -> bool/,
   },
-  {
-    slug: 'shot',
-    command: 'godot shot --project pong --out pong.png --width 640 --height 360',
-    result: /^Saved .*pong\.png/,
-  },
+  ...(process.env.GODOT_SHOT === '1'
+    ? [
+        {
+          slug: 'shot',
+          command: 'godot shot --project pong --out pong.png --width 640 --height 360',
+          result: /^Saved .*pong\.png/,
+        },
+      ]
+    : []),
 ];
 
 const toolResultsSinceUser = (messages) => {
@@ -197,11 +203,13 @@ try {
   report.rows = rows;
   console.log('rows:\n  ' + rows.join('\n  '));
   check(!rows.some((r) => r.startsWith('bash:')), 'a godot line was shown as a terminal row');
-  const picture = root === null ? null : path.join(root, 'pong.png');
-  report.picture = picture;
-  check(picture !== null && existsSync(picture), `no picture at ${picture}`);
-  if (picture !== null && existsSync(picture)) {
-    execFileSync('cp', [picture, path.join(OUT, 'pong.png')]);
+  if (process.env.GODOT_SHOT === '1') {
+    const picture = root === null ? null : path.join(root, 'pong.png');
+    report.picture = picture;
+    check(picture !== null && existsSync(picture), `no picture at ${picture}`);
+    if (picture !== null && existsSync(picture)) {
+      execFileSync('cp', [picture, path.join(OUT, 'pong.png')]);
+    }
   }
   console.log(
     `screen ${locked ? 'LOCKED: the focus guard could not see focus changes' : 'unlocked: the focus guard watched'}`,
