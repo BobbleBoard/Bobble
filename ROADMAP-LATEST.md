@@ -84,8 +84,10 @@ connectors, 11 need an account key and 2 need Docker or a GitHub token, so
 they cannot be one click; the rest already are, one "Add to Bobble"):
 - Unity — its official `unity` CLI (installed here, Unity 6000.4) can
   configure Unity's MCP server; today's card is a third-party per-project bridge.
-- Godot 4.7 — no connector yet; its CLI runs projects and scripts headless, so
-  a `godot` command needs nothing inside the editor.
+- Godot 4.7 — **done 2026-10-22**: `godot new | scene | script | run | check |
+  shot | api`, Godot's own binary run headless against the project folder
+  (mac-connectors `godot.ts`); `shot` runs a background, off-screen Godot,
+  since headless cannot draw.
 - Photoshop — scriptable over AppleScript (`do javascript`) with no setup.
 - DaVinci Resolve — scripting needs one preference (External scripting: Local).
 
