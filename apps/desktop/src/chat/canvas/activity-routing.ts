@@ -58,7 +58,7 @@ import { toolStepKind } from '../activity-mapping';
 import { cliCommandLabel } from '../cli-command-label';
 import { useHarnessStatus } from '../harness-status';
 import { COMMAND_KEYS, partialJsonString } from '../partial-json';
-import { firstCommandWord, isTerminalCommand } from './activity-cli';
+import { firstCommandWord, isTerminalCommand, readCliLine } from './activity-cli';
 import { computerUseLabel, isComputerUseCall } from './activity-computer-use';
 // The tab's identity lives in a leaf module so the browser bridge can ask which
 // tab to drive without importing this one (and dragging the file surface with
@@ -174,11 +174,25 @@ function browserLabelFor(kind: string | undefined, url: string | undefined): str
  * `browser navigate <url>`, and the `open <url>` the shell wrapper turns into
  * one. Read through the same table the chat's activity rows use, so the tab
  * and the row can never disagree about what a line was.
+ *
+ * ANYWHERE IN THE LINE (readCliLine): `cd site && browser read`, `browser
+ * snapshot 2>&1 | head`, `npm run build && browser navigate …`. The line's
+ * own row speaks for its last command; the browser shows whenever ANY of its
+ * commands moved the browser — `browser navigate X && web fetch Y` still left
+ * the page on X, and that page is what there is to see.
  */
 function cliBrowserFocus(command: string | undefined): { kind: string; url?: string } | null {
-  const cli = cliCommandLabel(command);
-  if (cli?.kind === undefined || !cli.kind.startsWith('browser-')) return null;
-  return { kind: cli.kind, ...(cli.url === undefined ? {} : { url: cli.url }) };
+  const line = cliCommandLabel(command);
+  if (line?.kind?.startsWith('browser-') === true) {
+    return { kind: line.kind, ...(line.url === undefined ? {} : { url: line.url }) };
+  }
+  for (const c of readCliLine(command).tools.slice(0, -1).reverse()) {
+    const cli = cliCommandLabel(c.text);
+    if (cli?.kind?.startsWith('browser-') === true) {
+      return { kind: cli.kind, ...(cli.url === undefined ? {} : { url: cli.url }) };
+    }
+  }
+  return null;
 }
 
 /**
@@ -302,7 +316,21 @@ export function detectActivity(
       }
 
       const command = rawCommand ?? commandOf(block);
-      if (command === undefined || !isTerminalCommand(command)) continue;
+      // Still arriving: a line that so far is only `cd site && ` is not a
+      // shell line yet (see isTerminalCommand) — no terminal flashes up in
+      // front of the `browser …` about to follow it.
+      const streaming = str(block.arguments?.command) === undefined;
+      if (command === undefined || !isTerminalCommand(command, undefined, streaming)) continue;
+      /*
+       * …AND A HALF-TYPED LINE NEVER TAKES THE TAB OFF ANOTHER SURFACE.
+       * `echo building && ls > /dev/null && browser navigate …` is a shell line
+       * right up to its last command (MEASURED in the cli-surfaces probe: the
+       * terminal flashed up over the page for that beat). Typing shows in a
+       * terminal that is already up; a page or an app on screen stays until
+       * the line is whole and is known to be the shell's.
+       */
+      const elsewhere = Math.max(browserFocus?.at ?? 0, computerUseFocus?.at ?? 0);
+      if (streaming && elsewhere > (terminalFocus?.at ?? 0)) continue;
       const output = resultByCall.get(block.id);
       const entry: ActivityCommand = {
         callId: block.id,

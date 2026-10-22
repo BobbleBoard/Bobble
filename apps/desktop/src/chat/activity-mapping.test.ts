@@ -1538,3 +1538,111 @@ describe('a refused write says why, and names no file', () => {
     expect(step.data.noFile).toBeUndefined();
   });
 });
+
+describe('a chained CLI line is its tool row (the user, 2026-10-20)', () => {
+  const bash = (id: string, command: string) => call(id, 'bash', { command });
+  const failed = (id: string, out: string): ToolResultMsg => ({
+    ...result(id, out),
+    isError: true,
+  });
+  const SNAP =
+    'Page: "Wordle clone" — http://127.0.0.1:8000/\nHeadings: Wordle clone\n\n[1] button "Play"';
+
+  it('`cd x && browser find "Play"` is a browser row naming what it looked for', () => {
+    const step = mapToolStep(
+      bash('b1', 'cd wordle-clone && browser find "Play"'),
+      result('b1', SNAP),
+      false,
+    ).data;
+    expect(step).toMatchObject({
+      kind: 'browser-read',
+      label: 'Searched the page in the browser',
+      detail: 'Play',
+      target: 'Play',
+    });
+  });
+
+  it('a snapshot piped into head reads the page it reported, not the plumbing', () => {
+    const step = mapToolStep(
+      bash('b2', 'browser snapshot 2>&1 | head -30'),
+      result('b2', SNAP),
+      false,
+    ).data;
+    expect(step).toMatchObject({
+      kind: 'browser-read',
+      label: 'Read the page in the browser',
+      detail: 'http://127.0.0.1:8000/',
+      url: 'http://127.0.0.1:8000/',
+      title: 'Wordle clone',
+    });
+  });
+
+  it('two clicks in one line are one row with both targets', () => {
+    const step = mapToolStep(
+      bash('b3', 'browser click 2 2>&1 | head -2; browser click 3 2>&1 | head -2'),
+      result('b3', 'Clicked element [2].\nClicked element [3].'),
+      false,
+    ).data;
+    expect(step).toMatchObject({ kind: 'browser-click', target: 'element 2, element 3' });
+  });
+
+  it('a mixed line that failed in its build shows the build on the browser row', () => {
+    const step = mapToolStep(
+      bash('b4', 'npm run build && browser navigate localhost:3000'),
+      failed('b4', 'error TS2322: Type string is not assignable\n\nCommand exited with code 1'),
+      false,
+    ).data;
+    expect(step.kind).toBe('browser-navigate');
+    expect(step.failed).toBe(true);
+    expect((step as { output?: string }).output).toContain('TS2322');
+  });
+
+  it('a command with no row of its own is its native tool row', () => {
+    const mail = mapToolStep(
+      bash('g1', 'apple mail search --query "invoice"'),
+      result('g1', '2 messages'),
+      false,
+    ).data;
+    expect(mail).toMatchObject({ kind: 'connector', label: 'Searched Mail', detail: 'invoice' });
+    expect((mail as { argsText?: string }).argsText).toBe('apple mail search --query "invoice"');
+
+    const write = mapToolStep(
+      bash('g2', 'cd notes && file write todo.md --content "buy milk"'),
+      result('g2', 'Successfully wrote 8 bytes to todo.md'),
+      false,
+    ).data;
+    expect(write).toMatchObject({ kind: 'edit', label: 'Wrote a file' });
+
+    const ask = mapToolStep(bash('g3', 'coordinate ask "Which colour?"'), undefined, true).data;
+    expect(ask.kind).toBe('tool');
+    expect(ask.label).not.toMatch(/command/i);
+  });
+
+  it('`pi-tool <connector> <tool>` is a connector row', () => {
+    const step = mapToolStep(
+      bash('p1', 'pi-tool time get_current_time --timezone=UTC'),
+      result('p1', '12:00'),
+      false,
+    ).data;
+    expect(step).toMatchObject({
+      kind: 'connector',
+      label: 'Used time',
+      detail: 'get current time',
+    });
+  });
+
+  it('reading a command’s guide is a tool row, not a terminal one', () => {
+    const step = mapToolStep(
+      bash('h1', 'browser --help 2>&1 | grep -i find'),
+      result('h1', '  browser find   Find text on the page'),
+      false,
+    ).data;
+    expect(step).toMatchObject({ kind: 'tool', label: 'Read the guide for browser' });
+    expect((step as { argsText?: string }).argsText).toBe('browser --help 2>&1 | grep -i find');
+  });
+
+  it('a plain shell line keeps its honest terminal row — the control', () => {
+    const step = mapToolStep(bash('s1', 'ls -la'), result('s1', 'total 8'), false).data;
+    expect(step).toMatchObject({ kind: 'bash', label: 'Ran a command' });
+  });
+});

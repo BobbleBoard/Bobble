@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   collectSnapshot,
   DEFAULT_ELEMENT_CAP,
+  type FindResult,
+  findScript,
   perceptionScript,
   readScript,
   scrollScript,
@@ -187,5 +189,37 @@ describe('readScript', () => {
     const script = readScript('.nope', 8000);
     const runner = new Function('window', `return ${script};`) as (w: Window) => { ok: boolean };
     expect(runner(win).ok).toBe(false);
+  });
+});
+
+describe('findScript', () => {
+  const page = () =>
+    makeWindow(
+      '<h1>Wordle clone</h1><p>Guess the word, then press play again.</p>' +
+        '<button data-rect="10,10,80,30">Play</button>' +
+        '<button data-rect="100,10,80,30">Reset</button>' +
+        '<a href="/play-more" data-rect="10,60,80,20">More</a>',
+    );
+  const run = (win: Window, q: string) =>
+    (new Function('window', `return ${findScript(q, 12)};`) as (w: Window) => FindResult)(win);
+
+  it('finds the elements and the text, case-insensitively', () => {
+    const found = run(page(), 'PLAY');
+    expect(found.elements.map((e) => e.name)).toEqual(['Play', 'More']);
+    expect(found.lines.some((l) => l.includes('press play again'))).toBe(true);
+    expect(found.title).toBe('Test');
+  });
+
+  it('indexes elements exactly as a snapshot does, so a found index can be clicked', () => {
+    const win = page();
+    const found = run(win, 'reset');
+    const snapIdx = snap(win).elements.find((e) => e.name === 'Reset')?.index;
+    expect(found.elements[0]?.index).toBe(snapIdx);
+  });
+
+  it('finds nothing for words that are not there', () => {
+    const found = run(page(), 'no such words');
+    expect(found.elements).toEqual([]);
+    expect(found.textMatches).toBe(0);
   });
 });

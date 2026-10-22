@@ -23,6 +23,7 @@ export const BROWSER_WAIT_TOOL = 'browser_wait';
 export const BROWSER_BACK_TOOL = 'browser_back';
 export const BROWSER_FORWARD_TOOL = 'browser_forward';
 export const BROWSER_KEY_TOOL = 'browser_key';
+export const BROWSER_FIND_TOOL = 'browser_find';
 
 /**
  * Every registered browser tool name, in the order a perceive→act flow wants
@@ -36,6 +37,7 @@ export const BROWSER_TOOL_NAMES = [
   BROWSER_TYPE_TOOL,
   BROWSER_SCROLL_TOOL,
   BROWSER_READ_TOOL,
+  BROWSER_FIND_TOOL,
   BROWSER_WAIT_TOOL,
   BROWSER_BACK_TOOL,
   BROWSER_FORWARD_TOOL,

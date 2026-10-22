@@ -139,6 +139,11 @@
    "parameters": "{\"type\":\"object\",\"properties\":{}}"
   },
   {
+   "name": "browser_find",
+   "description": "browser_find tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
    "name": "browser_forward",
    "description": "browser_forward tool",
    "parameters": "{\"type\":\"object\",\"properties\":{}}"

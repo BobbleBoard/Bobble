@@ -20,12 +20,20 @@ import { shareTool } from '@bobble/tool-bus';
 import type { AgentToolResult, ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import { Type } from '@sinclair/typebox';
 import type { BrowserBridge } from './bridge-client.js';
-import { formatSnapshot } from './format.js';
-import { type PageSnapshot, perceptionScript, readScript, scrollScript } from './perception.js';
+import { formatFind, formatSnapshot } from './format.js';
+import {
+  type FindResult,
+  findScript,
+  type PageSnapshot,
+  perceptionScript,
+  readScript,
+  scrollScript,
+} from './perception.js';
 import type { TabState } from './protocol.js';
 import {
   BROWSER_BACK_TOOL,
   BROWSER_CLICK_TOOL,
+  BROWSER_FIND_TOOL,
   BROWSER_FORWARD_TOOL,
   BROWSER_KEY_TOOL,
   BROWSER_NAVIGATE_TOOL,
@@ -42,6 +50,8 @@ export * from './tool-names.js';
 
 const DEFAULT_ELEMENT_CAP = 60;
 const READ_MAX_CHARS = 8000;
+/** Elements and lines of text a find lists at most — each. */
+const FIND_MAX_ITEMS = 12;
 /** Let a click/type settle before the model's next snapshot. */
 const SETTLE_MS = 350;
 
@@ -511,6 +521,45 @@ export function registerBrowserUseTools(pi: ExtensionAPI, options: BrowserUseOpt
         });
       } catch (err) {
         return errResult('browser_read', messageOf(err));
+      }
+    },
+  });
+
+  // --- browser_find --------------------------------------------------------
+  /*
+   * `browser find "Play"` — THE WORD MODELS REACH FOR. Real runs typed it with
+   * no such command to answer (the user, 2026-10-20: "it might even be failing
+   * outright"), and what they meant is plain: where on this page is "Play" —
+   * the element to act on, and the text around it. Same element lines as a
+   * snapshot, same indices, so the next call can be `browser click 1`.
+   */
+  shareTool(pi, {
+    name: BROWSER_FIND_TOOL,
+    label: 'Browse: Find',
+    description:
+      'Find text on the page: the elements whose label contains it (by [index], to act on) ' +
+      'and the lines of text around it. Case-insensitive.',
+    promptSnippet: 'Find text or an element on the page',
+    parameters: Type.Object({
+      query: Type.String({ description: 'The words to look for.' }),
+    }),
+    async execute(_id, params): Promise<AgentToolResult<BrowserDetails>> {
+      if (bridge === null) return unavailable('browser_find');
+      const query = (params.query ?? '').trim();
+      if (query === '') return errResult('browser_find', 'give the words to look for');
+      try {
+        const found = await bridge.request<FindResult>('evaluate', {
+          script: findScript(query, FIND_MAX_ITEMS),
+        });
+        return textResult(formatFind(query, found), {
+          action: 'find',
+          ok: true,
+          url: found.url,
+          title: found.title,
+          elementCount: found.elements.length,
+        });
+      } catch (err) {
+        return errResult('browser_find', messageOf(err));
       }
     },
   });

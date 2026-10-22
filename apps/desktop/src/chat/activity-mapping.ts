@@ -1231,6 +1231,29 @@ export function failedLabel(label: string): string {
   return FAILED_LABELS[label] ?? label;
 }
 
+/**
+ * The page a browser tool's answer names — `Navigated to <url>\nTitle: <t>`
+ * or a snapshot's `Page: "<t>" — <url>` — for a row whose line did not say.
+ */
+export function pageOfBrowserResult(
+  text: string | undefined,
+): { url: string; title?: string } | undefined {
+  if (text === undefined) return undefined;
+  const nav = /^Navigated to (\S+)\nTitle: (.*)$/m.exec(text);
+  if (nav !== null) {
+    const title = nav[2]?.trim();
+    return {
+      url: nav[1] as string,
+      ...(title === undefined || title === '' || title === '(untitled)' ? {} : { title }),
+    };
+  }
+  const snap = /^Page: "(.*)" — (\S+)$/m.exec(text);
+  if (snap !== null) {
+    return { url: snap[2] as string, ...(snap[1] === '' ? {} : { title: snap[1] as string }) };
+  }
+  return undefined;
+}
+
 /** Map one tool-call block (+ its result) to a chain step and optional canvas tab. */
 function mapToolStepData(
   block: ToolCallBlock,
@@ -1330,19 +1353,33 @@ function mapToolStepData(
           k === 'browser-read' ||
           k === 'page'
         ) {
+          /*
+           * THE ROW'S DETAIL IS WHAT WAS ACTED ON, never the line. A snapshot
+           * row read "Read the page in the browser · browser snapshot 2>&1 |
+           * head -30" — the plumbing, as the one thing it said about the page.
+           * With no target or URL in the line, the page the tool reported is
+           * the detail, as a native call's row has it.
+           */
+          const page = cli.url === undefined ? pageOfBrowserResult(text) : undefined;
+          const url = cli.url ?? page?.url;
+          const detail = cli.detail ?? (k === 'page' ? command : url);
           return {
             data: {
               kind: k,
               label: cliLabel,
               status,
-              detail: cli.detail ?? command,
-              ...(cli.url === undefined ? {} : { url: cli.url }),
+              ...(detail === undefined ? {} : { detail }),
+              ...(url === undefined ? {} : { url }),
+              ...(page?.title === undefined ? {} : { title: page.title }),
               ...(cli.target === undefined ? {} : { target: cli.target }),
               ...(cli.typed === undefined ? {} : { typed: cli.typed }),
               // The page's text, for the read row's reveal.
               ...((k === 'browser-read' || k === 'page') && text !== undefined
                 ? { preview: text }
                 : {}),
+              // A line that failed shows why on its row — the build before a
+              // `&& browser navigate` included (see readCliLine).
+              ...(result?.isError === true && text !== undefined ? { output: text } : {}),
             },
           };
         }
@@ -1363,6 +1400,69 @@ function mapToolStepData(
           data: {
             ...produced.data,
             ...(cli.detail === undefined ? {} : { detail: cli.detail }),
+          },
+        };
+      }
+      /*
+       * A COMMAND OF OURS WITH NO ROW OF ITS OWN IS ITS TOOL'S ROW. `apple
+       * mail search …` is apple_mail_search, `file write notes.md` is write,
+       * `coordinate ask …` is ask_user: the call is read again as the native
+       * call the command dispatches to, so it wears the same mark and words in
+       * either mode. Arguments come from the line's flags, and its first bare
+       * word fills the argument a row reads first (a path, a query, the code).
+       * The typed line stays in the reveal of a row that shows its input.
+       */
+      if (cli?.tool !== undefined) {
+        const bare = cli.positional ?? [];
+        const first = bare[0];
+        const native = resolveTool(cli.tool);
+        const lead: Record<string, string> =
+          first === undefined
+            ? {}
+            : native.kind === 'read' ||
+                native.kind === 'edit' ||
+                native.kind === 'folder' ||
+                native.kind === 'skill'
+              ? { path: first, ...(bare[1] === undefined ? {} : { content: bare[1] }) }
+              : native.kind === 'python'
+                ? { code: first }
+                : { query: bare.join(' ') };
+        const nativeArgs = { ...lead, ...(cli.args ?? {}) };
+        const mapped = mapToolStepData(
+          { ...block, name: cli.tool, arguments: nativeArgs, argsText: undefined },
+          result,
+          running,
+        );
+        return 'argsText' in mapped.data
+          ? { ...mapped, data: { ...mapped.data, argsText: command } }
+          : mapped;
+      }
+      /* `pi-tool <connector> <tool>`: the connector's own row and mark. */
+      if (cli?.connector !== undefined) {
+        const icon = connectorIconSvg(cli.connector.id);
+        return {
+          data: {
+            kind: 'connector',
+            label: status === 'running' ? cli.running : cli.done,
+            status,
+            ...(cli.detail === undefined ? {} : { detail: cli.detail }),
+            ...(icon === undefined ? {} : { iconSvg: icon }),
+            argsText: command,
+            output: str(result?.text),
+          },
+        };
+      }
+      /* Ours, but unread here — or read only for its words (`browser --help`
+         is "Read the guide for browser", `mac click 4` is "Clicked"): a tool
+         row, not a terminal one. The line and the answer are its reveal. */
+      if (cli !== null && (cli.generic === true || cli.app === undefined)) {
+        return {
+          data: {
+            kind: 'tool',
+            label: status === 'running' ? cli.running : cli.done,
+            status,
+            argsText: command,
+            output: str(result?.text),
           },
         };
       }

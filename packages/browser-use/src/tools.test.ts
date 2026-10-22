@@ -76,6 +76,7 @@ describe('registerBrowserUseTools', () => {
       [
         'browser_back',
         'browser_click',
+        'browser_find',
         'browser_forward',
         'browser_key',
         'browser_navigate',
@@ -221,5 +222,54 @@ describe('browser_snapshot screenshot is addressable', () => {
       .join('\n');
     expect(text).toMatch(/Screenshot also saved to .*\.png/);
     expect(text).toMatch(/operate on the image with code/);
+  });
+});
+
+describe('browser_find — `browser find "Play"`, the word models reach for', () => {
+  const FOUND = {
+    ok: true,
+    title: 'Wordle clone',
+    url: 'http://x.test/',
+    elements: [
+      {
+        index: 1,
+        role: 'button',
+        name: 'Play',
+        bbox: { x: 0, y: 0, w: 1, h: 1 },
+        inViewport: true,
+      },
+    ],
+    lines: ['Press Play to start'],
+    textMatches: 2,
+  };
+
+  it('answers with the elements to act on, by the snapshot index, and the text', async () => {
+    const bridge = new FakeBridge().on('evaluate', () => FOUND);
+    const r = await run(collectTools(bridge), 'browser_find', { query: 'Play' });
+    const text = (r.content[0] as { text: string }).text;
+    expect(text).toContain('Found "Play" on "Wordle clone" — http://x.test/');
+    expect(text).toContain('[1] button "Play"');
+    expect(text).toContain('Text (2 matches, 1 lines shown):');
+    expect(text).toContain('  Press Play to start');
+    expect(details(r)).toMatchObject({ action: 'find', ok: true, elementCount: 1 });
+    expect(String(bridge.calls[0]?.params?.script)).toContain('"Play"');
+  });
+
+  it('says plainly when nothing matches — an answer, not a failure', async () => {
+    const bridge = new FakeBridge().on('evaluate', () => ({
+      ...FOUND,
+      elements: [],
+      lines: [],
+      textMatches: 0,
+    }));
+    const r = await run(collectTools(bridge), 'browser_find', { query: 'no such words' });
+    const text = (r.content[0] as { text: string }).text;
+    expect(text).toMatch(/^Nothing on the page matches "no such words"/);
+    expect(details(r).ok).toBe(true);
+  });
+
+  it('asks for the words when there are none', async () => {
+    const r = await run(collectTools(new FakeBridge()), 'browser_find', { query: '  ' });
+    expect(details(r).ok).toBe(false);
   });
 });

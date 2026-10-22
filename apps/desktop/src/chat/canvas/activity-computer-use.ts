@@ -14,7 +14,7 @@ import {
   CHROME_TOOL_NAMES,
   MAC_COMPUTER_USE_TOOL_NAMES,
 } from '@bobble/mac-computer-use/tool-names';
-import { firstCommandWord } from './activity-cli';
+import { readCliLine } from './activity-cli';
 
 const COMPUTER_USE_TOOLS: ReadonlySet<string> = new Set<string>([
   ...MAC_COMPUTER_USE_TOOL_NAMES,
@@ -22,27 +22,35 @@ const COMPUTER_USE_TOOLS: ReadonlySet<string> = new Set<string>([
 ]);
 const COMPUTER_USE_COMMANDS: ReadonlySet<string> = new Set(['mac', 'chrome']);
 
-/** The verb after `mac` / `chrome`, when there is one that is not a flag. */
-function cliVerb(command: string): string | undefined {
-  const words = command.trim().split(/\s+/);
-  const verb = words[1];
-  if (verb === undefined || verb === '' || verb.startsWith('-')) return undefined;
-  return verb;
+/**
+ * The newest `mac …` / `chrome …` command in the line that names a verb, as
+ * [group, verb] — anywhere in the line, so `sleep 1 && mac snapshot Notes` is
+ * computer use as much as the bare command is (see readCliLine).
+ */
+function computerUseCommand(command: string): [string, string] | undefined {
+  const tools = readCliLine(command).tools;
+  for (let i = tools.length - 1; i >= 0; i--) {
+    const argv = tools[i]?.argv ?? [];
+    const group = (argv[0] ?? '').split('/').pop() ?? '';
+    const verb = argv[1];
+    if (!COMPUTER_USE_COMMANDS.has(group)) continue;
+    if (verb === undefined || verb === '' || verb.startsWith('-')) continue;
+    return [group, verb];
+  }
+  return undefined;
 }
 
 export function isComputerUseCall(toolName: string, command: string | undefined): boolean {
   if (COMPUTER_USE_TOOLS.has(toolName)) return true;
   if (command === undefined) return false;
-  const word = firstCommandWord(command);
-  return word !== undefined && COMPUTER_USE_COMMANDS.has(word) && cliVerb(command) !== undefined;
+  return computerUseCommand(command) !== undefined;
 }
 
 /** What the tab says under "Activity" until the session names the app. */
 export function computerUseLabel(toolName: string, command: string | undefined): string {
   if (command !== undefined) {
-    const word = firstCommandWord(command);
-    const verb = cliVerb(command);
-    if (word !== undefined && verb !== undefined) return `${word} ${verb}`;
+    const found = computerUseCommand(command);
+    if (found !== undefined) return `${found[0]} ${found[1]}`;
   }
   return toolName.replace(/_/g, ' ');
 }

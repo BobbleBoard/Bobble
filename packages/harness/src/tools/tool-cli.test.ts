@@ -617,6 +617,25 @@ describe('svg — a group whose one tool IS the command', () => {
     // A flag it does have is not named.
     expect(call('svg a fox --out assets/fox.svg')).not.toHaveProperty('unread');
   });
+
+  it('says the rest ran, and points an output flag at a redirect', () => {
+    /* MEASURED (cli-surfaces probe, 2026-10-20): `web fetch <url> --out x.md`
+       fetched the page, and the note's "It takes --url" read as though the URL
+       had been what went wrong. */
+    const fetch: CliTool = {
+      name: 'web_fetch',
+      description: 'Fetch a page.',
+      parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] },
+    };
+    const web = buildCli([{ name: 'web-research', summary: 'w', tools: ['web_fetch'] }], [fetch]);
+    const res = resolveCli(web, ['web', 'fetch', 'https://x.test/', '--out', 'page.md']);
+    expect(res).toMatchObject({ kind: 'call', args: { url: 'https://x.test/' }, unread: ['out'] });
+    const note = res.kind === 'call' ? unreadFlagsNote(web, res.tool, res.unread ?? []) : '';
+    expect(note).toContain('the rest of the command ran as written');
+    expect(note).toContain('Its arguments are --url');
+    expect(note).not.toContain('It takes');
+    expect(note).toContain('redirect it: `web fetch … > file`');
+  });
 });
 
 describe('a one-command group named by its group word', () => {
