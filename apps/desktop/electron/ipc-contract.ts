@@ -12,6 +12,7 @@ import {
   ATTACHMENTS_INVOKE_CHANNELS,
   type AttachmentsInvokeMap,
 } from './attachments/attachments-contract';
+import { BLENDER_INVOKE_CHANNELS, type BlenderInvokeMap } from './blender/blender-contract';
 import {
   BROWSER_AGENT_INVOKE_CHANNELS,
   type BrowserAgentEventMap,
@@ -1310,6 +1311,7 @@ export type AppInvokeMap = CoreInvokeMap &
   ProjectInvokeMap &
   ConnectorsInvokeMap &
   AppleInvokeMap &
+  BlenderInvokeMap &
   GoogleInvokeMap &
   ExplainInvokeMap &
   SkillsInvokeMap &
@@ -1362,6 +1364,7 @@ export const APP_INVOKE_CHANNELS = [
   ...PROJECT_INVOKE_CHANNELS,
   ...CONNECTORS_INVOKE_CHANNELS,
   ...APPLE_INVOKE_CHANNELS,
+  ...BLENDER_INVOKE_CHANNELS,
   ...GOOGLE_INVOKE_CHANNELS,
   ...EXPLAIN_INVOKE_CHANNELS,
   ...SKILLS_INVOKE_CHANNELS,

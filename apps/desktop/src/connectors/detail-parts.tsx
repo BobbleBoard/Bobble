@@ -30,6 +30,7 @@ import { cx } from '../onboarding/cx';
 import { useConnectorsStore } from '../state/connectors-store';
 import { useAppStatusLine } from './AppConnectorRows';
 import { useAppConnectorsStore } from './app-connectors';
+import { blenderLine, blenderNeedsConnect, useBlenderConnect } from './blender-connect';
 import { ConnectorDemo } from './ConnectorDemo';
 import { ItemMark, StateDot } from './marks';
 import {
@@ -171,8 +172,24 @@ export function DetailHeader({
     (!isModel &&
       !isModule &&
       (item.kind === 'skill' || item.state === 'on' || item.state === 'off'));
+  /* BLENDER IN ONE CLICK: Connect puts Bobble's bridge into Blender's startup
+     folder (blender-connect.ts). Re-read every few seconds while the card is
+     up — Blender opening, closing or needing a reopen happens outside the app. */
+  const isBlender = item.kind === 'connector' && item.id === 'blender';
+  const blender = useBlenderConnect((s) => s.state);
+  const blenderBusy = useBlenderConnect((s) => s.busy);
+  const blenderProblem = useBlenderConnect((s) => s.problem);
+  useEffect(() => {
+    if (!isBlender) return;
+    const refresh = useBlenderConnect.getState().refresh;
+    void refresh();
+    const t = window.setInterval(() => void refresh(), 3000);
+    return () => window.clearInterval(t);
+  }, [isBlender]);
+  const blenderConnect = isBlender && blender !== null && blenderNeedsConnect(blender);
   const failed = failing(item);
-  const menu = onEdit !== undefined || onRemove !== undefined;
+  const menu =
+    onEdit !== undefined || onRemove !== undefined || (isBlender && blender?.connected === true);
   const prompt = examplePrompt(item, tools);
   return (
     <div className="pdc-detail-head">
@@ -188,37 +205,57 @@ export function DetailHeader({
             )}
             data-testid="connector-detail-status"
           >
-            <StateDot state={failed ? 'needs-setup' : item.state} />
+            <StateDot
+              state={
+                failed ||
+                (isBlender &&
+                  blender !== null &&
+                  !blender.connected &&
+                  blender.listening === 'none')
+                  ? 'needs-setup'
+                  : item.state
+              }
+            />
             {failed
               ? failureLabel(item)
-              : isApp && appLine !== null
-                ? appLine
-                : isModel
-                  ? item.state === 'on'
-                    ? 'Downloaded · ready'
-                    : 'Not downloaded (about 5 GB, once)'
-                  : isModule
+              : isBlender && blender !== null
+                ? blenderLine(blender)
+                : isApp && appLine !== null
+                  ? appLine
+                  : isModel
                     ? item.state === 'on'
-                      ? 'On · the 3D engine is installed'
-                      : moduleState?.ready === true
-                        ? 'Not added · the 3D engine is installed'
-                        : `Not added · installs the 3D engine${
-                            (moduleState?.approxGB ?? 0) > 0
-                              ? ` (about ${moduleState?.approxGB} GB, once)`
-                              : ''
-                          }`
-                    : item.state === 'available'
-                      ? item.kind === 'skill'
-                        ? 'Not enabled'
-                        : 'Not added'
-                      : item.state === 'builtin'
-                        ? 'Built in, always on'
-                        : item.state === 'on'
-                          ? 'On'
-                          : item.state === 'off'
-                            ? 'Off'
-                            : 'Needs setup'}
+                      ? 'Downloaded · ready'
+                      : 'Not downloaded (about 5 GB, once)'
+                    : isModule
+                      ? item.state === 'on'
+                        ? 'On · the 3D engine is installed'
+                        : moduleState?.ready === true
+                          ? 'Not added · the 3D engine is installed'
+                          : `Not added · installs the 3D engine${
+                              (moduleState?.approxGB ?? 0) > 0
+                                ? ` (about ${moduleState?.approxGB} GB, once)`
+                                : ''
+                            }`
+                      : item.state === 'available'
+                        ? item.kind === 'skill'
+                          ? 'Not enabled'
+                          : 'Not added'
+                        : item.state === 'builtin'
+                          ? 'Built in, always on'
+                          : item.state === 'on'
+                            ? 'On'
+                            : item.state === 'off'
+                              ? 'Off'
+                              : 'Needs setup'}
           </p>
+          {isBlender && blenderProblem !== null ? (
+            <p
+              className="pdc-detail-state text-status-warning-fg"
+              data-testid="blender-connect-problem"
+            >
+              {blenderProblem}
+            </p>
+          ) : null}
         </div>
         <div className="pdc-detail-actions">
           {busy ? (
@@ -239,6 +276,14 @@ export function DetailHeader({
                 </IconButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                {isBlender && blender?.connected === true ? (
+                  <DropdownMenuItem
+                    onSelect={() => void useBlenderConnect.getState().disconnect()}
+                    data-testid="blender-disconnect"
+                  >
+                    Disconnect Blender
+                  </DropdownMenuItem>
+                ) : null}
                 {onEdit !== undefined ? (
                   <DropdownMenuItem onSelect={onEdit} data-testid="connector-detail-edit">
                     Edit…
@@ -257,7 +302,16 @@ export function DetailHeader({
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
-          {isApp && item.state === 'needs-setup' ? (
+          {blenderConnect ? (
+            <Button
+              variant="accent"
+              disabled={blenderBusy}
+              onClick={() => void useBlenderConnect.getState().connect()}
+              data-testid="blender-connect"
+            >
+              {blenderBusy ? 'Connecting…' : 'Connect Blender'}
+            </Button>
+          ) : isApp && item.state === 'needs-setup' ? (
             <Button
               variant="primary"
               onClick={openGoogleSetup}

@@ -20,6 +20,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import net from 'node:net';
 import { userInfo } from 'node:os';
 import path from 'node:path';
+import { bridgeStatus } from './blender-bridge.js';
 
 export const BLENDER_PORT = 9876;
 
@@ -39,6 +40,8 @@ export interface BlenderEnv {
   readonly blenderRunning?: () => Promise<boolean>;
   /** Is Blender Lab's MCP add-on on disk at all? */
   readonly addonInstalled?: () => boolean;
+  /** Is Bobble's own bridge in Blender's startup folder (blender-bridge.ts)? */
+  readonly bridgeInstalled?: () => boolean;
 }
 
 /**
@@ -87,20 +90,38 @@ function processRunning(): Promise<boolean> {
   });
 }
 
+function bobbleBridgeInstalled(): boolean {
+  return bridgeStatus().versions.some((v) => v.bridge !== 'none');
+}
+
+/** Where the person connects Blender: one click, nothing inside Blender. */
+const CONNECT_HERE = 'in Bobble, Extensions › Blender › Connect Blender';
+
 /** The sentence for "nothing answered on the port". */
 export async function notListeningMessage(env: BlenderEnv = {}): Promise<string> {
-  const installed = (env.addonInstalled ?? blenderAddonInstalled)();
-  if (!installed) {
+  const lab = (env.addonInstalled ?? blenderAddonInstalled)();
+  const ours = (env.bridgeInstalled ?? bobbleBridgeInstalled)();
+  if (!lab && !ours) {
     return (
-      "Blender's MCP add-on is not installed, and it is how this command reaches Blender. " +
-      'In Blender: Edit › Preferences › Get Extensions, search "MCP" (by Blender Lab), ' +
-      'install it — it starts itself whenever Blender opens.'
+      "Blender isn't connected to Bobble yet. Connecting is one click for the person: " +
+      `${CONNECT_HERE}. Nothing has to be set up inside Blender. Ask them to do that, then ` +
+      'open Blender, and run this again.'
     );
   }
   if (!(await (env.blenderRunning ?? processRunning)())) {
     return (
-      "Blender isn't open. Open it with `open -a Blender`, give its MCP add-on a few seconds " +
+      "Blender isn't open. Open it with `open -a Blender`, give it a few seconds " +
       'to start listening, then run this again.'
+    );
+  }
+  if (ours) {
+    /* Blender loads the bridge as it starts, so one already open when the
+       person pressed Connect has not got it. Their scene may be unsaved: the
+       person reopens it, never a command. */
+    return (
+      'Blender was already open when it was connected to Bobble, so it has not loaded ' +
+      'the connection yet. Ask the person to save their work and reopen Blender, then ' +
+      'run this again. Do not quit Blender for them.'
     );
   }
   /*
@@ -110,6 +131,7 @@ export async function notListeningMessage(env: BlenderEnv = {}): Promise<string>
    */
   return (
     `Blender is open but its MCP add-on is not listening on port ${env.port ?? BLENDER_PORT}. ` +
+    `The simplest fix is Bobble's own connection: ${CONNECT_HERE}, then reopen Blender. Or: ` +
     'The add-on only starts while Blender may go online: in Blender, Edit › Preferences › ' +
     'System › Network, turn on "Allow Online Access" (nothing is sent anywhere by this ' +
     'command — it talks to Blender on this Mac). Then, under Add-ons, make sure "MCP" ' +

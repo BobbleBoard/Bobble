@@ -601,7 +601,7 @@ const CATALOG_BASE: KnownConnector[] = [
     firstParty: true,
     description:
       'The `blender` command: read the open scene, run Python (bpy) in it, and render a picture ' +
-      "of it — through Blender Lab's MCP add-on (Blender › Preferences › Get Extensions › MCP).",
+      'of it. Connect once and Bobble reaches Blender whenever it is open.',
     homepage: 'https://www.blender.org/lab/mcp-server/',
     category: 'creative',
     official: true,
@@ -622,7 +622,7 @@ const CATALOG_BASE: KnownConnector[] = [
       id: 'blender',
       name: 'Blender',
       icon: '',
-      description: 'The `blender` command, through Blender Lab’s MCP add-on.',
+      description: 'The `blender` command, through Bobble’s connection to Blender.',
       command: '',
     },
   },

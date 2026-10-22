@@ -36,6 +36,7 @@ import { registerAppleAppsIpc } from './apple/apple-apps-main';
 import type { AttachmentsInvokeMap } from './attachments/attachments-contract';
 import { attachmentsHandlers } from './attachments/attachments-main';
 import { isBackgroundMode, isHiddenMode } from './background-mode';
+import { registerBlenderIpc } from './blender/blender-main';
 import { registerBrowserAgentIpc } from './canvas/browser-agent';
 import { registerBrowserIpc } from './canvas/browser-manager';
 import {
@@ -1154,6 +1155,7 @@ function registerAppIpc(): void {
   // BOBBLE_APPLE_APPS, plus the Full Disk Access check, "Allow now" and the
   // Privacy & Security panes. Registered before the first spawn.
   registerAppleAppsIpc(ipcMain, allowSender);
+  registerBlenderIpc(ipcMain, allowSender);
   // The Google Workspace connector: the person's own sign-in key, the loopback
   // sign-in, the token bridge for the pi children, and its env for every spawn.
   registerGoogleIpc(ipcMain, allowSender);

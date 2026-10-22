@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./tool-names": "./src/tool-names.ts",
-    "./osascript": "./src/osascript.ts"
+    "./osascript": "./src/osascript.ts",
+    "./blender-bridge": "./src/blender-bridge.ts"
   },
   "scripts": {
     "lint": "biome check .",

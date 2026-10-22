@@ -55,20 +55,26 @@ describe('blenderExecute — the add-on’s own wire', () => {
         s.close(() => resolve(p));
       });
     });
-    const refused = (env: { installed: boolean; running: boolean }) =>
+    const refused = (env: { installed: boolean; running: boolean; ours?: boolean }) =>
       blenderExecute('x', {
         port: free,
         addonInstalled: () => env.installed,
+        bridgeInstalled: () => env.ours ?? false,
         blenderRunning: async () => env.running,
       });
     await expect(refused({ installed: false, running: false })).rejects.toThrow(
-      /add-on is not installed.*Get Extensions/,
+      /isn't connected to Bobble yet.*Connect Blender/,
+    );
+    // Bobble's bridge in place, but Blender was open before Connect: reopen it.
+    await expect(refused({ installed: false, ours: true, running: true })).rejects.toThrow(
+      /already open when it was connected.*reopen Blender/,
     );
     // A slow running-check (pgrep) must still win over the socket's 'close'.
     await expect(
       blenderExecute('x', {
         port: free,
         addonInstalled: () => true,
+        bridgeInstalled: () => false,
         blenderRunning: () => new Promise((r) => setTimeout(() => r(false), 50)),
       }),
     ).rejects.toThrow(/Blender isn't open/);
@@ -79,8 +85,12 @@ describe('blenderExecute — the add-on’s own wire', () => {
       BlenderUnreachableError,
     );
     expect(
-      await notListeningMessage({ addonInstalled: () => true, blenderRunning: async () => true }),
-    ).toMatch(/not listening on port 9876/);
+      await notListeningMessage({
+        addonInstalled: () => true,
+        bridgeInstalled: () => false,
+        blenderRunning: async () => true,
+      }),
+    ).toMatch(/not listening on port 9876.*Connect Blender/s);
   });
 });
 
