@@ -324,6 +324,20 @@ describe('quick menu settings', () => {
     expect(got?.slots.map((s) => s.id)).toEqual(['good']);
   });
 
+  it('keeps the presets group folded only when it was folded', () => {
+    const slots = [{ id: 'fast', label: 'Fast', modelId: null, tier: 'fast' }];
+    expect(
+      clampSettings({ modelQuickMenu: { favourites: [], slots, presetsCollapsed: true } })
+        .modelQuickMenu?.presetsCollapsed,
+    ).toBe(true);
+    for (const junk of [false, 'yes', 1, undefined]) {
+      expect(
+        clampSettings({ modelQuickMenu: { favourites: [], slots, presetsCollapsed: junk } })
+          .modelQuickMenu,
+      ).toEqual({ favourites: [], slots });
+    }
+  });
+
   it('refuses a tier it does not recognise rather than persisting it', () => {
     const got = clampSettings({
       modelQuickMenu: {

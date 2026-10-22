@@ -1,0 +1,369 @@
+/*
+ * THE PRESET EDITOR — the quick menu's presets and pins, on the Models page.
+ * Scoped to .pd-qe*; the page's own anatomy (models.css) is untouched.
+ *
+ * Colour: ink only. A drop target is drawn in ink (the accent is the agent's
+ * news and the on-switches, not a place to put a model), the minus badge is an
+ * ink disc, a not-downloaded chip is a step quieter. Shadows are the grounded
+ * ones: a resting chip sits on a hairline and a contact shadow; the ghost in
+ * the air carries the popover throw.
+ */
+.pd-qe {
+  margin: 2px 0 28px;
+}
+.pd-qe-sub {
+  margin: 14px 0 8px;
+  font-size: var(--pd-font-size-footnote);
+  font-weight: var(--pd-font-weight-medium);
+  color: var(--pd-text-secondary);
+}
+.pd-qe .pd-models-h2 + .pd-qe-sub {
+  margin-top: 4px;
+}
+
+/* ── the slots ─────────────────────────────────────────────────────────── */
+.pd-qe-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 10px;
+}
+.pd-qe-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px 10px 10px;
+  border-radius: 12px;
+  background: var(--pd-bg-raised);
+  box-shadow: inset 0 0 0 1px var(--pd-border-default);
+  transition:
+    box-shadow var(--pd-duration-fast) var(--pd-easing-standard),
+    background-color var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-qe-slot-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* The name: text until you touch it, a field when you do. */
+.pd-qe-name {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pd-text-primary);
+  font: inherit;
+  font-size: var(--pd-font-size-body);
+  font-weight: var(--pd-font-weight-semibold, 600);
+  text-overflow: ellipsis;
+  outline: none;
+  transition: background-color var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-qe-name:hover {
+  background: var(--pd-bg-hover);
+}
+.pd-qe-name:focus {
+  background: var(--pd-bg-inset);
+  box-shadow: inset 0 0 0 1px var(--pd-border-focus);
+}
+.pd-qe-iconbtn {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pd-text-muted);
+  cursor: pointer;
+}
+.pd-qe-iconbtn:hover,
+.pd-qe-iconbtn[data-state="open"] {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.pd-qe-iconbtn:focus-visible,
+.pd-qe-new:focus-visible,
+.pd-qe-pin-add:focus-visible,
+.pd-qe-minus:focus-visible {
+  outline: 2px solid var(--pd-focus-ring);
+  outline-offset: 1px;
+}
+
+/* ── a model as a chip ─────────────────────────────────────────────────── */
+.pd-qe-chip,
+.pd-qe-follow,
+.pd-qe-ghost {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 5px 12px 5px 8px;
+  border-radius: 10px;
+}
+.pd-qe-chip {
+  position: relative;
+  background: var(--pd-bg-base);
+  box-shadow:
+    0 0 0 1px var(--pd-border-default),
+    var(--pd-shadow-sm);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  transition: opacity var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-qe-chip img {
+  -webkit-user-drag: none;
+}
+/* Where the dragged chip was: a faint print of it stays until the drop. */
+.pd-qe-chip[data-dragging="true"] {
+  opacity: 0.35;
+}
+/* The app's pick: dashed, no badge — there is no binding of the user's to take off. */
+.pd-qe-follow {
+  box-shadow: none;
+  outline: 1px dashed var(--pd-border-strong);
+  outline-offset: -1px;
+}
+.pd-qe-chip-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.pd-qe-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pd-font-size-footnote);
+  line-height: 18px;
+  color: var(--pd-text-primary);
+}
+.pd-qe-chip-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--pd-font-size-caption);
+  line-height: 15px;
+  color: var(--pd-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  /* never wraps or spills past its chip */
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pd-qe-chip[data-downloaded="false"] .pd-qe-chip-name,
+.pd-qe-follow .pd-qe-chip-name {
+  color: var(--pd-text-secondary);
+}
+.pd-qe-empty {
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+  border-radius: 10px;
+  outline: 1px dashed var(--pd-border-default);
+  outline-offset: -1px;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-muted);
+}
+
+/*
+ * THE MINUS BADGE: an ink disc in the chip's top-right corner, its centre on
+ * the corner itself. 18px so it is a real target; the minus is the Glyph set's
+ * own (IconMinus, 1px stroke at the token), centred by the grid — measured at
+ * zoom by the probe, ink-box centre against disc centre.
+ */
+.pd-qe-minus {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pd-text-secondary);
+  color: var(--pd-bg-base);
+  box-shadow: 0 0 0 2px var(--pd-bg-raised);
+  cursor: pointer;
+  transition: background-color var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-qe-minus:hover {
+  background: var(--pd-text-primary);
+}
+.pd-qe-minus .pd-icon {
+  display: block;
+}
+
+/* ── new preset, and the pinned tray ───────────────────────────────────── */
+.pd-qe-new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 92px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  outline: 1px dashed var(--pd-border-strong);
+  outline-offset: -1px;
+  color: var(--pd-text-secondary);
+  font: inherit;
+  font-size: var(--pd-font-size-footnote);
+  cursor: pointer;
+  transition: background-color var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-qe-new:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.pd-qe-pinned {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 10px;
+  min-height: 58px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--pd-bg-raised);
+  box-shadow: inset 0 0 0 1px var(--pd-border-default);
+  transition:
+    box-shadow var(--pd-duration-fast) var(--pd-easing-standard),
+    background-color var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-qe-pinned .pd-qe-chip {
+  max-width: 240px;
+}
+.pd-qe-pin-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pd-text-secondary);
+  font: inherit;
+  font-size: var(--pd-font-size-footnote);
+  cursor: pointer;
+}
+.pd-qe-pin-add:hover,
+.pd-qe-pin-add[data-state="open"] {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.pd-qe-hint {
+  margin: 10px 0 0;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-muted);
+}
+
+/* ── while something is in the air ─────────────────────────────────────── */
+/* Every place it could land says so, faintly… */
+.pd-qe[data-dragging="true"] .pd-qe-slot,
+.pd-qe[data-dragging="true"] .pd-qe-pinned {
+  box-shadow: inset 0 0 0 1px var(--pd-border-strong);
+}
+/* …and the one under the pointer says so plainly: an ink ring and the wash. */
+.pd-qe-slot[data-over="true"],
+.pd-qe-pinned[data-over="true"],
+.pd-qe[data-dragging="true"] .pd-qe-slot[data-over="true"],
+.pd-qe[data-dragging="true"] .pd-qe-pinned[data-over="true"] {
+  background: var(--pd-bg-hover);
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--pd-text-primary) 62%, transparent);
+}
+body[data-qe-dragging="true"] {
+  cursor: grabbing;
+  user-select: none;
+}
+body[data-qe-dragging="true"] * {
+  cursor: grabbing;
+}
+
+/* The ghost: the chip, lifted, following the pointer. */
+.pd-qe-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  max-width: 240px;
+  background: var(--pd-bg-raised);
+  box-shadow:
+    0 0 0 1px var(--pd-border-default),
+    var(--pd-shadow-popover);
+  pointer-events: none;
+  animation: pd-qe-lift var(--pd-duration-fast) var(--pd-easing-enter, ease-out);
+}
+.pd-qe-ghost-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-primary);
+}
+@keyframes pd-qe-lift {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ── the list's chat rows: draggable, with a grip in the gutter ─────────── */
+.pd-mac-row[data-draggable="true"] {
+  position: relative;
+}
+.pd-mac-row[data-draggable="true"] .pd-mac-open {
+  cursor: grab;
+  touch-action: none;
+}
+/* No native image drag out of anything that drags our way (use-quick-drag). */
+.pd-mac-row[data-draggable="true"] img {
+  -webkit-user-drag: none;
+}
+.pd-mac-grip {
+  position: absolute;
+  top: 50%;
+  left: -16px;
+  display: inline-flex;
+  color: var(--pd-text-muted);
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity var(--pd-duration-fast) var(--pd-easing-standard);
+  pointer-events: none;
+}
+.pd-mac-row[data-draggable="true"]:hover .pd-mac-grip {
+  opacity: 1;
+}
+.pd-mac-row[data-dragging="true"] {
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pd-qe-ghost {
+    animation: none;
+  }
+  .pd-qe-slot,
+  .pd-qe-pinned,
+  .pd-qe-chip,
+  .pd-qe-name,
+  .pd-qe-minus,
+  .pd-mac-grip {
+    transition: none;
+  }
+}

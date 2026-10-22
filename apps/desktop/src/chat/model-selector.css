@@ -1,0 +1,357 @@
+/*
+ * THE CHAT'S MODEL MENU — Auto, pins, presets, More models, Manage models.
+ *
+ * Scoped to its own classes (.pd-qm*, .pd-quickmenu*) on top of the shared
+ * .pd-menu row recipe, which stays the one source of a row's geometry.
+ *
+ * The user (2026-10-20): "the whole dropdown becomes scrollable if too many
+ * are pinned rather than just the pinned section". MEASURED before: the menu
+ * itself had `overflow-y: auto` and, with twelve pins, 427px more content than
+ * room, so Auto scrolled away at the top and Manage models at the bottom. Now
+ * the menu is a column of fixed parts and ONE flexible part, the pinned list,
+ * which takes whatever height is left (capped at about seven rows) and scrolls
+ * inside itself.
+ */
+
+/* ── the menu as a column ─────────────────────────────────────────────── */
+.pd-menu.pd-qm {
+  display: flex;
+  flex-direction: column;
+  min-width: 268px;
+}
+.pd-qm > * {
+  flex-shrink: 0;
+}
+/* Two-line rows a little tighter here than the shared recipe's 8px: this menu
+   holds more of them than any other, and the room above a new chat's composer
+   is ~380px. */
+.pd-qm .pd-menu-item--descriptive {
+  padding-block: 6px;
+}
+.pd-qm > .pd-qm-pinned {
+  /* Shrinks first and by far the most (the weight is per pixel of its size):
+     the pins give up their room before anything else does. */
+  flex: 0 1000 auto;
+  /* A row at least, so a cramped window (a new chat's centred composer leaves
+     ~380px above the chip) still shows there is a list to scroll, and the
+     fixed parts never push the menu itself into scrolling. MEASURED: at 2.5
+     rows the menu overflowed by 33px there. */
+  min-height: var(--pd-row-height);
+  max-height: calc(var(--pd-row-height) * 7.5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Section words: the label face, the menu's own inset. */
+.pd-qm-label.pd-menu-label {
+  padding-top: 2px;
+}
+
+/* ── pinned rows: one line, the name and its state ─────────────────────── */
+.pd-qm-pin-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A pin that is not on this Mac yet reads one step quieter; its Download
+   button says the rest. */
+.pd-qm-pin-name[data-downloaded="false"] {
+  color: var(--pd-text-secondary);
+}
+
+/* The hint column: size, then a tick slot that is always there so every size
+   lines up whether or not its row is the chosen one. */
+.pd-qm-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pd-qm-size {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pd-qm-tick {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  color: var(--pd-text-secondary);
+}
+/* On a one-line pin the app's Download button is a size smaller, so it fits
+   the row rather than stretching it. */
+.pd-qm-pin .pd-qm-state > button {
+  height: 22px;
+  padding-inline: 10px;
+}
+
+/* ── the Presets header: fold and Edit ─────────────────────────────────── */
+.pd-qm-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pd-qm-head > .pd-menu-item {
+  min-height: 24px;
+  padding-block: 2px;
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+}
+.pd-qm-head-toggle.pd-menu-item {
+  flex: 1;
+  width: auto;
+  gap: 4px;
+  color: var(--pd-text-muted);
+}
+.pd-qm-head-toggle[data-highlighted],
+.pd-qm-head-toggle:hover {
+  color: var(--pd-text-secondary);
+}
+.pd-qm-disclosure {
+  display: inline-flex;
+  transition: transform var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-qm-disclosure[data-collapsed="true"] {
+  transform: rotate(-90deg);
+}
+.pd-qm-head-summary {
+  margin-left: 2px;
+  color: var(--pd-text-muted);
+}
+.pd-qm-head-edit.pd-menu-item {
+  flex: none;
+  width: auto;
+  padding-inline: 8px;
+  color: var(--pd-text-secondary);
+}
+.pd-qm-head-edit[data-editing="true"] {
+  color: var(--pd-text-primary);
+  font-weight: var(--pd-font-weight-semibold, 600);
+}
+
+.pd-qm-presets {
+  display: flex;
+  flex-direction: column;
+}
+/* Its rows keep their height when the group itself is short of room; the
+   group scrolls instead. MEASURED: without this, four presets in edit mode
+   were squashed to 26px each, their two lines overprinting. */
+.pd-qm-presets > * {
+  flex-shrink: 0;
+}
+/* The last resort, in a window too short for even one pin row and every
+   preset (edit mode adds a row): the presets scroll inside themselves before
+   the menu would — Auto and the foot never move. */
+.pd-qm > .pd-qm-presets {
+  flex: 0 1 auto;
+  min-height: calc(var(--pd-row-height) * 2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pd-qm-add {
+  color: var(--pd-text-secondary);
+}
+
+/* ── Manage models: a button, at the foot ──────────────────────────────── */
+.pd-qm-manage.pd-menu-item {
+  justify-content: center;
+  gap: 6px;
+  margin-top: 2px;
+  box-shadow: inset 0 0 0 1px var(--pd-border-default);
+  color: var(--pd-text-primary);
+}
+.pd-qm-manage.pd-menu-item[data-highlighted],
+.pd-qm-manage.pd-menu-item:hover {
+  box-shadow: inset 0 0 0 1px var(--pd-border-strong);
+}
+.pd-qm-manage .pd-icon {
+  color: var(--pd-text-secondary);
+}
+
+/* ── More models, and every preset's flyout ─────────────────────────────
+ * The flyout is bounded by the room Radix measured for it, and inside that
+ * the LIST is the part that scrolls — the search row above it stays put. */
+.pd-menu:has(> .pd-quickmenu) {
+  display: flex;
+  flex-direction: column;
+  max-height: min(30rem, var(--radix-dropdown-menu-content-available-height, 30rem));
+  overflow: hidden;
+}
+.pd-quickmenu {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  width: 300px;
+  max-width: min(360px, calc(100vw - 32px));
+}
+.pd-quickmenu > * {
+  flex-shrink: 0;
+}
+
+/*
+ * THE SEARCH IS A ROW OF THE MENU. The user: "the search bar is akward". It was
+ * a text box in an inset well, 38px tall over 28px rows, its glyph outside the
+ * box and out of line with the avatars below. Now it is the height of a row,
+ * its glyph in the column a row's glyph sits in, no box at all, and a hairline
+ * across the menu under it — the first line of the list it searches.
+ */
+.pd-quickmenu-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(var(--pd-row-height) - 2px);
+  margin: 0 calc(-1 * var(--pd-menu-padding)) 4px;
+  padding: 0 calc(9px + var(--pd-menu-padding)) 4px;
+  border-bottom: 1px solid var(--pd-border-default);
+  color: var(--pd-text-muted);
+}
+.pd-quickmenu-search > .pd-icon {
+  flex: none;
+  /* centred over the 18px avatars below */
+  margin-inline: 2px;
+}
+.pd-quickmenu-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pd-text-primary);
+  font: inherit;
+  outline: none;
+}
+.pd-quickmenu-search-input::placeholder {
+  color: var(--pd-text-muted);
+}
+.pd-quickmenu-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 26rem;
+  overflow-y: auto;
+  /* Without containment a flick that reaches the end of this list keeps going
+     and scrolls the page under it. */
+  overscroll-behavior: contain;
+}
+.pd-quickmenu-group {
+  padding: 6px 10px 2px;
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+  color: var(--pd-text-muted);
+}
+.pd-quickmenu-group:first-child {
+  padding-top: 2px;
+}
+.pd-quickmenu-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pd-quickmenu-pick.pd-menu-item {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  gap: 8px;
+  padding-inline: 8px;
+}
+.pd-quickmenu-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pd-text-primary);
+}
+.pd-quickmenu-row[data-downloaded="false"] .pd-quickmenu-name {
+  color: var(--pd-text-secondary);
+}
+.pd-quickmenu-size {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--pd-font-size-caption);
+  color: var(--pd-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pd-quickmenu-tick {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  color: var(--pd-text-secondary);
+}
+.pd-quickmenu-star {
+  flex-shrink: 0;
+  padding: 5px;
+  border-radius: 6px;
+  color: var(--pd-text-muted);
+}
+.pd-quickmenu-star:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+/* A pinned model reads as pinned without a second icon: the ink IS the state. */
+.pd-quickmenu-star[data-starred="true"] {
+  color: var(--pd-text-primary);
+}
+.pd-quickmenu-empty {
+  margin: 0;
+  padding: 10px 10px 12px;
+  font-size: var(--pd-font-size-footnote);
+  color: var(--pd-text-muted);
+}
+.pd-qm-follow-pick {
+  color: var(--pd-text-muted);
+}
+
+/* A preset's flyout: its name first, in a field, then the list. */
+.pd-qm-namefield {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 calc(-1 * var(--pd-menu-padding)) 4px;
+  padding: 2px calc(9px + var(--pd-menu-padding)) 6px;
+  border-bottom: 1px solid var(--pd-border-default);
+}
+.pd-qm-namefield-label {
+  flex: none;
+  font-size: var(--pd-font-size-caption);
+  color: var(--pd-text-muted);
+}
+.pd-qm-namefield-input {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--pd-bg-inset);
+  box-shadow: inset 0 0 0 1px var(--pd-border-subtle);
+  color: var(--pd-text-primary);
+  font: inherit;
+  outline: none;
+}
+.pd-qm-namefield-input:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--pd-border-focus);
+}
+.pd-qm-namefield-input::placeholder {
+  color: var(--pd-text-muted);
+}
+.pd-qm-flyout-hint {
+  padding: 2px 10px 2px;
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+  color: var(--pd-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pd-qm-disclosure {
+    transition: none;
+  }
+}

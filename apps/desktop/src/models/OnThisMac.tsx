@@ -17,17 +17,19 @@
  * repo and the folder.
  */
 import { sayIfRaw } from '@bobble/shared';
-import { Glyph, IconFolderOpen, IconTrash } from '@bobble/ui';
+import { Glyph, IconDragHandle, IconFolderOpen, IconTrash } from '@bobble/ui';
 import { type JSX, type ReactNode, useMemo, useState } from 'react';
+import { applyQuickDrop } from '../chat/quick-menu';
 import { OrgAvatar } from '../settings/brand-icons';
 import { ramVerdict } from '../settings/model-manager-logic';
 import { useLlmStore } from '../state/llm-store';
 import { activateLocalModel } from '../state/local-model';
 import { useModalityStore } from '../state/modality-store';
-import { useSettingsStore } from '../state/settings-store';
+import { editQuickMenu, useSettingsStore } from '../state/settings-store';
 import { useStoreModels } from '../state/store-models';
 import { byKind, type MacModel, macMatches, macModels } from './mac-models';
 import { addedWords, fitWords, KIND_WORDS } from './model-words';
+import { PresetEditor } from './PresetEditor';
 import {
   RemoveDialog,
   type RemoveTarget,
@@ -37,6 +39,7 @@ import {
 } from './RemoveDialog';
 import type { OutputModality } from './recommended-catalog';
 import { categoryIcon, RowMenu } from './StorageView';
+import { useQuickDrag } from './use-quick-drag';
 
 /** What a model does, as the row's second line. */
 function doesWords(m: MacModel): string {
@@ -97,6 +100,11 @@ export function OnThisMac({
   const [starting, setStarting] = useState<string | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [pending, setPending] = useState<RemoveTarget[] | null>(null);
+  /* The quick menu's preset editor sits above the list, and the list's chat
+     models are what gets dragged into it (PresetEditor.tsx). */
+  const drag = useQuickDrag((source, target) => {
+    void editQuickMenu((c) => applyQuickDrop(c, source, target));
+  });
 
   const all = useMemo(
     () =>
@@ -198,6 +206,7 @@ export function OnThisMac({
     <div className="pd-models-grid" data-testid="device-view">
       <div className="pd-models-list">
         {header}
+        {kinds.length === 0 || kinds.includes('text') ? <PresetEditor drag={drag} /> : null}
         {groups.map((g) => (
           <section key={g.kind} className="pd-mac-group" data-testid={`device-group-${g.kind}`}>
             <h2 className="pd-models-h2">
@@ -216,18 +225,38 @@ export function OnThisMac({
                 ]
                   .filter((x) => x !== '')
                   .join(' · ');
+                /* A chat model can be dragged into the quick menu's presets. */
+                const chatId = m.kind === 'text' ? m.catalogId : undefined;
                 return (
                   <div
                     key={m.key}
                     className="pd-mac-row pd-row-rest"
                     data-selected={here}
                     data-testid={`model-row-${m.key}`}
+                    data-draggable={chatId !== undefined}
+                    data-dragging={
+                      drag.active?.source.kind === 'model' && drag.active.source.modelId === chatId
+                    }
                   >
+                    {chatId !== undefined ? (
+                      <span className="pd-mac-grip" aria-hidden="true">
+                        <IconDragHandle size={14} />
+                      </span>
+                    ) : null}
                     <button
                       type="button"
                       className="pd-mac-open pd-focusable"
                       onClick={() => setSelected(here ? null : m.key)}
                       aria-pressed={here}
+                      {...(chatId === undefined
+                        ? {}
+                        : {
+                            onPointerDown: drag.begin({
+                              source: { kind: 'model', modelId: chatId },
+                              name: m.name,
+                              org: m.org,
+                            }),
+                          })}
                     >
                       <Face m={m} />
                       <span className="min-w-0 flex-1">

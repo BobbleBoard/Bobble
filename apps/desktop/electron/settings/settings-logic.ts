@@ -95,9 +95,10 @@ function clampQuickMenu(value: unknown): QuickMenuSettings | undefined {
         ];
       })
     : [];
+  const presetsCollapsed = v.presetsCollapsed === true;
   // A config with nothing usable in it is the same as never having one.
   if (favourites.length === 0 && slots.length === 0) return undefined;
-  return { favourites, slots };
+  return { favourites, slots, ...(presetsCollapsed ? { presetsCollapsed } : {}) };
 }
 
 function clampModelSelection(value: unknown, fallback: ModelSelection): ModelSelection {

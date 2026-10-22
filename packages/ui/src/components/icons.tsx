@@ -46,6 +46,7 @@ import DashboardSpeed02Icon from '@hugeicons/core-free-icons/DashboardSpeed02Ico
 import DashboardSquare01Icon from '@hugeicons/core-free-icons/DashboardSquare01Icon';
 import Delete02Icon from '@hugeicons/core-free-icons/Delete02Icon';
 import Download01Icon from '@hugeicons/core-free-icons/Download01Icon';
+import DragDropVerticalIcon from '@hugeicons/core-free-icons/DragDropVerticalIcon';
 import File02Icon from '@hugeicons/core-free-icons/File02Icon';
 import FireIcon from '@hugeicons/core-free-icons/FireIcon';
 import FlashIcon from '@hugeicons/core-free-icons/FlashIcon';
@@ -63,6 +64,7 @@ import LeftToRightListBulletIcon from '@hugeicons/core-free-icons/LeftToRightLis
 import LinkSquare02Icon from '@hugeicons/core-free-icons/LinkSquare02Icon';
 import Menu01Icon from '@hugeicons/core-free-icons/Menu01Icon';
 import Mic01Icon from '@hugeicons/core-free-icons/Mic01Icon';
+import MinusSignIcon from '@hugeicons/core-free-icons/MinusSignIcon';
 import MonitorIcon from '@hugeicons/core-free-icons/MonitorIcon';
 import Moon02Icon from '@hugeicons/core-free-icons/Moon02Icon';
 import MoreHorizontalIcon from '@hugeicons/core-free-icons/MoreHorizontalIcon';
@@ -693,4 +695,16 @@ export function IconUpload(props: IconProps) {
 /** A phone: the tall 9:16 shape a clip takes for one. */
 export function IconPhone(props: IconProps) {
   return <Huge icon={SmartPhone01Icon} {...props} />;
+}
+
+// ── the quick menu's preset editor ─────────────────────────────────────────
+
+/** Take one thing out (the minus in a remove badge). */
+export function IconMinus(props: IconProps) {
+  return <Huge icon={MinusSignIcon} {...props} />;
+}
+
+/** This can be dragged (the dotted grip). */
+export function IconDragHandle(props: IconProps) {
+  return <Huge icon={DragDropVerticalIcon} {...props} />;
 }
