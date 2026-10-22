@@ -40,26 +40,26 @@ function sessionFile(name: string): { dir: string; file: string } {
   return { dir, file };
 }
 
-const listed = (file: string): boolean =>
-  fsHandlers['fs:list-sessions']({}).some((s) => s.file === file);
+const listed = async (file: string): Promise<boolean> =>
+  (await fsHandlers['fs:list-sessions']({})).some((s) => s.file === file);
 
 describe('fs:delete-session', () => {
-  it('a chat that is deleted is gone from the listing', () => {
+  it('a chat that is deleted is gone from the listing', async () => {
     const { file } = sessionFile('gone');
-    expect(listed(file)).toBe(true);
+    expect(await listed(file)).toBe(true);
     expect(fsHandlers['fs:delete-session']({ file }).ok).toBe(true);
     expect(fs.existsSync(file)).toBe(false);
-    expect(listed(file)).toBe(false);
+    expect(await listed(file)).toBe(false);
   });
 
-  it('a chat whose file cannot be removed is listed again', () => {
+  it('a chat whose file cannot be removed is listed again', async () => {
     const { dir, file } = sessionFile('stuck');
     fs.chmodSync(dir, 0o555); // the file cannot be unlinked
     try {
       const res = fsHandlers['fs:delete-session']({ file });
       expect(res.ok).toBe(false);
       expect(fs.existsSync(file)).toBe(true);
-      expect(listed(file)).toBe(true);
+      expect(await listed(file)).toBe(true);
     } finally {
       fs.chmodSync(dir, 0o755);
     }

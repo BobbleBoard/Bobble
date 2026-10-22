@@ -853,7 +853,7 @@ const hfHandlers: IpcHandlers<HfInvokeMap> = {
  * change that has to land on both sides of the IPC boundary at once.
  */
 const harnessHandlers: IpcHandlers<HarnessInvokeMap> = {
-  'harness:detect': (req) => ({ found: detectHarnesses(req.probes) }),
+  'harness:detect': async (req) => ({ found: await detectHarnesses(req.probes) }),
 };
 
 const modelCardHandlers: IpcHandlers<ModelCardInvokeMap> = {
@@ -873,7 +873,7 @@ const datasetHandlers: IpcHandlers<DatasetInvokeMap> = {
 };
 
 const engineHandlers: IpcHandlers<EngineInvokeMap> = {
-  'engines:list': () => ({ engines: listEngines(KNOWN_ENGINE_IDS) }),
+  'engines:list': async () => ({ engines: await listEngines(KNOWN_ENGINE_IDS) }),
   'engines:install': (req) => installEngine(req.id),
   'engines:uninstall': (req) => uninstallEngine(req.id),
   'engines:ensure': (req) => ensureEngines(req.ids),

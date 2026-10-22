@@ -28,7 +28,7 @@ import { omniSvgFiles } from '../gen/omnisvg';
 import { vfigFiles } from '../gen/vfig';
 import { registerGen3dBridge } from '../gen3d/gen3d-bridge';
 import { model3dReady, run3dJob, runImageJob, runStage3dJob } from '../gen3d/gen3d-main';
-import { detectHarnesses } from '../inference/harness-main';
+import { findBinary } from '../inference/harness-main';
 import {
   engineStateFilePath,
   getInferenceUtility,
@@ -78,8 +78,7 @@ function harnessBinPath(): string | undefined {
   try {
     const s = readSettings();
     if (s.harnessId === 'pi-system') {
-      const found = detectHarnesses([{ id: 'pi-system', bin: 'pi' }])[0];
-      return found?.installed === true ? found.path : undefined;
+      return findBinary('pi');
     }
     // pi-custom points at a CONFIG, not a binary: the bundled pi still runs, it
     // just reads the user's config. Handled via args, not binPath.

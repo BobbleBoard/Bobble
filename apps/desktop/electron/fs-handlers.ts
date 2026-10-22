@@ -249,7 +249,45 @@ function readSessionSummary(file: string): SessionSummary | null {
   if (cached !== undefined && cached.mtimeMs === st.mtimeMs) return { ...cached.summary };
   const txt = safeRead(file);
   if (txt === null) return null;
+  return summarizeSession(file, st, txt);
+}
 
+/**
+ * THE FIRST LISTING, READ WITHOUT HOLDING MAIN (the user, 2026-10-22: "opening
+ * the app causes some initial unresponsiveness"). The summaries are cached by
+ * mtime, so only the first `fs:list-sessions` after launch reads every file —
+ * MEASURED 128 ms of synchronous reading and parsing for 394 chats (35 MB),
+ * during which no other IPC was answered. This fills the cache first, one file
+ * at a time with a yield between, so other requests get through; the listing
+ * that follows is all cache hits. One warm-up at a time.
+ */
+let warming: Promise<void> | null = null;
+function warmSessionCache(): Promise<void> {
+  if (warming !== null) return warming;
+  warming = (async () => {
+    for (const p of listDir(SESSIONS_DIR)) {
+      const dir = path.join(SESSIONS_DIR, p);
+      if (statSafe(dir)?.isDirectory() !== true) continue;
+      for (const f of listDir(dir)) {
+        if (!f.endsWith('.jsonl')) continue;
+        const file = path.join(dir, f);
+        const st = statSafe(file);
+        if (st === null || sessionCache.get(file)?.mtimeMs === st.mtimeMs) continue;
+        try {
+          summarizeSession(file, st, await fs.promises.readFile(file, 'utf8'));
+        } catch {
+          /* unreadable: the listing's own read decides */
+        }
+        await new Promise<void>((r) => setImmediate(r));
+      }
+    }
+  })().finally(() => {
+    warming = null;
+  });
+  return warming;
+}
+
+function summarizeSession(file: string, st: fs.Stats, txt: string): SessionSummary {
   let id = '';
   let cwd = '';
   let startedAt = '';
@@ -1007,7 +1045,7 @@ export { writeFileFenced };
  * map as possibly-async to accommodate it would make every caller await a
  * synchronous read, so that one key is singled out instead.
  */
-type AsyncFsChannel = 'fs:project-instructions';
+type AsyncFsChannel = 'fs:project-instructions' | 'fs:list-sessions';
 
 export const fsHandlers: {
   [K in Exclude<keyof FsInvokeMap, AsyncFsChannel>]: (
@@ -1017,7 +1055,10 @@ export const fsHandlers: {
   [K in AsyncFsChannel]: (req: FsInvokeMap[K]['request']) => Promise<FsInvokeMap[K]['response']>;
 } = {
   'fs:list-files': (req) => listFiles(req.cwd ?? '', req.query ?? '', req.limit ?? 30),
-  'fs:list-sessions': (req) => listAllSessions(req?.cwd, req?.query),
+  'fs:list-sessions': async (req) => {
+    await warmSessionCache();
+    return listAllSessions(req?.cwd, req?.query);
+  },
   'fs:read-session': (req) => ({ text: readSession(req.file) }),
   'fs:list-tree': (req) => ({
     root: req.root,

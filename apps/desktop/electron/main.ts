@@ -1,6 +1,8 @@
 // First: a log line can never crash main (stdio-guard.ts); then, before any
 // module reads a path, the app's name and data folder.
 import './stdio-guard';
+// First, so a startup profile (PI_PROFILE_STARTUP) sees everything after it.
+import './startup-profile';
 import './app-identity';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';

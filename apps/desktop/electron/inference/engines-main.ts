@@ -22,6 +22,7 @@
  */
 import { execFile, spawn } from 'node:child_process';
 import {
+  type Dirent,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -29,9 +30,9 @@ import {
   readFileSync,
   renameSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from 'node:fs';
+import { readdir as readdirAsync, stat as statAsync } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -92,33 +93,52 @@ function ninferRoot(id: 'ninfer' | 'ninfer-3090'): string {
   return path.join(cacheRoot(), 'engines', id);
 }
 
-/** Recursive size, capped in effort — this is for a UI chip, not accounting. */
-function dirBytes(dir: string, budget = 20_000): number {
-  let total = 0;
-  let seen = 0;
-  const walk = (d: string): void => {
-    if (seen > budget) return;
-    let entries: string[];
-    try {
-      entries = readdirSync(d);
-    } catch {
-      return;
-    }
-    for (const name of entries) {
+/**
+ * Recursive size, capped in effort — this is for a UI chip, not accounting.
+ *
+ * ASYNC, AND KEPT (the user, 2026-10-22: "opening the app causes some initial
+ * unresponsiveness"). This walked synchronously on main's only thread every
+ * time the window listed engines; with the MLX venvs and ComfyUI installed
+ * (budgets up to 400k entries) the launch's first `engines:list` held main for
+ * 1.7 s, so every click that asked main for anything waited. MEASURED with a
+ * startup profile (electron/startup-profile.ts). The walk now yields between
+ * reads, and its answer is kept until an install or a removal changes it.
+ */
+const sizeCache = new Map<string, Promise<number>>();
+function dirBytes(dir: string, budget = 20_000): Promise<number> {
+  const key = `${dir}\0${budget}`;
+  const hit = sizeCache.get(key);
+  if (hit !== undefined) return hit;
+  const job = (async () => {
+    let total = 0;
+    let seen = 0;
+    const walk = async (d: string): Promise<void> => {
       if (seen > budget) return;
-      seen += 1;
-      const full = path.join(d, name);
+      let entries: Dirent[];
       try {
-        const st = statSync(full);
-        if (st.isDirectory()) walk(full);
-        else total += st.size;
+        entries = await readdirAsync(d, { withFileTypes: true });
       } catch {
-        /* vanished mid-walk */
+        return;
       }
-    }
-  };
-  walk(dir);
-  return total;
+      for (const e of entries) {
+        if (seen > budget) return;
+        seen += 1;
+        const full = path.join(d, e.name);
+        try {
+          // stat, not the dirent: a symlinked folder is followed, as before.
+          const st = await statAsync(full);
+          if (st.isDirectory()) await walk(full);
+          else total += st.size;
+        } catch {
+          /* vanished mid-walk */
+        }
+      }
+    };
+    await walk(dir);
+    return total;
+  })();
+  sizeCache.set(key, job);
+  return job;
 }
 
 /** Does the managed venv have this Python package? */
@@ -224,7 +244,7 @@ async function ensureVenv(): Promise<string> {
 
 interface EngineOps {
   installed: () => boolean;
-  bytes: () => number | undefined;
+  bytes: () => Promise<number> | number | undefined;
   install: () => Promise<void>;
   uninstall: () => Promise<void>;
 }
@@ -867,24 +887,26 @@ const OPS: Record<string, EngineOps> = {
 const busy = new Map<string, 'installing' | 'removing'>();
 const lastError = new Map<string, string>();
 
-export function listEngines(ids: readonly string[]): EngineState[] {
-  return ids.map((id) => {
-    const ops = OPS[id];
-    if (ops === undefined) {
-      // An engine in the catalog with no installer here is reported honestly as
-      // not-installed rather than pretended to be present.
-      return { id, installed: false, error: lastError.get(id) };
-    }
-    let installed = false;
-    let bytes: number | undefined;
-    try {
-      installed = ops.installed();
-      bytes = installed ? ops.bytes() : undefined;
-    } catch {
-      installed = false;
-    }
-    return { id, installed, bytes, busy: busy.get(id), error: lastError.get(id) };
-  });
+export async function listEngines(ids: readonly string[]): Promise<EngineState[]> {
+  return await Promise.all(
+    ids.map(async (id): Promise<EngineState> => {
+      const ops = OPS[id];
+      if (ops === undefined) {
+        // An engine in the catalog with no installer here is reported honestly as
+        // not-installed rather than pretended to be present.
+        return { id, installed: false, error: lastError.get(id) };
+      }
+      let installed = false;
+      let bytes: number | undefined;
+      try {
+        installed = ops.installed();
+        bytes = installed ? await ops.bytes() : undefined;
+      } catch {
+        installed = false;
+      }
+      return { id, installed, bytes, busy: busy.get(id), error: lastError.get(id) };
+    }),
+  );
 }
 
 export async function installEngine(id: string): Promise<{ success: boolean; error?: string }> {
@@ -895,6 +917,7 @@ export async function installEngine(id: string): Promise<{ success: boolean; err
   lastError.delete(id);
   try {
     await ops.install();
+    sizeCache.clear();
     return { success: true };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -913,6 +936,7 @@ export async function uninstallEngine(id: string): Promise<{ success: boolean; e
   lastError.delete(id);
   try {
     await ops.uninstall();
+    sizeCache.clear();
     return { success: true };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

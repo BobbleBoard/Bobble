@@ -15,10 +15,11 @@
  * The renderer passes the ids and bin names from its own catalog, so adding a
  * harness stays a one-file data edit rather than a change on both sides of IPC.
  */
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import type { HarnessDetected } from '../ipc-contract';
 
 /** Where CLI agents land, beyond whatever PATH this process happens to have. */
@@ -39,7 +40,8 @@ function searchDirs(): string[] {
   ];
 }
 
-function findBinary(bin: string): string | undefined {
+/** Where `bin` is installed, or undefined — a few stats, no process spawned. */
+export function findBinary(bin: string): string | undefined {
   for (const dir of searchDirs()) {
     const full = path.join(dir, bin);
     try {
@@ -55,27 +57,43 @@ function findBinary(bin: string): string | undefined {
  * Ask the binary its version. Best-effort and short-fused: a harness that hangs
  * on `--version` must not hang the settings panel, and a missing version is
  * cosmetic — `installed` is already decided by the path.
+ *
+ * Asynchronous, and asked once per binary (the user, 2026-10-22: "opening the
+ * app causes some initial unresponsiveness"): this ran `--version` with
+ * execFileSync, so the launch's first `harness:detect` held main for 0.7 s
+ * (MEASURED, electron/startup-profile.ts) and every click waited behind it.
+ * Keyed by the file's mtime, so an upgrade is asked again.
  */
-function versionOf(binPath: string): string | undefined {
+const execFileAsync = promisify(execFile);
+const versions = new Map<string, Promise<string | undefined>>();
+function versionOf(binPath: string): Promise<string | undefined> {
+  let mtime = 0;
   try {
-    const out = execFileSync(binPath, ['--version'], {
-      encoding: 'utf8',
-      timeout: 3000,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    const first = out.trim().split('\n')[0]?.trim();
-    return first !== undefined && first.length > 0 && first.length < 80 ? first : undefined;
+    mtime = statSync(binPath).mtimeMs;
   } catch {
-    return undefined;
+    /* asked anyway */
   }
+  const key = `${binPath}\0${mtime}`;
+  const hit = versions.get(key);
+  if (hit !== undefined) return hit;
+  const job = execFileAsync(binPath, ['--version'], { encoding: 'utf8', timeout: 3000 })
+    .then(({ stdout }) => {
+      const first = stdout.trim().split('\n')[0]?.trim();
+      return first !== undefined && first.length > 0 && first.length < 80 ? first : undefined;
+    })
+    .catch(() => undefined);
+  versions.set(key, job);
+  return job;
 }
 
-export function detectHarnesses(
+export async function detectHarnesses(
   probes: ReadonlyArray<{ id: string; bin: string }>,
-): HarnessDetected[] {
-  return probes.map(({ id, bin }) => {
-    const found = findBinary(bin);
-    if (found === undefined) return { id, installed: false };
-    return { id, installed: true, path: found, version: versionOf(found) };
-  });
+): Promise<HarnessDetected[]> {
+  return await Promise.all(
+    probes.map(async ({ id, bin }): Promise<HarnessDetected> => {
+      const found = findBinary(bin);
+      if (found === undefined) return { id, installed: false };
+      return { id, installed: true, path: found, version: await versionOf(found) };
+    }),
+  );
 }
