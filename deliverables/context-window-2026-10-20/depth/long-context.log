@@ -1,0 +1,5 @@
+part1 tokens 119611
+fill to ~120k: prompt 119626 new tokens (cache 0) read at 580 tok/s in 206 s; wrote 128 at 23.0 tok/s; wall 212 s; server RSS 11.5 GB
+part2 tokens 178589
+extend to ~180k: prompt 58993 new tokens (cache 119611) read at 265 tok/s in 223 s; wrote 128 at 5.9 tok/s; wall 245 s; server RSS 11.4 GB
+short follow-up at ~180k (cache hit): prompt 225 new tokens (cache 178589) read at 159 tok/s in 1 s; wrote 128 at 13.8 tok/s; wall 15 s; server RSS 11.4 GB

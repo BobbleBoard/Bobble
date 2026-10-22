@@ -36,6 +36,7 @@ import { promisify } from 'node:util';
 import {
   assembleEngineLaunch,
   type BlindReason,
+  BUSY_PAGES_PER_SEC,
   benchPrompts,
   buildMlxProviderBlock,
   buildProviderBlock,
@@ -3092,7 +3093,13 @@ async function startServerExclusive(
      * shrinks the resident KV — the only lever that moves a unified-memory
      * machine (MEASURED: no clock knob does, see perf-args.ts).
      */
-    const powerNow = (await power()).current();
+    const pm = await power();
+    /* A fresh reading: the previous server has just stopped, and the automatic
+       window grows past 32k only into memory that is free now (context-cap.ts
+       availableGB). The periodic sample could be seconds old and still count
+       the old server's KV as in use. */
+    await pm.sample();
+    const powerNow = pm.current();
     /*
      * THE BUDGET IS THE CARD'S MEMORY WHEN THERE IS A CARD.
      *
@@ -3104,7 +3111,20 @@ async function startServerExclusive(
      * `powerBudgetGB` draws the same distinction `usableMemoryGB` already draws
      * for the recommender; the launch should have been drawing it too.
      */
-    const budgetGB = powerBudgetGB(await accelerators());
+    const acc = await accelerators();
+    const budgetGB = powerBudgetGB(acc);
+    // Unified memory only: on a card the wall is VRAM, which this does not measure.
+    /* What can be taken without swapping (macOS), else the OS's own free share.
+       While the machine is swapping it is none: macOS pages other apps out to
+       make room, so the reading rises as they lose their memory. MEASURED
+       2026-10-21 with an app holding 12 GB: 4.3, 9.5, 10.7 and 10.0 GB "free"
+       on four launches a minute apart, the last at 41,202 pages/s of swap; it
+       took the whole 128k and the guardian parked the model. */
+    const reading = pm.lastPressure();
+    const swapping = (reading?.swapIoPerSec ?? 0) >= BUSY_PAGES_PER_SEC;
+    const freeShare = swapping ? 0 : (reading?.memoryAvailable ?? reading?.memoryFree);
+    const availableGB =
+      acc.unifiedMemory && freeShare !== undefined ? freeShare * acc.totalRamGB : undefined;
     /* The real per-token cost, when the file says (kv-cost.ts): past 64k for a
        sliding-window or hybrid model, and an honest window for a dense one. */
     const kv = await kvCostOfFile(modelPath);
@@ -3119,6 +3139,7 @@ async function startServerExclusive(
       slots,
       memoryFraction: powerNow.memoryFraction,
       ...(kv !== undefined ? { kv } : {}),
+      ...(availableGB !== undefined ? { availableGB } : {}),
     };
     const auto = chooseContextCap(capInput);
     const override = contextOverrides[model.id];
@@ -3130,7 +3151,9 @@ async function startServerExclusive(
       console.log(
         `[pi-ctx] ${model.id}: ${Math.round(kv.bytesPerToken / 1024)} KiB/token over ${kv.fullLayers} full layers` +
           `${kv.windowLayers > 0 ? ` (+${kv.windowLayers} sliding)` : ''} → window ${contextWindow}` +
-          `${override !== undefined ? ` (chosen; auto ${auto})` : ''}, fits up to ${windowFacts.max}`,
+          `${override !== undefined ? ` (chosen; auto ${auto})` : ''}, fits up to ${windowFacts.max}` +
+          `${availableGB !== undefined ? `; ${availableGB.toFixed(1)} GB free now` : ''}` +
+          `${swapping ? ` (swapping, ${Math.round(reading?.swapIoPerSec ?? 0)} pages/s)` : ''}`,
       );
     }
     // OOM-safe fan-out: for a K-slot fast-text launch the server `-c` must be

@@ -52,9 +52,13 @@ for (const s of [app.process().stderr, app.process().stdout]) {
 function serverWindow() {
   const root = app.process().pid;
   const ps = execFileSync('ps', ['-Ao', 'pid=,ppid=,args='], { encoding: 'utf8' });
-  const rows = ps.split('\n').map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean);
+  const rows = ps
+    .split('\n')
+    .map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/))
+    .filter(Boolean);
   const kids = new Set([root]);
-  for (let i = 0; i < 6; i++) for (const r of rows) if (kids.has(Number(r[2]))) kids.add(Number(r[1]));
+  for (let i = 0; i < 6; i++)
+    for (const r of rows) if (kids.has(Number(r[2]))) kids.add(Number(r[1]));
   const srv = rows.find((r) => kids.has(Number(r[1])) && /llama-server/.test(r[3]));
   const m = srv?.[3].match(/ -c (\d+)/);
   return m ? Number(m[1]) : null;
@@ -64,7 +68,9 @@ async function waitWindow(n, label) {
   const t0 = Date.now();
   while (Date.now() - t0 < 180_000) {
     const m = await status();
-    const ready = await page.evaluate(() => window.__llm_store?.().getState().status.phase === 'ready');
+    const ready = await page.evaluate(
+      () => window.__llm_store?.().getState().status.phase === 'ready',
+    );
     if (ready && m?.contextWindow === n) return m;
     await sleep(1000);
   }
@@ -74,21 +80,53 @@ async function waitWindow(n, label) {
 
 try {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.waitForFunction(() => typeof window.__llm_store === 'function', undefined, { timeout: 60_000 });
+  await page.waitForFunction(() => typeof window.__llm_store === 'function', undefined, {
+    timeout: 60_000,
+  });
   await page.evaluate(async (modelId) => {
     await window.piDesktop.invoke('llm:start-server', { modelId });
   }, MODEL);
   const first = await waitWindow(32_768, 'launch with the saved override');
   console.log('  status:', JSON.stringify(first));
-  const line = readFileSync(APP_LOG, 'utf8').split('\n').find((l) => l.includes(`[pi-ctx] ${MODEL}:`));
+  const line = readFileSync(APP_LOG, 'utf8')
+    .split('\n')
+    .find((l) => l.includes(`[pi-ctx] ${MODEL}:`));
   console.log('  log:', line ?? '(none)');
   check(line !== undefined, 'the launch did not log the model file cost');
-  check((first?.contextAuto ?? 0) >= 65_536, `automatic window ${first?.contextAuto} is not past 64k`);
-  check((first?.contextMax ?? 0) >= (first?.contextAuto ?? 0), 'the maximum is below the automatic window');
+  /* The automatic window follows the memory free at launch (context-cap.ts
+     availableGB): past 64k on a roomy Mac, never past it on a tight or swapping
+     one, never under the 32k every launch used to get. */
+  const freeGB = Number(line?.match(/; ([\d.]+) GB free now/)?.[1] ?? Number.NaN);
+  const swapping = /\(swapping,/.test(line ?? '');
+  const autoWin = first?.contextAuto ?? 0;
+  console.log(
+    `  free at launch: ${freeGB} GB${swapping ? ' (swapping)' : ''}, automatic ${autoWin}`,
+  );
+  check(autoWin >= 32_768, `automatic window ${autoWin} is under 32k`);
+  if (freeGB >= 12 && !swapping) {
+    check(autoWin >= 65_536, `automatic window ${autoWin} is not past 64k with ${freeGB} GB free`);
+  }
+  if (freeGB < 6 || swapping) {
+    check(
+      autoWin <= 65_536,
+      `automatic window ${autoWin} is past 64k on a tight Mac (${freeGB} GB)`,
+    );
+  }
+  check(
+    (first?.contextMax ?? 0) >= (first?.contextAuto ?? 0),
+    'the maximum is below the automatic window',
+  );
   check(serverWindow() === 32_768, `server -c is ${serverWindow()}, not 32768`);
 
   // The override changes → the server comes back with the new window.
-  await page.evaluate((m) => window.__settings_store().getState().update({ contextOverrides: { [m]: 49_152 } }), MODEL);
+  await page.evaluate(
+    (m) =>
+      window
+        .__settings_store()
+        .getState()
+        .update({ contextOverrides: { [m]: 49_152 } }),
+    MODEL,
+  );
   await waitWindow(49_152, 'override to 48k');
   console.log('  after override: server -c', serverWindow());
   check(serverWindow() === 49_152, `server -c is ${serverWindow()} after the override, not 49152`);
@@ -116,23 +154,48 @@ try {
 
   // "Back to automatic" clears the override: the server returns to the automatic
   // window, the thumb sits on the automatic notch, and the card says so.
-  const auto = first?.contextAuto ?? 0;
+  // The automatic window is chosen afresh at this launch, from what is free now.
   await page.click('.pd-ctx-window-reset');
-  await waitWindow(auto, 'back to automatic');
-  console.log('  after reset: server -c', serverWindow());
-  check(serverWindow() === auto, `server -c is ${serverWindow()} after the reset, not ${auto}`);
+  let back = null;
+  for (const t0 = Date.now(); Date.now() - t0 < 180_000; await sleep(1000)) {
+    const m = await status();
+    const ready = await page.evaluate(
+      () => window.__llm_store?.().getState().status.phase === 'ready',
+    );
+    if (ready && m !== null && m.contextOverride === undefined) {
+      back = m;
+      break;
+    }
+  }
+  check(back !== null, 'back to automatic: the server never came back without the override');
+  console.log('  after reset:', JSON.stringify(back), 'server -c', serverWindow());
+  check(
+    back?.contextWindow === back?.contextAuto,
+    'after the reset the window is not the automatic one',
+  );
+  check(
+    serverWindow() === back?.contextWindow,
+    `server -c is ${serverWindow()}, status says ${back?.contextWindow}`,
+  );
   await sleep(600);
   const value = await page.textContent('[data-testid="overview-context-window-value"]');
   console.log('  value:', value);
   check(/· automatic$/.test(value ?? ''), `the card does not say automatic: ${value}`);
   check((await page.$('.pd-ctx-window-reset')) === null, 'the reset link is still shown');
   const cleared = JSON.parse(readFileSync(path.join(home, '.bobble', 'settings.json'), 'utf8'));
-  check(cleared.contextOverrides?.[MODEL] === undefined, `override not cleared: ${JSON.stringify(cleared.contextOverrides)}`);
+  check(
+    cleared.contextOverrides?.[MODEL] === undefined,
+    `override not cleared: ${JSON.stringify(cleared.contextOverrides)}`,
+  );
   for (const mode of ['light', 'dark']) {
     await page.evaluate((m) => document.documentElement.setAttribute('data-mode', m), mode);
     await sleep(400);
     const card = await page.$('[data-testid="overview-context"]');
-    if (card) writeFileSync(path.join(OUT, `context-card-auto-${mode}.png`), await card.screenshot({ scale: 'device' }));
+    if (card)
+      writeFileSync(
+        path.join(OUT, `context-card-auto-${mode}.png`),
+        await card.screenshot({ scale: 'device' }),
+      );
   }
 } catch (e) {
   check(false, `threw: ${e instanceof Error ? e.message : e}`);

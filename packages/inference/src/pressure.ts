@@ -96,6 +96,18 @@ export interface SystemPressure {
    * does that. So the guard reads both, and this one first.
    */
   readonly memoryFreeNow?: Load;
+  /**
+   * What a new allocation can take WITHOUT pushing anyone into swap, as a
+   * fraction of the machine: Activity Monitor's "Memory Used" (app memory +
+   * wired + compressed) taken from the total. macOS only.
+   *
+   * Neither number above answers that. MEASURED 2026-10-21, a 24 GB Mac with an
+   * app holding 12 GB and touching it: `memorystatus_level` read 84 (it counts
+   * memory macOS could swap out as free), while free pages were 0.6 GB (file
+   * cache the kernel would hand back counts as used). This read about 4 GB, which
+   * is the room there was (two readings, a second apart: 4.0 and 4.2).
+   */
+  readonly memoryAvailable?: Load;
   /** Run-queue depth per core, clamped to 1. Undefined on Windows. */
   readonly cpu?: Load;
   /** GPU busy fraction, where the driver will say (NVIDIA anywhere, AMD on Linux). */
@@ -185,6 +197,27 @@ export function parseVmStatFreeNow(out: string, totalBytes: number): Load | unde
   if (size === null || free === null || !(totalBytes > 0)) return undefined;
   const pages = Number.parseInt(free[1] ?? '0', 10) + Number.parseInt(spec?.[1] ?? '0', 10);
   return clamp01((pages * Number.parseInt(size[1] ?? '0', 10)) / totalBytes);
+}
+
+/**
+ * `vm_stat` → what can be allocated without swapping, as a fraction of
+ * `totalBytes` (see {@link SystemPressure.memoryAvailable}): the total less app
+ * memory (anonymous pages that are not purgeable), wired and compressed pages.
+ */
+export function parseVmStatAvailable(out: string, totalBytes: number): Load | undefined {
+  const num = (label: string): number | undefined => {
+    const m = new RegExp(`^${label}:\\s+(\\d+)`, 'm').exec(out);
+    return m === null ? undefined : Number.parseInt(m[1] ?? '0', 10);
+  };
+  const size = /page size of (\d+) bytes/.exec(out);
+  const anon = num('Anonymous pages');
+  const wired = num('Pages wired down');
+  if (size === null || anon === undefined || wired === undefined || !(totalBytes > 0)) {
+    return undefined;
+  }
+  const usedPages =
+    anon - (num('Pages purgeable') ?? 0) + wired + (num('Pages occupied by compressor') ?? 0);
+  return clamp01(1 - (usedPages * Number.parseInt(size[1] ?? '0', 10)) / totalBytes);
 }
 
 /**
@@ -375,6 +408,7 @@ export async function samplePressure(probes: PressureProbes): Promise<SystemPres
     swapIoPerSec?: number;
     swapCounters?: { ins: number; outs: number; at: number };
     memoryFreeNow?: Load;
+    memoryAvailable?: Load;
     cpu?: Load;
     gpu?: Load;
     vram?: Load;
@@ -413,6 +447,12 @@ export async function samplePressure(probes: PressureProbes): Promise<SystemPres
     if (freeNow !== undefined) {
       out.memoryFreeNow = freeNow;
       sources.push('macos-free-pages');
+    }
+    const available =
+      vmstat === null ? undefined : parseVmStatAvailable(vmstat, probes.memory().total);
+    if (available !== undefined) {
+      out.memoryAvailable = available;
+      sources.push('macos-available');
     }
     const counters = vmstat === null ? undefined : parseVmStatSwapCounters(vmstat);
     if (counters !== undefined) {

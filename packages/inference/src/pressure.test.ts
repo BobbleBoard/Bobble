@@ -19,6 +19,7 @@ import {
   parseNvidiaSmiUtil,
   parseProcVmstatSwapCounters,
   parsePsi,
+  parseVmStatAvailable,
   parseVmStatFreeNow,
   parseVmStatSwapCounters,
   psiToVerdict,
@@ -362,5 +363,25 @@ describe('parseVmStatFreeNow', () => {
     expect(f).toBeDefined();
     expect(Math.round((f ?? 0) * 1000) / 1000).toBe(0.009);
     expect(parseVmStatFreeNow('nothing here', total)).toBeUndefined();
+  });
+});
+
+describe('parseVmStatAvailable', () => {
+  it('takes app memory, wired and compressed from the total (Activity Monitor)', () => {
+    // MEASURED 2026-10-21: an app holding 12 GB, memorystatus_level 84, 0.6 GB free.
+    const out = [
+      'Mach Virtual Memory Statistics: (page size of 16384 bytes)',
+      'Pages free:                                   27081.',
+      'Pages speculative:                             1125.',
+      'Pages wired down:                            203628.',
+      'Pages purgeable:                              12436.',
+      'File-backed pages:                           165761.',
+      'Anonymous pages:                            1074138.',
+      'Pages occupied by compressor:                 43550.',
+    ].join('\n');
+    const total = 24 * 1024 ** 3;
+    const gb = (parseVmStatAvailable(out, total) ?? 0) * 24;
+    expect(Math.round(gb * 10) / 10).toBe(4);
+    expect(parseVmStatAvailable('Pages free: 1.', total)).toBeUndefined();
   });
 });

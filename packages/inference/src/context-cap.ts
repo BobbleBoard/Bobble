@@ -73,6 +73,14 @@ export const CONTEXT_LADDER: readonly number[] = [
 ];
 /** The automatic window's ceiling when the KV cost is known (128k). */
 export const AUTO_CEILING_KNOWN = 131_072;
+/**
+ * Past this the automatic window grows only into memory that is free now
+ * ({@link ContextCapInput.availableGB}). Up to it nothing changed: 32k is the
+ * window every launch had before the KV cost was known.
+ */
+export const AUTO_UNCONDITIONAL = 32_768;
+/** Held back from the free memory for the user's own apps (and the ones they open next). */
+export const AVAILABLE_HEADROOM_GB = 3;
 
 /** Real KV cost (kv-cost.ts) for the launch estimate. */
 export interface KnownKvCost {
@@ -117,6 +125,20 @@ export interface ContextCapInput {
   readonly kv?: KnownKvCost;
   /** The user's chosen window (Context card); honoured up to what fits. */
   readonly override?: number;
+  /**
+   * Memory the OS could hand this launch right now, in GB (unified memory: the
+   * kernel's own free share of the machine, sampled after the previous server
+   * stopped). The automatic window grows past {@link AUTO_UNCONDITIONAL} only
+   * when its KV and compute fit in this, less {@link AVAILABLE_HEADROOM_GB}: a
+   * 128k window taken from a Mac whose memory is already in use by the user's
+   * apps would push them into swap. An override ignores it (the user asked).
+   */
+  readonly availableGB?: number;
+}
+
+/** What the window itself adds (KV + compute), beyond the weights. */
+function windowGB(kv: KnownKvCost, ctx: number, slots: number): number {
+  return ((kv.bytesPerToken * ctx + kv.fixedBytes) * slots) / 1024 ** 3 + 0.3 + ctx / 204_800;
 }
 
 /** The launch estimate this input implies at `ctx`. */
@@ -171,9 +193,21 @@ export function chooseContextCap(input: ContextCapInput): number {
   const known = input.kv !== undefined;
   const top = known ? Math.max(ceiling, AUTO_CEILING_KNOWN) : ceiling;
   const hardMax = Math.min(top, modelMax);
+  const room =
+    input.availableGB !== undefined
+      ? input.availableGB - AVAILABLE_HEADROOM_GB
+      : Number.POSITIVE_INFINITY;
   for (const step of known ? CONTEXT_LADDER : CONTEXT_STEPS) {
     if (step > hardMax) continue;
-    if (launchGB({ ...input, modelBytes, slots }, step) <= budgetGB) return step;
+    if (launchGB({ ...input, modelBytes, slots }, step) > budgetGB) continue;
+    if (
+      input.kv !== undefined &&
+      step > AUTO_UNCONDITIONAL &&
+      windowGB(input.kv, step, Math.max(1, Math.floor(slots))) > room
+    ) {
+      continue;
+    }
+    return step;
   }
   // Nothing on the ladder fit — give the smallest usable window the model allows.
   return Math.min(CONTEXT_FLOOR, hardMax);

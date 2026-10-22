@@ -136,6 +136,21 @@ describe('chooseContextCap — with the KV cost the model file states', () => {
     expect(chooseContextCap({ ...tight, kv: nanbeige })).toBe(32_768);
   });
 
+  it('grows past 32k only into memory that is free now', () => {
+    const base = { modelBytes: sparkBytes, modelMaxContext: 1_048_576, totalRamGB: 24, kv: spark };
+    // 16 GB free: 128k (4.6 GB of KV + 0.9 GB compute) fits with room to spare.
+    expect(chooseContextCap({ ...base, availableGB: 16 })).toBe(131_072);
+    // 6 GB free: 3 held back for the user's apps leaves 3; 64k (2.4 + 0.6) fits, 96k does not.
+    expect(chooseContextCap({ ...base, availableGB: 6 })).toBe(65_536);
+    // A Mac already full never drops below the window every launch used to get.
+    expect(chooseContextCap({ ...base, availableGB: 1 })).toBe(32_768);
+  });
+
+  it("free memory never limits the user's own window, only what fits", () => {
+    const base = { modelBytes: sparkBytes, modelMaxContext: 1_048_576, totalRamGB: 24, kv: spark };
+    expect(chooseContextCap({ ...base, availableGB: 1, override: 131_072 })).toBe(131_072);
+  });
+
   it('without a known cost, nothing changes', () => {
     expect(
       chooseContextCap({ modelBytes: sparkBytes, modelMaxContext: 1_048_576, totalRamGB: 24 }),
