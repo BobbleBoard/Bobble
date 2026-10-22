@@ -178,11 +178,6 @@ export function ThreadStatusIndicator(): ReactElement | null {
   /* Why this prefill is happening, when the harness knows: a capability whose
      tools just landed at the front of the prompt. */
   const harness = useHarnessStatus();
-  /* "Starting up" belongs to a session's FIRST reply; after that the model is
-     resident and the wait is something else. */
-  const firstOfSession = usePiStore(
-    (s) => s.messages.filter((m) => m.kind === 'assistant').length <= 1,
-  );
   const readyStage = useLlmStore((s) => modelReadyStage(s.status.phase, prefixWarm));
   const serverStarting = readyStage !== null;
   /* The two waits read differently because they ARE different: one is weights
@@ -382,7 +377,14 @@ export function ThreadStatusIndicator(): ReactElement | null {
       />
     );
   }
-  if (serverStarting && !processing) return null;
+  /*
+   * ONE PLACE FOR THE APP'S OWN WAITS: the top bar. While it says "Starting up"
+   * or "Getting ready", this ring stands down — it used to say "starting up"
+   * under the message at the same moment (MEASURED, chat-oddities ready probe:
+   * "Getting ready · 0:02" above, "starting up · 1.3s" below). The ring comes
+   * back for the turn's own wait the moment the app's is over.
+   */
+  if (serverStarting) return null;
   /*
    * THE PANEL LINE IS GONE. The user, with a screenshot of it alone at the foot of
    * the thread: "◌ Writing svg-icon in the panel → · 1.6s — remove it. It is
@@ -399,6 +401,19 @@ export function ThreadStatusIndicator(): ReactElement | null {
    * closed that hole properly.
    */
   if (!processing && !fading) return null;
+  /*
+   * THE REPLY TAKES THE RING'S PLACE; THE RING DOES NOT FADE UNDER IT.
+   *
+   * The fade ran for 450ms after the first token, and by then the reply's first
+   * row was on screen ABOVE the ring — so a full "100% reading your
+   * conversation" circle sat 16px under the newest words. MEASURED (the
+   * chat-oddities turn probe): 39 frames of it. The user: "a flash of some
+   * filled circle and a '100% prefill' ... quite a bit below the current
+   * latest model generated text/thought blocks." The words arriving ARE the
+   * signal that the wait is over; the fade is kept for a wait that ends with
+   * nothing written, where nothing stands below it.
+   */
+  if (!processing && (turnHasContent || spoken.current.yes)) return null;
   // Cold model LOAD → indeterminate pulse + "Loading model" (no fake %). Ingesting
   // → the REAL prefill % (parsePrefillPercent caps at 99, so it never falsely
   // reads 100 mid-prefill). Completion (first token) → 100 before the fade.
@@ -409,7 +424,7 @@ export function ThreadStatusIndicator(): ReactElement | null {
    * something is happening showed an indeterminate pulse. Only a model still
    * loading off disk has nothing to report.
    */
-  const percent = processing ? (readyStage === 'loading' ? null : prefillPct) : 100;
+  const percent = processing ? prefillPct : 100;
   /*
    * A CAPABILITY LOADING IS A DIFFERENT WAIT, so it gets a different sentence.
    *
@@ -454,16 +469,12 @@ export function ThreadStatusIndicator(): ReactElement | null {
     <ProcessingRing
       percent={percent}
       /*
-       * The user, on the very first wait of a run: "i'd like to say 'starting up'
-       * or something like that if it's the first message or 'loading model' or
-       * changing between the two accurately." Both are true at different
-       * moments — the weights really are loading, and then the session really
-       * is starting — so one function decides, and the thread and the tool
-       * chain now read from it rather than each naming the wait themselves.
+       * One function names the wait for the thread and the tool chain alike.
+       * The boot waits ("starting up", "loading model") are not among its
+       * answers any more — they are the top bar's, from the real server phase,
+       * and this ring has stood down above while they last.
        */
       label={prefillLabel({
-        modelPhase: readyStage === 'loading' ? 'loading' : 'ready',
-        firstOfSession,
         generic: percent === null ? 'Working' : 'Reading your conversation',
       })}
       fading={fading}

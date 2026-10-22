@@ -35,7 +35,9 @@ import { appIconSrc, useAppIconStore } from './app-icons';
 import { openFileInCanvas } from './canvas/file-tabs';
 import { ChainThumbs, type ChainVisual } from './chain-visuals';
 import {
+  modelReadyStage,
   PREFILL_STATUS_KEY,
+  PREFIX_WARM_STATUS,
   parsePrefillPercent,
   prefillLabel,
   useHarnessStatus,
@@ -251,28 +253,25 @@ export function ThreadActivityChain({
   const prefillPct = parsePrefillPercent(prefillRaw);
   /* The wait's CAUSE, so the row can name it — see prefillLabel. */
   const harness = useHarnessStatus();
-  /* "Starting up" belongs to the FIRST reply of a conversation — after that the
-     model is resident and the wait is something else. */
   // Subscribe so a newly-arrived icon repaints the rows that wanted it: a new
   // resolver identity is what tells a memoized row (ActivityChain) to look again.
   const icons = useAppIconStore((st) => st.icons);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the icons are the resolver's identity.
   const resolveAppIcon = useMemo(() => (app: string) => appIconSrc(app), [icons]);
-  const firstAssistantTurn = usePiStore(
-    (st) => st.messages.filter((m) => m.kind === 'assistant').length <= 1,
-  );
-  /* The real server phase, from the inference store — 'starting' while weights
-     load, which is the 27-second wait the user saw on the first message. */
-  const llmPhase = useLlmStore((st) => st.status.phase);
+  /* The app's own waits — the server coming up, the prompt warming — are the
+     top bar's to name (one place). While it names one, this row says only
+     that the turn is waiting, in the chain's own default word. */
+  const prefixWarm = usePiStore((st) => st.extensionStatus[PREFIX_WARM_STATUS]);
+  const bootWaitShown = useLlmStore((st) => modelReadyStage(st.status.phase, prefixWarm) !== null);
   const llmParked = useLlmStore((st) => st.status.parked !== undefined);
   const llmParkedReason = useLlmStore((st) => st.status.parkedReason);
-  const label = prefillLabel({
-    modelPhase: llmPhase ?? null,
-    parked: llmParked,
-    ...(llmParkedReason !== undefined ? { parkedReason: llmParkedReason } : {}),
-    loadingCapability: harness?.loadingCapability ?? null,
-    firstOfSession: firstAssistantTurn,
-  });
+  const label = bootWaitShown
+    ? undefined
+    : prefillLabel({
+        parked: llmParked,
+        ...(llmParkedReason !== undefined ? { parkedReason: llmParkedReason } : {}),
+        loadingCapability: harness?.loadingCapability ?? null,
+      });
 
   // E1: only the LAST block of a live chain is present-tense; every settled prior
   // step stays past-tense (a new action must not re-present the ones before it).
@@ -449,7 +448,7 @@ export function ThreadActivityChain({
       {...(streaming &&
       !runningFlags.some(Boolean) &&
       (prefillPct === null ? blocks.at(-1)?.type === 'toolCall' : prefillPct < 100)
-        ? { prefill: { percent: prefillPct, label } }
+        ? { prefill: { percent: prefillPct, ...(label !== undefined ? { label } : {}) } }
         : {})}
       onOpenCanvas={(_step, index) => {
         const spec = steps[index]?.tabSpec;

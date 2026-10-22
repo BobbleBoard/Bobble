@@ -187,7 +187,10 @@ export function AssistantGroup({
   /**
    * This agent is mid-turn RIGHT NOW, per whoever owns its state. Overrides the
    * per-message `isStreaming` derivation, which a reconstructed transcript
-   * cannot supply. Omit in the ordinary chat, where the live slice sets it.
+   * cannot supply — and which the ordinary chat cannot rely on either: pi
+   * streams one message per step, so between a tool's result and the next
+   * step nothing streams. ChatThread passes the agent's own answer for the
+   * row its live turn is writing into.
    */
   live?: boolean;
   /**

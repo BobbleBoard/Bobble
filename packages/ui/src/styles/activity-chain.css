@@ -563,12 +563,31 @@ button.pd-chain-step-row:hover .pd-chain-step-chevron {
 }
 
 /* Long in-chain thought: clamp + bottom fade (never a scrollbar). The shared
- * .pd-showmore sits below the fade so it never overlaps the text (round-5 #4). */
+ * .pd-showmore sits below the fade so it never overlaps the text (round-5 #4).
+ *
+ * The fade's foot is a registered number so "Show more" can LIFT it — 0 is the
+ * clamp's transparent edge, 1 is solid — while the box grows to fit
+ * (ChainThought animates both; `data-fitting` holds the mask for the length of
+ * it). Unregistered, the value would flip at the end instead of easing. */
+@property --pd-thought-fade {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.pd-chain-thought-text[data-clamped="true"],
+.pd-chain-thought-text[data-fitting="true"] {
+  overflow: hidden;
+  /* The clamp's own value (the registered initial); the fit animates it. */
+  --pd-thought-fade: 0;
+  /* A mask reads only alpha: the foot runs from transparent (0) to black (1). */
+  --pd-thought-foot: color-mix(in srgb, black calc(var(--pd-thought-fade) * 100%), transparent);
+  mask-image: linear-gradient(to bottom, black 60%, var(--pd-thought-foot) 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 60%, var(--pd-thought-foot) 100%);
+}
+
 .pd-chain-thought-text[data-clamped="true"] {
   max-height: 7.5rem;
-  overflow: hidden;
-  mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
 }
 
 .pd-chain-preview {

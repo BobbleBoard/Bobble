@@ -153,6 +153,18 @@ describe('modelReadyStage', () => {
     expect(modelReadyStage('ready', undefined)).toBeNull();
   });
 
+  /*
+   * A new chat's harness claims the prefix on its first tick, before it knows
+   * whether anything needs reading — usually nothing does. That claim holds a
+   * send but says NOTHING: "Getting ready" there was untrue (chat-oddities
+   * ready probe: ~1s of it with no warm-up at the server).
+   */
+  it('holds a send through the pending claim without saying "Getting ready"', () => {
+    expect(modelReadyStage('ready', 'pending')).toBeNull();
+    expect(showLoadingModel('ready', 'pending')).toBe(true);
+    expect(showLoadingModel('idle', 'pending')).toBe(false);
+  });
+
   it('keeps the old boolean meaning for callers that only ask "not ready yet"', () => {
     expect(showLoadingModel('starting', undefined)).toBe(true);
     expect(showLoadingModel('ready', 'warming')).toBe(true);

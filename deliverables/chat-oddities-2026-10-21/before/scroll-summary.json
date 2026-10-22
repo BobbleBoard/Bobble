@@ -1,0 +1,132 @@
+{
+  "stage": "before",
+  "scenarios": {
+    "switch": {
+      "start": {
+        "st": 3167,
+        "sh": 6819,
+        "ch": 532
+      },
+      "end": {
+        "st": 0,
+        "sh": 6819,
+        "ch": 532
+      },
+      "note": null,
+      "frames": 358,
+      "atTopFrames": 207,
+      "endedAtTop": true,
+      "backWhereTheyWere": false,
+      "bigUpwardWrites": []
+    },
+    "switch-new": {
+      "start": {
+        "st": 3120,
+        "sh": 6819,
+        "ch": 532
+      },
+      "end": {
+        "st": 6287,
+        "sh": 6819,
+        "ch": 532
+      },
+      "note": null,
+      "frames": 333,
+      "atTopFrames": 0,
+      "endedAtTop": false,
+      "backWhereTheyWere": false,
+      "bigUpwardWrites": []
+    },
+    "route": {
+      "start": {
+        "st": 3167,
+        "sh": 6819,
+        "ch": 532
+      },
+      "end": {
+        "st": 6287,
+        "sh": 6819,
+        "ch": 532
+      },
+      "note": null,
+      "frames": 411,
+      "atTopFrames": 0,
+      "endedAtTop": false,
+      "backWhereTheyWere": false,
+      "bigUpwardWrites": []
+    },
+    "canvas": {
+      "start": {
+        "st": 3167,
+        "sh": 6819,
+        "ch": 532
+      },
+      "end": {
+        "st": 4041,
+        "sh": 8751,
+        "ch": 516
+      },
+      "note": "toggled twice",
+      "frames": 278,
+      "atTopFrames": 0,
+      "endedAtTop": false,
+      "backWhereTheyWere": false,
+      "bigUpwardWrites": []
+    },
+    "resize": {
+      "start": {
+        "st": 4041,
+        "sh": 8751,
+        "ch": 516
+      },
+      "end": {
+        "st": 4041,
+        "sh": 8751,
+        "ch": 516
+      },
+      "note": null,
+      "frames": 230,
+      "atTopFrames": 0,
+      "endedAtTop": false,
+      "backWhereTheyWere": true,
+      "bigUpwardWrites": []
+    },
+    "stream": {
+      "start": {
+        "st": 4041,
+        "sh": 8751,
+        "ch": 516
+      },
+      "end": {
+        "st": 4876,
+        "sh": 11654,
+        "ch": 516
+      },
+      "note": null,
+      "frames": 832,
+      "atTopFrames": 0,
+      "endedAtTop": false,
+      "backWhereTheyWere": false,
+      "bigUpwardWrites": []
+    },
+    "toggles": {
+      "start": {
+        "st": 5596,
+        "sh": 11654,
+        "ch": 516
+      },
+      "end": {
+        "st": 5596,
+        "sh": 11654,
+        "ch": 516
+      },
+      "note": "clicked 1",
+      "frames": 154,
+      "atTopFrames": 0,
+      "endedAtTop": false,
+      "backWhereTheyWere": true,
+      "bigUpwardWrites": []
+    }
+  },
+  "rows": 2
+}

@@ -393,7 +393,10 @@ export const packageName = '@bobble/harness';
 
 /**
  * Extension-status key carrying whether the system-prompt prefix is RESIDENT:
- * `'warming'` while the warm-up runs, `'ready'` once it has (or has failed).
+ * `'pending'` from the first tick of a wiring until it knows whether a warm-up
+ * is needed, `'warming'` while a warm-up request is really running, `'ready'`
+ * once it has (or has failed, or none was needed). The app holds sends on
+ * both of the first two and SAYS "Getting ready" only on `'warming'`.
  *
  * A named export because both ends must agree on the exact string and they live
  * in different processes — a renderer watching `harness-prefix-warm` while the
@@ -1537,9 +1540,19 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * no endpoint ever appears (no local server at all), release the label rather
      * than holding the composer hostage to a warm-up that is never coming.
      */
+    /*
+     * …BUT CLAIM IT AS PENDING, NOT AS WARMING. Every new chat is a new wiring,
+     * and most find the prompt already resident a tick or two later — so a
+     * claimed 'warming' put "Getting ready" in the top bar for a second or two
+     * while nothing at all was being read. MEASURED (chat-oddities ready probe):
+     * a new chat on a warm model said "Getting ready" for ~1s with no warm-up
+     * request at the server. The user: "be unfaithful at times to what's going
+     * on." 'pending' holds a send exactly as before and says nothing; 'warming'
+     * goes up below, when a warm-up is really running.
+     */
     if (ctx.hasUI === true && warmClaimedAt === null) {
       warmClaimedAt = Date.now();
-      ctx.ui.setStatus(PREFIX_WARM_STATUS, 'warming');
+      ctx.ui.setStatus(PREFIX_WARM_STATUS, 'pending');
     }
     if (warmCall === undefined) {
       note('no callModel (no endpoint env and no live file)');
@@ -1756,6 +1769,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       const inFlight = residentPrefix.warming;
       if (inFlight !== null) {
         note('warm-up still in flight (same prompt + tools)');
+        // This chat waits on a real warm-up (another wiring's): that is warming.
+        if (ctx.hasUI === true) ctx.ui.setStatus(PREFIX_WARM_STATUS, 'warming');
         if (!warmReleaseQueued) {
           warmReleaseQueued = true;
           void inFlight.finally(() => {
@@ -1808,6 +1823,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       }
     }
     const warmStartedAt = Date.now();
+    if (ctx.hasUI === true) ctx.ui.setStatus(PREFIX_WARM_STATUS, 'warming');
     const warming = warmSystemPrompt(warmCall, canonical, { tools: warmTools })
       .then((ok) => note(`warm result ok=${ok} in ${Date.now() - warmStartedAt}ms`))
       .finally(() => {

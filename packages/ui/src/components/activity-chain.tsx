@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import type { HTMLAttributes, ReactNode } from 'react';
-import { forwardRef, memo, useEffect, useRef, useState } from 'react';
+import { forwardRef, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DiffStat } from './activity.tsx';
 import { writeClipboardText } from './copy-button.tsx';
 import { type DiffFileData, DiffView } from './diff-view.tsx';
@@ -703,6 +703,19 @@ const ARG_HEADER_KINDS = new Set<ActivityStepKind>([
 const CHAIN_THOUGHT_LONG = 240;
 
 /**
+ * How long "Show more" takes to fit the thought — quick, so it reads as the
+ * text arriving rather than as a wait (the user: "a very quick fade to fit").
+ */
+const THOUGHT_FIT_MS = 150;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+  );
+}
+
+/**
  * An in-chain thought (the user round-5 #3): renders inline (no click) but NEVER
  * scrolls — a long one clamps with a bottom fade + a small "Show more" below.
  */
@@ -712,13 +725,59 @@ function ChainThought({ text, live = false }: { text: string; live?: boolean }) 
   // While the thought is streaming live, never clamp — the newest tokens stay
   // visible so the user watches it generate (the thread auto-scrolls to follow).
   const clamped = long && !showMore && !live;
+  /*
+   * SHOW MORE FITS, IT DOES NOT SNAP. The clamp came off in one frame: the box
+   * jumped from 7.5rem to its full height and the bottom fade vanished with it
+   * — the user: "the 'show more' button for thoughts is no animation and I want
+   * it to be a very quick fade to fit". The box now grows from where it was to
+   * where it lands while the fade lifts (and the reverse for Show less).
+   *
+   * Measured, not guessed: the height before the click, then the height React
+   * lays out after it, animated between in the same frame the new layout lands
+   * — so the box never draws once at the wrong size.
+   */
+  const box = useRef<HTMLDivElement>(null);
+  const fitFrom = useRef<number | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `showMore` is the trigger; the effect reads the layout it produced.
+  useLayoutEffect(() => {
+    const el = box.current;
+    const from = fitFrom.current;
+    fitFrom.current = null;
+    if (el === null || from === null || prefersReducedMotion()) return;
+    const to = el.getBoundingClientRect().height;
+    if (Math.abs(to - from) < 1 || typeof el.animate !== 'function') return;
+    const opening = to > from;
+    el.dataset.fitting = 'true';
+    const fit = el.animate(
+      [
+        { maxHeight: `${from}px`, '--pd-thought-fade': opening ? 0 : 1 },
+        { maxHeight: `${to}px`, '--pd-thought-fade': opening ? 1 : 0 },
+      ],
+      { duration: THOUGHT_FIT_MS, easing: 'cubic-bezier(0.165, 0.84, 0.44, 1)' },
+    );
+    const done = () => {
+      delete el.dataset.fitting;
+    };
+    fit.onfinish = done;
+    fit.oncancel = done;
+    /* Detach before cancelling: the cancel EVENT is dispatched later, after the
+       next fit has already marked the box — and it took that mark away, so a
+       second toggle ran unclipped, its text painting over the button (SEEN on
+       the probe's seeked strip). */
+    return () => {
+      fit.onfinish = null;
+      fit.oncancel = null;
+      fit.cancel();
+      done();
+    };
+  }, [showMore]);
   return (
     <div className="pd-chain-thought">
       {/* The user UI#5: reasoning renders through the SAME Markdown pipeline as a
        * regular message (gfm, math, code chrome, hex swatches) — the scoped CSS
        * on `.pd-chain-thought .pd-markdown` just scales it to the footnote size +
        * secondary color of a thought. The clamp/fade lives on the wrapper. */}
-      <div className="pd-chain-thought-text" data-clamped={clamped}>
+      <div ref={box} className="pd-chain-thought-text" data-clamped={clamped}>
         <Markdown streaming={live}>{text}</Markdown>
       </div>
       {long && !live ? (
@@ -726,7 +785,10 @@ function ChainThought({ text, live = false }: { text: string; live?: boolean }) 
           type="button"
           className="pd-showmore pd-focusable"
           aria-expanded={showMore}
-          onClick={() => setShowMore((v) => !v)}
+          onClick={() => {
+            fitFrom.current = box.current?.getBoundingClientRect().height ?? null;
+            setShowMore((v) => !v);
+          }}
         >
           {showMore ? 'Show less' : 'Show more'}
         </button>
@@ -1983,11 +2045,18 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
    * opens again rather than inheriting a decision about a different piece of work.
    */
   const [userChose, setUserChose] = useState(false);
+  /*
+   * Only the AUTO-OPEN forgets a choice, and only for a new run — so the next
+   * run opens itself again. With auto-open off there is nothing to give the
+   * choice back to: clearing it only re-armed the fold-on-done below, which
+   * then shut a chain the user had opened (`active` blinks whenever the turn
+   * pauses between steps).
+   */
   const wasActive = useRef(active);
   useEffect(() => {
-    if (active && !wasActive.current) setUserChose(false);
+    if (autoExpandLive && active && !wasActive.current) setUserChose(false);
     wasActive.current = active;
-  }, [active]);
+  }, [active, autoExpandLive]);
   const [openStep, setOpenStep] = useState<number | null>(defaultOpenStep ?? null);
 
   const running = steps.some((s) => s.status === 'running');
@@ -2105,7 +2174,10 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
     const next = !isExpanded;
     if (expanded === undefined) {
       setInternalExpanded(next);
-      if (active) setUserChose(true);
+      /* Every click is the user's say, live or not. It was only recorded while
+         the chain was the live one, so a chain opened once the turn had moved
+         on was folded shut again the moment the turn finished. */
+      setUserChose(true);
     }
     onExpandedChange?.(next);
   };

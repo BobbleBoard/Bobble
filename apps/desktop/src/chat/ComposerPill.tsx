@@ -15,16 +15,11 @@
  * real number exists.
  */
 import { Spinner } from '@bobble/ui';
-import { useLlmStore } from '../state/llm-store';
-import { usePiStore } from '../state/pi-slice';
 import { useViewedAsk } from './AskCard';
-import { typicalBootSeconds } from './boot-history';
 import { composerPill, pickPill } from './composer-pill';
-import { modelReadyStage, PREFIX_WARM_STATUS } from './harness-status';
 import { IconWarning } from './icons-pill';
 import { usePillStore } from './pill-store';
 import { useRePrefillWarning } from './use-reprefill-warning';
-import { useWaitClock } from './use-wait-clock';
 
 export function ComposerPill({
   imageOnBlindModel = false,
@@ -40,13 +35,6 @@ export function ComposerPill({
   useRePrefillWarning();
   // A question to the person stands where the pill would float: the pill steps aside.
   const asking = useViewedAsk() !== null;
-  const prefixWarm = usePiStore((s) => s.extensionStatus[PREFIX_WARM_STATUS]);
-  const readyStage = useLlmStore((s) => modelReadyStage(s.status.phase, prefixWarm));
-  const elapsedMs = useWaitClock(readyStage);
-  const typicalSec =
-    readyStage === null
-      ? null
-      : typicalBootSeconds(readyStage === 'loading' ? 'model-load' : 'prompt-load');
 
   /*
    * THE BOOT WAITS ARE NOT HERE ANY MORE.
@@ -58,9 +46,19 @@ export function ComposerPill({
    * you looked at anything else. TopBarStatus owns them now; this slot keeps
    * what is genuinely about the composer (the image warning) and whatever the
    * rest of the app publishes into it.
+   *
+   * NOR IS THEIR CLOCK. This kept a second `useWaitClock` running beside the
+   * top bar's, and that clock RECORDS each wait when it ends — so every boot
+   * was written down twice (use-wait-clock.ts: "two copies would record every
+   * boot twice"), and the top bar's "usually about Ns on this Mac" came from
+   * doubled, skewed history.
    */
-  const boot = composerPill({ readyStage, imageOnBlindModel, elapsedMs, typicalSec });
-  const derived = boot !== null && boot.kind !== 'no-vision' ? null : boot;
+  const derived = composerPill({
+    readyStage: null,
+    imageOnBlindModel,
+    elapsedMs: null,
+    typicalSec: null,
+  });
   /*
    * THE SLOT, NOT A SWITCH. Anything in the app can publish here (pill-store),
    * and the derived waits are simply candidates with a high priority — a model
