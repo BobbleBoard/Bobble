@@ -124,6 +124,9 @@ vi.mock('@bobble/inference', async (importOriginal) => {
       }),
       setMode: async () => {},
       setReserveGB: async () => {},
+      // The launch takes a fresh reading to size the window (context-cap availableGB).
+      sample: async () => {},
+      lastPressure: () => ({ sources: [] }),
     }),
     writeModelsJson: async () => {},
     downloadModel: async () => {
