@@ -82,6 +82,7 @@ const DEFAULTS: DesktopSettings = {
   engineLaunch: {},
   portableKnobs: {},
   modelSpec: {},
+  contextOverrides: {},
   modelsRoot: null,
   chatOrg: { projects: [], assignments: {}, pinned: [], titles: {} },
   hideDeleteChatConfirm: false,

@@ -50,6 +50,56 @@ export function estimateLaunchRamGB(sizeBytes: number, contextWindow: number, sl
   return weightsGB + kvGB + overheadGB;
 }
 
+/**
+ * PAST 64k, WHEN THE MODEL FILE SAYS WHAT A TOKEN COSTS (kv-cost.ts).
+ *
+ * The ladder above stops at the user's original 64k target because the
+ * heuristic cannot be trusted further out. With the real per-token cost read
+ * from the GGUF it can: Spark-X2.6 4B holds 128k in ~4.5 GiB of KV. The longer
+ * rungs are offered to the user's override (the Context card's slider) up to
+ * whatever fits; the automatic choice stops at {@link AUTO_CEILING_KNOWN}, since
+ * a window nobody asked for should not take the memory a generation needs.
+ */
+export const CONTEXT_LADDER: readonly number[] = [
+  1_048_576,
+  786_432,
+  524_288,
+  393_216,
+  262_144,
+  196_608,
+  131_072,
+  98_304,
+  ...CONTEXT_STEPS,
+];
+/** The automatic window's ceiling when the KV cost is known (128k). */
+export const AUTO_CEILING_KNOWN = 131_072;
+
+/** Real KV cost (kv-cost.ts) for the launch estimate. */
+export interface KnownKvCost {
+  readonly bytesPerToken: number;
+  readonly fixedBytes: number;
+}
+
+/**
+ * Launch RAM with the KV cost known: weights + the window's KV per slot + the
+ * fixed sliding-window cells + compute buffers + headroom. Compute MEASURED
+ * (Spark, ubatch 512): 1.07 GiB GPU + 0.22 GiB CPU at a 204,800 window; it
+ * grows with the window, so it is modelled as 0.3 GiB + 1 GiB per 200k.
+ */
+export function estimateLaunchRamGBKnown(
+  sizeBytes: number,
+  contextWindow: number,
+  kv: KnownKvCost,
+  slots = 1,
+): number {
+  const GiB = 1024 ** 3;
+  const k = Number.isFinite(slots) ? Math.max(1, Math.floor(slots)) : 1;
+  const ctx = contextWindow > 0 ? contextWindow : CONTEXT_FLOOR;
+  const kvGB = ((kv.bytesPerToken * ctx + kv.fixedBytes) * k) / GiB;
+  const computeGB = 0.3 + ctx / 204_800;
+  return sizeBytes / GiB + kvGB + computeGB + 1;
+}
+
 export interface ContextCapInput {
   /** GGUF weight bytes of the model being launched (CatalogFile.bytes). */
   readonly modelBytes: number;
@@ -63,6 +113,35 @@ export interface ContextCapInput {
   readonly memoryFraction?: number;
   /** Upper bound to consider (default {@link CONTEXT_CEILING} = ~64k). */
   readonly ceiling?: number;
+  /** The model's real KV cost, when its file says (kv-cost.ts). */
+  readonly kv?: KnownKvCost;
+  /** The user's chosen window (Context card); honoured up to what fits. */
+  readonly override?: number;
+}
+
+/** The launch estimate this input implies at `ctx`. */
+function launchGB(input: ContextCapInput, ctx: number): number {
+  return input.kv !== undefined
+    ? estimateLaunchRamGBKnown(input.modelBytes, ctx, input.kv, input.slots ?? 1)
+    : estimateLaunchRamGB(input.modelBytes, ctx, input.slots ?? 1);
+}
+
+/**
+ * The largest window that fits this machine at all — the slider's far end. Only
+ * meaningful with a known KV cost; without one it is the 64k ceiling's answer.
+ */
+export function maxFittingContext(input: ContextCapInput): number {
+  const modelMax = input.modelMaxContext > 0 ? input.modelMaxContext : CONTEXT_CEILING;
+  if (input.kv === undefined) return chooseContextCap({ ...input, override: undefined });
+  const budgetGB =
+    input.totalRamGB > 0
+      ? input.totalRamGB * (input.memoryFraction ?? DEFAULT_MEMORY_FRACTION)
+      : Number.POSITIVE_INFINITY;
+  for (const step of CONTEXT_LADDER) {
+    if (step > modelMax) continue;
+    if (launchGB(input, step) <= budgetGB) return step;
+  }
+  return Math.min(CONTEXT_FLOOR, modelMax);
 }
 
 /**
@@ -81,11 +160,20 @@ export function chooseContextCap(input: ContextCapInput): number {
     memoryFraction = DEFAULT_MEMORY_FRACTION,
     ceiling = CONTEXT_CEILING,
   } = input;
-  const hardMax = Math.min(ceiling, modelMaxContext > 0 ? modelMaxContext : ceiling);
   const budgetGB = totalRamGB > 0 ? totalRamGB * memoryFraction : Number.POSITIVE_INFINITY;
-  for (const step of CONTEXT_STEPS) {
+  const modelMax = modelMaxContext > 0 ? modelMaxContext : Number.POSITIVE_INFINITY;
+  // The user's own window, as far as it fits (never past what fits: a server
+  // that cannot hold its KV spills or dies at warm-up).
+  if (input.override !== undefined && input.override > 0) {
+    const fit = maxFittingContext(input);
+    return Math.max(CONTEXT_FLOOR, Math.min(input.override, fit, modelMax));
+  }
+  const known = input.kv !== undefined;
+  const top = known ? Math.max(ceiling, AUTO_CEILING_KNOWN) : ceiling;
+  const hardMax = Math.min(top, modelMax);
+  for (const step of known ? CONTEXT_LADDER : CONTEXT_STEPS) {
     if (step > hardMax) continue;
-    if (estimateLaunchRamGB(modelBytes, step, slots) <= budgetGB) return step;
+    if (launchGB({ ...input, modelBytes, slots }, step) <= budgetGB) return step;
   }
   // Nothing on the ladder fit — give the smallest usable window the model allows.
   return Math.min(CONTEXT_FLOOR, hardMax);

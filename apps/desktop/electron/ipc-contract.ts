@@ -387,6 +387,12 @@ export interface LlmModelInfo {
   displayName: string;
   quant: string;
   contextWindow: number;
+  /** The window the app would pick on its own (context-cap.ts). */
+  contextAuto?: number;
+  /** The largest window this machine fits for this model — the slider's end. */
+  contextMax?: number;
+  /** The user's chosen window, when set (settings.contextOverrides). */
+  contextOverride?: number;
 }
 
 export type LlmPhase = 'idle' | 'downloading' | 'starting' | 'ready' | 'error';

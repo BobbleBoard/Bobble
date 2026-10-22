@@ -54,6 +54,7 @@ const base: DesktopSettings = {
   portableKnobs: {},
   modelsRoot: null,
   modelSpec: {},
+  contextOverrides: {},
   ...DEFAULT_FEATURE_SETTINGS,
 };
 

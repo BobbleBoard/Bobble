@@ -358,6 +358,7 @@ const handlers: IpcHandlers<SettingsInvokeMap> = {
       JSON.stringify(next.engineLaunch) !== JSON.stringify(before.engineLaunch) ||
       JSON.stringify(next.portableKnobs) !== JSON.stringify(before.portableKnobs) ||
       JSON.stringify(next.modelSpec) !== JSON.stringify(before.modelSpec) ||
+      JSON.stringify(next.contextOverrides) !== JSON.stringify(before.contextOverrides) ||
       next.loadVision !== before.loadVision
     ) {
       onEngineLaunchChanged?.();

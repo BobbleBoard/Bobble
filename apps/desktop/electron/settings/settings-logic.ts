@@ -158,6 +158,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   engineLaunch: {},
   portableKnobs: {},
   modelSpec: {},
+  contextOverrides: {},
   modelsRoot: null,
   chatOrg: { projects: [], assignments: {}, pinned: [], titles: {} },
   hideDeleteChatConfirm: false,
@@ -287,6 +288,18 @@ const SPEC_METHODS: readonly ModelSpecChoice['method'][] = [
 ];
 
 /** Normalize the per-model speculative choice; an `auto` entry is the same as none. */
+/** Whole-token windows between 1k and 4M per model id; anything else is dropped. */
+function clampContextOverrides(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (typeof raw !== 'object' || raw === null) return out;
+  for (const [modelId, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 1024 && v <= 4_194_304) {
+      out[modelId] = Math.round(v);
+    }
+  }
+  return out;
+}
+
 function clampModelSpec(raw: unknown): Record<string, ModelSpecChoice> {
   const out: Record<string, ModelSpecChoice> = {};
   if (typeof raw !== 'object' || raw === null) return out;
@@ -440,6 +453,7 @@ export function clampSettings(raw: unknown): DesktopSettings {
     engineLaunch: clampEngineLaunch(o.engineLaunch),
     portableKnobs: clampPortableKnobs(o.portableKnobs),
     modelSpec: clampModelSpec(o.modelSpec),
+    contextOverrides: clampContextOverrides(o.contextOverrides),
     // An absolute path or nothing; a relative one would resolve to wherever
     // the process happened to start and scatter the library.
     modelsRoot:
@@ -544,6 +558,12 @@ export function mergeSettingsPatch(
       ),
     ),
     modelSpec: { ...current.modelSpec, ...patch.modelSpec },
+    // 0 clears a model's window back to automatic.
+    contextOverrides: Object.fromEntries(
+      Object.entries({ ...current.contextOverrides, ...patch.contextOverrides }).filter(
+        ([, v]) => v > 0,
+      ),
+    ),
     moduleConnectors: { ...current.moduleConnectors, ...patch.moduleConnectors },
     // The feature groups: one level deep, like the objects above.
     ...mergeFeatureSettings(current, patch),

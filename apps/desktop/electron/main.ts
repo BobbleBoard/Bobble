@@ -71,6 +71,7 @@ import {
   heavyJobEco,
   onInputActivity,
   parkChatModel,
+  pushContextOverrides,
   pushEngineLaunchSettings,
   pushPowerSettings,
   registerLlmIpc,
@@ -1117,7 +1118,10 @@ function registerAppIpc(): void {
     // The power choice acts in the inference worker; settings is only where it
     // is kept. See pushPowerSettings.
     onPowerChanged: () => pushPowerSettings(),
-    onEngineLaunchChanged: () => pushEngineLaunchSettings(),
+    onEngineLaunchChanged: () => {
+      pushEngineLaunchSettings();
+      pushContextOverrides();
+    },
   });
 
   // Projects (working folders): list/set/new/clear, persisted to projects.json.

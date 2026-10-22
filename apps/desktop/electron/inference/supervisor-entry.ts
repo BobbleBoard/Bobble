@@ -65,6 +65,7 @@ import {
   ensureEngineFor,
   ensureGgufChatTemplate,
   ensureMlx,
+  estimateLaunchRamGBKnown,
   estimateRamGB,
   flagsToArgs,
   getCatalogFile,
@@ -75,6 +76,9 @@ import {
   hardwareKey,
   hfModelToCatalogEntry,
   isMlxSupported,
+  type KvCost,
+  kvCostFromMeta,
+  kvCostKeys,
   type LaunchMode,
   type LaunchProfile,
   LlamaServerSupervisor,
@@ -82,6 +86,7 @@ import {
   listHfGgufFiles,
   listHfRepoFiles,
   MANAGED_LLAMA_FLAGS,
+  maxFittingContext,
   mlxWeightsHaveVision,
   mmprojFileFor,
   modelDir,
@@ -97,6 +102,8 @@ import {
   probeServerFeatures,
   profileOf,
   REASONING_BUDGET_MESSAGE,
+  readGgufNumbers,
+  readGgufStrings,
   recommend,
   resolveTierModels,
   type SpecMethod,
@@ -428,6 +435,25 @@ interface CurrentServer {
 
 let current: CurrentServer | null = null;
 /**
+ * THE USER'S WINDOW, per model (the Context card's slider): main sends the
+ * settings' `contextOverrides`; a launch honours the running model's entry up
+ * to what fits (context-cap.ts). With the window facts of the last launch, so
+ * the card can show how far the slider goes.
+ */
+let contextOverrides: Record<string, number> = {};
+let windowFacts: { modelId: string; auto: number; max: number } | null = null;
+
+/** What a token of context costs this model, from its file — or undefined. */
+async function kvCostOfFile(path: string): Promise<KvCost | undefined> {
+  try {
+    const arch = (await readGgufStrings(path, ['general.architecture']))['general.architecture'];
+    if (arch === undefined || arch === '') return undefined;
+    return kvCostFromMeta(await readGgufNumbers(path, kvCostKeys(arch)), arch) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+/**
  * Low power's compute lever for a RUNNING server (server-pacer.ts): main steers
  * the share by the fans and sends `set-pace`. Released (the server continued)
  * before every park, stop, relaunch and exit.
@@ -588,6 +614,12 @@ function status(): LlmStatus {
           displayName: current.model.displayName,
           quant: current.file.quant,
           contextWindow: current.contextWindow,
+          ...(windowFacts !== null && windowFacts.modelId === current.model.id
+            ? { contextAuto: windowFacts.auto, contextMax: windowFacts.max }
+            : {}),
+          ...(contextOverrides[current.model.id] !== undefined
+            ? { contextOverride: contextOverrides[current.model.id] }
+            : {}),
         }
       : null,
     metrics,
@@ -3073,13 +3105,30 @@ async function startServerExclusive(
      * for the recommender; the launch should have been drawing it too.
      */
     const budgetGB = powerBudgetGB(await accelerators());
-    const contextWindow = chooseContextCap({
+    /* The real per-token cost, when the file says (kv-cost.ts): past 64k for a
+       sliding-window or hybrid model, and an honest window for a dense one. */
+    const kv = await kvCostOfFile(modelPath);
+    const capInput = {
       modelBytes: file.bytes + mmprojBytes,
       modelMaxContext: model.contextWindow,
       totalRamGB: budgetGB,
       slots,
       memoryFraction: powerNow.memoryFraction,
-    });
+      ...(kv !== undefined ? { kv } : {}),
+    };
+    const auto = chooseContextCap(capInput);
+    const override = contextOverrides[model.id];
+    const contextWindow =
+      override !== undefined ? chooseContextCap({ ...capInput, override }) : auto;
+    windowFacts = { modelId: model.id, auto, max: maxFittingContext(capInput) };
+    if (kv !== undefined) {
+      // eslint-disable-next-line no-console
+      console.log(
+        `[pi-ctx] ${model.id}: ${Math.round(kv.bytesPerToken / 1024)} KiB/token over ${kv.fullLayers} full layers` +
+          `${kv.windowLayers > 0 ? ` (+${kv.windowLayers} sliding)` : ''} → window ${contextWindow}` +
+          `${override !== undefined ? ` (chosen; auto ${auto})` : ''}, fits up to ${windowFacts.max}`,
+      );
+    }
     // OOM-safe fan-out: for a K-slot fast-text launch the server `-c` must be
     // perSlot × K (llama.cpp splits `-c` across `--parallel` slots) so each slot
     // still gets the full `contextWindow`. K defaults to 1 (single slot, `-c` =
@@ -3175,10 +3224,27 @@ async function startServerExclusive(
     /* THE USER'S FLAGS GO LAST: llama.cpp takes the last value of a repeated
        flag, so anything they set outranks the perf and power choosers — and
        anything they set is theirs to set (Settings → Advanced → Engine). */
+    /*
+     * THE PROMPT CACHE, SIZED FOR A LONG WINDOW. llama-server keeps up to 8 GiB of
+     * saved conversations in host RAM by default — on unified memory, the same RAM
+     * as the model. At a 200k window one saved conversation is ~7 GiB (Spark), so
+     * the default could take what the model needs. Past 64k it is capped at what
+     * the launch leaves of the budget; never below 2 GiB (supervisor.ts: under
+     * ~1.5 GiB the cache falls off a cliff and every follow-up re-reads).
+     */
+    const cacheArgs: string[] = [];
+    if (kv !== undefined && contextWindow > 65_536) {
+      const leftGB =
+        budgetGB * powerNow.memoryFraction -
+        estimateLaunchRamGBKnown(file.bytes + mmprojBytes, contextWindow, kv, slots);
+      const mib = Math.round(Math.min(8192, Math.max(2048, leftGB * 1024)));
+      cacheArgs.push('--cache-ram', String(mib));
+    }
     const launchExtraArgs = dedupeFlags([
       ...chatTemplateArgs,
       ...perf.args,
       ...powerArgs,
+      ...cacheArgs,
       ...userArgsFor('llamacpp'),
     ]);
 
@@ -3462,6 +3528,16 @@ async function handle(req: LlmRequest): Promise<unknown> {
       return parkServer(req.reason);
     case 'resume-server':
       return resumeServer(req.onlyIf);
+    case 'set-context-overrides': {
+      const before = current !== null ? contextOverrides[current.model.id] : undefined;
+      contextOverrides = { ...req.overrides };
+      const after = current !== null ? contextOverrides[current.model.id] : undefined;
+      emitStatus();
+      // The running model's window changed: relaunch it with the new one. Its
+      // KV is rebuilt, so the conversation is read once more on the next turn.
+      if (current !== null && before !== after) return relaunch();
+      return { success: true };
+    }
     case 'set-pace': {
       serverPacer.setDuty(req.duty);
       return { success: true, duty: serverPacer.duty() };

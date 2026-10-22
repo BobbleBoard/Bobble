@@ -36,6 +36,7 @@ import {
 } from './context-breakdown';
 import { OverviewCard } from './OverviewCard';
 import { contextTone, formatCount } from './overview-logic';
+import { WindowSlider } from './WindowSlider';
 
 const PARTS: Record<ContextPartId, { label: string; about: string }> = {
   messages: {
@@ -112,6 +113,7 @@ export function ContextCard() {
     return (
       <OverviewCard title="Context" testid="overview-context">
         <p className="pd-overview-note">Fills as the conversation grows</p>
+        <WindowSlider />
       </OverviewCard>
     );
   }
@@ -149,6 +151,7 @@ export function ContextCard() {
         {!expanded && room !== null && room.trim !== 'clear' ? (
           <TrimLine trim={room.trim} untilTrim={room.untilTrim} red={tone === 'danger'} />
         ) : null}
+        <WindowSlider />
         {expanded ? (
           <div className="pd-ctx-details" data-testid="overview-context-details">
             {breakdown !== null ? (

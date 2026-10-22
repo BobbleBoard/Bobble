@@ -115,6 +115,8 @@ export type LlmRequestBody =
    * paused. Unlike set-power, this acts on the running server at once.
    */
   | { type: 'set-pace'; duty: number }
+  /** The user's chosen window per model id (settings.contextOverrides); relaunches on change. */
+  | { type: 'set-context-overrides'; overrides: Record<string, number> }
   | {
       type: 'hf-search';
       query: string;

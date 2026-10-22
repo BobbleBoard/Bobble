@@ -474,6 +474,11 @@ export interface DesktopSettings extends FeatureSettings {
   /** Per-model speculative choice (see ModelSpecChoice), keyed by catalogue id. */
   modelSpec: Record<string, ModelSpecChoice>;
   /**
+   * The user's context window per model id, in tokens (the Context card's
+   * slider). Absent = the app's own choice. Honoured up to what fits.
+   */
+  contextOverrides: Record<string, number>;
+  /**
    * Where the model library lives — `null` for the default (`~/Bobble/Models`).
    * Applied to the environment before any engine reads a path; changing it
    * moves the library (see storage-main). The user (2026-09-12): the models are not
@@ -549,6 +554,8 @@ export interface DesktopSettingsPatch extends FeatureSettingsPatch {
   portableKnobs?: Record<string, EngineFlagValue>;
   /** Full replacement per model id. */
   modelSpec?: Record<string, ModelSpecChoice>;
+  /** Per model id; a value of 0 clears that model's override (back to automatic). */
+  contextOverrides?: Record<string, number>;
   modelsRoot?: string | null;
   showComputerUseStatusPill?: boolean;
   powerReserveGB?: number;

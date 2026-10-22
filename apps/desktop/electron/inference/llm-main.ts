@@ -391,6 +391,7 @@ function ensureChild(): UtilityProcess {
   setTimeout(() => {
     pushPowerSettings();
     pushEngineLaunchSettings();
+    pushContextOverrides();
   }, 0);
 
   proc.on('message', (message: LlmOutbound) => {
@@ -559,6 +560,16 @@ export function pushPowerSettings(): void {
     ...(s.powerReserveGB !== undefined ? { reserveGB: s.powerReserveGB } : {}),
   }).catch(() => {
     // The worker is not up yet, or is going down. Neither is an error here.
+  });
+}
+
+/** The user's window per model (settings.contextOverrides); the worker relaunches on a change. */
+export function pushContextOverrides(): void {
+  void request<{ success: boolean }>({
+    type: 'set-context-overrides',
+    overrides: readSettings().contextOverrides ?? {},
+  }).catch(() => {
+    // The worker is not up yet; its start pushes them.
   });
 }
 

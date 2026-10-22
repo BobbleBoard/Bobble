@@ -140,6 +140,92 @@ export async function readGgufStrings(
   }
 }
 
+/** Read one scalar of a numeric GGUF type (bools as 0/1). */
+async function readScalar(c: Cursor, type: number): Promise<number | undefined> {
+  const size = SCALAR_SIZE[type];
+  if (size === undefined) return undefined;
+  const b = Buffer.alloc(size);
+  for (let i = 0; i < size; i++) b[i] = await c.u8();
+  switch (type) {
+    case 0:
+    case 7:
+      return b.readUInt8(0);
+    case 1:
+      return b.readInt8(0);
+    case 2:
+      return b.readUInt16LE(0);
+    case 3:
+      return b.readInt16LE(0);
+    case 4:
+      return b.readUInt32LE(0);
+    case 5:
+      return b.readInt32LE(0);
+    case 6:
+      return b.readFloatLE(0);
+    case 10:
+      return Number(b.readBigUInt64LE(0));
+    case 11:
+      return Number(b.readBigInt64LE(0));
+    case 12:
+      return b.readDoubleLE(0);
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * The NUMERIC values of `keys` — scalars as numbers, arrays of numbers or bools
+ * as number arrays (bools 0/1). What the window sizing reads to know what a
+ * token of context really costs (kv-cost.ts): layer count, KV heads (a scalar,
+ * or one per layer), head sizes, the sliding window and which layers use it.
+ */
+export async function readGgufNumbers(
+  path: string,
+  keys: readonly string[],
+): Promise<Record<string, number | number[]>> {
+  const handle = await open(path, 'r');
+  try {
+    const c = new Cursor(handle);
+    const magic = Buffer.alloc(4);
+    await handle.read(magic, 0, 4, 0);
+    if (magic.toString('latin1') !== 'GGUF') throw new Error('gguf: bad magic');
+    c.pos = 4;
+    const version = await c.u32();
+    if (version < 2 || version > 3) throw new Error(`gguf: unsupported version ${version}`);
+    await c.u64(); // tensor count
+    const nkv = await c.u64();
+    const out: Record<string, number | number[]> = {};
+    const wanted = new Set(keys);
+    for (let i = 0; i < nkv && wanted.size > 0; i++) {
+      const key = await c.string();
+      const type = await c.u32();
+      if (!wanted.has(key)) {
+        await skipValue(c, type);
+        continue;
+      }
+      wanted.delete(key);
+      if (type === T_ARRAY) {
+        const elem = await c.u32();
+        const count = await c.u64();
+        if (SCALAR_SIZE[elem] === undefined || count > 4096) {
+          for (let j = 0; j < count; j++) await skipValue(c, elem);
+          continue;
+        }
+        const values: number[] = [];
+        for (let j = 0; j < count; j++) values.push((await readScalar(c, elem)) ?? 0);
+        out[key] = values;
+      } else {
+        const v = await readScalar(c, type);
+        if (v === undefined) await skipValue(c, type);
+        else out[key] = v;
+      }
+    }
+    return out;
+  } finally {
+    await handle.close();
+  }
+}
+
 /**
  * Every metadata KEY a GGUF's header declares, in order, without their values.
  *

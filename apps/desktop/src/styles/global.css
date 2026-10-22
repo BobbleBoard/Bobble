@@ -11338,6 +11338,49 @@ body[data-media-expanded="true"] .pd-studio-compose {
   color: var(--pd-text-muted);
 }
 
+/* THE WINDOW SLIDER (WindowSlider.tsx) — a quiet row under the bar: the label
+   and value in the summary's type, the shared slider, one muted note. */
+.pd-ctx-window {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--pd-border-subtle);
+}
+.pd-ctx-window-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+  font-variant-numeric: tabular-nums;
+}
+.pd-ctx-window-label {
+  font-weight: var(--pd-font-weight-medium);
+  color: var(--pd-text-primary);
+}
+.pd-ctx-window-value {
+  color: var(--pd-text-muted);
+}
+.pd-ctx-window .pd-slider {
+  width: 100%;
+}
+.pd-ctx-window-reset {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pd-text-secondary);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.pd-ctx-window-reset:hover {
+  color: var(--pd-text-primary);
+}
+
 /* THE BAR — the window, left to right: the request's parts, the free track,
    and the reply's reserve hatched at the far end. Each part keeps a sliver of
    width so a small one is still seen, and a hairline of the card's ground

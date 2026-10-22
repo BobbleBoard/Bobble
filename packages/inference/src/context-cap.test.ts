@@ -4,6 +4,7 @@ import {
   CONTEXT_FLOOR,
   chooseContextCap,
   estimateLaunchRamGB,
+  maxFittingContext,
 } from './context-cap.js';
 
 const GiB = 1024 ** 3;
@@ -69,5 +70,75 @@ describe('chooseContextCap', () => {
     expect(chooseContextCap({ modelBytes: 4 * GiB, modelMaxContext: 131_072, totalRamGB: 0 })).toBe(
       CONTEXT_CEILING,
     );
+  });
+});
+
+describe('chooseContextCap — with the KV cost the model file states', () => {
+  const spark = { bytesPerToken: 36_864, fixedBytes: 113_246_208 };
+  const sparkBytes = 4_375_021_824;
+
+  it('goes past 64k automatically, to 128k, when the cost is known and fits', () => {
+    expect(
+      chooseContextCap({
+        modelBytes: sparkBytes,
+        modelMaxContext: 1_048_576,
+        totalRamGB: 24,
+        kv: spark,
+      }),
+    ).toBe(131_072);
+  });
+
+  it('the slider can take it as far as it fits (~200k on a 24 GB Mac at 0.8)', () => {
+    const max = maxFittingContext({
+      modelBytes: sparkBytes,
+      modelMaxContext: 1_048_576,
+      totalRamGB: 24,
+      kv: spark,
+    });
+    expect(max).toBe(262_144);
+    expect(
+      chooseContextCap({
+        modelBytes: sparkBytes,
+        modelMaxContext: 1_048_576,
+        totalRamGB: 24,
+        kv: spark,
+        override: 196_608,
+      }),
+    ).toBe(196_608);
+  });
+
+  it('an override never exceeds what fits', () => {
+    expect(
+      chooseContextCap({
+        modelBytes: sparkBytes,
+        modelMaxContext: 1_048_576,
+        totalRamGB: 24,
+        kv: spark,
+        override: 1_048_576,
+      }),
+    ).toBe(262_144);
+  });
+
+  it('a dense model the heuristic under-counted gets a smaller, true window', () => {
+    // Nanbeige 4.2 3B: 90,112 B/token (22 layers x 8 KV heads x 256 x 2).
+    const nanbeige = { bytesPerToken: 90_112, fixedBytes: 0 };
+    const cap = chooseContextCap({
+      modelBytes: 4_434_787_488,
+      modelMaxContext: 32_768,
+      totalRamGB: 24,
+      kv: nanbeige,
+    });
+    expect(cap).toBe(32_768);
+    // On a 12 GB machine the heuristic would hand it 64k (~13 GB with the true
+    // KV); the real cost stops at 32k, which fits.
+    const tight = { modelBytes: 4_434_787_488, modelMaxContext: 262_144, totalRamGB: 12 };
+    expect(chooseContextCap(tight)).toBe(65_536);
+    expect(chooseContextCap({ ...tight, kv: nanbeige })).toBe(32_768);
+  });
+
+  it('without a known cost, nothing changes', () => {
+    expect(
+      chooseContextCap({ modelBytes: sparkBytes, modelMaxContext: 1_048_576, totalRamGB: 24 }),
+    ).toBe(65_536);
   });
 });

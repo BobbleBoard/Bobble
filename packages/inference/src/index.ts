@@ -19,6 +19,7 @@ export * from './gguf-header.js';
 export * from './guardian.js';
 export * from './hardware.js';
 export * from './hf-search.js';
+export * from './kv-cost.js';
 export * from './llamacpp-manager.js';
 export * from './llamacpp-manifest.js';
 export * from './llamacpp-source-build.js';
