@@ -40,19 +40,27 @@ export function useHarnessStatus(): HarnessStatus | null {
  * like that if it's the first message or 'loading model' or changing between
  * the two accurately."
  *
- * So the label is chosen by cause, most specific first: a model that is still
- * loading, then a capability whose tools just arrived (turning them on
- * re-ingests the whole prompt, which IS this wait), then the first prefill of a
- * session, and only then the generic mechanism.
+ * So the label is chosen by cause, most specific first: a model parked to make
+ * room, then a capability whose tools just arrived (turning them on re-ingests
+ * the whole prompt, which IS this wait), and only then the generic mechanism.
+ *
+ * THE APP'S OWN WAITS ARE NOT NAMED HERE. "Starting up" and "Loading model"
+ * used to be, from a guess — `firstOfSession` (one assistant message or fewer)
+ * and the server phase — so the SECOND turn of a warm conversation read
+ * "starting up", and a new chat's first reply did too while the model sat
+ * resident (MEASURED, chat-oddities ready probe), all while the top bar said
+ * "Getting ready" about the same moment. The user: "the 'getting ready' text
+ * seems to appear in multiple places, be unfaithful at times". The model
+ * coming up and the prompt warming are the top bar's to say (TopBarStatus,
+ * from the real server phase and the harness's real warm-up); a turn's wait
+ * names only causes that belong to the turn.
  */
 export function prefillLabel(inp: {
-  readonly modelPhase?: string | null;
   /** The chat server is parked to make room for a generation (LlmStatus.parked). */
   readonly parked?: boolean;
   /** Why (LlmStatus.parkedReason): an idle unload is loading back, not making room. */
   readonly parkedReason?: 'room' | 'memory' | 'idle';
   readonly loadingCapability?: string | null;
-  readonly firstOfSession?: boolean;
   /** What to say when the wait is just the prompt — the caller's own wording,
    * because the thread says "Reading your conversation" (a name the tester
    * earned) and the chain says something shorter. */
@@ -65,11 +73,8 @@ export function prefillLabel(inp: {
     if (inp.parkedReason === 'memory') return 'Waiting for memory to free up';
     return 'Making room for a generation';
   }
-  const phase = inp.modelPhase ?? null;
-  if (phase !== null && phase !== 'ready' && phase !== 'idle') return 'Loading model';
   const cap = inp.loadingCapability ?? null;
   if (cap !== null && cap !== '') return `Loading ${CAPABILITY_LABEL[cap] ?? cap} tools`;
-  if (inp.firstOfSession === true) return 'Starting up';
   /* The user: "change 'processing the prompt' to just 'Processing'". The long
      form named the mechanism; by the time a person reads it they only want to
      know the machine is busy. */
@@ -95,9 +100,10 @@ export function classLabel(cls: string | null | undefined): string | null {
 export const PREFILL_STATUS_KEY = 'harness-prefill';
 
 /**
- * Whether the system-prompt prefix is RESIDENT yet: `'warming'` while the
- * warm-up runs, `'ready'` once it has finished (or failed — a failed warm-up
- * must still release the UI).
+ * Whether the system-prompt prefix is RESIDENT yet: `'pending'` while the
+ * harness has not yet decided whether a warm-up is needed, `'warming'` while
+ * one is really running, `'ready'` once it has finished (or failed — a failed
+ * warm-up must still release the UI — or none was needed).
  *
  * "Loading model" waits for this, because the label's real promise is "the next
  * message is instant", and llama-server answering is only half of that. Declared
@@ -142,10 +148,18 @@ export function modelReadyStage(phase: string, prefixWarm: string | undefined): 
   return phase === 'ready' && prefixWarm === 'warming' ? 'preparing' : null;
 }
 
-/** Whether either wait is in progress. Kept as the boolean the call sites that
- * only need "is the model not ready yet" already ask for. */
+/**
+ * Whether a send should wait for the model — either wait, OR the harness
+ * deciding whether it needs one (`'pending'`). Kept as the boolean the call
+ * sites that only need "is the model not ready yet" already ask for.
+ *
+ * Broader than {@link modelReadyStage} on purpose: `'pending'` holds a send (so
+ * it cannot race a warm-up about to begin) but says nothing on screen, because
+ * nothing is being read yet — "Getting ready" there was untrue.
+ */
 export function showLoadingModel(phase: string, prefixWarm: string | undefined): boolean {
-  return modelReadyStage(phase, prefixWarm) !== null;
+  if (modelReadyStage(phase, prefixWarm) !== null) return true;
+  return phase === 'ready' && prefixWarm === 'pending';
 }
 
 /**

@@ -18,10 +18,12 @@ const loadedName = (r: QueueReason): string => r.loadedModelName ?? 'the current
 export function queuedLineText(reason: QueueReason | undefined): string {
   if (reason === undefined) return 'Queued · sends after this reply';
   switch (reason.kind) {
+    /* Not "still loading": this also holds while the model is up and its prompt
+       is being read, and the top bar names which (one place, and true). */
     case 'model-loading':
       return reason.targetModelName !== undefined
-        ? `Queued. ${reason.targetModelName} is still loading`
-        : 'Queued. The model is still loading';
+        ? `Queued. Sends when ${reason.targetModelName} is ready`
+        : 'Queued. Sends when the model is ready';
     case 'busy-switch-model':
       return reason.targetModelName !== undefined
         ? `Queued. Switching to ${reason.targetModelName} first`
@@ -56,8 +58,8 @@ export function queueExplainer(reason: QueueReason | undefined): QueueExplainer 
       return {
         blurb: `${targetName(
           reason,
-        )} is still starting up on this computer. Your message is safe — it sends by itself the moment the model is ready, which usually takes a few seconds.`,
-        hint: 'Nothing to do: the bar at the top shows how long it has been.',
+        )} is not ready to answer yet on this computer. Your message is safe — it sends by itself the moment the model is ready, which usually takes a few seconds.`,
+        hint: 'Nothing to do: the bar at the top says what it is doing while it does it.',
       };
     case 'busy-switch-model':
       return {

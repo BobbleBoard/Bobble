@@ -279,6 +279,10 @@ describe('repair ladder — live wiring through the provider', () => {
     const labels = second.setStatus.mock.calls.filter((c) => c[0] === 'harness-prefix-warm');
     expect(labels.length).toBeGreaterThan(0);
     expect(labels.at(-1)?.[1]).toBe('ready');
+    /* And it never SAID it was warming: nothing was read for this chat, so
+       "Getting ready" would have been untrue (the claim is 'pending'). */
+    expect(labels.map((c) => c[1])).not.toContain('warming');
+    expect(labels[0]?.[1]).toBe('pending');
   });
 
   /*
