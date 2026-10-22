@@ -11,8 +11,8 @@
     --muted: #69696e;
     --faint: #8e8e93;
     --line: #e3e3df;
-    --accent: #0f8a8a;
-    --accent-soft: #e2f2f1;
+    --accent: #4152f5;
+    --accent-soft: #e8eafe;
     --done: #0f8a8a;      --done-bg: #e2f2f1;
     --prog: #2d6fd1;      --prog-bg: #e5eefb;
     --part: #a5660c;      --part-bg: #fbf0dc;
@@ -26,7 +26,7 @@
     :root:not([data-theme="light"]) {
       --bg: #141416; --surface: #1c1c1f; --inset: #232327;
       --text: #ececee; --muted: #a1a1a7; --faint: #7c7c82; --line: #2e2e33;
-      --accent: #16a3a3; --accent-soft: #123332;
+      --accent: #8f9aff; --accent-soft: #1b1f45;
       --done: #3cc0bd; --done-bg: #123332;
       --prog: #79a8f0; --prog-bg: #17263d;
       --part: #e0a54a; --part-bg: #33270f;
@@ -39,7 +39,7 @@
   :root[data-theme="dark"] {
     --bg: #141416; --surface: #1c1c1f; --inset: #232327;
     --text: #ececee; --muted: #a1a1a7; --faint: #7c7c82; --line: #2e2e33;
-    --accent: #16a3a3; --accent-soft: #123332;
+    --accent: #8f9aff; --accent-soft: #1b1f45;
     --done: #3cc0bd; --done-bg: #123332;
     --prog: #79a8f0; --prog-bg: #17263d;
     --part: #e0a54a; --part-bg: #33270f;
@@ -173,7 +173,7 @@
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
     <span class="chip">Updated <b>2026-10-22</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>b9225eaa</b></span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>43c82930</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -189,6 +189,13 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>The accent is an electric blue.</b> You asked for a brighter, more unique blue. I tried three in the real app: ultramarine, cobalt and cerulean. I picked the ultramarine (#4152f5): the brightest, and a blue of its own, clearly apart from Apple's system blue and from the agent cursor's glow. In dark mode it lifts to a periwinkle (#6b78ff) with dark text on it. Every pairing passes 4.5:1. The logo and the content colours keep their teal; this page wears the new blue too.
+        <figure style="margin:10px 0 4px"><img src="images/accent-candidates.png" alt="The Models page in the old teal and the three candidate blues: electric, cobalt, cerulean" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>The overview toggle leaves the corner buttons alone.</b> They were held in place by an animation that runs separately from the panel's own, so when the app was busy as the panel opened, they shot right and slid back. Filmed frame by frame: 33 px of drift before, none after. With the canvas open they still move with the chat, because held in place they would land on the canvas's tabs.
+        <figure style="margin:10px 0 4px"><img src="images/overview-buttons-steady.png" alt="The corner buttons frame by frame as the overview opens: before, they overshoot to the right and come back; after, they stay put" style="max-width:640px;width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>Opening the app no longer freezes it for two seconds.</b> Measured with your 394 chats: right after the window appeared, the app's core was busy for 2.5 s, adding up the disk use of every engine, asking each coding tool its version, and reading every chat at once. Anything you clicked waited. All three now happen in the background. The longest stall fell from 2.1–2.6 s to under 0.1 s in most runs, and the input box is ready at 1.1–1.5 s instead of 2.8–4.0 s.</li>
       <li><b>Long chats: the window is sized from the model itself.</b> You said 200k on a 12 GB budget would be "incredibly usable"; it is now wired and installed. Bobble reads what a token of history really costs from the model file, so Qwen3.5 4B and Spark get <b>128k automatically</b> when the memory is free, and the Context card's slider goes as far as the Mac fits (192k for the 4B). Past 32k it takes only memory that is free right now, measured the way Activity Monitor does: 18 GB free gave 128k, 7 GB gave 96k, 3 GB or a swapping Mac kept 32k. The first live run caught two bugs no test had: the slider was stuck at 32k (it read the catalog's old launch size, not the 262k the model was trained for), and pi would have been told 32k while the server ran 128k. First token is the same at 128k as at 32k (231 vs 232 ms). Spark filled 120k in 3.5 minutes, and a follow-up at 179k read in 1 s from the cache.
         <figure style="margin:10px 0 4px"><img src="images/window-slider-dark.png" alt="The Context card's window slider at 48k, with a dot marking the automatic 128k and 'Fits up to 192k here'" style="max-width:280px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
       </li>
@@ -548,9 +555,9 @@
         <h3>State</h3>
         <ul>
           <li><span class="x">main</span><span class="w"><code>8aaa5454</code>, the same as GitHub's main</span></li>
-          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">87 commits ahead of main (a push waits on your OK)</span></li>
+          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w">92 commits ahead of main (a push waits on your OK)</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
-          <li><span class="x">Installed build</span><span class="w"><code>b9225eaa</code> (long context, the chat fixes, CLI rows, the model menu)</span></li>
+          <li><span class="x">Installed build</span><span class="w"><code>43c82930</code> (the blue accent, steady corner buttons, a responsive start)</span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
         </ul>
       </div>
