@@ -146,6 +146,46 @@ describe('ActivityChain — with autoExpandLive, a finished chain folds even whi
 });
 
 /*
+ * A CHAIN THE USER OPENED STAYS OPEN. The user (2026-10-20): "expanded thought
+ * blocks are sometimes just closed randomly". The fold-on-done shut them: the
+ * click only counted as a choice while the chain was the live one, and the
+ * choice was forgotten whenever `active` blinked between two steps.
+ */
+describe('ActivityChain — the user opened it, so the turn ending does not shut it', () => {
+  const steps = [step(), step({ id: 's2', kind: 'thinking', label: 'Thinking' })];
+  const open = () =>
+    act(() => {
+      host?.querySelector<HTMLButtonElement>('.pd-chain-summary')?.click();
+    });
+
+  it('opened while live, through a pause between steps, then the end of the turn', () => {
+    const ui = mount({ steps, complete: false, active: true });
+    open();
+    expect(ui.expanded()).toBe(true);
+    // The gap between a tool's result and the next step's first token…
+    ui.rerender({ steps, complete: false, active: false });
+    ui.rerender({ steps, complete: false, active: true });
+    // …and the turn finishing.
+    ui.rerender({ steps, complete: true, active: false });
+    expect(ui.expanded()).toBe(true);
+    expect(ui.text()).toMatch(/Done/);
+  });
+
+  it('opened after it stopped being the live chain, then the end of the turn', () => {
+    const ui = mount({ steps, complete: false, active: false });
+    open();
+    ui.rerender({ steps, complete: true, active: false });
+    expect(ui.expanded()).toBe(true);
+  });
+
+  it('still folds on done when nobody touched it (autoExpandLive)', () => {
+    const ui = mount({ steps, complete: false, active: true, autoExpandLive: true });
+    ui.rerender({ steps, complete: true, active: false, autoExpandLive: true });
+    expect(ui.expanded()).toBe(false);
+  });
+});
+
+/*
  * The user's connector row: "<generic connectors icon> Used <connector app icon>
  * <connector app name> <action eg. read page or listed tabs>", and "the tiny
  * text to the right with the raw cli command is not shown, instead a '>' ...

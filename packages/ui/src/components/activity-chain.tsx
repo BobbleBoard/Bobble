@@ -1981,11 +1981,18 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
    * opens again rather than inheriting a decision about a different piece of work.
    */
   const [userChose, setUserChose] = useState(false);
+  /*
+   * Only the AUTO-OPEN forgets a choice, and only for a new run — so the next
+   * run opens itself again. With auto-open off there is nothing to give the
+   * choice back to: clearing it only re-armed the fold-on-done below, which
+   * then shut a chain the user had opened (`active` blinks whenever the turn
+   * pauses between steps).
+   */
   const wasActive = useRef(active);
   useEffect(() => {
-    if (active && !wasActive.current) setUserChose(false);
+    if (autoExpandLive && active && !wasActive.current) setUserChose(false);
     wasActive.current = active;
-  }, [active]);
+  }, [active, autoExpandLive]);
   const [openStep, setOpenStep] = useState<number | null>(defaultOpenStep ?? null);
 
   const running = steps.some((s) => s.status === 'running');
@@ -2103,7 +2110,10 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
     const next = !isExpanded;
     if (expanded === undefined) {
       setInternalExpanded(next);
-      if (active) setUserChose(true);
+      /* Every click is the user's say, live or not. It was only recorded while
+         the chain was the live one, so a chain opened once the turn had moved
+         on was folded shut again the moment the turn finished. */
+      setUserChose(true);
     }
     onExpandedChange?.(next);
   };

@@ -238,6 +238,22 @@ export function ChatThread() {
   const runningToolCalls = usePiStore((s) => s.runningToolCalls);
   const historyTruncated = usePiStore((s) => s.historyTruncated);
   const branches = usePiStore((s) => s.branches);
+  /*
+   * IS THIS CHAT'S TURN STILL GOING — asked of the agent, not of a message.
+   *
+   * AssistantGroup used to work it out from `isStreaming` on its messages, and
+   * pi ends one assistant message per step: between a tool's result and the
+   * next step's first token no message streams. MEASURED (chat-oddities turn
+   * probe): in that gap the turn read as over, the chain printed "Done" under
+   * a model that was still working, and the fold-on-done shut the thought
+   * block the user had just opened. The user: "expanded thought blocks are
+   * sometimes just closed randomly or show 'done' early".
+   *
+   * A background chat's turn is pi's too, but not this thread's.
+   */
+  const turnLive = usePiStore(
+    (s) => (s.agent.isStreaming || s.promptInFlight) && s.bgRun?.streaming !== true,
+  );
   const tps = useLlmStore((s) => s.status.metrics?.avgTps ?? s.status.metrics?.lastTps);
 
   // EXPERIMENTAL production harness: while a corp run is live, the model's output
@@ -744,6 +760,9 @@ export function ChatThread() {
      registers, and then the row renders exactly as below plus the slot. */
   const threadSlotDefs = useThreadSlots();
   const items = toRenderItems(messages, claimed);
+  /* The row the live turn is writing into: the last one, when it is the
+     assistant's (a user row after it means the reply has not begun). */
+  const liveItemIndex = turnLive && items.at(-1)?.kind === 'assistant' ? items.length - 1 : -1;
   /*
    * Presented artefacts, bucketed by the row they were handed over after. A
    * record whose anchor is not in this thread (presented before the first
@@ -1116,6 +1135,7 @@ export function ChatThread() {
                         resultByCallId={resultByCallId}
                         runningToolCalls={runningToolCalls}
                         tps={streaming ? undefined : tps}
+                        {...(itemIndex === liveItemIndex ? { live: true } : {})}
                         {...(turn !== null && turn.byCall.size > 0
                           ? { recordsByCall: turn.byCall }
                           : {})}
