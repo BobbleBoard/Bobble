@@ -399,6 +399,19 @@ export function ThreadStatusIndicator(): ReactElement | null {
    * closed that hole properly.
    */
   if (!processing && !fading) return null;
+  /*
+   * THE REPLY TAKES THE RING'S PLACE; THE RING DOES NOT FADE UNDER IT.
+   *
+   * The fade ran for 450ms after the first token, and by then the reply's first
+   * row was on screen ABOVE the ring — so a full "100% reading your
+   * conversation" circle sat 16px under the newest words. MEASURED (the
+   * chat-oddities turn probe): 39 frames of it. The user: "a flash of some
+   * filled circle and a '100% prefill' ... quite a bit below the current
+   * latest model generated text/thought blocks." The words arriving ARE the
+   * signal that the wait is over; the fade is kept for a wait that ends with
+   * nothing written, where nothing stands below it.
+   */
+  if (!processing && (turnHasContent || spoken.current.yes)) return null;
   // Cold model LOAD → indeterminate pulse + "Loading model" (no fake %). Ingesting
   // → the REAL prefill % (parsePrefillPercent caps at 99, so it never falsely
   // reads 100 mid-prefill). Completion (first token) → 100 before the fade.
