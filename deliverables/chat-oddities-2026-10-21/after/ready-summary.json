@@ -1,0 +1,157 @@
+{
+  "stage": "after",
+  "warmStartedBeforeSend": false,
+  "marks": [
+    {
+      "label": "boot",
+      "t": 0
+    },
+    {
+      "label": "server-ready",
+      "t": 3447
+    },
+    {
+      "label": "send-1",
+      "t": 4654
+    },
+    {
+      "label": "send-2",
+      "t": 6096
+    },
+    {
+      "label": "send-3",
+      "t": 7912
+    },
+    {
+      "label": "new-chat",
+      "t": 9724
+    },
+    {
+      "label": "send-4",
+      "t": 15001
+    },
+    {
+      "label": "end",
+      "t": 17525
+    }
+  ],
+  "warmUps": [
+    {
+      "from": 2880,
+      "to": 6381
+    }
+  ],
+  "frames": 2103,
+  "spanMs": 17517,
+  "manyPlacesFrames": 0,
+  "manyPlacesExamples": [],
+  "untrueFrames": 0,
+  "untrueExamples": [],
+  "framesWithAPhrase": 661,
+  "timeline": [
+    {
+      "t": 4,
+      "seen": [],
+      "phase": "starting",
+      "warm": null,
+      "live": false
+    },
+    {
+      "t": 22,
+      "seen": [
+        {
+          "where": "topbar",
+          "text": "Starting up"
+        }
+      ],
+      "phase": "starting",
+      "warm": null,
+      "live": false
+    },
+    {
+      "t": 30,
+      "seen": [],
+      "phase": "idle",
+      "warm": null,
+      "live": false
+    },
+    {
+      "t": 866,
+      "seen": [],
+      "phase": "idle",
+      "warm": "pending",
+      "live": false
+    },
+    {
+      "t": 873,
+      "seen": [],
+      "phase": "starting",
+      "warm": "pending",
+      "live": false
+    },
+    {
+      "t": 888,
+      "seen": [
+        {
+          "where": "topbar",
+          "text": "Starting up"
+        }
+      ],
+      "phase": "starting",
+      "warm": "pending",
+      "live": false
+    },
+    {
+      "t": 2873,
+      "seen": [
+        {
+          "where": "topbar",
+          "text": "Starting up · 0:02"
+        }
+      ],
+      "phase": "starting",
+      "warm": "warming",
+      "live": false
+    },
+    {
+      "t": 3456,
+      "seen": [
+        {
+          "where": "topbar",
+          "text": "Getting ready"
+        }
+      ],
+      "phase": "ready",
+      "warm": "warming",
+      "live": false
+    },
+    {
+      "t": 6390,
+      "seen": [],
+      "phase": "ready",
+      "warm": "ready",
+      "live": true
+    },
+    {
+      "t": 9758,
+      "seen": [],
+      "phase": "ready",
+      "warm": null,
+      "live": false
+    },
+    {
+      "t": 10207,
+      "seen": [],
+      "phase": "ready",
+      "warm": "pending",
+      "live": false
+    },
+    {
+      "t": 11205,
+      "seen": [],
+      "phase": "ready",
+      "warm": "ready",
+      "live": false
+    }
+  ]
+}

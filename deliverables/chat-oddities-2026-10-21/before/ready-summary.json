@@ -1,0 +1,268 @@
+{
+  "stage": "before",
+  "warmStartedBeforeSend": false,
+  "marks": [
+    {
+      "label": "boot",
+      "t": 0
+    },
+    {
+      "label": "server-ready",
+      "t": 3476
+    },
+    {
+      "label": "send-1",
+      "t": 4682
+    },
+    {
+      "label": "send-2",
+      "t": 6087
+    },
+    {
+      "label": "send-3",
+      "t": 7886
+    },
+    {
+      "label": "new-chat",
+      "t": 9697
+    },
+    {
+      "label": "send-4",
+      "t": 14986
+    },
+    {
+      "label": "end",
+      "t": 17504
+    }
+  ],
+  "warmUps": [
+    {
+      "from": 2921,
+      "to": 6423
+    }
+  ],
+  "frames": 2100,
+  "spanMs": 17499,
+  "manyPlacesFrames": 3,
+  "manyPlacesExamples": [
+    "topbar: Getting ready · 0:01 | thread-ring: starting up",
+    "topbar: Getting ready · 0:02 | thread-ring: starting up · 1.3s"
+  ],
+  "untrueFrames": 270,
+  "untrueExamples": [
+    {
+      "key": "thread-ring: starting up",
+      "t": 4755,
+      "where": "thread-ring",
+      "text": "starting up",
+      "phase": "ready",
+      "warm": "warming"
+    },
+    {
+      "key": "thread-ring: starting up · #",
+      "t": 6154,
+      "where": "thread-ring",
+      "text": "starting up · 1.3s",
+      "phase": "ready",
+      "warm": "warming"
+    },
+    {
+      "key": "topbar: Getting ready — usually about # on this Mac",
+      "t": 10196,
+      "where": "topbar",
+      "text": "Getting ready — usually about 3s on this Mac",
+      "phase": "ready",
+      "warm": "warming"
+    },
+    {
+      "key": "thread-ring: #% starting up · #",
+      "t": 15994,
+      "where": "thread-ring",
+      "text": "100% starting up · 0.9s",
+      "phase": "ready",
+      "warm": "ready"
+    }
+  ],
+  "framesWithAPhrase": 926,
+  "timeline": [
+    {
+      "t": 5,
+      "seen": [],
+      "phase": "starting",
+      "warm": null,
+      "live": false
+    },
+    {
+      "t": 22,
+      "seen": [],
+      "phase": "idle",
+      "warm": null,
+      "live": false
+    },
+    {
+      "t": 916,
+      "seen": [],
+      "phase": "idle",
+      "warm": "warming",
+      "live": false
+    },
+    {
+      "t": 921,
+      "seen": [],
+      "phase": "starting",
+      "warm": "warming",
+      "live": false
+    },
+    {
+      "t": 938,
+      "seen": [
+        {
+          "where": "topbar",
+          "text": "Starting up"
+        }
+      ],
+      "phase": "starting",
+      "warm": "warming",
+      "live": false
+    },
+    {
+      "t": 3480,
+      "seen": [
+        {
+          "where": "topbar",
+          "text": "Getting ready"
+        }
+      ],
+      "phase": "ready",
+      "warm": "warming",
+      "live": false
+    },
+    {
+      "t": 4755,
+      "seen": [
+        {
+          "where": "topbar",
+          "text": "Getting ready · 0:01"
+        },
+        {
+          "where": "thread-ring",
+          "text": "starting up"
+        }
+      ],
+      "phase": "ready",
+      "warm": "warming",
+      "live": true
+    },
+    {
+      "t": 4775,
+      "seen": [
+        {
+          "where": "topbar",
+          "text": "Getting ready · 0:01"
+        }
+      ],
+      "phase": "ready",
+      "warm": "warming",
+      "live": true
+    },
+    {
+      "t": 6154,
+      "seen": [
+        {
+          "where": "topbar",
+          "text": "Getting ready · 0:02"
+        },
+        {
+          "where": "thread-ring",
+          "text": "starting up · 1.3s"
+        }
+      ],
+      "phase": "ready",
+      "warm": "warming",
+      "live": true
+    },
+    {
+      "t": 6163,
+      "seen": [
+        {
+          "where": "topbar",
+          "text": "Getting ready · 0:02"
+        }
+      ],
+      "phase": "ready",
+      "warm": "warming",
+      "live": true
+    },
+    {
+      "t": 6429,
+      "seen": [],
+      "phase": "ready",
+      "warm": "ready",
+      "live": true
+    },
+    {
+      "t": 9732,
+      "seen": [],
+      "phase": "ready",
+      "warm": null,
+      "live": false
+    },
+    {
+      "t": 10180,
+      "seen": [],
+      "phase": "ready",
+      "warm": "warming",
+      "live": false
+    },
+    {
+      "t": 10196,
+      "seen": [
+        {
+          "where": "topbar",
+          "text": "Getting ready — usually about 3s on this Mac"
+        }
+      ],
+      "phase": "ready",
+      "warm": "warming",
+      "live": false
+    },
+    {
+      "t": 11179,
+      "seen": [],
+      "phase": "ready",
+      "warm": "ready",
+      "live": false
+    },
+    {
+      "t": 15081,
+      "seen": [
+        {
+          "where": "thread-ring",
+          "text": "starting up"
+        }
+      ],
+      "phase": "ready",
+      "warm": "ready",
+      "live": true
+    },
+    {
+      "t": 15994,
+      "seen": [
+        {
+          "where": "thread-ring",
+          "text": "100% starting up · 0.9s"
+        }
+      ],
+      "phase": "ready",
+      "warm": "ready",
+      "live": true
+    },
+    {
+      "t": 16321,
+      "seen": [],
+      "phase": "ready",
+      "warm": "ready",
+      "live": false
+    }
+  ]
+}
