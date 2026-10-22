@@ -25,3 +25,13 @@ Before the fix the slider could not move: the fit was capped at the catalog's
 
 Earlier llama-bench (Q8, fa): 0 → 2,065 / 57.4; 32k → 768 / 37.2; 64k → 570 / 28.9.
 Server resident: 11.4 GB at a 204,800 window.
+
+## First token in the app (`first-token-probe.mjs`, Qwen3.5 4B, "hi")
+
+| Window | First token | Prompt reused (`f_keep`) |
+|---|---|---|
+| 128k (automatic, 13.7 GB free) | 231 ms | 0.998 |
+| 32k (override) | 232 ms | 0.998 |
+
+The window does not slow the first token; it only decides how long a chat runs
+before pi compacts.
