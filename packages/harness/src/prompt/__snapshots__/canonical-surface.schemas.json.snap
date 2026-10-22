@@ -185,9 +185,9 @@
   },
   {
    "name": "capability",
-   "description": "Turn on a group of tools you need but do not currently have. Call it with no argument to see what is available, or with a name to switch that group on: browser, computer-use, chrome, apple, google, web-research, generation, svg, diagram, chart, math, office, 3d, blender, connectors. The tools join your list from your NEXT reply onward — they are not callable in the same reply that turns them on. Turn on only what the task actually needs.",
+   "description": "Turn on a group of tools you need but do not currently have. Call it with no argument to see what is available, or with a name to switch that group on: browser, computer-use, chrome, apple, google, web-research, generation, svg, diagram, chart, math, office, 3d, blender, godot, connectors. The tools join your list from your NEXT reply onward — they are not callable in the same reply that turns them on. Turn on only what the task actually needs.",
    "promptSnippet": "Turn on a group of tools (browser, computer-use, apple, …)",
-   "parameters": "{\"type\":\"object\",\"properties\":{\"name\":{\"description\":\"The capability to turn on: browser, computer-use, chrome, apple, google, web-research, generation, svg, diagram, chart, math, office, 3d, blender, connectors. Omit to list them.\",\"type\":\"string\"}}}"
+   "parameters": "{\"type\":\"object\",\"properties\":{\"name\":{\"description\":\"The capability to turn on: browser, computer-use, chrome, apple, google, web-research, generation, svg, diagram, chart, math, office, 3d, blender, godot, connectors. Omit to list them.\",\"type\":\"string\"}}}"
   },
   {
    "name": "chart",
@@ -285,6 +285,41 @@
   {
    "name": "generate_video",
    "description": "generate_video tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "godot_api",
+   "description": "godot_api tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "godot_check",
+   "description": "godot_check tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "godot_new",
+   "description": "godot_new tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "godot_run",
+   "description": "godot_run tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "godot_scene",
+   "description": "godot_scene tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "godot_script",
+   "description": "godot_script tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "godot_shot",
+   "description": "godot_shot tool",
    "parameters": "{\"type\":\"object\",\"properties\":{}}"
   },
   {

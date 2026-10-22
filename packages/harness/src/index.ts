@@ -4324,7 +4324,16 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       const cmd = (event.input as { command?: unknown })?.command;
       if (typeof cmd === 'string') {
         runtime.ranCommands.push(cmd);
-        const hang = wouldHang(cmd, runtime.workspaceRoot ?? undefined);
+        const hang = wouldHang(
+          cmd,
+          runtime.workspaceRoot ?? undefined,
+          // Bobble's own commands (Bash-CLI mode only — elsewhere `godot` is the binary).
+          toolCliMode
+            ? buildCli(toolCliGroups(), cliVisibleTools()).groups.flatMap((g) =>
+                g.commands.map((cmdSpec) => [g.name, ...cmdSpec.path].join(' ')),
+              )
+            : [],
+        );
         if (hang !== null) return { block: true, reason: hang };
         /* A folder nested inside itself (sandbox-fs.ts `nestsOwnFolder`). */
         const ownRoot =

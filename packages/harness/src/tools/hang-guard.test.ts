@@ -37,3 +37,28 @@ describe('the launcher blocklist is deliberately NOT here', () => {
     }
   });
 });
+
+describe("Bobble's own godot command is not the Godot binary", () => {
+  const own = [
+    'godot new',
+    'godot scene',
+    'godot script',
+    'godot run',
+    'godot check',
+    'godot shot',
+    'godot api',
+  ];
+  it('lets every own subcommand through, chained or not', () => {
+    expect(wouldHang('godot new pong', undefined, own)).toBeNull();
+    expect(wouldHang('cd x && godot run --frames 30', undefined, own)).toBeNull();
+    expect(
+      wouldHang("cat > b.gd <<'EOF'\nprint(1)\nEOF\ngodot script --file b.gd", undefined, own),
+    ).toBeNull();
+    expect(wouldHang('godot --help', undefined, own)).toBeNull();
+  });
+  it('still refuses the binary: without the command, or a raw form beside it', () => {
+    expect(wouldHang('godot --path .', undefined, [])).toMatch(/never returns/);
+    expect(wouldHang('godot new pong', undefined, [])).toMatch(/never returns/);
+    expect(wouldHang('godot check && godot -e --path .', undefined, own)).toMatch(/never returns/);
+  });
+});

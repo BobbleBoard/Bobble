@@ -1,0 +1,165 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import {
+  apiScript,
+  CHECK_SCRIPT,
+  cleanOutput,
+  ensureImported,
+  errorsIn,
+  findGodot,
+  projectFile,
+  resolveProject,
+  runGodot,
+  runSceneTreeScript,
+  sceneScript,
+  sceneTreeScript,
+} from './godot.js';
+import { registerGodotTools } from './godot-tools.js';
+
+const dirs: string[] = [];
+const temp = (prefix: string) => {
+  const d = mkdtempSync(path.join(tmpdir(), prefix));
+  dirs.push(d);
+  return d;
+};
+afterAll(() => {
+  for (const d of dirs) rmSync(d, { recursive: true, force: true });
+});
+
+describe('the godot command is there only where Godot is', () => {
+  const registrar = () => {
+    const names: string[] = [];
+    return { names, pi: { registerTool: (t: { name: string }) => names.push(t.name) } as never };
+  };
+  it('registers nothing without Godot, every command with it', () => {
+    const none = registrar();
+    registerGodotTools(none.pi, { platform: 'darwin', godot: null });
+    expect(none.names).toEqual([]);
+    const some = registrar();
+    registerGodotTools(some.pi, { platform: 'darwin', godot: { bin: '/x/Godot' } });
+    expect(some.names).toEqual([
+      'godot_new',
+      'godot_scene',
+      'godot_script',
+      'godot_run',
+      'godot_check',
+      'godot_shot',
+      'godot_api',
+    ]);
+  });
+});
+
+describe('godot, the pure parts', () => {
+  it('finds the project the call means, or says how to make one', () => {
+    const cwd = temp('godot-cwd-');
+    expect(resolveProject(cwd)).toMatchObject({ error: expect.stringMatching(/godot new/) });
+    mkdirSync(path.join(cwd, 'game'));
+    writeFileSync(path.join(cwd, 'game', 'project.godot'), projectFile('Game'));
+    expect(resolveProject(cwd)).toEqual({ dir: path.join(cwd, 'game') });
+    expect(resolveProject(cwd, 'game/project.godot')).toEqual({ dir: path.join(cwd, 'game') });
+    expect(resolveProject(cwd, 'nope')).toMatchObject({
+      error: expect.stringMatching(/not a Godot project/),
+    });
+  });
+
+  it('wraps a plain body so it runs, awaits and always quits, in its own indentation', () => {
+    const tabbed = sceneTreeScript('var n := 2\nif n > 1:\n\tprint(n)');
+    expect(tabbed).toContain('func _bobble_body():\n\tvar n := 2\n\tif n > 1:\n\t\tprint(n)');
+    expect(tabbed).toContain('\tawait _bobble_body()\n\tquit()');
+    const spaced = sceneTreeScript('if true:\n    print(1)');
+    expect(spaced).toContain('    if true:\n        print(1)');
+    expect(spaced).not.toMatch(/\t/);
+    const own = 'extends SceneTree\nfunc _initialize():\n\tquit()';
+    expect(sceneTreeScript(own)).toBe(own);
+  });
+
+  it('drops the banner and exit noise, keeps the errors', () => {
+    const raw = [
+      'Godot Engine v4.7.1.stable.official.a13da4feb - https://godotengine.org',
+      '',
+      'hello',
+      'WARNING: 3 ObjectDB instances were leaked at exit (run with `--verbose` for details).',
+      '   at: cleanup (core/object/object.cpp:2536)',
+      'SCRIPT ERROR: Parse Error: Function "x()" not found in base self.',
+      '          at: GDScript::reload (res://bad.gd:4)',
+    ].join('\n');
+    const out = cleanOutput(raw);
+    expect(out).not.toMatch(/Godot Engine|leaked/);
+    expect(out).toContain('hello');
+    expect(errorsIn(out)).toEqual([
+      'SCRIPT ERROR: Parse Error: Function "x()" not found in base self.',
+    ]);
+  });
+});
+
+/*
+ * THE REAL GODOT, HEADLESS: a project made the way `godot new` makes it, then
+ * every command's script against it. HOME is a throwaway folder, so Godot's own
+ * settings and the project's user data stay out of the person's.
+ */
+const godot = findGodot();
+describe.skipIf(godot === undefined)('godot, run for real', () => {
+  const bin = godot?.bin as string;
+  const home = temp('godot-home-');
+  const env = { HOME: home };
+  const proj = temp('godot-proj-');
+  writeFileSync(path.join(proj, 'project.godot'), projectFile('Probe', 'res://main.tscn'));
+  writeFileSync(
+    path.join(proj, 'main.gd'),
+    'extends Node2D\n\nfunc _ready():\n\tprint("READY ", name)\n',
+  );
+  writeFileSync(
+    path.join(proj, 'main.tscn'),
+    '[gd_scene load_steps=2 format=3]\n\n[ext_resource type="Script" path="res://main.gd" id="1"]\n\n' +
+      '[node name="Main" type="Node2D"]\nscript = ExtResource("1")\n\n' +
+      '[node name="Player" type="Sprite2D" parent="."]\nposition = Vector2(10, 20)\n',
+  );
+  const run = (script: string) =>
+    runSceneTreeScript(bin, proj, script, { timeoutMs: 60_000 }).then((r) => r);
+
+  it('imports a fresh project, then runs the game for a few frames', async () => {
+    process.env.HOME = home;
+    const imp = await ensureImported(bin, proj);
+    expect(imp?.errors ?? []).toEqual([]);
+    const r = await runGodot(bin, ['--headless', '--path', proj, '--quit-after', '10'], { env });
+    expect(r.output).toContain('READY Main');
+    expect(r.errors).toEqual([]);
+  }, 120_000);
+
+  it('runs a plain body in the project, await included', async () => {
+    const r = await run(
+      sceneTreeScript(
+        'var s = load("res://main.tscn").instantiate()\nawait process_frame\nprint("ROOT ", s.name, " ", s.get_child_count())\ns.free()',
+      ),
+    );
+    expect(r.output).toContain('ROOT Main 1');
+    expect(r.errors).toEqual([]);
+  }, 60_000);
+
+  it('prints a scene as a tree', async () => {
+    const r = await run(sceneScript(''));
+    expect(r.output).toContain('SCENE res://main.tscn');
+    expect(r.output).toMatch(/^Main \(Node2D\) script=res:\/\/main\.gd/m);
+    expect(r.output).toMatch(/^ {2}Player \(Sprite2D\) position=\(10(\.0)?, 20(\.0)?\)/m);
+  }, 60_000);
+
+  it('answers from the class database', async () => {
+    const r = await run(apiScript('Sprite2D', 'flip'));
+    expect(r.output).toMatch(/^Sprite2D extends Node2D/m);
+    expect(r.output).toMatch(/^method set_flip_h\(flip_h: bool\)$/m);
+    expect(r.output).toMatch(/^method is_flipped_h\(\) -> bool$/m);
+    expect(r.output).toMatch(/^property flip_h: bool/m);
+    expect((await run(apiScript('NoSuchThing'))).output).toContain('NO CLASS NoSuchThing');
+  }, 60_000);
+
+  it('check finds a broken script and names it', async () => {
+    writeFileSync(path.join(proj, 'bad.gd'), 'extends Node\nfunc _ready():\n\tvar x: int = "no"\n');
+    const r = await run(CHECK_SCRIPT);
+    expect(r.output).toMatch(/CHECKED 2 scripts, 1 scenes, 0 resources/);
+    expect(r.output).toContain('FAILED res://bad.gd');
+    expect(r.errors.some((e) => /Cannot assign a value of type String/.test(e))).toBe(true);
+    rmSync(path.join(proj, 'bad.gd'));
+  }, 60_000);
+});

@@ -349,6 +349,7 @@ const REACH_LINE: Record<string, string> = {
   docker: 'Controls Docker on this Mac',
   xcode: 'Builds and tests with Xcode',
   blender: 'Drives Blender scenes and rendering',
+  godot: 'Builds, runs and checks Godot games',
   unity: 'Drives the Unity editor',
 };
 
@@ -464,6 +465,8 @@ const EXAMPLE_PROMPT: Record<string, string> = {
   obsidian: 'Search my vault for notes about the migration and write a summary note.',
   'brave-search': 'Search the web for the latest MCP spec changes and summarise them.',
   blender: 'Add a cube to the scene, give it a red material, and render a preview.',
+  godot:
+    'Make a small Godot 2D project with a player that moves with the arrow keys, then run it and show me a picture.',
   unity: 'List the scenes in the project and add a directional light to the active one.',
   spotify: 'Play my Focus playlist and tell me what is playing.',
   discord: 'Post a summary of today’s changes to the #updates channel.',
@@ -669,6 +672,7 @@ export function categoryOf(item: Item): string {
  */
 const VENDOR: Record<string, string> = {
   blender: 'the Blender Foundation',
+  godot: 'the Godot Foundation',
   unity: 'Unity',
   postgres: 'PostgreSQL',
   sqlite: 'SQLite',

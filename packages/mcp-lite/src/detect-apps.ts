@@ -627,6 +627,43 @@ const CATALOG_BASE: KnownConnector[] = [
     },
   },
   {
+    /*
+     * GODOT, AS A COMMAND (the user, 2026-10-22: "a godot command that runs
+     * headless, nothing inside the editor"). Each call is one run of Godot's own
+     * binary against a project folder (mac-connectors/godot.ts) — nothing to
+     * install, the editor need not be open. Registered only where Godot is.
+     */
+    id: 'godot',
+    name: 'Godot',
+    icon: '',
+    kind: 'builtin',
+    firstParty: true,
+    description:
+      'The `godot` command: make a project, build its scenes with GDScript, run the game, ' +
+      'check it for errors and render a picture of it. Headless, nothing to set up.',
+    homepage: 'https://godotengine.org',
+    category: 'creative',
+    official: true,
+    appBundles: ['Godot.app'],
+    bundleIds: ['org.godotengine.godot'],
+    tools: [
+      { name: 'godot new', description: 'Make a new project.' },
+      { name: 'godot scene', description: "A scene's node tree." },
+      { name: 'godot script', description: 'Run GDScript in the project.' },
+      { name: 'godot run', description: 'Run the game headless for a few seconds.' },
+      { name: 'godot check', description: 'Load every script and scene; report errors.' },
+      { name: 'godot shot', description: 'Render a picture of a scene.' },
+      { name: 'godot api', description: "Look up a class's methods and properties." },
+    ],
+    template: {
+      id: 'godot',
+      name: 'Godot',
+      icon: '',
+      description: 'The `godot` command, through Godot run headless.',
+      command: '',
+    },
+  },
+  {
     id: 'unity',
     name: 'Unity',
     icon: '🎮',
@@ -771,6 +808,12 @@ export const APP_CONNECTOR_MAP: AppConnectorMapping[] = [
     bundleIds: ['org.blenderfoundation.blender'],
     connectorId: 'blender',
     reason: 'Blender is installed',
+  },
+  {
+    appBundles: ['Godot.app'],
+    bundleIds: ['org.godotengine.godot'],
+    connectorId: 'godot',
+    reason: 'Godot is installed',
   },
   {
     appBundles: ['Visual Studio Code.app'],

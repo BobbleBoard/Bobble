@@ -12,7 +12,16 @@ import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export function wouldHang(command: string, cwd?: string): string | null {
+export function wouldHang(
+  command: string,
+  cwd?: string,
+  /**
+   * Bobble's own commands on PATH right now, as `group sub` paths ("godot run").
+   * A `godot` followed by one of them is Bobble's command, which always exits —
+   * not the Godot binary, which waits in the editor (2026-10-22).
+   */
+  ownCommands: readonly string[] = [],
+): string | null {
   const c = command.trim();
   /*
    * A GUI APP RUN IN THE FOREGROUND NEVER RETURNS — and it takes the agent with
@@ -80,6 +89,19 @@ export function wouldHang(command: string, cwd?: string): string | null {
    */
 
   if (!/(^|[\s;&|(])godot(\s|$)/.test(c)) return null;
+  /* EVERY `godot` IN THE LINE IS BOBBLE'S: \`godot new | scene | script | run |
+     check | shot | api\` (mac-connectors godot-tools.ts) each run one bounded
+     job and exit, so they are let through. A bare or unknown \`godot …\` is the
+     binary and gets the rule below. */
+  const ownGodot = new Set(
+    ownCommands
+      .filter((p) => p.startsWith('godot '))
+      .map((p) => p.slice('godot '.length).split(' ')[0]),
+  );
+  if (ownGodot.size > 0) {
+    const uses = [...c.matchAll(/(?:^|[\s;&|(])godot(?:\s+(\S+))?/g)].map((m) => m[1] ?? '');
+    if (uses.every((sub) => ownGodot.has(sub) || sub === '--help')) return null;
+  }
   // These all terminate on their own.
   if (/--quit(\b|-after)/.test(c) || /--script\b/.test(c) || /--write-movie\b/.test(c)) return null;
   if (/--version\b|--help\b|-h\b/.test(c)) return null;

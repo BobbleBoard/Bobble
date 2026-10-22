@@ -163,3 +163,21 @@ export const BLENDER_TOOLS = [
   BLENDER_INSTALL_TOOL,
   BLENDER_API_TOOL,
 ] as const;
+
+/** Godot, through its own binary run headless (godot.ts) — registered only where Godot is installed. */
+export const GODOT_NEW_TOOL = 'godot_new';
+export const GODOT_RUN_TOOL = 'godot_run';
+export const GODOT_SCRIPT_TOOL = 'godot_script';
+export const GODOT_CHECK_TOOL = 'godot_check';
+export const GODOT_SCENE_TOOL = 'godot_scene';
+export const GODOT_SHOT_TOOL = 'godot_shot';
+export const GODOT_API_TOOL = 'godot_api';
+export const GODOT_TOOLS = [
+  GODOT_NEW_TOOL,
+  GODOT_SCENE_TOOL,
+  GODOT_SCRIPT_TOOL,
+  GODOT_RUN_TOOL,
+  GODOT_CHECK_TOOL,
+  GODOT_SHOT_TOOL,
+  GODOT_API_TOOL,
+] as const;

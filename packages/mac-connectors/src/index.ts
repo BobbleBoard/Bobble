@@ -54,6 +54,7 @@ import {
 } from './blender.js';
 import { type CalendarEvent, runCalendarCreateEvent, runCalendarListEvents } from './calendar.js';
 import { runContactsSearch } from './contacts.js';
+import { registerGodotTools } from './godot-tools.js';
 import { type MailMessage, runMailRead, runMailSearch } from './mail.js';
 import {
   buildChatsQuery,
@@ -109,6 +110,8 @@ export * from './blender.js';
 export * from './calendar.js';
 export * from './contacts.js';
 export * from './exec.js';
+export * from './godot.js';
+export { registerGodotTools } from './godot-tools.js';
 export * from './mail.js';
 export * from './messages.js';
 export * from './notes.js';
@@ -1123,4 +1126,5 @@ export function registerBlenderTools(pi: ExtensionAPI, options: MacConnectorsOpt
 export default function activate(pi: ExtensionAPI): void {
   registerMacConnectors(pi);
   registerBlenderTools(pi);
+  registerGodotTools(pi);
 }

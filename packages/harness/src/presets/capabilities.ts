@@ -46,6 +46,7 @@ import { computerUse } from './capabilities/computer-use.js';
 import { connectors } from './capabilities/connectors.js';
 import { diagram } from './capabilities/diagram.js';
 import { generation } from './capabilities/generation.js';
+import { godot } from './capabilities/godot.js';
 import { google } from './capabilities/google.js';
 import { math } from './capabilities/math.js';
 import { memory } from './capabilities/memory.js';
@@ -91,6 +92,7 @@ export const CAPABILITIES: readonly Capability[] = [
   office,
   threeD,
   blender,
+  godot,
   memory,
   workflows,
   connectors,
