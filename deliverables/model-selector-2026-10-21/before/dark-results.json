@@ -1,0 +1,175 @@
+{
+  "theme": "dark",
+  "phase": "before",
+  "pinned0": {
+    "menuH": 284,
+    "menuScroll": 0,
+    "menuOverflowY": "auto",
+    "listScroll": null,
+    "listH": null,
+    "listOverflowY": null,
+    "autoTop": 104,
+    "manageTop": 352,
+    "moreTop": 326,
+    "manageHasChevron": true,
+    "manageHasPopup": null,
+    "pinnedCount": 0,
+    "pinnedDownloaded": [],
+    "pinnedMarked": 0,
+    "presetsCount": 3,
+    "presetsMarked": 0,
+    "presetsDownloaded": [
+      null,
+      null,
+      null
+    ]
+  },
+  "pinned3": {
+    "menuH": 376,
+    "menuScroll": 19,
+    "menuOverflowY": "auto",
+    "listScroll": null,
+    "listH": null,
+    "listOverflowY": null,
+    "autoTop": 12,
+    "manageTop": 371,
+    "moreTop": 345,
+    "manageHasChevron": true,
+    "manageHasPopup": null,
+    "pinnedCount": 2,
+    "pinnedDownloaded": [
+      null,
+      null
+    ],
+    "pinnedMarked": 0,
+    "presetsCount": 3,
+    "presetsMarked": 0,
+    "presetsDownloaded": [
+      null,
+      null,
+      null
+    ]
+  },
+  "more3": {
+    "rows": 14,
+    "downloaded": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "marked": 0,
+    "searchH": 38,
+    "rowH": 28
+  },
+  "pinned12": {
+    "menuH": 376,
+    "menuScroll": 427,
+    "menuOverflowY": "auto",
+    "listScroll": null,
+    "listH": null,
+    "listOverflowY": null,
+    "autoTop": 12,
+    "manageTop": 779,
+    "moreTop": 753,
+    "manageHasChevron": true,
+    "manageHasPopup": null,
+    "pinnedCount": 10,
+    "pinnedDownloaded": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "pinnedMarked": 0,
+    "presetsCount": 3,
+    "presetsMarked": 0,
+    "presetsDownloaded": [
+      null,
+      null,
+      null
+    ]
+  },
+  "pinned12Scrolled": {
+    "menuH": 376,
+    "menuScroll": 427,
+    "menuOverflowY": "auto",
+    "listScroll": null,
+    "listH": null,
+    "listOverflowY": null,
+    "autoTop": -414,
+    "manageTop": 353,
+    "moreTop": 327,
+    "manageHasChevron": true,
+    "manageHasPopup": null,
+    "pinnedCount": 10,
+    "pinnedDownloaded": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "pinnedMarked": 0,
+    "presetsCount": 3,
+    "presetsMarked": 0,
+    "presetsDownloaded": [
+      null,
+      null,
+      null
+    ]
+  },
+  "more12": {
+    "rows": 14,
+    "downloaded": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "marked": 0,
+    "searchH": 38,
+    "rowH": 28
+  },
+  "shots": [
+    "deliverables/model-selector-2026-10-21/before/dark-menu-pinned-0.png",
+    "deliverables/model-selector-2026-10-21/before/dark-menu-pinned-3.png",
+    "deliverables/model-selector-2026-10-21/before/dark-more-models-pinned-3.png",
+    "deliverables/model-selector-2026-10-21/before/dark-more-models-customise.png",
+    "deliverables/model-selector-2026-10-21/before/dark-menu-pinned-12.png",
+    "deliverables/model-selector-2026-10-21/before/dark-menu-pinned-12-scrolled.png",
+    "deliverables/model-selector-2026-10-21/before/dark-more-models-pinned-12.png",
+    "deliverables/model-selector-2026-10-21/before/dark-more-models-search.png"
+  ]
+}
