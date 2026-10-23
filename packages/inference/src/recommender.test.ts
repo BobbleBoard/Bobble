@@ -197,7 +197,7 @@ describe('resolveTierModels (per-hardware 3-tier resolution)', () => {
       };
     };
     expect(id(6)).toEqual({
-      fast: 'qwen3.5-4b-mtp',
+      fast: 'spark-x2.6-4b',
       balanced: 'qwen3.5-4b-mtp',
       intel: 'gemma-4-e4b-it',
     });
@@ -235,9 +235,11 @@ describe('resolveTierModels (per-hardware 3-tier resolution)', () => {
     expect(resolveTierModels({ totalRamGB: 24 })).toEqual(resolveTierModels({ totalRamGB: 24 }));
   });
 
-  it('a tiny machine dedups two tiers onto the same model id', () => {
+  it('a tiny machine still gets a model that sees: fast is Spark, balanced the Qwen 4B', () => {
     const p = resolveTierModels({ totalRamGB: 6 });
-    expect(p.fast.model.id).toBe(p.balanced.model.id); // both qwen3.5-4b-mtp at <8GB
+    expect(p.fast.model.id).toBe('spark-x2.6-4b');
+    expect(p.balanced.model.id).toBe('qwen3.5-4b-mtp');
+    expect(p.balanced.vision).toBe(true);
   });
 });
 

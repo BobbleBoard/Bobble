@@ -1693,7 +1693,10 @@ const SPARK_X26_4B: CatalogModel = {
     },
   ],
   license: 'Apache-2.0',
-  minRamGB: 8,
+  // Smaller than Qwen3.5-4B on disk (4.38 vs 4.61 GB at Q8, no projector) and
+  // its KV is cheaper (27 of 36 layers keep only the last 512 tokens): the
+  // same 6GB floor.
+  minRamGB: 6,
   contextWindow: 32_768,
   input: ['text'],
   verified: true,

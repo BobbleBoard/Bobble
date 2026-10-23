@@ -359,15 +359,15 @@ export function tierDisplayName(model: CatalogModel): string {
  */
 function tierTable(tier: BudgetTier): Record<ModelTier, { modelId: string; quant: string }> {
   const S = SUB12B_DEFAULT_QUANT; // sub-12B default (Q8_0), floored by sub12bQuant
-  /* FAST is Spark-X2.6 4B from 8GB to 32GB (the user's pick, 2026-10-22, after
-     the office comparison: its decks and reports were the cleanest of the three
-     4Bs). It sees no images, so vision on these machines comes from the
-     balanced/intelligent picks. Under 8GB stays Qwen3.5-4B: Spark's own floor
-     is 8GB. */
+  /* FAST is Spark-X2.6 4B up to 32GB (the user's pick, 2026-10-22, after the
+     office comparison: its decks and reports were the cleanest of the three
+     4Bs). It sees no images, so vision comes from the balanced/intelligent
+     picks. */
   switch (tier) {
     case '<8GB':
       return {
-        fast: { modelId: 'qwen3.5-4b-mtp', quant: S },
+        fast: { modelId: 'spark-x2.6-4b', quant: S },
+        // The vision pick: Spark sees no images.
         balanced: { modelId: 'qwen3.5-4b-mtp', quant: S },
         intelligent: { modelId: 'gemma-4-e4b-it', quant: S },
       };
