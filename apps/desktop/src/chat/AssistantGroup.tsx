@@ -38,7 +38,7 @@ import { ThreadMedia } from './ThreadMedia';
 import { TurnProblemCard } from './TurnProblemCard';
 import { mediaFromToolResult, type ThreadMediaItem } from './thread-media';
 import { type CardPlace, placeTurnCards, type TurnCall, type TurnCard } from './turn-cards';
-import { describeTurnProblem } from './turn-problem';
+import { describeTurnProblem, turnEndingError } from './turn-problem';
 
 /** A View Transition name for one file's card — a CSS ident, stable per path. */
 function handoverName(path: string): string {
@@ -468,7 +468,8 @@ export function AssistantGroup({
         {renderRecord(record)}
       </div>
     );
-  const rawError = group.find((m) => m.errorMessage !== undefined)?.errorMessage;
+  // Only an error that ENDED the turn — never one it went on past (turn-problem.ts).
+  const rawError = turnEndingError(group, streaming);
   // What went wrong and its fix — or null for no error and for a turn the
   // person stopped themselves (a pause/stop is a clean end, never a problem).
   const problem = describeTurnProblem(rawError);

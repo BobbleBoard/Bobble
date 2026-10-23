@@ -81,6 +81,22 @@ const ENGINE_ERROR =
  * The problem a turn's error describes, or null when there is none to show —
  * no error, or the person stopped the turn themselves.
  */
+/**
+ * The error that ENDED a turn, or undefined. The user (2026-10-22): the "ran
+ * out of memory" card "keeps appearing and stays here even when it starts
+ * generating". An engine error mid-turn is retried (pi's auto-retry, the
+ * guardian's resume) and the turn goes on in the same group, so the first
+ * error anywhere in it is the wrong question: only the LAST assistant
+ * message's error counts, and none while the turn is still going.
+ */
+export function turnEndingError(
+  group: readonly { kind: string; errorMessage?: string }[],
+  streaming: boolean,
+): string | undefined {
+  if (streaming) return undefined;
+  return group.findLast((m) => m.kind === 'assistant')?.errorMessage;
+}
+
 export function describeTurnProblem(raw: string | undefined): TurnProblem | null {
   if (raw === undefined) return null;
   const detail = stripAnsi(raw).trim();

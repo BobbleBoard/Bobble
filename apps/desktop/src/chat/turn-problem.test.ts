@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeTurnProblem } from './turn-problem';
+import { describeTurnProblem, turnEndingError } from './turn-problem';
 
 describe('describeTurnProblem — every error a turn can end in gets a cause and a fix', () => {
   it('shows nothing for no error, or for a turn the person stopped', () => {
@@ -79,5 +79,24 @@ describe('describeTurnProblem — every error a turn can end in gets a cause and
     expect(p?.fix).toBe('retry');
     expect(p?.title).not.toMatch(/TypeError|undefined/);
     expect(p?.detail).toMatch(/TypeError/);
+  });
+});
+
+describe('turnEndingError — only the error a turn ended on', () => {
+  const ok = { kind: 'assistant' };
+  const failed = { kind: 'assistant', errorMessage: 'Compute error.' };
+  const result = { kind: 'toolResult' };
+  /* The user (2026-10-22): the out-of-memory card "stays here even when it
+     starts generating". */
+  it('drops an error the turn went on past', () => {
+    expect(turnEndingError([failed, ok], false)).toBeUndefined();
+    expect(turnEndingError([failed, result, ok], false)).toBeUndefined();
+  });
+  it('says nothing while the turn is still going, even right after a failure', () => {
+    expect(turnEndingError([ok, failed], true)).toBeUndefined();
+  });
+  it('keeps the error the turn ended on', () => {
+    expect(turnEndingError([ok, failed], false)).toBe('Compute error.');
+    expect(turnEndingError([ok, failed, result], false)).toBe('Compute error.');
   });
 });

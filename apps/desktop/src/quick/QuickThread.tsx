@@ -31,7 +31,7 @@ import {
 import { appIconSrc, useAppIconStore } from '../chat/app-icons';
 import { Markdown } from '../chat/markdown';
 import { TurnProblemCard } from '../chat/TurnProblemCard';
-import { describeTurnProblem } from '../chat/turn-problem';
+import { describeTurnProblem, turnEndingError } from '../chat/turn-problem';
 import { usePiStore } from '../state/pi-slice';
 import { copyText, openThreadInBobble, replaceSelectionWith } from './quick-panel';
 import { useQuickStore } from './quick-store';
@@ -77,9 +77,7 @@ function Reply({
   const meta = useQuickStore((s) => (answers === null ? undefined : s.turnMeta[answers]));
   const segments = useMemo(() => segmentGroup(group), [group]);
   const text = replyText(group);
-  const problem = describeTurnProblem(
-    group.find((m) => m.errorMessage !== undefined)?.errorMessage,
-  );
+  const problem = describeTurnProblem(turnEndingError(group, streaming));
   const lastIndex = segments.length - 1;
   const { copied, copy } = useCopyFeedback();
   return (
