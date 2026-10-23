@@ -535,6 +535,23 @@ export const CASES = [
       return arts;
     },
   })),
+  // ── FILES ALREADY MADE, scored by the same ruler (VQ_FILES=dir1,dir2) ────────
+  // A model comparison makes its files elsewhere (`office.py make` on each model)
+  // and hands the folders here: each pptx / docx / pdf is one case.
+  ...(process.env.VQ_FILES ?? '')
+    .split(',')
+    .filter((d) => d !== '' && existsSync(d))
+    .flatMap((dir) =>
+      readdirSync(dir)
+        .filter((f) => /\.(pptx|docx|pdf)$/.test(f))
+        .map((f) => ({
+          id: `files/${path.basename(dir)}/${f.replace(/\.[^.]+$/, '')}`,
+          what: `an existing file: ${path.basename(dir)}/${f}`,
+          run: async (_ctx, id) => [
+            { id, kind: f.split('.').pop(), file: path.join(dir, f), spec: null, office: null },
+          ],
+        })),
+    ),
   // ── REAL 4B captures, through today's pipeline ─────────────────────────────
   ...['solar-deck', 'tea-docx', 'units-pdf', 'units-chart', 'cookie-docx'].map((key) => ({
     id: `captured/${key}`,

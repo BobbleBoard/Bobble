@@ -183,6 +183,8 @@ const { app, page, shot, check, finish } = await launchApp('deep-tasks', {
     // Hidden by default (the standing rule); HEADED=1 when the user asks to watch.
     ...(process.env.HEADED === '1' ? { PI_E2E_HEADED: '1' } : {}),
     HF_HOME: path.join(homedir(), '.cache', 'huggingface'),
+    // The 3D engine installed on this Mac (chat-image-tools-probe does the same).
+    GEN3D_CACHE_DIR: path.join(homedir(), '.cache', 'bobble', 'gen3d'),
   },
   timeout: 120_000,
 });

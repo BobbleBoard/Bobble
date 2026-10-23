@@ -3582,6 +3582,17 @@ async function handle(req: LlmRequest): Promise<unknown> {
       serverPacer.setDuty(req.duty);
       return { success: true, duty: serverPacer.duty() };
     }
+    case 'record-reply-tps': {
+      /*
+       * A REPLY'S SPEED, AS THE PERSON SAW IT. The server's own timing line
+       * (parseTps) never arrives for the app's streamed requests — MEASURED
+       * 2026-10-23, metrics stayed null for every reply on both llama.cpp
+       * builds — so the low-power floor had nothing to read. pi's provider
+       * counts every reply ([pi-tps]); main hands the finished one here.
+       */
+      current?.supervisor.recordTimings({ predicted_per_second: req.tps });
+      return { success: true };
+    }
     case 'set-power': {
       /*
        * The user's choice, applied from the NEXT launch. A running server keeps

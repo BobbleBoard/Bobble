@@ -115,6 +115,8 @@ export type LlmRequestBody =
    * paused. Unlike set-power, this acts on the running server at once.
    */
   | { type: 'set-pace'; duty: number }
+  /** A finished reply's tok/s from pi's [pi-tps] lines (pi-sessions.ts). */
+  | { type: 'record-reply-tps'; tps: number }
   /** The user's chosen window per model id (settings.contextOverrides); relaunches on change. */
   | { type: 'set-context-overrides'; overrides: Record<string, number> }
   | {

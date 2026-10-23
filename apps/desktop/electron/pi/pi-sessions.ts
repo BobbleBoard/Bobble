@@ -22,6 +22,7 @@ import type {
 import { MANUAL_COMPACTION_FOCUS } from '@bobble/harness/compaction-focus';
 
 import { chatActivity } from '../activity/chat-activity';
+import { noteReplyTpsLines } from '../inference/reply-tps';
 import { takeVisionWant } from '../inference/vision-want';
 import type { PiInvokeMap } from './contract';
 
@@ -243,6 +244,8 @@ export function createPiSessions<S extends SessionSender>(deps: PiSessionsDeps<S
             stderrTail.push(text);
             if (stderrTail.length > 40) stderrTail.shift();
           }
+          // A finished reply's speed, for the status and the low-power floor.
+          noteReplyTpsLines(text);
         }
         if (event.type === 'extension_ui_request' && DIALOG_METHODS.has(event.method)) {
           pendingDialogs.set(event.id, event);

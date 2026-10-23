@@ -53,6 +53,7 @@ import type {
   ParkReason,
 } from './protocol';
 import { reapOrphanedServers } from './reap-orphans';
+import { onReplyTps } from './reply-tps';
 
 const log = createLogger('desktop:llm');
 const events = createIpcEventSender<AppEventMap>();
@@ -910,6 +911,12 @@ export function registerLlmIpc(ipcMain: IpcMain, allowSender: (event: unknown) =
   registerIpcHandlers<OrgAvatarInvokeMap>(ipcMain, orgAvatarHandlers, { allowSender });
   registerIpcHandlers<DatasetInvokeMap>(ipcMain, datasetHandlers, { allowSender });
   registerIpcHandlers<HfInvokeMap>(ipcMain, hfHandlers, { allowSender });
+  // A finished reply's speed (pi's [pi-tps], reply-tps.ts) is the server's measurement.
+  onReplyTps((tps) => {
+    void request<{ success: boolean }>({ type: 'record-reply-tps', tps }).catch(() => {
+      // No worker: nothing is running to measure.
+    });
+  });
   /*
    * Clear out any model server a PREVIOUS run left behind before standing up
    * ours. The ordered quit kills its own server correctly; a crash, a

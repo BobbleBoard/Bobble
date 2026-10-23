@@ -70,7 +70,8 @@ try {
   // the last one running into the + button.
   await page.evaluate(() => {
     const c = window.__pi_canvas();
-    for (const t of ['Activity', 'notes.md', 'chart.svg', 'brief.txt']) c.openTab({ kind: 'browser', title: t });
+    for (const t of ['Activity', 'notes.md', 'chart.svg', 'brief.txt'])
+      c.openTab({ kind: 'browser', title: t });
     c.openTab({
       kind: 'browser',
       title: 'solar-power-decade-presentation-final.pptx',
@@ -83,7 +84,9 @@ try {
   await sleep(1500);
   const strip = await page.evaluate(() => {
     const list = document.querySelector('.pd-canvas-tablist');
-    const plus = document.querySelector('.pd-canvas-tabbar [aria-label*="New tab"], .pd-canvas-tabbar [data-testid*="new-tab"]');
+    const plus = document.querySelector(
+      '.pd-canvas-tabbar [aria-label*="New tab"], .pd-canvas-tabbar [data-testid*="new-tab"]',
+    );
     const bar = document.querySelector('.pd-canvas-tabbar');
     const r = (el) => (el ? el.getBoundingClientRect().toJSON() : null);
     return {
@@ -138,7 +141,10 @@ try {
   const lowAfter = await page.getAttribute('[data-testid="engine-low-power"]', 'data-on');
   report.lowPower = { before: lowBefore, after: lowAfter, setting: settings().powerMode };
   check(lowBefore === 'yes', `low power should start on (default), was ${lowBefore}`);
-  check(lowAfter === 'no' && settings().powerMode === 'auto', `flip: ${JSON.stringify(report.lowPower)}`);
+  check(
+    lowAfter === 'no' && settings().powerMode === 'auto',
+    `flip: ${JSON.stringify(report.lowPower)}`,
+  );
   await shot('2-engine-menu-low-power-off');
   await page.click('[data-testid="engine-low-power-switch"]');
   await sleep(500);
@@ -154,8 +160,12 @@ try {
       const cs = getComputedStyle(probe);
       const out = {
         attr: document.documentElement.getAttribute('data-motion'),
-        base: getComputedStyle(document.documentElement).getPropertyValue('--pd-duration-base').trim(),
-        press: getComputedStyle(document.documentElement).getPropertyValue('--pd-press-scale').trim(),
+        base: getComputedStyle(document.documentElement)
+          .getPropertyValue('--pd-duration-base')
+          .trim(),
+        press: getComputedStyle(document.documentElement)
+          .getPropertyValue('--pd-press-scale')
+          .trim(),
         lift: getComputedStyle(document.documentElement).getPropertyValue('--pd-hover-lift').trim(),
         buttonTransition: cs.transitionDuration,
       };
@@ -174,8 +184,14 @@ try {
   await page.click('[data-testid="settings-motion"] >> text=Standard');
   await sleep(800);
   report.motionStandard = await motionNow();
-  check(report.motionStandard.attr === 'standard', `data-motion after Standard: ${report.motionStandard.attr}`);
-  check(report.motionStandard.base !== '90ms', `standard base duration: ${report.motionStandard.base}`);
+  check(
+    report.motionStandard.attr === 'standard',
+    `data-motion after Standard: ${report.motionStandard.attr}`,
+  );
+  check(
+    report.motionStandard.base !== '90ms',
+    `standard base duration: ${report.motionStandard.base}`,
+  );
   await shot('3-settings-motion-standard');
   await page.click('[data-testid="settings-motion"] >> text=Snappy');
   await sleep(500);
@@ -211,12 +227,21 @@ try {
   const s = settings();
   report.appleAfterGoogle = s.appleApps;
   check(s.googleWorkspace?.enabled === true, 'Google did not switch on');
-  check(s.appleApps?.enabled !== true, `Google switched Apple apps on: ${JSON.stringify(s.appleApps)}`);
+  check(
+    s.appleApps?.enabled !== true,
+    `Google switched Apple apps on: ${JSON.stringify(s.appleApps)}`,
+  );
   await shot('4-connectors-google-detail');
   const mark = await page.$('.pdc-detail-head svg');
   if (mark !== null) {
     const b = await mark.boundingBox();
-    if (b !== null) await crop('4-google-mark-x4', { x: b.x - 4, y: b.y - 4, width: b.width + 8, height: b.height + 8 });
+    if (b !== null)
+      await crop('4-google-mark-x4', {
+        x: b.x - 4,
+        y: b.y - 4,
+        width: b.width + 8,
+        height: b.height + 8,
+      });
   }
 } catch (e) {
   check(false, `threw: ${e instanceof Error ? e.message : e}`);
