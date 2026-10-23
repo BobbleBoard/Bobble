@@ -876,6 +876,30 @@ function registerSvgTool(pi: ExtensionAPI, bridge: GenBridge | null, engines: Sv
           );
         }
       }
+      /*
+       * NEVER DRAW OVER A FILE THAT IS THERE. MEASURED 2026-10-22, Nanbeige 3B
+       * asked for a bicycle: it wrote a fair one by hand, then ran `svg present
+       * bicycle.svg` to show it. The CLI read that as prompt "present", out
+       * bicycle.svg — so OmniSVG drew "present" over the model's drawing, and
+       * the chat showed an empty card. A show word is the present command; an
+       * existing out is refused, with the three things it could have meant.
+       */
+      if (outPath !== undefined && edit === undefined) {
+        const exists = await stat(outPath)
+          .then((st) => st.isFile())
+          .catch(() => false);
+        const rel = path.relative(root, outPath);
+        if (SHOW_WORD.test((params.prompt ?? '').trim())) {
+          return svgErr(
+            `nothing was drawn: to show ${rel}, run \`present ${rel}\` — svg draws a new picture.`,
+          );
+        }
+        if (exists) {
+          return svgErr(
+            `${rel} is already there, and svg would draw over it — nothing was drawn. To show it: \`present ${rel}\`. To change it: \`svg --edit ${rel} "what to change"\`. For a new drawing, give a new name with --out.`,
+          );
+        }
+      }
       let editPath: string | undefined;
       if (edit !== undefined) {
         editPath = path.resolve(root, edit);
@@ -999,6 +1023,10 @@ function registerSvgTool(pi: ExtensionAPI, bridge: GenBridge | null, engines: Sv
     },
   });
 }
+
+/** A prompt that asks to SEE a file rather than draw one. */
+const SHOW_WORD =
+  /^(?:present|show|open|display|view|see|preview|render)(?:\s+(?:it|this|that|the\s+(?:file|drawing|svg)))?$/i;
 
 /** A short file-safe name from the prompt, for a picture saved into a folder. */
 export function pictureName(prompt: string, index: number, count: number): string {

@@ -10,7 +10,7 @@
  * and findings presented well. similar items apply to coding … note issues
  * you find, run these deeper tests all headed."
  *
- * Real app, real model, one fresh chat per task, HEADED (PI_E2E_HEADED: the
+ * Real app, real model, one fresh chat per task, hidden unless HEADED=1 (then: the
  * window is on screen and never takes focus). Each task is a plain request a
  * person would type; what is judged is what a person would judge — did the
  * right tool get used rather than a hand-rolled substitute, did a file of the
@@ -24,6 +24,7 @@
  */
 import {
   appendFileSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -43,6 +44,22 @@ mkdirSync(SHOT_DIR, { recursive: true });
 
 /** One task: the request as typed, and what a good outcome looks like. */
 const TASKS = [
+  {
+    // tools/visual-eval/prompts/motion-graphic.txt, word for word.
+    id: 'motion',
+    prompt:
+      'Make a 6-second animated title card for our product launch: "Tidewell" with the tagline "Stop leaks before they start", in our brand teal.',
+    files: [/\.(png|apng|webm|mp4|gif)$/i],
+    tools: [/generate_video|\bmedia generate video\b/], // the tool, or its CLI line
+    present: true,
+  },
+  {
+    id: '3d',
+    prompt: 'Make a 3D model of a small wooden treasure chest and show it to me.',
+    files: [/\.glb$/i],
+    tools: [/generate_3d|\b3d generate\b/],
+    present: true,
+  },
   {
     id: 'svg',
     prompt: 'Draw a simple bicycle as an SVG drawing and show it to me.',
@@ -129,12 +146,33 @@ const TASKS = [
     present: true,
   },
 ];
-const WANT = new Set((process.env.TASKS ?? TASKS.map((t) => t.id).join(',')).split(','));
+const WANT = new Set(
+  (
+    process.env.TASKS ??
+    TASKS.filter((t) => t.id !== 'motion' && t.id !== '3d')
+      .map((t) => t.id)
+      .join(',')
+  ).split(','),
+);
 
 const home = probeHome('deep-tasks');
 writeFileSync(
   path.join(home, '.bobble', 'settings.json'),
-  `${JSON.stringify({ userMode: 'power', modelSelection: { mode: 'model', modelId: MODEL }, experimentalGeneration: true }, null, 2)}\n`,
+  `${JSON.stringify(
+    {
+      userMode: 'power',
+      modelSelection: { mode: 'model', modelId: MODEL },
+      experimentalGeneration: true,
+      moduleConnectors: { '3d': true },
+      /* One window for every model, CTX tokens (default 32k). The automatic
+         window is sized by the memory free at launch: MEASURED 2026-10-22, a
+         run launched on an idle Mac took a 10 GB server, then ran out
+         ("Compute error") once another app loaded a model. */
+      contextOverrides: { [MODEL]: Number(process.env.CTX ?? 32_768) },
+    },
+    null,
+    2,
+  )}\n`,
 );
 const { app, page, shot, check, finish } = await launchApp('deep-tasks', {
   realCache: true,
@@ -142,7 +180,8 @@ const { app, page, shot, check, finish } = await launchApp('deep-tasks', {
     HOME: home,
     PI_BIN: undefined,
     BOBBLE_GEN: '1',
-    PI_E2E_HEADED: '1',
+    // Hidden by default (the standing rule); HEADED=1 when the user asks to watch.
+    ...(process.env.HEADED === '1' ? { PI_E2E_HEADED: '1' } : {}),
     HF_HOME: path.join(homedir(), '.cache', 'huggingface'),
   },
   timeout: 120_000,
@@ -228,6 +267,21 @@ try {
     await page.keyboard.type(task.prompt);
     await page.keyboard.press('Enter');
     const t0 = Date.now();
+    // The prompt reached the chat (a held or unsent prompt is not a model failure).
+    const sent = await page
+      .waitForFunction(
+        (k) =>
+          window
+            .__pi_store()
+            .getState()
+            .messages.slice(k)
+            .some((x) => x.kind === 'user'),
+        n,
+        { timeout: 60_000, polling: 500 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    if (!sent) log(`${task.id}: the prompt was never sent — this task's result is not the model's`);
     // The turn ends when the assistant has replied with text and nothing is
     // streaming; a stuck turn ends at the cap.
     const ended = await page
@@ -235,9 +289,13 @@ try {
         (k) => {
           const s = window.__pi_store().getState();
           const m = s.messages.slice(k);
+          /* An error ends a turn too: MEASURED 2026-10-22, a "Compute error"
+             turn showed its problem card at once and this waited out the cap. */
           const replied = m.some(
             (x) =>
-              x.kind === 'assistant' && (x.blocks ?? []).some((b) => (b.text ?? '').length > 0),
+              x.kind === 'assistant' &&
+              (x.errorMessage !== undefined ||
+                (x.blocks ?? []).some((b) => (b.text ?? '').length > 0)),
           );
           return replied && !s.messages.some((x) => x.isStreaming) && s.promptInFlight !== true;
         },
@@ -246,6 +304,23 @@ try {
       )
       .then(() => true)
       .catch(() => false);
+    /* A TURN AT THE CAP IS STOPPED, as a person would stop it. Left running, it
+       kept the model busy, and the next task's prompt sat in a new chat's
+       composer unsent (2026-10-22: Qwen3.5 4B's SVG turn looped for 36 minutes,
+       and its chart and deck tasks never reached the model). */
+    if (!ended) {
+      await page.click('[data-testid="composer-stop"]', { timeout: 5000 }).catch(() => {});
+      await page
+        .waitForFunction(
+          () => {
+            const s = window.__pi_store().getState();
+            return !s.messages.some((x) => x.isStreaming) && s.promptInFlight !== true;
+          },
+          undefined,
+          { timeout: 60_000, polling: 1000 },
+        )
+        .catch(() => log('the capped turn did not stop within 60 s'));
+    }
     // Let a follow-up (present, a nudge) land.
     await sleep(6000);
     const secs = Math.round((Date.now() - t0) / 1000);
@@ -268,6 +343,11 @@ try {
                 : JSON.stringify(b.arguments ?? {}),
             error: r?.isError === true,
             result: String(r?.text ?? '').slice(0, 300),
+            // Media lands in ~/Bobble/generated, not the chat's folder: its
+            // path is only in the result.
+            paths: [...String(r?.text ?? '').matchAll(/\/[^\s'"`()]+\.[a-z0-9]{2,5}\b/gi)].map(
+              (p) => p[0],
+            ),
           });
         }
       }
@@ -282,7 +362,11 @@ try {
         calls,
         text,
         errors,
-        presented: document.querySelectorAll('[data-testid="presented"]').length,
+        // A generated picture or animation stays in its pending card's frame
+        // once done (PendingMediaCard data-done).
+        presented: document.querySelectorAll(
+          '[data-testid="presented"], [data-testid="pending-media-card"][data-done="true"]',
+        ).length,
         // The canvas's own failure text (file-tabs.ts): a tab opened for a
         // path that could not be read.
         canvasError: document.body.innerText.includes('Could not read this file')
@@ -292,6 +376,21 @@ try {
       };
     }, n);
     const files = tail.workspace ? filesUnder(tail.workspace) : [];
+    for (const p of new Set(tail.calls.flatMap((c) => c.paths))) {
+      if (tail.workspace !== null && p.startsWith(tail.workspace)) continue;
+      if (!existsSync(p) || !statSync(p).isFile()) continue;
+      const st = statSync(p);
+      files.push({ rel: p, bytes: st.size, mtime: st.mtimeMs, abs: p });
+    }
+    // Keep what it made: the probe's HOME is deleted when the app closes.
+    const keep = path.join(SHOT_DIR, `task-${task.id}-files`);
+    for (const f of files.filter((f) => (task.files ?? []).some((re) => re.test(f.rel)))) {
+      mkdirSync(keep, { recursive: true });
+      copyFileSync(
+        f.abs ?? path.join(tail.workspace ?? '', f.rel),
+        path.join(keep, path.basename(f.rel)),
+      );
+    }
     const cmdText = tail.calls.map((c) => c.command).join('\n');
     const verdicts = [];
     const ok = (name, pass, note = '') => verdicts.push({ name, pass, note });

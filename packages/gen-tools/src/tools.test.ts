@@ -505,6 +505,32 @@ describe('generate_svg tool', () => {
     const res = await runSvg(collectSvgTools(new FakeBridge()), {});
     expect(details(res).ok).toBe(false);
   });
+
+  /* MEASURED 2026-10-22: `svg present bicycle.svg` drew "present" over the
+     bicycle the model had written by hand. */
+  it('never draws over a file that is there, and sends a show word to present', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'pd-svg-out-'));
+    const was = process.env.BOBBLE_WORKSPACE_ROOT;
+    process.env.BOBBLE_WORKSPACE_ROOT = root;
+    try {
+      writeFileSync(path.join(root, 'bicycle.svg'), '<svg/>');
+      const bridge = new FakeBridge().on('generateSvg', okSvg);
+      const tools = collectSvgTools(bridge);
+      const show = await runSvg(tools, { prompt: 'present', out: 'bicycle.svg' });
+      expect(details(show).error).toMatch(/to show bicycle\.svg, run `present bicycle\.svg`/);
+      const over = await runSvg(tools, { prompt: 'a red bicycle, flat', out: 'bicycle.svg' });
+      expect(details(over).error).toMatch(/bicycle\.svg is already there/);
+      expect(details(over).error).toContain('svg --edit bicycle.svg');
+      expect(bridge.calls).toHaveLength(0);
+      expect(readFileSync(path.join(root, 'bicycle.svg'), 'utf8')).toBe('<svg/>');
+      // A new name still draws.
+      const fresh = await runSvg(tools, { prompt: 'a red bicycle, flat', out: 'bike-2.svg' });
+      expect(details(fresh).ok).toBe(true);
+    } finally {
+      if (was === undefined) delete process.env.BOBBLE_WORKSPACE_ROOT;
+      else process.env.BOBBLE_WORKSPACE_ROOT = was;
+    }
+  });
 });
 
 describe('saveOutputs', () => {
