@@ -1,0 +1,51 @@
+/*
+ * SNAPPY MOTION — one block, one switch.
+ *
+ * The user (2026-10-22): "making all hover animations much more subtle, and
+ * make everything animations and all really snappy and not much click
+ * animation or anything, quicker everything, much more subtle everything, not
+ * non existing though. we just try this, ensure it's revertible or changable
+ * easily, applies to everything".
+ *
+ * Every component already moves on the motion tokens (themes.css: durations,
+ * curves, press scale, menu and dialog entrances) and the hover lift/nudge
+ * (hover.css). So the whole trial is these values, laid over whichever theme
+ * is on, while <html data-motion="snappy"> (Settings → Appearance → Motion;
+ * App.tsx sets the attribute). "Standard" removes the attribute's effect and
+ * everything moves as it did. To tune the trial, change the numbers here.
+ *
+ * What it does: about half the time for every transition and entrance; no
+ * overshoot (the spring settles like the entrance curve); a hover that still
+ * answers — the wash is unchanged, the lift a half pixel, the sidebar nudge
+ * one — and a press that barely dips.
+ *
+ * The extra attribute selectors out-rank the theme blocks
+ * (:root[data-flavor][data-mode]) whatever order the sheets load in.
+ */
+:root[data-motion="snappy"][data-flavor][data-mode] {
+  --pd-duration-fast: 60ms;
+  --pd-duration-base: 90ms;
+  --pd-duration-slow: 150ms;
+  --pd-duration-dialog-in: 150ms;
+  --pd-duration-dialog-out: 90ms;
+  --pd-duration-menu: 90ms;
+  --pd-duration-toast: 150ms;
+
+  --pd-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --pd-easing-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --pd-easing-press: cubic-bezier(0.2, 0, 0, 1);
+  --pd-easing-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --pd-easing-toast: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --pd-press-scale: 0.99;
+  --pd-press-scale-small: 0.985;
+
+  --pd-menu-enter-distance: 2px;
+  --pd-menu-enter-scale: 0.995;
+  --pd-dialog-enter-scale: 0.99;
+  --pd-dialog-enter-translate: 4px;
+  --pd-toast-enter-y: -4px;
+
+  --pd-hover-lift: -0.5px;
+  --pd-hover-nudge: 1px;
+}

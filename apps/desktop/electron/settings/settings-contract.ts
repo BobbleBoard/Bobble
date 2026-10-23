@@ -101,6 +101,19 @@ export type PowerMode = 'auto' | 'full' | 'low';
 export const POWER_MODES = ['auto', 'full', 'low'] as const satisfies readonly PowerMode[];
 
 /**
+ * How the interface moves (Settings → Appearance). The user (2026-10-22):
+ * "making all hover animations much more subtle, and make everything
+ * animations and all really snappy and not much click animation … quicker
+ * everything, much more subtle everything, not non existing though. we just
+ * try this, ensure it's revertible". 'snappy' is the trial: shorter
+ * durations, no overshoot, a whisper of hover and press (packages/ui
+ * styles/motion.css, one block keyed on <html data-motion>). 'standard' is
+ * the motion as it was.
+ */
+export type MotionStyle = 'snappy' | 'standard';
+export const MOTION_STYLES = ['snappy', 'standard'] as const satisfies readonly MotionStyle[];
+
+/**
  * Preferred local inference engine (round-12 #4 — the Model Manager's "Prefer MLX
  * (experimental)" toggle). `llamacpp` = the default GGUF backend; `mlx` opts into
  * the Apple-Silicon MLX backend (its foundation lands in a later wave — this is
@@ -375,6 +388,8 @@ export interface DesktopSettings extends FeatureSettings {
   workMode: WorkMode;
   /** How hard the app may push this machine (see {@link PowerMode}). */
   powerMode: PowerMode;
+  /** How the interface moves (see {@link MotionStyle}). */
+  motion: MotionStyle;
   /**
    * Draw the status pill beside the phantom cursor during computer use.
    *
@@ -551,6 +566,7 @@ export interface DesktopSettingsPatch extends FeatureSettingsPatch {
   specialistToolInterface?: ToolInterface;
   workMode?: WorkMode;
   powerMode?: PowerMode;
+  motion?: MotionStyle;
   /** Full replacement per engine id; an absent id keeps its current config. */
   engineLaunch?: EngineLaunchSettings;
   portableKnobs?: Record<string, EngineFlagValue>;

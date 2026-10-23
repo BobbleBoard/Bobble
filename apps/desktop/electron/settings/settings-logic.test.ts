@@ -451,3 +451,14 @@ describe('samplingSidecar — the thinking cap the user set, and only that', () 
     expect(samplingSidecar(old).reasoningBudgetMessage).toBeUndefined();
   });
 });
+
+/* The snappy-motion trial (the user, 2026-10-22: "ensure it's revertible or
+   changable easily"): one setting, snappy unless the person picks standard. */
+describe('motion', () => {
+  it('is snappy by default and for anything it does not know, standard when chosen', () => {
+    expect(clampSettings({}).motion).toBe('snappy');
+    expect(clampSettings({ motion: 'bouncy' }).motion).toBe('snappy');
+    expect(clampSettings({ motion: 'standard' }).motion).toBe('standard');
+    expect(mergeSettingsPatch(clampSettings({}), { motion: 'standard' }).motion).toBe('standard');
+  });
+});

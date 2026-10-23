@@ -66,6 +66,38 @@ function CodeFontField() {
   );
 }
 
+/**
+ * HOW THE INTERFACE MOVES — the snappy trial's switch (settings-contract
+ * MotionStyle; packages/ui styles/motion.css).
+ */
+function MotionSection() {
+  const motion = useSettingsStore((st) => st.settings.motion);
+  const update = useSettingsStore((st) => st.update);
+  return (
+    <SettingSection description="How quickly things move, and how much a hover or a click shows.">
+      <SettingRow
+        label="Motion"
+        hint={
+          motion === 'snappy'
+            ? 'Quick and quiet: short transitions, a light hover, a barely-there click.'
+            : 'The fuller motion: softer entrances, a lift on hover, a press you can see.'
+        }
+      >
+        <SegmentedControl
+          aria-label="Motion"
+          data-testid="settings-motion"
+          value={motion}
+          onValueChange={(v) => void update({ motion: v === 'standard' ? 'standard' : 'snappy' })}
+          options={[
+            { value: 'snappy', label: 'Snappy' },
+            { value: 'standard', label: 'Standard' },
+          ]}
+        />
+      </SettingRow>
+    </SettingSection>
+  );
+}
+
 export function AppearancePanel() {
   const settings = useSettingsStore((s) => s.settings);
   const update = useSettingsStore((s) => s.update);
@@ -93,6 +125,8 @@ export function AppearancePanel() {
           />
         </SettingRow>
       </SettingSection>
+
+      <MotionSection />
 
       <SettingSection
         title="Code appearance"

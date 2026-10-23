@@ -47,6 +47,7 @@ const DEFAULTS: DesktopSettings = {
   specialistToolInterface: 'bash-cli',
   workMode: 'work',
   powerMode: 'low',
+  motion: 'snappy',
   showComputerUseStatusPill: true,
   /*
    * ON BY DEFAULT — and they now MEAN something.
@@ -249,6 +250,21 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     set({ settings });
   },
 }));
+
+/*
+ * HOW THE INTERFACE MOVES, IN EVERY WINDOW. The motion setting is one
+ * attribute on <html> (packages/ui styles/motion.css re-values the motion
+ * tokens under it); set here, beside the setting, so the main window, the
+ * quick panel and a popped-out canvas all follow it, the moment it changes.
+ */
+function applyMotion(motion: DesktopSettings['motion']): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.setAttribute('data-motion', motion);
+}
+applyMotion(useSettingsStore.getState().settings.motion);
+useSettingsStore.subscribe((s, prev) => {
+  if (s.settings.motion !== prev.settings.motion) applyMotion(s.settings.motion);
+});
 
 /**
  * userMode API (round-12 #4). The single source of truth for the app's

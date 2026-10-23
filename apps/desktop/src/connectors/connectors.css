@@ -209,7 +209,7 @@
     opacity var(--pd-duration-base) var(--pd-easing-standard);
 }
 .pdc-tile:hover {
-  transform: translateY(-1px);
+  transform: translateY(var(--pd-hover-lift, -1px));
 }
 .pdc-tile[data-state="off"] {
   opacity: 0.45;

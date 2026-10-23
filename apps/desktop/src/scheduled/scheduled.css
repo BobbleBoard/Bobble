@@ -150,7 +150,7 @@
 }
 
 .sd-strip-tile:hover {
-  transform: translateY(-1px);
+  transform: translateY(var(--pd-hover-lift, -1px));
 }
 
 .sd-strip-tile[data-state="paused"],

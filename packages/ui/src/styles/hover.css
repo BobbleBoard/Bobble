@@ -27,7 +27,7 @@
  * lift a hair; the press (:active) settles them back to the baseline so the
  * dip reads as a press against the lift. */
 .pd-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
+  transform: translateY(var(--pd-hover-lift, -1px));
 }
 
 .pd-btn:active:not(:disabled) {
@@ -36,7 +36,7 @@
 
 /* Suggestion chips are button-shaped pills — same lift. */
 button.pd-chip:hover:not(:disabled) {
-  transform: translateY(-1px);
+  transform: translateY(var(--pd-hover-lift, -1px));
 }
 
 button.pd-chip:active:not(:disabled) {
@@ -47,7 +47,7 @@ button.pd-chip:active:not(:disabled) {
  * better nudged than raised). Sidebar rows nudge on pointer hover only, never
  * on the keyboard/selected wash, so keyboard nav stays still. */
 .pd-sidebar-row:hover {
-  transform: translateX(2px);
+  transform: translateX(var(--pd-hover-nudge, 2px));
 }
 
 /*

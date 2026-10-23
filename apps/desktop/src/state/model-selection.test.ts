@@ -49,6 +49,7 @@ const base: DesktopSettings = {
   specialistToolInterface: 'bash-cli',
   workMode: 'chat',
   powerMode: 'auto',
+  motion: 'snappy',
   showComputerUseStatusPill: true,
   engineLaunch: {},
   portableKnobs: {},

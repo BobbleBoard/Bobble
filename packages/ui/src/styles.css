@@ -48,3 +48,6 @@
 /* One-shot reverse-on-leave hover system — imported last so its :hover
  * transform/wash rules layer over each family's own hover grammar. */
 @import "./styles/hover.css";
+/* Snappy motion: the motion tokens and hover moves, re-valued while
+ * <html data-motion="snappy"> — after everything it re-values. */
+@import "./styles/motion.css";

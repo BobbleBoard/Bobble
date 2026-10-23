@@ -6121,7 +6121,7 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
 .pd-studio-starter:hover {
   background: var(--pd-bg-hover);
   border-color: color-mix(in oklab, var(--pd-text-primary) 22%, transparent);
-  transform: translateY(-1px);
+  transform: translateY(var(--pd-hover-lift, -1px));
 }
 /* The glyph, in the same muted ink as the room's big one — a family, not a
    second accent competing with the run button. Opaque, mixed toward the card's

@@ -34,6 +34,7 @@ import {
   MCP_MODES,
   type McpMode,
   MODEL_SELECTION_TIERS,
+  MOTION_STYLES,
   type ModelSelection,
   type ModelSelectionTier,
   type ModelSpecChoice,
@@ -138,6 +139,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
      "switch default to low power mode". The machine stays usable out of the
      box; a person who wants a run pushed picks 'full' for it. */
   powerMode: 'low',
+  motion: 'snappy',
   showComputerUseStatusPill: true,
   // Training is the one capability off by default: nothing shows it until its
   // view ships (TR-5), and then it is something a person turns on.
@@ -414,6 +416,7 @@ export function clampSettings(raw: unknown): DesktopSettings {
     ),
     workMode: oneOf(o.workMode, WORK_MODES, d.workMode),
     powerMode: oneOf(o.powerMode, POWER_MODES, d.powerMode),
+    motion: oneOf(o.motion, MOTION_STYLES, d.motion),
     showComputerUseStatusPill: bool(o.showComputerUseStatusPill, d.showComputerUseStatusPill),
     // 0 and negatives mean "derive one from the machine", which is what absent
     // means too — so they normalise to the same thing rather than to a promise
