@@ -1663,6 +1663,14 @@ const NANBEIGE42_3B: CatalogModel = {
   input: ['text'],
   verified: true,
   engine: 'llamacpp',
+  /* Its DSpark head is the default once it is on disk — and it needs the newer
+     llama.cpp: on the pin (b10603) the first request aborts ("layer input
+     tensor is null", Nanbeige's graph there does not hand DSpark the layers it
+     reads). MEASURED 2026-10-23, M5 Pro, Q8_0, three prompts
+     (tools/speed-bench): 35.7 tok/s plain on either build, 57.1 with DSpark
+     on b11756 (27% of drafted tokens taken). */
+  spec: 'dspark',
+  engineVariant: 'upstream-b11756',
   publisher: { handle: 'bartowski', reliable: true },
   tier: 'fast',
   quantRange: 'IQ2_M–Q8_0',

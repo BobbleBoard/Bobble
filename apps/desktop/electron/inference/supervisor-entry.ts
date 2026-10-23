@@ -1527,6 +1527,19 @@ function userProfileFor(model: CatalogModel): LaunchProfile | null {
  */
 function defaultProfile(model: CatalogModel): LaunchProfile {
   if (model.spec === 'eagle3') return { engine: 'llamacpp', spec: 'eagle3' };
+  /*
+   * A DRAFTER THE CATALOGUE DECLARES, AND THAT IS ON DISK, IS USED. Before,
+   * only Calibrate ever reached one, so a model downloaded with its drafter
+   * ran without it. MEASURED 2026-10-23 on the M5 Pro: Nanbeige 4.2 3B Q8_0
+   * 35.7 tok/s plain, 57.1 with its DSpark head (llama.cpp b11756);
+   * MiniCPM5 2B 84 tok/s with DSpark on the pin.
+   */
+  if (
+    (model.spec === 'dspark' || model.spec === 'dflash') &&
+    draftPathFor(model, model.spec) !== undefined
+  ) {
+    return { engine: 'llamacpp', spec: model.spec };
+  }
   // "MTP" only when the model HAS a head: the launch never passed MTP flags to
   // a model without one, but the profile said MTP and the engine menu showed
   // "Nanbeige 4.2 3B · llama.cpp · MTP" for a model that has no such thing.
