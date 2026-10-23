@@ -63,7 +63,7 @@ describe('the Low power switch', () => {
     expect(row()?.getAttribute('data-on')).toBe('no');
     await flip();
     expect(seen).toEqual(['auto', 'low']);
-    expect(row()?.textContent).toContain('fans stay quiet');
+    expect(row()?.textContent).toContain('never under 30 tok/s');
   });
 
   it('reads Full speed as off', () => {

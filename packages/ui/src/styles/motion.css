@@ -46,6 +46,9 @@
   --pd-dialog-enter-translate: 4px;
   --pd-toast-enter-y: -4px;
 
+  /* The button's focus ring and sheen (button.css; 200ms when unset). */
+  --pd-duration-ring: 90ms;
+
   --pd-hover-lift: -0.5px;
   --pd-hover-nudge: 1px;
 }

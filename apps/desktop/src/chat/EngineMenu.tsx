@@ -593,7 +593,7 @@ export function LowPowerRow() {
         <span className="pd-engine-row-name">Low power</span>
         <span className="pd-engine-row-sub" data-testid="engine-low-power-line">
           {on
-            ? 'Paced so the fans stay quiet. Slower replies.'
+            ? 'Paced so the fans stay quiet, never under 30 tok/s.'
             : mode === 'full'
               ? 'Full speed, always.'
               : 'Full speed, easing off only if the Mac struggles.'}

@@ -382,6 +382,7 @@ function GoogleAccounts({
   reading,
   keyAccount,
   onSignOut,
+  onAdvanced,
   busy,
 }: {
   /** Bobble may read Mail: only then is Mail asked. */
@@ -389,6 +390,8 @@ function GoogleAccounts({
   /** The account signed in with the person's own key, if any. */
   keyAccount: string | null;
   onSignOut: () => void;
+  /** The setup sheet, for the own-key route (Drive and Docs through Google's API). */
+  onAdvanced: () => void;
   busy: boolean;
 }): JSX.Element {
   const [accounts, setAccounts] = useState<string[] | null>(null);
@@ -477,6 +480,15 @@ function GoogleAccounts({
           <IconExternal size={13} />
         </Button>
         {checking ? <span className="text-footnote text-text-muted">Looking…</span> : null}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onAdvanced}
+          data-testid="google-advanced-setup"
+          className="text-text-muted"
+        >
+          Advanced
+        </Button>
       </span>
     </section>
   );
@@ -560,6 +572,7 @@ export function GoogleWorkspaceRow({
             reading={throughMac}
             keyAccount={signedIn ? (status?.account ?? null) : null}
             onSignOut={() => void signOut()}
+            onAdvanced={openSetup}
             busy={busy !== null}
           />
         </div>

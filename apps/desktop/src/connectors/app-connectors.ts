@@ -266,11 +266,12 @@ export async function setAppConnector(id: string, on: boolean): Promise<void> {
   }
   if (id === GOOGLE_WORKSPACE_ID) {
     await setGoogleWorkspace({ enabled: on });
+    /* Google arrives through Mail, Calendar and Contacts: the Mac is asked for
+       them once, and the connector's own page lists the accounts with Add
+       account (the user, 2026-10-22: "manage active account(s) in a list right
+       there in the connector"). No sheet over it; its Advanced link opens one. */
     if (on && useAppConnectorsStore.getState().google?.signedIn !== true) {
-      // Google arrives through Mail, Calendar and Contacts; the sheet shows
-      // whether the account is on this Mac yet and adds it if not.
       await turnOnGoogleThroughMac();
-      useAppConnectorsStore.getState().openGoogleSetup();
     }
   }
 }

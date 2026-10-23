@@ -20,6 +20,7 @@
 import { create } from 'zustand';
 import type { HarnessDetected } from '../../electron/ipc-contract';
 import {
+  ENGINES,
   type EngineSpec,
   type HostCapabilities,
   installPrerequisites,
@@ -36,6 +37,16 @@ export { type SetupPlan, setupPlan } from './onboarding-logic';
 export const START_MODEL_ID = 'spark-x2.6-4b';
 /** Its name as a person reads it. */
 export const START_MODEL_NAME = 'Spark-X2.6 4B';
+
+/**
+ * The engine the start model runs on. Spark-X2.6 4B has no MLX twin, so it is
+ * llama.cpp (its build for Spark arrives with the model) — never the Mac's
+ * "fastest" engine, which on Apple Silicon is an MLX one this model cannot
+ * use, and a gigabyte more to wait for before the first answer.
+ */
+function startEngine(host: HostCapabilities): EngineSpec {
+  return ENGINES.find((e) => e.id === 'llamacpp') ?? recommendedEngine(host);
+}
 
 export type SetupPhase = 'idle' | 'working' | 'done' | 'failed';
 
@@ -96,7 +107,7 @@ export const useFirstRunSetup = create<FirstRunSetupState>((set, get) => ({
       set({
         checked: true,
         host,
-        engine: recommendedEngine(host),
+        engine: startEngine(host),
         installedEngineIds: new Set(engines.engines.filter((e) => e.installed).map((e) => e.id)),
         harnesses,
       });

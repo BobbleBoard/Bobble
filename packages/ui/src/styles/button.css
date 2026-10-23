@@ -35,7 +35,7 @@
   outline-offset: 2px;
   /* transform is the one-shot hover-lift channel (values in hover.css). */
   transition:
-    outline-color 200ms var(--pd-easing-standard),
+    outline-color var(--pd-duration-ring, 200ms) var(--pd-easing-standard),
     color var(--pd-duration-base) var(--pd-easing-standard),
     opacity var(--pd-duration-base) var(--pd-easing-standard),
     transform var(--pd-duration-base) var(--pd-easing-spring);
@@ -105,7 +105,7 @@
     transparent
   );
   opacity: 0;
-  transition: opacity 200ms var(--pd-easing-enter);
+  transition: opacity var(--pd-duration-ring, 200ms) var(--pd-easing-enter);
 }
 
 /*
