@@ -419,7 +419,6 @@ function GoogleAccounts({
   const none = keyAccount === null && accounts !== null && onMac.length === 0;
   return (
     <section className="flex flex-col gap-2" data-testid="google-accounts">
-      <h3 className="m-0 text-footnote font-medium text-text-secondary">Accounts</h3>
       {onMac.length > 0 || keyAccount !== null ? (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {keyAccount !== null ? (

@@ -460,7 +460,7 @@ function Detail({
             <>
               <TrySection item={item} tools={tools} />
               <section>
-                <SectionTitle>{item.id === 'apple-apps' ? 'Apps' : 'Account'}</SectionTitle>
+                <SectionTitle>{item.id === 'apple-apps' ? 'Apps' : 'Accounts'}</SectionTitle>
                 <AppConnectorDetail id={item.id} />
               </section>
               <ToolsSection item={item} actions={actions} mode={cat.mode} />
