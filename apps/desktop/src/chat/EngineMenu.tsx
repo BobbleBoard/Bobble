@@ -576,6 +576,40 @@ export function VisionRow({ onNote }: { onNote: (text: string | null) => void })
   );
 }
 
+/**
+ * LOW POWER, ONE SWITCH AWAY. The user (2026-10-22): "low power mode should be
+ * easily toggleable from the gpu icon in the top left". The same setting as
+ * Settings → Engines → Power: on is "Stay light" (the fans steer a paced
+ * server), off is Adaptive (full speed unless the Mac is actually struggling).
+ * Full speed stays a Settings choice.
+ */
+export function LowPowerRow() {
+  const mode = useSettingsStore((s) => s.settings.powerMode);
+  const update = useSettingsStore((s) => s.update);
+  const on = mode === 'low';
+  return (
+    <div className="pd-engine-vision" data-testid="engine-low-power" data-on={on ? 'yes' : 'no'}>
+      <span className="pd-engine-vision-text">
+        <span className="pd-engine-row-name">Low power</span>
+        <span className="pd-engine-row-sub" data-testid="engine-low-power-line">
+          {on
+            ? 'Paced so the fans stay quiet. Slower replies.'
+            : mode === 'full'
+              ? 'Full speed, always.'
+              : 'Full speed, easing off only if the Mac struggles.'}
+        </span>
+      </span>
+      <Switch
+        size="sm"
+        checked={on}
+        aria-label="Low power"
+        data-testid="engine-low-power-switch"
+        onCheckedChange={(v) => void update({ powerMode: v ? 'low' : 'auto' })}
+      />
+    </div>
+  );
+}
+
 export function EngineMenu() {
   const [open, setOpen] = useState(false);
   const [host, setHost] = useState<HostCapabilities | null>(null);
@@ -748,6 +782,7 @@ export function EngineMenu() {
             </div>
           </div>
           <VisionRow onNote={setNote} />
+          <LowPowerRow />
           {model !== null && model !== undefined && record === null && !running ? (
             /* Per model: a model that has never been measured says so, whatever
                another model's verdict was. */
