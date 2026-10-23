@@ -31,7 +31,7 @@
  *      mistakes one round-trip at a time, and each round cost minutes.
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -285,6 +285,24 @@ export function diagnoseEdit(fileText: string, edits: EditEntry[], fileName: str
 }
 
 /**
+ * AN EDIT THAT IS REALLY A NEW FILE.
+ *
+ * MEASURED 2026-10-22, Qwen3.5-4B asked for a bar chart: 145 calls in twelve
+ * minutes, 105 of them `edit {path: "chart.json", edits: [{oldText: "", newText:
+ * "{…the whole spec…}"}]}` on a file that did not exist. All it ever got back
+ * was "File not found: …" — true, and no help: nothing in it says that `edit`
+ * cannot make a file or which tool can. Its title-card run opened the same
+ * way. Said here, at the call, with the exact call to make instead.
+ */
+export function newFileNote(rawPath: string): string {
+  return [
+    '',
+    `There is no ${rawPath} yet, and \`edit\` only changes a file that already exists.`,
+    `To make it, call \`write\` with {"path": ${JSON.stringify(rawPath)}, "content": …} — the whole file as content; your newText is that content.`,
+  ].join('\n');
+}
+
+/**
  * The `tool_result` entry point: pull `path` + `edits` off the rejected call,
  * read the file back and diagnose. Returns '' on anything unexpected — a failed
  * edit is already a bad moment, and a thrown diagnostic would replace a real
@@ -294,6 +312,7 @@ export function diagnoseEditFailure(
   input: Record<string, unknown>,
   cwd?: string,
   readText: (file: string) => string = (file) => readFileSync(file, 'utf8'),
+  exists: (file: string) => boolean = existsSync,
 ): string {
   try {
     const raw = input.path;
@@ -309,6 +328,7 @@ export function diagnoseEditFailure(
     const file = path.isAbsolute(expanded)
       ? expanded
       : path.resolve(cwd ?? process.cwd(), expanded);
+    if (!exists(file)) return newFileNote(raw);
     return diagnoseEdit(readText(file), edits as EditEntry[], path.basename(file));
   } catch {
     return '';

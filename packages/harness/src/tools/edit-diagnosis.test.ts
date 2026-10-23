@@ -170,10 +170,15 @@ describe('diagnoseEditFailure', () => {
    */
   it('expands ~ before reading, or it silently diagnoses nothing', () => {
     const seen: string[] = [];
-    const note = diagnoseEditFailure(args('~/bobble-testbed/buggyapp/app.py'), undefined, (f) => {
-      seen.push(f);
-      return APP;
-    });
+    const note = diagnoseEditFailure(
+      args('~/bobble-testbed/buggyapp/app.py'),
+      undefined,
+      (f) => {
+        seen.push(f);
+        return APP;
+      },
+      () => true,
+    );
     expect(seen[0]?.startsWith('~')).toBe(false);
     expect(seen[0]).toBe(path.join(os.homedir(), 'bobble-testbed/buggyapp/app.py'));
     expect(note).toContain('Column');
@@ -181,10 +186,15 @@ describe('diagnoseEditFailure', () => {
 
   it('resolves a relative path against the workspace, not the process cwd', () => {
     const seen: string[] = [];
-    diagnoseEditFailure(args('app.py'), '/work/space', (f) => {
-      seen.push(f);
-      return APP;
-    });
+    diagnoseEditFailure(
+      args('app.py'),
+      '/work/space',
+      (f) => {
+        seen.push(f);
+        return APP;
+      },
+      () => true,
+    );
     expect(seen[0]).toBe('/work/space/app.py');
   });
 
@@ -192,10 +202,30 @@ describe('diagnoseEditFailure', () => {
    * real error message with a worse one. */
   it('says nothing when the file cannot be read', () => {
     expect(
-      diagnoseEditFailure(args('/nope/app.py'), undefined, () => {
-        throw new Error('ENOENT');
-      }),
+      diagnoseEditFailure(
+        args('/nope/app.py'),
+        undefined,
+        () => {
+          throw new Error('EACCES');
+        },
+        () => true,
+      ),
     ).toBe('');
+  });
+
+  /* MEASURED 2026-10-22: 105 `edit`s with an empty oldText on a chart.json that
+   * did not exist, each answered only "File not found". */
+  it('a file that is not there: says edit cannot make it and gives the write call', () => {
+    const note = diagnoseEditFailure(
+      { path: 'chart.json', edits: [{ oldText: '', newText: '{"title": "Units"}' }] },
+      '/work/space',
+      () => {
+        throw new Error('ENOENT');
+      },
+      () => false,
+    );
+    expect(note).toContain('There is no chart.json yet');
+    expect(note).toContain('call `write` with {"path": "chart.json", "content": …}');
   });
 
   it('says nothing when the arguments are not an edit call', () => {
