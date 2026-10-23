@@ -245,10 +245,10 @@ export async function fetchAccountEmail(fetchFn: FetchLike, accessToken: string)
 export function authErrorText(error: unknown): string {
   if (error instanceof GoogleAuthError) {
     if (error.code === 'invalid_grant') {
-      return 'Google signed Bobble out. Sign in again in Settings → Extensions → Google Workspace.';
+      return 'Google signed Bobble out. Sign in again in Settings → Extensions → Google.';
     }
     if (error.code === 'invalid_client' || error.code === 'unauthorized_client') {
-      return 'Google does not accept this sign-in key any more (it may have been deleted in Google Cloud). Add a Desktop app key again in Settings → Extensions → Google Workspace.';
+      return 'Google does not accept this sign-in key any more (it may have been deleted in Google Cloud). Add a Desktop app key again in Settings → Extensions → Google.';
     }
     if (error.code === 'offline')
       return 'Google commands need the internet, and this Mac is offline.';

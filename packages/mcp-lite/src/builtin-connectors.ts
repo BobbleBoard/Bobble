@@ -289,8 +289,8 @@ const APPLE_APPS_DESCRIPTION =
   'and send a message only after you say yes. Everything stays on this Mac.';
 
 const GOOGLE_WORKSPACE_DESCRIPTION =
-  'Gmail, Calendar, Drive, Docs, Sheets, Tasks and Contacts in your Google account. You sign in ' +
-  'once with your own key; Bobble talks to Google straight from this Mac.';
+  'Gmail, Google Calendar and contacts from the Google accounts on this Mac, each added once ' +
+  "with Google's own sign-in. Bobble talks to Google straight from this Mac.";
 
 /**
  * THE APP CONNECTORS (`kind:'app'`) — the user (2026-10-09): "have a google
@@ -344,7 +344,7 @@ export const APPLE_APPS_CONNECTOR: KnownConnector = {
 
 export const GOOGLE_WORKSPACE_CONNECTOR: KnownConnector = {
   id: 'google-workspace',
-  name: 'Google Workspace',
+  name: 'Google',
   icon: '',
   category: 'comms',
   description: GOOGLE_WORKSPACE_DESCRIPTION,
@@ -373,7 +373,7 @@ export const GOOGLE_WORKSPACE_CONNECTOR: KnownConnector = {
   ],
   template: {
     id: 'google-workspace',
-    name: 'Google Workspace',
+    name: 'Google',
     icon: '',
     description: GOOGLE_WORKSPACE_DESCRIPTION,
     command: '',

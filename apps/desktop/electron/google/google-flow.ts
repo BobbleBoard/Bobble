@@ -116,7 +116,7 @@ export class TokenMinter {
     const refreshToken = await this.store.refreshToken();
     if (client === null || refreshToken === null) {
       throw new Error(
-        'Google Workspace is not signed in. The user signs in in Settings → Extensions → Google Workspace.',
+        'Google is not signed in. The user signs in in Settings → Extensions → Google.',
       );
     }
     try {

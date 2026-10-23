@@ -130,6 +130,10 @@ describe('detectApps', () => {
         viewBox: '52 42 88 66',
         colours: ['#4285f4', '#34a853', '#fbbc04', '#ea4335', '#c5221f'],
       },
+      'google-workspace': {
+        viewBox: '0 0 48 48',
+        colours: ['#EA4335', '#4285F4', '#FBBC05', '#34A853'],
+      },
       'google-calendar': {
         viewBox: '0 0 200 200',
         colours: ['#1A73E8', '#EA4335', '#34A853', '#4285F4', '#188038', '#FBBC04', '#1967D2'],

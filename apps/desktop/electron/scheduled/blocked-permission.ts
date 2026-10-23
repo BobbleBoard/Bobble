@@ -41,7 +41,7 @@ export function blockedPermission(text: string): string | null {
       s,
     )
   ) {
-    return 'a Google sign-in (Settings › Extensions › Google Workspace)';
+    return 'a Google sign-in (Settings › Extensions › Google)';
   }
   if (/is turned off in the google cloud project/.test(s)) {
     return "a Google API in the sign-in key's Google Cloud project (the result names it and links to it)";

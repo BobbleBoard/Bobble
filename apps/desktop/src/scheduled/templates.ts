@@ -43,7 +43,7 @@ export interface TaskTemplate {
 
 /** What a `needsApps` template says when neither connector is on. */
 export const NEEDS_APPS_NOTE =
-  'Needs Apple apps or Google Workspace — turn one on in Settings → Extensions';
+  'Needs Apple apps or Google — turn one on in Settings → Extensions';
 
 /** The words that open each personal brief: whichever connector is on. */
 const USE_APPS =

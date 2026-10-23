@@ -159,21 +159,21 @@ export function statusText(
 ): string {
   if (state === 'off') {
     return (
-      'Google Workspace is OFF, so Gmail, Google Calendar, Drive, Docs, Sheets, Tasks and Contacts ' +
+      'Google is OFF, so Gmail, Google Calendar, Drive, Docs, Sheets, Tasks and Contacts ' +
       `cannot be reached right now. The user turns it on in ${SETTINGS_PLACE} (it takes a one-time ` +
       'sign-in). Tell the user that in one line; do not try another way in.'
     );
   }
   if (state === 'setup') {
     return (
-      `Google Workspace is switched on but not signed in yet${detail?.needs !== undefined ? ` (${detail.needs})` : ''}. ` +
+      `Google is switched on but not signed in yet${detail?.needs !== undefined ? ` (${detail.needs})` : ''}. ` +
       `The user finishes it in ${SETTINGS_PLACE}: they add their own Google sign-in key and sign in once. ` +
       'Tell them that in one line.'
     );
   }
   const names = (detail?.services ?? []).map((s) => GOOGLE_SERVICE_NAMES[s]).join(', ');
   const lines = [
-    `Google Workspace is ON${detail?.account ? ` as ${detail.account}` : ''}: ${names || 'no services ticked'}` +
+    `Google is ON${detail?.account ? ` as ${detail.account}` : ''}: ${names || 'no services ticked'}` +
       ` (${detail?.access === 'read' ? 'read only' : 'read and write'}).`,
   ];
   if ((detail?.missing ?? []).length > 0) {
@@ -270,12 +270,12 @@ export function registerGoogleWorkspace(
 
   shareTool(pi, {
     name: GOOGLE_STATUS_TOOL,
-    label: 'Google Workspace status',
+    label: 'Google status',
     description:
       state === 'on'
         ? 'Which Google account is connected, which services Bobble may use, and what is missing.'
-        : `Google Workspace (Gmail, Calendar, Drive, Docs, Sheets, Tasks, Contacts) — ${state === 'off' ? 'OFF' : 'NOT SIGNED IN'} on this Mac: run this to learn how the user turns it on.`,
-    promptSnippet: 'google status: is Google Workspace on, and how to turn it on',
+        : `Google (Gmail, Calendar, Drive, Docs, Sheets, Tasks, Contacts) — ${state === 'off' ? 'OFF' : 'NOT SIGNED IN'} on this Mac: run this to learn how the user turns it on.`,
+    promptSnippet: 'google status: is Google on, and how to turn it on',
     parameters: Type.Object({}),
     async execute(): Promise<AgentToolResult<Details>> {
       if (state !== 'on' || bridge === null) return result(statusText(state), { ok: true, state });

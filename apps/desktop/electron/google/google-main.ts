@@ -220,7 +220,7 @@ async function answer(conn: net.Socket, line: string, token: string): Promise<vo
     }
     if (req.method === 'token') {
       if (!readSettings().googleWorkspace.enabled) {
-        reply({ ok: false, error: 'Google Workspace is switched off in Settings → Extensions.' });
+        reply({ ok: false, error: 'Google is switched off in Settings → Extensions.' });
         return;
       }
       if (underProbe()) {

@@ -429,9 +429,9 @@ const TOOL_REGISTRY: Record<string, ToolResolution> = {
   apple_notes_create: connectorTool('mac-notes', 'Notes', ['Writing a note', 'Wrote a note']),
   /* The Google Workspace connector: Gmail, Calendar and Drive rows wear their
      own official marks; the rest the Google mark. */
-  google_status: connectorTool('google-workspace', 'Google Workspace', [
-    'Checking Google Workspace',
-    'Checked Google Workspace',
+  google_status: connectorTool('google-workspace', 'Google', [
+    'Checking Google',
+    'Checked Google',
   ]),
   google_mail_search: connectorTool('gmail', 'Gmail', ['Searching Gmail', 'Searched Gmail']),
   google_mail_read: connectorTool('gmail', 'Gmail', ['Reading an email', 'Read an email']),
@@ -526,7 +526,7 @@ const TOOL_REGISTRY: Record<string, ToolResolution> = {
 /** Tool-name prefix (before the first `_`/`.`) → its macOS connector identity. */
 const CONNECTOR_PREFIXES: Record<string, { id: string; name: string }> = {
   apple: { id: 'apple-apps', name: 'Apple apps' },
-  google: { id: 'google-workspace', name: 'Google Workspace' },
+  google: { id: 'google-workspace', name: 'Google' },
   calendar: { id: 'mac-calendar', name: 'Calendar' },
   mail: { id: 'mac-mail', name: 'Mail' },
   messages: { id: 'mac-messages', name: 'Messages' },

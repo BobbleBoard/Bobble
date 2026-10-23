@@ -414,9 +414,9 @@ function ConnectorsDemo(): JSX.Element {
       </div>
       <div className="pd-cdemo-row">
         <span className="pd-cdemo-mark">
-          <ConnectorIcon connector={mark('google-workspace', 'Google Workspace')} size={14} />
+          <ConnectorIcon connector={mark('google-workspace', 'Google')} size={14} />
         </span>
-        <span className="pd-cdemo-name">Google Workspace</span>
+        <span className="pd-cdemo-name">Google</span>
         <span className="pd-cdemo-switch pd-cdemo-switch--flip">
           <i />
         </span>
@@ -458,9 +458,9 @@ function AppleAppsDemo({ on }: { readonly on: boolean }): JSX.Element {
       </div>
       <div className="pd-cdemo-row">
         <span className="pd-cdemo-mark">
-          <ConnectorIcon connector={mark('google-workspace', 'Google Workspace')} size={14} />
+          <ConnectorIcon connector={mark('google-workspace', 'Google')} size={14} />
         </span>
-        <span className="pd-cdemo-name">Google Workspace</span>
+        <span className="pd-cdemo-name">Google</span>
         <span className="pd-cdemo-switch">
           <i />
         </span>

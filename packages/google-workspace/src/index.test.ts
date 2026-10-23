@@ -119,7 +119,7 @@ describe('what registers', () => {
     const t = tools({ state: 'off' });
     expect([...t.keys()]).toEqual(['google_status']);
     expect(text(await run(t.get('google_status'), {}))).toMatch(
-      /Google Workspace is OFF[\s\S]*Settings → Extensions → Google Workspace/,
+      /Google is OFF[\s\S]*Settings → Extensions → Google/,
     );
   });
   it('on but not signed in: only `google status`, saying to finish setup', async () => {

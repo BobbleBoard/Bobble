@@ -62,7 +62,7 @@ export function switchableConnectors(
       const st = apps[id];
       return {
         id,
-        name: known?.name ?? (id === APPLE_APPS_ID ? 'Apple apps' : 'Google Workspace'),
+        name: known?.name ?? (id === APPLE_APPS_ID ? 'Apple apps' : 'Google'),
         on: st !== 'off',
         kind: 'app',
         ...(st === 'needs-setup' ? { needsSetup: true } : {}),

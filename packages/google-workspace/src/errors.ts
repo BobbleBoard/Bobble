@@ -15,7 +15,7 @@
 import { SERVICE_API } from './scopes.js';
 import type { GoogleService } from './tool-names.js';
 
-export const SETTINGS_PLACE = 'Settings → Extensions → Google Workspace';
+export const SETTINGS_PLACE = 'Settings → Extensions → Google';
 
 interface GoogleErrorBody {
   readonly error?: {
