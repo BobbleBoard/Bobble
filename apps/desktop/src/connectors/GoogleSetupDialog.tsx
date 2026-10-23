@@ -203,8 +203,8 @@ function DataPath({ compact }: { compact: boolean }): JSX.Element {
  * on opening the sheet.
  */
 function MacRoute(): JSX.Element {
-  const apple = useSettingsStore((s) => s.settings.appleApps);
-  const reading = googleThroughMac(apple);
+  const google = useSettingsStore((s) => s.settings.googleWorkspace);
+  const reading = googleThroughMac(google);
   const [accounts, setAccounts] = useState<string[] | null>(null);
   const [checking, setChecking] = useState(false);
   const [asked, setAsked] = useState(false);

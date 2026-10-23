@@ -62,9 +62,23 @@ export function appleReadOnlyEnvValue(s: AppleAppsSettings): string {
   return s.messagesReadOnly ? 'messages' : '';
 }
 
-/** The env value for a pi spawn: the ticked apps when on, empty when off. */
-export function appleAppsEnvValue(s: AppleAppsSettings): string {
-  return s.enabled ? s.apps.join(',') : '';
+/** The apps Google is read through on this Mac (Gmail, Google Calendar, contacts). */
+export const GOOGLE_THROUGH_MAC_APPS: readonly AppleApp[] = ['mail', 'calendar', 'contacts'];
+
+/**
+ * The env value for a pi spawn: the ticked apps when on, empty when off — and
+ * the three Google is read through whenever Google is on. The user
+ * (2026-10-22): "apple connected shouldn't be default". Switching Google on
+ * used to switch the whole Apple apps connector on, with every app ticked
+ * (Messages, Notes and Reminders included); now Google's three join here,
+ * for the chat only, and the Apple apps switch stays the person's.
+ */
+export function appleAppsEnvValue(s: AppleAppsSettings, googleOn = false): string {
+  const on = new Set<AppleApp>([
+    ...(s.enabled ? s.apps : []),
+    ...(googleOn ? GOOGLE_THROUGH_MAC_APPS : []),
+  ]);
+  return APPLE_APPS.filter((a) => on.has(a)).join(',');
 }
 
 export const appleAppsSettings: FeatureSettingsGroup<'appleApps', AppleAppsSettings> = {

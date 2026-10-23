@@ -42,6 +42,21 @@ describe('appleApps settings', () => {
     );
     expect(appleAppsEnvValue({ ...s, enabled: false, apps: ['calendar'] })).toBe('');
   });
+  /* The user (2026-10-22): "apple connected shouldn't be default". Google on
+     gives the chat the three apps it is read through, and nothing else; the
+     Apple apps switch is not touched. */
+  it('Google on adds Mail, Calendar and Contacts for the chat, and only those', () => {
+    const s = { migrated: null, messagesReadOnly: true } as const;
+    expect(appleAppsEnvValue({ ...s, enabled: false, apps: [] }, true)).toBe(
+      'mail,calendar,contacts',
+    );
+    expect(appleAppsEnvValue({ ...s, enabled: true, apps: ['notes', 'mail'] }, true)).toBe(
+      'mail,calendar,contacts,notes',
+    );
+    expect(appleAppsEnvValue({ ...s, enabled: false, apps: ['messages'] }, true)).not.toContain(
+      'messages',
+    );
+  });
   it('Messages is read only unless the person turns that off — even for a file from before', () => {
     expect(clampAppleAppsSettings({ enabled: true, apps: ['messages'] }).messagesReadOnly).toBe(
       true,

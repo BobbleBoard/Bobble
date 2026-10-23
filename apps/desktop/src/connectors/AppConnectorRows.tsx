@@ -14,8 +14,16 @@
  * in System Settings — said in plain words, with the button to get there.
  */
 import { APPLE_APPS, type AppleApp } from '@bobble/mac-connectors/tool-names';
-import { Button, IconApps, IconCheck, SegmentedControl, Switch } from '@bobble/ui';
-import { type JSX, useEffect, useState } from 'react';
+import {
+  Button,
+  IconApps,
+  IconCheck,
+  IconExternal,
+  IconPlus,
+  SegmentedControl,
+  Switch,
+} from '@bobble/ui';
+import { type JSX, useCallback, useEffect, useState } from 'react';
 import type { AppleAccessResult } from '../../electron/apple/apple-contract';
 import type { AppleAppsSettings } from '../../electron/settings/features/apple-apps-settings';
 import type { GoogleWorkspaceSettings } from '../../electron/settings/features/google-workspace-settings';
@@ -353,18 +361,165 @@ export function AppleAppsRow({
   );
 }
 
+/** Open the Mac's Internet Accounts, where Apple's Google sign-in adds an account. */
+function openInternetAccounts(): void {
+  void window.piDesktop.invoke('apple:open-pane', { pane: 'internet-accounts' });
+}
+
+/**
+ * THE ACCOUNTS, RIGHT IN THE CONNECTOR. The user (2026-10-22): "be able to
+ * manage active account(s) in a list right there in the connector with an
+ * easy + add account button".
+ *
+ * The accounts are the Google ones the Mac holds (Mail's, by server name), plus
+ * the one signed in with the person's own key when there is one. Add opens
+ * the Mac's Internet Accounts, whose Google button shows Google's own sign-in
+ * page. Asking Mail starts Mail when it is closed, so the list is read when the
+ * page opens and when Bobble comes back to the front (after the person adds an
+ * account there), never on a timer.
+ */
+function GoogleAccounts({
+  reading,
+  keyAccount,
+  onSignOut,
+  busy,
+}: {
+  /** Bobble may read Mail: only then is Mail asked. */
+  reading: boolean;
+  /** The account signed in with the person's own key, if any. */
+  keyAccount: string | null;
+  onSignOut: () => void;
+  busy: boolean;
+}): JSX.Element {
+  const [accounts, setAccounts] = useState<string[] | null>(null);
+  const [checking, setChecking] = useState(false);
+  const check = useCallback(async () => {
+    setChecking(true);
+    try {
+      const res = await window.piDesktop.invoke('apple:google-accounts', undefined);
+      setAccounts(res.accounts);
+    } catch {
+      setAccounts([]);
+    } finally {
+      setChecking(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (!reading) return;
+    void check();
+    const onFocus = () => void check();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [reading, check]);
+
+  const onMac = (accounts ?? []).filter((a) => a !== keyAccount);
+  const none = keyAccount === null && accounts !== null && onMac.length === 0;
+  return (
+    <section className="flex flex-col gap-2" data-testid="google-accounts">
+      <h3 className="m-0 text-footnote font-medium text-text-secondary">Accounts</h3>
+      {onMac.length > 0 || keyAccount !== null ? (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {keyAccount !== null ? (
+            <AccountRow
+              address={keyAccount}
+              line="Signed in to Bobble"
+              action={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={onSignOut}
+                  data-testid="google-sign-out"
+                >
+                  Sign out
+                </Button>
+              }
+            />
+          ) : null}
+          {onMac.map((a) => (
+            <AccountRow
+              key={a}
+              address={a}
+              line="On this Mac"
+              action={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={openInternetAccounts}
+                  data-testid="google-account-manage"
+                >
+                  Manage
+                </Button>
+              }
+            />
+          ))}
+        </ul>
+      ) : null}
+      {none ? (
+        <p className="m-0 text-footnote text-text-muted" data-testid="google-no-accounts">
+          No Google account on this Mac yet.
+        </p>
+      ) : null}
+      {!reading ? (
+        <p className="m-0 text-footnote text-text-muted">
+          Turn on Mail, Calendar and Contacts in Apple apps: that is how Bobble reads Google.
+        </p>
+      ) : null}
+      <span className="-ml-2.5 flex items-center gap-1 self-start">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={openInternetAccounts}
+          data-testid="google-add-account"
+        >
+          <IconPlus size={14} />
+          Add account
+          <IconExternal size={13} />
+        </Button>
+        {checking ? <span className="text-footnote text-text-muted">Looking…</span> : null}
+      </span>
+    </section>
+  );
+}
+
+/** One account in the list: its initial, its address, where it lives, an action. */
+function AccountRow({
+  address,
+  line,
+  action,
+}: {
+  address: string;
+  line: string;
+  action: JSX.Element;
+}): JSX.Element {
+  return (
+    <li
+      className="flex items-center gap-3 rounded-md px-1 py-1.5"
+      data-testid="google-account"
+      data-address={address}
+    >
+      <span
+        aria-hidden
+        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-bg-inset text-footnote font-medium text-text-secondary"
+      >
+        {address.slice(0, 1).toUpperCase()}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-body text-text-primary">{address}</span>
+        <span className="text-footnote text-text-muted">{line}</span>
+      </span>
+      <span className="shrink-0">{action}</span>
+    </li>
+  );
+}
+
 export function GoogleWorkspaceRow({
   value,
   onChange,
-  apple,
-  onAppleChange,
   variant,
 }: {
   value: GoogleWorkspaceSettings;
   onChange: (next: GoogleWorkspaceSettings) => void;
-  /** The Apple apps setting Google is read through (Mail, Calendar, Contacts). */
-  apple: AppleAppsSettings;
-  onAppleChange: (next: AppleAppsSettings) => void;
   variant: Variant;
 }): JSX.Element {
   const status = useAppConnectorsStore((s) => s.google);
@@ -376,20 +531,12 @@ export function GoogleWorkspaceRow({
     void refresh();
   }, [refresh]);
   const signedIn = status?.signedIn === true;
-  const throughMac = googleThroughMac(apple);
+  const throughMac = googleThroughMac(value);
   /* On means it works: Google arrives through the Mac's Mail, Calendar and
-     Contacts, so switching it on lets Bobble read those (the Apple row shows
-     them ticked). Nothing to set up at Google. */
-  const turn = (on: boolean) => {
-    onChange({ ...value, enabled: on });
-    if (on && !signedIn) {
-      onAppleChange({
-        ...apple,
-        enabled: true,
-        apps: [...new Set([...apple.apps, 'mail', 'calendar', 'contacts'] as const)],
-      });
-    }
-  };
+     Contacts, which the chat is given for it — the Apple apps connector is
+     left as the person set it (the user, 2026-10-22: "apple connected
+     shouldn't be default"). Nothing to set up at Google. */
+  const turn = (on: boolean) => onChange({ ...value, enabled: on });
 
   return (
     <div className="flex flex-col gap-3" data-testid="app-row-google">
@@ -407,7 +554,16 @@ export function GoogleWorkspaceRow({
           }
         />
       )}
-      {value.enabled ? (
+      {value.enabled && variant === 'detail' ? (
+        <div data-testid="google-workspace-detail">
+          <GoogleAccounts
+            reading={throughMac}
+            keyAccount={signedIn ? (status?.account ?? null) : null}
+            onSignOut={() => void signOut()}
+            busy={busy !== null}
+          />
+        </div>
+      ) : value.enabled ? (
         <div data-testid="google-workspace-detail">
           <LineWithAction
             action={
@@ -475,7 +631,7 @@ export function useAppStatusLine(id: string | null): string | null {
   const appleStatus = useAppConnectorsStore((s) => s.apple);
   const googleStatus = useAppConnectorsStore((s) => s.google);
   if (id === APPLE_APPS_ID) return appleStatusLine(apple, appleStatus);
-  if (id === GOOGLE_WORKSPACE_ID) return googleStatusLine(google, googleStatus, apple);
+  if (id === GOOGLE_WORKSPACE_ID) return googleStatusLine(google, googleStatus);
   return null;
 }
 
@@ -507,8 +663,6 @@ export function AppConnectorDetail({ id }: { id: string }): JSX.Element | null {
           onChange={(next) =>
             void setGoogleWorkspace({ enabled: next.enabled, mailReadOnly: next.mailReadOnly })
           }
-          apple={apple}
-          onAppleChange={(next) => void setAppleApps({ enabled: next.enabled, apps: next.apps })}
           variant="detail"
         />
       ) : null}

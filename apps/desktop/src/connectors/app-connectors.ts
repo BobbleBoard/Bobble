@@ -69,19 +69,16 @@ export function appleState(s: AppleAppsSettings): AppConnectorState {
  * Accounts) — and that is this connector working. A Google key of one's own
  * stays as an advanced option, not a step.
  */
-export function googleThroughMac(apple: AppleAppsSettings | undefined): boolean {
-  return (
-    apple?.enabled === true && (apple.apps.includes('mail') || apple.apps.includes('calendar'))
-  );
+export function googleThroughMac(google: GoogleWorkspaceSettings | undefined): boolean {
+  /* Google on IS reading through the Mac: its Mail, Calendar and Contacts are
+     passed to the chat for it (apple-apps-settings appleAppsEnvValue), whatever
+     the Apple apps switch says. */
+  return google?.enabled === true;
 }
 
-export function googleState(
-  s: GoogleWorkspaceSettings,
-  status: GoogleUiStatus | null,
-  apple?: AppleAppsSettings,
-): AppConnectorState {
-  if (!s.enabled) return 'off';
-  return status?.signedIn === true || googleThroughMac(apple) ? 'on' : 'needs-setup';
+export function googleState(s: GoogleWorkspaceSettings): AppConnectorState {
+  // On reads through the Mac, so on is on; a key of one's own only adds Drive.
+  return s.enabled ? 'on' : 'off';
 }
 
 /** Natural-language list: "Calendar, Mail and Notes". */
@@ -110,14 +107,9 @@ export function appleStatusLine(s: AppleAppsSettings, status: AppleAppsStatus | 
 export function googleStatusLine(
   s: GoogleWorkspaceSettings,
   status: GoogleUiStatus | null,
-  apple?: AppleAppsSettings,
 ): string {
   if (!s.enabled) return 'Off';
-  if (status?.signedIn !== true) {
-    return googleThroughMac(apple)
-      ? 'On · through Mail, Calendar and Contacts'
-      : 'On · finish: let Bobble read Mail and Calendar';
-  }
+  if (status?.signedIn !== true) return 'On · through Mail, Calendar and Contacts';
   const missing =
     status.missing.length > 0
       ? ` · Google did not allow ${listWords(status.missing.map((m) => GOOGLE_SERVICE_LABELS[m]))}`
@@ -234,13 +226,18 @@ export async function setAppleApps(patch: Partial<AppleAppsSettings>): Promise<v
   applyToThisChat();
 }
 
-/** Let Bobble read Mail, Calendar and Contacts — the way Google is read. */
+/**
+ * Let Bobble read Gmail, Google Calendar and contacts through the Mac: Google
+ * on, and the Mac asked once for Mail, Calendar and Contacts. The Apple apps
+ * connector is left exactly as the person set it.
+ */
 export async function turnOnGoogleThroughMac(): Promise<void> {
-  const apple = useSettingsStore.getState().settings.appleApps;
-  await setAppleApps({
-    enabled: true,
-    apps: [...new Set([...apple.apps, 'mail', 'calendar', 'contacts'] as const)],
-  });
+  if (useSettingsStore.getState().settings.googleWorkspace.enabled !== true) {
+    await setGoogleWorkspace({ enabled: true });
+  }
+  await window.piDesktop
+    .invoke('apple:check-access', { apps: ['mail', 'calendar', 'contacts'] })
+    .catch(() => undefined);
 }
 
 /** Change the Google Workspace setting and let this chat pick it up. */
@@ -286,7 +283,7 @@ export function useAppConnectorStates(): Readonly<Record<string, AppConnectorSta
   return useMemo(
     () => ({
       [APPLE_APPS_ID]: appleState(apple),
-      [GOOGLE_WORKSPACE_ID]: googleState(google, status, apple),
+      [GOOGLE_WORKSPACE_ID]: googleState(google),
     }),
     [apple, google, status],
   );

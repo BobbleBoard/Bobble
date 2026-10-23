@@ -196,7 +196,10 @@ export function registerAppleAppsIpc(
   allowSender: (event: unknown) => boolean,
 ): void {
   registerPiEnvContributor(() => ({
-    [APPLE_APPS_ENV]: appleAppsEnvValue(readSettings().appleApps),
+    [APPLE_APPS_ENV]: appleAppsEnvValue(
+      readSettings().appleApps,
+      readSettings().googleWorkspace.enabled,
+    ),
     [APPLE_READ_ONLY_ENV]: appleReadOnlyEnvValue(readSettings().appleApps),
   }));
   registerIpcHandlers<AppleInvokeMap>(ipcMain, handlers, { allowSender });
