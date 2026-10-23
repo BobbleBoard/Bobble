@@ -33,6 +33,16 @@ const MAGNITUDE_WORDS: Readonly<Record<string, string>> = {
   t: 'T',
   T: 'T',
   tn: 'T',
+  /* Spelled out. MEASURED 2026-10-22: two 4Bs given "units sold (thousands)"
+     passed unit "thousands", and every bar read "12 thousands". */
+  thousand: 'k',
+  thousands: 'k',
+  million: 'M',
+  millions: 'M',
+  billion: 'B',
+  billions: 'B',
+  trillion: 'T',
+  trillions: 'T',
 };
 
 /** "$" → $·; "%" → ·%; "$M" → $·M; "M" → ·M; "GW" → · GW; "units" → · units (a word). */
@@ -46,7 +56,7 @@ export function unitParts(unit: string | undefined): UnitParts {
     const mag = MAGNITUDE_WORDS[money[2]];
     if (mag !== undefined) return { prefix: money[1], suffix: mag, word: false };
   }
-  const mag = MAGNITUDE_WORDS[u];
+  const mag = MAGNITUDE_WORDS[u] ?? MAGNITUDE_WORDS[u.toLowerCase()];
   if (mag !== undefined) return { prefix: '', suffix: mag, word: false };
   // A short symbol-like unit rides the ticks ("GW", "kg", "ms", "°C"); a word
   // ("units", "people") is said once, not on every tick.

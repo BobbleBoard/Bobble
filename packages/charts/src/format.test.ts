@@ -19,6 +19,14 @@ describe('a unit is what goes before and after the number', () => {
     expect(formatValue(22_000_000)).toBe('22,000,000');
   });
 
+  // MEASURED 2026-10-22: unit "thousands" read "12 thousands" on every bar.
+  it('a spelled-out magnitude is the short one: 12k, 4.2M, 3B', () => {
+    expect(formatValue(12, 'thousands')).toBe('12k');
+    expect(formatValue(4.2, 'Millions')).toBe('4.2M');
+    expect(formatValue(3, 'billion')).toBe('3B');
+    expect(formatTick(30, 'thousands', 40)).toBe('30k');
+  });
+
   it('a minus goes before the currency', () => {
     expect(formatValue(-5, '$')).toBe('-$5');
     expect(formatValue(-2.5, '$M')).toBe('-$2.5M');
