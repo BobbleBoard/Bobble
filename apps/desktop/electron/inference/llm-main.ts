@@ -573,6 +573,11 @@ export function pushContextOverrides(): void {
   });
 }
 
+/** The running model's last measured decode speed (tok/s), for the low-power floor. */
+export function chatDecodeTps(): number | null {
+  return lastStatus?.metrics?.lastTps ?? null;
+}
+
 /** Low power's share for the running chat server (thermal-governor.ts). */
 export function setChatPace(duty: number): void {
   void request<{ success: boolean }>({ type: 'set-pace', duty }).catch(() => {

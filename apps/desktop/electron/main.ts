@@ -68,6 +68,7 @@ import { registerHelpIpc } from './help/help-main';
 import { registerImportIpc } from './import/import-main';
 import { idleUnloadMs, startIdleUnload } from './inference/idle-unload';
 import {
+  chatDecodeTps,
   chatReadyForMs,
   getInferenceUtility,
   getLoadedModel,
@@ -959,6 +960,7 @@ function registerAppIpc(): void {
         busy: () => chatActivity.snapshot().busy || genQueueRef?.running() === true,
         read: thermalReader(piMacHelperPath()),
         apply: setChatPace,
+        tps: chatDecodeTps,
         log: (line) => log.info('power', { line }),
       });
       app.on('will-quit', stopGovernor);

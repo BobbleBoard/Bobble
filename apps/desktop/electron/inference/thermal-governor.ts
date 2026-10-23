@@ -10,7 +10,13 @@
  * the next turn, so only the first one of a session finds it.
  */
 import { execFile } from 'node:child_process';
-import { INITIAL_PACE, nextPace, type PaceState, type ThermalReading } from '@bobble/inference';
+import {
+  INITIAL_PACE,
+  nextPace,
+  type PaceState,
+  speedFloor,
+  type ThermalReading,
+} from '@bobble/inference';
 
 export interface ThermalGovernorDeps {
   /** Low power is on. */
@@ -21,6 +27,13 @@ export interface ThermalGovernorDeps {
   readonly apply: (duty: number) => void;
   readonly log?: (line: string) => void;
   readonly everyMs?: number;
+  /**
+   * The running model's last measured decode speed, tok/s (the server's own
+   * timings), or null. A paused server's clock runs on while it rests, so this
+   * is its unpaced speed times the share it ran at — which is how the
+   * governor learns the speed floor (thermal-pace.ts speedFloor).
+   */
+  readonly tps?: () => number | null;
 }
 
 /** `pi-mac --thermal` → the fastest fan and the OS thermal state, or null. */
@@ -50,6 +63,10 @@ export function thermalReader(helperPath: string): () => Promise<ThermalReading 
 export function startThermalGovernor(deps: ThermalGovernorDeps): () => void {
   let state: PaceState = INITIAL_PACE;
   let applied = 1;
+  /* The unpaced speed, learned from each new reading of the last reply's
+     tok/s over the share it ran at; null until a reply has been measured. */
+  let lastTps: number | null = null;
+  let unpaced: number | null = null;
   let inFlight = false;
   const log = deps.log ?? (() => {});
 
@@ -65,9 +82,14 @@ export function startThermalGovernor(deps: ThermalGovernorDeps): () => void {
         }
         return;
       }
+      const tps = deps.tps?.() ?? null;
+      if (tps !== null && tps > 0 && tps !== lastTps) {
+        lastTps = tps;
+        unpaced = tps / Math.max(0.05, applied);
+      }
       const reading = await deps.read();
       if (reading === null) return;
-      state = nextPace(state, reading);
+      state = nextPace({ ...state, floor: speedFloor(unpaced) }, reading);
       if (state.duty !== applied) {
         log(
           `pace ${state.duty.toFixed(2)} (fans ${Math.round(reading.fanRpm)} rpm, ceiling ${state.ceiling.toFixed(2)})`,

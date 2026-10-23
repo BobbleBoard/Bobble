@@ -34,4 +34,42 @@ describe('thermal governor', () => {
     stop();
     expect(applied).toEqual([]);
   });
+
+  /* The user (2026-10-22): "at least 30tps low power". A reply measured at
+     16 tok/s while the server ran 30% of the time means 53 unpaced, so the
+     share may not go under 0.57 however the fans read. */
+  it('learns the speed floor from the measured tok/s and holds the share above it', async () => {
+    const applied: number[] = [];
+    let tps: number | null = null;
+    let tick: (() => Promise<void>) | null = null;
+    const realSetInterval = globalThis.setInterval;
+    globalThis.setInterval = ((fn: () => void) => {
+      tick = async () => {
+        fn();
+        await flush();
+        await flush();
+      };
+      return { unref() {} } as unknown as ReturnType<typeof setInterval>;
+    }) as typeof setInterval;
+    try {
+      const stop = startThermalGovernor({
+        enabled: () => true,
+        busy: () => true,
+        read: async () => ({ fanRpm: 2600, thermalState: 0, fanMin: 2317 }),
+        apply: (d) => applied.push(d),
+        tps: () => tps,
+      });
+      await flush();
+      for (let i = 0; i < 12; i++) await tick?.();
+      // The fans have driven the share to the old floor.
+      expect(applied.at(-1)).toBeLessThan(0.5);
+      tps = (applied.at(-1) ?? 0.3) * 53;
+      for (let i = 0; i < 3; i++) await tick?.();
+      expect(applied.at(-1)).toBeGreaterThanOrEqual(0.57);
+      stop();
+    } finally {
+      globalThis.setInterval = realSetInterval;
+    }
+  });
 });
+

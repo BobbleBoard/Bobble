@@ -45,10 +45,33 @@ export interface PaceState {
    * room): only a fan speeding up past its minimum counts as our heat now.
    */
   readonly external?: boolean;
+  /**
+   * The share below which this model would drop under LOW_POWER_MIN_TPS
+   * ({@link speedFloor}); the governor sets it each reading. Absent: MIN_DUTY.
+   */
+  readonly floor?: number;
 }
 
 /** Never slower than this: a paced model still has to finish. */
 export const MIN_DUTY = 0.3;
+
+/**
+ * LOW POWER'S PROMISE IN TOKENS. The user (2026-10-22): "get spark / nanbeige
+ * to at least 30tps low power". A share alone cannot promise that — 30% of a
+ * 53 tok/s model is 16 tok/s (MEASURED, Spark-X2.6 4B Q8_0 on the M5 Pro) —
+ * so the floor is the share that keeps this many tokens a second for the model
+ * that is running, and the fans are steered above it.
+ */
+export const LOW_POWER_MIN_TPS = 30;
+
+/**
+ * The lowest share that keeps {@link LOW_POWER_MIN_TPS} for a model running
+ * `unpacedTps` when never paused; MIN_DUTY when its speed is not known yet.
+ */
+export function speedFloor(unpacedTps: number | null | undefined): number {
+  if (unpacedTps === null || unpacedTps === undefined || !(unpacedTps > 0)) return MIN_DUTY;
+  return Math.min(1, Math.max(MIN_DUTY, Math.ceil((LOW_POWER_MIN_TPS / unpacedTps) * 100) / 100));
+}
 /** Quiet readings before the share rises a step. */
 const RAISE_AFTER = 4;
 /** Quiet readings at the ceiling before the ceiling itself is tried higher. */
@@ -64,11 +87,13 @@ const RAMP_FACTOR = 1.15;
 
 export const INITIAL_PACE: PaceState = { duty: 0.7, ceiling: 1, calm: 0, cooldown: 0 };
 
-const clamp = (x: number): number => Math.min(1, Math.max(MIN_DUTY, Math.round(x * 100) / 100));
-
 /** The next state after one reading. Pure; the caller owns the clock. */
 export function nextPace(input: PaceState, reading: ThermalReading): PaceState {
   let state = input;
+  const lo = Math.min(1, Math.max(MIN_DUTY, input.floor ?? MIN_DUTY));
+  const clamp = (x: number): number => Math.min(1, Math.max(lo, Math.round(x * 100) / 100));
+  // A floor that rose (a faster model was measured slower) lifts the share at once.
+  if (state.duty < lo) state = { ...state, duty: lo };
   /*
    * MEASURED (the same Spark run): with the share at the floor the fans stayed
    * at their minimum for eight minutes — the Mac was charging and other apps
@@ -79,7 +104,7 @@ export function nextPace(input: PaceState, reading: ThermalReading): PaceState {
    */
   const fansOn = reading.fanRpm > 0;
   const ramping = reading.fanRpm > (reading.fanMin ?? 0) * RAMP_FACTOR && fansOn;
-  const atFloor = state.duty <= MIN_DUTY + 1e-9;
+  const atFloor = state.duty <= lo + 1e-9;
   const floorFor = fansOn && atFloor ? (state.floorFor ?? 0) + 1 : 0;
   const external =
     fansOn &&
@@ -115,6 +140,7 @@ export function nextPace(input: PaceState, reading: ThermalReading): PaceState {
   if (hot) {
     // Serious is not a fan question any more: the floor, at once.
     if (reading.thermalState >= 2) {
+      // Serious heat is the machine's to win, below the speed floor too.
       return {
         duty: MIN_DUTY,
         ceiling: clamp(Math.min(state.ceiling, state.duty) - 0.1),

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_PACE, MIN_DUTY, nextPace, sliceFor } from './thermal-pace.js';
+import {
+  INITIAL_PACE,
+  LOW_POWER_MIN_TPS,
+  MIN_DUTY,
+  nextPace,
+  sliceFor,
+  speedFloor,
+} from './thermal-pace.js';
 
 const quiet = { fanRpm: 0, thermalState: 0 };
 const fans = { fanRpm: 2320, thermalState: 0 };
@@ -68,5 +75,38 @@ describe('nextPace — fans that are on for someone else', () => {
   it('ends the moment the fans go off', () => {
     const external = { duty: 0.6, ceiling: 0.35, calm: 0, cooldown: 0, external: true };
     expect(nextPace(external, { fanRpm: 0, thermalState: 0, fanMin: 2317 }).external).toBe(false);
+  });
+});
+
+/* The user (2026-10-22): "get spark / nanbeige to at least 30tps low power".
+   MEASURED: Spark-X2.6 4B Q8_0 runs 53 tok/s unpaced, 16 at a 0.3 share. */
+describe('low power keeps 30 tok/s', () => {
+  it('the floor is the share that keeps 30 tok/s for this model', () => {
+    expect(LOW_POWER_MIN_TPS).toBe(30);
+    expect(speedFloor(53)).toBeCloseTo(0.57, 2);
+    expect(speedFloor(120)).toBe(MIN_DUTY); // a fast model keeps the old floor
+    expect(speedFloor(20)).toBe(1); // a slow one is never paused
+    expect(speedFloor(undefined)).toBe(MIN_DUTY);
+  });
+
+  it('fans can push the share down to the speed floor, never under it', () => {
+    const fans = { fanRpm: 2500, thermalState: 0, fanMin: 2317 };
+    let s = { ...INITIAL_PACE, floor: speedFloor(53) };
+    for (let i = 0; i < 40; i++) s = { ...nextPace(s, fans), floor: s.floor };
+    expect(s.duty).toBeGreaterThanOrEqual(0.57);
+  });
+
+  it('a floor that rises lifts the share at once', () => {
+    const quiet = { fanRpm: 0, thermalState: 0 };
+    const s = nextPace({ duty: 0.3, ceiling: 1, calm: 0, cooldown: 0, floor: 0.6 }, quiet);
+    expect(s.duty).toBeGreaterThanOrEqual(0.6);
+  });
+
+  it('serious heat still wins: the machine first', () => {
+    const s = nextPace(
+      { duty: 0.8, ceiling: 1, calm: 0, cooldown: 0, floor: 0.6 },
+      { fanRpm: 5000, thermalState: 2 },
+    );
+    expect(s.duty).toBe(MIN_DUTY);
   });
 });
