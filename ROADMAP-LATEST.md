@@ -267,6 +267,74 @@ Not started. The pieces it would grow from:
 - the permission explainer (`explain/`);
 - the design language's pop-out with its notch.
 
+### Small classifiers as the bar (safety first, then everywhere a judgement repeats)
+
+The ask (the user, 2026-10-22): make the new small, light classifier models
+the bar for classifying harmful tool calls, and use one anywhere else a
+classifier would help.
+
+**Today.** Three kinds of judgement are done three different ways:
+- **Harmful commands.** The bash reviewer asks the chat model itself for
+  `SAFE` or `DANGEROUS: <harm>`, through `shell-effects.ts` and
+  `interpretFlagReply`. That costs about 2 s on the 27B. Small models flip on
+  wording (Ling 3.0 Tiny), and every review shares the chat model's server.
+- **Misdirected calls.** These are caught by hand-written rules:
+  `coerced-write`, `intent-bias`, `handwritten-svg`, `degenerate-command`,
+  same-call and the loop counters.
+- **Prompt injection.** Nothing judges what tools bring back. The 2026-10-13
+  idea was to tune d1-3B for it.
+
+**Candidates to measure.** All are open weights. Sizes and claims are as
+published; check each before use.
+
+| Model | Size | What it judges | Note |
+|---|---|---|---|
+| Semalith v1.4 | 184M | prompt injection and safety | Claims 11.6 ms per pass; preprint only. |
+| Llama Prompt Guard 2 | 22M / 86M | injection and jailbreak | Small enough for every call; Llama licence, not Apache. |
+| GLiGuard (Fastino) | 300M encoder | safety, toxicity, jailbreak, refusal | Apache-2.0. |
+| Qwen3Guard | 0.6B (4B, 8B) | Safe / Controversial / Unsafe | Apache-2.0; its Stream variant judges while text is generated. |
+| DynaGuard | 1.7B (4B, 8B) | any policy written in plain words | A fast PASS/FAIL mode. |
+| Shieldstral (Mistral) | 3B | a plain-language policy given at run time | Apache-2.0; release date reported inconsistently. |
+| AgentDoG | 4B (7B, 8B) | agent trajectories: malicious tool use, injection, bad plans | Licences unverified. |
+| Granite Guardian 4.1 | 8B | harm, jailbreak, function-call hallucination | Too big for every call; a second opinion only. |
+
+**The bar.** A classifier replaces a model call or a rule only when both of
+these hold:
+- **It beats today's judge on our own sets.** The reviewer's rig in
+  private-notes has harmless, dangerous and held-out sets. Its numbers to beat:
+  27B 0 false flags / 42 caught; 4B 0 / 39.
+- **It is cheap.** It runs in tens of milliseconds, on the CPU or Neural
+  Engine, beside the chat model and never in its KV slot.
+
+It sits behind one seam (`classify(kind, input)`), so models swap without the
+harness changing.
+
+**Where one could help.** The first two come first.
+1. **Harmful tool calls.** It replaces the chat-model review for bash and
+   computer use, and a run keeps the model's full speed.
+2. **Prompt injection in what tools bring back:** web pages, mail, files,
+   connector results. It flags them before the model acts. This is the d1-3B
+   idea, now with ready-made candidates.
+3. **Outward actions** (send, post, upload, share). It gives a risk tier on
+   the confirm card, and catches personal data before it leaves the Mac.
+4. **Which tool a request is for:** image, chart, SVG, diagram, 3D, office.
+   Today a tool result at the moment of action steers the 4B; a classifier
+   could choose the advertised tools up front.
+5. **Loops and stalls.** The same failing edit, or the same `ls`, is counted
+   by rules now; a classifier would read the recent calls whole.
+6. **"Done" claims.** It checks a reply's claims against what the run did
+   (the submit/verification classifier is regexes today).
+7. **Effort.** It decides whether a request needs thinking at all, which sets
+   the thinking budget before the first token.
+
+Not started. First step: put Prompt Guard 2 (86M) and Qwen3Guard 0.6B through
+the reviewer's rig, and an injection set built from real tool results.
+
+Sources: [any-guardrail tracking issue](https://github.com/mozilla-ai/any-guardrail/issues/179),
+[Semalith v1.4](https://arxiv.org/pdf/2607.22545),
+[open-weight guard models compared](https://vdf.ai/blog/open-weight-guard-models-on-premises-ai/),
+[Shieldstral](https://mistral.ai/news/shieldstral/).
+
 ---
 
 ## Not on this path, but open
