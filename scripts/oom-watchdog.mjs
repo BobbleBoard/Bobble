@@ -20,7 +20,7 @@
  *     workers, the dev Electron app and the probe scripts;
  *   - disk: under DISK_FLOOR_GB free, it ends downloads, then the same set.
  * It never touches the person's own apps (browsers, the Claude apps, an
- * installed Bobble). Every reading that crosses a line, and every kill, goes
+ * installed Bobble) — nor anything they started, by parent chain. Every reading that crosses a line, and every kill, goes
  * to LOG (one line each).
  *
  *   node scripts/oom-watchdog.mjs            (runs until killed)
@@ -93,18 +93,45 @@ const DOWNLOAD_TARGETS = [
   ['downloads', /curl .*(huggingface|hf\.co)|hf_transfer|huggingface-cli|hf download/],
 ];
 
+/**
+ * An installed app's own processes, children included. The patterns above
+ * match a COMMAND, and the person's installed Bobble runs the very same
+ * llama-server binary from the same cache as a probe does. MEASURED
+ * 2026-10-22: a swap kill took the installed Bobble's model server along with
+ * the probe's, the moment the person opened it.
+ *
+ * So a process is theirs when the nearest installed app above it is NOT the
+ * one this watchdog runs under. Every test workload descends from the app the
+ * watchdog was started from (the terminal or agent host); the person's Bobble
+ * descends from Bobble.
+ */
+const INSTALLED_APP = /^\/Applications\/[^/]+\.app\//;
+const appOf = (cmd) => /^\/Applications\/[^/]+\.app/.exec(cmd)?.[0] ?? null;
+
 async function pidsMatching(re) {
-  const out = await sh('ps', ['-axo', 'pid=,command=']);
+  const out = await sh('ps', ['-axo', 'pid=,ppid=,command=']);
   const mine = process.pid;
-  return out
+  const procs = out
     .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l !== '')
-    .map((l) => {
-      const sp = l.indexOf(' ');
-      return { pid: Number(l.slice(0, sp)), cmd: l.slice(sp + 1) };
-    })
-    .filter((p) => p.pid !== mine && re.test(p.cmd) && !/oom-watchdog/.test(p.cmd));
+    .map((l) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l))
+    .filter((m) => m !== null)
+    .map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), cmd: m[3] }));
+  const byPid = new Map(procs.map((p) => [p.pid, p]));
+  const nearestApp = (p) => {
+    for (let q = p, hops = 0; q !== undefined && q.pid > 1 && hops < 64; hops++) {
+      if (INSTALLED_APP.test(q.cmd)) return appOf(q.cmd);
+      q = byPid.get(q.ppid);
+    }
+    return null;
+  };
+  const host = nearestApp(byPid.get(mine));
+  const theirs = (p) => {
+    const app = nearestApp(p);
+    return app !== null && app !== host;
+  };
+  return procs.filter(
+    (p) => p.pid !== mine && re.test(p.cmd) && !/oom-watchdog/.test(p.cmd) && !theirs(p),
+  );
 }
 
 async function end(targets, why) {
