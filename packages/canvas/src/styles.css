@@ -223,6 +223,11 @@
    */
   padding-left: var(--pd-canvas-tab-flare);
   margin-left: calc(-1 * var(--pd-canvas-tablist-bleed));
+  /* …and the LAST tab's, at the other end, the same way: scrolled to the end,
+   * its outward curve met the scroller's right wall and the strip stopped dead
+   * against the + button (the user, 2026-10-22: "absolutely no hard cutoff"). */
+  padding-right: var(--pd-canvas-tab-flare);
+  margin-right: calc(-1 * var(--pd-canvas-tablist-bleed));
   flex: 1 1 auto;
   min-width: 0;
   overflow-x: auto;
@@ -263,8 +268,13 @@
 }
 
 .pd-canvas-tabfade--end {
-  right: 0;
-  background: linear-gradient(to left, var(--pd-bg-inset), transparent);
+  right: calc(-1 * var(--pd-canvas-tablist-bleed));
+  width: calc(var(--pd-canvas-tabfade-w) + var(--pd-canvas-tablist-bleed));
+  background: linear-gradient(
+    to left,
+    var(--pd-bg-inset) var(--pd-canvas-tablist-bleed),
+    transparent
+  );
 }
 
 .pd-canvas-tablist::-webkit-scrollbar {

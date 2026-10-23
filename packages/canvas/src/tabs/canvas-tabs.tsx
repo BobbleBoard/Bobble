@@ -325,8 +325,14 @@ export function CanvasTabs({
       resizeObsRef.current = null;
       tablistRef.current = node;
       if (node && typeof ResizeObserver !== 'undefined') {
+        /* THE TABS TOO, not only the strip. The user (2026-10-22): the strip
+           ran into the + button with "a hard cutoff". The list's own box never
+           changes when a tab's title or subtitle grows, so the overflow was
+           measured once and never again, and the last tab was clipped flat
+           with no fade. Each tab is watched, and so is a tab arriving. */
         const ro = new ResizeObserver(() => measureOverflow());
         ro.observe(node);
+        for (const child of Array.from(node.children)) ro.observe(child);
         resizeObsRef.current = ro;
       }
       measureOverflow();
@@ -352,6 +358,9 @@ export function CanvasTabs({
         list.scrollLeft += slotRect.right - listRect.right + 12;
       }
     }
+    // A tab that arrived since the strip mounted is watched too (observing one
+    // already watched does nothing).
+    if (list) for (const child of Array.from(list.children)) resizeObsRef.current?.observe(child);
     measureOverflow();
   }, [activeTabId, tabCount, measureOverflow]);
 
