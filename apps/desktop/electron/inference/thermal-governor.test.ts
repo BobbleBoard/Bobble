@@ -41,10 +41,10 @@ describe('thermal governor', () => {
   it('learns the speed floor from the measured tok/s and holds the share above it', async () => {
     const applied: number[] = [];
     let tps: number | null = null;
-    let tick: (() => Promise<void>) | null = null;
+    const ticker: { run: (() => Promise<void>) | null } = { run: null };
     const realSetInterval = globalThis.setInterval;
     globalThis.setInterval = ((fn: () => void) => {
-      tick = async () => {
+      ticker.run = async () => {
         fn();
         await flush();
         await flush();
@@ -60,11 +60,11 @@ describe('thermal governor', () => {
         tps: () => tps,
       });
       await flush();
-      for (let i = 0; i < 12; i++) await tick?.();
+      for (let i = 0; i < 12; i++) await ticker.run?.();
       // The fans have driven the share to the old floor.
       expect(applied.at(-1)).toBeLessThan(0.5);
       tps = (applied.at(-1) ?? 0.3) * 53;
-      for (let i = 0; i < 3; i++) await tick?.();
+      for (let i = 0; i < 3; i++) await ticker.run?.();
       expect(applied.at(-1)).toBeGreaterThanOrEqual(0.57);
       stop();
     } finally {
@@ -72,4 +72,3 @@ describe('thermal governor', () => {
     }
   });
 });
-
