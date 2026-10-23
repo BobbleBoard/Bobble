@@ -1,0 +1,73 @@
+{
+ "firstCard": "Download a model to startSpark-X2.6 4B answers right here on this Mac, with the fastest engine for it. 4.1 GB, once.Download",
+ "strip": {
+  "overflowing": true,
+  "endFade": true,
+  "list": {
+   "x": 998,
+   "y": 0,
+   "width": 384,
+   "height": 40,
+   "top": 0,
+   "right": 1382,
+   "bottom": 40,
+   "left": 998
+  },
+  "plus": {
+   "x": 1382,
+   "y": 8,
+   "width": 24,
+   "height": 24,
+   "top": 8,
+   "right": 1406,
+   "bottom": 32,
+   "left": 1382
+  },
+  "bar": {
+   "x": 1000,
+   "y": 0,
+   "width": 440,
+   "height": 40,
+   "top": 0,
+   "right": 1440,
+   "bottom": 40,
+   "left": 1000
+  }
+ },
+ "lowPower": {
+  "before": "yes",
+  "after": "no",
+  "setting": "auto"
+ },
+ "motionSnappy": {
+  "attr": "snappy",
+  "base": "90ms",
+  "press": ".99",
+  "lift": "-.5px",
+  "buttonTransition": "0.09s, 0.09s, 0.09s, 0.09s"
+ },
+ "motionStandard": {
+  "attr": "standard",
+  "base": ".18s",
+  "press": ".97",
+  "lift": "",
+  "buttonTransition": "0.2s, 0.18s, 0.18s, 0.18s"
+ },
+ "googleName": "Google",
+ "googleAccounts": [
+  "you@gmail.com"
+ ],
+ "appleAfterGoogle": {
+  "enabled": false,
+  "apps": [
+   "mail",
+   "calendar",
+   "contacts",
+   "reminders",
+   "notes",
+   "messages"
+  ],
+  "migrated": "turned-off",
+  "messagesReadOnly": true
+ }
+}

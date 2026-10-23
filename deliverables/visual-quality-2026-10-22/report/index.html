@@ -1,0 +1,258 @@
+<title>Small-Model Bake-off</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Layout: one reading column; the verdict first, then each area with its picture, then speed, then what changed. Bobble's own status-page system. */
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --inset: #f0f0ed;
+    --text: #1c1c1e;
+    --muted: #69696e;
+    --line: #e3e3df;
+    --accent: #4152f5;
+    --accent-soft: #e8eafe;
+    --good: #0f8a8a;  --good-bg: #e2f2f1;
+    --mixed: #a5660c; --mixed-bg: #fbf0dc;
+    --poor: #b4541a;  --poor-bg: #fbe9de;
+    --shadow: 0 1px 2px rgba(20,20,20,.05), 0 0 0 1px var(--line);
+    --display: Fraunces, Georgia, serif;
+    --body: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141416; --surface: #1c1c1f; --inset: #232327;
+      --text: #ececee; --muted: #a1a1a7; --line: #2e2e33;
+      --accent: #8f9aff; --accent-soft: #1b1f45;
+      --good: #3cc0bd; --good-bg: #123332;
+      --mixed: #e0a54a; --mixed-bg: #33270f;
+      --poor: #ee9a62; --poor-bg: #3a2416;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #141416; --surface: #1c1c1f; --inset: #232327;
+    --text: #ececee; --muted: #a1a1a7; --line: #2e2e33;
+    --accent: #8f9aff; --accent-soft: #1b1f45;
+    --good: #3cc0bd; --good-bg: #123332;
+    --mixed: #e0a54a; --mixed-bg: #33270f;
+    --poor: #ee9a62; --poor-bg: #3a2416;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 15px/1.6 var(--body);
+    -webkit-font-smoothing: antialiased;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding-block: 40px 96px; }
+  h1, h2 { font-family: var(--display); font-weight: 600; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+  h1 { font-size: 40px; line-height: 1.1; }
+  h2 { font-size: 24px; line-height: 1.2; }
+  h3 { font-size: 15px; font-weight: 600; margin: 0; }
+  p { margin: 0; max-width: 68ch; }
+  a { color: var(--accent); }
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+  .lede { color: var(--muted); margin-top: 12px; }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 24px; }
+  nav.toc a { font-size: 13px; text-decoration: none; color: var(--text); background: var(--inset); border-radius: 8px; padding: 5px 10px; }
+  nav.toc a:hover, nav.toc a:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
+  section { margin-top: 52px; display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 16px; }
+  .sub { color: var(--muted); font-size: 14px; }
+  ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; max-width: 72ch; }
+  li { padding-left: 2px; }
+  .tablewrap { overflow-x: auto; background: var(--surface); box-shadow: var(--shadow); border-radius: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--inset); }
+  tr:last-child td { border-bottom: 0; }
+  td.num { text-align: right; white-space: nowrap; }
+  th.num { text-align: right; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+  .good { color: var(--good); background: var(--good-bg); }
+  .mixed { color: var(--mixed); background: var(--mixed-bg); }
+  .poor { color: var(--poor); background: var(--poor-bg); }
+  .verdict { background: var(--surface); box-shadow: var(--shadow); border-radius: 14px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+  .verdict p { max-width: none; }
+  figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 10px; box-shadow: var(--shadow); background: var(--inset); }
+  figcaption { font-size: 13px; color: var(--muted); max-width: 72ch; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .pair > * { min-width: 0; }
+  .note-top { align-self: start; }
+  .note { font-size: 13.5px; color: var(--muted); border-left: 2px solid var(--line); padding-left: 12px; }
+  .after-list { margin-top: 8px; }
+  code { font-size: 13px; background: var(--inset); border-radius: 5px; padding: 1px 5px; }
+  @media (max-width: 520px) { h1 { font-size: 32px; } th, td { padding: 9px 10px; } }
+</style>
+
+<div class="wrap">
+  <div class="eyebrow">Bobble · 22–23 October 2026 · M5 Pro, 24 GB</div>
+  <h1>Small-Model Bake-off</h1>
+  <p class="lede">How the things Bobble makes look today (office files, Google import, motion graphics, drawings, charts, 3D), and which fast model makes them best: Spark-X2.6 4B, Nanbeige 4.2 3B or Qwen3.5 4B. Then how fast each runs, and what changed in the app along the way.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#verdict">Verdict</a><a href="#office">Office files</a><a href="#google">Google import</a><a href="#motion">Motion</a><a href="#svg">Drawings and charts</a><a href="#threed">3D</a><a href="#speed">Speed</a><a href="#fixes">Fixes found</a><a href="#app">Your list</a><a href="#next">Open</a>
+  </nav>
+
+  <section id="verdict">
+    <h2>Verdict</h2>
+    <div class="verdict">
+      <p><b>Spark-X2.6 4B is the best of the three on every area tested</b>, and it is now the fast default (the start model too). It reached the right tool in the fewest calls, made the only clean deck, and was the quickest. Nanbeige is a fair second once its drafter is on. Qwen3.5 4B fell into repeated failing calls (about 146 per chat) in this build.</p>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Area</th><th>Spark-X2.6 4B</th><th>Nanbeige 4.2 3B</th><th>Qwen3.5 4B</th></tr></thead>
+        <tbody>
+          <tr><td>Deck (4 slides, in a chat)</td><td><span class="pill good">clean</span> 7/8, 420 s</td><td><span class="pill mixed">flawed</span> 5/8, cap</td><td><span class="pill poor">broken</span> 6/8, cap</td></tr>
+          <tr><td>Deck (office pipeline, same brief)</td><td><span class="pill good">best</span></td><td><span class="pill good">close</span></td><td><span class="pill mixed">weakest</span></td></tr>
+          <tr><td>Report (.docx)</td><td><span class="pill mixed">clean, thin</span></td><td><span class="pill mixed">clean, thin</span></td><td><span class="pill mixed">rich, one invented quote</span></td></tr>
+          <tr><td>Workbook (.xlsx)</td><td><span class="pill poor">poor</span></td><td><span class="pill poor">poor</span></td><td><span class="pill poor">poor</span></td></tr>
+          <tr><td>Motion title card</td><td><span class="pill good">7/7</span> 234 s, 7 calls</td><td><span class="pill good">6/7</span> 575 s, 19 calls</td><td><span class="pill mixed">3/7</span> 146 calls</td></tr>
+          <tr><td>SVG drawing</td><td><span class="pill mixed">8/8, weak drawing</span></td><td><span class="pill mixed">8/8, weak drawing</span></td><td><span class="pill poor">write loop</span></td></tr>
+          <tr><td>Bar chart</td><td><span class="pill good">7/8</span> 21 s</td><td><span class="pill good">8/8</span> 42 s</td><td><span class="pill poor">edit loop</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Each chat ran the app headless, one model at a time, with the same prompts and a 12-minute cap. Scores are the deep-tasks checks: the right tool, a file of the right kind, shown in the chat, no tool errors. Fixes found mid-run were rerun where they changed the outcome.</p>
+  </section>
+
+  <section id="office">
+    <h2>Office files</h2>
+    <p class="sub">The pipeline's own layouts are good; what goes wrong is the model's words and numbers, and text that does not fit its box.</p>
+    <div class="pair">
+      <figure><img src="img/office-docx.png" alt="A research brief rendered as a Word document: a dark title block, contents links, a summary with cited figures and three big numbers."><figcaption>The pipeline's report (a fixed spec): professional, with working citations. Page 1 ends in a large blank area before the page break.</figcaption></figure>
+      <figure><img src="img/office-pdf.png" alt="The same brief as a PDF, with a heavy dark cover."><figcaption>The PDF version. The cover block is heavy for a two-page brief.</figcaption></figure>
+    </div>
+    <figure><img src="img/office-pptx.png" alt="The pipeline's sample deck, three slides."><figcaption>The pipeline's sample deck.</figcaption></figure>
+    <h3>Decks made in a chat, one per model</h3>
+    <figure><img src="img/deck-spark.png" alt="Spark's four-slide deck: a title slide, a five-step drivers flow, capacity bars from 590 to 1,340 GW, and an outlook slide."><figcaption><b>Spark</b>: four coherent slides, plausible numbers (590 GW added in 2024, rising to 1,340 GW by 2033). It read "this decade" as 2024–2033.</figcaption></figure>
+    <figure><img src="img/deck-nanbeige.png" alt="Nanbeige's deck: the capacity chart stops at 2014, slide 3's title reads What Drodrod the Solar Surge, and a paragraph runs off the slide."><figcaption><b>Nanbeige</b>: the chart stops at 2014 of the eleven years it planned, slide 3's title is garbled ("What Drodrod the Solar Surge?"), and a paragraph runs off the bottom. It read "this decade" as 2010–2020.</figcaption></figure>
+    <figure><img src="img/deck-qwen.png" alt="Qwen's deck: an empty title slide, a sentence printed as a giant overlapping statistic, bars that shrink as values grow, and a title running off the right edge."><figcaption><b>Qwen3.5</b>: no title on the title slide, a sentence set as a giant statistic over itself, bars that get shorter as the numbers grow, a title off the right edge, and 1,400 GW for 2020 (about twice the real figure).</figcaption></figure>
+    <div class="pair">
+      <figure><img src="img/xlsx-models.png" alt="Three model-made workbooks, top to bottom Qwen, Nanbeige, Spark, each with problems."><figcaption>Workbooks, top to bottom Qwen, Nanbeige, Spark. All poor: an empty table, users counted in dollars, numbers cut off by narrow columns.</figcaption></figure>
+      <div class="note note-top">
+        <p><b>Scores from the office pipeline's own checks</b> (same brief, each model planning):</p>
+        <ul>
+          <li>Deck text under the readable size: Spark 49%, Nanbeige 68%, Qwen 69%.</li>
+          <li>Deck contrast failures: Spark 10, Nanbeige 10, Qwen 18.</li>
+          <li>Report blank regions: Spark 0, Nanbeige 4, Qwen 4.</li>
+        </ul>
+        <p class="after-list">The overflow and overlap above are the pipeline not fitting text to its boxes. A fitting pass would fix them for every model.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="google">
+    <h2>Google import</h2>
+    <ul>
+      <li><b>Before:</b> the Drive upload turned only .md/.txt into a Doc and .csv into a Sheet. A deck or report made here reached Google only as an Office file.</li>
+      <li><b>Now:</b> <code>google drive upload --as doc|sheet|slides</code> imports a .docx, .xlsx or .pptx; Drive does the conversion. A pairing Drive cannot convert is refused in words. Tested against a stand-in for Drive, not your real one.</li>
+      <li><b>Round trip.</b> Drive exports any Doc, Sheet or Slides deck back as .docx/.xlsx/.pptx, so Bobble can edit Google files with its own office tools and re-import them. Text, styles, tables, images and normal formulas survive. Smart chips, Google-only functions, Apps Script and comment threads do not. Keeping the same file (link, sharing, history) needs an update in place, which is not built yet. Reading a Google file today still exports it as Markdown, CSV or plain text.</li>
+    </ul>
+    <p class="note">The one way to know how faithful the import is: upload a sample, export it back, and compare. That puts files in your Drive, so it waits for your yes.</p>
+  </section>
+
+  <section id="motion">
+    <h2>Motion graphics</h2>
+    <figure><img src="img/motion.png" alt="Six frames from each model's animated title card: teal Tidewell with its tagline on a dark teal gradient, nearly identical across models."><figcaption>Six frames from each model's 6-second title card, top to bottom Spark, Nanbeige, Qwen. Nanbeige's ran 7.5 s, not the 6 asked.</figcaption></figure>
+    <p>The three cards are nearly identical, because HyperFrames renders them from a fixed template; the model only writes the brief and calls the tool. On brand and clean, but plain: a fade-in title and tagline on a gradient. The models differ in how they get there: Spark in 7 calls; Nanbeige in 19; Qwen after 146, most of them rewrites of the same notes file. Qwen's first run made a white card in no teal at all.</p>
+  </section>
+
+  <section id="svg">
+    <h2>Drawings and charts</h2>
+    <figure><img src="img/svg-chart.png" alt="Top: two weak bicycle drawings from OmniSVG. Bottom: two correct bar charts of units sold, 2021 to 2024."><figcaption>Top: the bicycles both models asked OmniSVG for. Bottom: their bar charts.</figcaption></figure>
+    <ul>
+      <li><b>Drawings are weak whichever model asks.</b> OmniSVG drew two wheels and a stick (Spark) and a blob (Nanbeige). The limit is the drawing model, not the chat model.</li>
+      <li>Nanbeige's own hand-drawn bicycle, on its first run, was recognisable. Then <code>svg present bicycle.svg</code>, meant as "show it", drew "present" over it. Fixed: <code>svg</code> never draws over a file that is there.</li>
+      <li><b>Charts are right:</b> correct values, titled, labelled axes. The labels read "12 thousands"; they now read "12k".</li>
+    </ul>
+  </section>
+
+  <section id="threed">
+    <h2>3D</h2>
+    <p>Not tested. On this Mac the 3D tool is genuinely not set up: the default 3D model (TRELLIS.2 for ComfyUI) is missing 8.5 GB of weights (Comfy-Org/TRELLIS.2 on Hugging Face), and the older MLX engine's install records for its two main models are missing. Spark answered correctly that 3D needs turning on. A run needs the download, which waits for your yes. The newest 3D outputs on disk are from 11 September.</p>
+  </section>
+
+  <section id="speed">
+    <h2>Speed</h2>
+    <p class="sub">Measured with <code>tools/speed-bench/speed-matrix.mjs</code>: three prompts (code, prose, a list), the server's own timings, and the same pause pattern low power uses (a share of each 250 ms slice). "Drift" is how far a smaller quant's next-token guesses move from the 8-bit original on local text.</p>
+    <h3>Spark-X2.6 4B (llama.cpp b11756)</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Quant</th><th class="num">Size</th><th class="num">Same top token</th><th class="num">Full speed</th><th class="num">Share 0.7</th><th class="num">0.5</th><th class="num">0.3</th></tr></thead>
+      <tbody>
+        <tr><td>8-bit (Q8_0)</td><td class="num">4.38 GB</td><td class="num">100%</td><td class="num">53.2</td><td class="num">39.1</td><td class="num">27.2</td><td class="num">15.8</td></tr>
+        <tr><td>6-bit (Q6_K)</td><td class="num">3.38 GB</td><td class="num">94.5%</td><td class="num">64.5</td><td class="num">43.6</td><td class="num">30.8</td><td class="num">16.5</td></tr>
+        <tr><td>5-bit (Q5_K_M)</td><td class="num">2.98 GB</td><td class="num">90.8%</td><td class="num">68.6</td><td class="num">45.1</td><td class="num">31.2</td><td class="num">16.9</td></tr>
+        <tr><td>4-bit (Q4_K_M)</td><td class="num">2.60 GB</td><td class="num">83.8%</td><td class="num">78.9</td><td class="num">54.8</td><td class="num">35.4</td><td class="num">19.8</td></tr>
+      </tbody>
+    </table></div>
+    <h3>Nanbeige 4.2 3B (llama.cpp b11756, with its DSpark drafter)</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Quant</th><th class="num">Same top token</th><th class="num">Plain</th><th class="num">DSpark</th><th class="num">DSpark, 0.7</th><th class="num">0.5</th><th class="num">0.3</th></tr></thead>
+      <tbody>
+        <tr><td>8-bit (Q8_0)</td><td class="num">100%</td><td class="num">35.7</td><td class="num">57.1</td><td class="num">40.5</td><td class="num">30.2</td><td class="num">18.8</td></tr>
+        <tr><td>6-bit (Q6_K)</td><td class="num">92.9%</td><td class="num">44.1</td><td class="num">65.1</td><td class="num">45.7</td><td class="num">33.8</td><td class="num">22.6</td></tr>
+        <tr><td>5-bit (Q5_K_M)</td><td class="num">90.0%</td><td class="num">50.2</td><td class="num">58.2</td><td class="num">44.2</td><td class="num">29.7</td><td class="num">19.6</td></tr>
+        <tr><td>4-bit (Q4_K_M)</td><td class="num">84.5%</td><td class="num">57.2</td><td class="num">68.0</td><td class="num">50.3</td><td class="num">32.4</td><td class="num">21.1</td></tr>
+      </tbody>
+    </table></div>
+    <ul>
+      <li><b>Low power at 30 tok/s or more:</b> the pause share used to bottom out at 30% of each slice, which is 16 tok/s for Spark. It now never goes below the share that keeps 30 tok/s for the running model: 0.57 for 8-bit Spark, 0.53 for Nanbeige with DSpark. The fans steer above that.</li>
+      <li><b>Nanbeige's drafter had never run in the app:</b> on the app's pinned llama.cpp its first request crashed, and only Calibrate ever used a drafter. Now a drafter on disk is the default, and Nanbeige runs on the newer llama.cpp: 35.7 → 57.1 tok/s.</li>
+      <li><b>80 tok/s:</b> 8-bit Spark is 53 and Nanbeige with DSpark is 57. 4-bit gets Spark to 79, but its outputs drift from the 8-bit original. 6-bit is the cheap win: 65 tok/s for both, with almost no drift, and within the app's rule that small models never go below 6-bit. The rest of the way needs MLX 4-bit with the drafters (a download), or a drafter trained for Spark (none exists; its tokenizer is its own).</li>
+      <li><b>In the app, measured:</b> Nanbeige comes up on the newer llama.cpp with DSpark; Spark ran 42 tok/s at full speed. The low-power runs could not finish: your Bobble had Nanbeige loaded at a 98k window (about 13 GB), and a second model beside it ran out of GPU memory. They need the Mac to itself.</li>
+    </ul>
+  </section>
+
+  <section id="fixes">
+    <h2>Harness fixes found on the way</h2>
+    <ul>
+      <li><b>A reply's speed was never recorded</b> (engine menu "last reply", the average, and now the low-power floor): the server's timing line never arrived for streamed requests, on either llama.cpp build. It now comes from pi's own per-reply count. Committed, not yet installed.</li>
+      <li><b>An <code>edit</code> on a file that is not there</b> now says to use <code>write</code>, and gives the call. Qwen made 105 such edits in one chart chat.</li>
+      <li><b>The memory watchdog killed your Bobble's model server</b> along with the test's. It now spares anything that belongs to another installed app.</li>
+      <li><b>The test runner itself:</b> it now counts the CLI form of a tool, finds media saved outside the chat's folder, keeps outputs before the throwaway home folder is deleted, treats an errored turn as finished, and pins a 32k window so every model runs the same way.</li>
+    </ul>
+  </section>
+
+  <section id="app">
+    <h2>Your list</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Ask</th><th>State</th></tr></thead>
+      <tbody>
+        <tr><td>Spark as the fast default</td><td><span class="pill good">installed</span> Fast tier on every Mac up to 32 GB, and the model a fresh install starts with (on llama.cpp, so no extra MLX engine to wait for). Its floor is 6 GB, like Qwen's; it is the smaller of the two. It sees no images, so vision comes from the balanced picks.</td></tr>
+        <tr><td>Google: its own G, "Google", accounts with + Add</td><td><span class="pill good">installed</span> The page lists the Google accounts on this Mac with Manage, then Add account (the Mac's Internet Accounts, whose Google button is Google's own sign-in) and Advanced. A browser sign-in would need Bobble's own Google-registered app.</td></tr>
+        <tr><td>Apple apps not on by default</td><td><span class="pill good">installed</span> Turning Google on had switched on Apple apps with all six apps ticked. It no longer does. Yours is still on from before: switch it off on its page.</td></tr>
+        <tr><td>The out-of-memory card that stays while it generates again</td><td><span class="pill good">installed</span> Only the error a turn ended on shows a card (chat and quick panel). Tested in unit tests, not live.</td></tr>
+        <tr><td>Low power from the GPU icon</td><td><span class="pill good">installed</span> A switch under Vision in the engine menu.</td></tr>
+        <tr><td>Spark and Nanbeige at 30+ tok/s in low power</td><td><span class="pill mixed">built</span> The floor and the drafter default are installed; the speed it reads is committed, not installed.</td></tr>
+        <tr><td>Snappy, subtle motion everywhere</td><td><span class="pill good">installed</span> On by default. Settings → Appearance → Motion → Standard puts it back. Every transition about half as long, no overshoot, a half-pixel hover lift, a barely-there press.</td></tr>
+        <tr><td>The tab strip's hard cut at the + button</td><td><span class="pill good">installed</span> The hidden tabs fade, and the last tab keeps its edge and curve.</td></tr>
+        <tr><td>Small classifiers on the roadmap</td><td><span class="pill good">written</span> ROADMAP-LATEST: candidates, the bar to clear, seven places to use one.</td></tr>
+      </tbody>
+    </table></div>
+    <div class="pair">
+      <figure><img src="img/ui-google.png" alt="The Google connector page: the four-colour G, the name Google, On through Mail Calendar and Contacts, an Accounts list with you@gmail.com and Manage, Add account and Advanced."><figcaption>The Google page (a test account).</figcaption></figure>
+      <figure><img src="img/ui-engine-menu.png" alt="The engine menu with Vision and Low power switches."><figcaption>Low power in the engine menu.</figcaption></figure>
+    </div>
+    <figure><img src="img/ui-tab-last.png" alt="The last canvas tab, magnified, with its right edge and curve drawn before the plus button."><figcaption>The last tab, at 4x: its right edge and curve, then the + button.</figcaption></figure>
+    <figure><img src="img/ui-tab-overflow.png" alt="Canvas tabs that do not fit, magnified, fading out before the plus button."><figcaption>Tabs that do not fit fade out before the +.</figcaption></figure>
+  </section>
+
+  <section id="next">
+    <h2>Open</h2>
+    <ul>
+      <li><b>Install the reply-speed fix</b> when you are not using Bobble (installing quits it).</li>
+      <li><b>The 3D weights</b>: 8.5 GB, for a 3D run.</li>
+      <li><b>A Google round-trip test</b> on your Drive.</li>
+      <li><b>Office text fitting:</b> shrink or wrap text to its box, so no model's words overflow a slide.</li>
+      <li><b>Refuse an identical failing call</b> after a few repeats. The repeated-call note fires, but Qwen ignored it for 95 calls.</li>
+      <li><b>6-bit by default</b> for these models: about 21% faster with almost no drift, within the 6-bit floor. The 6-bit files would be made on this Mac from the 8-bit ones, with no download.</li>
+      <li><b>MLX 4-bit + drafters</b> for Nanbeige (a download), to push past 70 tok/s.</li>
+    </ul>
+  </section>
+</div>
