@@ -192,16 +192,28 @@ export async function readFile(
   return { kind: 'binary', file, bytes };
 }
 
-/** Upload a local file to the person's own Drive. `as` converts it to a Doc or Sheet. Shares nothing. */
+/**
+ * Upload a local file to the person's own Drive. `as` converts it to a Doc,
+ * Sheet or Slides deck — Drive itself does the import (a .docx, .xlsx or .pptx
+ * included). Shares nothing.
+ */
 export async function uploadFile(
   g: GoogleClient,
-  input: { name: string; bytes: Buffer; mimeType: string; as?: 'doc' | 'sheet'; folder?: string },
+  input: {
+    name: string;
+    bytes: Buffer;
+    mimeType: string;
+    as?: 'doc' | 'sheet' | 'slides';
+    folder?: string;
+  },
   signal?: AbortSignal,
 ): Promise<DriveFile> {
-  const target =
-    input.as === 'doc' ? GOOGLE_MIME.doc : input.as === 'sheet' ? GOOGLE_MIME.sheet : undefined;
+  const target = input.as === undefined ? undefined : GOOGLE_MIME[input.as];
   const meta = {
-    name: target !== undefined ? input.name.replace(/\.(md|markdown|txt|csv)$/i, '') : input.name,
+    name:
+      target !== undefined
+        ? input.name.replace(/\.(md|markdown|txt|csv|html|docx|xlsx|pptx)$/i, '')
+        : input.name,
     ...(target !== undefined ? { mimeType: target } : {}),
     ...(input.folder !== undefined && input.folder !== '' ? { parents: [input.folder] } : {}),
   };

@@ -433,6 +433,42 @@ describe('Drive, Sheets, Tasks, Contacts', () => {
     expect(seen[0]?.body).toContain('Content-Type: text/markdown');
   });
 
+  it('upload: a .pptx becomes Google Slides, a .docx a Doc; a mismatch is refused', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'pd-gws-'));
+    writeFileSync(path.join(root, 'deck.pptx'), 'PK');
+    writeFileSync(path.join(root, 'report.docx'), 'PK');
+    const { g, seen } = client([
+      {
+        method: 'POST',
+        match: /upload\/drive\/v3\/files/,
+        reply: () => ({ json: { id: 'u2', name: 'deck', mimeType: 'x' } }),
+      },
+    ]);
+    const t = tools({
+      state: 'on',
+      services: ['drive'],
+      access: 'read-write',
+      client: g,
+      env: { BOBBLE_FS_FENCE: '1', BOBBLE_WORKSPACE_ROOT: root },
+    });
+    const up = t.get('google_drive_upload');
+    expect(text(await run(up, { path: 'deck.pptx', as: 'slides' }))).toMatch(
+      /a Google Slides deck\)\. Shared with nobody/,
+    );
+    expect(seen[0]?.body).toContain('"name":"deck"');
+    expect(seen[0]?.body).toContain('"mimeType":"application/vnd.google-apps.presentation"');
+    expect(seen[0]?.body).toContain('presentationml.presentation');
+    expect(text(await run(up, { path: 'report.docx', as: 'doc' }))).toMatch(/a Google Doc\)/);
+    expect(seen[1]?.body).toContain('"mimeType":"application/vnd.google-apps.document"');
+    // Kept as the file it is unless asked.
+    await run(up, { path: 'report.docx' });
+    expect(seen[2]?.body).not.toContain('vnd.google-apps');
+    expect(text(await run(up, { path: 'report.docx', as: 'slides' }))).toMatch(
+      /Not uploaded: Drive cannot turn a \.docx into a Google Slides deck\. --as slides takes \.pptx/,
+    );
+    expect(seen).toHaveLength(3);
+  });
+
   it('sheets read as CSV from the first sheet; write takes CSV or JSON rows', async () => {
     const { g, seen } = client([
       {

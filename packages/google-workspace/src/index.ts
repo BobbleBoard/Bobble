@@ -220,6 +220,14 @@ export function insideWorkspace(p: string, root: string, fenced: boolean): strin
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel)) ? abs : null;
 }
 
+/** What Drive imports into each Google kind on upload. */
+const CONVERTS: Readonly<Record<'doc' | 'sheet' | 'slides', readonly string[]>> = {
+  doc: ['.md', '.markdown', '.txt', '.html', '.docx'],
+  sheet: ['.csv', '.xlsx'],
+  slides: ['.pptx'],
+};
+const GOOGLE_KIND = { doc: 'Doc', sheet: 'Sheet', slides: 'Slides deck' } as const;
+
 const MIME_BY_EXT: Readonly<Record<string, string>> = {
   '.md': 'text/markdown',
   '.markdown': 'text/markdown',
@@ -707,13 +715,14 @@ export function registerGoogleWorkspace(
         label: 'Upload to Google Drive',
         description:
           "Put a file from the working folder into the user's own Drive (shared with nobody). " +
-          '--as doc turns a .md/.txt into a Google Doc, --as sheet a .csv into a Sheet; --folder an id.',
+          '--as doc turns a .md/.txt/.docx into a Google Doc, --as sheet a .csv/.xlsx into a Sheet, ' +
+          '--as slides a .pptx into Google Slides; --folder an id.',
         promptSnippet: "Upload a file to the user's Google Drive",
         parameters: Type.Object({
           path: Type.String({ description: 'The file, relative to the working folder.' }),
           as: Type.Optional(
-            Type.Union([Type.Literal('doc'), Type.Literal('sheet')], {
-              description: 'doc or sheet.',
+            Type.Union([Type.Literal('doc'), Type.Literal('sheet'), Type.Literal('slides')], {
+              description: 'doc, sheet or slides.',
             }),
           ),
           folder: Type.Optional(Type.String({ description: 'Drive folder id or link.' })),
@@ -735,7 +744,12 @@ export function registerGoogleWorkspace(
               return result(text, { ok: false, error: text });
             }
             const ext = path.extname(file).toLowerCase();
-            const as = params.as ?? (ext === '.md' || ext === '.markdown' ? 'doc' : undefined);
+            const as: keyof typeof CONVERTS | undefined =
+              params.as ?? (ext === '.md' || ext === '.markdown' ? 'doc' : undefined);
+            if (as !== undefined && !CONVERTS[as].includes(ext)) {
+              const text = `Not uploaded: Drive cannot turn a ${ext || 'file with no extension'} into a Google ${GOOGLE_KIND[as]}. --as ${as} takes ${CONVERTS[as].join(', ')}.`;
+              return result(text, { ok: false, error: text });
+            }
             const f = await uploadFile(
               g,
               {
@@ -748,7 +762,7 @@ export function registerGoogleWorkspace(
               signal,
             );
             return result(
-              `Uploaded ${path.basename(file)} to Drive as "${f.name}"${as !== undefined ? ` (a Google ${as === 'doc' ? 'Doc' : 'Sheet'})` : ''}. Shared with nobody.${f.webViewLink ? ` ${f.webViewLink}` : ''}`,
+              `Uploaded ${path.basename(file)} to Drive as "${f.name}"${as !== undefined ? ` (a Google ${GOOGLE_KIND[as]})` : ''}. Shared with nobody.${f.webViewLink ? ` ${f.webViewLink}` : ''}`,
               { ok: true, id: f.id },
             );
           } catch (error) {
