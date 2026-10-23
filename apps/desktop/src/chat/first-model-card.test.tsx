@@ -52,7 +52,7 @@ beforeEach(() => {
     catalog: [
       {
         id: START_MODEL_ID,
-        displayName: 'Qwen3.5 4B (MTP)',
+        displayName: 'Spark-X2.6 4B',
         quants: [{ quant: 'Q8_0', bytes: 4.3 * GB }],
         downloaded: false,
       } as never,
@@ -71,7 +71,7 @@ describe('FirstModelCard', () => {
   it('offers the one download, with the engine and model together', async () => {
     await mount();
     expect(text()).toContain('Download a model to start');
-    expect(text()).toMatch(/Qwen3\.5 4B answers right here on this Mac/);
+    expect(text()).toMatch(/Spark-X2\.6 4B answers right here on this Mac/);
     expect(text()).toMatch(/\d\.\d GB, once\./);
     const button = container.querySelector<HTMLButtonElement>(
       '[data-testid="first-model-download"]',
@@ -102,7 +102,7 @@ describe('FirstModelCard', () => {
       },
     });
     await mount();
-    expect(text()).toContain('Downloading Qwen3.5 4B');
+    expect(text()).toContain('Downloading Spark-X2.6 4B');
     expect(text()).toContain('1.8 GB of 4.3 GB');
     expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe(
       '42',

@@ -165,9 +165,12 @@ describe('resolveTierModels (per-hardware 3-tier resolution)', () => {
     }
   });
 
-  it('the dev M5 Pro 24GB resolves fast=qwen3.5-4b, balanced=qwen3.5-9b (vision+MTP), intelligent=qwen3.6-27b', () => {
+  it('the dev M5 Pro 24GB resolves fast=spark-x2.6-4b, balanced=qwen3.5-9b (vision+MTP), intelligent=qwen3.6-27b', () => {
     const p = resolveTierModels({ totalRamGB: 24 });
-    expect(p.fast.model.id).toBe('qwen3.5-4b-mtp');
+    // The user, 2026-10-22: Spark-X2.6 4B is the fast pick. Text only, so the
+    // vision this machine has comes from balanced and intelligent.
+    expect(p.fast.model.id).toBe('spark-x2.6-4b');
+    expect(p.fast.vision).toBe(false);
     // Sub-12B fast pick: Q8_0 default (fits 24GB easily); >=12B tiers keep Q4_K_M.
     expect(p.fast.file.quant).toBe('Q8_0');
     expect(p.balanced.model.id).toBe('qwen3.5-9b-mtp');
@@ -199,7 +202,7 @@ describe('resolveTierModels (per-hardware 3-tier resolution)', () => {
       intel: 'gemma-4-e4b-it',
     });
     expect(id(8)).toEqual({
-      fast: 'qwen3.5-4b-mtp',
+      fast: 'spark-x2.6-4b',
       balanced: 'gemma-4-e4b-it',
       intel: 'gemma-4-12b-it',
     });
@@ -207,17 +210,17 @@ describe('resolveTierModels (per-hardware 3-tier resolution)', () => {
     // balanced pick. 16GB keeps the 12B as its step UP; 8GB cannot hold the 9B
     // at all, so its balanced stays the e4b.
     expect(id(16)).toEqual({
-      fast: 'qwen3.5-4b-mtp',
+      fast: 'spark-x2.6-4b',
       balanced: 'qwen3.5-9b-mtp',
       intel: 'gemma-4-12b-it',
     });
     expect(id(24)).toEqual({
-      fast: 'qwen3.5-4b-mtp',
+      fast: 'spark-x2.6-4b',
       balanced: 'qwen3.5-9b-mtp',
       intel: 'qwen3.6-27b-mtp',
     });
     expect(id(32)).toEqual({
-      fast: 'qwen3.5-4b-mtp',
+      fast: 'spark-x2.6-4b',
       balanced: 'qwen3.5-9b-mtp',
       intel: 'qwen3.6-35b-a3b-mtp',
     });

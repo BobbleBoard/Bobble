@@ -26,7 +26,7 @@
  *
  * WHAT EACH PRESET MEANS, in the app's own inventory:
  *   minimal  base pi — the recommended engine for this host, the fast-tier
- *            checkpoint (qwen3.5-4b today), no modules, no connectors.
+ *            checkpoint (spark-x2.6-4b today), no modules, no connectors.
  *   default  + the balanced tier when it fits, the image and audio modules,
  *            and the connectors that cost no download. (The Apple apps and
  *            Google Workspace are not a preset's to turn on: they reach the

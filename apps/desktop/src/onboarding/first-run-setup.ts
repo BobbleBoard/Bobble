@@ -31,10 +31,11 @@ import { setupPlan } from './onboarding-logic';
 
 export { type SetupPlan, setupPlan } from './onboarding-logic';
 
-/** The checkpoint every fresh install lands with. */
-export const START_MODEL_ID = 'qwen3.5-4b-mtp';
-/** Its name as a person reads it (the catalog's says "(MTP)"). */
-export const START_MODEL_NAME = 'Qwen3.5 4B';
+/** The checkpoint every fresh install lands with: the fast tier's pick
+ * (recommender.ts tierTable). Text only — it sees no images. */
+export const START_MODEL_ID = 'spark-x2.6-4b';
+/** Its name as a person reads it. */
+export const START_MODEL_NAME = 'Spark-X2.6 4B';
 
 export type SetupPhase = 'idle' | 'working' | 'done' | 'failed';
 
