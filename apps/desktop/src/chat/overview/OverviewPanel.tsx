@@ -8,12 +8,14 @@
  * chat really did or what is really set: Environment, Context, Outputs,
  * Sources, Changes, Background.
  *
- * RIGHTMOST, after the canvas, so the canvas stays next to the conversation it
- * belongs to. Its width slides from 0 like the canvas rail and the studio
- * rail. It never squeezes the chat below a readable width: when docking would
- * (a narrow window, the canvas open), it floats over the right edge instead
- * (overview-logic `overviewPlacement`). Hidden behind a full-surface route —
- * a studio, the Model hub — exactly as the canvas is.
+ * STRAIGHT AFTER THE CHAT, the canvas to its right (the user, 2026-10-24: "the
+ * canvas should always be to the right of the rail overview"), so the canvas
+ * keeps the window's edge whatever this panel does. Its width slides from 0
+ * like the canvas rail and the studio rail. It never squeezes the chat below
+ * a readable width: when docking would (a narrow window, the canvas open), it
+ * floats over the chat's right edge instead (overview-logic
+ * `overviewPlacement`). Hidden behind a full-surface route — a studio, the
+ * Model hub — exactly as the canvas is.
  */
 import {
   type CSSProperties,

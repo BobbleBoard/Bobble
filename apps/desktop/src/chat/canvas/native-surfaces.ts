@@ -908,6 +908,9 @@ export class NativeSurfaces {
         const entry = this.#browsers.get(intent.tabId);
         const live =
           open && entry?.el !== undefined ? rectToBounds(entry.el.getBoundingClientRect()) : null;
+        // Where it is raised is where it now is: the next rect is compared
+        // with this, not with a size from the middle of the slide.
+        if (entry !== undefined && live !== null && live.width > 0) entry.lastBounds = live;
         void window.piDesktop.invoke('browser:set-bounds', {
           ...intent,
           ...(live !== null && live.width > 0 ? { bounds: live } : {}),

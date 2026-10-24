@@ -364,20 +364,14 @@ export function ChatApp({
    * THE CORNER BUTTONS STAY IN THE CORNER while the overview is docked (the
    * user, 2026-10-17): the panel narrows the chat column, so the cluster is
    * carried right by the panel's width, on the panel's own curve, and sits
-   * over the panel's empty band. Not with the canvas open: the panel then docks
-   * at the window's edge, past the canvas, and held buttons would land on the
-   * canvas's tab bar (MEASURED 2026-10-22, overview-snap-2026-10-22/canvas).
-   * They ride with the chat column instead, as the canvas makes room.
+   * over the panel's empty band. With the canvas open too: the overview docks
+   * straight after the chat (2026-10-24, the canvas to its right), so the held
+   * buttons land on the overview's band, not on the canvas's tab bar.
    */
   const overviewOpen = useOverviewStore((s) => s.open);
   const overviewPlacement = useOverviewStore((s) => s.placement);
-  const canvasIsOpen = useCanvasStore((s) => s.canvasOpen);
   const holdRight =
-    overviewOpen &&
-    overviewPlacement === 'dock' &&
-    !canvasIsOpen &&
-    !inStudio &&
-    contentOverride === undefined;
+    overviewOpen && overviewPlacement === 'dock' && !inStudio && contentOverride === undefined;
 
   /*
    * WHETHER THE CHAT IS ON SCREEN, for the task tray. A studio, the model hub,
@@ -1146,14 +1140,16 @@ export function ChatApp({
                   simply there now. */}
             </div>
 
+            {/* BETWEEN THE CHAT AND THE CANVAS. The user (2026-10-24): "the
+                canvas should always be to the right of the rail overview". The
+                canvas keeps the window's right edge whatever the overview does;
+                suppressed behind a full-surface route the same way the canvas
+                is. */}
+            <OverviewPanel suppressed={contentOverride !== undefined} chatRef={chatSurfaceRef} />
+
             <CanvasErrorBoundary>
               <CanvasTabsPanel suppressed={contentOverride !== undefined} />
             </CanvasErrorBoundary>
-
-            {/* RIGHTMOST, after the canvas, so the canvas stays beside the
-                conversation; suppressed behind a full-surface route the same
-                way the canvas is. */}
-            <OverviewPanel suppressed={contentOverride !== undefined} chatRef={chatSurfaceRef} />
 
             {/* No composer on screen (a studio, the hub, a subagent): the same
                 card floats at the window's foot instead. */}
