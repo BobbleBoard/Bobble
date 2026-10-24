@@ -38,11 +38,22 @@ import { isDarkColor } from './color-luma';
 import { setOfficeEditorsAvailable } from './file-preview';
 import { fileArtifactFromText, openFileInCanvas } from './file-tabs';
 import { freezeFrame } from './freeze-frame';
+import { type LayoutMotion, trackLayoutMotion } from './layout-motion';
 import { type OpenOutcome, reportOpen } from './open-outcome';
 
 /** The canvas rail's open/close slide (global.css .pd-canvas-rail, 220ms) and a
  * frame of margin, after which a native view is raised at its final place. */
 const PANEL_SLIDE_MS = 260;
+/**
+ * How long a native view's slot must keep still, after a slide moved it, before
+ * the live view is raised again. The user (2026-10-23): "opening the canvas and
+ * then attempting to show the overview rail at the same time causes crazy
+ * flickering". The overview's slide resized and moved the slot on every frame;
+ * each resize raised the live page over its still, one IPC behind the layout,
+ * and a move at the same size was never heard, so the page was left where the
+ * last resize had put it (x=842 for a canvas that ended at 776).
+ */
+const SETTLE_MS = 140;
 
 const MONO_STACK =
   'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
@@ -348,6 +359,16 @@ export class NativeSurfaces {
    * hides/re-shows on the open→closed / closed→open edge.
    */
   #panelOpen = true;
+  /**
+   * Views held down, showing their still, while a slide moves their slot
+   * (SETTLE_MS) — tab id → the timer that raises them at the settled place.
+   */
+  readonly #settling = new Map<string, ReturnType<typeof setTimeout>>();
+  /** The window's columns sliding; see layout-motion.ts. */
+  readonly #layout: LayoutMotion | undefined =
+    typeof document === 'undefined' ? undefined : trackLayoutMotion(document);
+  /** When the panel's own opening slide ends; no view is raised before it. */
+  #slideUntil = 0;
   /** Detach for the window-resize re-assert; see {@link #onWindowResize}. */
   #offResize: (() => void) | undefined;
 
@@ -598,7 +619,12 @@ export class NativeSurfaces {
         return;
       }
       const bounds = rectToBounds(rect);
+      const prev = this.#browsers.get(tabId)?.lastBounds;
       this.#browsers.set(tabId, { ...(this.#browsers.get(tabId) ?? {}), lastBounds: bounds });
+      if (this.#panelOpen && this.#inMotion(tabId, prev, bounds)) {
+        this.#holdUntilSettled('browser', tabId);
+        return;
+      }
       // Only show the view while the panel is open — a stray scroll/resize emit
       // must not re-strand it over the chat after the canvas has been closed.
       void window.piDesktop.invoke('browser:set-bounds', {
@@ -614,7 +640,12 @@ export class NativeSurfaces {
         return;
       }
       const bounds = rectToBounds(rect);
-      this.#offices.set(tabId, { lastBounds: bounds });
+      const prev = this.#offices.get(tabId)?.lastBounds;
+      this.#offices.set(tabId, { ...(this.#offices.get(tabId) ?? {}), lastBounds: bounds });
+      if (this.#panelOpen && this.#inMotion(tabId, prev, bounds)) {
+        this.#holdUntilSettled('office', tabId);
+        return;
+      }
       void window.piDesktop.invoke('office:set-bounds', {
         tabId,
         bounds,
@@ -623,6 +654,78 @@ export class NativeSurfaces {
       return;
     }
     if (kind === 'terminal' && rect !== null) this.#fitTerminal(tabId);
+  }
+
+  /**
+   * Is a slide carrying this slot? It is already being held, the panel is still
+   * sliding open, or its box changed while a column's layout transition runs.
+   * A change with no slide running (a drag, a window resize) is followed live.
+   */
+  #inMotion(tabId: string, prev: BrowserBounds | undefined, next: BrowserBounds): boolean {
+    if (this.#settling.has(tabId) || Date.now() < this.#slideUntil) return true;
+    const changed =
+      prev !== undefined &&
+      (prev.x !== next.x ||
+        prev.y !== next.y ||
+        prev.width !== next.width ||
+        prev.height !== next.height);
+    return changed && this.#layout?.moving() === true;
+  }
+
+  /**
+   * HOLD A NATIVE VIEW DOWN WHILE A SLIDE MOVES ITS SLOT, then raise it once,
+   * at the settled place. A native view paints above the DOM and moves only
+   * when an IPC lands, so following a CSS slide frame by frame shows the page
+   * jumping a frame behind its border — and over the still the canvas's own
+   * slide was showing. The first move captures the page and lowers it, the +
+   * menu's way (setOverlayOpen); every move after restarts the wait. A slot
+   * that already shows a still (the panel's own slide) keeps it.
+   */
+  #holdUntilSettled(kind: 'browser' | 'office', tabId: string): void {
+    const views = kind === 'browser' ? this.#browsers : this.#offices;
+    const entry = views.get(tabId);
+    if (entry === undefined) return;
+    const first = !this.#settling.has(tabId);
+    clearTimeout(this.#settling.get(tabId));
+    const wait = Math.max(SETTLE_MS, this.#slideUntil - Date.now());
+    this.#settling.set(
+      tabId,
+      setTimeout(() => {
+        this.#settling.delete(tabId);
+        const e = views.get(tabId);
+        if (e === undefined) return;
+        const rect = e.el?.getBoundingClientRect();
+        const bounds = rect !== undefined && rect.width > 0 ? rectToBounds(rect) : e.lastBounds;
+        e.lastBounds = bounds;
+        void window.piDesktop.invoke(`${kind}:set-bounds`, {
+          tabId,
+          bounds,
+          visible: this.#panelOpen && this.#controller.getState().activeTabId === tabId,
+        });
+        freezeFrame(e.el, null);
+      }, wait),
+    );
+    if (!first) return;
+    const lower = (): void => {
+      if (!this.#settling.has(tabId)) return;
+      void window.piDesktop.invoke(`${kind}:set-bounds`, {
+        tabId,
+        bounds: entry.lastBounds,
+        visible: false,
+      });
+    };
+    if (entry.el?.getAttribute('data-frozen') === 'true') {
+      lower();
+      return;
+    }
+    void window.piDesktop
+      .invoke(`${kind}:capture`, { tabId })
+      .then((res) => {
+        const dataUrl = (res as { dataUrl?: string | null } | undefined)?.dataUrl;
+        if (this.#settling.has(tabId) && dataUrl) freezeFrame(entry.el, dataUrl);
+      })
+      .catch(() => undefined)
+      .finally(lower);
   }
 
   /**
@@ -636,7 +739,7 @@ export class NativeSurfaces {
     const views = kind === 'browser' ? this.#browsers : this.#offices;
     for (const delay of [80, 220, 420, 700]) {
       setTimeout(() => {
-        if (!views.has(tabId) && delay > 80) return;
+        if ((!views.has(tabId) && delay > 80) || this.#settling.has(tabId)) return;
         const rect = el.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) return;
         const bounds = rectToBounds(rect);
@@ -661,6 +764,7 @@ export class NativeSurfaces {
     for (const delay of [0, 120, 320]) {
       setTimeout(() => {
         for (const [tabId, entry] of this.#offices) {
+          if (this.#settling.has(tabId)) continue;
           const rect = entry.el?.getBoundingClientRect();
           if (!rect || rect.width === 0 || rect.height === 0) continue;
           const bounds = rectToBounds(rect);
@@ -672,6 +776,7 @@ export class NativeSurfaces {
           });
         }
         for (const [tabId, entry] of this.#browsers) {
+          if (this.#settling.has(tabId)) continue;
           const rect = entry.el?.getBoundingClientRect();
           if (!rect || rect.width === 0 || rect.height === 0) continue;
           const bounds = rectToBounds(rect);
@@ -775,6 +880,8 @@ export class NativeSurfaces {
   setPanelOpen(open: boolean): void {
     this.#panelOpen = open;
     clearTimeout(this.#slideTimer);
+    for (const t of this.#settling.values()) clearTimeout(t);
+    this.#settling.clear();
     const activeId = this.#controller.getState().activeTabId;
     /*
      * THE PAGE SLIDES WITH THE PANEL (the user, 2026-10-19: closing and opening
@@ -789,6 +896,15 @@ export class NativeSurfaces {
      */
     const apply = () => {
       for (const intent of browserBoundsForPanel(open, activeId, this.#browsers)) {
+        // Another column still sliding (the overview opened with the canvas):
+        // the still stays until that slide has settled too.
+        if (open && intent.visible && this.#layout?.moving() === true) {
+          this.#holdUntilSettled('browser', intent.tabId);
+          continue;
+        }
+        // Settled already: raised here, once, not again by the hold's timer.
+        clearTimeout(this.#settling.get(intent.tabId));
+        this.#settling.delete(intent.tabId);
         const entry = this.#browsers.get(intent.tabId);
         const live =
           open && entry?.el !== undefined ? rectToBounds(entry.el.getBoundingClientRect()) : null;
@@ -808,6 +924,7 @@ export class NativeSurfaces {
       }
     };
     if (open) {
+      this.#slideUntil = Date.now() + PANEL_SLIDE_MS;
       this.#slideTimer = setTimeout(apply, PANEL_SLIDE_MS);
       return;
     }
@@ -1074,6 +1191,9 @@ export class NativeSurfaces {
   disposeAll(): void {
     this.#offResize?.();
     this.#offResize = undefined;
+    this.#layout?.dispose();
+    for (const t of this.#settling.values()) clearTimeout(t);
+    this.#settling.clear();
     for (const [tabId] of this.#browsers)
       void window.piDesktop.invoke('browser:destroy', { tabId });
     this.#browsers.clear();

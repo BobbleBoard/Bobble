@@ -46,6 +46,7 @@ const EXIT_MS = 400;
 function usePlacement(
   chatRef: RefObject<HTMLElement | null>,
   panelRef: RefObject<HTMLElement | null>,
+  open: boolean,
 ): { placement: 'dock' | 'overlay'; rightInset: number } {
   const [placement, setPlacement] = useState<'dock' | 'overlay'>('dock');
   /*
@@ -57,6 +58,9 @@ function usePlacement(
    * chat column: inset from the window's right by whatever is beside the chat.
    */
   const [rightInset, setRightInset] = useState(0);
+  /* `open` is a trigger: decided again, before the first frame of the slide, on
+     the layout as it is then (a canvas opened in the same click included). */
+  // biome-ignore lint/correctness/useExhaustiveDependencies: open is the trigger.
   useLayoutEffect(() => {
     const chat = chatRef.current;
     const panel = panelRef.current;
@@ -66,7 +70,7 @@ function usePlacement(
       const rect = chat.getBoundingClientRect();
       setPlacement(
         overviewPlacement({
-          mainWidth: rect.width,
+          mainWidth: rect.width + railStillToSlide(),
           panelLayoutWidth: docked ? panel.getBoundingClientRect().width : 0,
         }),
       );
@@ -80,8 +84,24 @@ function usePlacement(
       ro.disconnect();
       window.removeEventListener('resize', decide);
     };
-  }, [chatRef, panelRef]);
+  }, [chatRef, panelRef, open]);
   return { placement, rightInset };
+}
+
+/**
+ * How much narrower the chat is still to get as the canvas rail slides open
+ * (negative while it slides shut): its width now less the width it is going to.
+ * The overview opened with the canvas docked first, on the chat as it was, and
+ * flipped to floating halfway through the canvas's slide — the chat jumped from
+ * 419 back to 638 px and the overview leapt from the window's edge to over the
+ * chat (canvas-overview-flicker-probe at 1280). The rail says where its slide is
+ * going (data-target-width), so the choice is made on the layout as it will be.
+ */
+function railStillToSlide(): number {
+  const rail = document.querySelector<HTMLElement>('.pd-canvas-rail');
+  if (rail === null) return 0;
+  const target = Number.parseFloat(rail.dataset.targetWidth ?? '');
+  return Number.isFinite(target) ? rail.getBoundingClientRect().width - target : 0;
 }
 
 export function OverviewPanel({
@@ -96,7 +116,7 @@ export function OverviewPanel({
   const open = useOverviewStore((s) => s.open);
   const setOpen = useOverviewStore((s) => s.setOpen);
   const panelRef = useRef<HTMLElement | null>(null);
-  const { placement, rightInset } = usePlacement(chatRef, panelRef);
+  const { placement, rightInset } = usePlacement(chatRef, panelRef, open);
   const publishPlacement = useOverviewStore((s) => s.setPlacement);
   useEffect(() => publishPlacement(placement), [placement, publishPlacement]);
 

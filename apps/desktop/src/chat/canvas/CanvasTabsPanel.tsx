@@ -541,6 +541,9 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
       className="pd-canvas-rail relative flex h-full shrink-0 flex-col overflow-hidden bg-bg-raised"
       data-dragging={dragging ? 'true' : undefined}
       data-open={open ? 'true' : 'false'}
+      // Where the width is going, read by the overview to dock or float on the
+      // layout as it will be (OverviewPanel railStillToSlide).
+      data-target-width={dragging && dragWidth !== null ? dragWidth : open ? sideWidth : 0}
       style={{ width: shownWidth }}
       data-testid="canvas-tabs-panel"
     >
