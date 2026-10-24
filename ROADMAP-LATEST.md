@@ -335,6 +335,29 @@ Sources: [any-guardrail tracking issue](https://github.com/mozilla-ai/any-guardr
 [open-weight guard models compared](https://vdf.ai/blog/open-weight-guard-models-on-premises-ai/),
 [Shieldstral](https://mistral.ai/news/shieldstral/).
 
+### Watch list: models and engines
+
+The one place for outside work to keep an eye on (the user, 2026-10-23: "so
+we don't lose track keep them all here"). Add here, keep the state current,
+and move an item out when it is tested or dropped.
+
+| Item | What it is | State |
+|---|---|---|
+| **Nemotron Dory 1.0 4B** (NVIDIA) | Looped nGPT: 20 shared layers run 1–4 times; 256K context. Card: SWE-bench Verified 59.5 at 2 loops (Qwen3.5 4B 54.7). Q5_K_M 3.67 GB. llama.cpp support is the open PR ggml-org/llama.cpp#30306; MLX ports need dory-mlx or mlx-lm PR 1988 | **Testing (2026-10-23).** In the catalog on NVIDIA's llama.cpp (the `dory` variant, built here at the PR head 3834b4a). 10-16 at 98a74c9: tools 7/10, 16.6 / 10.6 / 6.2 tok/s at 1 / 2 / 4 loops |
+| **Nemotron-3.5 Bolt E4B 4GB** (NVIDIA, 2026-10-23) | Gemma-4-E4B post-trained by NVIDIA: better multi-turn tool use and instruction following; 8B total, 4B effective; 64K context; thinking budget; Q4_K_M GGUF 6.18 GB; a companion DFlash drafter | Watch. Gemma 4 architecture, so it should load on the shipped llama.cpp. A fast-tier candidate beside Spark |
+| **Kapitsa** (nace-ai/kapitsa, Apache-2.0, C++) | An Apple Silicon engine for Qwen and Nemotron with OpenAI and Anthropic APIs. Its "KFlash" is tree speculative decoding: the drafter proposes branches of tokens, not one line, and the target checks the whole tree in one pass. Claimed on an M4 Pro, v0.2: Qwen3.5 4B 201 tok/s, Qwen3.6 35B-A3B 161, Qwen3.8 27B 63 | Watch. Two weeks old; 425 stars. If it holds, it is the "~80+ tok/s" answer for the 4Bs and the one-model-one-engine idea for the 27B. A third-party binary: test only after a look at its code and with the user's OK |
+| **Xiaomi Lens 0** | Visual grounding | Watch (computer-use grounding, beside d1-3B) |
+| **Falcon Perception** | Visual grounding | Watch |
+| **LocateAnything** | Visual grounding | Watch |
+| **WeVisOne-VL-4B** | Visual grounding, 4B vision-language | Watch |
+| **Qwen4 27B** | Announced; hoped to bring the attention upgrades and native drafters | Pinned: the one-model Mac engine starts the day it lands; Qwen3.8 27B Q4 is the fallback |
+| **Sublinear attention** | DeepSeek-style attention, 5–10× faster decoding, expected in the next Qwen and Gemma releases | Watch |
+| **Context Language Models** (arXiv 2609.37725) | The model edits its own context as a file; Suffix Cache Reuse keeps the KV valid after edits | Watch |
+| **Tencent DSpine** | A parallel drafter, mean acceptance 7.83 vs DFlash2's 7.55 | Watch: "DSpine for Qwen3.8-27B" is on their roadmap; SGLang only |
+| **Uno** (Qwen3-8B) | A diffusion LoRA that drafts for its own frozen base, lossless, up to 3× | Watch: Transformers/CUDA only |
+| **MOSS-Image** | An image model | Watch: nothing tested yet |
+| **SenseNova-U1.5-8B-MoT, Qwen-Image-2.1-Turbo** | Image models to support and suggest | Pinned: Turbo is in the app and recommended |
+
 ---
 
 ## Not on this path, but open
