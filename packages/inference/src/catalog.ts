@@ -1714,6 +1714,45 @@ const SPARK_X26_4B: CatalogModel = {
   quantRange: 'Q4_K_M–Q8_0',
 };
 
+/**
+ * NVIDIA Nemotron-Labs Dory 1.0 4B (2026-10-16): a looped model — the GGUF says
+ * 16 input, 40 looped and 16 output layers, the looped block run
+ * `dory.num_loops` = 4 times, a KV cache per loop; sliding-window attention
+ * (1024) mixed with global; 256K trained context. Card: SWE-bench Verified 59.5
+ * at 2 loops (Qwen3.5-4B 54.7). Runs on NVIDIA's own llama.cpp (the `dory`
+ * variant, built here from source). Only a Q5_K_M is published. NVIDIA Open
+ * Model License.
+ *
+ * MEASURED here (2026-10-24, M5 24 GB, speed-matrix): 25 tok/s at 4 loops (12
+ * paced at half duty), 42 at 2, 62 at 1 — `--override-kv dory.num_loops=int:N`.
+ * Against 4 loops, 2 loops cost KL 0.022 (91% same top token), 1 loop 0.109
+ * (81%). n-gram drafting adds nothing.
+ */
+const DORY10_4B: CatalogModel = {
+  id: 'dory1.0-4b',
+  displayName: 'Nemotron Dory 1.0 4B',
+  hfRepo: 'nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-GGUF',
+  architecture: 'dory',
+  engineVariant: 'dory',
+  files: [
+    {
+      name: 'NVIDIA-Nemotron-Labs-Dory1.0-4B-Q5_K_M.gguf',
+      bytes: 3_673_288_864,
+      quant: 'Q5_K_M',
+      sha256: '96080be49ffd67b916018b7bdef8c484762576fb52780e10ab98ac4978a660e0',
+    },
+  ],
+  license: 'NVIDIA Open Model License',
+  minRamGB: 6,
+  contextWindow: 32_768,
+  input: ['text'],
+  verified: true,
+  engine: 'llamacpp',
+  publisher: { handle: 'nvidia', reliable: true },
+  tier: 'fast',
+  quantRange: 'Q5_K_M',
+};
+
 // ---------------------------------------------------------------------------
 // OmniSVG — a tool's model, not a chat model (`purpose: 'svg'`).
 // ---------------------------------------------------------------------------
@@ -1899,6 +1938,7 @@ export const CATALOG: readonly CatalogModel[] = [
   MINICPM5_2B,
   NANBEIGE42_3B,
   SPARK_X26_4B,
+  DORY10_4B,
   QWEN35_4B_MTP,
   QWEN35_9B_MTP,
   LING3_TINY,

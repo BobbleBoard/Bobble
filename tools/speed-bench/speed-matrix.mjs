@@ -28,6 +28,9 @@
  *   node tools/speed-bench/speed-matrix.mjs
  *
  *   DRAFT=<draft.gguf> with SPECS=…,draft-dspark (or draft-dflash, draft-eagle3)
+ *   NO_KL=1       skip the KL score (a file with no Q8_0 to compare against)
+ *   VARIANTS="loops4=--override-kv dory.num_loops=int:4;loops1=…"  each run once
+ *                 per set of extra server arguments — a model's own knobs
  *   TEXT=<file>   the text for the imatrix and the KL score (default: this repo's docs)
  *   OUT=<dir>     where results.json goes (default: the bench cache folder)
  */
@@ -50,13 +53,34 @@ if (!GGUF || !existsSync(GGUF) || !SERVER || !existsSync(SERVER)) {
 const BIN = path.dirname(SERVER);
 const QUANTS = (process.env.QUANTS ?? 'Q8_0,Q6_K,Q5_K_M,Q4_K_M').split(',').filter(Boolean);
 const SPECS = (process.env.SPECS ?? 'none,ngram-mod').split(',').filter(Boolean);
-const PACE = (process.env.PACE ?? '1,0.5').split(',').map(Number).filter((n) => n > 0 && n <= 1);
+const PACE = (process.env.PACE ?? '1,0.5')
+  .split(',')
+  .map(Number)
+  .filter((n) => n > 0 && n <= 1);
 const DRAFT = expand(process.env.DRAFT);
 const PORT = Number(process.env.PORT ?? 18190);
 const CTX = Number(process.env.CTX ?? 8192);
 const MAX_TOKENS = Number(process.env.MAX_TOKENS ?? 256);
 const IMATRIX = process.env.IMATRIX === '1';
-const NAME = path.basename(GGUF).replace(/-?Q8_0\.gguf$/i, '').replace(/\.gguf$/i, '');
+const NO_KL = process.env.NO_KL === '1';
+const VARIANTS = (process.env.VARIANTS ?? '')
+  .split(';')
+  .filter(Boolean)
+  .map((v) => {
+    const i = v.indexOf('=');
+    return {
+      label: v.slice(0, i),
+      args: v
+        .slice(i + 1)
+        .split(' ')
+        .filter(Boolean),
+    };
+  });
+if (VARIANTS.length === 0) VARIANTS.push({ label: '', args: [] });
+const NAME = path
+  .basename(GGUF)
+  .replace(/-?Q8_0\.gguf$/i, '')
+  .replace(/\.gguf$/i, '');
 const CACHE = path.join(homedir(), '.cache', 'bobble', 'speed-bench', NAME);
 const OUT = expand(process.env.OUT) ?? CACHE;
 mkdirSync(CACHE, { recursive: true });
@@ -87,7 +111,8 @@ function scoringText() {
 
 // ── quants ──────────────────────────────────────────────────────────────────
 async function quantFile(q) {
-  if (/Q8_0/i.test(q)) return GGUF;
+  // Q8_0, or the file's own quant: the file as it is.
+  if (/Q8_0/i.test(q) || path.basename(GGUF).toUpperCase().includes(q.toUpperCase())) return GGUF;
   const out = path.join(CACHE, `${NAME}-${q}${IMATRIX ? '-imat' : ''}.gguf`);
   if (existsSync(out)) return out;
   const args = ['--allow-requantize'];
@@ -96,7 +121,9 @@ async function quantFile(q) {
   console.log(`  quantize ${q}${IMATRIX ? ' (imatrix)' : ''} …`);
   const t0 = Date.now();
   await exec(path.join(BIN, 'llama-quantize'), args, { maxBuffer: 64 << 20 });
-  console.log(`  ${q}: ${(statSync(out).size / 1e9).toFixed(2)} GB in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  console.log(
+    `  ${q}: ${(statSync(out).size / 1e9).toFixed(2)} GB in ${((Date.now() - t0) / 1000).toFixed(0)} s`,
+  );
   return out;
 }
 
@@ -123,7 +150,20 @@ async function klBase() {
     console.log('  KL base logits from Q8_0 …');
     await exec(
       path.join(BIN, 'llama-perplexity'),
-      ['-m', GGUF, '-f', scoringText(), '-c', '512', '--chunks', '24', '-ngl', '99', '--kl-divergence-base', out],
+      [
+        '-m',
+        GGUF,
+        '-f',
+        scoringText(),
+        '-c',
+        '512',
+        '--chunks',
+        '24',
+        '-ngl',
+        '99',
+        '--kl-divergence-base',
+        out,
+      ],
       { maxBuffer: 256 << 20 },
     );
   }
@@ -135,7 +175,19 @@ async function klOf(file) {
   const base = await klBase();
   const { stdout, stderr } = await exec(
     path.join(BIN, 'llama-perplexity'),
-    ['-m', file, '-c', '512', '--chunks', '24', '-ngl', '99', '--kl-divergence-base', base, '--kl-divergence'],
+    [
+      '-m',
+      file,
+      '-c',
+      '512',
+      '--chunks',
+      '24',
+      '-ngl',
+      '99',
+      '--kl-divergence-base',
+      base,
+      '--kl-divergence',
+    ],
     { maxBuffer: 256 << 20 },
   );
   const text = `${stdout}\n${stderr}`;
@@ -224,8 +276,21 @@ function pace(pid, duty) {
   };
 }
 
-async function runConfig(file, spec) {
-  const args = ['-m', file, '--port', String(PORT), '-c', String(CTX), '--parallel', '1', '-ngl', '99', '--jinja'];
+async function runConfig(file, spec, extra = []) {
+  const args = [
+    '-m',
+    file,
+    '--port',
+    String(PORT),
+    '-c',
+    String(CTX),
+    '--parallel',
+    '1',
+    '-ngl',
+    '99',
+    '--jinja',
+    ...extra,
+  ];
   if (spec !== 'none') {
     args.push('--spec-type', spec);
     if (spec.startsWith('draft-')) {
@@ -240,7 +305,8 @@ async function runConfig(file, spec) {
     err = (err + String(d)).slice(-6000);
   });
   try {
-    if (!(await health(180_000))) return { skipped: `never healthy: ${err.split('\n').slice(-3).join(' ')}` };
+    if (!(await health(180_000)))
+      return { skipped: `never healthy: ${err.split('\n').slice(-3).join(' ')}` };
     await complete('Say hi.', 16); // warm-up
     const rows = {};
     for (const duty of PACE) {
@@ -262,7 +328,9 @@ async function runConfig(file, spec) {
     }
     return { rows };
   } catch (e) {
-    return { skipped: `${e instanceof Error ? e.message : e} | ${err.split('\n').slice(-3).join(' ')}` };
+    return {
+      skipped: `${e instanceof Error ? e.message : e} | ${err.split('\n').slice(-3).join(' ')}`,
+    };
   } finally {
     try {
       process.kill(child.pid, 'SIGCONT');
@@ -278,32 +346,49 @@ async function runConfig(file, spec) {
 
 // ── the run ─────────────────────────────────────────────────────────────────
 const results = [];
-console.log(`speed-matrix: ${NAME} on ${path.basename(BIN)} · quants ${QUANTS.join(',')} · specs ${SPECS.join(',')} · pace ${PACE.join(',')}`);
+console.log(
+  `speed-matrix: ${NAME} on ${path.basename(BIN)} · quants ${QUANTS.join(',')} · specs ${SPECS.join(',')} · pace ${PACE.join(',')}`,
+);
 for (const q of QUANTS) {
   const file = await quantFile(q);
   let quality = { meanKl: Number.NaN, sameTop: Number.NaN };
   try {
-    quality = await klOf(file);
+    if (!NO_KL) quality = await klOf(file);
   } catch (e) {
     console.log(`  KL for ${q} failed: ${e instanceof Error ? e.message.slice(0, 200) : e}`);
   }
-  for (const spec of SPECS) {
-    process.stdout.write(`  ${q.padEnd(7)} ${spec.padEnd(13)} … `);
-    const r = await runConfig(file, spec);
-    results.push({ quant: q, spec, gb: statSync(file).size / 1e9, ...quality, ...r });
-    if (r.skipped) {
-      console.log(`skipped (${r.skipped.slice(0, 160)})`);
-      continue;
+  for (const variant of VARIANTS)
+    for (const spec0 of SPECS) {
+      const spec = variant.label === '' ? spec0 : `${spec0} ${variant.label}`;
+      process.stdout.write(`  ${q.padEnd(7)} ${spec.padEnd(13)} … `);
+      const r = await runConfig(file, spec0, variant.args);
+      results.push({ quant: q, spec, gb: statSync(file).size / 1e9, ...quality, ...r });
+      if (r.skipped) {
+        console.log(`skipped (${r.skipped.slice(0, 160)})`);
+        continue;
+      }
+      console.log(
+        PACE.map(
+          (d) => `${d === 1 ? 'full' : `pace ${d}`}: ${r.rows[d].wallTps.toFixed(1)} tok/s`,
+        ).join(' · ') +
+          (r.rows[1]?.accept != null
+            ? ` · draft accept ${(r.rows[1].accept * 100).toFixed(0)}%`
+            : ''),
+      );
     }
-    console.log(
-      PACE.map((d) => `${d === 1 ? 'full' : `pace ${d}`}: ${r.rows[d].wallTps.toFixed(1)} tok/s`).join(' · ') +
-        (r.rows[1]?.accept != null ? ` · draft accept ${(r.rows[1].accept * 100).toFixed(0)}%` : ''),
-    );
-  }
 }
 
-writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ model: NAME, server: path.basename(BIN), at: new Date().toISOString(), results }, null, 1));
-console.log(`\n| quant | GB | KL vs Q8 | same top | spec | ${PACE.map((d) => (d === 1 ? 'full tok/s' : `pace ${d} tok/s`)).join(' | ')} | accept |`);
+writeFileSync(
+  path.join(OUT, 'results.json'),
+  JSON.stringify(
+    { model: NAME, server: path.basename(BIN), at: new Date().toISOString(), results },
+    null,
+    1,
+  ),
+);
+console.log(
+  `\n| quant | GB | KL vs Q8 | same top | spec | ${PACE.map((d) => (d === 1 ? 'full tok/s' : `pace ${d} tok/s`)).join(' | ')} | accept |`,
+);
 console.log(`|---|---|---|---|---|${PACE.map(() => '---').join('|')}|---|`);
 for (const r of results) {
   if (r.skipped) continue;

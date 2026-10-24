@@ -210,11 +210,38 @@ export const UPSTREAM_B11756_VARIANT: LlamaCppVariant = {
   why: 'Spark-X2.6 needs a newer llama.cpp than the one Bobble ships; this is the same project, a later release.',
 };
 
+/**
+ * NVIDIA's llama.cpp, for Nemotron-Labs Dory 1.0 4B (a looped nGPT: a shared
+ * block of layers run 1–4 times, `dory.num_loops`). Upstream has no `dory`
+ * architecture; NVIDIA's model card points at ggml-org/llama.cpp#30306, still
+ * an open draft on 2026-10-23. MEASURED 2026-10-16 at the PR's 98a74c9: tools
+ * 7/10 with no malformed call, but 16.6 / 10.6 / 6.2 tok/s at 1 / 2 / 4 loops —
+ * the commits since ("fix incorrect CPU placement of Dory's BF16 scale
+ * tensors", "physical-block placement, KV-device mapping") are the likely
+ * cause and fix. Pinned to the PR head of 2026-10-21 — and MEASURED again
+ * there (2026-10-24, speed-matrix): 62 / 42 / 25 tok/s at 1 / 2 / 4 loops, the
+ * placement fixes worth about 4×.
+ */
+export const DORY_VARIANT: LlamaCppVariant = {
+  id: 'dory',
+  displayName: 'llama.cpp (Dory)',
+  shortName: 'NVIDIA’s llama.cpp',
+  architectures: ['dory'],
+  source: {
+    repo: 'brianchmielNV/llama.cpp',
+    ref: 'dory-support',
+    commit: '3834b4ae1ee6f63b8bf314a07dfb9c45407975b9',
+  },
+  why: 'Dory needs NVIDIA’s llama.cpp build — upstream support is still an open pull request.',
+  upstreamPr: 'https://github.com/ggml-org/llama.cpp/pull/30306',
+};
+
 /** Every declared variant. */
 export const LLAMACPP_VARIANTS: readonly LlamaCppVariant[] = [
   K2_HORIZON_VARIANT,
   PRISM_TERNARY_VARIANT,
   UPSTREAM_B11756_VARIANT,
+  DORY_VARIANT,
 ];
 
 /** A declared variant by id. */

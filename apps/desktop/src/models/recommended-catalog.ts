@@ -468,6 +468,26 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
     ],
   },
   {
+    id: 'dory1.0',
+    name: 'Nemotron Dory 1.0',
+    org: 'nvidia',
+    output: 'text',
+    blurb: "NVIDIA's looped 4B: one block of layers run up to four times, trading speed for accuracy.",
+    /* Runs only on NVIDIA's llama.cpp (ggml-org/llama.cpp#30306, open), built
+       here from source on first start. See DORY_VARIANT for what was measured. */
+    variants: [
+      {
+        repo: 'nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-GGUF',
+        label: '4B',
+        paramsB: 4,
+        note: 'Comes with NVIDIA’s llama.cpp, built on first start.',
+        approxBytes: 3_673_288_864,
+        minMemoryGB: 6,
+        engineVariant: 'dory',
+      },
+    ],
+  },
+  {
     id: 'gemma4',
     name: 'Gemma 4',
     org: 'unsloth',
