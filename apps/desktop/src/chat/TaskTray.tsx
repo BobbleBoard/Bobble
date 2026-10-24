@@ -28,21 +28,28 @@
  * into aswell, eg. headers for 'Downloads' 'Loading'") list under their own
  * headers — the operation in words, a thin blue bar with how far, a red X when
  * it can be stopped. What those rows say is state/tray-transfers.ts.
+ *
+ * Every group sits under a grey head (the user, 2026-10-23: "a grey bar that
+ * says Downloads, in slightly bigger text, and then a down arrow> (if there's
+ * too much) that collapses/expands"): Needs your input, Alerts, Tasks,
+ * Downloads, Loading. A long one folds from its head; which rows go where is
+ * state/tray-sections.ts.
  */
 import { sayIfRaw } from '@bobble/shared';
 import {
   formatDuration,
   Glyph,
   type GlyphName,
+  IconChevronDown,
   IconClose,
   Popover,
   PopoverContent,
   PopoverTrigger,
   Spinner,
 } from '@bobble/ui';
-import { type JSX, useEffect, useMemo, useState } from 'react';
+import { type JSX, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { IconPause, IconPlay } from '../settings/icons';
-import { useDownloadTray } from '../state/download-tray';
+import { type TrayNotice, useDownloadTray } from '../state/download-tray';
 import { useGenModulesStore } from '../state/gen-modules-store';
 import { useLlmStore } from '../state/llm-store';
 import { useModalityStore } from '../state/modality-store';
@@ -56,6 +63,7 @@ import {
   useTaskTray,
 } from '../state/task-tray';
 import { trayProgress } from '../state/tray-progress';
+import { type TraySection, type TraySectionId, traySections } from '../state/tray-sections';
 import {
   expectedLoadMs,
   noticeTitle,
@@ -70,6 +78,12 @@ const WORD: Record<TaskState, string> = {
   done: 'Done',
   failed: 'Failed',
 };
+
+/**
+ * The word on the row itself. A question waiting sits under the "Needs your
+ * input" head, which already says so; the row says only that it is waiting.
+ */
+const ROW_WORD: Record<TaskState, string> = { ...WORD, 'needs-input': 'Waiting' };
 
 const STUDIO_NAME: Record<'image' | 'video' | 'audio' | '3d', string> = {
   image: 'Image Workspace',
@@ -148,6 +162,14 @@ function TaskRow({
 }): JSX.Element {
   const finished = task.state === 'done' || task.state === 'failed';
   const time = detailText(task, now);
+  /* A failure's reason is what you act on, so it gets its own line, whole
+     (two at most), rather than the end of the state line cut off; the state
+     line keeps when it happened. */
+  const why =
+    task.state === 'failed' && task.error !== undefined && task.error.trim() !== ''
+      ? task.error.trim()
+      : null;
+  const shownTime = why !== null ? agoText(now - (task.endedAt ?? now)) : time;
   return (
     <li className="pd-task-row" data-state={task.state} data-testid="task-row" data-key={task.key}>
       <button
@@ -168,21 +190,23 @@ function TaskRow({
           </span>
           <span className="pd-task-row-meta" data-testid="task-row-meta">
             <StateMark state={task.state} />
-            <span className="pd-task-row-word">{WORD[task.state]}</span>
-            {time !== '' ? (
+            <span className="pd-task-row-word">{ROW_WORD[task.state]}</span>
+            {shownTime !== '' ? (
               <>
                 <span className="pd-task-row-sep" aria-hidden="true">
                   ·
                 </span>
-                <span
-                  className="pd-task-row-time"
-                  data-kind={task.state === 'failed' && task.error !== undefined ? 'why' : 'time'}
-                >
-                  {time}
+                <span className="pd-task-row-time" data-kind="time">
+                  {shownTime}
                 </span>
               </>
             ) : null}
           </span>
+          {why !== null ? (
+            <span className="pd-tray-why" data-testid="task-row-why">
+              {why}
+            </span>
+          ) : null}
         </span>
       </button>
       {finished ? (
@@ -193,7 +217,7 @@ function TaskRow({
           data-testid="task-row-dismiss"
           onClick={onDismiss}
         >
-          <IconClose size={10} />
+          <IconClose size={12} />
         </button>
       ) : null}
     </li>
@@ -221,15 +245,30 @@ function trayLabel(
   const downloads = transfers.filter((t) => t.section === 'downloads').length;
   if (downloads > 0) parts.push(downloads === 1 ? '1 download' : `${downloads} downloads`);
   const load = transfers.find((t) => t.section === 'loading');
-  if (load !== undefined) parts.push(load.title);
+  if (load !== undefined) parts.push(`Loading ${load.title}`);
   if (notices > 0)
     parts.push(notices === 1 ? '1 download to look at' : `${notices} downloads to look at`);
   return parts.join(' · ');
 }
 
+const MODULE_GLYPH: Readonly<Record<string, GlyphName>> = {
+  image: 'image',
+  video: 'video',
+  audio: 'audio',
+  dictation: 'audio',
+  '3d': 'studio3d',
+};
+
+/** Every row has its glyph, so every row's words start on one line. */
+function transferGlyph(row: TransferRow): GlyphName {
+  if (row.section === 'loading') return 'engine';
+  if (row.key.startsWith('module:')) return MODULE_GLYPH[row.key.slice(7)] ?? 'extensions';
+  return 'models';
+}
+
 /**
- * One download or load: the operation in words, and under it a thin blue bar,
- * how far (bytes or a percentage), and the red X that stops it.
+ * One download or load: what is moving and how far on one line, the bar under
+ * it, and its buttons (pause, the red X that stops it) at the row's end.
  */
 function TransferItem({ row, onCancel }: { row: TransferRow; onCancel: () => void }): JSX.Element {
   const known = row.fraction !== null;
@@ -241,34 +280,46 @@ function TransferItem({ row, onCancel }: { row: TransferRow; onCancel: () => voi
       data-key={row.key}
       data-paused={paused ? 'true' : undefined}
     >
-      <span className="pd-transfer-head">
-        <span className="pd-transfer-title" data-testid="transfer-title" title={row.title}>
-          {row.title}
-        </span>
-        {row.note !== undefined ? (
-          <span className="pd-transfer-note" data-testid="transfer-note">
-            {row.note}
-          </span>
-        ) : null}
+      <span className="pd-task-row-glyph" aria-hidden="true">
+        <Glyph name={transferGlyph(row)} size={16} />
       </span>
-      <span className="pd-transfer-line">
-        <span
-          className="pd-transfer-bar"
-          role="progressbar"
-          aria-label={row.title}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          {...(known ? { 'aria-valuenow': Math.floor((row.fraction ?? 0) * 100) } : {})}
-          data-indeterminate={known ? undefined : 'true'}
-        >
+      <span className="pd-transfer-main">
+        <span className="pd-transfer-head">
           <span
-            className="pd-transfer-fill"
-            {...(known ? { style: { width: `${(row.fraction ?? 0) * 100}%` } } : {})}
-          />
+            className="pd-transfer-title"
+            data-testid="transfer-title"
+            title={row.fullTitle ?? row.title}
+          >
+            {row.title}
+          </span>
+          <span className="pd-transfer-amount" data-testid="transfer-amount">
+            {row.amount}
+          </span>
         </span>
-        <span className="pd-transfer-amount" data-testid="transfer-amount">
-          {row.amount}
+        <span className="pd-transfer-line">
+          <span
+            className="pd-transfer-bar"
+            role="progressbar"
+            aria-label={row.title}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            {...(known ? { 'aria-valuenow': Math.floor((row.fraction ?? 0) * 100) } : {})}
+            data-indeterminate={known ? undefined : 'true'}
+          >
+            <span
+              className="pd-transfer-fill"
+              {...(known ? { style: { width: `${(row.fraction ?? 0) * 100}%` } } : {})}
+            />
+          </span>
+          {row.note !== undefined ? (
+            <span className="pd-transfer-note" data-testid="transfer-note">
+              {row.note}
+            </span>
+          ) : null}
         </span>
+      </span>
+      {/* Always there, even empty, so every bar ends on the same line. */}
+      <span className="pd-transfer-actions">
         {row.pause !== undefined ? (
           <button
             type="button"
@@ -281,7 +332,7 @@ function TransferItem({ row, onCancel }: { row: TransferRow; onCancel: () => voi
               void (paused ? llm.resumeDownload() : llm.pauseDownload());
             }}
           >
-            {paused ? <IconPlay size={12} /> : <IconPause size={12} />}
+            {paused ? <IconPlay size={14} /> : <IconPause size={14} />}
           </button>
         ) : null}
         {row.cancel !== undefined ? (
@@ -293,11 +344,123 @@ function TransferItem({ row, onCancel }: { row: TransferRow; onCancel: () => voi
             data-testid="transfer-cancel"
             onClick={onCancel}
           >
-            <IconClose size={10} />
+            <IconClose size={12} />
           </button>
         ) : null}
       </span>
     </li>
+  );
+}
+
+/**
+ * A download that ended: the model's name, then a task row's state line — the
+ * dot and the word ("Downloaded", "Not downloaded") and, for a refusal, why.
+ */
+function NoticeItem({
+  notice,
+  onDismiss,
+}: {
+  notice: TrayNotice;
+  onDismiss: () => void;
+}): JSX.Element {
+  const failed = notice.kind === 'failed';
+  const why =
+    notice.detail === undefined ? '' : failed ? sayIfRaw(notice.detail, 'download') : notice.detail;
+  return (
+    <li
+      className="pd-transfer-notice"
+      data-kind={notice.kind}
+      data-testid="transfer-notice"
+      aria-label={noticeTitle(notice)}
+    >
+      <span className="pd-task-row-glyph" aria-hidden="true">
+        <Glyph name="models" size={16} />
+      </span>
+      <span className="pd-task-row-text">
+        <span className="pd-task-row-title">{notice.name}</span>
+        <span className="pd-task-row-meta">
+          <span className="pd-task-dot" data-tone={failed ? 'failed' : 'done'} aria-hidden="true" />
+          <span className="pd-task-row-word">{failed ? 'Not downloaded' : 'Downloaded'}</span>
+        </span>
+        {why !== '' ? <span className="pd-tray-why">{why}</span> : null}
+      </span>
+      <button
+        type="button"
+        className="pd-task-row-x pd-focusable"
+        aria-label={`Dismiss ${notice.name}`}
+        onClick={onDismiss}
+      >
+        <IconClose size={12} />
+      </button>
+    </li>
+  );
+}
+
+/**
+ * One group: its grey head, then its rows. A head with more rows under it than
+ * fit at a glance is a button that folds them away; folded, the rows stay
+ * mounted (a download's bar keeps moving) and are only shut out of view.
+ */
+function TraySectionView({
+  section,
+  folded,
+  onFold,
+  children,
+}: {
+  section: TraySection;
+  folded: boolean;
+  onFold: () => void;
+  children: ReactNode;
+}): JSX.Element {
+  const bodyId = `pd-tray-body-${section.id}`;
+  const head = (
+    <>
+      <span className="pd-tray-head-title">{section.title}</span>
+      {section.foldable ? (
+        <>
+          <span className="pd-tray-head-count">{section.count}</span>
+          <IconChevronDown size={14} className="pd-tray-head-chevron" aria-hidden="true" />
+        </>
+      ) : null}
+    </>
+  );
+  return (
+    <section
+      className="pd-tray-section"
+      aria-label={section.title}
+      data-testid={`tray-${section.id}`}
+    >
+      {section.foldable ? (
+        <button
+          type="button"
+          className="pd-tray-head"
+          data-section={section.id}
+          data-testid={`tray-section-head-${section.id}`}
+          aria-expanded={!folded}
+          aria-controls={bodyId}
+          onClick={onFold}
+        >
+          {head}
+        </button>
+      ) : (
+        <div
+          className="pd-tray-head"
+          data-section={section.id}
+          data-testid={`tray-section-head-${section.id}`}
+        >
+          {head}
+        </div>
+      )}
+      <div
+        id={bodyId}
+        className="pd-tray-body"
+        data-section-body={section.id}
+        data-folded={folded ? 'true' : undefined}
+        inert={folded}
+      >
+        <div className="pd-tray-body-inner">{children}</div>
+      </div>
+    </section>
   );
 }
 
@@ -358,13 +521,20 @@ export function TaskTray({
     [llmDownload, catalog, storeProgress, modules, status, now],
   );
   const downloads = transfers.filter((t) => t.section === 'downloads');
-  const loads = transfers.filter((t) => t.section === 'loading');
   const shown = rows.length + transfers.length + notices.length;
-  // Tasks alone keep the card they always had; with anything else beside them,
-  // every group says what it is.
-  const sectioned =
-    [rows.length > 0, downloads.length + notices.length > 0, loads.length > 0].filter(Boolean)
-      .length > 1;
+  const sections = useMemo(
+    () => traySections({ rows, transfers, notices }),
+    [rows, transfers, notices],
+  );
+  // Which heads are folded — kept while the app runs, across opens of the card.
+  const [folded, setFolded] = useState<ReadonlySet<TraySectionId>>(() => new Set());
+  const fold = (id: TraySectionId): void =>
+    setFolded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   // Nothing left to show closes the card rather than leaving an empty sheet up.
   useEffect(() => {
@@ -461,81 +631,44 @@ export function TaskTray({
             data-testid="task-tray-panel"
             aria-label="Tasks you left"
           >
-            {rows.length > 0 ? (
-              <section className="pd-tray-section" aria-label="Tasks">
-                {sectioned ? <div className="pd-menu-label">Tasks</div> : null}
-                <ul className="pd-task-tray-list">
-                  {rows.map((task) => (
-                    <TaskRow
-                      key={task.key}
-                      task={task}
-                      now={now}
-                      onOpen={() => go(task)}
-                      onDismiss={() => dismiss(task.key)}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-            {downloads.length + notices.length > 0 ? (
-              <section
-                className="pd-tray-section"
-                aria-label="Downloads"
-                data-testid="tray-downloads"
+            {sections.map((section) => (
+              <TraySectionView
+                key={section.id}
+                section={section}
+                folded={section.foldable && folded.has(section.id)}
+                onFold={() => fold(section.id)}
               >
-                <div className="pd-menu-label">Downloads</div>
-                <ul className="pd-transfer-list">
-                  {downloads.map((t) => (
-                    <TransferItem
-                      key={t.key}
-                      row={t}
-                      onCancel={() => {
-                        if (t.cancel !== undefined) cancelTransfer(t.cancel);
-                      }}
-                    />
-                  ))}
-                  {notices.map((n) => (
-                    <li
-                      key={n.key}
-                      className="pd-transfer-notice"
-                      data-kind={n.kind}
-                      data-testid="transfer-notice"
-                    >
-                      <span className="pd-transfer-title">{noticeTitle(n)}</span>
-                      {n.detail !== undefined ? (
-                        <span className="pd-transfer-detail">
-                          {n.kind === 'failed' ? sayIfRaw(n.detail, 'download') : n.detail}
-                        </span>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="pd-task-row-x pd-focusable"
-                        aria-label={`Dismiss ${n.name}`}
-                        onClick={() => dismissNotice(n.key)}
-                      >
-                        <IconClose size={10} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-            {loads.length > 0 ? (
-              <section className="pd-tray-section" aria-label="Loading" data-testid="tray-loading">
-                <div className="pd-menu-label">Loading</div>
-                <ul className="pd-transfer-list">
-                  {loads.map((t) => (
-                    <TransferItem
-                      key={t.key}
-                      row={t}
-                      onCancel={() => {
-                        if (t.cancel !== undefined) cancelTransfer(t.cancel);
-                      }}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ) : null}
+                {section.tasks.length > 0 ? (
+                  <ul className="pd-task-tray-list">
+                    {section.tasks.map((task) => (
+                      <TaskRow
+                        key={task.key}
+                        task={task}
+                        now={now}
+                        onOpen={() => go(task)}
+                        onDismiss={() => dismiss(task.key)}
+                      />
+                    ))}
+                  </ul>
+                ) : null}
+                {section.transfers.length + section.notices.length > 0 ? (
+                  <ul className="pd-transfer-list">
+                    {section.transfers.map((t) => (
+                      <TransferItem
+                        key={t.key}
+                        row={t}
+                        onCancel={() => {
+                          if (t.cancel !== undefined) cancelTransfer(t.cancel);
+                        }}
+                      />
+                    ))}
+                    {section.notices.map((n) => (
+                      <NoticeItem key={n.key} notice={n} onDismiss={() => dismissNotice(n.key)} />
+                    ))}
+                  </ul>
+                ) : null}
+              </TraySectionView>
+            ))}
             {finishedCount > 0 ? (
               <div className="pd-task-tray-foot">
                 <button

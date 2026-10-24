@@ -69,7 +69,7 @@ const OVERLAY_HTML = `<!doctype html>
   #hint{position:fixed;left:50%;top:40px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;
     padding:9px 16px;border-radius:999px;background:rgba(20,22,24,.86);color:#fff;
     font:500 13px/1.3 -apple-system,system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25);pointer-events:none;white-space:nowrap}
-  #hint .dot{width:8px;height:8px;border-radius:50%;background:#6b78ff;box-shadow:0 0 0 3px rgba(107,120,255,.3)}
+  #hint .dot{width:8px;height:8px;border-radius:50%;background:#4e7ffd;box-shadow:0 0 0 3px rgba(78,127,253,.3)}
   #hint kbd{font:600 11px/1 -apple-system,system-ui,sans-serif;padding:3px 6px;border-radius:5px;background:rgba(255,255,255,.16)}
   #hint .sub{color:rgba(255,255,255,.72)}
   /* Window mode: every window outlined and named; the desktop between them dimmed. */

@@ -96,8 +96,8 @@ export const bobbleDark: CodeTheme = {
     bg: '#1e1e21',
     fg: '#f5f5f7',
     lineNumber: '#f5f5f74d',
-    selection: '#6b78ff40',
-    cursor: '#6b78ff',
+    selection: '#4e7ffd40',
+    cursor: '#4e7ffd',
   },
   syntax: {
     keyword: '#ff9ac8',
@@ -120,7 +120,7 @@ export const bobbleDark: CodeTheme = {
   terminal: {
     fg: '#f5f5f7',
     bg: '#00000000',
-    cursor: '#6b78ff',
+    cursor: '#4e7ffd',
     selection: '#ffffff17',
     ansi: {
       black: '#5c5c64',

@@ -1249,9 +1249,9 @@ const bobbleDark: ThemeTokens = {
     muted: '#9a9aa1',
     inverse: '#1d1d1f',
     icon: '#ffffff',
-    // Dark ink on the periwinkle: white on it is 3.7:1, dark ink 5.4:1.
+    // Dark ink on the blue: white on it is 3.6:1, dark ink 5.1:1.
     onAccent: '#0b1033',
-    link: '#9aa4ff',
+    link: '#87acfd',
     placeholder: '#7c7c85',
     ghost: '#f5f5f74d',
   },
@@ -1259,17 +1259,21 @@ const bobbleDark: ThemeTokens = {
     subtle: '#ffffff14',
     default: '#ffffff1f',
     strong: '#ffffff3d',
-    focus: '#9aa4ff',
+    focus: '#87acfd',
   },
-  /* The electric blue, lifted to a periwinkle for graphite (2026-10-22; it
-     was the teal #00a6a6). A switch's white knob holds 3.7:1 against it; as
-     text on graphite it holds 5.0:1, and links take the lighter #9aa4ff
-     (7.6:1). */
+  /* The electric blue, lifted for graphite (2026-10-22; it was the teal
+     #00a6a6). First lifted to #6b78ff, which on graphite read as a lavender:
+     the user (2026-10-24), of the tray's bars, "why purple and not the correct
+     accent color". The lift keeps the light blue's lightness step but turns
+     ten degrees toward blue (OKLCH h 275 → 265), so the dark theme reads as
+     the same electric blue and not as system blue (h 256). A switch's white
+     knob holds 3.6:1 against it; as text on graphite it holds 4.6:1, and links
+     take the lighter #87acfd (7.4:1). */
   accent: {
-    primary: '#6b78ff', // electric blue (dark)
-    hover: '#7884ff',
-    active: '#5f6cf5',
-    subtle: '#6b78ff2e',
+    primary: '#4e7ffd', // electric blue (dark)
+    hover: '#5b8bff',
+    active: '#4377ff',
+    subtle: '#4e7ffd2e',
   },
   status: {
     info: { bg: '#0a84ff24', fg: '#6cb2ff', border: '#0a84ff66', solid: '#0a84ff' },

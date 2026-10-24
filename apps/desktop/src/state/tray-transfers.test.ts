@@ -92,6 +92,9 @@ describe('what a download row says', () => {
       fraction: 0.5,
     });
     expect(store).toMatchObject({
+      // The name, not the uploader: the whole id is the tooltip.
+      title: 'Qwen3.5-4B',
+      fullTitle: 'mlx-community/Qwen3.5-4B',
       amount: '2 / 4 GB',
       fraction: 0.5,
       cancel: { kind: 'store-download', repo: 'mlx-community/Qwen3.5-4B' },
@@ -137,7 +140,7 @@ describe('a model load', () => {
     const row = loadRow(s, 6_000, 10_000);
     expect(row).toMatchObject({
       section: 'loading',
-      title: 'Loading Qwen3.5 4B',
+      title: 'Qwen3.5 4B',
       amount: '50%',
       cancel: { kind: 'llm-load' },
     });
@@ -153,7 +156,8 @@ describe('a model load', () => {
     });
     const row = loadRow(s, 90_000, 10_000);
     expect(row).toMatchObject({
-      title: 'Building the engine for K2 Horizon',
+      title: 'K2 Horizon',
+      note: 'Building the engine',
       fraction: null,
       amount: '1 m 30 s',
     });

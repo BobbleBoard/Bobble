@@ -204,7 +204,7 @@ try {
 
     const card = await page.evaluate(() => {
       const panel = document.querySelector('[data-testid="task-tray-panel"]');
-      const heads = [...(panel?.querySelectorAll('.pd-menu-label') ?? [])].map((h) =>
+      const heads = [...(panel?.querySelectorAll('.pd-tray-head-title') ?? [])].map((h) =>
         h.textContent?.trim(),
       );
       const rows = [...(panel?.querySelectorAll('[data-testid="transfer-row"]') ?? [])].map((r) => {
@@ -260,13 +260,13 @@ try {
     check(store?.amount === '12 / 31 GB', `repo download in GB (${store?.amount})`);
     check(mod?.amount === '62%' && mod?.x === null, `module install: %, no X (${mod?.amount})`);
     check(
-      load !== undefined &&
-        /^Loading Gemma 4 E4B$/.test(load.title ?? '') &&
-        /%$/.test(load.amount ?? ''),
+      load !== undefined && /^Gemma 4 E4B$/.test(load.title ?? '') && /%$/.test(load.amount ?? ''),
       `the load names the model and says how far (${load?.title} · ${load?.amount})`,
     );
     for (const r of card.rows) {
-      check(r.barH !== null && r.barH <= 4, `${r.key}: a thin bar (${r.barH}px)`);
+      // Thin, but not a hairline (the user, 2026-10-24: "bars and such should
+      // be larger").
+      check(r.barH !== null && r.barH >= 4 && r.barH <= 6, `${r.key}: a slim bar (${r.barH}px)`);
       check(r.titleColor === card.primary, `${r.key}: the operation in the primary ink`);
       if (!r.indeterminate)
         check(r.fill === card.info, `${r.key}: the fill is the teal (${r.fill})`);

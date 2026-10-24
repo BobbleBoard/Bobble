@@ -39,8 +39,13 @@ export type TransferCancel =
 export interface TransferRow {
   readonly key: string;
   readonly section: TransferSection;
-  /** The running operation, in words — the row's white line. */
+  /**
+   * What is moving, in words — the row's white line. The section's head says
+   * what is happening to it ("Downloads", "Loading"), so the row does not.
+   */
   readonly title: string;
+  /** The longer name, for the tooltip: a store download's whole repo id. */
+  readonly fullTitle?: string;
   /** 0..1, or null while nothing can say how far (the bar sweeps instead). */
   readonly fraction: number | null;
   /** Beside the bar: "4.2 / 31 GB", "52%", "14 s". */
@@ -124,7 +129,10 @@ export function storeDownloadRow(p: StoreProgress): TransferRow {
   return {
     key: `store:${p.repo}`,
     section: 'downloads',
-    title: p.repo,
+    // "Qwen-Image-2.1-4bit", not "mlx-community/Qwen-Image-2.1-4bit": the
+    // uploader made every row run out of room before the name did.
+    title: p.repo.slice(p.repo.lastIndexOf('/') + 1) || p.repo,
+    fullTitle: p.repo,
     fraction: p.total > 0 ? Math.max(0, Math.min(1, p.fraction)) : null,
     amount: pairBytes(p.received, p.total > 0 ? p.total : null),
     cancel: { kind: 'store-download', repo: p.repo },
@@ -180,9 +188,8 @@ export function loadRow(
   return {
     key: `load:${loading.modelId}`,
     section: 'loading',
-    title: building
-      ? `Building the engine for ${loading.displayName}`
-      : `Loading ${loading.displayName}`,
+    title: loading.displayName,
+    ...(building ? { note: 'Building the engine' } : {}),
     fraction,
     amount: fraction === null ? elapsedText(elapsed) : percentText(fraction),
     cancel: { kind: 'llm-load' },

@@ -3552,9 +3552,9 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
 /* The card: the shared menu sheet, sized for a short list. (Two classes so the
    menu family's own padding does not win on source order.) */
 .pd-menu.pd-task-tray {
-  width: 300px;
+  width: 320px;
   max-width: calc(100vw - 24px);
-  padding: 4px;
+  padding: 6px;
 }
 .pd-task-tray-list {
   display: flex;
@@ -3573,10 +3573,10 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
   min-height: 40px;
   align-items: center;
   gap: 10px;
-  padding: 4px 8px;
+  padding: 4px 10px;
   border: 0;
-  /* Concentric with the sheet: its radius less the 4px it is inset by. */
-  border-radius: calc(var(--pd-radius-popover, 14px) - 4px);
+  /* Concentric with the sheet: its radius less the 6px it is inset by. */
+  border-radius: calc(var(--pd-radius-popover, 14px) - 6px);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -3587,7 +3587,7 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
 /* A finished row keeps room for its × so the title's ellipsis stops short of it. */
 .pd-task-row[data-state="done"] .pd-task-row-open,
 .pd-task-row[data-state="failed"] .pd-task-row-open {
-  padding-right: 30px;
+  padding-right: 36px;
 }
 /* Keyboard focus is the menu family's highlight, not a ring clipped by the
    sheet — and only in keyboard mode (ui/focus-ring.ts): the card focuses its
@@ -3652,10 +3652,10 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
 .pd-task-row-x {
   position: absolute;
   top: 50%;
-  right: 8px;
+  right: 6px;
   display: flex;
-  width: 20px;
-  height: 20px;
+  width: 26px;
+  height: 26px;
   align-items: center;
   justify-content: center;
   border: 0;
@@ -3681,12 +3681,12 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
   border-top: 1px solid var(--pd-border-subtle);
 }
 .pd-task-tray-clear {
-  /* Its words start on the titles' line (row padding 8 + glyph 16 + gap 10),
+  /* Its words start on the titles' line (row padding 10 + glyph 16 + gap 10),
      the way a menu's text column lines up past its icons. */
-  margin-left: 26px;
+  margin-left: 28px;
   padding: 4px 8px;
   border: 0;
-  border-radius: calc(var(--pd-radius-popover, 14px) - 4px);
+  border-radius: calc(var(--pd-radius-popover, 14px) - 6px);
   background: transparent;
   color: var(--pd-text-secondary);
   font-size: var(--pd-font-size-caption);
@@ -3697,16 +3697,92 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
   color: var(--pd-text-primary);
 }
 
-/* ── The tray's downloads and loads (state/tray-transfers.ts) ─────────────────
- * The user (2026-09-24): "headers for 'Downloads' 'Loading' … a sort of clean thin
- * blue progressbar w/ % or ngb/rgb red X on the side below some white text that
- * says the running operation". The groups are split by the sheet's own hairline;
- * each row's words start where the header's do (the menu label's 10px). */
+/* ── The tray's sections (state/tray-sections.ts) ───────────────────────────
+ * The user (2026-10-23): "a grey bar that says Downloads, in slightly bigger
+ * text, and then a down arrow> (if there's too much) that collapses/expands".
+ * Each group opens with a grey head in the footnote size (the old label was the
+ * caption, muted); a long one folds from it, the arrow turning to point at the
+ * head. Every row below starts its words on one line: glyph at 10px, words at
+ * 36px — a task, a download, a load alike. */
 .pd-tray-section + .pd-tray-section {
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px solid var(--pd-border-subtle);
+  margin-top: 8px;
 }
+.pd-tray-head {
+  display: flex;
+  width: 100%;
+  height: 28px;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: calc(var(--pd-radius-popover, 14px) - 6px);
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-secondary);
+  font: inherit;
+  text-align: left;
+}
+button.pd-tray-head {
+  cursor: default;
+  outline: none;
+}
+button.pd-tray-head:hover,
+:root[data-focus-ring="on"] button.pd-tray-head:focus-visible {
+  background: var(--pd-bg-active);
+  color: var(--pd-text-primary);
+}
+.pd-tray-head-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--pd-font-size-footnote);
+  font-weight: var(--pd-font-weight-medium);
+  line-height: var(--pd-leading-footnote);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-tray-head-count {
+  flex: none;
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+  color: var(--pd-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pd-tray-head-chevron {
+  flex: none;
+  color: var(--pd-text-muted);
+  transition: transform var(--pd-duration-fast, 120ms) var(--pd-easing-standard, ease);
+}
+.pd-tray-head[aria-expanded="false"] .pd-tray-head-chevron {
+  transform: rotate(-90deg);
+}
+/* Folded, the rows stay mounted (a download's bar keeps moving) and the body
+   closes to nothing; grid rows animate the height without measuring it. */
+.pd-tray-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--pd-duration-base, 220ms) var(--pd-easing-standard, ease);
+}
+.pd-tray-body[data-folded="true"] {
+  grid-template-rows: 0fr;
+}
+.pd-tray-body-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-tray-body,
+  .pd-tray-head-chevron {
+    transition: none;
+  }
+}
+
+/* ── The tray's downloads and loads (state/tray-transfers.ts) ─────────────────
+ * The user (2026-09-24): "a sort of clean thin blue progressbar w/ % or ngb/rgb
+ * red X on the side below some white text that says the running operation";
+ * (2026-10-24): "buttons and bars and such should be larger and it should feel
+ * more organized and concise". One line says what and how far, the bar runs
+ * the width under it, and the row's buttons stand at its end, a full 26px. */
 .pd-transfer-list {
   display: flex;
   flex-direction: column;
@@ -3717,9 +3793,17 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
 }
 .pd-transfer {
   display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 6px 6px 10px;
+}
+.pd-transfer-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
   flex-direction: column;
   gap: 6px;
-  padding: 4px 6px 8px 10px;
 }
 .pd-transfer-title {
   overflow: hidden;
@@ -3754,17 +3838,24 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
   align-items: center;
   gap: 8px;
 }
-/* Thin, and one hue end to end — the user on the download bars: "the unfilled
-   part of the bar isn't blue enough it seems grey it should read very blue
-   still just unfilled". The hue is the app's TEAL now (2026-10-19), the same as
-   the ring round the tray button: in the colour grammar teal means the app is
-   at work, and system blue said nothing of the kind. The track is the same
-   hue thinned, so the unfilled part still reads as the bar, not as grey. */
+.pd-transfer-actions {
+  display: flex;
+  flex: none;
+  /* Room for pause and stop on every row, so the bars and the amounts end on
+     one line whether a row has both buttons, one or none. */
+  width: 54px;
+  justify-content: flex-end;
+  gap: 2px;
+}
+/* One hue end to end — the user on the download bars: "the unfilled part of
+   the bar isn't blue enough it seems grey it should read very blue still just
+   unfilled". The accent, the same as the ring round the tray button; the track
+   is the same hue thinned, so the unfilled part still reads as the bar. */
 .pd-transfer-bar {
   position: relative;
   flex: 1;
   min-width: 0;
-  height: 3px;
+  height: 4px;
   overflow: hidden;
   border-radius: 999px;
   background: color-mix(in oklab, var(--pd-accent-primary) 32%, transparent);
@@ -3801,16 +3892,19 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
   white-space: nowrap;
 }
 /* Red, and always there: stopping a download is the row's one action. */
-.pd-transfer-x {
+.pd-transfer-x,
+.pd-transfer-pause {
   display: flex;
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 26px;
+  height: 26px;
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 999px;
+  border-radius: calc(var(--pd-radius-popover, 14px) - 6px);
   background: transparent;
+}
+.pd-transfer-x {
   color: var(--pd-status-danger-fg);
 }
 .pd-transfer-x:hover {
@@ -3818,15 +3912,6 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
 }
 /* Pause sits quietly beside the X — the secondary action in the secondary ink. */
 .pd-transfer-pause {
-  display: flex;
-  flex: none;
-  width: 18px;
-  height: 18px;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
   color: var(--pd-text-secondary);
 }
 .pd-transfer-pause:hover {
@@ -3837,20 +3922,26 @@ button[aria-label^="Close"]:where(.fixed, .absolute),
 .pd-transfer[data-paused="true"] .pd-transfer-fill {
   background: var(--pd-text-muted);
 }
+/* A download that ended reads as a task row: name, then the dot and the word. */
 .pd-transfer-notice {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 4px 30px 6px 10px;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 36px 4px 10px;
 }
-.pd-transfer-detail {
+/* Why it failed: its own line under the state, whole up to two lines. */
+.pd-tray-why {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 1px;
   font-size: var(--pd-font-size-caption);
   line-height: var(--pd-leading-caption);
-  color: var(--pd-text-secondary);
-}
-.pd-transfer-notice[data-kind="failed"] .pd-transfer-detail {
-  color: var(--pd-text-secondary);
+  color: var(--pd-text-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-wrap: pretty;
 }
 .pd-transfer-notice:hover .pd-task-row-x {
   opacity: 1;
