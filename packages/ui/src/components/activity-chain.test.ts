@@ -196,6 +196,17 @@ describe('formatDuration', () => {
 });
 
 describe('activitySummary', () => {
+  /* "worked means it's all done" (the user, 2026-10-25): between two steps a
+     live chain has nothing running and still is not done. */
+  it('stays present-tense on a live chain between two steps', () => {
+    const steps: ActivityStepData[] = [
+      { kind: 'thinking', label: 'Thought', status: 'done' },
+      { kind: 'bash', label: 'Ran a command', status: 'done' },
+    ];
+    expect(activitySummary(steps, { live: true })).toBe('Working');
+    expect(activitySummary(steps, { live: false })).toBe('Ran a command, thought');
+  });
+
   it('reads present-tense while a step is still running', () => {
     const steps: ActivityStepData[] = [
       { kind: 'bash', label: 'Ran a command', status: 'done' },
@@ -242,7 +253,7 @@ describe('activitySummary', () => {
   });
 
   it('falls back to "Working…" with no steps', () => {
-    expect(activitySummary([])).toBe('Working…');
+    expect(activitySummary([])).toBe('Working');
   });
 });
 

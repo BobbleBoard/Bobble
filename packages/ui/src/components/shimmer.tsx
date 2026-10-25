@@ -42,11 +42,11 @@ function formatThinkingDuration(ms: number): string {
 }
 
 /**
- * Thinking label: present tense while running ("Thinking…"), past tense on
+ * Thinking label: present tense while running ("Thinking" — no ellipsis, the user 2026-10-25), past tense on
  * completion ("Thought for 12s" / "Thought"). THEME 3 past-tense-on-done.
  */
 export function thinkingLabel(status: 'running' | 'done', durationMs?: number): string {
-  if (status === 'running') return 'Thinking…';
+  if (status === 'running') return 'Thinking';
   if (durationMs !== undefined) return `Thought for ${formatThinkingDuration(durationMs)}`;
   return 'Thought';
 }

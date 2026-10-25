@@ -877,7 +877,7 @@ describe('mapThinkingStep', () => {
       label: 'Thought',
       thought: 'hmm',
     });
-    expect(mapThinkingStep(think('hmm'), true).data.label).toBe('Thinking…');
+    expect(mapThinkingStep(think('hmm'), true).data.label).toBe('Thinking');
   });
 });
 

@@ -273,7 +273,7 @@ export function CorpChatStream({ taskId, node, historyMode = false }: CorpChatSt
   const coordinatorLead =
     node.role === 'ceo' || node.role === 'manager' || node.role === 'division-head';
   const idleTail =
-    promoted && coordinatorLead ? 'waiting for other subagents to finish' : 'Working…';
+    promoted && coordinatorLead ? 'waiting for other subagents to finish' : 'Working';
 
   // The live body: the shown node's accumulated blocks (PUSH), rendered through the
   // shared feed. When the node is working but NOTHING is streaming (the inter-turn

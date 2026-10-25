@@ -215,7 +215,7 @@ export function isSkillPath(path: string | undefined): boolean {
 /** Present-tense (running) / past-tense (done) label per step kind. Connector +
  * generic-tool rows override this with a name-derived label (see {@link labelFor}). */
 const STEP_LABELS: Record<ActivityStepKind, [running: string, done: string]> = {
-  thinking: ['Thinking…', 'Thought'],
+  thinking: ['Thinking', 'Thought'],
   bash: ['Running a command', 'Ran a command'],
   python: ['Running Python', 'Ran Python'],
   edit: ['Editing a file', 'Edited a file'],
@@ -429,10 +429,7 @@ const TOOL_REGISTRY: Record<string, ToolResolution> = {
   apple_notes_create: connectorTool('mac-notes', 'Notes', ['Writing a note', 'Wrote a note']),
   /* The Google Workspace connector: Gmail, Calendar and Drive rows wear their
      own official marks; the rest the Google mark. */
-  google_status: connectorTool('google-workspace', 'Google', [
-    'Checking Google',
-    'Checked Google',
-  ]),
+  google_status: connectorTool('google-workspace', 'Google', ['Checking Google', 'Checked Google']),
   google_mail_search: connectorTool('gmail', 'Gmail', ['Searching Gmail', 'Searched Gmail']),
   google_mail_read: connectorTool('gmail', 'Gmail', ['Reading an email', 'Read an email']),
   google_mail_draft: connectorTool('gmail', 'Gmail', ['Drafting an email', 'Drafted an email']),
@@ -684,6 +681,15 @@ export const PROSE_ARGS_KEY = '__prose';
 export const DURATION_ARG_KEY = '__durationMs';
 
 /**
+ * Arg key carrying when a corp step STARTED, ms since the epoch — stamped by the
+ * corp store as the call arrives. A role's chat is often opened minutes into a
+ * command, and a running row's clock counted from when it was first drawn: the
+ * user, 2026-10-25, "timer must actually go and be correct, not appear on first
+ * view eg. for subagents and corp roles".
+ */
+export const STARTED_ARG_KEY = '__startedAt';
+
+/**
  * Pretty-print a tool call's arguments for the reveal (Input block).
  *
  * THE COORDINATION TOOLS GET PROSE, NOT JSON. The user: "the talk to, ready to
@@ -706,8 +712,11 @@ function formatArgs(args: Record<string, unknown>): string | undefined {
   if (typeof prose === 'string' && prose.length > 0) return prose;
   const comm = formatCommArgs(args);
   if (comm !== undefined) return comm;
+  // The app's own keys (`__durationMs`, `__startedAt`) are not the call's input.
+  const shown = Object.fromEntries(Object.entries(args).filter(([k]) => !k.startsWith('__')));
+  if (Object.keys(shown).length === 0) return undefined;
   try {
-    return JSON.stringify(args, null, 2);
+    return JSON.stringify(shown, null, 2);
   } catch {
     return undefined;
   }
@@ -1154,10 +1163,15 @@ export function mapToolStep(
    * "Worked for 2m 5s".
    */
   const measured = (block.arguments as Record<string, unknown> | undefined)?.[DURATION_ARG_KEY];
+  const started = (block.arguments as Record<string, unknown> | undefined)?.[STARTED_ARG_KEY];
+  const timed =
+    typeof started === 'number' && started > 0
+      ? { ...step, data: { ...step.data, startedAt: started } }
+      : step;
   const withDuration =
     typeof measured === 'number' && measured > 0
-      ? { ...step, data: { ...step.data, durationMs: measured } }
-      : step;
+      ? { ...timed, data: { ...timed.data, durationMs: measured } }
+      : timed;
   /*
    * A PAGE THAT DID NOT LOAD WAS NOT READ. web_fetch answers a 403 with the
    * text "Fetch failed: …" rather than as an error (SEEN on the first real

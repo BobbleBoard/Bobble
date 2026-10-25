@@ -63,7 +63,7 @@ function subagentWorkArtifact(item: SubagentItem): Artifact {
       : item.status === 'error'
         ? 'Failed'
         : item.status === 'running'
-          ? 'Working…'
+          ? 'Working'
           : 'Queued';
   const lines: string[] = [`# ${item.name}`, '', `**Status:** ${statusLabel}`, ''];
   if (item.activity !== undefined && item.activity.length > 0) {
@@ -74,7 +74,7 @@ function subagentWorkArtifact(item: SubagentItem): Artifact {
   if (item.output !== undefined && item.output.trim().length > 0) {
     lines.push('## Output', '', item.output);
   } else if (item.status === 'running' || item.status === 'queued') {
-    lines.push(`_${item.step ?? 'Working…'}_`);
+    lines.push(`_${item.step ?? 'Working'}_`);
   }
   return {
     id: `subagent-work:${item.id}`,

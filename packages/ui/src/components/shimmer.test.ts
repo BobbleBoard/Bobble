@@ -3,8 +3,8 @@ import { isLongThought, LONG_THINKING_THRESHOLD, thinkingLabel } from './shimmer
 
 describe('thinkingLabel', () => {
   it('is present tense while running', () => {
-    expect(thinkingLabel('running')).toBe('Thinking…');
-    expect(thinkingLabel('running', 12000)).toBe('Thinking…');
+    expect(thinkingLabel('running')).toBe('Thinking');
+    expect(thinkingLabel('running', 12000)).toBe('Thinking');
   });
 
   it('flips to past tense with a duration on done', () => {

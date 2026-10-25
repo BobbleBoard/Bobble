@@ -592,7 +592,7 @@ export function summarizeActivity(
 
 /** Present-tense phrase for the step currently in flight (B3). */
 const RUNNING_PHRASE: Record<ActivityStepKind, string> = {
-  thinking: 'Thinking…',
+  thinking: 'Thinking',
   bash: 'Running a command',
   python: 'Running Python',
   edit: 'Editing a file',
@@ -630,19 +630,27 @@ const RUNNING_PHRASE: Record<ActivityStepKind, string> = {
 
 /**
  * The collapsed summary line for the chain. While ANY step is still running it
- * reads in the PRESENT tense (the in-flight step's label, else "Working…") so a
+ * reads in the PRESENT tense (the in-flight step's label, else "Working") so a
  * live chain never claims past-tense completion; once every step is done it
  * flips to the past-tense {@link summarizeActivity} roll-up. Pure + unit-tested.
+ *
+ * `live`: THE CHAIN IS STILL THE ONE WORKING, even with no step running. The
+ * user, 2026-10-25: "it can't go to a past tense verb until it's totally done,
+ * eg. worked means it's all done … non tool/thinking text must be generating for
+ * 'worked' to be able to be correct." Between two steps — a command back, the
+ * next request reading — nothing runs, and the head read "Ran a command,
+ * thought" with its clock still going. A live chain says "Working" there; the
+ * past tense waits until the reply's words start or the turn is over.
  */
 export function activitySummary(
   steps: ActivityStepData[],
-  opts: { readonly wallMs?: number } = {},
+  opts: { readonly wallMs?: number; readonly live?: boolean } = {},
 ): string {
-  if (steps.length === 0) return 'Working…';
+  if (steps.length === 0) return 'Working';
   const running = steps.some((s) => s.status === 'running');
-  if (!running) return summarizeActivity(steps, opts);
+  if (!running) return opts.live === true ? 'Working' : summarizeActivity(steps, opts);
   const current = [...steps].reverse().find((s) => s.status === 'running');
-  if (current === undefined) return 'Working…';
+  if (current === undefined) return 'Working';
   /*
    * THE HEADER AGREES WITH THE ROW IT SUMMARISES.
    *
@@ -1548,6 +1556,17 @@ export function plausibleStart(since: number | undefined, now = Date.now()): num
  */
 const STEP_FIRST_SEEN = new Map<string, number>();
 
+/**
+ * THE STEP STARTED NOW, whether or not anyone is looking. Called by the stores
+ * as a call begins, so a chat opened minutes into a command — a subagent's, or a
+ * background chat's — counts the command, not the view (the user, 2026-10-25:
+ * "timer must actually go and be correct, not appear on first view"). The first
+ * word wins: a later call never moves a start already recorded.
+ */
+export function noteStepStart(stepId: string, at: number = Date.now()): void {
+  if (!STEP_FIRST_SEEN.has(stepId)) STEP_FIRST_SEEN.set(stepId, at);
+}
+
 function RunningFor({
   since,
   stepId,
@@ -2222,7 +2241,10 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
   const latest = useRef({ steps, onOpenCanvas, onOpenFile });
   latest.current = { steps, onOpenCanvas, onOpenFile };
 
-  const summaryText = summary ?? activitySummary(steps, wallMs !== undefined ? { wallMs } : {});
+  const working = live && !settled;
+  const summaryText =
+    summary ??
+    activitySummary(steps, { ...(wallMs !== undefined ? { wallMs } : {}), live: working });
 
   // Stable, index-free keys (dedupe repeated content with an occurrence suffix).
   const seen = new Map<string, number>();
@@ -2254,7 +2276,7 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
             </span>
           ) : null}
           <span className="pd-chain-summary-text">
-            {running ? <ShimmerText>{summaryText}</ShimmerText> : summaryText}
+            {working ? <ShimmerText>{summaryText}</ShimmerText> : summaryText}
           </span>
           {live && !settled ? (
             <RunningFor
