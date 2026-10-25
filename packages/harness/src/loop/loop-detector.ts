@@ -30,6 +30,7 @@
  */
 
 import type { EffortKnobs } from '../effort/effort.js';
+import { bashWrites } from '../tools/bash-writes.js';
 
 /** Why the detector escalated. */
 export type LoopCause = 'identical' | 'error' | 'cap' | 'wander' | 'repeat-text';
@@ -196,9 +197,23 @@ export function isExplorationTool(toolName: string, args?: unknown): boolean {
   const command = (args as { command?: unknown } | undefined)?.command;
   if (typeof command !== 'string') return false;
   const trimmed = command.trim();
+  /*
+   * A LINE THAT WRITES OR RUNS IS AN ACTION, WHATEVER WORD IT STARTS WITH.
+   *
+   * Only the first word was read, so `cat > game/main.tscn <<'EOF'` — a file
+   * written — counted as reading it, and `ls && godot --headless …` as a
+   * listing. MEASURED, corp run 2 of 2026-10-25: an engineer that had written
+   * files and run Godot in that very stretch was told "you haven't taken any
+   * concrete action yet". So: a line that writes a file is an action, and so is
+   * one any of whose commands is not on the read-only list.
+   */
+  if (bashWrites(trimmed).length > 0) return false;
   if (/(^|\s)(--help|-h)(\s|$)/.test(trimmed)) return true;
-  const head = trimmed.split(/[\s;|&]+/)[0] ?? '';
-  return EXPLORATION_COMMANDS.has(head.split('/').pop() ?? head);
+  const heads = trimmed
+    .split(/;|&&|\|\||\||\n/)
+    .map((part) => part.trim().split(/\s+/)[0] ?? '')
+    .filter((h) => h !== '');
+  return heads.length > 0 && heads.every((h) => EXPLORATION_COMMANDS.has(h.split('/').pop() ?? h));
 }
 
 /**

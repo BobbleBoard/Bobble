@@ -257,6 +257,17 @@ describe('unproductive-wandering cap (productivity heuristic)', () => {
     for (let n = 5; n < 30; n++) expect(readFile(n).kind).toBe('none');
   });
 
+  it('reads a bash line by everything it does, not its first word', () => {
+    const bash = (command: string) => isExplorationTool('bash', { command });
+    expect(bash('cat -n game/scripts/game_script.gd')).toBe(true);
+    expect(bash('ls -la game && cat game/main.tscn | head -20')).toBe(true);
+    // Corp run 2 of 2026-10-25, verbatim shapes: a write and a run.
+    expect(bash("cat > game/main.tscn <<'EOF'\n[gd_scene format=3]\nEOF\ncat game/main.tscn")).toBe(false);
+    expect(bash('ls game; timeout 30 godot --headless --path game --quit 2>&1')).toBe(false);
+    expect(bash('echo hi > notes.txt')).toBe(false);
+    expect(bash('godot --help')).toBe(true);
+  });
+
   it('a concrete action resets the unproductive streak', () => {
     const d = createLoopDetector(WCFG);
     d.onToolCall('read', { path: '/a' });
