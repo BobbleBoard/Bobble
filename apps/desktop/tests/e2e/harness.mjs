@@ -570,5 +570,5 @@ export async function launchApp(name, options = {}) {
     return true;
   };
 
-  return { app, page, shot, check, finish, home, shotDir };
+  return { app, page, shot, check, finish, home, shotDir, userDataDir };
 }
