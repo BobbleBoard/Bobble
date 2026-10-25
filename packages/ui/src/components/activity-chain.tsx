@@ -2345,7 +2345,7 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
                     </span>
                     <ShimmerText className="pd-chain-step-label">
                       {waitRow.shown.percent === null
-                        ? `${waitRow.shown.label ?? 'Processing'}…`
+                        ? (waitRow.shown.label ?? 'Processing')
                         : `${Math.round(waitRow.shown.percent)}% · ${waitRow.shown.label ?? 'processing the prompt'}`}
                     </ShimmerText>
                   </div>

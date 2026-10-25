@@ -157,7 +157,7 @@ export function CorpWorkerFeed({
       {processingSeconds !== undefined ? (
         <div className="pd-workerpane-action" data-testid="corp-processing">
           <Spinner size={12} />
-          <span className="pd-workerpane-action-text">Processing… {processingSeconds}s</span>
+          <span className="pd-workerpane-action-text">Processing {processingSeconds}s</span>
         </div>
       ) : working && hasLines && settledTextTail && currentAction !== undefined ? (
         <div className="pd-workerpane-action" data-testid="corp-current-action">
