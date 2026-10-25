@@ -2762,8 +2762,11 @@
      so the trunk drops straight out of the lead's ring. */
   --pd-tree-step: 26px;
   --pd-tree-reach: 10px;
-  --pd-tree-line: color-mix(in srgb, var(--pd-text-muted) 42%, transparent);
-  --pd-tree-glint: var(--pd-text-primary);
+  /* Opaque, as the sidebar's: where a branch meets the trunk two strokes share
+     pixels, and a see-through line doubled there (the user, 2026-10-25). */
+  --pd-tree-line: color-mix(in srgb, var(--pd-text-muted) 42%, var(--pd-bg-base));
+  /* Brighter than the line, never white. */
+  --pd-tree-glint: color-mix(in srgb, var(--pd-text-primary) 50%, var(--pd-tree-line));
 }
 .pd-sitroom-agent[data-depth="1"] {
   margin-left: calc(var(--pd-tree-step) * 1);
@@ -2777,14 +2780,21 @@
   margin-left: calc(var(--pd-tree-step) * 3);
   width: calc(100% - var(--pd-tree-step) * 3);
 }
-.pd-sitroom-agent:not([data-depth="0"])::before,
-.pd-sitroom-agent:not([data-depth="0"]):not([data-last])::after {
+/*
+ * NOTHING DRAWN TWICE, as in the sidebar (global.css, the tree): the trunk is
+ * one segment per row on every row but a level's last, and the elbow paints
+ * only its curve and reach, off the trunk's column — the last carries its own
+ * line down. Two anti-aliased strokes on one pixel added up at every joint.
+ */
+.pd-sitroom-agent:not([data-depth="0"])::after,
+.pd-sitroom-agent:not([data-depth="0"]):not([data-last])::before {
   content: "";
   position: absolute;
   left: calc(-1 * var(--pd-tree-reach));
   pointer-events: none;
 }
-.pd-sitroom-agent:not([data-depth="0"])::before {
+.pd-sitroom-agent:not([data-depth="0"])::after {
+  /* From the 2 px gap above down to the row's middle. */
   top: -2px;
   width: var(--pd-tree-reach);
   height: calc(50% + 2px);
@@ -2792,40 +2802,63 @@
   border-left-width: 1px;
   border-bottom-width: 1px;
   border-bottom-left-radius: 7px;
-  background: linear-gradient(var(--pd-tree-line), var(--pd-tree-line)) border-box;
+  --pd-tree-base:
+    linear-gradient(var(--pd-tree-line), var(--pd-tree-line)) right bottom / calc(100% - 1px) 7px
+    no-repeat border-box;
+  background: var(--pd-tree-base);
   mask:
     linear-gradient(#000 0 0) padding-box exclude,
     linear-gradient(#000 0 0) border-box;
 }
-.pd-sitroom-agent:not([data-depth="0"]):not([data-last])::after {
-  top: calc(50% - 7px);
-  bottom: -4px;
-  border-left: 1px solid var(--pd-tree-line);
+.pd-sitroom-agent[data-last]:not([data-depth="0"])::after {
+  --pd-tree-base:
+    linear-gradient(var(--pd-tree-line), var(--pd-tree-line)) right bottom / 100% 100% no-repeat
+    border-box;
 }
-.pd-sitroom-agent[data-generating]:not([data-depth="0"])::before {
+/* A sibling at the same depth just above: the box starts at its middle, so a
+   working row's band runs the whole line that leads to it. The line itself
+   stays where it was (the bottom part of the box). */
+.pd-sitroom-agent[data-depth="1"] + .pd-sitroom-agent[data-depth="1"]::after,
+.pd-sitroom-agent[data-depth="2"] + .pd-sitroom-agent[data-depth="2"]::after,
+.pd-sitroom-agent[data-depth="3"] + .pd-sitroom-agent[data-depth="3"]::after {
+  top: calc(-50% - 2px);
+  height: calc(100% + 2px);
+}
+.pd-sitroom-agent[data-depth="1"] + .pd-sitroom-agent[data-depth="1"][data-last]::after,
+.pd-sitroom-agent[data-depth="2"] + .pd-sitroom-agent[data-depth="2"][data-last]::after,
+.pd-sitroom-agent[data-depth="3"] + .pd-sitroom-agent[data-depth="3"][data-last]::after {
+  --pd-tree-base:
+    linear-gradient(var(--pd-tree-line), var(--pd-tree-line)) right bottom / 100% calc(50% + 2px)
+    no-repeat border-box;
+}
+.pd-sitroom-agent:not([data-depth="0"]):not([data-last])::before {
+  top: -2px;
+  bottom: 0;
+  width: 1px;
+  background: var(--pd-tree-line);
+}
+/* The band comes down the line and leaves along its elbow into the row. */
+.pd-sitroom-agent[data-generating]:not([data-depth="0"])::after {
   background:
-    linear-gradient(135deg, transparent 30%, var(--pd-tree-glint) 50%, transparent 70%) border-box,
-    linear-gradient(var(--pd-tree-line), var(--pd-tree-line)) border-box;
-  background-size:
-    300% 300%,
-    100% 100%;
-  background-repeat: no-repeat;
+    linear-gradient(180deg, transparent 38%, var(--pd-tree-glint) 50%, transparent 62%) 0 100% /
+    100% 300% no-repeat border-box,
+    var(--pd-tree-base);
   animation: pd-sitroom-tree-flow var(--pd-shimmer-duration) var(--pd-shimmer-easing) infinite;
 }
 @keyframes pd-sitroom-tree-flow {
   0% {
     background-position:
-      100% 100%,
-      0 0;
+      0 100%,
+      right bottom;
   }
   100% {
     background-position:
-      0% 0%,
-      0 0;
+      0 0%,
+      right bottom;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pd-sitroom-agent[data-generating]::before {
+  .pd-sitroom-agent[data-generating]::after {
     animation: none;
   }
 }

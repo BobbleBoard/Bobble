@@ -2580,12 +2580,18 @@ h2.text-heading {
   transition: transform 0.15s var(--pd-easing-standard);
 }
 .pd-child-rows {
-  /* Where the trunk runs (under the parent chat's icon) and how far right the
-     branches reach before a row begins. */
+  /* Where the trunk runs (under the parent chat's icon), how far right the
+     branches reach before a row begins, and how round the elbow is. */
   --pd-tree-x: 18px;
   --pd-tree-reach: 10px;
-  --pd-tree-line: color-mix(in srgb, var(--pd-text-muted) 42%, transparent);
-  --pd-tree-glint: var(--pd-text-primary);
+  --pd-tree-radius: 7px;
+  /* OPAQUE: where one row's branch meets the next, two strokes lie on the same
+     pixels, and a see-through line doubled there (the user, 2026-10-25: "visible
+     overlap"). Mixed into the sidebar's own colour it looks the same and cannot. */
+  --pd-tree-line: color-mix(in srgb, var(--pd-text-muted) 42%, var(--pd-bg-sidebar));
+  /* The running branch's band: brighter than the line, never white ("make this
+     one more subtle not total white ever"). */
+  --pd-tree-glint: color-mix(in srgb, var(--pd-text-primary) 50%, var(--pd-tree-line));
   display: flex;
   flex-direction: column;
   /* Indent so the children read as belonging to the chat above (the user). */
@@ -2598,66 +2604,94 @@ h2.text-heading {
  * left middle of all the subchat buttons and having the ones currently generate
  * have those branches shimmering like the current 'working/thinking' text does".
  *
- * Each row draws its own piece: a branch (::before) that comes down from the
- * row above and curves right into the row's left middle, and — on every row but
- * the last — the trunk carrying on past its curve to the next (::after). The
- * branch is a box with only its left and bottom borders, rounded at the corner;
- * its colour is a BACKGROUND masked to the border ring, which is what lets a
- * running row's branch shimmer with the same floor + sweeping band as the
- * working text (shimmer.css) instead of being a flat stroke.
+ * NOTHING IS DRAWN TWICE. Then: "these branches seem akwardly folded together not
+ * one coherent part, there's visible overlap". Every joint was two strokes on the
+ * same pixels, and two anti-aliased strokes add up even in one opaque colour
+ * (measured on the trunk: 81 along it, 95 at each joint). So the pieces now only
+ * meet end to end:
+ *  - the TRUNK is one 1 px segment per row (::before), row top to row bottom,
+ *    on every row but the last;
+ *  - each row's ELBOW (::after, so it paints over the trunk — a running row's
+ *    band has to show on the trunk's column) paints only its curve and reach, never the
+ *    trunk's column — except the last row's, which has no trunk below it and
+ *    carries its own line down from its top.
+ * A running row's elbow box runs from the row above's middle (rows are one
+ * height) to its own, and carries the shimmer's band over that whole path —
+ * trunk and curve — as a highlight layer over the line ("the shimmer should be
+ * clean not only going halfway up").
  */
-.pd-child-row::before,
 .pd-child-row::after {
   content: "";
   position: absolute;
   left: calc(-1 * var(--pd-tree-reach));
-  pointer-events: none;
-}
-.pd-child-row::before {
-  top: -3px;
+  top: -50%;
+  height: 100%;
   width: var(--pd-tree-reach);
-  height: calc(50% + 3px);
+  pointer-events: none;
   border: 0 solid transparent;
   border-left-width: 1px;
   border-bottom-width: 1px;
-  border-bottom-left-radius: 7px;
-  background:
-    linear-gradient(135deg, transparent 30%, transparent 70%) border-box,
-    linear-gradient(var(--pd-tree-line), var(--pd-tree-line)) border-box;
+  border-bottom-left-radius: var(--pd-tree-radius);
+  /* The line itself: the curve and reach only, off the trunk's column. */
+  --pd-tree-base:
+    linear-gradient(var(--pd-tree-line), var(--pd-tree-line)) right bottom / calc(100% - 1px)
+    var(--pd-tree-radius) no-repeat border-box;
+  background: var(--pd-tree-base);
   mask:
     linear-gradient(#000 0 0) padding-box exclude,
     linear-gradient(#000 0 0) border-box;
 }
-.pd-child-row:not(:last-child)::after {
-  top: calc(50% - 7px);
-  bottom: -1px;
-  border-left: 1px solid var(--pd-tree-line);
+/* The first comes down from the parent chat's icon, just above the rows. */
+.pd-child-row:first-child::after {
+  top: -6px;
+  height: calc(50% + 6px);
 }
-.pd-child-row[data-running="true"]::before {
+/* The last has no trunk below: its own line comes down from its top. */
+.pd-child-row:last-child::after {
+  --pd-tree-base:
+    linear-gradient(var(--pd-tree-line), var(--pd-tree-line)) right bottom / 100% 50% no-repeat
+    border-box;
+}
+.pd-child-row:first-child:last-child::after {
+  --pd-tree-base:
+    linear-gradient(var(--pd-tree-line), var(--pd-tree-line)) right bottom / 100% 100% no-repeat
+    border-box;
+}
+.pd-child-row:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--pd-tree-reach));
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  pointer-events: none;
+  background: var(--pd-tree-line);
+}
+.pd-child-row:first-child:not(:last-child)::before {
+  top: -6px;
+}
+.pd-child-row[data-running="true"]::after {
   background:
-    linear-gradient(135deg, transparent 30%, var(--pd-tree-glint) 50%, transparent 70%) border-box,
-    linear-gradient(var(--pd-tree-line), var(--pd-tree-line)) border-box;
-  background-size:
-    300% 300%,
-    100% 100%;
-  background-repeat: no-repeat;
+    linear-gradient(180deg, transparent 38%, var(--pd-tree-glint) 50%, transparent 62%) 0 100% /
+    100% 300% no-repeat border-box,
+    var(--pd-tree-base);
   animation: pd-tree-flow var(--pd-shimmer-duration) var(--pd-shimmer-easing) infinite;
 }
-/* The band enters at the top of the branch and leaves along it into the row. */
+/* The band comes down the whole path and leaves along the elbow into the row. */
 @keyframes pd-tree-flow {
   0% {
     background-position:
-      100% 100%,
-      0 0;
+      0 100%,
+      right bottom;
   }
   100% {
     background-position:
-      0% 0%,
-      0 0;
+      0 0%,
+      right bottom;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pd-child-row[data-running="true"]::before {
+  .pd-child-row[data-running="true"]::after {
     animation: none;
   }
 }

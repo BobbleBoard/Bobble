@@ -173,7 +173,7 @@ try {
 
   const tree = await page.evaluate(() =>
     [...document.querySelectorAll('.pd-child-row')].map((r) => {
-      const b = getComputedStyle(r, '::before');
+      const b = getComputedStyle(r, '::after');
       return {
         running: r.getAttribute('data-running'),
         branch: b.borderLeftWidth,
@@ -185,6 +185,22 @@ try {
   check(
     tree.some((t) => t.running === 'true' && t.anim === 'pd-tree-flow'),
     'the running branch shimmers',
+  );
+  // The Subagents panel's producing row shimmers too, on the same rules.
+  const panelBranch = await page.evaluate(() => {
+    const row = document.querySelector('.pd-sitroom-agent[data-generating]');
+    if (row === null) return null;
+    const b = getComputedStyle(row, '::after');
+    return {
+      depth: row.getAttribute('data-depth'),
+      anim: b.animationName,
+      layers: b.backgroundImage.split('linear-gradient').length - 1,
+    };
+  });
+  console.log('panel branch', JSON.stringify(panelBranch));
+  check(
+    panelBranch?.anim === 'pd-sitroom-tree-flow',
+    `the panel's working branch shimmers: ${JSON.stringify(panelBranch)}`,
   );
   await shot('01-corp-chat-dark');
   // The branch shimmer is motion: six frames of each tree, 150 ms apart.
