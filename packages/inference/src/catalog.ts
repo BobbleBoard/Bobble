@@ -1753,6 +1753,54 @@ const DORY10_4B: CatalogModel = {
   quantRange: 'Q5_K_M',
 };
 
+/**
+ * NVIDIA Nemotron-3.5 Bolt E4B (2026-10-23): Gemma-4-E4B post-trained by NVIDIA
+ * for multi-turn tool use and instruction following — `gemma4`, 42 layers, 7.5B
+ * stored and ~4B active per token (per-layer embeddings), sliding window 512 on
+ * five layers of six, 18 layers sharing KV, 64K context, a thinking budget.
+ * NVIDIA ships one GGUF, Q4_K_M, and a DFlash drafter for it; the card asks for
+ * llama.cpp b11459+, so it runs on the upstream-b11756 variant. The BF16
+ * release sees images, but the GGUF repo carries no projector, so here it is
+ * text only. NVIDIA Open Model License.
+ */
+const BOLT_E4B: CatalogModel = {
+  id: 'nemotron-3.5-bolt-e4b',
+  displayName: 'Nemotron-3.5 Bolt E4B',
+  hfRepo: 'nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB',
+  baseRepo: 'nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16',
+  architecture: 'gemma4',
+  engineVariant: 'upstream-b11756',
+  files: [
+    {
+      name: 'Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf',
+      bytes: 6_180_446_208,
+      quant: 'Q4_K_M',
+      sha256: 'c8af2b8aea10a690a1d9491db744a9446660173cb38fc489612b556615a69612',
+    },
+  ],
+  variants: [
+    {
+      method: 'dflash',
+      draftRepo: 'nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB-DFlash',
+      draftModel: {
+        name: 'Nemotron-3.5-Bolt-E4B-DFlash-BF16.gguf',
+        bytes: 736_812_096,
+        quant: 'BF16',
+        sha256: '8103aa42fd31fb661c3fbe8701d04d698ea2c5d09351dc3e8c9da639958de989',
+      },
+    },
+  ],
+  license: 'NVIDIA Open Model License',
+  minRamGB: 10,
+  contextWindow: 32_768,
+  input: ['text'],
+  verified: true,
+  engine: 'llamacpp',
+  publisher: { handle: 'nvidia', reliable: true },
+  tier: 'fast',
+  quantRange: 'Q4_K_M',
+};
+
 // ---------------------------------------------------------------------------
 // OmniSVG — a tool's model, not a chat model (`purpose: 'svg'`).
 // ---------------------------------------------------------------------------
@@ -1939,6 +1987,7 @@ export const CATALOG: readonly CatalogModel[] = [
   NANBEIGE42_3B,
   SPARK_X26_4B,
   DORY10_4B,
+  BOLT_E4B,
   QWEN35_4B_MTP,
   QWEN35_9B_MTP,
   LING3_TINY,
