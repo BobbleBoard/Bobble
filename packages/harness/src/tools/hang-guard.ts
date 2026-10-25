@@ -14,7 +14,7 @@ import path from 'node:path';
 
 /** Flags that by their name ask a program for a run without its window. */
 const HEADLESS_FLAG =
-  /^--?(report|help|h|version|headless|check|test|cli|dump|print|no-?gui|text|json|summary|stats|batch|list)$/;
+  /^--?(report|help|h|version|headless|check|test|cli|dump|print|no-?gui|no-?window|text|json|summary|stats|batch|list|info|verify|validate|self-?test|dry-?run)$/;
 
 export function wouldHang(
   command: string,

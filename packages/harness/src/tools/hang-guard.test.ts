@@ -47,6 +47,16 @@ describe('the launcher blocklist is deliberately NOT here', () => {
         'import sys, tkinter\nif "--report" in sys.argv:\n    print("rows")\nelse:\n    tkinter.Tk().mainloop()\n',
       );
       expect(wouldHang(`python3 ${f} --report`)).toBeNull();
+      // Corp run 6: `main.py --info`, a flag the script read, was refused.
+      writeFileSync(
+        f,
+        'import sys, tkinter\nif "--info" in sys.argv:\n    print("rows")\nelse:\n    tkinter.Tk().mainloop()\n',
+      );
+      expect(wouldHang(`python3 ${f} --info`)).toBeNull();
+      writeFileSync(
+        f,
+        'import sys, tkinter\nif "--report" in sys.argv:\n    print("rows")\nelse:\n    tkinter.Tk().mainloop()\n',
+      );
       expect(wouldHang(`cd ${dir} && python3 viewer.py --report > out.txt`, dir)).toBeNull();
       // A flag it never reads would still open the window.
       expect(wouldHang(`python3 ${f} --json`)).toMatch(/never returns/);
