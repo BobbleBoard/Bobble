@@ -10,7 +10,7 @@ import path from 'node:path';
 import type { ToolDefinition } from '@mariozechner/pi-coding-agent';
 import { describe, expect, it } from 'vitest';
 import { isInstalled, readMotionInstall } from './manifest.js';
-import { MOTION_TOOLS, parseValues, registerMotionTools, slugOf } from './tools.js';
+import { MOTION_TOOLS, makeFromPrompt, parseValues, registerMotionTools, slugOf } from './tools.js';
 
 describe('parseValues', () => {
   it('reads key=value pairs, JSON and objects alike', () => {
@@ -116,6 +116,22 @@ describe.skipIf(!live)('motion commands, live and sealed', () => {
     const check = await call(tools, 'motion_check', { project: 'motion/tidewell' }, cwd);
     console.log('check:', said(check).slice(0, 400));
     expect(typeof said(check)).toBe('string');
+  }, 600_000);
+
+  it('makes a motion-graphics prompt into an MP4 in one call (generate_video --model hyperframes)', async () => {
+    if (!isInstalled(install)) return;
+    const cwd = mkdtempSync(path.join(tmpdir(), 'motion-prompt-'));
+    const out = (await makeFromPrompt(
+      { install },
+      { prompt: 'A 6-second animated intro title for my YouTube channel "Byte Sized"', cwd },
+    )) as unknown as Out;
+    if (out.isError === true) console.log(said(out));
+    expect(out.isError).not.toBe(true);
+    expect(said(out)).toContain('"Byte Sized" as its');
+    const file = out.details?.file as string;
+    expect(said(out).split('\n')).toContain(file);
+    expect(existsSync(file)).toBe(true);
+    console.log('prompt →', out.details?.block, file);
   }, 600_000);
 
   it('names the nearest blocks when the name is wrong', async () => {

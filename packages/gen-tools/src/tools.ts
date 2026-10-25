@@ -63,6 +63,16 @@ export interface GenToolsOptions {
   readonly svg?: boolean;
   /** Which of `svg`'s engines are on disk. Default both (tests). */
   readonly svgEngines?: SvgEngines;
+  /**
+   * HeyGen's HyperFrames, when the motion module is installed: a motion-graphics
+   * `generate_video` is made there, as a real MP4 (motion/tools.ts
+   * makeFromPrompt), instead of by the app's own still-frame renderer.
+   */
+  readonly motion?: (input: {
+    prompt: string;
+    cwd: string;
+    signal?: AbortSignal;
+  }) => Promise<AgentToolResult<Record<string, unknown>>>;
 }
 
 /** The two models behind `svg`: OmniSVG draws pictures; VFIG writes figures as SVG code, and edits SVGs. */
@@ -416,15 +426,25 @@ export function registerGenTools(pi: ExtensionAPI, options: GenToolsOptions): vo
       seed: Type.Optional(Type.Number({ description: 'Base RNG seed for reproducibility.' })),
       negative_prompt: Type.Optional(Type.String({ description: 'What to avoid in the video.' })),
     }),
-    async execute(_id, params, signal): Promise<AgentToolResult<GenerateDetails>> {
+    async execute(_id, params, signal, _onUpdate, ctx): Promise<AgentToolResult<GenerateDetails>> {
+      // Resolve + validate the model against the catalog.
+      const modelId = resolveVideoModelId(params.model, params.prompt);
+      const model = getModel(modelId);
+      /* Motion graphics on the real HyperFrames, where it is installed: an MP4
+         in the video card, not an animated picture (the user, 2026-10-25). */
+      if (model?.backend === 'hyperframes' && options.motion !== undefined) {
+        const cwd = (ctx as { cwd?: unknown } | undefined)?.cwd;
+        return (await options.motion({
+          prompt: params.prompt,
+          cwd: typeof cwd === 'string' && cwd !== '' ? cwd : process.cwd(),
+          ...(signal !== undefined ? { signal } : {}),
+        })) as AgentToolResult<GenerateDetails>;
+      }
       if (bridge === null) {
         return videoErrResult(
           'generation bridge unavailable (the gen-tools extension must run inside Bobble)',
         );
       }
-      // Resolve + validate the model against the catalog.
-      const modelId = resolveVideoModelId(params.model, params.prompt);
-      const model = getModel(modelId);
       if (model === undefined || model.modality !== 'video') {
         return videoErrResult(
           `unknown video model "${modelId}". Choose one of: ${VIDEO_MODEL_IDS.join(', ')}`,

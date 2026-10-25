@@ -13,7 +13,7 @@
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import { GenBridgeClient } from './gen-bridge-client.js';
 import { isInstalled, readMotionInstall } from './motion/manifest.js';
-import { registerMotionTools } from './motion/tools.js';
+import { makeFromPrompt, registerMotionTools } from './motion/tools.js';
 import { type GenToolsOptions, registerAudioTools, registerGenTools } from './tools.js';
 
 export * from './gen-bridge-client.js';
@@ -42,10 +42,20 @@ export default function activate(pi: ExtensionAPI): void {
     omnisvg: process.env.PI_OMNISVG_READY === '1',
     vfig: process.env.PI_VFIG_READY === '1',
   };
-  registerGenTools(pi, { bridge, media, svg: svgEngines.omnisvg || svgEngines.vfig, svgEngines });
-  if (media) registerAudioTools(pi, { bridge });
   /* HeyGen's HyperFrames, sealed: only where the motion module is installed
-     (tools/motion-setup), as `godot` exists only where Godot does. */
+     (tools/motion-setup), as `godot` exists only where Godot does — and then
+     `generate_video`'s motion-graphics path is made there too. */
   const motion = readMotionInstall();
-  if (isInstalled(motion)) registerMotionTools(pi, { install: motion });
+  const installed = isInstalled(motion) ? motion : null;
+  registerGenTools(pi, {
+    bridge,
+    media,
+    svg: svgEngines.omnisvg || svgEngines.vfig,
+    svgEngines,
+    ...(installed !== null
+      ? { motion: (input) => makeFromPrompt({ install: installed }, input) }
+      : {}),
+  });
+  if (media) registerAudioTools(pi, { bridge });
+  if (installed !== null) registerMotionTools(pi, { install: installed });
 }

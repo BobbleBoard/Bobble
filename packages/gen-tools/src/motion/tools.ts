@@ -138,6 +138,151 @@ export interface MotionToolsOptions {
   readonly runtime?: NodeRuntime;
 }
 
+/** Render a project's page to `renders/<name>.mp4`, sealed. */
+async function renderProject(
+  options: MotionToolsOptions,
+  dir: string,
+  entry: string,
+  variables: Record<string, unknown>,
+  name: string,
+  signal?: AbortSignal,
+) {
+  const out = path.join('renders', `${slugOf(name)}.mp4`);
+  mkdirSync(path.join(dir, 'renders'), { recursive: true });
+  const args = ['render', '--quiet', '-c', entry, '-o', out];
+  if (Object.keys(variables).length > 0) args.push('--variables', JSON.stringify(variables));
+  const run = await runSealed(options.install, args, {
+    cwd: dir,
+    timeoutMs: RENDER_TIMEOUT_MS,
+    ...(signal !== undefined ? { signal } : {}),
+    ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
+  });
+  return renderOutcome(dir, out, run);
+}
+
+/** Set a block up in `<cwd>/motion/<name>/` and render it — `motion_make`'s whole job. */
+export async function makeBlock(
+  options: MotionToolsOptions,
+  input: {
+    block: BlockInfo;
+    values: Record<string, unknown>;
+    name: string;
+    cwd: string;
+    signal?: AbortSignal;
+    /** A line above the result saying how the block was chosen, when it was not named. */
+    lead?: string;
+  },
+): Promise<Result> {
+  const { block, name } = input;
+  const dir = path.join(input.cwd, 'motion', slugOf(name));
+  const p = prepareBlockProject({
+    block,
+    values: input.values,
+    dir,
+    vendorDir: options.install.vendor,
+  });
+  const notes: string[] = [];
+  if (p.unknownVariables.length > 0) {
+    notes.push(
+      `Not variables of ${block.name}, so left out: ${p.unknownVariables.join(', ')}. ` +
+        `It takes: ${block.variables.map((v) => v.id).join(', ') || 'none'}.`,
+    );
+  }
+  if (p.unvendored.length > 0) {
+    notes.push(
+      `It loads ${p.unvendored.join(', ')} from the internet, which the renderer cannot ` +
+        'reach, so that part will be missing.',
+    );
+  }
+  /*
+   * THE BLOCK'S OWN WORDS ARE NOT THE USER'S. MEASURED: a channel intro made
+   * with a three-line block showed "so we made them in hf" — its demo copy —
+   * because only the headline was set. Say which words are still the block's,
+   * so they get set or the block gets changed before anyone sees the video.
+   */
+  const leftover = block.variables.filter(
+    (v) =>
+      v.type === 'string' &&
+      !(v.id in p.variables) &&
+      typeof v.default === 'string' &&
+      v.default.trim() !== '',
+  );
+  if (leftover.length > 0) {
+    notes.push(
+      `Still showing the block's own words: ${leftover
+        .map((v) => `${v.id} ("${String(v.default).slice(0, 40)}")`)
+        .join(
+          ', ',
+        )}. Set them (motion_make … set "${leftover[0]?.id}=…") or they are in the video.`,
+    );
+  }
+  const r = await renderProject(options, dir, p.entry, p.variables, name, input.signal);
+  if (!r.ok) return text([r.why, ...notes, `Project: ${dir}`].join('\n\n'), true);
+  return text(
+    [
+      ...(input.lead !== undefined ? [input.lead] : []),
+      `Rendered ${block.title} (${block.width}x${block.height}, ${block.duration} s):`,
+      r.file,
+      ...notes,
+      `Project: ${dir} — its page is ${p.entry}. To change more than its variables, edit ` +
+        'that file, then motion_render. motion_look shows frames of it.',
+    ].join('\n'),
+    false,
+    { file: r.file, project: dir, block: block.name },
+  );
+}
+
+/** A block's words, headline first: the one it calls text/title/headline, then the rest. */
+function textVariables(b: BlockInfo): string[] {
+  const strings = b.variables.filter((v) => v.type === 'string').map((v) => v.id);
+  const head = strings.find((id) => /^(text|title|headline|heading|name|label|words?)$/i.test(id));
+  return head === undefined ? strings : [head, ...strings.filter((id) => id !== head)];
+}
+
+/**
+ * A MOTION-GRAPHICS PROMPT, MADE — `generate_video --model hyperframes` on the
+ * real thing. Its guideline already tells the model to put the words to show in
+ * quotes, so: the best block for the rest of the prompt that has somewhere to
+ * put words, the quoted words in its headline, one render. The result names the
+ * block and the motion commands, so a second attempt can choose differently.
+ */
+export async function makeFromPrompt(
+  options: MotionToolsOptions,
+  input: { prompt: string; cwd: string; signal?: AbortSignal },
+): Promise<Result> {
+  const all = loadBlocks(options.install.registry);
+  const quoted = [...input.prompt.matchAll(/["“]([^"”]{1,80})["”]/g)].map((m) => m[1] as string);
+  const rest = input.prompt.replace(/["“][^"”]{1,80}["”]/g, ' ');
+  // Only blocks every one of whose words the prompt supplies: a block with more
+  // lines than that would show its own demo copy in the rest (see makeBlock).
+  const fits = (b: BlockInfo) => {
+    const n = textVariables(b).length;
+    return n >= 1 && n <= Math.max(1, quoted.length);
+  };
+  const pool = all.filter(fits);
+  const block = searchBlocks(pool, rest, 1)[0] ?? searchBlocks(pool, 'title kinetic', 1)[0];
+  if (block === undefined) {
+    return text('No motion block can take words. Run motion_blocks to see what there is.', true);
+  }
+  const slots = textVariables(block);
+  const values: Record<string, unknown> = {};
+  slots.forEach((id, i) => {
+    if (quoted[i] !== undefined) values[id] = quoted[i];
+  });
+  const words = quoted[0];
+  return makeBlock(options, {
+    block,
+    values,
+    name: words ?? block.name,
+    cwd: input.cwd,
+    ...(input.signal !== undefined ? { signal: input.signal } : {}),
+    lead:
+      `Made with the ${block.name} block` +
+      (words !== undefined ? `, "${words}" as its ${slots[0]}.` : ' (no quoted words to set).') +
+      ' For another look, motion_blocks lists the others; motion_make sets any of their values.',
+  });
+}
+
 export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOptions): void {
   const { install } = options;
   let cache: BlockInfo[] | null = null;
@@ -152,20 +297,6 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
       ...(signal !== undefined ? { signal } : {}),
       ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
     });
-
-  const render = async (
-    dir: string,
-    entry: string,
-    variables: Record<string, unknown>,
-    name: string,
-    signal?: AbortSignal,
-  ) => {
-    const out = path.join('renders', `${slugOf(name)}.mp4`);
-    mkdirSync(path.join(dir, 'renders'), { recursive: true });
-    const args = ['render', '--quiet', '-c', entry, '-o', out];
-    if (Object.keys(variables).length > 0) args.push('--variables', JSON.stringify(variables));
-    return renderOutcome(dir, out, await sealed(args, dir, RENDER_TIMEOUT_MS, signal));
-  };
 
   shareTool(pi, {
     name: MOTION_BLOCKS_TOOL,
@@ -221,40 +352,13 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
           true,
         );
       }
-      const name = params.name ?? block.name;
-      const dir = path.join(cwdOf(ctx), 'motion', slugOf(name));
-      const p = prepareBlockProject({
+      return makeBlock(options, {
         block,
         values: parseValues(params.set),
-        dir,
-        vendorDir: install.vendor,
+        name: params.name ?? block.name,
+        cwd: cwdOf(ctx),
+        ...(signal !== undefined ? { signal } : {}),
       });
-      const notes: string[] = [];
-      if (p.unknownVariables.length > 0) {
-        notes.push(
-          `Not variables of ${block.name}, so left out: ${p.unknownVariables.join(', ')}. ` +
-            `It takes: ${block.variables.map((v) => v.id).join(', ') || 'none'}.`,
-        );
-      }
-      if (p.unvendored.length > 0) {
-        notes.push(
-          `It loads ${p.unvendored.join(', ')} from the internet, which the renderer cannot ` +
-            'reach, so that part will be missing.',
-        );
-      }
-      const r = await render(dir, p.entry, p.variables, name, signal);
-      if (!r.ok) return text([r.why, ...notes, `Project: ${dir}`].join('\n\n'), true);
-      return text(
-        [
-          `Rendered ${block.title} (${block.width}x${block.height}, ${block.duration} s):`,
-          r.file,
-          ...notes,
-          `Project: ${dir} — its page is ${p.entry}. To change more than its variables, edit ` +
-            'that file, then motion_render. motion_look shows frames of it.',
-        ].join('\n'),
-        false,
-        { file: r.file, project: dir },
-      );
     },
   });
 
@@ -278,7 +382,14 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
       if (!existsSync(path.join(dir, entry))) {
         return text(`No ${entry} in ${dir}. Pass the page to render as composition.`, true);
       }
-      const r = await render(dir, entry, {}, params.name ?? path.basename(dir), signal);
+      const r = await renderProject(
+        options,
+        dir,
+        entry,
+        {},
+        params.name ?? path.basename(dir),
+        signal,
+      );
       return r.ok
         ? text(`Rendered:\n${r.file}`, false, { file: r.file, project: dir })
         : text(r.why, true);
