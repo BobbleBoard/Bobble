@@ -13,7 +13,15 @@
  * swaps type when it settles), and real tool/file activity rows.
  */
 import type { AssistantMsg, ToolResultMsg } from '@bobble/engine';
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { type PendingKind, PendingMediaCard } from '../media/PendingMediaCard';
 import { abortPi } from '../state/pi-connect';
@@ -167,6 +175,7 @@ export function AssistantGroup({
   recordsByCall,
   renderRecord,
   onRetry,
+  loose,
 }: {
   group: AssistantMsg[];
   resultByCallId: Map<string, ToolResultMsg>;
@@ -201,6 +210,12 @@ export function AssistantGroup({
    * foot of the reply, after its words, once each is an answer (`foot`).
    */
   recordsByCall?: ReadonlyMap<string, readonly PresentedRecord[]>;
+  /**
+   * Cards presented in this turn that no call accounts for (ChatThread). They
+   * stand at the reply's foot with the rest, so they keep to the rule below:
+   * nothing under the live chain.
+   */
+  loose?: ReactNode;
   /** Draws one presented card; the thread owns the canvas handlers it needs. */
   renderRecord?: (record: PresentedRecord) => ReactNode;
   /**
@@ -497,6 +512,22 @@ export function AssistantGroup({
   // When each block's request was sent (its message's timestamp): a chain's start.
   const sentAt = new Map<unknown, number>();
   for (const m of group) for (const b of m.blocks) sentAt.set(b, m.timestamp);
+  /* The foot: always mounted and box-less, like the chains' card lists, so a
+     card arriving never remounts its neighbours. While a chain is at work it
+     stands just above it (NOTHING BELOW THE LIVE CHAIN, below) — a keyed move
+     in the same list, not a remount; after, it is the reply's foot again. */
+  const withFootBeforeLive = (segs: ReactNode[]): ReactNode[] => {
+    // Last in the foot, as they were last after the turn.
+    if (loose !== undefined && loose !== null) foot.push(<Fragment key="loose">{loose}</Fragment>);
+    const footEl = (
+      <div key="turn-foot" className="contents" data-testid="turn-foot">
+        {foot}
+      </div>
+    );
+    return liveChain === null
+      ? [...segs, footEl]
+      : [...segs.slice(0, liveChain), footEl, ...segs.slice(liveChain)];
+  };
   const body = (
     /*
      * min-w-0 so this flex child can shrink below its content's intrinsic width
@@ -518,283 +549,289 @@ export function AssistantGroup({
      * references' do; the text inside still wraps where it did.
      */
     <div className="flex w-full min-w-0 max-w-full flex-col gap-2">
-      {segments.map((seg, index) => {
-        if (seg.kind === 'text') {
-          // Only the reply's last run is still being written; a run a tool
-          // call followed is finished, and so is everything once the turn is.
-          return (
-            <Markdown
-              key={`${groupId}-t${textN++}`}
-              text={seg.text}
-              streaming={streaming && index === segments.length - 1}
-            />
-          );
-        }
-        if (seg.kind === 'artifact') {
-          // J3: never render an inline artifact widget in the corp feed — it opens
-          // in the canvas instead (routed by CorpChatStream).
-          if (suppressInlineArtifacts) return null;
-          return <InlineArtifact key={seg.artifact.id} artifact={seg.artifact} />;
-        }
-        // Round-6 UNIFY: a tool chain AND a thinking-only run both render through
-        // ONE ActivityChain, so every thought gets the chain chrome (clock icon +
-        // connector line + "Done ✓"). ONE shared counter keys both kinds, so a run
-        // that starts thinking-only and later gains a tool call keeps the SAME
-        // component instance (no remount → the expand/collapse rolls smoothly).
-        // NO inline copy of a finished generated image here.
-        //
-        // This used to render one beneath the chain (round-5 #7), from before
-        // image generation was a tool. Now the same picture arrives up to three
-        // ways in one turn: this copy under "Done", the model embedding it in
-        // its own reply (a model that has just made a picture says "I should
-        // show it to the user" and puts it in the markdown), and the chain row
-        // itself, which opens it in the canvas. The user saw it twice at 360px and
-        // ~690px in the same turn.
-        //
-        // The row is the one that belongs to the tool and it opens the canvas,
-        // so this copy goes. The model's own embed is capped to 414px in
-        // markdown.css — 1.15x the card the picture was generated in.
-        //
-        // (What DOES sit beneath a chain now is decided per card below — the
-        // newest result of a live chain, and the answers of a finished one;
-        // see turn-cards.ts.)
-        const segIndex = segments.indexOf(seg);
-        const inside = new Map<string, ReactNode>();
-        const beneath: ReactNode[] = [];
-        /*
-         * THE PICTURES THIS CHAIN WORKED WITH — what its calls made, the
-         * drawings and charts they handed over, and pictures they read — shown
-         * small at the right of its summary row and stepped through in the
-         * lightbox (chain-visuals.tsx). In order, each once.
-         */
-        const visuals: ChainVisual[] = [];
-        const visualPaths = new Set<string>();
-        const addVisual = (path: string): ChainVisual | null => {
-          if (!VISUAL_EXT.test(path)) return null;
-          const v = { path, name: path.split('/').pop() ?? path };
-          if (!visualPaths.has(path)) {
-            visualPaths.add(path);
-            visuals.push(v);
-          }
-          return v;
-        };
-        for (const b of seg.blocks) {
-          if (b.type !== 'toolCall') continue;
-          const media = (mediaByCall.get(b.id) ?? []).filter((item) => !heldBack(item.path));
-          const records = recordsByCall?.get(b.id) ?? [];
-          for (const item of media) if (item.kind === 'image') addVisual(item.path);
-          for (const r of records) addVisual(r.path);
-          const read = readPictureOf(b);
-          const readVisual = read === null ? null : addVisual(read);
-          const mediaIn = media.filter((item) => placeOf('m', b.id, item.path) === 'inside');
-          const recordsIn = records.filter((r) => placeOf('r', b.id, r.path) === 'inside');
-          /*
-           * NOTHING AT FULL SIZE IN AN EXPANDED CHAIN (the user, 2026-10-08): a
-           * picture, a chart or a drawing in a row is a small preview that opens
-           * the lightbox; a clip, a sound or a model keeps its player, small
-           * (global.css); a page keeps its card, clipped short.
-           */
-          const picturesIn: ChainVisual[] = [
-            ...mediaIn.filter((i) => i.kind === 'image').map((i) => addVisual(i.path)),
-            ...recordsIn.map((r) => addVisual(r.path)),
-            readVisual,
-          ].filter((v): v is ChainVisual => v !== null);
-          const playersIn = mediaIn.filter((i) => i.kind !== 'image');
-          const cardsIn = recordsIn.filter((r) => !VISUAL_EXT.test(r.path));
-          if (picturesIn.length > 0 || playersIn.length > 0 || cardsIn.length > 0) {
-            inside.set(
-              b.id,
-              <>
-                {picturesIn.length > 0 ? (
-                  /* Named for the handover: the result that just came out from
-                     under its generating card travels into this row. */
-                  <div
-                    style={
-                      picturesIn.length === 1 && picturesIn[0] !== undefined
-                        ? { viewTransitionName: handoverName(picturesIn[0].path) }
-                        : undefined
-                    }
-                  >
-                    <ChainRowThumbs items={picturesIn} all={visuals} />
-                  </div>
-                ) : null}
-                {playersIn.length > 0 ? <ThreadMedia items={playersIn} /> : null}
-                {renderRecord === undefined
-                  ? null
-                  : cardsIn.map((r) => (
-                      <CardSlot key={`rec:${r.path}`} home={homeFor(`r:${b.id}:${r.path}`)} />
-                    ))}
-              </>,
+      {withFootBeforeLive(
+        segments.map((seg, index) => {
+          if (seg.kind === 'text') {
+            // Only the reply's last run is still being written; a run a tool
+            // call followed is finished, and so is everything once the turn is.
+            return (
+              <Markdown
+                key={`${groupId}-t${textN++}`}
+                text={seg.text}
+                streaming={streaming && index === segments.length - 1}
+              />
             );
           }
-
+          if (seg.kind === 'artifact') {
+            // J3: never render an inline artifact widget in the corp feed — it opens
+            // in the canvas instead (routed by CorpChatStream).
+            if (suppressInlineArtifacts) return null;
+            return <InlineArtifact key={seg.artifact.id} artifact={seg.artifact} />;
+          }
+          // Round-6 UNIFY: a tool chain AND a thinking-only run both render through
+          // ONE ActivityChain, so every thought gets the chain chrome (clock icon +
+          // connector line + "Done ✓"). ONE shared counter keys both kinds, so a run
+          // that starts thinking-only and later gains a tool call keeps the SAME
+          // component instance (no remount → the expand/collapse rolls smoothly).
+          // NO inline copy of a finished generated image here.
+          //
+          // This used to render one beneath the chain (round-5 #7), from before
+          // image generation was a tool. Now the same picture arrives up to three
+          // ways in one turn: this copy under "Done", the model embedding it in
+          // its own reply (a model that has just made a picture says "I should
+          // show it to the user" and puts it in the markdown), and the chain row
+          // itself, which opens it in the canvas. The user saw it twice at 360px and
+          // ~690px in the same turn.
+          //
+          // The row is the one that belongs to the tool and it opens the canvas,
+          // so this copy goes. The model's own embed is capped to 414px in
+          // markdown.css — 1.15x the card the picture was generated in.
+          //
+          // (What DOES sit beneath a chain now is decided per card below — the
+          // newest result of a live chain, and the answers of a finished one;
+          // see turn-cards.ts.)
+          const segIndex = segments.indexOf(seg);
+          const inside = new Map<string, ReactNode>();
+          const beneath: ReactNode[] = [];
           /*
-           * BENEATH THE CHAIN, IN THE ORDER THE CALLS WERE WRITTEN: a running
-           * call's generating card, then a finished call's result — so a card
-           * that is waiting and the card that replaces it hold one slot, and a
-           * result never moves when it lands.
-           *
-           * THE GENERATING CARD STAYS OUT. The user: "these should be embedded in
-           * thinking blocks, not the generating card, that stays out" — the
-           * wait is the one thing the chain folding shut must never hide.
-           *
-           * Keyed by the call, so a generating card MOUNTS ONCE per
-           * generation: it subscribes to the frame stream and drives its own
-           * DOM, and a remount would replay its entrance animation mid-run.
-           * The keys also keep it mounted while the results of EARLIER calls
-           * leave this list for the chain.
+           * THE PICTURES THIS CHAIN WORKED WITH — what its calls made, the
+           * drawings and charts they handed over, and pictures they read — shown
+           * small at the right of its summary row and stepped through in the
+           * lightbox (chain-visuals.tsx). In order, each once.
            */
-          const jobHere = runningJob !== null && runningJob.callId === b.id ? runningJob : null;
-          if (jobHere !== null && jobHere.kind === 'svg') {
-            /* The drawing, drawn live — see LiveSvgCard. */
-            beneath.push(<LiveSvgCard key={`job:${b.id}`} callId={jobHere.callId} />);
-          } else if (jobHere !== null && pendingKindFor(jobHere.kind) !== null) {
+          const visuals: ChainVisual[] = [];
+          const visualPaths = new Set<string>();
+          const addVisual = (path: string): ChainVisual | null => {
+            if (!VISUAL_EXT.test(path)) return null;
+            const v = { path, name: path.split('/').pop() ?? path };
+            if (!visualPaths.has(path)) {
+              visualPaths.add(path);
+              visuals.push(v);
+            }
+            return v;
+          };
+          for (const b of seg.blocks) {
+            if (b.type !== 'toolCall') continue;
+            const media = (mediaByCall.get(b.id) ?? []).filter((item) => !heldBack(item.path));
+            const records = recordsByCall?.get(b.id) ?? [];
+            for (const item of media) if (item.kind === 'image') addVisual(item.path);
+            for (const r of records) addVisual(r.path);
+            const read = readPictureOf(b);
+            const readVisual = read === null ? null : addVisual(read);
+            const mediaIn = media.filter((item) => placeOf('m', b.id, item.path) === 'inside');
+            const recordsIn = records.filter((r) => placeOf('r', b.id, r.path) === 'inside');
             /*
-             * THE CARD THE RESULT WILL OCCUPY, mounted early — the same one the
-             * studios use. No title, no clock, no Cancel: the row above says
-             * what is being made, the composer's Stop stops it, and the one
-             * line under the bar is the engine's own note or, before it has
-             * said anything, how long this usually takes on this Mac. For an
-             * image it wraps the live denoise, a far better proof of life than
-             * any spinner.
+             * NOTHING AT FULL SIZE IN AN EXPANDED CHAIN (the user, 2026-10-08): a
+             * picture, a chart or a drawing in a row is a small preview that opens
+             * the lightbox; a clip, a sound or a model keeps its player, small
+             * (global.css); a page keeps its card, clipped short.
              */
-            beneath.push(
-              <PendingMediaCard
-                key={`job:${b.id}`}
-                kind={pendingKindFor(jobHere.kind) as PendingKind}
-                progressKey={jobHere.callId}
-                /* The engine's own frames as they land: a picture's denoise
-                   steps, a clip's rendered frames (HyperFrames names each). */
-                live={jobHere.kind === 'image' || jobHere.kind === 'video'}
-                label={`Generating ${jobHere.kind}`}
-                edit={effectiveToolName(b.name, b.arguments) === 'edit_image'}
-                note={
-                  generating?.note ??
-                  live3d?.note ??
-                  jobView(
-                    jobHere.kind,
-                    Math.max(0, Date.now() - jobHere.startedAt),
-                    estimateFor(jobHere.kind, jobSamples(jobHere.kind)),
-                  ).estimate
-                }
-                {...(generating?.step !== undefined &&
-                generating.total !== undefined &&
-                generating.total > 0
-                  ? { progress: generating.step / generating.total, steps: generating.total }
-                  : live3d?.progress !== undefined
-                    ? { progress: live3d.progress }
-                    : {})}
-                {...(generating?.aspect !== undefined ? { aspect: generating.aspect } : {})}
-              />,
-            );
-          } else if (jobHere !== null) {
-            beneath.push(
-              <LongJobCard
-                key={`job:${b.id}`}
-                kind={jobHere.kind}
-                startedAt={jobHere.startedAt}
-                onCancel={() => void abortPi()}
-                {...(generating?.note !== undefined ? { note: generating.note } : {})}
-              />,
-            );
-          }
-          /* The result, coming out from under the sweep — see `handing`. */
-          if (handing !== null && handing.callId === b.id && handingLive && handingItem) {
-            beneath.push(
-              <div
-                key={`hand:${b.id}`}
-                style={{ viewTransitionName: handoverName(handingItem.path) }}
-              >
+            const picturesIn: ChainVisual[] = [
+              ...mediaIn.filter((i) => i.kind === 'image').map((i) => addVisual(i.path)),
+              ...recordsIn.map((r) => addVisual(r.path)),
+              readVisual,
+            ].filter((v): v is ChainVisual => v !== null);
+            const playersIn = mediaIn.filter((i) => i.kind !== 'image');
+            const cardsIn = recordsIn.filter((r) => !VISUAL_EXT.test(r.path));
+            if (picturesIn.length > 0 || playersIn.length > 0 || cardsIn.length > 0) {
+              inside.set(
+                b.id,
+                <>
+                  {picturesIn.length > 0 ? (
+                    /* Named for the handover: the result that just came out from
+                     under its generating card travels into this row. */
+                    <div
+                      style={
+                        picturesIn.length === 1 && picturesIn[0] !== undefined
+                          ? { viewTransitionName: handoverName(picturesIn[0].path) }
+                          : undefined
+                      }
+                    >
+                      <ChainRowThumbs items={picturesIn} all={visuals} />
+                    </div>
+                  ) : null}
+                  {playersIn.length > 0 ? <ThreadMedia items={playersIn} /> : null}
+                  {renderRecord === undefined
+                    ? null
+                    : cardsIn.map((r) => (
+                        <CardSlot key={`rec:${r.path}`} home={homeFor(`r:${b.id}:${r.path}`)} />
+                      ))}
+                </>,
+              );
+            }
+
+            /*
+             * BENEATH THE CHAIN, IN THE ORDER THE CALLS WERE WRITTEN: a running
+             * call's generating card, then a finished call's result — so a card
+             * that is waiting and the card that replaces it hold one slot, and a
+             * result never moves when it lands.
+             *
+             * THE GENERATING CARD STAYS OUT. The user: "these should be embedded in
+             * thinking blocks, not the generating card, that stays out" — the
+             * wait is the one thing the chain folding shut must never hide.
+             *
+             * Keyed by the call, so a generating card MOUNTS ONCE per
+             * generation: it subscribes to the frame stream and drives its own
+             * DOM, and a remount would replay its entrance animation mid-run.
+             * The keys also keep it mounted while the results of EARLIER calls
+             * leave this list for the chain.
+             */
+            const jobHere = runningJob !== null && runningJob.callId === b.id ? runningJob : null;
+            if (jobHere !== null && jobHere.kind === 'svg') {
+              /* The drawing, drawn live — see LiveSvgCard. */
+              beneath.push(<LiveSvgCard key={`job:${b.id}`} callId={jobHere.callId} />);
+            } else if (jobHere !== null && pendingKindFor(jobHere.kind) !== null) {
+              /*
+               * THE CARD THE RESULT WILL OCCUPY, mounted early — the same one the
+               * studios use. No title, no clock, no Cancel: the row above says
+               * what is being made, the composer's Stop stops it, and the one
+               * line under the bar is the engine's own note or, before it has
+               * said anything, how long this usually takes on this Mac. For an
+               * image it wraps the live denoise, a far better proof of life than
+               * any spinner.
+               */
+              beneath.push(
                 <PendingMediaCard
-                  kind={pendingKindFor(handing.kind) ?? 'image'}
-                  live={handing.kind === 'image' || handing.kind === 'video'}
-                  item={handingItem}
-                  /* The same job's number and shape, so the handover neither
-                   restarts the pill nor reopens the frame square. */
-                  progressKey={handing.callId}
-                  edit={
-                    effectiveToolName(
-                      handingResult?.toolName,
-                      callArgsFor(group, handing.callId),
-                    ) === 'edit_image'
+                  key={`job:${b.id}`}
+                  kind={pendingKindFor(jobHere.kind) as PendingKind}
+                  progressKey={jobHere.callId}
+                  /* The engine's own frames as they land: a picture's denoise
+                   steps, a clip's rendered frames (HyperFrames names each). */
+                  live={jobHere.kind === 'image' || jobHere.kind === 'video'}
+                  label={`Generating ${jobHere.kind}`}
+                  edit={effectiveToolName(b.name, b.arguments) === 'edit_image'}
+                  note={
+                    generating?.note ??
+                    live3d?.note ??
+                    jobView(
+                      jobHere.kind,
+                      Math.max(0, Date.now() - jobHere.startedAt),
+                      estimateFor(jobHere.kind, jobSamples(jobHere.kind)),
+                    ).estimate
                   }
-                  /* THE HANDOVER IS A RESIZE, NOT A JUMP. The user (2026-09-24): the
+                  {...(generating?.step !== undefined &&
+                  generating.total !== undefined &&
+                  generating.total > 0
+                    ? { progress: generating.step / generating.total, steps: generating.total }
+                    : live3d?.progress !== undefined
+                      ? { progress: live3d.progress }
+                      : {})}
+                  {...(generating?.aspect !== undefined ? { aspect: generating.aspect } : {})}
+                />,
+              );
+            } else if (jobHere !== null) {
+              beneath.push(
+                <LongJobCard
+                  key={`job:${b.id}`}
+                  kind={jobHere.kind}
+                  startedAt={jobHere.startedAt}
+                  onCancel={() => void abortPi()}
+                  {...(generating?.note !== undefined ? { note: generating.note } : {})}
+                />,
+              );
+            }
+            /* The result, coming out from under the sweep — see `handing`. */
+            if (handing !== null && handing.callId === b.id && handingLive && handingItem) {
+              beneath.push(
+                <div
+                  key={`hand:${b.id}`}
+                  style={{ viewTransitionName: handoverName(handingItem.path) }}
+                >
+                  <PendingMediaCard
+                    kind={pendingKindFor(handing.kind) ?? 'image'}
+                    live={handing.kind === 'image' || handing.kind === 'video'}
+                    item={handingItem}
+                    /* The same job's number and shape, so the handover neither
+                   restarts the pill nor reopens the frame square. */
+                    progressKey={handing.callId}
+                    edit={
+                      effectiveToolName(
+                        handingResult?.toolName,
+                        callArgsFor(group, handing.callId),
+                      ) === 'edit_image'
+                    }
+                    /* THE HANDOVER IS A RESIZE, NOT A JUMP. The user (2026-09-24): the
                    waiting card and the result should be "the same sizes and if
                    not there's a smooth animation for resizing". An un-presented
                    result files into its chain row at the chain's size
                    (turn-cards.ts), so the full-size card travels there under a
                    View Transition (the same name marks both boxes). */
-                  onRevealed={() =>
-                    withViewTransition(() =>
-                      setRevealed((cur) => new Set([...cur, handingItem.path])),
-                    )
-                  }
-                />
-              </div>,
-            );
-          }
-          /*
-           * THE CHART, WHILE IT IS BEING MADE — a skeleton that builds as the
-           * call's values stream, in the slot its finished card takes. It used
-           * to hang after the whole reply with the rest of the presented cards;
-           * it is a generating card like the others, so it stands beneath the
-           * chain that is making it. (Not in the corp feed, which draws no
-           * inline widgets at all — see `suppressInlineArtifacts`.)
-           */
-          /*
-           * …AND THE DIAGRAM, WHILE IT IS BEING TYPED (PendingDiagramCard) —
-           * from the call's first whole line of Mermaid, drawn by the tool's
-           * own renderer and moving from frame to frame.
-           *
-           * Both step aside the moment the call's card is PRESENTED, not when
-           * its answer lands: the card arrives a beat before the answer and
-           * is filed under this call already (turn-cards.ts), so the one
-           * takes the other's slot in the same frame — never two at once.
-           */
-          if (
-            streaming &&
-            !suppressInlineArtifacts &&
-            !resultForBlock.has(b.id) &&
-            records.length === 0
-          ) {
-            const args = pendingChartArgs(b);
-            if (args !== null) {
-              beneath.push(
-                <div key={`chart:${b.id}`} className="flex flex-col gap-2" data-testid="presented">
-                  <PendingChartCard args={{ ...args, id: b.id }} />
+                    onRevealed={() =>
+                      withViewTransition(() =>
+                        setRevealed((cur) => new Set([...cur, handingItem.path])),
+                      )
+                    }
+                  />
                 </div>,
               );
             }
-            const diagram = pendingDiagramArgs(b);
-            if (diagram !== null && liveSource(diagram.source, diagram.sourceClosed) !== null) {
-              beneath.push(
-                <div
-                  key={`diagram:${b.id}`}
-                  className="flex flex-col gap-2"
-                  data-testid="presented"
-                >
-                  <PendingDiagramCard callId={b.id} args={diagram} />
-                </div>,
+            /*
+             * THE CHART, WHILE IT IS BEING MADE — a skeleton that builds as the
+             * call's values stream, in the slot its finished card takes. It used
+             * to hang after the whole reply with the rest of the presented cards;
+             * it is a generating card like the others, so it stands beneath the
+             * chain that is making it. (Not in the corp feed, which draws no
+             * inline widgets at all — see `suppressInlineArtifacts`.)
+             */
+            /*
+             * …AND THE DIAGRAM, WHILE IT IS BEING TYPED (PendingDiagramCard) —
+             * from the call's first whole line of Mermaid, drawn by the tool's
+             * own renderer and moving from frame to frame.
+             *
+             * Both step aside the moment the call's card is PRESENTED, not when
+             * its answer lands: the card arrives a beat before the answer and
+             * is filed under this call already (turn-cards.ts), so the one
+             * takes the other's slot in the same frame — never two at once.
+             */
+            if (
+              streaming &&
+              !suppressInlineArtifacts &&
+              !resultForBlock.has(b.id) &&
+              records.length === 0
+            ) {
+              const args = pendingChartArgs(b);
+              if (args !== null) {
+                beneath.push(
+                  <div
+                    key={`chart:${b.id}`}
+                    className="flex flex-col gap-2"
+                    data-testid="presented"
+                  >
+                    <PendingChartCard args={{ ...args, id: b.id }} />
+                  </div>,
+                );
+              }
+              const diagram = pendingDiagramArgs(b);
+              if (diagram !== null && liveSource(diagram.source, diagram.sourceClosed) !== null) {
+                beneath.push(
+                  <div
+                    key={`diagram:${b.id}`}
+                    className="flex flex-col gap-2"
+                    data-testid="presented"
+                  >
+                    <PendingDiagramCard callId={b.id} args={diagram} />
+                  </div>,
+                );
+              }
+            }
+            const mediaOut = media.filter((item) => placeOf('m', b.id, item.path) === 'beneath');
+            if (mediaOut.length > 0) {
+              foot.push(<ThreadMedia key={`media:${b.id}`} items={mediaOut} />);
+            }
+            for (const record of records) {
+              if (renderRecord === undefined) break;
+              if (placeOf('r', b.id, record.path) !== 'beneath') continue;
+              // The card itself is drawn once, below, into this home.
+              foot.push(
+                <CardSlot key={`rec:${record.path}`} home={homeFor(`r:${b.id}:${record.path}`)} />,
               );
             }
           }
-          const mediaOut = media.filter((item) => placeOf('m', b.id, item.path) === 'beneath');
-          if (mediaOut.length > 0) {
-            foot.push(<ThreadMedia key={`media:${b.id}`} items={mediaOut} />);
-          }
-          for (const record of records) {
-            if (renderRecord === undefined) break;
-            if (placeOf('r', b.id, record.path) !== 'beneath') continue;
-            // The card itself is drawn once, below, into this home.
-            foot.push(
-              <CardSlot key={`rec:${record.path}`} home={homeFor(`r:${b.id}:${record.path}`)} />,
-            );
-          }
-        }
-        return (
-          <div key={`${groupId}-a${activityN++}`} className="flex min-w-0 flex-col gap-2">
+          const liveHere = segIndex === liveChain;
+          const chainEl = (
             <ThreadActivityChain
-              chainKey={`${groupId}-a${activityN - 1}`}
+              key="chain"
+              chainKey={`${groupId}-a${activityN}`}
               blocks={seg.blocks}
               resultForBlock={resultForBlock}
               runningToolCalls={runningToolCalls}
@@ -811,26 +848,38 @@ export function AssistantGroup({
               {...(inside.size > 0 ? { attachments: inside } : {})}
               {...(visuals.length > 0 ? { visuals } : {})}
             />
-            {/* Always mounted and box-less (`contents`): its children lay out
-                in this column exactly as they did before it existed, and it is
-                never torn down between one card leaving and the next arriving —
-                which would remount a generating card mid-run. It exists so the
-                cards beneath a chain can be found as such. */}
+          );
+          /* Always mounted and box-less (`contents`): its children lay out in this
+           column exactly as they did before it existed, and it is never torn
+           down between one card leaving and the next arriving — which would
+           remount a generating card mid-run. It exists so the cards beneath a
+           chain can be found as such. */
+          const cardsEl = (
             <div
+              key="cards"
               className="contents"
               data-testid="turn-cards"
-              data-live={segIndex === liveChain ? 'true' : undefined}
+              data-live={liveHere ? 'true' : undefined}
             >
               {beneath}
             </div>
-          </div>
-        );
-      })}
-      {/* The foot: always mounted and box-less, like the chains' card lists,
-          so a card arriving never remounts its neighbours. */}
-      <div className="contents" data-testid="turn-foot">
-        {foot}
-      </div>
+          );
+          /*
+           * NOTHING BELOW THE LIVE CHAIN. The user (2026-10-24): "the inline cards
+           * and all, absolutely nothing in fact should ever be below the current
+           * 'thinking'/working block". While this chain is the one at work, its
+           * cards (a generating card, a chart building, what it just presented)
+           * stand ABOVE it, and the working row is the reply's last line; when it
+           * is done they go back under it. Keyed, so the move is a reorder: the
+           * generating card is not remounted.
+           */
+          return (
+            <div key={`${groupId}-a${activityN++}`} className="flex min-w-0 flex-col gap-2">
+              {liveHere ? [cardsEl, chainEl] : [chainEl, cardsEl]}
+            </div>
+          );
+        }),
+      )}
       {problem !== null ? (
         // Never the engine's words in red: what happened, plainly, and the fix
         // on a button (turn-problem.ts). The raw text sits under Details.

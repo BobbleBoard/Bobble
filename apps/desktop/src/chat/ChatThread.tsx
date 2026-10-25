@@ -1223,6 +1223,11 @@ export function ChatThread() {
                           : {})}
                         renderRecord={renderRecord}
                         onRetry={() => retryFrom(first.id)}
+                        /* Its loose cards stand in its own foot (nothing below
+                           the live chain — AssistantGroup). */
+                        {...(cards !== undefined && cards.length > 0
+                          ? { loose: renderPresented(cards) }
+                          : {})}
                       />
                     </MessageErrorBoundary>
                   </MessageRow>
@@ -1258,7 +1263,9 @@ export function ChatThread() {
                 </ActivityRow>
               );
             })();
-            const hasPresented = cards !== undefined && cards.length > 0;
+            // An assistant turn draws its own (AssistantGroup `loose`).
+            const hasPresented =
+              item.kind !== 'assistant' && cards !== undefined && cards.length > 0;
             // Every registered feature slot, told which row it is under.
             const featureSlots =
               threadSlotDefs.length === 0

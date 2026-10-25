@@ -151,3 +151,79 @@ describe('a picture the turn made and never presented is in the chat', () => {
     expect(card.getAttribute('data-kind')).toBe('image');
   });
 });
+
+describe('nothing stands below the live chain', () => {
+  /* The user (2026-10-24): "the inline cards and all, absolutely nothing in
+     fact should ever be below the current 'thinking'/working block". A turn
+     that presented a page, wrote a line and is now working in a second chain:
+     the page's card, and a loose card, stand above that chain, and the chain
+     is the reply's last thing. Once the turn is done the card is at the foot
+     again, after the words. */
+  const group = [
+    assistant('m1', [call('c1', 'present', { path: 'circle.html' })]),
+    assistant('m2', [text('Now the slices.'), call('c2', 'bash', { command: 'ls' })]),
+  ];
+  const presented: ToolResultMsg = {
+    kind: 'toolResult',
+    id: 'c1',
+    toolCallId: 'c1',
+    toolName: 'present',
+    text: 'Presented circle.html to the user.',
+    isError: false,
+    timestamp: 0,
+  };
+  const record: PresentedRecord = {
+    path: '/w/circle.html',
+    kind: 'page',
+    at: 1,
+    afterMessageId: null,
+  };
+  const draw = async (live: boolean) => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <CanvasProvider>
+          <AssistantGroup
+            group={group}
+            resultByCallId={new Map([['c1', presented]])}
+            runningToolCalls={live ? ['c2'] : []}
+            tps={undefined}
+            live={live}
+            recordsByCall={new Map([['c1', [record]]])}
+            renderRecord={(r) => <div data-testid="the-card">{r.path}</div>}
+            loose={<div data-testid="loose-card">loose</div>}
+          />
+        </CanvasProvider>,
+      );
+    });
+    return container;
+  };
+  const after = (a: Element | null, b: Element | null): boolean =>
+    a !== null && b !== null && (a.compareDocumentPosition(b) & 4) === 4;
+
+  it('while the second chain works, every card is above it', async () => {
+    const c = await draw(true);
+    const chains = c.querySelectorAll('[data-testid="activity-chain"]');
+    const live = chains[chains.length - 1] as Element;
+    const card = c.querySelector('[data-testid="the-card"]');
+    const loose = c.querySelector('[data-testid="loose-card"]');
+    expect(card).not.toBeNull();
+    expect(after(card, live)).toBe(true);
+    expect(after(loose, live)).toBe(true);
+    // Nothing at all follows the live chain in the reply.
+    const all = [...c.querySelectorAll('[data-testid]')];
+    expect(all.some((el) => after(live, el) && !live.contains(el))).toBe(false);
+  });
+
+  it('once the turn is done, the cards are the foot again, after the words', async () => {
+    const c = await draw(false);
+    const words = [...c.querySelectorAll('p')].find((p) =>
+      p.textContent?.includes('Now the slices'),
+    );
+    const card = c.querySelector('[data-testid="the-card"]');
+    expect(after(words ?? null, card)).toBe(true);
+    expect(card?.closest('[data-testid="turn-foot"]')).not.toBeNull();
+  });
+});
