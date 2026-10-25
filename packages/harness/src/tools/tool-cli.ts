@@ -289,6 +289,12 @@ const FLAG_ALIASES: Readonly<Record<string, readonly string[]>> = {
    * where the tool has `source` and no property of the alias's own name.
    */
   source: ['mermaid', 'mmd', 'definition', 'diagram'],
+  /*
+   * `office make … --output solar_growth_presentation.pptx` — Bolt E4B,
+   * 2026-10-25: the file is `--out`, the flag passed as an unknown key, the deck
+   * was named from its brief, and the model then presented a name it guessed.
+   */
+  out: ['output', 'outfile', 'out-file', 'output-file'],
 };
 
 /** Resolve one flag name onto a schema property, or return it unchanged. */

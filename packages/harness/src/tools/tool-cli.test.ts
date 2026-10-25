@@ -13,6 +13,7 @@ import {
   renderGroupHelp,
   renderRootHelp,
   resolveCli,
+  resolveFlagName,
   searchCommands,
   unreadFlagsNote,
 } from './tool-cli';
@@ -807,5 +808,12 @@ describe('connectorCommandForCall — a connector named as a tool', () => {
     expect(connectorCommandForCall(ids, 'timer', {})).toBeUndefined();
     expect(connectorCommandForCall(ids, 'weather', {})).toBeUndefined();
     expect(connectorCommandForCall([], 'time', {})).toBeUndefined();
+  });
+});
+
+describe('--output is --out where a tool takes `out`', () => {
+  it('maps it, and never shadows a tool that really has `output`', () => {
+    expect(resolveFlagName('output', { out: {}, brief: {} })).toBe('out');
+    expect(resolveFlagName('output', { output: {} })).toBe('output');
   });
 });

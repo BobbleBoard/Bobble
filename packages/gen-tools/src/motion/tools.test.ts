@@ -10,7 +10,14 @@ import path from 'node:path';
 import type { ToolDefinition } from '@mariozechner/pi-coding-agent';
 import { describe, expect, it } from 'vitest';
 import { isInstalled, readMotionInstall } from './manifest.js';
-import { MOTION_TOOLS, makeFromPrompt, parseValues, registerMotionTools, slugOf } from './tools.js';
+import {
+  MOTION_TOOLS,
+  makeFromPrompt,
+  parseValues,
+  recoverSpilledValues,
+  registerMotionTools,
+  slugOf,
+} from './tools.js';
 
 describe('parseValues', () => {
   it('reads key=value pairs, JSON and objects alike', () => {
@@ -30,10 +37,49 @@ describe('parseValues', () => {
   });
 });
 
+describe('values as Bolt typed them (2026-10-25)', () => {
+  it('takes quotes off a value and reads a typed \\n as a line break', () => {
+    expect(parseValues('text="Tidewell\\nStop leaks before they start"; color="#008080"')).toEqual({
+      text: 'Tidewell\nStop leaks before they start',
+      color: '#008080',
+    });
+  });
+  it('recovers `--set text "…" --set color "#008080"` spilled into the block name', () => {
+    const blocks = [
+      {
+        name: 'weight-wave',
+        title: 'Weight Wave',
+        description: '',
+        tags: [],
+        width: 1920,
+        height: 1080,
+        duration: 6,
+        variables: [
+          { id: 'text', type: 'string' },
+          { id: 'color', type: 'color' },
+          { id: 'background', type: 'color' },
+        ],
+        files: [],
+        dir: '/x',
+      },
+    ];
+    const r = recoverSpilledValues(
+      'weight-wave Tidewell\\nStop leaks before they start #008080',
+      'color',
+      blocks,
+    );
+    expect(r?.block.name).toBe('weight-wave');
+    expect(r?.values).toEqual({ text: 'Tidewell\nStop leaks before they start', color: '#008080' });
+    expect(recoverSpilledValues('weight-wave', undefined, blocks)).toBeNull();
+    expect(recoverSpilledValues('no-such-block words', undefined, blocks)).toBeNull();
+  });
+});
+
 describe('slugOf', () => {
   it('makes a folder name of anything', () => {
     expect(slugOf('Tidewell launch — v2!')).toBe('tidewell-launch-v2');
     expect(slugOf('***')).toBe('motion');
+    expect(slugOf('Tidewell_launch_card.mp4')).toBe('tidewell-launch-card');
   });
 });
 

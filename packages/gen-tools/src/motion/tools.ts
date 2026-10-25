@@ -78,6 +78,7 @@ function resolveIn(cwd: string, p: string): string {
 /** A folder name from what the model called it. */
 export function slugOf(name: string): string {
   const s = name
+    .replace(/\.(mp4|mov|webm|gif|png)$/i, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
@@ -107,9 +108,64 @@ export function parseValues(raw: unknown): Record<string, unknown> {
   for (const part of t.split(/;|\n/)) {
     const i = part.indexOf('=');
     if (i <= 0) continue;
-    out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+    out[part.slice(0, i).trim()] = cleanValue(part.slice(i + 1));
   }
   return out;
+}
+
+/**
+ * A value as the model meant it: its own quotes off, a typed `\n` a line
+ * break. MEASURED, Bolt E4B 2026-10-25: `--set "text=\"Tidewell\\nStop
+ * leaks…\"; color=\"#008080\""` — quotes inside the pair, and a newline
+ * typed as two characters.
+ */
+function cleanValue(v: string): string {
+  const t = v.trim();
+  const unq = /^(["'])(.*)\1$/s.exec(t)?.[2] ?? t;
+  return unq.replace(/\\n/g, '\n');
+}
+
+/**
+ * `--set text "Tidewell" --set color "#008080"`, AS A COMMAND LINE READS IT.
+ *
+ * The natural way to type two values — and the CLI cannot: each `--set` took
+ * only its key, the values fell to the positionals, and the positionals filled
+ * `block`. MEASURED, Bolt E4B 2026-10-25: "There is no block called
+ * "weight-wave Tidewell\nStop leaks before they start #008080"". So when
+ * `block` is a known name followed by words, the words are the values: a
+ * colour goes to the block's colour variable (the key named, when it is one),
+ * a number to its number, the rest to its headline.
+ */
+export function recoverSpilledValues(
+  blockArg: string,
+  setArg: unknown,
+  blocks: readonly BlockInfo[],
+): { block: BlockInfo; values: Record<string, unknown> } | null {
+  const t = blockArg.trim();
+  const sp = t.search(/\s/);
+  if (sp < 0) return null;
+  const block = blocks.find((b) => b.name === t.slice(0, sp));
+  if (block === undefined) return null;
+  let rest = t.slice(sp + 1).trim();
+  const values: Record<string, unknown> = {};
+  const named = typeof setArg === 'string' && /^[A-Za-z_]\w*$/.test(setArg) ? setArg : undefined;
+  const of = (type: string) => block.variables.filter((v) => v.type === type).map((v) => v.id);
+  const colours = rest.match(/#[0-9a-f]{3,8}\b/gi) ?? [];
+  rest = rest.replace(/#[0-9a-f]{3,8}\b/gi, ' ').trim();
+  const colourSlots = of('color');
+  const ordered =
+    named !== undefined && colourSlots.includes(named)
+      ? [named, ...colourSlots.filter((c) => c !== named)]
+      : colourSlots;
+  colours.forEach((c, i) => {
+    if (ordered[i] !== undefined) values[ordered[i] as string] = c;
+  });
+  if (rest !== '') {
+    const words = textVariables(block);
+    const slot = named !== undefined && words.includes(named) ? named : words[0];
+    if (slot !== undefined) values[slot] = cleanValue(rest);
+  }
+  return Object.keys(values).length > 0 ? { block, values } : null;
 }
 
 /** The MP4 a render wrote, or a sentence saying why there is none. */
@@ -198,6 +254,25 @@ export async function makeBlock(
       `It loads ${p.unvendored.join(', ')} from the internet, which the renderer cannot ` +
         'reach, so that part will be missing.',
     );
+  }
+  /*
+   * A VALUE THE BLOCK CANNOT USE, SAID BEFORE ANYONE WATCHES IT. MEASURED, Bolt
+   * E4B 2026-10-25: `color="#008080"` arrived with its quotes, was not a
+   * colour, and the title was drawn near-black on black; its 40-character
+   * headline ran off the frame.
+   */
+  for (const v of block.variables) {
+    const val = p.variables[v.id];
+    if (val === undefined) continue;
+    if (v.type === 'color' && !/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(String(val))) {
+      notes.push(`${v.id} "${String(val)}" is not a colour (#rrggbb), so the block falls back.`);
+    }
+    if (v.type === 'string' && v.maxLength !== undefined && String(val).length > v.maxLength) {
+      notes.push(
+        `${v.id} is ${String(val).length} characters; the block is made for ${v.maxLength}, so it ` +
+          'will not fit. Shorten it, or choose a block with a second line for the rest.',
+      );
+    }
   }
   /*
    * THE BLOCK'S OWN WORDS ARE NOT THE USER'S. MEASURED: a channel intro made
@@ -348,6 +423,19 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
     }),
     async execute(_id, params, signal, _onUpdate, ctx): Promise<Result> {
       const all = blocks();
+      const spilled = recoverSpilledValues(params.block, params.set, all);
+      if (spilled !== null) {
+        return makeBlock(options, {
+          block: spilled.block,
+          values: spilled.values,
+          name: params.name ?? spilled.block.name,
+          cwd: cwdOf(ctx),
+          ...(signal !== undefined ? { signal } : {}),
+          lead: `Read your values as ${Object.entries(spilled.values)
+            .map(([k, v]) => `${k}="${String(v).replace(/\n/g, '\\n')}"`)
+            .join(', ')} (next time: set "key=value; key=value").`,
+        });
+      }
       const block = all.find((b) => b.name === params.block.trim());
       if (block === undefined) {
         const near = searchBlocks(all, params.block, 3).map((b) => b.name);
