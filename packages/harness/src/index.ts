@@ -2374,9 +2374,16 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
    * own bash takes a `spawnHook` that may rewrite cwd per command, which is
    * exactly the seam for this: no respawn, and `cd elsewhere && ...` still works
    * because the model is only ever choosing to leave a known place.
+   *
+   * THE SESSION'S cwd, the same "here" the file tools use. Passing `undefined`
+   * skipped it, so a session that never sets `workspaceRoot` fell through to
+   * `process.cwd()`. MEASURED, corp run 1 of 2026-10-25: the corp roles run
+   * in the app's main process, and the engineer's every bash command ran in
+   * the app's own folder while its `write`s landed in the project.
    */
   const liveRoot = (): string =>
-    runtime.workspaceRoot ?? resolveWorkspaceRoot(undefined, process.env, homedir());
+    runtime.workspaceRoot ??
+    resolveWorkspaceRoot(runtime.currentCtx?.cwd, process.env, homedir());
   /*
    * `process.cwd()` for the definition's static cwd, NOT liveRoot().
    *

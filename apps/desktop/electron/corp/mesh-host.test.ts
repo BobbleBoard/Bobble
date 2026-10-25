@@ -520,6 +520,24 @@ describe('nothing built yet is a continue, not a stop', () => {
   });
 });
 
+describe('a lead with work out is not checked yet', () => {
+  /*
+   * Corp run 1 of 2026-10-25: the manager briefed engineer:1 (non-blocking) and
+   * its turn ended; the bump ran the project check on the spot, found no project
+   * yet and told it "IT DOES NOT LOAD". It then tried to build the product
+   * itself and briefed the same engineer twice. The mesh waits for the team and
+   * gives the lead a turn with the news — that turn's end is the one to check.
+   */
+  it('asks the mesh what is outstanding before running any check', () => {
+    const src = readFileSync(path.join(__dirname, 'mesh-host.ts'), 'utf8');
+    const bump = src.slice(src.indexOf('nextPrompt: async ({ finalText }'));
+    const guard = bump.indexOf('.outstanding(agentId)');
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(bump.indexOf('runtimeCheck('));
+    expect(bump.slice(guard, bump.indexOf('runtimeCheck('))).toContain('return undefined');
+  });
+});
+
 describe('raise_hand — a stuck agent is not a finished agent', () => {
   const agent = (id: string, role: string, peers: string[]): MeshAgent => ({
     id,

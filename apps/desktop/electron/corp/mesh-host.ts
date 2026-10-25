@@ -1733,6 +1733,24 @@ export function createMeshAgentHost(config: MeshAgentHostConfig): MeshAgentHost 
                    */
                   maxBumps: 6,
                   nextPrompt: async ({ finalText }: { finalText: string }) => {
+                    /*
+                     * NOT WHILE THE TEAM IS STILL BUILDING.
+                     *
+                     * MEASURED, corp run 1 of 2026-10-25 (Spark-X2.6 4B): the
+                     * manager briefed engineer:1 — a hand-off that does not block
+                     * — and its turn ended, as it should. This check ran on the
+                     * spot, found no project.godot yet and said "STOP. I ran the
+                     * project check myself and IT DOES NOT LOAD". The manager then
+                     * tried to write the product itself (gated) and briefed the
+                     * same engineer a second time. Its turn ending with work out
+                     * is a pause, not a handback: the mesh parks it until someone
+                     * comes back and gives it a turn with the news, and THAT
+                     * turn's end is checked like any other.
+                     */
+                    if ((config.meshRef?.value?.outstanding(agentId).length ?? 0) > 0) {
+                      log.info('corp bump: work still out, no check yet', { agentId });
+                      return undefined;
+                    }
                     const state = runtimeCheck(taskProfileRef.value.runtime, config.cwd);
                     /*
                      * ANYTHING THAT IS NOT THE CLEAN SENTENCE IS BROKEN.
