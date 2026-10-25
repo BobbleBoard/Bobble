@@ -142,6 +142,8 @@ try {
   const minutes = Number(/(\d+)m/.exec(a.clock ?? '')?.[1] ?? 0);
   check(a.clock !== null, `the live head carries a clock: ${JSON.stringify(a)}`);
   check(minutes < 5, `the clock counts this turn, not since 1970: ${a.clock}`);
+  // "no '...' on the thinking text" (the user, 2026-10-25).
+  check(!/…|\.\.\./.test(a.head ?? ''), `no ellipsis on the live head: ${a.head}`);
 
   // B. Between two steps: the command is back, the next request not streaming.
   await feed('between');
@@ -150,6 +152,8 @@ try {
   console.log('between steps', JSON.stringify(b));
   await page.screenshot({ path: path.join(OUT, '02-between-steps.png') });
   check(!b.done, `no "Done" while the role is still working: ${JSON.stringify(b)}`);
+  // "it can't go to a past tense verb until it's totally done".
+  check(/^Working/.test(b.head ?? ''), `present tense between steps: ${b.head}`);
 
   // C. The role stops: now it is done, and says so.
   await page.evaluate((id) => window.__child_store.getState().setRunning(id, false), ID);
@@ -157,7 +161,53 @@ try {
   const c = await read();
   console.log('stopped', JSON.stringify(c));
   await page.screenshot({ path: path.join(OUT, '03-stopped.png') });
-  writeFileSync(path.join(OUT, 'read.json'), JSON.stringify({ a, b, c }, null, 1));
+  // D. A chat opened late: its turn began 5 min ago, its command 3 min ago (the
+  //    times the corp bridge now carries). The clocks must say so on first view.
+  const LATE = 'corp:eng2';
+  await page.evaluate(
+    ({ id, file }) => {
+      const child = window.__child_store.getState();
+      child.ensureChild(id, file, 'Engineer 2', undefined);
+      const turnAt = Date.now() - 300_000;
+      child.replaceMessages(id, [
+        { kind: 'user', id: `${id}:brief:0`, text: 'Check the totals.', timestamp: turnAt },
+        {
+          kind: 'assistant',
+          id: `${id}:t:turn`,
+          timestamp: turnAt,
+          isStreaming: true,
+          blocks: [
+            {
+              type: 'toolCall',
+              id: `${id}:t:turn:c1`,
+              name: 'bash',
+              arguments: { detail: 'python3 main.py --check', __startedAt: Date.now() - 180_000 },
+            },
+          ],
+        },
+      ]);
+      child.setRunning(id, true);
+      // What the store now knows: this call is executing (absent on the old build).
+      child.setRunningToolCalls?.(id, [`${id}:t:turn:c1`]);
+      child.setViewedChild(id);
+    },
+    {
+      id: LATE,
+      file: await page.evaluate(() => window.__pi_store().getState().session?.sessionFile ?? ''),
+    },
+  );
+  await page.waitForTimeout(1200);
+  const d = await read();
+  const stepClock = await page.evaluate(
+    () =>
+      document.querySelector('[data-testid="child-chat-view"] .pd-chain-step-elapsed')
+        ?.textContent ?? null,
+  );
+  console.log('opened late', JSON.stringify({ ...d, stepClock }));
+  await page.screenshot({ path: path.join(OUT, '04-opened-late.png') });
+  check(/^[45]m/.test(d.clock ?? ''), `the turn's clock on first view: ${d.clock}`);
+  check(/^[23]m/.test(stepClock ?? ''), `the command's clock on first view: ${stepClock}`);
+  writeFileSync(path.join(OUT, 'read.json'), JSON.stringify({ a, b, c, d, stepClock }, null, 1));
 } finally {
   await finish();
 }

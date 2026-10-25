@@ -31,6 +31,7 @@ export {
   activitySummary,
   formatDuration,
   LiveWorkRow,
+  noteStepStart,
   plausibleStart,
   STILL_STATUSES,
   statusWord,

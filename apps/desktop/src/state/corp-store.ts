@@ -41,7 +41,12 @@ export type CorpBlock =
   | { kind: 'thinking'; text: string; streaming: boolean }
   /** What this role was ASKED to do — rendered as the blue left-aligned briefing
    * bubble, the same one AgentTranscript gives a subagent. */
-  | { kind: 'briefing'; text: string }
+  | {
+      kind: 'briefing';
+      text: string;
+      /** When it arrived — the start of the turn it begins (the role's clock). */
+      at?: number;
+    }
   | {
       kind: 'tool';
       toolName: string;
@@ -57,6 +62,8 @@ export type CorpBlock =
       recipient?: string;
       /** Still executing. A blocking talk_to sits here for minutes. */
       running?: boolean;
+      /** When the call arrived, ms since the epoch — the running row's clock. */
+      startedAt?: number;
       /** Wall-clock the call took, ms — set by its settle. The collapsed chain
        * sums these, which is the difference between "Worked" and "Worked for 2m". */
       durationMs?: number;
@@ -135,7 +142,7 @@ export function appendWorkerActivity(
     }
     case 'briefing': {
       closeTrailingStream(blocks);
-      blocks.push({ kind: 'briefing', text: event.delta ?? '' });
+      blocks.push({ kind: 'briefing', text: event.delta ?? '', at: Date.now() });
       return blocks;
     }
     case 'tool': {
@@ -198,6 +205,7 @@ export function appendWorkerActivity(
         // settle says otherwise. An event that already knows it finished
         // (`settled: false` is never sent) keeps the flag off.
         running: true,
+        startedAt: Date.now(),
       });
       return blocks;
     }

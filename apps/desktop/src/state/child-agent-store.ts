@@ -16,6 +16,7 @@ import {
   type EventRouter,
   type StoreSink,
 } from '@bobble/engine';
+import { noteStepStart } from '@bobble/ui';
 import { create } from 'zustand';
 import {
   adoptFinalText,
@@ -36,6 +37,13 @@ export interface ChildAgentEntry {
   messages: ChatMsg[];
   /** True between the child's agent_start and agent_end (drives the spinner). */
   running: boolean;
+  /**
+   * The calls executing right now. Without it every call with no result yet
+   * read as written-but-not-started — "Queued", no spinner, no clock — so a
+   * subagent's or a corp role's running command sat still (the user,
+   * 2026-10-25: "timer must actually go and be correct").
+   */
+  runningToolCalls?: readonly string[];
   /**
    * The one-word lifecycle the situation room shows for this agent — "queued",
    * "working", "waiting", "done", "blocked", "stopped".
@@ -67,6 +75,8 @@ interface ChildAgentState {
   updateMessages(childId: string, mutate: (m: ChatMsg[]) => ChatMsg[]): void;
   replaceMessages(childId: string, messages: ChatMsg[]): void;
   setRunning(childId: string, running: boolean): void;
+  /** The calls executing now (see ChildAgentEntry.runningToolCalls). */
+  setRunningToolCalls(childId: string, ids: readonly string[]): void;
   /** Mirror the org-chart lifecycle word onto the sidebar row. No-ops when
    * unchanged, so the corp bridge can call it on every store tick. */
   setStatusLabel(childId: string, statusLabel: string | undefined): void;
@@ -139,6 +149,14 @@ export const useChildAgentStore = create<ChildAgentState>()((set) => ({
       }
       return { children };
     }),
+  setRunningToolCalls: (childId, ids) =>
+    set((s) => {
+      const c = s.children[childId];
+      if (c === undefined) return {};
+      const was = c.runningToolCalls ?? [];
+      if (was.length === ids.length && was.every((id, i) => id === ids[i])) return {};
+      return { children: { ...s.children, [childId]: { ...c, runningToolCalls: ids } } };
+    }),
   setStatusLabel: (childId, statusLabel) =>
     set((s) => {
       const c = s.children[childId];
@@ -178,7 +196,11 @@ export function makeChildSink(childId: string): StoreSink {
   const noop = (): void => {};
   return {
     agentStart: () => store.getState().setRunning(childId, true),
-    agentEnd: () => store.getState().setRunning(childId, false),
+    agentEnd: () => {
+      store.getState().setRunning(childId, false);
+      // An ended turn has nothing executing, whatever never reported back.
+      store.getState().setRunningToolCalls(childId, []);
+    },
     beginAssistantTurn: (id) =>
       upd((msgs) => [
         ...msgs,
@@ -227,7 +249,14 @@ export function makeChildSink(childId: string): StoreSink {
           ),
         })),
       ),
-    upsertToolResult: (result) => upd((msgs) => upsertToolResultMsg(msgs, result)),
+    upsertToolResult: (result) => {
+      upd((msgs) => upsertToolResultMsg(msgs, result));
+      const running = store.getState().children[childId]?.runningToolCalls ?? [];
+      store.getState().setRunningToolCalls(
+        childId,
+        running.filter((id) => id !== result.toolCallId),
+      );
+    },
     // A full snapshot replaces the transcript; but a fresh child's snapshot may
     // omit the app-driven goal prompt, so keep the seeded opening user bubble if
     // the incoming set has no user turn of its own.
@@ -239,8 +268,16 @@ export function makeChildSink(childId: string): StoreSink {
           : messages;
       store.getState().replaceMessages(childId, next);
     },
+    // When a call starts, so its row's clock is the call's even in a chat
+    // opened later (activity-chain noteStepStart).
+    toolExecutionStart: (callId) => {
+      noteStepStart(callId);
+      const running = store.getState().children[childId]?.runningToolCalls ?? [];
+      if (!running.includes(callId)) {
+        store.getState().setRunningToolCalls(childId, [...running, callId]);
+      }
+    },
     // Not modelled for a viewed child (its thread is what matters):
-    toolExecutionStart: noop,
     toolExecutionUpdate: noop,
     setAgentStatus: noop,
     sessionChanged: noop,

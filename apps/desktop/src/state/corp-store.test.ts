@@ -110,7 +110,14 @@ describe('appendWorkerActivity (the PUSH block accumulator)', () => {
     blocks = appendWorkerActivity(blocks, wa({ kind: 'tool', toolName: 'read', detail: 'x.ts' }));
     expect(blocks).toEqual([
       { kind: 'thinking', text: 'hmm', streaming: false },
-      { kind: 'tool', toolName: 'read', detail: 'x.ts', running: true },
+      // Stamped as it arrives: the running row's clock (startedAt).
+      {
+        kind: 'tool',
+        toolName: 'read',
+        detail: 'x.ts',
+        running: true,
+        startedAt: expect.any(Number),
+      },
     ]);
   });
 
@@ -185,6 +192,7 @@ describe('appendWorkerActivity (the PUSH block accumulator)', () => {
         // settle — only an explicit settle clears this — so the row stays live
         // until its result actually lands.
         running: true,
+        startedAt: expect.any(Number),
       },
     ]);
   });
@@ -229,7 +237,10 @@ describe('appendWorkerActivity (the PUSH block accumulator)', () => {
 
   it('records a briefing as its own block — what the role was ASKED', () => {
     const blocks = appendWorkerActivity([], wa({ kind: 'briefing', delta: 'Build the watch.' }));
-    expect(blocks).toEqual([{ kind: 'briefing', text: 'Build the watch.' }]);
+    // Stamped as it arrives: the start of the turn it begins (the role's clock).
+    expect(blocks).toEqual([
+      { kind: 'briefing', text: 'Build the watch.', at: expect.any(Number) },
+    ]);
   });
 
   it('seeds a tool row from an output update that outran its start', () => {

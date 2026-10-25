@@ -16,6 +16,7 @@ import {
   type ToolResultMsg,
   type UiDialogRequest,
 } from '@bobble/engine';
+import { noteStepStart } from '@bobble/ui';
 import { create } from 'zustand';
 import { useCorpStore } from './corp-store';
 import { isChatDeleted } from './deleted-chats';
@@ -636,12 +637,14 @@ export function createPiSink(
         })),
       ),
 
-    toolExecutionStart: (callId) =>
+    toolExecutionStart: (callId) => {
+      noteStepStart(callId);
       set((s) => ({
         runningToolCalls: s.runningToolCalls.includes(callId)
           ? s.runningToolCalls
           : [...s.runningToolCalls, callId],
-      })),
+      }));
+    },
 
     toolExecutionUpdate: (callId, _toolName, partialResult) =>
       set((s) => {

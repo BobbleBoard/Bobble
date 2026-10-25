@@ -40,7 +40,12 @@ import {
   reconstructToolCallFromContent,
   stripToolCallScaffolding,
 } from '@bobble/provider-llamacpp/repair';
-import { DURATION_ARG_KEY, PROSE_ARGS_KEY, toolStepKind } from '../activity-mapping';
+import {
+  DURATION_ARG_KEY,
+  PROSE_ARGS_KEY,
+  STARTED_ARG_KEY,
+  toolStepKind,
+} from '../activity-mapping';
 import { type DetectedArtifact, detectArtifacts } from '../canvas/artifacts';
 
 /** The corp role-agent built-in tools the text-form salvage resolves written
@@ -425,6 +430,8 @@ function lineToBlocks(line: WorkerTranscriptLine, index: number): ContentBlock[]
           ...(line.argsText !== undefined ? { [PROSE_ARGS_KEY]: line.argsText } : {}),
           // The measured wall-clock, so the collapsed chain can say how long.
           ...(line.durationMs !== undefined ? { [DURATION_ARG_KEY]: line.durationMs } : {}),
+          // When it started, so a running row's clock is the call's, not the view's.
+          ...(line.at > 0 ? { [STARTED_ARG_KEY]: line.at } : {}),
         }),
       ];
     case 'consult':
@@ -542,10 +549,19 @@ export function transcriptToAssistantView(
     .map((l, i) => ({ l, i }))
     .filter(({ l }) => l.kind === 'briefing');
   const group: ChatMsg[] = [];
+  /* Each turn's clock starts at its brief (or its first line): the lines carry
+     main's own times, so a chat opened mid-turn counts the turn, not the view. */
   if (briefs.length === 0) {
-    group.push({ kind: 'assistant', id: CORP_MSG_ID, blocks, isStreaming: working, timestamp: 0 });
+    group.push({
+      kind: 'assistant',
+      id: CORP_MSG_ID,
+      blocks,
+      isStreaming: working,
+      timestamp: transcript.lines[0]?.at ?? 0,
+    });
   } else {
     let cursor = 0;
+    let runAt = transcript.lines[0]?.at ?? 0;
     const pushRun = (upto: number, last: boolean): void => {
       const slice = transcript.lines.slice(cursor, upto);
       cursor = upto;
@@ -558,13 +574,14 @@ export function transcriptToAssistantView(
         id: `${CORP_MSG_ID}-${group.length}`,
         blocks: runBlocks,
         isStreaming: last && working,
-        timestamp: 0,
+        timestamp: runAt,
       });
     };
     for (const { l, i } of briefs) {
       pushRun(i, false);
       cursor = i + 1; // the briefing line itself is the user turn, not a block
-      group.push({ kind: 'user', id: `${CORP_MSG_ID}-brief-${i}`, text: l.text, timestamp: 0 });
+      runAt = l.at;
+      group.push({ kind: 'user', id: `${CORP_MSG_ID}-brief-${i}`, text: l.text, timestamp: l.at });
     }
     pushRun(transcript.lines.length, true);
   }

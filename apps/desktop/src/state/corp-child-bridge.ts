@@ -21,6 +21,7 @@
 
 import type { OrgNodeView } from '@bobble/coordination';
 import type { ChatMsg, ContentBlock } from '@bobble/engine';
+import { STARTED_ARG_KEY } from '../chat/activity-mapping';
 import { useChildAgentStore } from './child-agent-store';
 import { type CorpBlock, useCorpStore } from './corp-store';
 
@@ -70,6 +71,11 @@ export function blocksToMessages(
    */
   const assistantId = `${childId}:${run}:turn`;
   let turn = 0;
+  /* When the current turn began — its briefing's arrival — so the live head's
+     clock counts the turn, opened now or ten minutes in. 0 when unknown (a
+     block folded before stamping existed); the clock then falls back to when
+     it first saw the work. */
+  let turnAt = 0;
   const flush = (streaming: boolean): void => {
     if (content.length === 0) return;
     out.push({
@@ -77,7 +83,7 @@ export function blocksToMessages(
       id: turn === 0 ? assistantId : `${assistantId}:${turn}`,
       blocks: [...content],
       isStreaming: streaming,
-      timestamp: 0,
+      timestamp: turnAt,
     });
     content.length = 0;
     turn += 1;
@@ -86,7 +92,13 @@ export function blocksToMessages(
   for (const b of blocks) {
     if (b.kind === 'briefing') {
       flush(false); // an earlier run is, by definition, finished
-      out.push({ kind: 'user', id: `${childId}:brief:${out.length}`, text: b.text, timestamp: 0 });
+      turnAt = b.at ?? 0;
+      out.push({
+        kind: 'user',
+        id: `${childId}:brief:${out.length}`,
+        text: b.text,
+        timestamp: turnAt,
+      });
       continue;
     }
     switch (b.kind) {
@@ -106,6 +118,7 @@ export function blocksToMessages(
           arguments: {
             ...(b.detail !== undefined ? { detail: b.detail } : {}),
             ...(b.path !== undefined ? { path: b.path } : {}),
+            ...(b.startedAt !== undefined ? { [STARTED_ARG_KEY]: b.startedAt } : {}),
           },
         });
         // A captured command output is the tool's RESULT — the thing worth
@@ -165,6 +178,25 @@ export function blocksToMessages(
 }
 
 /**
+ * The ids of a role's calls still executing — the same ids `blocksToMessages`
+ * gives them, so the chat can tell a running call from a queued one.
+ */
+export function runningCallIds(
+  childId: string,
+  run: string,
+  blocks: readonly CorpBlock[],
+): string[] {
+  const out: string[] = [];
+  let call = 0;
+  for (const b of blocks) {
+    if (b.kind !== 'tool' && b.kind !== 'file') continue;
+    call += 1;
+    if (b.kind === 'tool' && b.running === true) out.push(`${childId}:${run}:turn:c${call}`);
+  }
+  return out;
+}
+
+/**
  * Mirror the live org chart + per-node blocks into the child-agent store.
  *
  * Called on every corp store change while a run is bound. Cheap and idempotent:
@@ -194,6 +226,9 @@ export function syncCorpChildren(parentId: string): void {
       useChildAgentStore
         .getState()
         .replaceMessages(id, blocksToMessages(id, corp.taskId ?? '', blocks, running));
+      useChildAgentStore
+        .getState()
+        .setRunningToolCalls(id, running ? runningCallIds(id, corp.taskId ?? '', blocks) : []);
     }
     /*
      * A ROLE CANNOT BE RUNNING AFTER THE RUN HAS ENDED.

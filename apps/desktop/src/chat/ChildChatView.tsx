@@ -47,6 +47,9 @@ export function ChildChatView({ childId }: { childId: string }): ReactNode {
             /* Done is the AGENT's to say: between two steps no message streams,
                and the chain printed "Done" and then took it back. */
             live={entry.running}
+            {...(entry.runningToolCalls !== undefined
+              ? { runningToolCalls: entry.runningToolCalls }
+              : {})}
             messages={entry.messages}
             empty={
               <div className="py-8 text-center text-body text-text-muted">

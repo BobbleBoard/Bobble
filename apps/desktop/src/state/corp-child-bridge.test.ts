@@ -142,6 +142,42 @@ describe('corp roles become sidebar children', () => {
     expect(last()?.kind === 'assistant' && last()?.isStreaming).toBe(false);
   });
 
+  /* "timer must actually go and be correct, not appear on first view" (the user,
+     2026-10-25): a role's chat carries when its turn began and when its running
+     call started, so a chat opened minutes in counts from then. */
+  it("carries the turn's start and a running call's start, as they arrived", () => {
+    seedChart([{ id: 'engineer:1', name: 'Engineer 1', state: 'working' }]);
+    const briefAt = Date.now() - 300_000;
+    const callAt = Date.now() - 180_000;
+    useCorpStore.setState({
+      workerBlocks: {
+        'engineer:1': [
+          { kind: 'briefing', text: 'Build the loader.', at: briefAt },
+          {
+            kind: 'tool',
+            toolName: 'bash',
+            detail: 'python3 main.py --check',
+            running: true,
+            startedAt: callAt,
+          },
+        ],
+      },
+    } as never);
+    syncCorpChildren(PARENT);
+    const msgs = useChildAgentStore.getState().children[corpChildId('engineer:1')]?.messages ?? [];
+    const brief = msgs.find((m) => m.kind === 'user');
+    const turn = msgs.find((m) => m.kind === 'assistant');
+    expect(brief?.timestamp).toBe(briefAt);
+    expect(turn?.timestamp).toBe(briefAt);
+    const call =
+      turn?.kind === 'assistant' ? turn.blocks.find((b) => b.type === 'toolCall') : undefined;
+    expect(call?.type === 'toolCall' ? call.arguments.__startedAt : undefined).toBe(callAt);
+    // …and the chat knows it is executing, so it runs (spinner, clock), not "Queued".
+    expect(
+      useChildAgentStore.getState().children[corpChildId('engineer:1')]?.runningToolCalls,
+    ).toEqual([call?.type === 'toolCall' ? call.id : '']);
+  });
+
   it('is idempotent — re-syncing unchanged blocks does not churn the transcript', () => {
     seedChart([{ id: 'manager', name: 'Manager', state: 'working' }]);
     const blocks = [{ kind: 'text', text: 'Splitting the work.', streaming: false }];
