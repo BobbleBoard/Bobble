@@ -210,6 +210,22 @@ try {
   await page.waitForTimeout(1500);
   await shot('02-corp-chat-light');
 
+  // The ordinary path: the chat's own turn is open inside talk_to_manager, so
+  // its chain head is the live row and the corp row stands aside.
+  await page.evaluate(() => {
+    const st = window.__pi_store().getState();
+    window.__pi_store().setState({ agent: { ...st.agent, isStreaming: true } });
+  });
+  await page.waitForTimeout(500);
+  check(
+    (await page.$('[data-testid="corp-chat-working"]')) === null,
+    'no second live row while the chat turn itself is live',
+  );
+  await page.evaluate(() => {
+    const st = window.__pi_store().getState();
+    window.__pi_store().setState({ agent: { ...st.agent, isStreaming: false } });
+  });
+
   // A plain chat's live chain: a command running for a minute and a half.
   await page.evaluate(() => {
     window.__corp_store.setState({ taskId: null, situation: null, corpRunning: false });

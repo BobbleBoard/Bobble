@@ -284,7 +284,11 @@ export function ChatThread() {
     liveNode: corpLiveNode,
     pinnedNode: corpPinnedNode,
   });
-  const corpLabel = corpWorkingLabel(corpView, corpSituation);
+  /* Only when nothing else in the thread is live: in the ordinary path the
+     chat's own turn is open inside talk_to_manager, and its chain head already
+     carries the mark and the clock — a second live row under it would be the
+     "something below the working block" the user ruled out. */
+  const corpLabel = turnLive ? null : corpWorkingLabel(corpView, corpSituation);
   /* The run's clock starts when the user asked: their latest message. */
   const corpSince =
     corpLabel === null ? undefined : messages.findLast((m) => m.kind === 'user')?.timestamp;
