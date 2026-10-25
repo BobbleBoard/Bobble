@@ -351,13 +351,17 @@ def make(kind: str, brief: str, out: Path, slides: int | None, auto_out: bool = 
             "running_title": plan.get("running_title", ""),
             "slides": filled,
         }
+        # A placeholder number or a note about a slide never reaches it (scrub.py).
+        import scrub
+
+        spec = scrub.scrub(spec, warnings)
         # What the slides say that the brief did not — checked BEFORE drawing:
         # invented source lines come out, the rest is flagged (provenance.py).
         review = provenance.review("pptx", brief, spec, parts=parts)
         spec = review.spec
         render_deck.build(spec, out, drawn=drawn, warnings=warnings)
         design = {"theme": spec["theme"]}
-        items = len(filled)
+        items = len(spec["slides"])
     elif kind == "chart":
         # A chart of DATA: the brief's numbers, drawn (chart_render.py) — never
         # a generated picture, which cannot put a value on an axis.
