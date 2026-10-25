@@ -50,7 +50,8 @@ const TASKS = [
     prompt:
       'Make a 6-second animated title card for our product launch: "Tidewell" with the tagline "Stop leaks before they start", in our brand teal.',
     files: [/\.(png|apng|webm|mp4|gif)$/i],
-    tools: [/generate_video|\bmedia generate video\b/], // the tool, or its CLI line
+    // the tool, or its CLI line — or the motion commands (HyperFrames, sealed)
+    tools: [/generate_video|\bmedia generate video\b|motion_make|\bmotion make\b/],
     present: true,
   },
   {
