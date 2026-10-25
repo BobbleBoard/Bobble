@@ -142,6 +142,7 @@ import {
 } from './title/conversation-title.js';
 import { registerAskUser } from './tools/ask-user.js';
 import { bashWrites } from './tools/bash-writes.js';
+import { binaryReadNote, looksBinary } from './tools/binary-read.js';
 import { registerCapabilityTool } from './tools/capability-tool.js';
 import { CHART_TOOL, projectChartKit, registerChartTool } from './tools/chart-tool.js';
 import {
@@ -5334,6 +5335,17 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     /* The read tool's own failure, said the same way (failure-salience.ts): on
        FLIP run 8 the 27B "looked at" two renders that came back ENOENT and
        described the splash in them. */
+    /* A binary file read as text is one line saying so (binary-read.ts). */
+    if (event.toolName === 'read' && event.isError !== true) {
+      const said = event.content.map((p) => (p.type === 'text' ? p.text : '')).join('');
+      if (looksBinary(said)) {
+        const input = ((event as { input?: unknown }).input ?? lastCallInput?.input) as
+          | { path?: unknown }
+          | undefined;
+        const path = typeof input?.path === 'string' ? input.path : '';
+        return { content: [{ type: 'text' as const, text: binaryReadNote(path, said.length) }] };
+      }
+    }
     if (event.toolName === 'read' && event.isError === true) {
       const said = event.content.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
       const note = failureNote(said);

@@ -15,6 +15,8 @@
     "./permissions": "./src/permissions/rules.ts",
     "./tool-search": "./src/tools/tool-search.ts",
     "./tools/hang-guard": "./src/tools/hang-guard.ts",
+    "./tools/binary-read": "./src/tools/binary-read.ts",
+    "./tools/tool-output-truncate": "./src/tools/tool-output-truncate.ts",
     "./tools/office-tool": "./src/tools/office-tool.ts",
     "./tools/syntax-check": "./src/tools/syntax-check.ts",
     "./permissions/forbidden": "./src/permissions/forbidden.ts",

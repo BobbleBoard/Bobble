@@ -48,6 +48,7 @@ import { checkScaryBash } from '@bobble/harness/permissions';
 // of the harness/pi barrel. A role starts with its curated tools ACTIVE, then can
 // search the full registered corpus and activate what it needs mid-run.
 import { registerToolSearch } from '@bobble/harness/tool-search';
+import { binaryReadNote, looksBinary } from '@bobble/harness/tools/binary-read';
 import { wouldHang } from '@bobble/harness/tools/hang-guard';
 // Zero-dependency subpath (no pi barrel) — see the note on writeSyntaxGate.
 import {
@@ -55,6 +56,8 @@ import {
   type RunSyntaxCheck,
   syntaxComplaint,
 } from '@bobble/harness/tools/syntax-check';
+import { truncateToolOutput } from '@bobble/harness/tools/tool-output-truncate';
+import { autoThinkingBudget, REASONING_BUDGET_MESSAGE } from '@bobble/inference';
 // TYPE-ONLY import of the pi SDK — erased at build, so it emits NO runtime code.
 // `AuthStorage`/`ModelRegistry` double as VALUE constructors; they are pulled from
 // the dynamic loader below at runtime, and named here only for the type positions
@@ -1052,6 +1055,40 @@ export interface CorpModelProviderConfig {
   readonly fetchImpl?: typeof fetch;
 }
 
+/** The tools whose output a role sees cut to head and tail (the chat's set). */
+const ROLE_TRUNCATE_TOOLS = new Set(['bash', 'grep', 'find', 'ls']);
+
+/**
+ * A role's tool result as the model should read it, or undefined to leave it
+ * as it is (see the tool_result hook in runRoleAgent). Pure.
+ */
+export function roleResultContent<C extends { type: string; text?: string }>(
+  toolName: string,
+  input: unknown,
+  content: readonly C[],
+  isError: boolean,
+): { content: C[] } | undefined {
+  if (toolName === 'read' && !isError) {
+    const text = content.map((c) => (c.type === 'text' ? (c.text ?? '') : '')).join('');
+    if (looksBinary(text)) {
+      const p = (input as { path?: unknown } | undefined)?.path;
+      const note = binaryReadNote(typeof p === 'string' ? p : '', text.length);
+      return { content: [{ type: 'text', text: note } as unknown as C] };
+    }
+    return undefined;
+  }
+  if (!ROLE_TRUNCATE_TOOLS.has(toolName)) return undefined;
+  let changed = false;
+  const next = content.map((c) => {
+    if (c.type !== 'text' || c.text === undefined) return c;
+    const cut = truncateToolOutput(c.text);
+    if (!cut.truncated) return c;
+    changed = true;
+    return { ...c, text: cut.text };
+  });
+  return changed ? { content: next } : undefined;
+}
+
 /** The registered provider name — corp-local, distinct from the app provider. */
 export const CORP_LOCAL_PROVIDER = 'corp-local';
 
@@ -1493,6 +1530,22 @@ export async function openRoleSession(
           p.max_tokens = config.maxTokens;
           p.max_completion_tokens = config.maxTokens;
         }
+        /*
+         * THE STEP'S THINKING BUDGET, as the chat sends it (provider-llamacpp).
+         * MEASURED (corp run 1 of 2026-10-25, Spark as the manager): without it
+         * the server's launch budget, 16,384 tokens, applied to a role capped at
+         * 8,192 output tokens, so the thought ran into `length` first — 33k
+         * characters on whether to split the task, no call, no reply — and the
+         * end message that turns a thought into an action never came.
+         */
+        const cap = typeof p.max_tokens === 'number' ? p.max_tokens : DEFAULT_MAX_TOKENS;
+        p.thinking_budget_tokens = autoThinkingBudget({
+          contextWindow: handle.model.contextWindow ?? DEFAULT_CONTEXT_WINDOW,
+          maxTokens: cap,
+          promptChars:
+            JSON.stringify(p.messages ?? []).length + JSON.stringify(p.tools ?? []).length,
+        });
+        p.reasoning_budget_message = REASONING_BUDGET_MESSAGE;
         turn.samplingCalls += 1;
         turn.sentSampling = { ...SAMPLING_MODES[config.samplingMode] };
       }
@@ -1678,7 +1731,16 @@ export async function openRoleSession(
           output: toolResultText(e.content),
         });
       }
-      if (e.isError) return undefined;
+      /*
+       * WHAT THE ROLE READS BACK, kept to what it can use — the chat's own rules
+       * (the harness extension's tool_result hook), which a role session never
+       * loads: a binary file read as text is one line saying so (binary-read.ts;
+       * MEASURED, the manager read the Godot executable: 36k tokens of noise),
+       * and a shell, grep, find or ls dump is cut to its head and tail
+       * (tool-output-truncate.ts).
+       */
+      const replaced = roleResultContent(e.toolName, e.input, e.content, e.isError === true);
+      if (e.isError) return replaced;
       const fileWrite = fileWriteActivity(
         e.toolName,
         e.input,
@@ -1692,7 +1754,7 @@ export async function openRoleSession(
       for (const w of shellWriteActivities(e.toolName, e.input, config.cwd, safeStatBytes)) {
         emit(w);
       }
-      return undefined;
+      return replaced;
     });
     // THE LIVE STREAM — the model producing text / reasoning token by token.
     // `message_update` carries an `assistantMessageEvent` delta; we forward the
