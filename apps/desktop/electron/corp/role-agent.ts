@@ -523,6 +523,12 @@ export { wouldHang };
  * product tree stays the engineers'. */
 export const SCRATCH_DIR = '.scratch';
 
+/** What a role is asked when its turn did work and said nothing (see promptOnce). */
+export const SILENT_TURN_ASK =
+  'You ended your turn without a reply, and whoever asked you is waiting on one. ' +
+  'Reply now, in words and with no tool calls: what you did, what works (the ' +
+  'command you ran and what it printed), and what is left.';
+
 /**
  * The role's own corner: `.scratch/`, in any of the shapes an agent naturally
  * writes it — `.scratch/x`, `./.scratch/x`, or the absolute path, which is what
@@ -2074,6 +2080,29 @@ export async function openRoleSession(
           'Either way, make the next concrete action your first move.';
         safeEmit(turn.onActivity, { kind: 'briefing', text: steer });
         await session.prompt(steer);
+      }
+      /*
+       * WORK, BUT NO WORDS.
+       *
+       * MEASURED, corp run 6 of 2026-10-25 (Spark-X2.6 4B): the engineer ended
+       * two turns — 49 calls, then 3 — without writing a reply. The mesh can only
+       * hand its caller a note saying so ("Ask it directly…"), so the manager
+       * asked, and asked, a dozen times in one turn, while the one agent who knew
+       * what had happened had already stopped. Asked here instead, ONCE, on the
+       * same session and within the same job, the caller gets an answer rather
+       * than a reason to send another message.
+       */
+      if (
+        lastText().trim() === '' &&
+        turn.toolCalls.length > 0 &&
+        !turn.callTimedOut &&
+        turn.lastStopReason !== 'length' &&
+        turn.lastStopReason !== 'aborted' &&
+        turn.lastStopReason !== 'error'
+      ) {
+        const ask = SILENT_TURN_ASK;
+        safeEmit(turn.onActivity, { kind: 'briefing', text: ask });
+        await session.prompt(ask);
       }
       // BUMP-TO-CONTINUE: if the loop ended without the deliverable, re-prompt the SAME
       // session to reach a terminal decision — bounded to `bump.maxBumps`. Each bump is
