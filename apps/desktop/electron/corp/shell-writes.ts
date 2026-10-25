@@ -80,9 +80,33 @@ function isLiteralPath(p: string): boolean {
   return true;
 }
 
+/**
+ * The command with every heredoc's BODY removed — the lines between `<< TAG`
+ * and the closing `TAG`. A body is data for the program it feeds, not shell:
+ * MEASURED, corp run 6 of 2026-10-25, an auditor's `python3 - <<'EOF'` with
+ * `if len(r) > 0` in it was refused as "writes to 0], 5, 1, which is the product".
+ */
+export function withoutHeredocBodies(command: string): string {
+  let rest = command;
+  let out = '';
+  for (;;) {
+    const start = /<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/.exec(rest);
+    const tag = start?.[2];
+    if (start === null || tag === undefined) return out + rest;
+    const lineEnd = rest.indexOf('\n', start.index + start[0].length);
+    if (lineEnd < 0) return out + rest;
+    out += rest.slice(0, lineEnd + 1);
+    const body = rest.slice(lineEnd + 1);
+    const end = new RegExp(`^\\s*${tag}\\s*$`, 'm').exec(body);
+    if (end === null) return out;
+    rest = body.slice(end.index);
+  }
+}
+
 /** `> path`, `>> path`, `1> path`, and `tee [-a] path…`, ignoring `2>` and `&>`
- * (those are diagnostics, not products). */
-function redirectWrites(command: string): ShellWrite[] {
+ * (those are diagnostics, not products). Heredoc bodies are not shell. */
+function redirectWrites(full: string): ShellWrite[] {
+  const command = withoutHeredocBodies(full);
   const out: ShellWrite[] = [];
   // A redirect not preceded by a digit other than 1, and not part of `>&`.
   const redirect = /(^|[^0-9&>])(1?>>?)\s*("[^"]+"|'[^']+'|[^\s;|&<>]+)/g;
@@ -90,7 +114,7 @@ function redirectWrites(command: string): ShellWrite[] {
     const op = m[2] ?? '';
     const path = unquote(m[3] ?? '');
     if (isLiteralPath(path)) {
-      const body = heredocBody(command);
+      const body = heredocBody(full);
       out.push({ path, append: op.includes('>>'), ...(body !== undefined ? { body } : {}) });
     }
   }

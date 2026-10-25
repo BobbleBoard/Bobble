@@ -8,6 +8,20 @@ import { heredocBody, shellWrites } from './shell-writes';
 
 const paths = (cmd: string): string[] => shellWrites(cmd).map((w) => w.path);
 
+/* Corp run 6: an auditor's python heredoc with `> 0` in it was read as a write. */
+describe('a heredoc body is data, not shell', () => {
+  it('sees no redirect inside a python heredoc', () => {
+    const cmd =
+      "python3 - <<'EOF'\nimport csv\nrows = [r for r in data if len(r) > 0]\nprint(x[0], 5, 1 >> 2)\nEOF";
+    expect(shellWrites(cmd)).toEqual([]);
+  });
+  it('still sees the redirect that a heredoc feeds, and one after it', () => {
+    const cmd = "cat > out.py << 'EOF'\nif a > b: pass\nEOF\necho done > log.txt";
+    expect(shellWrites(cmd).map((w) => w.path)).toEqual(['out.py', 'log.txt']);
+    expect(shellWrites(cmd)[0]?.body).toContain('if a > b');
+  });
+});
+
 describe('heredocs — how run 19’s manager built the whole product', () => {
   it('sees `cat > file << EOF`', () => {
     expect(paths("cat > converter.py << 'EOF'\nimport json\nEOF")).toEqual(['converter.py']);
