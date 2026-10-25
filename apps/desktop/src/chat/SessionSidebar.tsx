@@ -1248,6 +1248,7 @@ export function SessionSidebar({
                 className="pd-child-row pd-focusable"
                 data-testid={`child-row-${c.childId}`}
                 data-selected={(onChat && viewedChildId === c.childId) || undefined}
+                data-running={c.running || undefined}
                 onClick={() => {
                   onEnterChat?.();
                   setViewedChild(c.childId);

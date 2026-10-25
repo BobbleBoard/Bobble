@@ -74,7 +74,8 @@ describe('SituationRoomSurface', () => {
     const rows = [...container.querySelectorAll('[data-testid="subagent-row"]')];
     expect(rows.length).toBeGreaterThanOrEqual(9);
     expect(rows[0]?.getAttribute('data-node-id')).toBe('root');
-    expect(rows[1]?.getAttribute('data-state')).toBe('working');
+    // A tree now (the sidebar's look): everyone else hangs under the root.
+    expect(rows[1]?.getAttribute('data-depth')).toBe('1');
     // A working builder's row carries its LIVE current action.
     expect(rows.some((r) => r.textContent?.includes('Writing '))).toBe(true);
     expect(container.textContent).toContain('Core Engine');
@@ -103,29 +104,39 @@ describe('SituationRoomSurface', () => {
     // The root lead is the one the user is already talking to — and it is LISTED,
     // first, so there is a way back to it. Everyone below is active-first.
     expect(rows.length).toBe(6);
+    // A TREE (the sidebar's subchat look): each lead's reports under it, active
+    // first within a level — the division's builders hang under the division.
     expect(rows.map((r) => r.getAttribute('data-node-id'))).toEqual([
       'ceo',
       'mgr',
+      'div-fe',
       'eng-1',
       'eng-3',
-      'div-fe',
       'eng-2',
     ]);
+    expect(rows.map((r) => r.getAttribute('data-depth'))).toEqual(['0', '1', '1', '2', '2', '2']);
+    // The last of a level ends its trunk.
+    expect(rows[2]?.hasAttribute('data-last')).toBe(true);
+    expect(rows[5]?.hasAttribute('data-last')).toBe(true);
     // A working LEAD reads as coordination, not an echoed action.
     expect(rows[1]?.textContent).toContain('Build plan');
     expect(rows[1]?.textContent).toContain('waiting for other subagents to finish');
+    // …and says it ONCE: no second "waiting" badge beside the line.
+    expect(rows[1]?.querySelector('[data-testid="subagent-why"]')).toBeNull();
     // A working builder shows its bold name + LIVE current action, with the
-    // chat activity row's spinner in the icon slot.
-    expect(rows[2]?.querySelector('strong')?.textContent).toBe('Frontend builder 1');
-    expect(rows[2]?.textContent).toContain('Writing src/ui/emitter.ts');
-    expect(rows[2]?.querySelector('.pd-activity-row-icon .pd-loader')).not.toBeNull();
+    // app's working mark in the icon slot.
+    expect(rows[3]?.querySelector('strong')?.textContent).toBe('Frontend builder 1');
+    expect(rows[3]?.textContent).toContain('Writing src/ui/emitter.ts');
+    expect(
+      rows[3]?.querySelector('.pd-activity-row-icon [data-testid="working-mark"]'),
+    ).not.toBeNull();
     // The raw "thinking" action reads as a live "thinking…".
-    expect(rows[3]?.textContent).toContain('thinking…');
-    // Queued and done rows keep honest muted words.
-    expect(rows[4]?.textContent).toContain('queued');
+    expect(rows[4]?.textContent).toContain('thinking…');
+    // Queued says so once (the badge), done keeps its word.
+    expect(rows[2]?.textContent?.match(/queued/g)?.length).toBe(1);
     expect(rows[5]?.textContent).toContain('done');
     // The WHOLE row is the button: clicking routes the worker's stream.
-    (rows[2] as HTMLButtonElement).click();
+    (rows[3] as HTMLButtonElement).click();
     expect(onSelectNode).toHaveBeenCalledTimes(1);
     expect(onSelectNode.mock.calls[0]?.[0]?.id).toBe('eng-1');
     await unmount();

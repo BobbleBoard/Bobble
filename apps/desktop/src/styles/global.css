@@ -2552,14 +2552,89 @@ h2.text-heading {
   transition: transform 0.15s var(--pd-easing-standard);
 }
 .pd-child-rows {
+  /* Where the trunk runs (under the parent chat's icon) and how far right the
+     branches reach before a row begins. */
+  --pd-tree-x: 18px;
+  --pd-tree-reach: 10px;
+  --pd-tree-line: color-mix(in srgb, var(--pd-text-muted) 42%, transparent);
+  --pd-tree-glint: var(--pd-text-primary);
   display: flex;
   flex-direction: column;
   /* Indent so the children read as belonging to the chat above (the user). */
-  margin-left: 26px;
-  padding-left: 6px;
-  border-left: 1px solid var(--pd-border-subtle);
+  margin-left: calc(var(--pd-tree-x) + var(--pd-tree-reach));
+}
+
+/*
+ * THE TREE. The user (2026-10-25): "a little 'tree sort of thing' for subchats
+ * eg just a line going down that curves to the side branching connecting to the
+ * left middle of all the subchat buttons and having the ones currently generate
+ * have those branches shimmering like the current 'working/thinking' text does".
+ *
+ * Each row draws its own piece: a branch (::before) that comes down from the
+ * row above and curves right into the row's left middle, and — on every row but
+ * the last — the trunk carrying on past its curve to the next (::after). The
+ * branch is a box with only its left and bottom borders, rounded at the corner;
+ * its colour is a BACKGROUND masked to the border ring, which is what lets a
+ * running row's branch shimmer with the same floor + sweeping band as the
+ * working text (shimmer.css) instead of being a flat stroke.
+ */
+.pd-child-row::before,
+.pd-child-row::after {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--pd-tree-reach));
+  pointer-events: none;
+}
+.pd-child-row::before {
+  top: -3px;
+  width: var(--pd-tree-reach);
+  height: calc(50% + 3px);
+  border: 0 solid transparent;
+  border-left-width: 1px;
+  border-bottom-width: 1px;
+  border-bottom-left-radius: 7px;
+  background:
+    linear-gradient(135deg, transparent 30%, transparent 70%) border-box,
+    linear-gradient(var(--pd-tree-line), var(--pd-tree-line)) border-box;
+  mask:
+    linear-gradient(#000 0 0) padding-box exclude,
+    linear-gradient(#000 0 0) border-box;
+}
+.pd-child-row:not(:last-child)::after {
+  top: calc(50% - 7px);
+  bottom: -1px;
+  border-left: 1px solid var(--pd-tree-line);
+}
+.pd-child-row[data-running="true"]::before {
+  background:
+    linear-gradient(135deg, transparent 30%, var(--pd-tree-glint) 50%, transparent 70%) border-box,
+    linear-gradient(var(--pd-tree-line), var(--pd-tree-line)) border-box;
+  background-size:
+    300% 300%,
+    100% 100%;
+  background-repeat: no-repeat;
+  animation: pd-tree-flow var(--pd-shimmer-duration) var(--pd-shimmer-easing) infinite;
+}
+/* The band enters at the top of the branch and leaves along it into the row. */
+@keyframes pd-tree-flow {
+  0% {
+    background-position:
+      100% 100%,
+      0 0;
+  }
+  100% {
+    background-position:
+      0% 0%,
+      0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-child-row[data-running="true"]::before {
+    animation: none;
+  }
 }
 .pd-child-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;

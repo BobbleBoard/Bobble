@@ -445,6 +445,13 @@ export function ThreadActivityChain({
          when the picture arrives, since it is fetched after the first paint. */
       resolveAppIcon={resolveAppIcon}
       {...(wallMs !== undefined ? { wallMs } : {})}
+      /* The live head's clock counts the TURN — how long the user has been
+         waiting — so it carries on across the turn's chains instead of
+         restarting at each one. */
+      {...((turnStartedAt ?? chainStartedAt) !== undefined
+        ? { liveSince: (turnStartedAt ?? chainStartedAt) as number }
+        : {})}
+      clockKey={chainScope}
       {...(streaming &&
       !runningFlags.some(Boolean) &&
       (prefillPct === null ? blocks.at(-1)?.type === 'toolCall' : prefillPct < 100)

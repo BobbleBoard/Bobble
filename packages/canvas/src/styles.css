@@ -2233,6 +2233,9 @@
   flex: 0 0 auto;
   border-top: 1px solid var(--pd-border-subtle);
 }
+.pd-sitroom-sec-summary + .pd-sitroom-sec-chevron {
+  margin-left: 2px;
+}
 
 .pd-sitroom-main > .pd-sitroom-sec:first-child {
   border-top: none;
@@ -2243,14 +2246,15 @@
   align-items: center;
   gap: 7px;
   width: 100%;
-  padding: 7px var(--pd-space-lg) 6px;
+  padding: 10px var(--pd-space-lg) 6px;
   border: none;
   background: transparent;
-  color: var(--pd-text-muted);
+  color: var(--pd-text-tertiary, var(--pd-text-muted));
   font: inherit;
-  font-size: var(--pd-font-size-caption);
+  font-size: 11px;
   font-weight: var(--pd-font-weight-semibold);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   text-align: left;
   cursor: pointer;
   transition:
@@ -2266,6 +2270,7 @@
 .pd-sitroom-sec-chevron {
   display: inline-flex;
   flex: 0 0 auto;
+  margin-left: auto;
   color: var(--pd-text-ghost);
   transform: rotate(-90deg);
   transition: transform var(--pd-duration-base) var(--pd-easing-standard);
@@ -2288,6 +2293,8 @@
 
 .pd-sitroom-sec-summary {
   margin-left: auto;
+  text-transform: none;
+  font-size: var(--pd-font-size-caption);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2735,11 +2742,92 @@
 }
 
 .pd-sitroom-agent.pd-activity-row {
+  position: relative;
   width: 100%;
   min-width: 0;
-  padding: 3px var(--pd-space-sm);
-  border-radius: var(--pd-radius-sm);
-  font-size: var(--pd-font-size-caption);
+  padding: 5px var(--pd-space-sm);
+  border-radius: var(--pd-radius-md);
+  font-size: var(--pd-font-size-footnote);
+}
+
+/*
+ * THE TEAM AS A TREE — the sidebar's subchat tree (global.css, .pd-child-row),
+ * drawn the same way here so the two read as one design: each report hangs off
+ * its lead on a branch that curves into the row's left middle, the trunk runs
+ * on past every row but a level's last, and a producing row's branch carries
+ * the shimmer's band. Depth indents by one step per level.
+ */
+.pd-sitroom-agents {
+  /* step − reach = the parent's glyph centre (row padding + half its slot),
+     so the trunk drops straight out of the lead's ring. */
+  --pd-tree-step: 26px;
+  --pd-tree-reach: 10px;
+  --pd-tree-line: color-mix(in srgb, var(--pd-text-muted) 42%, transparent);
+  --pd-tree-glint: var(--pd-text-primary);
+}
+.pd-sitroom-agent[data-depth="1"] {
+  margin-left: calc(var(--pd-tree-step) * 1);
+  width: calc(100% - var(--pd-tree-step) * 1);
+}
+.pd-sitroom-agent[data-depth="2"] {
+  margin-left: calc(var(--pd-tree-step) * 2);
+  width: calc(100% - var(--pd-tree-step) * 2);
+}
+.pd-sitroom-agent[data-depth="3"] {
+  margin-left: calc(var(--pd-tree-step) * 3);
+  width: calc(100% - var(--pd-tree-step) * 3);
+}
+.pd-sitroom-agent:not([data-depth="0"])::before,
+.pd-sitroom-agent:not([data-depth="0"]):not([data-last])::after {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--pd-tree-reach));
+  pointer-events: none;
+}
+.pd-sitroom-agent:not([data-depth="0"])::before {
+  top: -2px;
+  width: var(--pd-tree-reach);
+  height: calc(50% + 2px);
+  border: 0 solid transparent;
+  border-left-width: 1px;
+  border-bottom-width: 1px;
+  border-bottom-left-radius: 7px;
+  background: linear-gradient(var(--pd-tree-line), var(--pd-tree-line)) border-box;
+  mask:
+    linear-gradient(#000 0 0) padding-box exclude,
+    linear-gradient(#000 0 0) border-box;
+}
+.pd-sitroom-agent:not([data-depth="0"]):not([data-last])::after {
+  top: calc(50% - 7px);
+  bottom: -4px;
+  border-left: 1px solid var(--pd-tree-line);
+}
+.pd-sitroom-agent[data-generating]:not([data-depth="0"])::before {
+  background:
+    linear-gradient(135deg, transparent 30%, var(--pd-tree-glint) 50%, transparent 70%) border-box,
+    linear-gradient(var(--pd-tree-line), var(--pd-tree-line)) border-box;
+  background-size:
+    300% 300%,
+    100% 100%;
+  background-repeat: no-repeat;
+  animation: pd-sitroom-tree-flow var(--pd-shimmer-duration) var(--pd-shimmer-easing) infinite;
+}
+@keyframes pd-sitroom-tree-flow {
+  0% {
+    background-position:
+      100% 100%,
+      0 0;
+  }
+  100% {
+    background-position:
+      0% 0%,
+      0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-sitroom-agent[data-generating]::before {
+    animation: none;
+  }
 }
 
 .pd-sitroom-agent.pd-activity-row:hover {
@@ -2760,7 +2848,7 @@
 .pd-sitroom-agent .pd-activity-row-icon {
   width: 16px;
   justify-content: center;
-  color: color-mix(in srgb, var(--pd-accent-primary) 80%, var(--pd-text-secondary));
+  color: var(--pd-text-secondary);
 }
 
 .pd-sitroom-agent[data-state="done"] .pd-activity-row-icon {

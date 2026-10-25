@@ -26,6 +26,7 @@ import {
   BranchSwitcher,
   EditableMessage,
   IconTerminal,
+  LiveWorkRow,
   MessageActions,
   MessageRow,
   ScrollArea,
@@ -43,6 +44,7 @@ import {
   useState,
 } from 'react';
 import { IconWarning } from '../settings/icons';
+import { useCanvasStore } from '../state/canvas-store';
 import { useCorpStore } from '../state/corp-store';
 import { useLlmStore } from '../state/llm-store';
 import { forkAndReprompt, switchBranch } from '../state/pi-connect';
@@ -64,7 +66,7 @@ import { attachmentLine, buildAgentMessage } from './composer/agent-message';
 import { useDropStore } from './composer/drop-store';
 import { pathOfFile } from './composer/file-paths';
 import { attachPlan } from './composer/incoming-files';
-import { corpChatView } from './corp/corp-thread-view';
+import { corpChatView, corpWorkingLabel } from './corp/corp-thread-view';
 import { HarnessChecklistPanel, ThreadStatusIndicator } from './HarnessStatus';
 import { HeldSendCard } from './HeldSendCard';
 import { HistoryPole } from './HistoryPole';
@@ -282,7 +284,20 @@ export function ChatThread() {
     liveNode: corpLiveNode,
     pinnedNode: corpPinnedNode,
   });
+  const corpLabel = corpWorkingLabel(corpView, corpSituation);
+  /* The run's clock starts when the user asked: their latest message. */
+  const corpSince =
+    corpLabel === null ? undefined : messages.findLast((m) => m.kind === 'user')?.timestamp;
   const { controller: canvasController } = useCanvasTabs();
+  /* The corp row's chevron: back to the team, in the Subagents tab. */
+  const openSituation = useCallback(() => {
+    const tab = canvasController
+      .getState()
+      .tabs.find((t) => t.key === `situation:${corpTaskId ?? ''}`);
+    if (tab === undefined) return;
+    canvasController.focusTab(tab.id);
+    useCanvasStore.getState().setCanvasOpen(true);
+  }, [canvasController, corpTaskId]);
   const chatKey = usePiStore((s) => s.session?.sessionFile ?? UNSAVED_CHAT);
   const presented = usePresentStore((st) => presentedFor(st, chatKey));
 
@@ -1317,9 +1332,9 @@ export function ChatThread() {
            * clicked on." This thread stays the user's conversation with Bobble
            * and nothing else.
            */}
-          {corpTaskId !== null && corpView.kind === 'waiting' && corpSituation !== null ? /*
-           * NOTHING. The user: "this forming a plan bar just needs to go in it's
-           * entirety aswell."
+          {/*
+           * NOT THE BAR. The user: "this forming a plan bar just needs to go in
+           * it's entirety aswell."
            *
            * The inline corp turn lived here — a status bar reading "Forming a
            * plan" / "Waiting for N of M tasks", with the team listed under it.
@@ -1329,14 +1344,24 @@ export function ChatThread() {
            * confusing, and this was the one nobody asked for — it sat at the
            * bottom of the user's OWN conversation, which is where they look
            * for their answer, not for machinery.
-           */
-          null : corpTaskId !== null && corpView.kind === 'starting' ? (
-            // Bridge the moment between submit and the first agent appearing so the
-            // chat is never blank — the model is spinning up, not gone.
-            <div className="pd-corpchat-starting" data-testid="corp-chat-starting">
-              <Spinner size={13} />
-              <span>Getting started…</span>
-            </div>
+           */}
+          {corpTaskId !== null && corpLabel !== null ? (
+            /*
+             * …BUT NEVER NOTHING. One working row, the same one a chat's own turn
+             * shows (LiveWorkRow): the mark, "Orchestrating", the run's clock and
+             * a chevron to the Subagents tab. Before the team forms it bridges
+             * the spin-up as "Getting started", under its old test id.
+             */
+            <LiveWorkRow
+              label={corpLabel}
+              clockKey={`corp:${corpTaskId}`}
+              {...(corpSince !== undefined ? { since: corpSince } : {})}
+              {...(corpView.kind === 'waiting' ? { onOpen: openSituation } : {})}
+              className="pd-corpchat-working"
+              data-testid={
+                corpView.kind === 'starting' ? 'corp-chat-starting' : 'corp-chat-working'
+              }
+            />
           ) : null}
 
           {/* The ONE live status indicator (the user blind-test #1): a single

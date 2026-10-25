@@ -11,6 +11,7 @@ import { ShimmerText } from './shimmer.tsx';
 import { Spinner } from './spinner.tsx';
 import { ToolIcon, type ToolIconKind } from './tool-icons.tsx';
 import { type WebSearchResultData, WebSearchResults } from './web-search.tsx';
+import { WorkingMark } from './working-mark.tsx';
 
 /*
  * Collapsed activity chain (THEME 3, match Claude img8–11). A run of tool/
@@ -1530,7 +1531,15 @@ export function elapsedLabel(ms: number): string | null {
  */
 const STEP_FIRST_SEEN = new Map<string, number>();
 
-function RunningFor({ since, stepId }: { since?: number; stepId?: string }) {
+function RunningFor({
+  since,
+  stepId,
+  className = 'pd-chain-step-elapsed',
+}: {
+  since?: number;
+  stepId?: string;
+  className?: string;
+}) {
   const [mounted] = useState(() => {
     if (stepId === undefined) return Date.now();
     const prior = STEP_FIRST_SEEN.get(stepId);
@@ -1547,7 +1556,7 @@ function RunningFor({ since, stepId }: { since?: number; stepId?: string }) {
   }, []);
   const label = elapsedLabel(now - start);
   if (label === null) return null;
-  return <span className="pd-chain-step-elapsed">{label}</span>;
+  return <span className={className}>{label}</span>;
 }
 
 /** One row of the expanded chain: icon + verb + inline arg, then a disclosure reveal. */
@@ -1904,6 +1913,14 @@ export interface ActivityChainProps extends Omit<HTMLAttributes<HTMLDivElement>,
   summaryAside?: ReactNode;
   /** The chain's wall-clock span (first call's request to last result), for "Worked for". */
   wallMs?: number;
+  /**
+   * When the work this chain is part of began — the live head counts from it
+   * ("Running a command  23m 16s"). Omitted: from the first time this chain was
+   * seen live under `clockKey`, so a remount keeps its clock.
+   */
+  liveSince?: number;
+  /** What makes this chain's clock its own across remounts (see RunningFor). */
+  clockKey?: string;
   /** Activated for a step whose `opensInCanvas` is set. */
   onOpenCanvas?: (step: ActivityStepData, index: number) => void;
   /** Activated for a file-op step (read/edit/skill) to open its file in the canvas. */
@@ -2022,6 +2039,8 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
     resolveAppIcon,
     summary,
     wallMs,
+    liveSince,
+    clockKey,
     onOpenCanvas,
     onOpenFile,
     prefill,
@@ -2212,9 +2231,21 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
           aria-expanded={isExpanded}
           onClick={toggleChain}
         >
+          {live && !settled ? (
+            <span className="pd-chain-summary-mark">
+              <WorkingMark />
+            </span>
+          ) : null}
           <span className="pd-chain-summary-text">
             {running ? <ShimmerText>{summaryText}</ShimmerText> : summaryText}
           </span>
+          {live && !settled ? (
+            <RunningFor
+              className="pd-chain-summary-clock"
+              {...(liveSince !== undefined ? { since: liveSince } : {})}
+              {...(clockKey !== undefined ? { stepId: `chain:${clockKey}` } : {})}
+            />
+          ) : null}
           <span className="pd-chain-summary-chevron" data-expanded={isExpanded}>
             <IconChevronRight size={14} />
           </span>
@@ -2308,3 +2339,62 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
     </div>
   );
 });
+
+/**
+ * A LIVE ROW WITH NO STEPS OF ITS OWN — the chain's head, alone.
+ *
+ * For work that is happening somewhere else on the user's behalf: a corp run's
+ * team building while the chat itself streams nothing. The user (2026-10-25), on
+ * a corp chat showing only their own message: "no user indication here or
+ * anything, should show some 'Orchestrating' or something. it absolutely can't
+ * be blank". Same mark, shimmer, clock and chevron as a live chain, so it reads
+ * as the one working row the app always shows rather than a new kind of thing.
+ */
+export function LiveWorkRow({
+  label,
+  since,
+  clockKey,
+  onOpen,
+  className,
+  ...rest
+}: {
+  label: ReactNode;
+  /** When the work began; the clock counts from it. */
+  since?: number;
+  /** Keeps the clock across remounts when `since` is unknown. */
+  clockKey?: string;
+  /** Where the chevron goes — the place the work can be watched. */
+  onOpen?: () => void;
+  className?: string;
+  'data-testid'?: string;
+}) {
+  return (
+    <div className={clsx('pd-chain', className)} data-running="true" {...rest}>
+      <div className="pd-chain-head">
+        <button
+          type="button"
+          className="pd-chain-summary pd-focusable"
+          onClick={onOpen}
+          disabled={onOpen === undefined}
+        >
+          <span className="pd-chain-summary-mark">
+            <WorkingMark />
+          </span>
+          <span className="pd-chain-summary-text">
+            <ShimmerText>{label}</ShimmerText>
+          </span>
+          <RunningFor
+            className="pd-chain-summary-clock"
+            {...(since !== undefined ? { since } : {})}
+            {...(clockKey !== undefined ? { stepId: `row:${clockKey}` } : {})}
+          />
+          {onOpen === undefined ? null : (
+            <span className="pd-chain-summary-chevron" data-expanded={false}>
+              <IconChevronRight size={14} />
+            </span>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -30,6 +30,7 @@ export {
   ActivityStep,
   activitySummary,
   formatDuration,
+  LiveWorkRow,
   STILL_STATUSES,
   statusWord,
   summarizeActivity,
@@ -297,6 +298,8 @@ export {
   WebSearchResultItem,
   WebSearchResults,
 } from './components/web-search.tsx';
+export type { WorkingMarkProps } from './components/working-mark.tsx';
+export { WorkingMark } from './components/working-mark.tsx';
 export type { VariantProps, VariantSelection, VariantsConfig } from './define-variants.ts';
 export { defineVariants } from './define-variants.ts';
 

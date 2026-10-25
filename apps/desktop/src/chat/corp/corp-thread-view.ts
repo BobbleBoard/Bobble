@@ -68,6 +68,28 @@ export function corpChatView(input: CorpChatViewInput): CorpChatView {
   return { kind: 'starting' };
 }
 
+/**
+ * THE WORKING ROW'S WORDS while a corp run is on — never a blank chat.
+ *
+ * The user (2026-10-25), looking at a corp chat that showed only their own
+ * message for the whole run: "no user indication here or anything, should show
+ * some 'Orchestrating' or something. it absolutely can't be blank". The earlier
+ * removal ("this forming a plan bar just needs to go in it's entirety") was of
+ * a status BAR with the team listed under it; this is the one working row every
+ * chat has, with nothing under it. Null once the run is over: its answer takes
+ * the row's place.
+ */
+export function corpWorkingLabel(
+  view: CorpChatView,
+  situation: SituationState | null,
+): string | null {
+  if (view.kind === 'starting') return 'Getting started';
+  if (view.kind !== 'waiting') return null;
+  const status = situation?.status;
+  if (status === 'done' || status === 'aborted' || status === 'error') return null;
+  return 'Orchestrating';
+}
+
 /** True when the run has a build snapshot to open (drives the inline peek button). */
 export function corpPeekAvailable(situation: SituationState | null): boolean {
   if (situation === null) return false;

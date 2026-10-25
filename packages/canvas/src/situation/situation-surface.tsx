@@ -32,7 +32,7 @@ import type {
   OrgNodeView,
 } from '@bobble/coordination';
 import { plainError } from '@bobble/shared';
-import { ActivityRow, IconCheck, IconChevronDown, ShimmerText, Spinner } from '@bobble/ui';
+import { ActivityRow, IconCheck, IconChevronDown, ShimmerText, WorkingMark } from '@bobble/ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ExercisePanel } from './exercise-panel.tsx';
 import { PlanPanel } from './plan-panel.tsx';
@@ -270,14 +270,15 @@ export function SituationRoomSurface({
           data-state={live ? 'working' : state.status === 'blocked' ? 'blocked' : 'idle'}
           aria-hidden="true"
         >
+          {/* The app's own working mark while the run is live — the same one the
+              chat's working row and the chain heads carry, so all three read as
+              one thing happening. */}
           {state.status === 'done' ? (
             <IconCheck size={11} />
+          ) : live ? (
+            <WorkingMark size={12} />
           ) : (
-            <>
-              <span className="pd-sitroom-gem-glow" />
-              <span className="pd-sitroom-gem-ring" />
-              <span className="pd-sitroom-gem-core" />
-            </>
+            <span className="pd-sitroom-gem-core" />
           )}
         </span>
         <span className="pd-sitroom-phase">
@@ -337,7 +338,7 @@ export function SituationRoomSurface({
           ) : null}
           <RoomSection
             id="agents"
-            title="The team"
+            title="Team"
             summary={agentsSummary}
             live={busy > 0}
             open={secOpen('agents')}
@@ -392,18 +393,17 @@ function RoomSection({ id, title, summary, live, open, onToggle, children }: Roo
         aria-expanded={open}
         onClick={() => onToggle(id)}
       >
+        {/* The sidebar's section heads: a grey caption, its count at the right,
+            the fold chevron after it. The live gem that sat beside the title is
+            gone — the rows below say who is working, and a third blue dot in
+            one panel was noise. */}
+        <span className="pd-sitroom-sec-title" data-live={live || undefined}>
+          {title}
+        </span>
+        {summary !== undefined ? <span className="pd-sitroom-sec-summary">{summary}</span> : null}
         <span className="pd-sitroom-sec-chevron" data-open={open || undefined} aria-hidden="true">
           <IconChevronDown size={12} />
         </span>
-        <span className="pd-sitroom-sec-title">{title}</span>
-        {live ? (
-          <span className="pd-sitroom-gem pd-sitroom-sec-gem" data-state="working" aria-hidden>
-            <span className="pd-sitroom-gem-glow" />
-            <span className="pd-sitroom-gem-ring" />
-            <span className="pd-sitroom-gem-core" />
-          </span>
-        ) : null}
-        {summary !== undefined ? <span className="pd-sitroom-sec-summary">{summary}</span> : null}
       </button>
       <div className="pd-sitroom-sec-body" data-collapsed={!open || undefined}>
         <div className="pd-sitroom-sec-inner">{children}</div>
@@ -451,7 +451,11 @@ export function isGenerating(node: OrgNodeView): boolean {
   return !parked;
 }
 
-function agentStatusLine(node: OrgNodeView, elapsedMs?: number): string {
+function agentStatusLine(
+  node: OrgNodeView,
+  elapsedMs?: number,
+  waitingOn: readonly string[] = [],
+): string {
   switch (node.state) {
     case 'working':
       // A lead's "work" is coordination — say so instead of echoing an action…
@@ -461,6 +465,14 @@ function agentStatusLine(node: OrgNodeView, elapsedMs?: number): string {
         // "waiting" (D2). With no action it is coordinating its builders — say so.
         if (node.role === 'manager' && node.currentAction !== undefined) {
           return actionText(node.currentAction);
+        }
+        /* WHO, when it is known. "waiting for other subagents to finish" beside a
+           "• waiting" badge said one thing twice and named nobody (the user,
+           2026-10-25: the panel "has a ways to go"). */
+        if (waitingOn.length > 0) {
+          return waitingOn.length <= 2
+            ? `waiting on ${waitingOn.join(' and ')}`
+            : `waiting on ${waitingOn.length} of the team`;
         }
         return 'waiting for other subagents to finish';
       }
@@ -474,10 +486,43 @@ function agentStatusLine(node: OrgNodeView, elapsedMs?: number): string {
     /* Ran, and can be talked to again. Says how long it worked, because the
      * whole complaint was a row that hid the fact it had worked at all. */
     case 'waiting':
-      return durationOr(elapsedMs, 'waiting · worked', 'waiting');
+      return durationOr(elapsedMs, 'worked', '');
     default:
-      return 'queued';
+      // Not started: the badge beside it says "queued", once.
+      return '';
   }
+}
+
+/**
+ * THE TEAM AS A TREE — each lead with the people it briefed under it, the way
+ * the sidebar hangs the subchats (the user, 2026-10-25: "a little 'tree sort of
+ * thing' for subchats"). The root first; under each node its own reports,
+ * active first (the old flat order's rule, kept per level).
+ */
+export function treeRows(
+  nodes: readonly OrgNodeView[],
+): readonly { node: OrgNodeView; depth: number; last: boolean }[] {
+  const ids = new Set(nodes.map((n) => n.id));
+  const kids = new Map<string | undefined, OrgNodeView[]>();
+  for (const n of nodes) {
+    const parent = n.parentId !== undefined && ids.has(n.parentId) ? n.parentId : undefined;
+    const list = kids.get(parent) ?? [];
+    list.push(n);
+    kids.set(parent, list);
+  }
+  const out: { node: OrgNodeView; depth: number; last: boolean }[] = [];
+  const seen = new Set<string>();
+  const walk = (parent: string | undefined, depth: number): void => {
+    const level = orderSubagents(kids.get(parent) ?? []);
+    level.forEach((node, i) => {
+      if (seen.has(node.id)) return;
+      seen.add(node.id);
+      out.push({ node, depth, last: i === level.length - 1 });
+      walk(node.id, depth + 1);
+    });
+  };
+  walk(undefined, 0);
+  return out;
 }
 
 /** Active rows on top (the chat's order): working → blocked → waiting → queued → done → stopped. */
@@ -506,11 +551,12 @@ function orderSubagents(nodes: readonly OrgNodeView[]): readonly OrgNodeView[] {
     .map((entry) => entry.node);
 }
 
-/** The row's icon-slot glyph: the chat activity row's own marks — Spinner
- * while working (ActivityRow's running visual), a check when done, a quiet
- * hollow ring while queued / blocked / stopped. */
-function agentGlyph(state: OrgNodeView['state']): ReactNode {
-  if (state === 'working') return <Spinner size={13} />;
+/** The row's icon-slot glyph: the app's working mark while producing, a check
+ * when done, a quiet hollow ring while parked / queued / blocked / stopped. */
+function agentGlyph(state: OrgNodeView['state'], generating: boolean): ReactNode {
+  // The mark only on a row that is PRODUCING; a lead parked on its team holds
+  // the quiet ring, as its clock does not tick (see isGenerating).
+  if (generating) return <WorkingMark size={12} />;
   if (state === 'done') return <IconCheck size={13} />;
   return <span className="pd-sitroom-agent-dot" />;
 }
@@ -561,17 +607,19 @@ export function agentStopped(
 }
 
 function SubagentList({ nodes, onSelectNode, selectedNodeId, nodeTiming, now }: SubagentListProps) {
-  const ordered = orderSubagents(nodes);
-  if (ordered.length === 0) {
+  const rows = treeRows(nodes);
+  if (rows.length === 0) {
     return <div className="pd-sitroom-feed-empty">Waiting for the work to start…</div>;
   }
   return (
     <div className="pd-sitroom-agents" data-testid="subagent-list">
-      {ordered.map((node) => {
-        const working = node.state === 'working';
+      {rows.map(({ node, depth, last }) => {
         const generating = isGenerating(node);
         const elapsed = nodeElapsedMs(nodeTiming?.[node.id], now);
-        const line = agentStatusLine(node, elapsed);
+        const waitingOn = nodes
+          .filter((n) => n.parentId === node.id && isGenerating(n))
+          .map((n) => n.name);
+        const line = agentStatusLine(node, elapsed, waitingOn);
         return (
           <ActivityRow
             key={node.id}
@@ -579,14 +627,17 @@ function SubagentList({ nodes, onSelectNode, selectedNodeId, nodeTiming, now }: 
             data-testid="subagent-row"
             data-node-id={node.id}
             data-state={node.state}
+            data-depth={Math.min(depth, 3)}
+            data-last={last || undefined}
+            data-generating={generating || undefined}
             data-selected={selectedNodeId === node.id || undefined}
             aria-expanded={undefined}
             title={onSelectNode !== undefined ? `Watch ${node.name} live` : undefined}
-            icon={agentGlyph(node.state)}
+            icon={agentGlyph(node.state, generating)}
             label={
               <>
                 <strong className="pd-sitroom-agent-name">{node.name}</strong>
-                {working ? (
+                {line === '' ? null : generating ? (
                   <ShimmerText className="pd-sitroom-agent-action">{line}</ShimmerText>
                 ) : (
                   <span className="pd-sitroom-agent-action">{line}</span>
@@ -612,26 +663,16 @@ function SubagentList({ nodes, onSelectNode, selectedNodeId, nodeTiming, now }: 
                  * screen. Nothing is shown while it IS working — that already has
                  * the shimmer and the clock, and a badge there would be noise.
                  */}
-                {(working && !generating
-                  ? { word: 'waiting', tone: 'waiting' as const }
-                  : agentStopped(node.state)) !== null ? (
+                {/* A parked lead's line already says it is waiting and on whom,
+                    so it carries no second "waiting" beside it. */}
+                {agentStopped(node.state) !== null ? (
                   <span
                     className="pd-sitroom-agent-why"
-                    data-why={
-                      (working && !generating
-                        ? { word: 'waiting', tone: 'waiting' as const }
-                        : agentStopped(node.state)
-                      )?.tone
-                    }
+                    data-why={agentStopped(node.state)?.tone}
                     data-testid="subagent-why"
                   >
                     <span className="pd-sitroom-agent-why-dot" aria-hidden />
-                    {
-                      (working && !generating
-                        ? { word: 'waiting', tone: 'waiting' as const }
-                        : agentStopped(node.state)
-                      )?.word
-                    }
+                    {agentStopped(node.state)?.word}
                   </span>
                 ) : null}
               </>
