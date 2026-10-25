@@ -300,16 +300,16 @@ describe('"could not check" is not "broken"', () => {
    * That is five of the six corp benchmarks: Python, web, decks, documents.
    * Only Godot escaped, because Godot is the only runtime runtimeCheck drives.
    */
-  it('reports a non-Godot project as UNCHECKABLE, not as failing', () => {
-    const state = runtimeCheck(null, '/tmp');
+  it('reports a non-Godot project as UNCHECKABLE, not as failing', async () => {
+    const state = await runtimeCheck(null, '/tmp');
     expect(isUncheckable(state)).toBe(true);
     // The exact predicate the bump uses to decide "send it back".
     expect(!state.startsWith('It loaded with NO errors.') && !isUncheckable(state)).toBe(false);
   });
 
-  it('says the same for any runtime it does not drive', () => {
+  it('says the same for any runtime it does not drive', async () => {
     for (const rt of ['python', 'node', 'unity', 'blender']) {
-      expect(isUncheckable(runtimeCheck(rt, '/tmp'))).toBe(true);
+      expect(isUncheckable(await runtimeCheck(rt, '/tmp'))).toBe(true);
     }
   });
 
@@ -328,29 +328,29 @@ describe('testSuiteReport — a file named test_* with no tests in it', () => {
    */
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'bobble-tests-'));
 
-  it('is SILENT when the project has no test files at all', () => {
+  it('is SILENT when the project has no test files at all', async () => {
     const dir = path.join(tmp, 'no-tests');
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, 'main.py'), 'print(1)\n');
     // A task that never asked for tests must not be nagged about them.
-    expect(testSuiteReport(dir)).toBe('');
+    expect(await testSuiteReport(dir)).toBe('');
   });
 
-  it('reports zero-collected as the failure it is', () => {
+  it('reports zero-collected as the failure it is', async () => {
     const dir = path.join(tmp, 'fake-tests');
     mkdirSync(dir, { recursive: true });
     // Exactly the shape delivered: top-level script code, no test functions.
     writeFileSync(path.join(dir, 'test_thing.py'), 'x = 1\nprint("ran")\n');
-    const out = testSuiteReport(dir);
+    const out = await testSuiteReport(dir);
     expect(out).toContain('THERE ARE NONE');
     expect(out).toContain('test_*');
   });
 
-  it('passes a real suite through', () => {
+  it('passes a real suite through', async () => {
     const dir = path.join(tmp, 'real-tests');
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, 'test_ok.py'), 'def test_one():\n    assert 1 == 1\n');
-    const out = testSuiteReport(dir);
+    const out = await testSuiteReport(dir);
     expect(out).toContain('I ran your tests');
     expect(out).not.toContain('THERE ARE NONE');
   });

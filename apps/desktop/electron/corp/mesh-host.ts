@@ -24,7 +24,7 @@
  * is verified end-to-end only on a LIVE run — no unit test exercises a real model.
  */
 
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import nodePath from 'node:path';
@@ -96,6 +96,61 @@ import { repairNote, repairShadowTree } from './workspace-paths';
 
 const log = createLogger('desktop:corp');
 
+/**
+ * A CHILD PROCESS THAT DOES NOT FREEZE THE APP. The final check's runs — Godot's
+ * load, its crash test, a project's build script, pytest — used `spawnSync` in
+ * the main process, so the whole window stopped answering for as long as each
+ * took (up to 45 s for Godot, 120 s for a suite) on every final check. Same
+ * result shape as spawnSync's, so the readers did not change; a timeout is an
+ * error whose message says so.
+ */
+function runAsync(
+  cmd: string,
+  args: readonly string[],
+  opts: { cwd?: string; timeout: number },
+): Promise<{ stdout: string; stderr: string; status: number | null; error?: Error }> {
+  return new Promise((resolve) => {
+    let stdout = '';
+    let stderr = '';
+    let timedOut = false;
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn(cmd, [...args], { cwd: opts.cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (e) {
+      resolve({
+        stdout,
+        stderr,
+        status: null,
+        error: e instanceof Error ? e : new Error(String(e)),
+      });
+      return;
+    }
+    child.stdout?.on('data', (d) => {
+      stdout += String(d);
+    });
+    child.stderr?.on('data', (d) => {
+      stderr += String(d);
+    });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGTERM');
+    }, opts.timeout);
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      resolve({ stdout, stderr, status: null, error: e });
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      resolve({
+        stdout,
+        stderr,
+        status: code,
+        ...(timedOut ? { error: new Error(`${cmd} timed out (ETIMEDOUT)`) } : {}),
+      });
+    });
+  });
+}
+
 /** The ONLY string that means the project is fine. Everything else is a failure,
  * however it is worded — see the note in the bump. */
 export const CLEAN_LOAD = 'It loaded with NO errors.';
@@ -149,7 +204,7 @@ export function isUncheckable(state: string): boolean {
  * with `--quit-after` renders and exits by itself, which is the only reason this
  * is safe to do from a synchronous seam.
  */
-function crashComplaint(cwd: string): string | null {
+async function crashComplaint(cwd: string): Promise<string | null> {
   const movie = nodePath.join(tmpdir(), `pd-crash-${Date.now().toString(36)}.avi`);
   /*
    * OFF THE SCREEN AND OUT OF THE WAY. Drawing frames needs a real window (a
@@ -171,7 +226,7 @@ function crashComplaint(cwd: string): string | null {
       /* read-only project: run without it */
     }
   }
-  const r = spawnSync(
+  const r = await runAsync(
     'godot',
     [
       '--path',
@@ -185,7 +240,7 @@ function crashComplaint(cwd: string): string | null {
       '--quit-after',
       '20',
     ],
-    { encoding: 'utf8', timeout: 45_000 },
+    { timeout: 45_000 },
   );
   if (ownOverride) {
     try {
@@ -435,7 +490,7 @@ export function listProject(cwd: string): string {
  * Deliberately generic across ecosystems, and SILENT when there is nothing to
  * run: a task that never asked for tests must not be nagged about them.
  */
-export function testSuiteReport(cwd: string): string {
+export async function testSuiteReport(cwd: string): Promise<string> {
   const has = (re: RegExp): boolean => {
     const walk = (dir: string, depth: number): boolean => {
       if (depth > 2) return false;
@@ -462,9 +517,8 @@ export function testSuiteReport(cwd: string): string {
   };
 
   if (!has(/^(test_.*|.*_test)\.py$/i)) return '';
-  const res = spawnSync('python3', ['-m', 'pytest', '-q'], {
+  const res = await runAsync('python3', ['-m', 'pytest', '-q'], {
     cwd,
-    encoding: 'utf8',
     timeout: 120_000,
   });
   const out = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim();
@@ -687,7 +741,7 @@ export function hasProduct(cwd: string): boolean {
   return walk(cwd, 0);
 }
 
-export function runtimeCheck(runtime: string | null, cwd: string): string {
+export async function runtimeCheck(runtime: string | null, cwd: string): Promise<string> {
   if (runtime !== 'godot') return NO_CHECK;
   /*
    * BOTH STREAMS. Godot prints every error to STDERR and still exits 0, and
@@ -705,8 +759,7 @@ export function runtimeCheck(runtime: string | null, cwd: string): string {
    * naming rather than leaving to be discovered: if nextPrompt ever becomes
    * async, this should be the first thing moved off the main thread.
    */
-  const r = spawnSync('godot', ['--headless', '--quit', '--path', cwd], {
-    encoding: 'utf8',
+  const r = await runAsync('godot', ['--headless', '--quit', '--path', cwd], {
     // Kept SHORT because this blocks the main process (see the note above). A
     // load check that has not answered in 45s is a hang, not a slow project —
     // and adding a second godot call here made an over-long block visible as an
@@ -767,7 +820,7 @@ export function runtimeCheck(runtime: string | null, cwd: string): string {
      */
     const unrun = unattachedScripts(cwd);
     if (unrun.length > 0) return [`${unrun.length} problem(s):`, ...unrun].join('\n');
-    return crashComplaint(cwd) ?? CLEAN_LOAD;
+    return (await crashComplaint(cwd)) ?? CLEAN_LOAD;
   }
   /*
    * RUN THE BUILD SCRIPT AND SEE IF THAT FIXES IT.
@@ -784,10 +837,9 @@ export function runtimeCheck(runtime: string | null, cwd: string): string {
    */
   const sceneBroken = /\.tscn/i.test(text);
   if (sceneBroken) {
-    const ran = runBuildScript(cwd);
+    const ran = await runBuildScript(cwd);
     if (ran !== null) {
-      const retry = spawnSync('godot', ['--headless', '--quit', '--path', cwd], {
-        encoding: 'utf8',
+      const retry = await runAsync('godot', ['--headless', '--quit', '--path', cwd], {
         timeout: 45_000,
       });
       const after = `${retry.stdout ?? ''}\n${retry.stderr ?? ''}`
@@ -812,7 +864,7 @@ export function runtimeCheck(runtime: string | null, cwd: string): string {
         .join('\n');
     }
   }
-  return [`${errs.length} problem(s):`, errs.slice(0, 20).join('\n'), buildScriptReport(cwd)]
+  return [`${errs.length} problem(s):`, errs.slice(0, 20).join('\n'), await buildScriptReport(cwd)]
     .filter((part) => part !== '')
     .join('\n');
 }
@@ -832,14 +884,14 @@ export function runtimeCheck(runtime: string | null, cwd: string): string {
  * the model needs. Same principle as running the load check rather than asking
  * for it.
  */
-function runBuildScript(cwd: string): { name: string; report: string } | null {
-  const report = buildScriptReport(cwd);
+async function runBuildScript(cwd: string): Promise<{ name: string; report: string } | null> {
+  const report = await buildScriptReport(cwd);
   if (report === '') return null;
   const name = /I ALSO RAN YOUR ([\w./-]+)/.exec(report)?.[1] ?? 'build script';
   return { name, report };
 }
 
-function buildScriptReport(cwd: string): string {
+async function buildScriptReport(cwd: string): Promise<string> {
   /*
    * LOOK IN SUBDIRECTORIES. Run 26 put its build script at `scripts/build_game.gd`
    * and a top-level-only readdir missed it entirely — so the runner I had just
@@ -869,9 +921,8 @@ function buildScriptReport(cwd: string): string {
   find(cwd, '', 0, scripts);
   if (scripts.length === 0) return '';
   const name = scripts[0] as string;
-  const r = spawnSync('godot', ['--headless', '--script', name], {
+  const r = await runAsync('godot', ['--headless', '--script', name], {
     cwd,
-    encoding: 'utf8',
     timeout: 45_000,
   });
   const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
@@ -1961,7 +2012,7 @@ export function createMeshAgentHost(config: MeshAgentHostConfig): MeshAgentHost 
                       log.info('corp bump: work still out, no check yet', { agentId });
                       return undefined;
                     }
-                    const state = runtimeCheck(taskProfileRef.value.runtime, config.cwd);
+                    const state = await runtimeCheck(taskProfileRef.value.runtime, config.cwd);
                     const early = checkBump({
                       role: agent.role,
                       agentId,
@@ -2032,7 +2083,7 @@ export function createMeshAgentHost(config: MeshAgentHostConfig): MeshAgentHost 
                     // The harness runs the suite itself — see testSuiteReport.
                     // Empty when the project has no tests, so a task that never
                     // asked for any is never nagged about them.
-                    const tests = testSuiteReport(config.cwd);
+                    const tests = await testSuiteReport(config.cwd);
                     // Files nothing points at — see orphanReport. Also silent
                     // when there is nothing to say.
                     const orphans = orphanReport(config.cwd);
