@@ -173,15 +173,15 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-10-23</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>f897c8c5</b></span>
+    <span class="chip">Updated <b>2026-10-24</b></span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>3ee19c56</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
 
   <div class="glance">
     <div class="stat"><div class="k">Roadmap</div><div class="v">Step 1 of 6</div><div class="n">The corp harness has never run the 3D-game prompt end to end</div></div>
-    <div class="stat"><div class="k">Waiting on you</div><div class="v">10 items</div><div class="n">Installing the speed fix, the 3D weights, a Google round trip, 6-bit as default, a push, the loop fixes, a palette, D′, Bonsai and Turbo, CI</div></div>
+    <div class="stat"><div class="k">Waiting on you</div><div class="v">11 items</div><div class="n">Installing the build, queued messages under the working block, the 3D weights, a Google round trip, 6-bit as default, a push, the loop fixes, a palette, D′, Bonsai and Turbo, CI</div></div>
     <div class="stat"><div class="k">Reliability gaps</div><div class="v">8 open</div><div class="n">Loops, the 27B's cold start, compaction, swap</div></div>
     <div class="stat"><div class="k">Smaller bugs</div><div class="v">7 known</div><div class="n">None that blocks a task</div></div>
     <div class="stat"><div class="k">Roadmap step 4</div><div class="v">Rebuilt</div><div class="n">The quick panel, ⌘;, after your try</div></div>
@@ -190,6 +190,22 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>Canvas and overview together, no more fighting.</b> The browser page in the canvas is a separate window drawn over the app, and it only ever heard about size changes. Opening the overview moved the canvas sideways at the same width, so the page stayed behind, over the overview. It now follows moves too, and during a panel's slide the page shows as a still picture and goes live once, where the canvas settles; dragging the canvas edge still moves it live. At narrow widths the overview no longer docks for a moment and then jumps to floating. And, as you asked, the canvas is now always to the right of the overview: chat, overview, canvas.
+        <figure style="margin:10px 0 4px"><img src="images/canvas-page-follows.png" alt="Where the browser page was placed after opening the overview beside the canvas: before, over the overview; after, in the canvas" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+        <figure style="margin:10px 0 4px"><img src="images/chat-overview-canvas.png" alt="The chat, the overview panel and the canvas, left to right" style="width:100%;max-width:760px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>The bell, in sections.</b> Needs your input, Alerts, Tasks, Downloads and Loading each sit under a grey head in slightly bigger text; one with more than three rows folds from it with the arrow. Every row's words start on one line, a download is its name and amount over a thicker bar with full-size pause and stop, and nothing repeats its head ("Gemma 4 E4B" under Loading, a repo without its uploader's name, "Waiting" under Needs your input).
+        <figure style="margin:10px 0 4px"><img src="images/bell-sections.png" alt="The bell card before and after: tiny labels and long repo names, then grey section heads, aligned rows and the fold arrow on Downloads" style="width:100%;max-width:640px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>The dark accent is a true electric blue.</b> You asked why the card was purple: dark mode's #6b78ff read as lavender. It is #4e7ffd now (turned ten degrees toward blue at the same lightness, still not Apple's system blue); light mode's #4152f5 is unchanged.</li>
+      <li><b>Nothing below the working block.</b> While a chain is at work, everything the turn has shown (a chart being built, what it just presented, the cards of earlier steps) stands above it, so the working row is always the reply's last line. When the turn is done the cards go to the foot, after the words.
+        <figure style="margin:10px 0 4px"><img src="images/nothing-below-working.png" alt="A turn at work, before and after: the charts under "Rendering a line chart", then above it" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>Nemotron Dory 1.0 4B, running and compared.</b> It runs on NVIDIA's own llama.cpp, which Bobble builds the first time (upstream support is still a pull request). 25 tok/s at the file's 4 loops, 42 at 2, 62 at 1; two loops change about as much as Spark at 5-bit. In the same chats as the others, on screen: chart 8/8 in 2 calls, drawing 8/8, motion 7/7 in 7 calls, deck out of time after redrawing its chart three times. As careful with tools as Spark but 2–5× slower, so Spark stays the fast default; 2 loops is worth a second look. It also swapped the Mac: each loop keeps its own cache and the server kept 32 copies of its window state. Bobble now reads its real context cost and keeps 4 copies: in three replies the server stays at 8.4 GB instead of growing to 10.7, and the second reply's first word comes in 5.7 s instead of 32.8.
+        <figure style="margin:10px 0 4px"><img src="images/dory-motion.png" alt="Six frames of Dory's Tidewell title card on a teal gradient" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>Model runs are on screen for now</b>, as you asked; look checks stay hidden.</li>
+      <li class="earlier"><b>Earlier on 10-23:</b></li>
       <li><b>Spark-X2.6 4B is the fast default.</b> You asked how visual quality looks and which of Nanbeige, Qwen3.5 4B and Spark works best, then picked Spark. In headless chats with the same prompts it made the only clean deck, reached each tool in the fewest calls and was the quickest. Nanbeige was a fair second; Qwen3.5 fell into repeated failing calls, about 146 per chat. Spark is now the fast pick on every Mac up to 32 GB and the model a fresh install starts with, on llama.cpp. It sees no images, so vision comes from the balanced picks. The full write-up, with every picture, is its own page (Small-Model Bake-off).
         <figure style="margin:10px 0 4px"><img src="images/bakeoff-deck-spark.png" alt="Spark's four-slide deck about solar power: a title slide, a drivers flow, capacity bars, an outlook" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
       </li>
@@ -455,7 +471,8 @@
     <p class="sub">Decisions only you can make. Nothing else is blocked on you.</p>
     <div class="table decide">
       <div class="row head"><span>Decision</span><span>Options</span><span>Since</span></div>
-      <div class="row"><span class="t">Install the reply-speed fix</span><span class="d">Committed as <code>f897c8c5</code>: without it, low power's 30 tok/s floor has no speed to read. Installing quits Bobble, so it waits for a moment you are not using it.</span><span class="d">10-23</span></div>
+      <div class="row"><span class="t">Install the build</span><span class="d">Everything from <code>f897c8c5</code> (the reply-speed fix low power's floor needs) to <code>3ee19c56</code> (today's canvas, bell, accent, chat order and Dory) is committed, not installed. Installing quits Bobble, so it waits for a moment you are not using it.</span><span class="d">10-23</span></div>
+      <div class="row"><span class="t">Queued messages under the working block?</span><span class="d">A message sent while a turn runs shows as a dimmed bubble under the live reply, until it sends. To keep truly nothing under the working block, they could move up beside the composer instead.</span><span class="d">10-24</span></div>
       <div class="row"><span class="t">The 3D weights, for a 3D run</span><span class="d">The default 3D model is missing 8.5 GB of weights (Comfy-Org/TRELLIS.2 on Hugging Face). Yes downloads them and runs the 3D test on Spark.</span><span class="d">10-23</span></div>
       <div class="row"><span class="t">A Google round-trip test</span><span class="d">Upload one of our sample files as a Doc, Sheet and Slides deck, export them back and compare. It puts three files in your Drive.</span><span class="d">10-23</span></div>
       <div class="row"><span class="t">6-bit by default for the fast models?</span><span class="d">About 21% faster for Spark and Nanbeige with almost no drift from 8-bit, within the 6-bit floor. The files would be made on this Mac from the 8-bit ones, with no download.</span><span class="d">10-23</span></div>
@@ -518,6 +535,10 @@
       <div class="row"><span class="t">d1 decision models</span><span class="d">d1-3B untuned: grid zoom 9 of 20, directional moves 0 of 20. Tuning not started. d1-omni-600M (audio-visual) noted for later.</span><span class="pill" data-s="partly">Tested</span></div>
       <div class="row"><span class="t">Memory via Hindsight</span><span class="d">You called it "a good pick". There is a Memory prototype in the gallery.</span><span class="pill" data-s="partly">Prototype</span></div>
       <div class="row"><span class="t">Context Language Models (arXiv 2609.37725)</span><span class="d">The model edits its own context as a file. Suffix Cache Reuse keeps the KV cache valid after edits. Zero-shot works on Qwen3.6-27B, weaker on 9B without RL. Could ease our memory and window limits.</span><span class="pill" data-s="watch">Watch</span></div>
+      <div class="row"><span class="t">Nemotron-3.5-Bolt-E4B</span><span class="d">NVIDIA's post-train of Gemma 4 E4B: Q4_K_M 6.18 GB, a DFlash drafter of its own, 64K window. Noted 10-23, not downloaded.</span><span class="pill" data-s="watch">Watch</span></div>
+      <div class="row"><span class="t">Kapitsa engine</span><span class="d">An Apache-2.0 C++ engine with tree speculative decoding (KFlash); claims Qwen3.5 4B at 201 tok/s on an M4 Pro. Third-party: read its code and ask you before running it.</span><span class="pill" data-s="watch">Watch</span></div>
+      <div class="row"><span class="t">Visual grounding models</span><span class="d">Xiaomi Lens 0, Falcon Perception, LocateAnything, WeVisOne-VL-4B: for finding things on screen (computer use). Watch only, as you asked.</span><span class="pill" data-s="watch">Watch</span></div>
+      <div class="row"><span class="t">Dory at 2 loops</span><span class="d">42 tok/s with little drift from its 4. A second bake-off at 2 loops, and a loop setting, if it holds up.</span><span class="pill" data-s="todo">Idea</span></div>
       <div class="row"><span class="t">Sublinear attention, 5–10× faster decoding</span><span class="d">Expected in the next Qwen and Gemma releases (DeepSeek-style attention). It could give us a much better base model by the end of the year.</span><span class="pill" data-s="watch">Watch</span></div>
     </div>
   </section>

@@ -92,33 +92,34 @@
 </style>
 
 <div class="wrap">
-  <div class="eyebrow">Bobble · 22–23 October 2026 · M5 Pro, 24 GB</div>
+  <div class="eyebrow">Bobble · 22–24 October 2026 · M5 Pro, 24 GB</div>
   <h1>Small-Model Bake-off</h1>
-  <p class="lede">How the things Bobble makes look today (office files, Google import, motion graphics, drawings, charts, 3D), and which fast model makes them best: Spark-X2.6 4B, Nanbeige 4.2 3B or Qwen3.5 4B. Then how fast each runs, and what changed in the app along the way.</p>
+  <p class="lede">How the things Bobble makes look today (office files, Google import, motion graphics, drawings, charts, 3D), and which fast model makes them best: Spark-X2.6 4B, Nanbeige 4.2 3B, Qwen3.5 4B, and since 24 October NVIDIA's Nemotron Dory 1.0 4B. Then how fast each runs, and what changed in the app along the way.</p>
   <nav class="toc" aria-label="Sections">
-    <a href="#verdict">Verdict</a><a href="#office">Office files</a><a href="#google">Google import</a><a href="#motion">Motion</a><a href="#svg">Drawings and charts</a><a href="#threed">3D</a><a href="#speed">Speed</a><a href="#fixes">Fixes found</a><a href="#app">Your list</a><a href="#next">Open</a>
+    <a href="#verdict">Verdict</a><a href="#office">Office files</a><a href="#google">Google import</a><a href="#motion">Motion</a><a href="#svg">Drawings and charts</a><a href="#threed">3D</a><a href="#speed">Speed</a><a href="#dory">Dory</a><a href="#fixes">Fixes found</a><a href="#app">Your list</a><a href="#next">Open</a>
   </nav>
 
   <section id="verdict">
     <h2>Verdict</h2>
     <div class="verdict">
       <p><b>Spark-X2.6 4B is the best of the three on every area tested</b>, and it is now the fast default (the start model too). It reached the right tool in the fewest calls, made the only clean deck, and was the quickest. Nanbeige is a fair second once its drafter is on. Qwen3.5 4B fell into repeated failing calls (about 146 per chat) in this build.</p>
+      <p><b>Dory 1.0 4B, added 24 October, does not change that.</b> It reached each tool in as few calls as Spark (2 for the chart, 4 for the drawing, 7 for the motion card) and checked its own work. But it runs at 25 tok/s against Spark's 53–69, so each task took 2–5× as long, and the deck ran out of the 12 minutes before the .pptx was made.</p>
     </div>
     <div class="tablewrap">
       <table>
-        <thead><tr><th>Area</th><th>Spark-X2.6 4B</th><th>Nanbeige 4.2 3B</th><th>Qwen3.5 4B</th></tr></thead>
+        <thead><tr><th>Area</th><th>Spark-X2.6 4B</th><th>Nanbeige 4.2 3B</th><th>Qwen3.5 4B</th><th>Dory 1.0 4B</th></tr></thead>
         <tbody>
-          <tr><td>Deck (4 slides, in a chat)</td><td><span class="pill good">clean</span> 7/8, 420 s</td><td><span class="pill mixed">flawed</span> 5/8, cap</td><td><span class="pill poor">broken</span> 6/8, cap</td></tr>
-          <tr><td>Deck (office pipeline, same brief)</td><td><span class="pill good">best</span></td><td><span class="pill good">close</span></td><td><span class="pill mixed">weakest</span></td></tr>
-          <tr><td>Report (.docx)</td><td><span class="pill mixed">clean, thin</span></td><td><span class="pill mixed">clean, thin</span></td><td><span class="pill mixed">rich, one invented quote</span></td></tr>
-          <tr><td>Workbook (.xlsx)</td><td><span class="pill poor">poor</span></td><td><span class="pill poor">poor</span></td><td><span class="pill poor">poor</span></td></tr>
-          <tr><td>Motion title card</td><td><span class="pill good">7/7</span> 234 s, 7 calls</td><td><span class="pill good">6/7</span> 575 s, 19 calls</td><td><span class="pill mixed">3/7</span> 146 calls</td></tr>
-          <tr><td>SVG drawing</td><td><span class="pill mixed">8/8, weak drawing</span></td><td><span class="pill mixed">8/8, weak drawing</span></td><td><span class="pill poor">write loop</span></td></tr>
-          <tr><td>Bar chart</td><td><span class="pill good">7/8</span> 21 s</td><td><span class="pill good">8/8</span> 42 s</td><td><span class="pill poor">edit loop</span></td></tr>
+          <tr><td>Deck (4 slides, in a chat)</td><td><span class="pill good">clean</span> 7/8, 420 s</td><td><span class="pill mixed">flawed</span> 5/8, cap</td><td><span class="pill poor">broken</span> 6/8, cap</td><td><span class="pill poor">no file</span> 5/8, cap</td></tr>
+          <tr><td>Deck (office pipeline, same brief)</td><td><span class="pill good">best</span></td><td><span class="pill good">close</span></td><td><span class="pill mixed">weakest</span></td><td>not run</td></tr>
+          <tr><td>Report (.docx)</td><td><span class="pill mixed">clean, thin</span></td><td><span class="pill mixed">clean, thin</span></td><td><span class="pill mixed">rich, one invented quote</span></td><td>not run</td></tr>
+          <tr><td>Workbook (.xlsx)</td><td><span class="pill poor">poor</span></td><td><span class="pill poor">poor</span></td><td><span class="pill poor">poor</span></td><td>not run</td></tr>
+          <tr><td>Motion title card</td><td><span class="pill good">7/7</span> 234 s, 7 calls</td><td><span class="pill good">6/7</span> 575 s, 19 calls</td><td><span class="pill mixed">3/7</span> 146 calls</td><td><span class="pill good">7/7</span> 599 s, 7 calls</td></tr>
+          <tr><td>SVG drawing</td><td><span class="pill mixed">8/8, weak drawing</span></td><td><span class="pill mixed">8/8, weak drawing</span></td><td><span class="pill poor">write loop</span></td><td><span class="pill mixed">8/8, weak drawing</span> 426 s</td></tr>
+          <tr><td>Bar chart</td><td><span class="pill good">7/8</span> 21 s</td><td><span class="pill good">8/8</span> 42 s</td><td><span class="pill poor">edit loop</span></td><td><span class="pill good">8/8</span> 108 s, 2 calls</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="note">Each chat ran the app headless, one model at a time, with the same prompts and a 12-minute cap. Scores are the deep-tasks checks: the right tool, a file of the right kind, shown in the chat, no tool errors. Fixes found mid-run were rerun where they changed the outcome.</p>
+    <p class="note">Each chat ran the app headless, one model at a time, with the same prompts and a 12-minute cap. Scores are the deep-tasks checks: the right tool, a file of the right kind, shown in the chat, no tool errors. Fixes found mid-run were rerun where they changed the outcome. Dory's chats ran on screen (your rule for model runs since 24 October).</p>
   </section>
 
   <section id="office">
@@ -206,6 +207,31 @@
       <li><b>Nanbeige's drafter had never run in the app:</b> on the app's pinned llama.cpp its first request crashed, and only Calibrate ever used a drafter. Now a drafter on disk is the default, and Nanbeige runs on the newer llama.cpp: 35.7 → 57.1 tok/s.</li>
       <li><b>80 tok/s:</b> 8-bit Spark is 53 and Nanbeige with DSpark is 57. 4-bit gets Spark to 79, but its outputs drift from the 8-bit original. 6-bit is the cheap win: 65 tok/s for both, with almost no drift, and within the app's rule that small models never go below 6-bit. The rest of the way needs MLX 4-bit with the drafters (a download), or a drafter trained for Spark (none exists; its tokenizer is its own).</li>
       <li><b>In the app, measured:</b> Nanbeige comes up on the newer llama.cpp with DSpark; Spark ran 42 tok/s at full speed. The low-power runs could not finish: your Bobble had Nanbeige loaded at a 98k window (about 13 GB), and a second model beside it ran out of GPU memory. They need the Mac to itself.</li>
+    </ul>
+  </section>
+
+
+  <section id="dory">
+    <h2>Nemotron Dory 1.0 4B</h2>
+    <p class="sub">NVIDIA's looped 4B (released 16 October): 16 input layers, a block of 40 run <code>num_loops</code> times (4 in the file), 16 output layers. Upstream llama.cpp cannot read it yet (pull request #30306 is open), so it runs on NVIDIA's own llama.cpp, which Bobble builds from source the first time it starts. The one published file is 5-bit (3.67 GB).</p>
+    <h3>Speed, and what fewer loops cost</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Loops</th><th class="num">Full speed</th><th class="num">Share 0.5</th><th class="num">Drift from 4 loops (KL)</th><th class="num">Same top token</th></tr></thead>
+      <tbody>
+        <tr><td>4 (the file's)</td><td class="num">25.3</td><td class="num">11.8</td><td class="num">–</td><td class="num">100%</td></tr>
+        <tr><td>2</td><td class="num">42.5</td><td class="num">18.8</td><td class="num">0.022</td><td class="num">91.0%</td></tr>
+        <tr><td>1</td><td class="num">61.7</td><td class="num">27.1</td><td class="num">0.109</td><td class="num">81.3%</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">tok/s, speed-matrix with <code>--override-kv dory.num_loops=int:N</code>; n-gram drafting added nothing. On the PR's older commit of 16 October it was 6–17 tok/s; NVIDIA's placement fixes since are worth about 4×. Two loops cost about what Spark loses at 5-bit, for 68% more speed.</p>
+    <h3>What it made</h3>
+    <figure><img src="img/dory-motion.png" alt="Six frames of Dory's title card: TIDEWELL sharpening out of a blur on a teal gradient, then the tagline typing on."><figcaption><b>Motion</b>: on brand, the title sharpening out of a blur and the tagline typing on, in 7 calls. It chose a portrait card (1088×1536) where Spark chose 1280×720.</figcaption></figure>
+    <figure><img src="img/dory-chart.png" alt="Two bar charts of units sold by year: Dory's on the left with a subtitle and 12k labels, Spark's on the right."><figcaption><b>Chart</b>, Dory left, Spark right: both right; Dory's adds a subtitle. (Spark's ran before the "12k" label fix.)</figcaption></figure>
+    <figure><img src="img/dory-bicycle.png" alt="Two weak bicycle drawings: Dory's blue blob with zigzags on the left, Spark's grey spectacles-like shape on the right."><figcaption><b>Drawing</b>, Dory left, Spark right: both weak. The drawing model (OmniSVG) is the limit, whichever model asks.</figcaption></figure>
+    <ul>
+      <li><b>The deck:</b> it drew the capacity chart three times, catching its own mistyped year lists (2023 left out, then 2019 twice), and the 12 minutes ran out before the .pptx.</li>
+      <li><b>Memory, fixed on the way:</b> at a 32k window its server grew to 11.5 GB and the Mac swapped hard. Each loop keeps its own cache, and llama-server saved up to 32 copies of its window state (452 MiB each) per conversation; the app had also read its context cost as 288 KiB a token. Now the app reads Dory's real layout (96 KiB a token), keeps 4 window copies for a state that large, and caps the saved conversations below 64k too. In the app, three replies: server 8.1 → 10.7 GB growing before, 8.4 GB flat after; the second reply's first token 32.8 s before, 5.7 s after; the automatic window 32k → 96k.</li>
+      <li><b>Where it stands:</b> a careful tool user but too slow for the fast tier at 4 loops. At 2 loops (42 tok/s) it is worth a second bake-off; the app does not offer a loop setting yet.</li>
     </ul>
   </section>
 
