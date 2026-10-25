@@ -183,6 +183,37 @@ export const useQueueExplainer = create<{ open: boolean; setOpen: (open: boolean
 );
 
 /**
+ * WHETHER A SEND ABOUT TO HAPPEN WAITS, and why — the composer's rule, here so
+ * every way into the chat keeps it (the viewer's "Ask for a change" too).
+ *
+ * Queue ONLY in the pre-first-token window — the dispatch→agent_start gap
+ * (`promptInFlight`) or the current turn's assistant existing but still EMPTY:
+ * that is the only place a second send reorders ahead of the reply. Once the
+ * turn has produced content (or paused on a question), the send goes through,
+ * so it can never get stuck behind a turn that never goes idle. A different
+ * chat streaming in the background (pi is busy elsewhere) and a model still
+ * loading queue too. Null: send now.
+ */
+export function queueReasonForSend(): QueueReason | null {
+  const piState = usePiStore.getState();
+  const streamingAssistant = piState.messages.find(
+    (m) => m.kind === 'assistant' && m.isStreaming === true,
+  );
+  const streamEmpty =
+    streamingAssistant !== undefined &&
+    streamingAssistant.kind === 'assistant' &&
+    !streamingAssistant.blocks.some((b) =>
+      b.type === 'text' ? b.text.length > 0 : b.type === 'thinking' ? b.thinking.length > 0 : true,
+    );
+  const bgBusy = piState.bgRun?.streaming === true;
+  const modelLoading = assessCurrentSend(piState.promptInFlight).reason.kind === 'model-loading';
+  if (!(piState.promptInFlight || streamEmpty || bgBusy || modelLoading)) return null;
+  // Snapshot WHY it waits (same-model wait vs a model swap vs a model that won't
+  // fit), for the faded queued line and the "Why isn't my message sending?" modal.
+  return assessCurrentSend(piState.promptInFlight || streamEmpty || bgBusy).reason;
+}
+
+/**
  * Classify the send about to happen, reading the live model selection, the loaded
  * model, and this machine's RAM. Imperative (`getState`) so the composer can call
  * it inside its submit handler. `turnInFlight` says whether a reply is already

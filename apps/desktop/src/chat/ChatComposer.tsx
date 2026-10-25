@@ -51,7 +51,7 @@ import {
   unsendLastSend,
 } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
-import { assessCurrentSend, useQueueExplainer } from '../state/running-chats';
+import { queueReasonForSend, useQueueExplainer } from '../state/running-chats';
 import {
   corpForceEnabled,
   productionHarnessEnabled,
@@ -428,7 +428,7 @@ export function ChatComposer({
   const blindness = useImageBlindness();
   const blindToImages = blindness !== null;
   /* A picture chip double-clicked opens in the image viewer (media/picture-viewer.tsx). */
-  const picture = usePictureViewer();
+  const picture = usePictureViewer('photo');
   /*
    * SELECTION, UNDO AND THE CLIPBOARD for attachments — the user: "cmd/ctrl Z needs
    * to be able to undo accidental file removals, clicking a file needs to
@@ -1484,40 +1484,10 @@ export function ChatComposer({
     // turn_start and streams in at the end), which is the "response pushed below
     // my new message" reorder. Queued messages drain as their own sequential
     // turns once the current one ends → [msg1, reply1, msg2, reply2].
+    // Queue only in the pre-first-token window, behind another chat's turn, or
+    // while the model loads — the rule and why are queueReasonForSend's.
     const piState = usePiStore.getState();
-    // Queue ONLY during the pre-first-token window — the dispatch→agent_start gap
-    // (promptInFlight) or the current turn's assistant existing but still EMPTY.
-    // That's the only place a 2nd send reorders ahead of the reply. Once the turn
-    // has produced content (or paused on a question), the send goes THROUGH — so it
-    // can never get stuck behind a turn that never goes idle (ask_user pause / a
-    // long multi-step turn where isStreaming stays true).
-    const streamingAssistant = piState.messages.find(
-      (m) => m.kind === 'assistant' && m.isStreaming === true,
-    );
-    const streamEmpty =
-      streamingAssistant !== undefined &&
-      streamingAssistant.kind === 'assistant' &&
-      !streamingAssistant.blocks.some((b) =>
-        b.type === 'text'
-          ? b.text.length > 0
-          : b.type === 'thinking'
-            ? b.thinking.length > 0
-            : true,
-      );
-    // A DIFFERENT chat streaming in the background also means pi is busy — this send
-    // must queue (and drain once that chat finishes + pi switches here), never
-    // dispatch into the background session.
-    const bgBusy = piState.bgRun?.streaming === true;
-    /*
-     * A MODEL THAT IS STILL LOADING IS A REASON TO QUEUE TOO.
-     *
-     * The user: "I wanted while a model is loading now (not prefill) for messages to
-     * appear as queued." Before this, a send during the load looked accepted and
-     * then sat in the composer's own limbo — the message was gone from the box
-     * and nothing had happened to it. Queued says the true thing: it will go,
-     * and what it is waiting on is the machine.
-     */
-    const modelLoading = assessCurrentSend(piState.promptInFlight).reason.kind === 'model-loading';
+    const reason = queueReasonForSend();
     // From here the message is really going — queued or sent — so ⌘Z can take
     // it back (bash, slash commands and corp follow-ups returned above).
     unsendRef.current = {
@@ -1528,12 +1498,7 @@ export function ChatComposer({
       draft,
       attachments: sentAttachments,
     };
-    if (piState.promptInFlight || streamEmpty || bgBusy || modelLoading) {
-      // Snapshot WHY it's waiting (same-model wait vs a model swap vs a model that
-      // won't fit) so the faded queued line + the "Why isn't my message sending?"
-      // modal can explain it instead of leaving a non-technical user on a silent
-      // cooldown. A turn is in flight here, so turnInFlight = true.
-      const { reason } = assessCurrentSend(piState.promptInFlight || streamEmpty || bgBusy);
+    if (reason !== null) {
       piState.enqueueSend({
         text: echo,
         images: imageUris,

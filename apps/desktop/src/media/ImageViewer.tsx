@@ -84,11 +84,18 @@ import {
 import { ModuleCard } from './ModuleCard';
 import { copyFile, exportFile, revealFile, startFileDrag } from './media-actions';
 import { PendingMediaCard } from './PendingMediaCard';
-import { sendToChat } from './send-to-chat';
+import { editsWithImageModel, type PictureOrigin, pictureOrigin } from './picture-origin';
+import { askForChange, sendToChat } from './send-to-chat';
 
 export interface ImageViewerProps {
   readonly item: ThreadMediaItem;
   readonly onClose: () => void;
+  /**
+   * What made the picture, when the opener knows (a photo of yours); otherwise
+   * read from its path. It decides the bar: an edit, or a change asked of the
+   * chat (picture-origin.ts).
+   */
+  readonly origin?: PictureOrigin;
 }
 
 /** The bar's distance from the window's bottom edge (image-viewer.css). */
@@ -101,7 +108,10 @@ const BAR_BOTTOM = 14;
  */
 const BAR_AIR = 44;
 
-export function ImageViewer({ item, onClose }: ImageViewerProps): JSX.Element {
+export function ImageViewer({ item, onClose, origin }: ImageViewerProps): JSX.Element {
+  // A card that knows the image model behind it is that model's, whatever the
+  // file is called now.
+  const madeBy = origin ?? (item.model !== undefined ? 'generated' : pictureOrigin(item.path));
   const original = useMemo<ImageVersion>(
     () => ({ path: item.path, name: item.name, label: 'Original' }),
     [item.path, item.name],
@@ -167,7 +177,11 @@ export function ImageViewer({ item, onClose }: ImageViewerProps): JSX.Element {
             onSelect={(i) => selectVersion(original, i)}
           />
         ) : null}
-        <EditBar original={original} picture={pictureRef} barRef={barRef} />
+        {editsWithImageModel(madeBy) ? (
+          <EditBar original={original} picture={pictureRef} barRef={barRef} />
+        ) : (
+          <AskBar item={item} barRef={barRef} onAsked={onClose} />
+        )}
         <Tooltip label="Close" kbd="Esc" side="left">
           <button
             type="button"
@@ -462,6 +476,62 @@ function ViewerHistory({
         ))}
       </ol>
     </nav>
+  );
+}
+
+/**
+ * THE ASK BAR — the same composer, for a picture no image model drew: a chart,
+ * a drawing, a page, a screenshot, an animation's frame (picture-origin.ts).
+ * The image model would repaint it and garble what made it, so the words go to
+ * the chat as a message, naming the file, and the viewer closes onto it.
+ */
+function AskBar({
+  item,
+  barRef,
+  onAsked,
+}: {
+  item: ThreadMediaItem;
+  /** The bar itself, which the room measures to fit the picture above it. */
+  barRef: RefObject<HTMLDivElement | null>;
+  onAsked: () => void;
+}): JSX.Element {
+  const [text, setText] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    inputRef.current?.focus({ preventScroll: true });
+  }, []);
+  const canAsk = text.trim().length > 0;
+  return (
+    <div ref={barRef} className="pd-viewer-bar" data-testid="viewer-bar" data-bar="ask">
+      <form
+        className="pd-studio-composer pd-viewer-composer"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!canAsk) return;
+          void askForChange(item, text);
+          onAsked();
+        }}
+      >
+        <input
+          ref={inputRef}
+          className="pd-studio-prompt pd-focusable"
+          data-testid="viewer-ask-input"
+          aria-label="Ask for a change"
+          placeholder="Ask for a change"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <Button
+          type="submit"
+          variant="accent"
+          className="pd-studio-run-btn"
+          data-testid="viewer-ask-run"
+          disabled={!canAsk}
+        >
+          Ask
+        </Button>
+      </form>
+    </div>
   );
 }
 

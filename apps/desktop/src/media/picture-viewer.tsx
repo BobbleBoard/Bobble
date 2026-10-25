@@ -18,6 +18,7 @@
 import { type ReactNode, useCallback, useState } from 'react';
 import type { ThreadMediaItem } from '../chat/thread-media';
 import { lazyRoute } from '../RouteBoundary';
+import type { PictureOrigin } from './picture-origin';
 
 /*
  * Lazy, because it brings the 3D studio's stylesheet for the rail and the
@@ -70,7 +71,7 @@ export async function viewablePath(source: PictureSource): Promise<string | null
  * mounts the viewer on it, resolving false when there was no file to be had
  * (the caller keeps whatever it did before); `viewer` is what to render.
  */
-export function usePictureViewer(): {
+export function usePictureViewer(origin?: PictureOrigin): {
   open: (source: PictureSource, name: string) => Promise<boolean>;
   viewer: ReactNode;
 } {
@@ -82,5 +83,11 @@ export function usePictureViewer(): {
     return true;
   }, []);
   const close = useCallback(() => setItem(null), []);
-  return { open, viewer: item !== null ? <ImageViewer item={item} onClose={close} /> : null };
+  return {
+    open,
+    viewer:
+      item !== null ? (
+        <ImageViewer item={item} onClose={close} {...(origin !== undefined ? { origin } : {})} />
+      ) : null,
+  };
 }

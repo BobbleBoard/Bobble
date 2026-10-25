@@ -24,7 +24,9 @@ import { useDropStore } from '../chat/composer/drop-store';
 import { withPath } from '../chat/composer/file-paths';
 import type { MediaKind } from '../chat/thread-media';
 import { exitModality } from '../state/modality-store';
+import { sendPrompt } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
+import { queueReasonForSend } from '../state/running-chats';
 
 /** Best-effort MIME from the extension — `File` needs one to be recognised as
  * an image, and a blob fetched from `pd-file://` may arrive as octet-stream. */
@@ -81,4 +83,30 @@ export async function sendToChat(item: SendToChatItem): Promise<'attached' | 'pa
   usePiStore.setState({ composerText: `${item.path} ` });
   exitModality();
   return 'path';
+}
+
+/**
+ * ASK THE CHAT FOR A CHANGE to something it made — the viewer's bar under a
+ * picture no image model drew (picture-origin.ts): a chart, a drawing, a page,
+ * an animation's frame. The chat made it with a tool or code, so the chat is
+ * what can change it; the image model would only repaint it.
+ *
+ * It goes as a message of yours, naming the file the way the chat knows it (by
+ * its place in the chat's folder when it is there), and waits its turn exactly
+ * as a typed message would (queueReasonForSend).
+ */
+export async function askForChange(item: { readonly path: string }, words: string): Promise<void> {
+  const change = words.trim();
+  if (change === '') return;
+  const cwd = (usePiStore.getState().session?.cwd ?? '').replace(/\/+$/, '');
+  const where =
+    cwd !== '' && item.path.startsWith(`${cwd}/`) ? item.path.slice(cwd.length + 1) : item.path;
+  const text = `Change ${where}: ${change}`;
+  exitModality();
+  const reason = queueReasonForSend();
+  if (reason !== null) {
+    usePiStore.getState().enqueueSend({ text, images: [], reason });
+    return;
+  }
+  await sendPrompt(text);
 }

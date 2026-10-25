@@ -33,7 +33,7 @@ export function UserImage({
   name?: string;
 }): ReactNode {
   const [plain, setPlain] = useState(false);
-  const { open, viewer } = usePictureViewer();
+  const { open, viewer } = usePictureViewer('photo');
   /*
    * A PICTURE THE MODEL COULD NOT READ SAYS SO, FOREVER.
    *
