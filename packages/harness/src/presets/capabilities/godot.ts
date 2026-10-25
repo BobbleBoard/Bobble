@@ -18,10 +18,16 @@ export const godot: Capability = {
   summary:
     'Godot, when they name it: make a project, build scenes with GDScript, run the game ' +
     'headless, check it for errors and render a picture of it.',
+  /* START FROM godot_new: its main scene already runs main.gd, so a small game
+     is written in one script, nodes made in code. MEASURED, corp run 2 of
+     2026-10-25: told to "build with godot_script … ResourceSaver", a 4B spent
+     seventy calls trying to attach a script to a scene that way. */
   guidance:
-    'Work on the project folder, not the editor. Read a scene before changing it, build with ' +
-    'godot_script (save scenes with ResourceSaver), then godot_check and godot_run; after a ' +
-    'visible change, godot_shot and look at the picture before saying it is done. Ask ' +
-    'godot_api for a method rather than guessing it.',
+    'Work on the project folder, not the editor. Start a new game with godot_new: its main ' +
+    'scene already runs main.gd, so write the game there, making nodes in code with ' +
+    'add_child. To change an existing scene, read it first, edit it with godot_script ' +
+    '(save with ResourceSaver). Then godot_check and godot_run; after a visible change, ' +
+    'godot_shot and look at the picture before saying it is done. Ask godot_api for a ' +
+    'method rather than guessing it.',
   tools: [...GODOT_TOOLS],
 };

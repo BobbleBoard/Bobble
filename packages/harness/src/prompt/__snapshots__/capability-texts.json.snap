@@ -198,7 +198,7 @@
   {
    "name": "godot",
    "summary": "Godot, when they name it: make a project, build scenes with GDScript, run the game headless, check it for errors and render a picture of it.",
-   "guidance": "Work on the project folder, not the editor. Read a scene before changing it, build with godot_script (save scenes with ResourceSaver), then godot_check and godot_run; after a visible change, godot_shot and look at the picture before saying it is done. Ask godot_api for a method rather than guessing it.",
+   "guidance": "Work on the project folder, not the editor. Start a new game with godot_new: its main scene already runs main.gd, so write the game there, making nodes in code with add_child. To change an existing scene, read it first, edit it with godot_script (save with ResourceSaver). Then godot_check and godot_run; after a visible change, godot_shot and look at the picture before saying it is done. Ask godot_api for a method rather than guessing it.",
    "tools": [
     "godot_new",
     "godot_scene",
@@ -314,8 +314,8 @@
   },
   {
    "name": "godot",
-   "schemas": "\"godot\" is on, and takes effect on your NEXT reply: godot_new, godot_scene, godot_script, godot_run, godot_check, godot_shot, godot_api.\n\nThey are NOT callable in this reply — calling one now returns \"tool not found\". Finish this reply with what you can already do, or stop and say what you are about to do with them; they will be in your tool list from your next reply onward, and stay there.\n\nWork on the project folder, not the editor. Read a scene before changing it, build with godot_script (save scenes with ResourceSaver), then godot_check and godot_run; after a visible change, godot_shot and look at the picture before saying it is done. Ask godot_api for a method rather than guessing it.",
-   "cli": "\"godot\" is available NOW, as `godot` — it always was, and it stays. Run `godot --help` to see what it does.\n\nNothing is pending and nothing changed: these are commands, not a tool list, so use them in THIS reply rather than stopping to announce them.\n\nWork on the project folder, not the editor. Read a scene before changing it, build with godot_script (save scenes with ResourceSaver), then godot_check and godot_run; after a visible change, godot_shot and look at the picture before saying it is done. Ask godot_api for a method rather than guessing it.",
+   "schemas": "\"godot\" is on, and takes effect on your NEXT reply: godot_new, godot_scene, godot_script, godot_run, godot_check, godot_shot, godot_api.\n\nThey are NOT callable in this reply — calling one now returns \"tool not found\". Finish this reply with what you can already do, or stop and say what you are about to do with them; they will be in your tool list from your next reply onward, and stay there.\n\nWork on the project folder, not the editor. Start a new game with godot_new: its main scene already runs main.gd, so write the game there, making nodes in code with add_child. To change an existing scene, read it first, edit it with godot_script (save with ResourceSaver). Then godot_check and godot_run; after a visible change, godot_shot and look at the picture before saying it is done. Ask godot_api for a method rather than guessing it.",
+   "cli": "\"godot\" is available NOW, as `godot` — it always was, and it stays. Run `godot --help` to see what it does.\n\nNothing is pending and nothing changed: these are commands, not a tool list, so use them in THIS reply rather than stopping to announce them.\n\nWork on the project folder, not the editor. Start a new game with godot_new: its main scene already runs main.gd, so write the game there, making nodes in code with add_child. To change an existing scene, read it first, edit it with godot_script (save with ResourceSaver). Then godot_check and godot_run; after a visible change, godot_shot and look at the picture before saying it is done. Ask godot_api for a method rather than guessing it.",
    "none": "The \"godot\" capability is not available in this build — none of its tools are installed. Say so plainly rather than pretending to use it."
   },
   {
@@ -636,7 +636,7 @@
   {
    "name": "godot",
    "summary": "Godot, when they name it: make a project, build scenes with GDScript, run the game headless, check it for errors and render a picture of it.",
-   "guidance": "Work on the project folder, not the editor. Read a scene before changing it, build with godot_script (save scenes with ResourceSaver), then godot_check and godot_run; after a visible change, godot_shot and look at the picture before saying it is done. Ask godot_api for a method rather than guessing it.",
+   "guidance": "Work on the project folder, not the editor. Start a new game with godot_new: its main scene already runs main.gd, so write the game there, making nodes in code with add_child. To change an existing scene, read it first, edit it with godot_script (save with ResourceSaver). Then godot_check and godot_run; after a visible change, godot_shot and look at the picture before saying it is done. Ask godot_api for a method rather than guessing it.",
    "tools": [
     "godot_new",
     "godot_scene",
