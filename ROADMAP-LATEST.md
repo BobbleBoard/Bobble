@@ -131,6 +131,34 @@ non-Darwin, no linux/win electron-builder target). The expensive part is that
 rather than ports. Two seams are already indirected and would carry most of the
 clustering: `ComfyClient.resolveOrigin()` and the inference `baseUrl`.
 
+**How long a Linux (Ubuntu) port is — sized 2026-10-25.** Measured over the
+tree: about 25k of ~260k lines of TypeScript and Swift are Mac-only — the
+`pi-mac` helper (9.5k Swift + 1.2k TS), computer use (4.8k), the Apple
+connectors (6k), the MLX and Apple Foundation Models providers (2k) — plus
+~40 files that call `pi-mac`, `osascript`, `/Applications/` or a `darwin`
+check. Three stages, each usable on its own:
+1. **Chat, corp harness, Blender, Godot, browser — about a week.** The three
+   blockers above, plus: the guardian's memory signal from `/proc/pressure`
+   (PSI) instead of `vm_stat`/`memory_pressure`; `xdg-open` for `open`; XDG
+   paths; Electron's safeStorage on libsecret; Blender/Godot found on Linux
+   paths; the HyperFrames seal on `bwrap --unshare-net` instead of
+   `sandbox-exec`. llama.cpp on CUDA/Vulkan is already the engine there.
+2. **Generation on CUDA — about a week.** ComfyUI is cross-platform and
+   faster on CUDA than MPS; the MLX-only pieces (mflux image, the MLX TRELLIS
+   sidecar, MLX dictation) get their CUDA paths (ComfyUI Qwen-Image, native
+   TRELLIS.2, NeMo/ONNX Parakeet). Low power's fan steering has no Linux
+   equivalent and turns off.
+3. **Computer use — three to four weeks, X11 first.** A new implementation of
+   what `pi-mac` does (screenshots, AT-SPI accessibility tree, synthetic
+   input, per-window targeting). Wayland is harder: input and capture go
+   through portals and libei, with a permission prompt per session. The Apple
+   connectors have no Linux counterpart; Google's and the browser cover most.
+So roughly two weeks to a Linux build that does everything but drive the
+desktop, five to six with computer use. Windows is the same shape with UI
+Automation in place of AT-SPI. A Linux box is also the 3090 Ti, so stage 1 is
+what lets that machine serve models to the Mac (clustering) and run Bobble's
+own harness for training data.
+
 ## 6. Autonomous fine-tuning / specialising models
 
 **Strictly after 5.** It needs the other hardware and the machine-to-machine
@@ -216,6 +244,63 @@ DSpark's 1.89. A Qwen3.5-4B checkpoint is out, but the release is inference
 code for CUDA only; its training framework (LiteSpec) is not public yet.
 Needs a port to llama.cpp or MLX before Bobble can use it.
 
+### Vision for Spark-X2.6 (the user, 2026-10-25)
+
+The user: "an extreme problem is a lack of vision. it is an absolute must
+practically to get this working with vision, I would suggest the 400m moonshot
+ViT and then we train with a lot of data from successful harness runs that use
+various connectors and tasks and have vision be interleaved very naturally
+within those". They want to jump-start fine-tuning soon, with Spark.
+
+**What Spark is.** Read from the GGUF: architecture `spark2_5`, 36 layers,
+2560 wide, GQA 16/4, sliding window 512 on three layers of four, 1M context,
+its own 131k tokenizer, base `XHToken/Spark-X2.5-4B-Base`, Apache-2.0. Text
+only: no vision tower, no projector. So vision is a graft, LLaVA-style: an
+encoder, a small projector into Spark's 2560-wide embedding space, and
+training.
+
+**Why MoonViT-SO-400M is a good encoder for us.** It is Kimi-VL's encoder,
+released on its own (`moonshotai/MoonViT-SO-400M`, ~417M parameters,
+continued from SigLIP-SO-400M, 1152-wide, 14 px patches) and it reads images
+at their NATIVE resolution and aspect ratio. Screenshots, slides and renders
+are most of what this harness looks at, and those are wide and full of small
+text; a fixed 384² square crushes them. llama.cpp's multimodal library
+already runs it (Kimi-VL support in mtmd, ggml-org/llama.cpp#15458), so a
+Spark + MoonViT build could ship through the engine we already use, as a
+text GGUF plus an `mmproj` file, once the projector is trained and converted.
+Cost to watch: a 1280×800 screenshot is ~5,200 patches, ~1,300 tokens after
+the 2×2 merge; the pixel cap is a prefill decision (see the prefill rule).
+
+**The training, in stages (one 3090 Ti is enough for all of it).**
+1. **Align the projector, everything else frozen.** MoonViT frozen, Spark
+   frozen, only the MLP projector trains, on general image–text pairs
+   (captions, OCR, UI screenshots with their text). The language model's
+   weights do not move, so its text abilities cannot get worse at this stage.
+   Harness images alone are too narrow for this step; open captioning/OCR/UI
+   sets are the bulk.
+2. **Teach it to use what it sees, in our harness.** LoRA on Spark (projector
+   still training, MoonViT frozen or its last blocks unfrozen at a low rate),
+   on harness runs where images arrive the way they really do: computer-use
+   screenshots, browser snapshots, Blender and Godot renders, chart and slide
+   previews, the user's attachments. Labelled the way section 6 already
+   plans: a local teacher that sees images (the balanced tier's vision model)
+   drives the harness, only verified successes are kept.
+3. **Keep the text model.** Interleaving vision into diverse harness runs
+   helps, but it does not by itself rule out forgetting: what protects the
+   text skills is that most turns stay text-only replay from Spark's own
+   successful runs (a third to a half of the mix), a low LoRA rank and rate,
+   and a measurement. The deep-tasks bake-off and the corp benchmarks are run
+   before and after; a tune that loses text tasks does not ship, however well
+   it sees.
+4. **Ship it.** Merge the LoRA, quantise, convert the projector to an
+   `mmproj` (Kimi-VL projector type) and add a Spark-vision row to the
+   catalog. MLX would need its own port; llama.cpp is first.
+
+Open: MoonViT's licence must be read off its card before anything ships; and
+the alternative of a VLM that already sees (Qwen3.5-4B, Gemma 4 E4B / Bolt
+E4B) stays the control — a graft is only worth it if Spark plus MoonViT beats
+them on our own benchmark.
+
 **Watch: REMORY** (arXiv 2610.11287, MIT): a 1.9B memory network that adds
 soft tokens after a compaction summary for Qwen3.8 27B. It is aimed at our
 compaction problem, but serving it needs soft-token input (SGLang today), so
@@ -248,6 +333,26 @@ chat-like layout) or **Editor** (its new editor layout).
 The image brief's full list: generation, inpainting, editing, click-to-comment
 (a numbered pin on the picture plus a "Describe changes" chip), remove
 background, character sheets, UI, mockups and presets.
+
+### The working row: better words, and a loader that changes (the user, 2026-10-25)
+
+Built 2026-10-25: every live row — a turn's chain head, a corp run's
+"Orchestrating", the Subagents panel — carries the app mark's three squares as
+a small sliding-tile loader on the left and the turn's clock before the
+chevron ("Running a command  23m 16s ›"). Two things the user wants next:
+- **Better than a verb.** "it is ideal to have a better description than just
+  an acting verb, but it is what it is for the moment". The row names the kind
+  of step ("Running a command"); it should say what the step is for ("Checking
+  the tests pass"), from the model's own stated intent or a tiny summariser.
+- **Loaders that change into each other.** "anthropic for example mixes up a
+  few different loading animations that seamlessly transition between each
+  other … creatively using those 3 little white squares we have in a number of
+  different ways!" A set of patterns for the same three squares (the sliding
+  puzzle, a stacking build, an orbit, a pulse wave, a flip) and transitions
+  that hand one into the next without a jump — each pattern starting from the
+  mark's resting frame, so any one can follow any other. Pure and tested like
+  `bobble-anim.ts`; the pattern could also follow what the step is doing
+  (searching, writing, waiting on the team).
 
 ### Motion graphics on the real HyperFrames (the user, 2026-10-25)
 
