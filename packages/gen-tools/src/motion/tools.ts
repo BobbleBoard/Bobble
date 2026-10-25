@@ -1,0 +1,332 @@
+/**
+ * THE `motion` COMMANDS — HeyGen's HyperFrames, sealed, for the model.
+ *
+ * The user (2026-10-25): "why don't we use the actual hyperframes
+ * framework/project", then "ensure absolute zero telemetry at all occurring,
+ * everything is headless and it's adapted to CLI". So these are five small
+ * commands over the real CLI, each run through {@link runSealed} (no network
+ * but localhost, its own HOME, every opt-out on), registered only where the
+ * module is installed — in bash-CLI mode `motion blocks`, `motion make`, …
+ *
+ * The path a 4B does well is a BLOCK: a finished, designed piece whose words,
+ * colours and numbers are declared variables. `motion blocks` finds one,
+ * `motion make` sets it up in the chat's folder and renders it to an MP4 — the
+ * result names the file, so the thread mounts it in the video card and the
+ * viewer, not as an animated picture. `motion look` shows frames of it, `motion
+ * check` lints it, and `motion render` renders a project again after an edit.
+ *
+ * Never offered: HyperFrames' cloud, lambda, publish or usage commands, and
+ * `add` (it copies to the clipboard by default and wants an https registry).
+ * `snapshot` is always run with `--describe false`: it would otherwise send
+ * frames to Gemini whenever an API key is set — the seal's environment carries
+ * none and its network reaches nothing, and the flag says so a third time.
+ */
+import { existsSync, mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
+import { shareTool } from '@bobble/tool-bus';
+import type { AgentToolResult, ExtensionAPI } from '@mariozechner/pi-coding-agent';
+import { Type } from '@sinclair/typebox';
+import {
+  type BlockInfo,
+  describeBlock,
+  loadBlocks,
+  prepareBlockProject,
+  searchBlocks,
+} from './blocks.js';
+import type { MotionInstall } from './manifest.js';
+import { type NodeRuntime, runSealed } from './seal.js';
+
+export const MOTION_BLOCKS_TOOL = 'motion_blocks';
+export const MOTION_MAKE_TOOL = 'motion_make';
+export const MOTION_RENDER_TOOL = 'motion_render';
+export const MOTION_LOOK_TOOL = 'motion_look';
+export const MOTION_CHECK_TOOL = 'motion_check';
+export const MOTION_TOOLS = [
+  MOTION_BLOCKS_TOOL,
+  MOTION_MAKE_TOOL,
+  MOTION_RENDER_TOOL,
+  MOTION_LOOK_TOOL,
+  MOTION_CHECK_TOOL,
+] as const;
+
+/** A render is minutes of Chrome and FFmpeg on a long piece; never forever. */
+const RENDER_TIMEOUT_MS = 15 * 60_000;
+const LOOK_TIMEOUT_MS = 3 * 60_000;
+
+type Result = AgentToolResult<Record<string, unknown>>;
+
+const text = (t: string, isError = false, details: Record<string, unknown> = {}): Result =>
+  ({
+    content: [{ type: 'text', text: t }],
+    details: { ok: !isError, ...details },
+    ...(isError ? { isError: true } : {}),
+  }) as Result;
+
+/** The folder a tool call works in: pi's session cwd. */
+function cwdOf(ctx: unknown): string {
+  const c = (ctx as { cwd?: unknown } | undefined)?.cwd;
+  return typeof c === 'string' && c !== '' ? c : process.cwd();
+}
+
+/** A path the model gave, against the working folder (`~` is home). */
+function resolveIn(cwd: string, p: string): string {
+  return path.resolve(cwd, p.replace(/^~(?=$|\/)/, homedir()));
+}
+
+/** A folder name from what the model called it. */
+export function slugOf(name: string): string {
+  const s = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 48);
+  return s === '' ? 'motion' : s;
+}
+
+/**
+ * The block's values as the model wrote them: an object (schemas mode), JSON,
+ * or `key=value` pairs split on `;` or new lines (`--set "title=Tidewell;
+ * accent=#0f766e"`, the form a small model types on a command line).
+ */
+export function parseValues(raw: unknown): Record<string, unknown> {
+  if (raw === undefined || raw === null || raw === '') return {};
+  if (typeof raw === 'object' && !Array.isArray(raw)) return raw as Record<string, unknown>;
+  if (typeof raw !== 'string') return {};
+  const t = raw.trim();
+  if (t.startsWith('{')) {
+    try {
+      const o = JSON.parse(t);
+      if (o !== null && typeof o === 'object' && !Array.isArray(o)) return o;
+    } catch {
+      /* not JSON after all: read it as pairs */
+    }
+  }
+  const out: Record<string, unknown> = {};
+  for (const part of t.split(/;|\n/)) {
+    const i = part.indexOf('=');
+    if (i <= 0) continue;
+    out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+  }
+  return out;
+}
+
+/** The MP4 a render wrote, or a sentence saying why there is none. */
+function renderOutcome(
+  dir: string,
+  out: string,
+  run: { code: number | null; stderr: string; stdout: string; timedOut: boolean },
+): { ok: true; file: string } | { ok: false; why: string } {
+  const file = path.join(dir, out);
+  if (run.code === 0 && existsSync(file)) return { ok: true, file };
+  if (run.timedOut)
+    return { ok: false, why: 'The render ran past its time limit and was stopped.' };
+  const said = `${run.stderr}\n${run.stdout}`
+    .split('\n')
+    .filter((l) => /error|fail|cannot|not found|invalid/i.test(l))
+    .slice(0, 8)
+    .join('\n');
+  return {
+    ok: false,
+    why: `The render did not produce a video${said === '' ? '.' : `:\n${said}`}`,
+  };
+}
+
+export interface MotionToolsOptions {
+  readonly install: MotionInstall;
+  /** Which Node runs the CLI (tests; default: this process's own). */
+  readonly runtime?: NodeRuntime;
+}
+
+export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOptions): void {
+  const { install } = options;
+  let cache: BlockInfo[] | null = null;
+  const blocks = (): BlockInfo[] => {
+    cache ??= loadBlocks(install.registry);
+    return cache;
+  };
+  const sealed = (args: string[], cwd: string, timeoutMs: number, signal?: AbortSignal) =>
+    runSealed(install, args, {
+      cwd,
+      timeoutMs,
+      ...(signal !== undefined ? { signal } : {}),
+      ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
+    });
+
+  const render = async (
+    dir: string,
+    entry: string,
+    variables: Record<string, unknown>,
+    name: string,
+    signal?: AbortSignal,
+  ) => {
+    const out = path.join('renders', `${slugOf(name)}.mp4`);
+    mkdirSync(path.join(dir, 'renders'), { recursive: true });
+    const args = ['render', '--quiet', '-c', entry, '-o', out];
+    if (Object.keys(variables).length > 0) args.push('--variables', JSON.stringify(variables));
+    return renderOutcome(dir, out, await sealed(args, dir, RENDER_TIMEOUT_MS, signal));
+  };
+
+  shareTool(pi, {
+    name: MOTION_BLOCKS_TOOL,
+    label: 'Motion Blocks',
+    description:
+      'Find a ready-made motion-graphics block (kinetic titles, chart races, logo reveals, ' +
+      'lower thirds…) and what can be set in it. Search with a few words of what the video ' +
+      'should be; with none, lists blocks whose words and colours can be set.',
+    promptSnippet: 'Find a motion-graphics block to make a video from',
+    parameters: Type.Object({
+      query: Type.Optional(Type.String({ description: 'A few words: what the video is.' })),
+    }),
+    async execute(_id, params): Promise<Result> {
+      const found = searchBlocks(blocks(), params.query ?? '', 8);
+      if (found.length === 0) {
+        return text(
+          `No block matches "${params.query ?? ''}". Try broader words (title, chart, logo, ` +
+            'quote, countdown, map).',
+        );
+      }
+      return text(
+        `${found.map(describeBlock).join('\n\n')}\n\nMake one with motion_make: the block's name ` +
+          'and the values to set.',
+      );
+    },
+  });
+
+  shareTool(pi, {
+    name: MOTION_MAKE_TOOL,
+    label: 'Motion Make',
+    description:
+      'Make a video from a block: set it up as a project in the working folder (motion/<name>/) ' +
+      'and render it to an MP4, offline. `set` gives the block its words, colours and numbers ' +
+      '(key=value pairs separated by ";", or a JSON object) — the names motion_blocks listed.',
+    promptSnippet: 'Render a motion-graphics video from a block',
+    parameters: Type.Object({
+      block: Type.String({ description: "The block's name, as motion_blocks printed it." }),
+      set: Type.Optional(
+        Type.Unknown({
+          description: 'Values for its variables: "title=Tidewell; accent=#0f766e" or JSON.',
+        }),
+      ),
+      name: Type.Optional(Type.String({ description: 'What to call the video (its file name).' })),
+    }),
+    async execute(_id, params, signal, _onUpdate, ctx): Promise<Result> {
+      const all = blocks();
+      const block = all.find((b) => b.name === params.block.trim());
+      if (block === undefined) {
+        const near = searchBlocks(all, params.block, 3).map((b) => b.name);
+        return text(
+          `There is no block called "${params.block}".` +
+            (near.length > 0 ? ` Closest: ${near.join(', ')}.` : ' Run motion_blocks to find one.'),
+          true,
+        );
+      }
+      const name = params.name ?? block.name;
+      const dir = path.join(cwdOf(ctx), 'motion', slugOf(name));
+      const p = prepareBlockProject({
+        block,
+        values: parseValues(params.set),
+        dir,
+        vendorDir: install.vendor,
+      });
+      const notes: string[] = [];
+      if (p.unknownVariables.length > 0) {
+        notes.push(
+          `Not variables of ${block.name}, so left out: ${p.unknownVariables.join(', ')}. ` +
+            `It takes: ${block.variables.map((v) => v.id).join(', ') || 'none'}.`,
+        );
+      }
+      if (p.unvendored.length > 0) {
+        notes.push(
+          `It loads ${p.unvendored.join(', ')} from the internet, which the renderer cannot ` +
+            'reach, so that part will be missing.',
+        );
+      }
+      const r = await render(dir, p.entry, p.variables, name, signal);
+      if (!r.ok) return text([r.why, ...notes, `Project: ${dir}`].join('\n\n'), true);
+      return text(
+        [
+          `Rendered ${block.title} (${block.width}x${block.height}, ${block.duration} s):`,
+          r.file,
+          ...notes,
+          `Project: ${dir} — its page is ${p.entry}. To change more than its variables, edit ` +
+            'that file, then motion_render. motion_look shows frames of it.',
+        ].join('\n'),
+        false,
+        { file: r.file, project: dir },
+      );
+    },
+  });
+
+  shareTool(pi, {
+    name: MOTION_RENDER_TOOL,
+    label: 'Motion Render',
+    description:
+      'Render a motion project again, after editing it, to an MP4 (offline). `project` is the ' +
+      'folder motion_make made.',
+    promptSnippet: 'Re-render an edited motion project',
+    parameters: Type.Object({
+      project: Type.String({ description: 'The project folder (motion/<name>).' }),
+      composition: Type.Optional(
+        Type.String({ description: 'Which page to render (default: index.html).' }),
+      ),
+      name: Type.Optional(Type.String({ description: 'The video file name.' })),
+    }),
+    async execute(_id, params, signal, _onUpdate, ctx): Promise<Result> {
+      const dir = resolveIn(cwdOf(ctx), params.project);
+      const entry = params.composition ?? 'index.html';
+      if (!existsSync(path.join(dir, entry))) {
+        return text(`No ${entry} in ${dir}. Pass the page to render as composition.`, true);
+      }
+      const r = await render(dir, entry, {}, params.name ?? path.basename(dir), signal);
+      return r.ok
+        ? text(`Rendered:\n${r.file}`, false, { file: r.file, project: dir })
+        : text(r.why, true);
+    },
+  });
+
+  shareTool(pi, {
+    name: MOTION_LOOK_TOOL,
+    label: 'Motion Look',
+    description:
+      'Pictures of a motion project at given moments, to check it before or after rendering. ' +
+      '`at` is seconds, comma-separated (default: five frames across it).',
+    promptSnippet: 'See frames of a motion project',
+    parameters: Type.Object({
+      project: Type.String({ description: 'The project folder (motion/<name>).' }),
+      at: Type.Optional(Type.String({ description: 'Seconds, e.g. "0.5,2,4.5".' })),
+    }),
+    async execute(_id, params, signal, _onUpdate, ctx): Promise<Result> {
+      const dir = resolveIn(cwdOf(ctx), params.project);
+      const outDir = path.join(dir, 'snapshots');
+      const args = ['snapshot', '.', '-o', outDir, '--describe', 'false', '--json'];
+      if (params.at !== undefined && params.at.trim() !== '')
+        args.push('--at', params.at.trim(), '--no-end');
+      const run = await sealed(args, dir, LOOK_TIMEOUT_MS, signal);
+      const files = [...`${run.stdout}`.matchAll(/"([^"]+\.(?:png|jpg))"/g)].map(
+        (m) => m[1] as string,
+      );
+      if (run.code !== 0 || files.length === 0) {
+        return text(`No frames came back.\n${run.stderr.split('\n').slice(-6).join('\n')}`, true);
+      }
+      const shown = [...new Set(files)].filter((f) => !/sheet|contact/i.test(f)).slice(0, 6);
+      return text(`Frames:\n${shown.join('\n')}`, false, { frames: shown });
+    },
+  });
+
+  shareTool(pi, {
+    name: MOTION_CHECK_TOOL,
+    label: 'Motion Check',
+    description: 'Check a motion project for the mistakes that break a render (lint).',
+    promptSnippet: 'Lint a motion project',
+    parameters: Type.Object({
+      project: Type.String({ description: 'The project folder (motion/<name>).' }),
+    }),
+    async execute(_id, params, signal, _onUpdate, ctx): Promise<Result> {
+      const dir = resolveIn(cwdOf(ctx), params.project);
+      const run = await sealed(['lint', '.'], dir, LOOK_TIMEOUT_MS, signal);
+      const said = `${run.stdout}\n${run.stderr}`.trim();
+      return text(said === '' ? 'No problems found.' : said, run.code !== 0);
+    },
+  });
+}

@@ -41,6 +41,10 @@ export const MEDIA_TOOLS: ReadonlySet<string> = new Set([
   // the thread mounts as the turnable card.
   'generate_3d',
   'refine_3d',
+  // HyperFrames, sealed (gen-tools/src/motion): a real MP4, so the video card
+  // and the viewer, never an animated picture with "Edit image" under it.
+  'motion_make',
+  'motion_render',
 ]);
 
 /**

@@ -12,10 +12,13 @@
  */
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import { GenBridgeClient } from './gen-bridge-client.js';
+import { isInstalled, readMotionInstall } from './motion/manifest.js';
+import { registerMotionTools } from './motion/tools.js';
 import { type GenToolsOptions, registerAudioTools, registerGenTools } from './tools.js';
 
 export * from './gen-bridge-client.js';
 export * from './gen-contract.js';
+export { MOTION_TOOLS } from './motion/tools.js';
 export * from './tools.js';
 
 /** Register the gen tools with an explicit bridge (test / app seam). */
@@ -41,4 +44,8 @@ export default function activate(pi: ExtensionAPI): void {
   };
   registerGenTools(pi, { bridge, media, svg: svgEngines.omnisvg || svgEngines.vfig, svgEngines });
   if (media) registerAudioTools(pi, { bridge });
+  /* HeyGen's HyperFrames, sealed: only where the motion module is installed
+     (tools/motion-setup), as `godot` exists only where Godot does. */
+  const motion = readMotionInstall();
+  if (isInstalled(motion)) registerMotionTools(pi, { install: motion });
 }

@@ -50,6 +50,7 @@ import { godot } from './capabilities/godot.js';
 import { google } from './capabilities/google.js';
 import { math } from './capabilities/math.js';
 import { memory } from './capabilities/memory.js';
+import { motion } from './capabilities/motion.js';
 import { office } from './capabilities/office.js';
 import { svg } from './capabilities/svg.js';
 import type { Capability } from './capabilities/types.js';
@@ -85,6 +86,7 @@ export const CAPABILITIES: readonly Capability[] = [
   google,
   webResearch,
   generation,
+  motion,
   svg,
   diagram,
   chart,

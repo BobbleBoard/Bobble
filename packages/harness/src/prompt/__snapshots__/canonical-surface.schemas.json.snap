@@ -185,9 +185,9 @@
   },
   {
    "name": "capability",
-   "description": "Turn on a group of tools you need but do not currently have. Call it with no argument to see what is available, or with a name to switch that group on: browser, computer-use, chrome, apple, google, web-research, generation, svg, diagram, chart, math, office, 3d, blender, godot, connectors. The tools join your list from your NEXT reply onward — they are not callable in the same reply that turns them on. Turn on only what the task actually needs.",
+   "description": "Turn on a group of tools you need but do not currently have. Call it with no argument to see what is available, or with a name to switch that group on: browser, computer-use, chrome, apple, google, web-research, generation, motion, svg, diagram, chart, math, office, 3d, blender, godot, connectors. The tools join your list from your NEXT reply onward — they are not callable in the same reply that turns them on. Turn on only what the task actually needs.",
    "promptSnippet": "Turn on a group of tools (browser, computer-use, apple, …)",
-   "parameters": "{\"type\":\"object\",\"properties\":{\"name\":{\"description\":\"The capability to turn on: browser, computer-use, chrome, apple, google, web-research, generation, svg, diagram, chart, math, office, 3d, blender, godot, connectors. Omit to list them.\",\"type\":\"string\"}}}"
+   "parameters": "{\"type\":\"object\",\"properties\":{\"name\":{\"description\":\"The capability to turn on: browser, computer-use, chrome, apple, google, web-research, generation, motion, svg, diagram, chart, math, office, 3d, blender, godot, connectors. Omit to list them.\",\"type\":\"string\"}}}"
   },
   {
    "name": "chart",
@@ -456,6 +456,31 @@
   {
    "name": "mcp_schema",
    "description": "mcp_schema tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "motion_blocks",
+   "description": "motion_blocks tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "motion_check",
+   "description": "motion_check tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "motion_look",
+   "description": "motion_look tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "motion_make",
+   "description": "motion_make tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
+   "name": "motion_render",
+   "description": "motion_render tool",
    "parameters": "{\"type\":\"object\",\"properties\":{}}"
   },
   {
