@@ -16,7 +16,7 @@
 
 import { useCanvasTabs } from '@bobble/canvas';
 import type { ToolResultMsg } from '@bobble/engine';
-import { ActivityChain } from '@bobble/ui';
+import { ActivityChain, plausibleStart } from '@bobble/ui';
 import { type ReactNode, useMemo, useRef } from 'react';
 import { useCanvasStore } from '../state/canvas-store';
 import { useLlmStore } from '../state/llm-store';
@@ -203,6 +203,8 @@ export function ThreadActivityChain({
     !streaming && chainStartedAt !== undefined && lastToolResultTs !== undefined
       ? Math.max(0, lastToolResultTs - chainStartedAt)
       : undefined;
+  // The first start the clock can count from: a corp role's messages carry 0.
+  const liveSince = plausibleStart(turnStartedAt) ?? plausibleStart(chainStartedAt);
   // Thinking-only run: no tool result to bound the window, so estimate from the
   // thought length + live throughput (round-6 unify — same estimate the old
   // standalone-thought path used, now feeding the chain summary "Thought for X").
@@ -448,9 +450,7 @@ export function ThreadActivityChain({
       /* The live head's clock counts the TURN — how long the user has been
          waiting — so it carries on across the turn's chains instead of
          restarting at each one. */
-      {...((turnStartedAt ?? chainStartedAt) !== undefined
-        ? { liveSince: (turnStartedAt ?? chainStartedAt) as number }
-        : {})}
+      {...(liveSince !== undefined ? { liveSince } : {})}
       clockKey={chainScope}
       {...(streaming &&
       !runningFlags.some(Boolean) &&

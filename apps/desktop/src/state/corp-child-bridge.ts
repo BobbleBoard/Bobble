@@ -38,7 +38,13 @@ export const corpChildId = (nodeId: string): string => `${CORP_CHILD_PREFIX}${no
  * chat renders. The corp store's block list is already settled/merged (text and
  * thinking carry their own `streaming` flag), so this is a straight projection.
  */
-function blocksToMessages(childId: string, run: string, blocks: readonly CorpBlock[]): ChatMsg[] {
+export function blocksToMessages(
+  childId: string,
+  run: string,
+  blocks: readonly CorpBlock[],
+  /** Is the role mid-turn — the chart's `working`, while the run is live? */
+  working: boolean,
+): ChatMsg[] {
   const content: ContentBlock[] = [];
   const results: ChatMsg[] = [];
   /*
@@ -144,8 +150,17 @@ function blocksToMessages(childId: string, run: string, blocks: readonly CorpBlo
       }
     }
   }
-  const streaming = blocks.some((b) => (b.kind === 'text' || b.kind === 'thinking') && b.streaming);
-  flush(streaming);
+  /*
+   * THE ROLE'S TURN IS LIVE WHILE THE ROLE WORKS, NOT WHILE A BLOCK STREAMS.
+   *
+   * This read "streaming" off the blocks, and between two steps — a command
+   * running, the next request's prefill — no block streams. The chain printed
+   * "Done" with its check, then took it back when the next thought began. The
+   * user, 2026-10-25: "they can't be done and then become undone, a block is
+   * either still in progress or it's done". Each prompt to a role opens with a
+   * briefing, so the last run here is exactly the turn the role is in.
+   */
+  flush(working);
   return [...out, ...results];
 }
 
@@ -168,11 +183,17 @@ export function syncCorpChildren(parentId: string): void {
     // goal does — so a role's chat reads as a chat rather than a bare monologue.
     child.ensureChild(id, parentId, node.name, undefined);
     const blocks = corp.workerBlocks[node.id];
-    if (blocks !== undefined && blocks !== lastBlocks.get(node.id)) {
+    const running = corp.corpRunning && node.state === 'working';
+    // Re-projected when the role says something new OR starts/stops working.
+    if (
+      blocks !== undefined &&
+      (blocks !== lastBlocks.get(node.id) || running !== lastRunning.get(node.id))
+    ) {
       lastBlocks.set(node.id, blocks);
+      lastRunning.set(node.id, running);
       useChildAgentStore
         .getState()
-        .replaceMessages(id, blocksToMessages(id, corp.taskId ?? '', blocks));
+        .replaceMessages(id, blocksToMessages(id, corp.taskId ?? '', blocks, running));
     }
     /*
      * A ROLE CANNOT BE RUNNING AFTER THE RUN HAS ENDED.
@@ -189,7 +210,6 @@ export function syncCorpChildren(parentId: string): void {
      * Same rule as everywhere else here: when two sources disagree, prefer the
      * one that observed the end.
      */
-    const running = corp.corpRunning && node.state === 'working';
     child.setRunning(id, running);
     /*
      * The SAME lifecycle word the situation room shows, on the sidebar row.
@@ -245,10 +265,13 @@ export function nodeStatusWord(state: OrgNodeView['state'], runLive: boolean): s
 /** Per-node block identity from the last sync — the corp store copies on write,
  * so an unchanged reference means nothing new was said. */
 const lastBlocks = new Map<string, readonly CorpBlock[]>();
+/** And whether it was working then, which changes the last turn's streaming. */
+const lastRunning = new Map<string, boolean>();
 
 /** Forget the mirror between runs so a new production starts clean. */
 export function resetCorpChildren(): void {
   lastBlocks.clear();
+  lastRunning.clear();
   // A new production gets its own walk-in; otherwise the second run of a session
   // would leave the user wherever the first one put them.
   routedToManager = false;

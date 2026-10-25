@@ -1515,6 +1515,23 @@ export function elapsedLabel(ms: number): string | null {
 }
 
 /**
+ * A START TIME THE CLOCK CAN COUNT FROM, or undefined.
+ *
+ * The user, 2026-10-25, on a corp chat: "Thinking... 29882379m 19s". That is the
+ * time since 1970: the corp's messages are built with `timestamp: 0` (their
+ * blocks carry no time), and the clock counted from it. A start at or near zero,
+ * in seconds rather than milliseconds, or in the future is not a start — the
+ * clock falls back to when it first saw the work. Pure.
+ */
+const EARLIEST_START_MS = Date.UTC(2020, 0, 1);
+export function plausibleStart(since: number | undefined, now = Date.now()): number | undefined {
+  if (since === undefined || !Number.isFinite(since)) return undefined;
+  // A minute of clock skew between processes is not the future.
+  if (since < EARLIEST_START_MS || since > now + 60_000) return undefined;
+  return since;
+}
+
+/**
  * `since` is when the step actually began, when the caller knows it — the timer
  * then survives a remount instead of restarting at zero. Without it the clock
  * starts at mount, which is still the question being asked.
@@ -1548,7 +1565,7 @@ function RunningFor({
     STEP_FIRST_SEEN.set(stepId, t);
     return t;
   });
-  const start = since ?? mounted;
+  const start = plausibleStart(since) ?? mounted;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);

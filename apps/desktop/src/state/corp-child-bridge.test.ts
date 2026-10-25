@@ -116,6 +116,32 @@ describe('corp roles become sidebar children', () => {
     ]);
   });
 
+  /*
+   * "They can't be done and then become undone" (the user, 2026-10-25). Between
+   * two steps no block streams — a command is running, the next request is
+   * prefilling — and the role's chat read that as over, printed Done, then took
+   * it back. The role's own state decides.
+   */
+  it('a working role between two steps is still mid-turn; a stopped one is done', () => {
+    seedChart([{ id: 'engineer:1', name: 'Engineer 1', state: 'working' }]);
+    const blocks = [
+      { kind: 'thinking', text: 'Run the check.', streaming: false },
+      { kind: 'tool', toolName: 'bash', detail: 'godot --headless --quit' },
+    ];
+    useCorpStore.setState({ workerBlocks: { 'engineer:1': blocks } } as never);
+    syncCorpChildren(PARENT);
+    const last = () =>
+      (useChildAgentStore.getState().children[corpChildId('engineer:1')]?.messages ?? []).findLast(
+        (m) => m.kind === 'assistant',
+      );
+    expect(last()?.kind === 'assistant' && last()?.isStreaming).toBe(true);
+
+    // Same blocks, the role now waiting: the turn is over, and it says so.
+    seedChart([{ id: 'engineer:1', name: 'Engineer 1', state: 'waiting' }]);
+    syncCorpChildren(PARENT);
+    expect(last()?.kind === 'assistant' && last()?.isStreaming).toBe(false);
+  });
+
   it('is idempotent — re-syncing unchanged blocks does not churn the transcript', () => {
     seedChart([{ id: 'manager', name: 'Manager', state: 'working' }]);
     const blocks = [{ kind: 'text', text: 'Splitting the work.', streaming: false }];

@@ -6,8 +6,24 @@ import {
   chainIsDone,
   formatDuration,
   hasInlineContent,
+  plausibleStart,
   summarizeActivity,
 } from './activity-chain.tsx';
+
+describe('plausibleStart', () => {
+  const now = Date.UTC(2026, 9, 25, 12);
+  it('keeps a real start', () => {
+    expect(plausibleStart(now - 90_000, now)).toBe(now - 90_000);
+  });
+  /* "Thinking... 29882379m 19s": a corp message's `timestamp: 0`. */
+  it('drops a start of zero, one in seconds, and one in the future', () => {
+    expect(plausibleStart(0, now)).toBeUndefined();
+    expect(plausibleStart(Math.floor(now / 1000), now)).toBeUndefined();
+    expect(plausibleStart(now + 3_600_000, now)).toBeUndefined();
+    expect(plausibleStart(undefined, now)).toBeUndefined();
+    expect(plausibleStart(Number.NaN, now)).toBeUndefined();
+  });
+});
 
 describe('summarizeActivity', () => {
   it('renders a single step in past tense', () => {

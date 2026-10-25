@@ -44,6 +44,9 @@ export function ChildChatView({ childId }: { childId: string }): ReactNode {
              * handed — so they render left-aligned in blue, never as if the user
              * typed them. */
             voice="agent"
+            /* Done is the AGENT's to say: between two steps no message streams,
+               and the chain printed "Done" and then took it back. */
+            live={entry.running}
             messages={entry.messages}
             empty={
               <div className="py-8 text-center text-body text-text-muted">
