@@ -71,6 +71,7 @@ import {
   type WaitOutcome,
   withHandAlerts,
 } from '@bobble/harness/corp';
+import { unattachedScripts } from '@bobble/mac-connectors/godot';
 import { createLogger } from '@bobble/shared';
 import type { ExtensionFactory, ToolDefinition } from '@mariozechner/pi-coding-agent';
 import { app } from 'electron';
@@ -695,6 +696,15 @@ export function runtimeCheck(runtime: string | null, cwd: string): string {
      */
     const empty = emptyProjectComplaint(cwd);
     if (empty !== null) return empty;
+    /*
+     * …AND LOADING CLEANLY IS NOT RUNNING. Corp run 3 of 2026-10-25 delivered a
+     * scene whose script was attached to no node (`ext_resource = …` where
+     * `script = …` belongs): Godot loaded it without a word, so this said CLEAN
+     * and the manager signed off a grey screen with a label. What Godot does
+     * not report, the scene files do (unattachedScripts).
+     */
+    const unrun = unattachedScripts(cwd);
+    if (unrun.length > 0) return [`${unrun.length} problem(s):`, ...unrun].join('\n');
     return crashComplaint(cwd) ?? CLEAN_LOAD;
   }
   /*

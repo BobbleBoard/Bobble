@@ -18,6 +18,7 @@ import {
   runSceneTreeScript,
   sceneScript,
   sceneTreeScript,
+  unattachedScripts,
 } from './godot.js';
 import { registerGodotTools } from './godot-tools.js';
 
@@ -63,6 +64,30 @@ describe('what a shot says about its frame, for a model that cannot see it', () 
       'The most common colour is #1e2a3b, 41% of the picture; 212 colours in all.',
     );
     expect(frameNote('SAVED x.png')).toBeNull();
+  });
+});
+
+describe('a script no node runs', () => {
+  it("names run 3's scene: declared, then given to `ext_resource =` instead of `script =`", () => {
+    const dir = temp('godot-unrun-');
+    mkdirSync(path.join(dir, 'scenes'));
+    writeFileSync(
+      path.join(dir, 'scenes', 'main.tscn'),
+      '[gd_scene format=3]\n\n[ext_resource type="Script" path="res://scripts/demo_script.gd" id=0]\n\n' +
+        '[node name="Main" type="Node2D"]\next_resource = ExtResource("0")\n',
+    );
+    const found = unattachedScripts(dir);
+    expect(found.join('\n')).toContain('declares res://scripts/demo_script.gd but no node runs it');
+    expect(found.join('\n')).toContain('`ext_resource = ExtResource("0")` is not a node property');
+  });
+  it('is quiet about a scene whose script is attached', () => {
+    const dir = temp('godot-run-');
+    writeFileSync(
+      path.join(dir, 'main.tscn'),
+      '[gd_scene load_steps=2 format=3]\n\n[ext_resource type="Script" path="res://main.gd" id="1_main"]\n\n' +
+        '[node name="Main" type="Node2D"]\nscript = ExtResource("1_main")\n',
+    );
+    expect(unattachedScripts(dir)).toEqual([]);
   });
 });
 

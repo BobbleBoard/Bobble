@@ -542,3 +542,56 @@ export async function godotShot(
     rmSync(work, { recursive: true, force: true });
   }
 }
+
+/**
+ * A SCRIPT NO NODE RUNS — what Godot loads without a word. MEASURED, corp run 3
+ * of 2026-10-25: main.tscn declared `res://scripts/demo_script.gd` and gave the
+ * root `ext_resource = ExtResource("0")` instead of `script = …`. Godot loaded
+ * the scene clean, the check passed, the shot was a grey screen with a label,
+ * and the "game" never ran a line. Read off the scene files, so the check says
+ * what Godot does not. Pure but for the reads.
+ */
+export function unattachedScripts(dir: string): string[] {
+  const problems: string[] = [];
+  const walk = (d: string): string[] => {
+    let out: string[] = [];
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      if (e.name.startsWith('.')) continue;
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) out = out.concat(walk(p));
+      else if (e.name.endsWith('.tscn')) out.push(p);
+    }
+    return out;
+  };
+  let scenes: string[] = [];
+  try {
+    scenes = walk(dir);
+  } catch {
+    return problems;
+  }
+  for (const file of scenes) {
+    const text = readFileSync(file, 'utf8');
+    const rel = path.relative(dir, file);
+    for (const m of text.matchAll(/\[ext_resource\b[^\]]*\]/g)) {
+      const tag = m[0];
+      if (!/type="Script"/.test(tag)) continue;
+      const id = /\bid="?([^"\s\]]+)"?/.exec(tag)?.[1];
+      const res = /\bpath="([^"]+)"/.exec(tag)?.[1] ?? 'a script';
+      if (id === undefined) continue;
+      const esc = id.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
+      const used = new RegExp(`^\\s*script\\s*=\\s*ExtResource\\(\\s*"?${esc}"?\\s*\\)`, 'm');
+      if (!used.test(text)) {
+        problems.push(
+          `${rel} declares ${res} but no node runs it, so none of its code runs. A node takes ` +
+            `it with the line \`script = ExtResource("${id}")\` under its [node] header.`,
+        );
+      }
+    }
+    for (const m of text.matchAll(/^\s*ext_resource\s*=.*$/gm)) {
+      problems.push(
+        `${rel}: \`${m[0].trim()}\` is not a node property — did you mean \`script = …\`?`,
+      );
+    }
+  }
+  return problems;
+}
