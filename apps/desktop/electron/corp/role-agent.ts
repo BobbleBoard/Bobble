@@ -48,7 +48,7 @@ import { checkScaryBash } from '@bobble/harness/permissions';
 // of the harness/pi barrel. A role starts with its curated tools ACTIVE, then can
 // search the full registered corpus and activate what it needs mid-run.
 import { registerToolSearch } from '@bobble/harness/tool-search';
-import { binaryReadNote, looksBinary } from '@bobble/harness/tools/binary-read';
+import { binaryReadNote, commandAsPathNote, looksBinary } from '@bobble/harness/tools/binary-read';
 import { wouldHang } from '@bobble/harness/tools/hang-guard';
 // Zero-dependency subpath (no pi barrel) — see the note on writeSyntaxGate.
 import {
@@ -1068,6 +1068,19 @@ export function roleResultContent<C extends { type: string; text?: string }>(
   content: readonly C[],
   isError: boolean,
 ): { content: C[] } | undefined {
+  /*
+   * A COMMAND HANDED TO `read`, ANSWERED AS ONE — here, because the manager
+   * is the role that does not load the harness extension (see mesh-host's
+   * additionalExtensionPaths), so the harness's own check at the call never
+   * reaches it. And it is the one role with no shell. MEASURED, corp run 3 of
+   * 2026-10-25: `read "command -v godot"` came back a bare ENOENT.
+   */
+  if (toolName === 'read' && isError) {
+    const p = (input as { path?: unknown } | undefined)?.path;
+    const note = typeof p === 'string' ? commandAsPathNote(p, () => false) : null;
+    if (note !== null) return { content: [{ type: 'text', text: note } as unknown as C] };
+    return undefined;
+  }
   if (toolName === 'read' && !isError) {
     const text = content.map((c) => (c.type === 'text' ? (c.text ?? '') : '')).join('');
     if (looksBinary(text)) {

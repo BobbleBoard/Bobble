@@ -15,6 +15,20 @@ describe('roleResultContent — what a corp role reads back', () => {
     expect(out?.content[0]?.text?.length ?? 0).toBeLessThan(400);
   });
 
+  it('a command typed into read is answered as one (corp run 3: the manager has no shell)', () => {
+    const out = roleResultContent(
+      'read',
+      { path: 'command -v godot' },
+      [{ type: 'text', text: "ENOENT: no such file or directory, access '…/command -v godot'" }],
+      true,
+    );
+    expect(out?.content[0]?.text).toContain('does not run commands');
+    // A plain missing file keeps its own error.
+    expect(
+      roleResultContent('read', { path: 'main.gd' }, [{ type: 'text', text: 'ENOENT' }], true),
+    ).toBeUndefined();
+  });
+
   it('a text read is left alone', () => {
     expect(
       roleResultContent(
