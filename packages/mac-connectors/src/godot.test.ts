@@ -9,6 +9,7 @@ import {
   ensureImported,
   errorsIn,
   findGodot,
+  pointAtSource,
   projectFile,
   resolveProject,
   runGodot,
@@ -162,4 +163,33 @@ describe.skipIf(godot === undefined)('godot, run for real', () => {
     expect(r.errors.some((e) => /Cannot assign a value of type String/.test(e))).toBe(true);
     rmSync(path.join(proj, 'bad.gd'));
   }, 60_000);
+});
+
+describe('pointAtSource', () => {
+  const err = (n: number) =>
+    `SCRIPT ERROR: Parse Error: Expected closing "]" after array elements.\n          at: GDScript::reload (/var/folders/x/T/bobble-godot-apYZE3/bobble_script.gd:${n})`;
+  it("names the model's own file and quotes its line, for a file that is its own script", () => {
+    const code = [
+      'extends SceneTree',
+      '',
+      'func _initialize():',
+      '\tvar a = [1, 2',
+      '\tquit()',
+    ].join('\n');
+    const out = pointAtSource(err(4), { script: code, code, label: 'game/scripts/attach.gd' });
+    expect(out).toContain('game/scripts/attach.gd:4');
+    expect(out).not.toContain('bobble_script.gd');
+    expect(out).toContain('Line 4 of game/scripts/attach.gd:\n  var a = [1, 2');
+  });
+  it('maps a wrapped body back through the wrapper', () => {
+    const code = 'var a = [1, 2\nprint(a)';
+    const script = sceneTreeScript(code);
+    // The body's first line is the wrapper's eighth.
+    const out = pointAtSource(err(8), { script, code, label: 'your code' });
+    expect(out).toContain('your code:1');
+    expect(out).toContain('Line 1 of your code:\n  var a = [1, 2');
+  });
+  it('leaves output with no temporary path alone', () => {
+    expect(pointAtSource('hello', { script: 'x', code: 'x', label: 'your code' })).toBe('hello');
+  });
 });

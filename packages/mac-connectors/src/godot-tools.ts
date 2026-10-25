@@ -23,6 +23,7 @@ import {
   type GodotInstall,
   type GodotRun,
   godotShot,
+  pointAtSource,
   projectFile,
   resolveProject,
   runGodot,
@@ -210,14 +211,17 @@ export function registerGodotTools(
       if (code.trim() === '')
         return result('Nothing to run: pass code, or a .gd file as file.', true);
       await ensureImported(bin, p.dir, signal);
+      const script = sceneTreeScript(code);
       const r = describeRun(
-        await runSceneTreeScript(bin, p.dir, sceneTreeScript(code), {
+        await runSceneTreeScript(bin, p.dir, script, {
           timeoutMs: 120_000,
           ...(signal ? { signal } : {}),
         }),
         'The script',
       );
-      return result(r.text, r.isError);
+      const label =
+        params.file !== undefined && params.file.trim() !== '' ? params.file.trim() : 'your code';
+      return result(pointAtSource(r.text, { script, code, label }), r.isError);
     },
   });
 

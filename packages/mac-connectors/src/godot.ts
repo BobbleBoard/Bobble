@@ -211,6 +211,41 @@ export function sceneTreeScript(code: string): string {
   ].join('\n');
 }
 
+/** Lines {@link sceneTreeScript} puts above a wrapped body. */
+const WRAP_LINES = 7;
+
+/**
+ * GODOT'S ERRORS, POINTED AT THE CODE THE MODEL WROTE.
+ *
+ * MEASURED, corp run 2 of 2026-10-25: an engineer's `godot_script` failed with
+ * "Parse Error … at: GDScript::reload (/var/…/bobble-godot-apYZE3/
+ * bobble_script.gd:17)". That file is ours — a temporary copy, deleted the
+ * moment the run ends — so the engineer spent its next two calls trying to
+ * `cat` it and listing the temp folder, and never looked at its own line 17.
+ *
+ * So the temporary path becomes the engineer's own name for the code (its file,
+ * or "your code"), the line number is mapped back through the wrapper, and the
+ * offending line is quoted underneath. Pure.
+ */
+export function pointAtSource(
+  text: string,
+  run: { script: string; code: string; label: string },
+): string {
+  const wrapped = run.script !== run.code;
+  const lines = run.code.replace(/\r\n/g, '\n').split('\n');
+  let first: number | null = null;
+  const out = text.replace(/\S*bobble-godot-[^/\s]+\/bobble_script\.gd(?::(\d+))?/g, (_m, n) => {
+    if (n === undefined) return run.label;
+    const line = Number(n) - (wrapped ? WRAP_LINES : 0);
+    if (line < 1) return run.label;
+    if (first === null) first = line;
+    return `${run.label}:${line}`;
+  });
+  if (first === null) return out;
+  const at = lines[(first as number) - 1];
+  return at === undefined ? out : `${out}\n\nLine ${first} of ${run.label}:\n  ${at.trim()}`;
+}
+
 /** Run a SceneTree script against a project, headless, from a temporary file. */
 export async function runSceneTreeScript(
   bin: string,
