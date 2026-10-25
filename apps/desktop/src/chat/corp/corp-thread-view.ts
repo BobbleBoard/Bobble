@@ -84,7 +84,14 @@ export function corpWorkingLabel(
   situation: SituationState | null,
 ): string | null {
   if (view.kind === 'starting') return 'Getting started';
-  if (view.kind !== 'waiting') return null;
+  /*
+   * A PIN TOO. Walking the user into the manager's chat pins the manager, and a
+   * pinned role no longer streams into this thread (see corpChatView) — so the
+   * pinned view drew nothing at all, and the chat was blank again for the whole
+   * run. MEASURED, 2026-10-25 (corp-spark-run, rowInputs): pinned 'manager',
+   * status 'working', no row.
+   */
+  if (view.kind !== 'waiting' && view.kind !== 'stream') return null;
   const status = situation?.status;
   if (status === 'done' || status === 'aborted' || status === 'error') return null;
   return 'Orchestrating';

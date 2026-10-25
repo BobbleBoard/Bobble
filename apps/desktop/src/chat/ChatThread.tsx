@@ -1360,7 +1360,7 @@ export function ChatThread() {
               label={corpLabel}
               clockKey={`corp:${corpTaskId}`}
               {...(corpSince !== undefined ? { since: corpSince } : {})}
-              {...(corpView.kind === 'waiting' ? { onOpen: openSituation } : {})}
+              {...(corpView.kind !== 'starting' ? { onOpen: openSituation } : {})}
               className="pd-corpchat-working"
               data-testid={
                 corpView.kind === 'starting' ? 'corp-chat-starting' : 'corp-chat-working'
