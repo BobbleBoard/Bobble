@@ -377,6 +377,63 @@ describe('dispatch + wait — a manager delegates a ROUND, then stands by', () =
     expect(mesh.outstanding('manager')).toEqual([]);
   });
 
+  /*
+   * MEASURED, corp run 5 of 2026-10-25: the manager's "standby" to a busy
+   * engineer settled at once with the queueing note as its reply, and woke the
+   * manager with "engineer:1 came back: (Delivered …)" — about twenty times.
+   */
+  it('more for someone already on your job is read by them, and never comes back as their answer', async () => {
+    const g = gated();
+    const mesh = new AgentMesh(g.runTurn, roster);
+    mesh.dispatch('manager', 'engineer:1', 'build the loader');
+    await new Promise((r) => setTimeout(r, 0));
+    const ack = mesh.dispatch('manager', 'engineer:1', 'standby — report when done');
+    expect(ack).toContain('already doing');
+    // One job out, not two.
+    expect(mesh.outstanding('manager')).toEqual(['engineer:1']);
+    // Nothing has come back: the manager stays parked.
+    let woke = false;
+    const waiting = mesh.waitOn('manager').then((o) => {
+      woke = true;
+      return o;
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(woke).toBe(false);
+    // The engineer reads it at its next step.
+    expect(mesh.takeWaiting('engineer:1')).toContain('standby — report when done');
+    g.release.get('engineer:1')?.();
+    const out = await waiting;
+    expect(out.finished.map((f) => f.reply)).toEqual(['engineer:1 done']);
+  });
+
+  it("a job for someone busy with another's work starts when they are free, and is answered", async () => {
+    const seen: string[] = [];
+    const release = new Map<string, Array<() => void>>();
+    const runTurn: RunAgentTurn = async ({ agentId, message }) => {
+      seen.push(`${agentId}: ${message}`);
+      await new Promise<void>((r) => release.set(agentId, [...(release.get(agentId) ?? []), r]));
+      return { reply: `${agentId} answered ${message}` };
+    };
+    const mesh = new AgentMesh(runTurn, [
+      agent('manager', ['engineer:1']),
+      agent('engineer:1', ['manager', 'engineer:2']),
+      agent('engineer:2', ['engineer:1']),
+    ]);
+    mesh.dispatch('manager', 'engineer:1', 'build');
+    await new Promise((r) => setTimeout(r, 0));
+    // engineer:2 has no job with engineer:1, so this is its own question.
+    expect(mesh.dispatch('engineer:2', 'engineer:1', 'which port?')).toContain('Handed to');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(seen).toEqual(['engineer:1: build']); // not started over the running turn
+    release.get('engineer:1')?.shift()?.();
+    // Its own turn now runs; let it finish too.
+    await new Promise((r) => setTimeout(r, 0));
+    release.get('engineer:1')?.shift()?.();
+    const out = await mesh.waitOn('engineer:2');
+    expect(out.finished[0]?.reply).toBe('engineer:1 answered which port?');
+    expect(seen).toEqual(['engineer:1: build', 'engineer:1: which port?']);
+  });
+
   it('does NOT deadlock when dispatched work talks onward past the cap', async () => {
     /*
      * The gate is per JOB, not per turn. Per turn, a nested talk_to waits for a

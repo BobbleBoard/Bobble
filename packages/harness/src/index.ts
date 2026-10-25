@@ -191,6 +191,7 @@ import {
 import { wouldHang } from './tools/hang-guard.js';
 import { registerImageTools } from './tools/image-tools.js';
 import { applyBias, lastAssistantThought, planBias } from './tools/intent-bias.js';
+import { macDisplayNote } from './tools/mac-display.js';
 import { mathFigureImage, mathFigureImageRefusal } from './tools/math-figure-image.js';
 import {
   drawWrittenSpec,
@@ -4345,7 +4346,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         runtime.ranCommands.push(cmd);
         const hang = wouldHang(
           cmd,
-          runtime.workspaceRoot ?? undefined,
+          liveRoot(),
           // Bobble's own commands (Bash-CLI mode only — elsewhere `godot` is the binary).
           toolCliMode
             ? buildCli(toolCliGroups(), cliVisibleTools()).groups.flatMap((g) =>
@@ -4395,7 +4396,10 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
          * about the workspace ROOT and lets every ordinary `rm -rf build`
          * through.
          */
-        const destroy = wouldDestroyWorkspace(cmd, runtime.workspaceRoot ?? undefined);
+        /* liveRoot, not `runtime.workspaceRoot`: a corp role never gets a
+           `/harness workspace`, so that was null there and this guard saw no
+           workspace to protect (found 2026-10-25, corp run 5's edit notes). */
+        const destroy = wouldDestroyWorkspace(cmd, liveRoot());
         if (destroy !== null) {
           pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'block', cause: 'workspace-delete' });
           return { block: true, reason: destroy };
@@ -5353,7 +5357,14 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * moved this model: perform the check, don't request it.
      */
     if (event.toolName === 'edit' && event.isError) {
-      const note = diagnoseEditFailure(event.input, runtime.workspaceRoot ?? undefined);
+      /*
+       * The session's own folder. `runtime.workspaceRoot` is null for a corp
+       * role, so this resolved against the app's cwd and told an engineer
+       * "There is no sales_data_viewer.py yet" three times over a 17 KB file it
+       * had just written (corp run 5, 2026-10-25) — and it rewrote the file
+       * through a python heredoc instead.
+       */
+      const note = diagnoseEditFailure(event.input, liveRoot());
       if (note.length > 0) {
         return {
           content: event.content.map((part, i) =>
@@ -5431,6 +5442,9 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       /* …and a missing path asked for AGAIN gets its folder's real listing. */
       const home = process.env.HOME ?? homedir();
       const cwd = workingDirOf(cmd, liveRoot(), home);
+      /* An empty DISPLAY on a Mac is not "no screen" (mac-display.ts). */
+      const display = macDisplayNote(cmd, cwd);
+      if (display !== null) notes.push(display);
       for (const missing of missingPaths(said)) {
         const expanded = missing.replace(/^~(?=\/|$)/, home);
         const abs = isAbsolute(expanded) ? expanded : join(cwd, expanded);

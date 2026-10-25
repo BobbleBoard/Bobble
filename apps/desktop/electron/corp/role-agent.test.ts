@@ -624,6 +624,24 @@ describe('role separation is enforced by CAPABILITY, not by the prompt', () => {
     const block = bashWriteGate('bash', { command: 'cat > src/x.py << EOF\nx\nEOF' }, false);
     expect(block?.block).toBe(true);
   });
+
+  /* Corp run 5: a tester's `> /tmp/report_out.txt` was refused as the product. */
+  it('lets a tester capture output outside the project', () => {
+    const cwd = '/Users/x/proj';
+    for (const command of [
+      'python3 tool.py --report > /tmp/out.txt 2> /tmp/err.txt',
+      'python3 tool.py > /dev/null',
+      'python3 tool.py > ~/Desktop/report.txt',
+    ]) {
+      expect(bashWriteGate('bash', { command }, false, cwd)).toBeUndefined();
+    }
+    // Inside the project is still the engineers', by either spelling.
+    expect(bashWriteGate('bash', { command: 'echo x > src/a.py' }, false, cwd)?.block).toBe(true);
+    expect(
+      bashWriteGate('bash', { command: 'echo x > /Users/x/proj/src/a.py' }, false, cwd)?.block,
+    ).toBe(true);
+    expect(bashWriteGate('write', { path: '/Users/x/proj/main.py' }, false, cwd)?.block).toBe(true);
+  });
 });
 
 describe('commands that open a window and wait', () => {

@@ -12,6 +12,10 @@ import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+/** Flags that by their name ask a program for a run without its window. */
+const HEADLESS_FLAG =
+  /^--?(report|help|h|version|headless|check|test|cli|dump|print|no-?gui|text|json|summary|stats|batch|list)$/;
+
 export function wouldHang(
   command: string,
   cwd?: string,
@@ -52,7 +56,17 @@ export function wouldHang(
             : /app\.run\s*\(/.test(body)
               ? 'a foreground server (app.run)'
               : null;
-      if (blocker !== null) {
+      /*
+       * A FLAG THE SCRIPT ITSELF HANDLES, NAMING A MODE WITHOUT A WINDOW, IS
+       * ANOTHER PATH. MEASURED, corp run 5 of 2026-10-25: `python3
+       * sales_data_viewer.py --report` was refused for the `mainloop()` in the
+       * file, though `--report` printed and exited — the tester and the visual
+       * specialist were both turned away from the product's own headless check.
+       */
+      const flags = [...c.slice(c.indexOf(script) + script.length).matchAll(/(?:^|\s)(--?[\w-]+)/g)]
+        .map((m) => m[1] ?? '')
+        .filter((f) => HEADLESS_FLAG.test(f) && body.includes(f));
+      if (blocker !== null && flags.length === 0) {
         return (
           `that command never returns — ${script} opens ${blocker}, which blocks until the ` +
           'window is closed by a human, and nothing here can close it. It would hang this ' +

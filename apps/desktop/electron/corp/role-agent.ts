@@ -534,10 +534,29 @@ function inScratchPath(p: string): boolean {
   return norm.includes(`/${SCRATCH_DIR}/`) || norm.endsWith(`/${SCRATCH_DIR}`);
 }
 
+/**
+ * Does a write land in the PROJECT — the tree the engineers own?
+ *
+ * A relative path does (the role runs in the project), and so does an absolute
+ * one under it. A temp file, the user's home, `/dev/null` do not: a tester that
+ * captures output in `/tmp/out.txt` is using the product, not building it.
+ * MEASURED, corp run 5 of 2026-10-25: the tester and the visual specialist each
+ * had `> /tmp/report_out.txt` refused as "writes … the product". Without a
+ * `cwd` (older callers) every write counts, as before.
+ */
+export function writesIntoProject(target: string, cwd: string | undefined): boolean {
+  if (cwd === undefined) return true;
+  const expanded = target.startsWith('~/') ? path.join(os.homedir(), target.slice(2)) : target;
+  if (!path.isAbsolute(expanded)) return true;
+  const rel = path.relative(path.resolve(cwd), path.resolve(expanded));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
 export function bashWriteGate(
   toolName: string,
   input: unknown,
   mayWrite: boolean,
+  cwd?: string,
 ): StepCapBlock | undefined {
   if (mayWrite) return undefined;
   /*
@@ -556,7 +575,9 @@ export function bashWriteGate(
    */
   if (toolName === 'write' || toolName === 'edit') {
     const target = toolCallPath(input as RoleAgentToolCall['arguments']);
-    if (target === undefined || inScratchPath(target)) return undefined;
+    if (target === undefined || inScratchPath(target) || !writesIntoProject(target, cwd)) {
+      return undefined;
+    }
     return {
       block: true,
       reason:
@@ -583,7 +604,9 @@ export function bashWriteGate(
    * one it will use. Matching only the bare prefix refused the manager access to
    * the corner it had just been told was its own.
    */
-  const outside = shellWrites(command).filter((w) => !inScratchPath(w.path));
+  const outside = shellWrites(command).filter(
+    (w) => !inScratchPath(w.path) && writesIntoProject(w.path, cwd),
+  );
   if (outside.length === 0) return undefined;
   const names = outside.map((w) => w.path).join(', ');
   return {
@@ -1693,7 +1716,12 @@ export async function openRoleSession(
       }
       const denied = bashDenylistGate(e.toolName, e.input, config.cwd);
       if (denied !== undefined) return denied;
-      const cannotWrite = bashWriteGate(e.toolName, e.input, config.mayWriteFiles !== false);
+      const cannotWrite = bashWriteGate(
+        e.toolName,
+        e.input,
+        config.mayWriteFiles !== false,
+        config.cwd,
+      );
       if (cannotWrite !== undefined) return cannotWrite;
       /* Parse it before it lands — the guard the corp roles never had. */
       const unparseable = writeSyntaxGate(

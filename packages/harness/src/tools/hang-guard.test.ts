@@ -36,6 +36,27 @@ describe('the launcher blocklist is deliberately NOT here', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  /* Corp run 5: `python3 sales_data_viewer.py --report` refused for its mainloop. */
+  it("lets a script's own headless flag through, and only one it handles", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'hang-'));
+    try {
+      const f = path.join(dir, 'viewer.py');
+      writeFileSync(
+        f,
+        'import sys, tkinter\nif "--report" in sys.argv:\n    print("rows")\nelse:\n    tkinter.Tk().mainloop()\n',
+      );
+      expect(wouldHang(`python3 ${f} --report`)).toBeNull();
+      expect(wouldHang(`cd ${dir} && python3 viewer.py --report > out.txt`, dir)).toBeNull();
+      // A flag it never reads would still open the window.
+      expect(wouldHang(`python3 ${f} --json`)).toMatch(/never returns/);
+      // A flag that is not about running without a window changes nothing.
+      expect(wouldHang(`python3 ${f} --fullscreen`)).toMatch(/never returns/);
+      expect(wouldHang(`python3 ${f}`)).toMatch(/never returns/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("Bobble's own godot command is not the Godot binary", () => {

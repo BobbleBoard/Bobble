@@ -210,6 +210,8 @@ export class AgentMesh {
   private readonly jobs = new Map<string, DispatchedJob[]>();
   /** Anyone parked in {@link waitOn}, so a raised hand can wake them early. */
   private readonly waiters = new Map<string, () => void>();
+  /** Jobs waiting for an agent's current turn to end before theirs starts. */
+  private readonly freed = new Map<string, Array<() => void>>();
   /** Turns actually in flight, for the concurrency cap. */
   private running = 0;
   /** Agents whose turn is queued behind the cap, released FIFO as slots free. */
@@ -268,6 +270,9 @@ export class AgentMesh {
    */
   abort(): void {
     this.aborted = true;
+    // Nobody waits on a turn that will never start; they refuse instead.
+    for (const wakes of this.freed.values()) for (const wake of wakes) wake();
+    this.freed.clear();
   }
 
   /**
@@ -334,6 +339,26 @@ export class AgentMesh {
       this.record({ from, to, message, reply, depth, refused: refusal });
       return reply;
     }
+    /*
+     * MORE FOR SOMEONE ALREADY WORKING ON YOUR JOB IS NOT A NEW JOB.
+     *
+     * It was one: the message was queued for their next step, the queueing
+     * note ("Delivered. … is mid-task") became the job's REPLY, and the job
+     * settled at once — so the sender was woken with "engineer:1 came back:
+     * (Delivered …)" as if the engineer had answered. MEASURED, corp run 5 of
+     * 2026-10-25: every "standby" the manager sent came back that way, woke it,
+     * and it sent another, about twenty times in one engineer turn. Their answer
+     * comes back with the job already out; this goes in their waiting messages.
+     */
+    const yours = (this.jobs.get(from) ?? []).some((j) => !j.settled && j.to === to);
+    if (yours && this.active.has(to)) {
+      this.queue(from, to, message);
+      this.record({ from, to, message, reply: '(queued)', depth, queued: true });
+      return (
+        `Added to what ${to} is already doing for you — they read it at their next ` +
+        `step, and their answer comes back with that job. Do not send it again.`
+      );
+    }
     const job: DispatchedJob = {
       to,
       message,
@@ -351,13 +376,10 @@ export class AgentMesh {
        * leaf), whoever called it is parked awaiting a reply. So "3 at once"
        * means three models really generating.
        */
-      done: this.acquireSlot()
-        .then(() => this.deliver(from, to, message, depth + 1))
-        .catch(
-          (err: unknown) =>
-            `(${to} hit a problem: ${err instanceof Error ? err.message : String(err)})`,
-        )
-        .finally(() => this.releaseSlot()),
+      done: this.deliverWhenFree(from, to, message, depth + 1).catch(
+        (err: unknown) =>
+          `(${to} hit a problem: ${err instanceof Error ? err.message : String(err)})`,
+      ),
     };
     void job.done.then((reply) => {
       job.settled = true;
@@ -448,6 +470,50 @@ export class AgentMesh {
     if (next !== undefined) next();
   }
 
+  /** Resolves when `agentId` is not mid-turn (at once if it is not). */
+  private whenFree(agentId: string): Promise<void> {
+    if (!this.active.has(agentId) || this.aborted) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const wakes = this.freed.get(agentId) ?? [];
+      wakes.push(resolve);
+      this.freed.set(agentId, wakes);
+    });
+  }
+
+  /**
+   * A DISPATCHED JOB IS A TURN OF ITS OWN, so it starts when the recipient is
+   * free and a slot is: a job that found them busy used to be queued as a
+   * waiting message and settle on the queueing note, never getting an answer.
+   * The check repeats after the slot, because another job can start them in
+   * between. `deliver` marks them busy before its first await, so two jobs
+   * woken together cannot both start.
+   */
+  private async deliverWhenFree(
+    from: string,
+    to: string,
+    message: string,
+    depth: number,
+  ): Promise<string> {
+    for (;;) {
+      while (this.active.has(to) && !this.aborted) await this.whenFree(to);
+      await this.acquireSlot();
+      if (!this.active.has(to) || this.aborted) break;
+      this.releaseSlot();
+    }
+    try {
+      return await this.deliver(from, to, message, depth);
+    } finally {
+      this.releaseSlot();
+    }
+  }
+
+  /** Put a message in `to`'s waiting messages, read at its next step. */
+  private queue(from: string, to: string, message: string): void {
+    const waiting = this.pending.get(to) ?? [];
+    waiting.push(`[message from ${from}, sent while you were working]\n${message}`);
+    this.pending.set(to, waiting);
+  }
+
   /** Route one message from `from` to `to`, enforcing the peer allowlist, the
    * re-entrancy/busy guard, and the depth + turn budgets. Records the hop. Never
    * throws — a refusal or a seam error becomes the reply text. */
@@ -487,9 +553,7 @@ export class AgentMesh {
   private async deliver(from: string, to: string, message: string, depth: number): Promise<string> {
     // Mid-task: queue it for their next turn rather than bouncing it.
     if (this.agents.has(to) && this.active.has(to) && !this.aborted) {
-      const waiting = this.pending.get(to) ?? [];
-      waiting.push(`[message from ${from}, sent while you were working]\n${message}`);
-      this.pending.set(to, waiting);
+      this.queue(from, to, message);
       this.record({ from, to, message, reply: '(queued)', depth, queued: true });
       return (
         `(Delivered. ${to} is mid-task and will read this at its next step — do not ` +
@@ -522,6 +586,9 @@ export class AgentMesh {
       reply = `(${to} hit a problem: ${err instanceof Error ? err.message : String(err)})`;
     } finally {
       this.active.delete(to);
+      const wakes = this.freed.get(to);
+      this.freed.delete(to);
+      for (const wake of wakes ?? []) wake();
     }
     this.record({ from, to, message, reply, depth });
     return reply;
