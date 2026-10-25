@@ -84,12 +84,48 @@ function scratchProject(): string {
   return dir;
 }
 
-const SCENE_2D = (root: string) => `[gd_scene format=3]\n\n[node name="${root}" type="Node2D"]\n`;
+/*
+ * THE MAIN SCENE ARRIVES WITH ITS SCRIPT ATTACHED.
+ *
+ * MEASURED, corp run 2 of 2026-10-25 (Spark-X2.6 4B as the engineer): over
+ * seventy calls spent on one step — attaching a script to the main scene. It
+ * wrote helper SceneTree scripts to do it through ResourceSaver, hit parse
+ * errors in them, rewrote main.tscn by hand, and started again. Every small
+ * game needs exactly this one link, so the project is made with it: main.tscn
+ * runs main.gd, and the game is written in main.gd.
+ */
+const MAIN_SCRIPT = (base: 'Node2D' | 'Node3D') =>
+  [
+    `extends ${base}`,
+    '',
+    '# The game. Godot calls _ready once when the scene starts, then _process every frame.',
+    '# Make nodes here in code (add_child) or in main.tscn.',
+    '',
+    'func _ready() -> void:',
+    '\tprint("main.gd ready")',
+    '',
+    'func _process(_delta: float) -> void:',
+    '\tpass',
+    '',
+  ].join('\n');
+const SCRIPT_HEAD = [
+  '[gd_scene load_steps=2 format=3]',
+  '',
+  '[ext_resource type="Script" path="res://main.gd" id="1_main"]',
+  '',
+];
+const SCENE_2D = (root: string) =>
+  [
+    ...SCRIPT_HEAD,
+    `[node name="${root}" type="Node2D"]`,
+    'script = ExtResource("1_main")',
+    '',
+  ].join('\n');
 const SCENE_3D = (root: string) =>
   [
-    '[gd_scene format=3]',
-    '',
+    ...SCRIPT_HEAD,
     `[node name="${root}" type="Node3D"]`,
+    'script = ExtResource("1_main")',
     '',
     '[node name="Camera3D" type="Camera3D" parent="."]',
     'transform = Transform3D(1, 0, 0, 0, 0.94, 0.34, 0, -0.34, 0.94, 0, 2, 5)',
@@ -114,7 +150,8 @@ export function registerGodotTools(
     label: 'Godot New',
     description:
       'Make a new Godot 4 project in a folder: project.godot and a main scene (2d: a Node2D; ' +
-      '3d: a Node3D with a camera and a light), imported and ready to run.',
+      '3d: a Node3D with a camera and a light) that runs main.gd, imported and ready to run. ' +
+      'Write the game in main.gd.',
     promptSnippet: 'Make a new Godot project',
     parameters: Type.Object({
       folder: Type.String({
@@ -141,12 +178,18 @@ export function registerGodotTools(
         path.join(dir, 'main.tscn'),
         params.kind === '3d' ? SCENE_3D('Main') : SCENE_2D('Main'),
       );
+      writeFileSync(
+        path.join(dir, 'main.gd'),
+        MAIN_SCRIPT(params.kind === '3d' ? 'Node3D' : 'Node2D'),
+      );
       const imp = await ensureImported(bin, dir, signal);
       const r = imp === null ? null : describeRun(imp, 'The first import');
       return result(
-        `Made ${name} in ${dir}: project.godot and main.tscn (the main scene, a ${
+        `Made ${name} in ${dir}: project.godot, main.tscn (the main scene, a ${
           params.kind === '3d' ? 'Node3D with a camera and a light' : 'Node2D'
-        }).${r?.isError ? `\n\n${r.text}` : ''}`,
+        }) and main.gd, the script it runs — already attached. Write the game in main.gd.${
+          r?.isError ? `\n\n${r.text}` : ''
+        }`,
         r?.isError === true,
       );
     },

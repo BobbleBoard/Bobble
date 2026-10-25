@@ -120,6 +120,32 @@ describe.skipIf(godot === undefined)('godot, run for real', () => {
   const run = (script: string) =>
     runSceneTreeScript(bin, proj, script, { timeoutMs: 60_000 }).then((r) => r);
 
+  it('godot_new makes a project whose main scene already runs main.gd', async () => {
+    process.env.HOME = home;
+    const tools = new Map<string, { execute: (...a: unknown[]) => Promise<unknown> }>();
+    registerGodotTools(
+      { registerTool: (t: { name: string }) => tools.set(t.name, t as never) } as never,
+      { platform: 'darwin', godot: { bin } },
+    );
+    const cwd = temp('godot-new-');
+    const out = (await tools
+      .get('godot_new')
+      ?.execute('c1', { folder: 'game' }, undefined, undefined, {
+        cwd,
+      })) as { content: { text: string }[]; isError?: boolean };
+    expect(out.isError).not.toBe(true);
+    expect(out.content[0]?.text).toContain('main.gd, the script it runs');
+    const r = await runGodot(
+      bin,
+      ['--headless', '--path', path.join(cwd, 'game'), '--quit-after', '5'],
+      {
+        env,
+      },
+    );
+    expect(r.output).toContain('main.gd ready');
+    expect(r.errors).toEqual([]);
+  }, 120_000);
+
   it('imports a fresh project, then runs the game for a few frames', async () => {
     process.env.HOME = home;
     const imp = await ensureImported(bin, proj);
