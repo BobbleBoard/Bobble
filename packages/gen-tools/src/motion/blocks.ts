@@ -18,6 +18,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { rewriteCdn } from './cdn.js';
+import { type FontPack, localizeFonts, PROJECT_FONTS } from './fonts.js';
 
 export interface BlockVariable {
   readonly id: string;
@@ -206,6 +207,8 @@ export interface PreparedProject {
   /** The values, typed, for `render --variables` (empty: the block's defaults). */
   readonly variables: Record<string, unknown>;
   readonly unvendored: string[];
+  /** Google Fonts families the pack does not have: still asked for, and refused. */
+  readonly fontsMissing: string[];
   readonly unknownVariables: string[];
 }
 
@@ -221,6 +224,8 @@ export function prepareBlockProject(input: {
   values: Record<string, unknown>;
   dir: string;
   vendorDir: string;
+  /** The module's font pack (fonts.ts): its Google Fonts become local files. */
+  fonts?: { dir: string; pack: FontPack };
 }): PreparedProject {
   const { block, dir, vendorDir } = input;
   mkdirSync(dir, { recursive: true });
@@ -254,6 +259,8 @@ export function prepareBlockProject(input: {
     return base !== '.' && !rel.startsWith('..') ? rel : f.target;
   };
   const unvendored = new Set<string>();
+  const fontFiles = new Set<string>();
+  const fontsMissing = new Set<string>();
   const vendor = (copies: ReturnType<typeof rewriteCdn>['copies']): void => {
     for (const c of copies) {
       const from = path.join(vendorDir, c.pkgDir, c.file);
@@ -274,7 +281,15 @@ export function prepareBlockProject(input: {
       const html =
         f === comp ? bakeDefaults(readFileSync(from, 'utf8'), values) : readFileSync(from, 'utf8');
       const r = rewriteCdn(html);
-      writeFileSync(to, r.html);
+      let page = r.html;
+      if (input.fonts !== undefined) {
+        const url = path.posix.relative(path.posix.dirname(target), PROJECT_FONTS) || PROJECT_FONTS;
+        const local = localizeFonts(page, input.fonts.pack, url);
+        page = local.html;
+        for (const file of local.files) fontFiles.add(file);
+        for (const m of local.missing) fontsMissing.add(m);
+      }
+      writeFileSync(to, page);
       vendor(r.copies);
       for (const u of r.unvendored) unvendored.add(u);
       if (f.type === 'hyperframes:composition' && composition === '') composition = target;
@@ -288,6 +303,15 @@ export function prepareBlockProject(input: {
     writeFileSync(path.join(dir, 'index.html'), root.html);
     vendor(root.copies);
   }
+  if (input.fonts !== undefined) {
+    for (const file of fontFiles) {
+      const from = path.join(input.fonts.dir, file);
+      const to = path.join(dir, PROJECT_FONTS, file);
+      if (!existsSync(from) || existsSync(to)) continue;
+      mkdirSync(path.dirname(to), { recursive: true });
+      copyFileSync(from, to);
+    }
+  }
   writeFileSync(
     path.join(dir, 'hyperframes.json'),
     `${JSON.stringify({ paths: { blocks: 'compositions', assets: 'assets' }, media: { autoProxy: true } }, null, 2)}\n`,
@@ -299,6 +323,7 @@ export function prepareBlockProject(input: {
     entry: 'index.html',
     variables: values,
     unvendored: [...unvendored],
+    fontsMissing: [...fontsMissing],
     unknownVariables,
   };
 }

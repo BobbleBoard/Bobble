@@ -34,6 +34,7 @@ import {
   prepareBlockProject,
   searchBlocks,
 } from './blocks.js';
+import { readFontPack } from './fonts.js';
 import type { MotionInstall } from './manifest.js';
 import { type NodeRuntime, runSealed } from './seal.js';
 
@@ -175,11 +176,15 @@ export async function makeBlock(
 ): Promise<Result> {
   const { block, name } = input;
   const dir = path.join(input.cwd, 'motion', slugOf(name));
+  const pack = options.install.fonts !== undefined ? readFontPack(options.install.fonts) : null;
   const p = prepareBlockProject({
     block,
     values: input.values,
     dir,
     vendorDir: options.install.vendor,
+    ...(pack !== null && options.install.fonts !== undefined
+      ? { fonts: { dir: options.install.fonts, pack } }
+      : {}),
   });
   const notes: string[] = [];
   if (p.unknownVariables.length > 0) {

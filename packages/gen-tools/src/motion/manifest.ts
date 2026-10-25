@@ -21,6 +21,8 @@ export interface MotionInstall {
   readonly chrome: string;
   readonly ffmpeg: string;
   readonly ffprobe: string;
+  /** The font pack's folder (fonts.ts), when setup fetched one. */
+  readonly fonts?: string;
 }
 
 /** The module's folder: <app cache>/gen/hyperframes. */
@@ -63,6 +65,7 @@ export function readMotionInstall(
     chrome: m.chrome as string,
     ffmpeg: m.ffmpeg as string,
     ffprobe: m.ffprobe as string,
+    ...(typeof m.fonts === 'string' && exists(m.fonts) ? { fonts: m.fonts } : {}),
   };
 }
 

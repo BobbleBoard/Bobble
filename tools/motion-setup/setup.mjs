@@ -16,10 +16,14 @@
  * Chrome's headless shell and FFmpeg come from what this Mac has (Puppeteer's
  * cache; Homebrew) unless CHROME / FFMPEG name them; motion.json records all.
  *
- *   node tools/motion-setup/setup.mjs [--root <dir>]
+ *   fonts/     with --fonts: the Google Fonts families the blocks name, as woff2
+ *              files + fonts.json (packages/gen-tools/src/motion/fonts.ts), so a
+ *              sealed render declares them locally and asks nobody for them
+ *
+ *   node tools/motion-setup/setup.mjs [--root <dir>] [--fonts]
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
@@ -90,6 +94,60 @@ const ffmpeg =
   ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg'].find(existsSync) ??
   null;
 mkdirSync(path.join(ROOT, 'home'), { recursive: true });
+
+/*
+ * THE FONT PACK (--fonts). Exactly the stylesheets the blocks ask Google for —
+ * read out of the registry, so every weight requested is one that exists — the
+ * latin and latin-ext faces of each, saved as woff2 beside a fonts.json that
+ * fonts.ts reads. Done here, once, online; the renderer never fetches a font.
+ */
+const fontsDir = path.join(ROOT, 'fonts');
+if (process.argv.includes('--fonts')) {
+  const WOFF2_UA =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  const urls = new Set();
+  const walk = (d) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith('.html')) {
+        for (const m of readFileSync(p, 'utf8').matchAll(
+          /https:\/\/fonts\.googleapis\.com\/css2?\?[^"')\s>]+/g,
+        )) {
+          urls.add(m[0].replace(/&amp;/g, '&'));
+        }
+      }
+    }
+  };
+  walk(path.join(reg, 'registry', 'blocks'));
+  const pack = {};
+  const slug = (f) => f.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  for (const url of urls) {
+    const css = await (await fetch(url, { headers: { 'user-agent': WOFF2_UA } })).text();
+    for (const m of css.matchAll(/\/\*\s*([a-z-]+)\s*\*\/\s*@font-face\s*\{([^}]*)\}/g)) {
+      const [, subset, body] = m;
+      if (subset !== 'latin' && subset !== 'latin-ext') continue;
+      const family = /font-family:\s*'([^']+)'/.exec(body)?.[1];
+      const style = /font-style:\s*(\w+)/.exec(body)?.[1] ?? 'normal';
+      const weight = /font-weight:\s*([\d ]+)/.exec(body)?.[1]?.trim() ?? '400';
+      const src = /src:\s*url\(([^)]+)\)/.exec(body)?.[1];
+      const range = /unicode-range:\s*([^;]+)/.exec(body)?.[1]?.trim();
+      if (family === undefined || src === undefined) continue;
+      const file = `${slug(family)}/${weight.replace(/ /g, '-')}-${style}-${subset}.woff2`;
+      const entry = (pack[family.toLowerCase()] ??= { family, faces: [] });
+      if (entry.faces.some((f) => f.file === file)) continue;
+      const out = path.join(fontsDir, file);
+      if (!existsSync(out)) {
+        mkdirSync(path.dirname(out), { recursive: true });
+        writeFileSync(out, Buffer.from(await (await fetch(src)).arrayBuffer()));
+      }
+      entry.faces.push({ weight, style, file, ...(range ? { unicodeRange: range } : {}) });
+    }
+  }
+  writeFileSync(path.join(fontsDir, 'fonts.json'), `${JSON.stringify(pack, null, 1)}\n`);
+  console.log(`font pack: ${Object.keys(pack).length} families from ${urls.size} stylesheets`);
+}
+
 const manifest = {
   version: VERSION,
   tag: TAG,
@@ -101,6 +159,7 @@ const manifest = {
   chrome,
   ffmpeg,
   ffprobe: ffmpeg === null ? null : path.join(path.dirname(ffmpeg), 'ffprobe'),
+  ...(existsSync(path.join(fontsDir, 'fonts.json')) ? { fonts: fontsDir } : {}),
 };
 writeFileSync(path.join(ROOT, 'motion.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(JSON.stringify(manifest, null, 2));
