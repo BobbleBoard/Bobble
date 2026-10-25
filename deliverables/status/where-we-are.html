@@ -173,7 +173,7 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-10-24</b></span>
+    <span class="chip">Updated <b>2026-10-25</b></span>
     <span class="chip">branch <b>fix/chat-area-polish</b> · <b>725db95e</b>, installed 10-24</span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
@@ -181,7 +181,7 @@
 
   <div class="glance">
     <div class="stat"><div class="k">Roadmap</div><div class="v">Step 1 of 6</div><div class="n">The corp harness has never run the 3D-game prompt end to end</div></div>
-    <div class="stat"><div class="k">Waiting on you</div><div class="v">10 items</div><div class="n">Queued messages under the working block, the 3D weights, a Google round trip, 6-bit as default, a push, the loop fixes, a palette, D′, Bonsai and Turbo, CI</div></div>
+    <div class="stat"><div class="k">Waiting on you</div><div class="v">10 items</div><div class="n">The real HyperFrames, the 3D weights, a Google round trip, 6-bit as default, a push, the loop fixes, a palette, D′, Bonsai and Turbo, CI</div></div>
     <div class="stat"><div class="k">Reliability gaps</div><div class="v">8 open</div><div class="n">Loops, the 27B's cold start, compaction, swap</div></div>
     <div class="stat"><div class="k">Smaller bugs</div><div class="v">7 known</div><div class="n">None that blocks a task</div></div>
     <div class="stat"><div class="k">Roadmap step 4</div><div class="v">Rebuilt</div><div class="n">The quick panel, ⌘;, after your try</div></div>
@@ -190,6 +190,11 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>The bar under a picture fits what made it.</b> A picture an image model drew, or a photo of yours, keeps "Edit image". A chart, a drawing, a page, a screenshot or an old animation gets "Ask for a change": your words go to the chat as a message naming the file, since the image model would only repaint it. Queued messages stay where they are, as you said.
+        <figure style="margin:10px 0 4px"><img src="images/picture-bar.png" alt="A chart opened in the viewer: before, Edit image under it; after, Ask for a change" style="width:100%;max-width:760px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>Motion graphics: the real HyperFrames is next, with your OK.</b> What Bobble calls HyperFrames is its own still renderer, so every card came from one template and opened as a picture. HeyGen's HyperFrames (Apache-2.0) renders HTML to MP4, ships agent skills and about 450 blocks. The plan is in the roadmap; trying its CLI here was stopped by the permission check.</li>
+      <li class="earlier"><b>Earlier on 10-24:</b></li>
       <li><b>Canvas and overview together, no more fighting.</b> The browser page in the canvas is a separate window drawn over the app, and it only ever heard about size changes. Opening the overview moved the canvas sideways at the same width, so the page stayed behind, over the overview. It now follows moves too, and during a panel's slide the page shows as a still picture and goes live once, where the canvas settles; dragging the canvas edge still moves it live. At narrow widths the overview no longer docks for a moment and then jumps to floating. And, as you asked, the canvas is now always to the right of the overview: chat, overview, canvas.
         <figure style="margin:10px 0 4px"><img src="images/canvas-page-follows.png" alt="Where the browser page was placed after opening the overview beside the canvas: before, over the overview; after, in the canvas" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
         <figure style="margin:10px 0 4px"><img src="images/chat-overview-canvas.png" alt="The chat, the overview panel and the canvas, left to right" style="width:100%;max-width:760px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
@@ -471,7 +476,7 @@
     <p class="sub">Decisions only you can make. Nothing else is blocked on you.</p>
     <div class="table decide">
       <div class="row head"><span>Decision</span><span>Options</span><span>Since</span></div>
-      <div class="row"><span class="t">Queued messages under the working block?</span><span class="d">A message sent while a turn runs shows as a dimmed bubble under the live reply, until it sends. To keep truly nothing under the working block, they could move up beside the composer instead.</span><span class="d">10-24</span></div>
+      <div class="row"><span class="t">Run the real HyperFrames here?</span><span class="d">Motion is Bobble's own still renderer today, not HeyGen's HyperFrames. Switching (its renderer, skills and 450 blocks, an MP4 in the video viewer) needs its CLI run on this Mac, which the permission check stopped, and then two downloads per Mac: Chrome's headless shell and an FFmpeg build.</span><span class="d">10-25</span></div>
       <div class="row"><span class="t">The 3D weights, for a 3D run</span><span class="d">The default 3D model is missing 8.5 GB of weights (Comfy-Org/TRELLIS.2 on Hugging Face). Yes downloads them and runs the 3D test on Spark.</span><span class="d">10-23</span></div>
       <div class="row"><span class="t">A Google round-trip test</span><span class="d">Upload one of our sample files as a Doc, Sheet and Slides deck, export them back and compare. It puts three files in your Drive.</span><span class="d">10-23</span></div>
       <div class="row"><span class="t">6-bit by default for the fast models?</span><span class="d">About 21% faster for Spark and Nanbeige with almost no drift from 8-bit, within the 6-bit floor. The files would be made on this Mac from the 8-bit ones, with no download.</span><span class="d">10-23</span></div>

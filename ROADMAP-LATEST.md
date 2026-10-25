@@ -249,6 +249,40 @@ The image brief's full list: generation, inpainting, editing, click-to-comment
 (a numbered pin on the picture plus a "Describe changes" chip), remove
 background, character sheets, UI, mockups and presets.
 
+### Motion graphics on the real HyperFrames (the user, 2026-10-25)
+
+The user: "why don't we use the actual hyperframes framework/project:
+https://github.com/heygen-com/hyperframes, this contains skill files, rendering
+and all that stuff". What Bobble calls HyperFrames today is its own still-frame
+renderer (`electron/gen/hyperframes-still.ts`): a title-card template or a
+model's HTML, seeked frame by frame in a hidden Chromium window and joined into
+an animated PNG. So every model's card looked alike, and the result opened as
+a picture with "Edit image" under it.
+
+HeyGen's HyperFrames (Apache-2.0, `hyperframes@0.8.194` pinned for the trial):
+HTML compositions with GSAP timelines, rendered deterministically to MP4 by
+Chrome's headless shell (Puppeteer) and FFmpeg; a CLI (`init`, `add` from ~450
+registry blocks, `check`, `snapshot`, `render`); agent skills (`/hyperframes`,
+`/hyperframes-cli`, `/hyperframes-registry`, `/media-use`). Read from GitHub and
+npm; not yet run here (running its CLI needs the user's OK).
+
+The plan:
+- A Motion module (the gen-modules Download card): the pinned package (102 MB
+  installed), Chrome's headless shell (its own `browser` install), an FFmpeg
+  build (source to pick: an LGPL build with VideoToolbox is enough for H.264).
+  Its CLI runs on Electron's own Node (ELECTRON_RUN_AS_NODE; it needs ≥ 22).
+- Local only: every run sets `HYPERFRAMES_NO_TELEMETRY=1`, `DO_NOT_TRACK=1`,
+  `HYPERFRAMES_SKIP_SKILLS=1` (it has PostHog telemetry and fetches skills
+  from GitHub on `init`); `cloud`, `lambda`, `cloudrun`, `publish` and
+  `usage` are never offered; `~/.hyperframes` kept inside Bobble's cache.
+- A `motion` command over its CLI (new, add a block, check, look, render), and
+  a trimmed Bobble skill: the render contract, the work loop and the registry,
+  without the HeyGen account, desktop-app and cloud parts. Small models build
+  from registry blocks rather than hand-writing timelines.
+- The output is an MP4: a video card, the video viewer, poster and moments
+  from its own `snapshot`; the old still renderer stays as the fallback until
+  the module is installed.
+
 ### Explain anything on screen
 
 A dynamic **"Take a tour" / "Explain this"** button that works on any screen
