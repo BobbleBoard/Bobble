@@ -219,7 +219,12 @@ export function registerGodotTools(
         }),
         'Reading the scene',
       );
-      return result(r.text, r.isError || /^NO SCENE/m.test(r.text));
+      // A tree with no script on it reads as fine; say when a declared one runs nowhere.
+      const unrun = unattachedScripts(p.dir);
+      return result(
+        unrun.length === 0 ? r.text : `${r.text}\n\n${unrun.join('\n')}`,
+        r.isError || /^NO SCENE/m.test(r.text),
+      );
     },
   });
 
