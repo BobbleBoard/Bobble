@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { binaryReadNote, looksBinary } from './binary-read.js';
+import { binaryReadNote, commandAsPathNote, looksBinary } from './binary-read.js';
 
 describe('looksBinary', () => {
   it('a Mach-O read as text is binary', () => {
@@ -27,5 +27,23 @@ describe('binaryReadNote', () => {
     expect(note).toContain('/Applications/Godot.app/Contents/MacOS/Godot is a binary file');
     expect(note).toContain('49,812 characters');
     expect(note).toContain('`file /Applications/Godot.app/Contents/MacOS/Godot`');
+  });
+});
+
+describe('commandAsPathNote', () => {
+  const none = (): boolean => false;
+  it('answers the command lines run 1 sent to read', () => {
+    for (const p of [
+      '/usr/local/bin/godot 2>/dev/null | head -5',
+      '/Applications/Godot.app/Contents/MacOS/Godot --help 2>&1 | head -5',
+      '/apps 2>/dev/null; true',
+    ]) {
+      expect(commandAsPathNote(p, none)).toContain('does not run commands');
+    }
+  });
+  it('lets real paths through, even odd ones that exist', () => {
+    expect(commandAsPathNote('src/main.gd', none)).toBeNull();
+    expect(commandAsPathNote('/Users/x/My Files/notes - draft.txt', none)).toBeNull();
+    expect(commandAsPathNote('weird; name.txt', () => true)).toBeNull();
   });
 });

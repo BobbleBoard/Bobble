@@ -1770,7 +1770,15 @@ export function createMeshAgentHost(config: MeshAgentHostConfig): MeshAgentHost 
                      * budget and tells the team something false about its work.
                      */
                     const broken = !state.startsWith(CLEAN_LOAD) && !isUncheckable(state);
-                    if (broken) {
+                    /*
+                     * AN EMPTY FOLDER IS NOT A BROKEN PROJECT. Corp run 1 of
+                     * 2026-10-25: the manager's turn was cut off before it had
+                     * briefed anyone, and it was told "Fix exactly these errors
+                     * and nothing else … Read the file named in each error" about
+                     * a folder holding only its notes. Nothing built yet is the
+                     * branch below; "does not load" is for a product that exists.
+                     */
+                    if (broken && hasProduct(config.cwd)) {
                       log.info('corp bump: project does not load, sending it back', {
                         agentId,
                         state: state.split('\n')[0],

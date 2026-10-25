@@ -14,6 +14,15 @@ describe('wouldWalkDisk', () => {
     });
     expect(wouldWalkDisk('find /Users/user -iname "beat.flac"')?.pattern).toBe('beat.flac');
   });
+  it('judges each find on its own — a bounded one does not excuse a walk', () => {
+    // Corp run 1 of 2026-10-25, verbatim shape.
+    expect(
+      wouldWalkDisk(
+        `echo "HOME=$HOME"; find / -name 'sample-godot-demo-contract.txt' 2>/dev/null; find "$HOME/Desktop/godot-demo" -maxdepth 3 | head -50`,
+      ),
+    ).toEqual({ root: '/', pattern: 'sample-godot-demo-contract.txt' });
+    expect(wouldWalkDisk('ls; find / -maxdepth 6 -name "godot*" -type f | head -20')).toBeNull();
+  });
   it('lets an ordinary find through', () => {
     expect(wouldWalkDisk('find . -name "*.ts"')).toBeNull();
     expect(wouldWalkDisk('find src -type f')).toBeNull();

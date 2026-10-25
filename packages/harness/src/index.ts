@@ -142,7 +142,7 @@ import {
 } from './title/conversation-title.js';
 import { registerAskUser } from './tools/ask-user.js';
 import { bashWrites } from './tools/bash-writes.js';
-import { binaryReadNote, looksBinary } from './tools/binary-read.js';
+import { binaryReadNote, commandAsPathNote, looksBinary } from './tools/binary-read.js';
 import { registerCapabilityTool } from './tools/capability-tool.js';
 import { CHART_TOOL, projectChartKit, registerChartTool } from './tools/chart-tool.js';
 import {
@@ -4315,6 +4315,15 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      */
     if (carriesElidedArgument(event.input)) {
       return { block: true, reason: ELIDED_ARGUMENT_REFUSAL };
+    }
+    /* A command line handed to `read` is answered as one (binary-read.ts). */
+    if (event.toolName === 'read') {
+      const p = (event.input as { path?: unknown } | null)?.path;
+      if (typeof p === 'string') {
+        const root = runtime.workspaceRoot ?? (ctx !== null ? ctx.cwd : process.cwd());
+        const note = commandAsPathNote(p, (q) => existsSync(isAbsolute(q) ? q : join(root, q)));
+        if (note !== null) return { block: true, reason: note };
+      }
     }
     if (ctx !== null) warnIfSmallModelForCapability(event.toolName, event.input, ctx);
     /*

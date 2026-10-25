@@ -14,12 +14,23 @@
 
 /** A `find` (or `fd`) that starts at / or ~ with nothing to stop it. */
 export function wouldWalkDisk(command: string): { root: string; pattern: string | null } | null {
-  const c = command.trim();
-  const m = /(?:^|[\s;&|(])(?:sudo\s+)?(find|fd)\s+(\/|~|\$HOME|\/Users\/[^/\s]+)(?=\s|$)/.exec(c);
-  if (m === null) return null;
-  if (/-maxdepth\s+\d|--max-depth|-d\s+\d/.test(c)) return null;
-  const name = /-i?name\s+(['"]?)([^'"\s]+)\1/.exec(c)?.[2] ?? null;
-  return { root: m[2] as string, pattern: name };
+  /*
+   * ONE `find` AT A TIME. The depth limit was looked for anywhere in the line,
+   * so a second, bounded find excused the first. MEASURED, corp run 1 of
+   * 2026-10-25: an engineer ran `…; find / -name 'contract.txt' 2>/dev/null;
+   * …; find "$HOME/Desktop/godot-demo" -maxdepth 3` — the walk ran to the
+   * 5-minute limit, the machine swapped, and the guardian held the model for
+   * six more minutes.
+   */
+  for (const part of command.split(/;|&&|\|\||\||\n/)) {
+    const c = part.trim();
+    const m = /(?:^|[\s(])(?:sudo\s+)?(find|fd)\s+(\/|~|\$HOME|"\$HOME"|\/Users\/[^/\s]+)(?=\s|$)/.exec(c);
+    if (m === null) continue;
+    if (/-maxdepth\s+\d|--max-depth|-d\s+\d/.test(c)) continue;
+    const name = /-i?name\s+(['"]?)([^'"\s]+)\1/.exec(c)?.[2] ?? null;
+    return { root: (m[2] as string).replace(/"/g, ''), pattern: name };
+  }
+  return null;
 }
 
 /** The refusal, naming the search that answers in milliseconds when there is one. */
