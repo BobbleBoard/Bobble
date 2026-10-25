@@ -18,6 +18,11 @@
  *   PROJECT   folder name under the probe home's Desktop (default from the task)
  *   MINUTES   cap (default 100: the harness's own 90-min wall clock + margin)
  *   CTX       the window (default 65536) · OUT the run's folder
+ *   POKE=1    each poll while the run is live, bring the window "back" (focus +
+ *             visibilitychange, what a person clicking into it does) and record
+ *             whether the composer then says "Getting this ready" — the user,
+ *             2026-10-25: "that appears way too much when things are already
+ *             running or happening"
  *
  * Writes <OUT>/main.log, shots every SHOT_S (60) s, situation.json (the org
  * chart and every node's state at the end), timeline.jsonl (one line a poll),
@@ -171,12 +176,83 @@ try {
           running: corp?.corpRunning === true,
           nodes: nodes.map((x) => `${x.role ?? x.title ?? x.id}:${x.state}`),
           streaming: pi.messages.some((m) => m.isStreaming === true),
+          // What the corp chat's working row decides on (ChatThread `turnLive`).
+          agentStreaming: pi.agent.isStreaming,
+          rowInputs: {
+            pinned: corp?.pinnedNode?.id ?? null,
+            status: corp?.situation?.status ?? null,
+            viewed: window.__child_store?.getState().viewedChildId ?? null,
+            thread: document.querySelector('[data-testid="chat-thread"], .pd-thread') !== null,
+            bg: pi.bgRun?.streaming ?? null,
+          },
+          promptInFlight: pi.promptInFlight,
+          workingRow:
+            document.querySelector(
+              '[data-testid="corp-chat-working"], [data-testid="corp-chat-starting"]',
+            )?.textContent ?? null,
           messages: pi.messages.length,
           phase: window.__llm_store().getState().status.phase,
         };
       })
       .catch((e) => ({ error: String(e) }));
     report.polls += 1;
+    if (process.env.POKE === '1' && st.running) {
+      // Back in the main chat, where the composer is: the run walks the user
+      // into the manager's chat, and the user's screenshot was the main one.
+      await page.evaluate(() => window.__child_store?.getState().setViewedChild(null));
+      await sleep(300);
+      const real = await page.evaluate(() => ({
+        vis: document.visibilityState,
+        focus: document.hasFocus(),
+        tail: (window.__prefill_log ?? [])
+          .slice(-3)
+          .map((e) => `${e.what}@${e.at}:${e.because ?? ''}`),
+      }));
+      st.real = real;
+      const t0 = await page.evaluate(() => {
+        // The run's window is on screen but not focused, and reads as hidden;
+        // a person clicking into it makes it visible first.
+        Object.defineProperty(document, 'visibilityState', {
+          configurable: true,
+          get: () => 'visible',
+        });
+        window.dispatchEvent(new Event('focus'));
+        document.dispatchEvent(new Event('visibilitychange'));
+        return Date.now();
+      });
+      // Watched every 100 ms for 4 s: a pill that comes and goes is still a pill.
+      let pillMs = 0;
+      for (let i = 0; i < 40; i++) {
+        await sleep(100);
+        const on = await page
+          .evaluate(() => document.body.innerText.includes('Getting this ready'))
+          .catch(() => false);
+        if (!on) continue;
+        if (pillMs === 0) {
+          report.pillShown = (report.pillShown ?? 0) + 1;
+          await page
+            .screenshot({
+              path: path.join(OUT, `pill-${String(report.pillShown).padStart(2, '0')}.png`),
+            })
+            .catch(() => {});
+        }
+        pillMs += 100;
+      }
+      const poke = await page
+        .evaluate((since0) => {
+          const log = (window.__prefill_log ?? []).filter((e) => e.at >= since0 - 500);
+          const begun = log.find((e) => e.what === 'prime')?.at;
+          const ended = log.find((e) => e.what !== 'prime' && e.what !== 'skipped')?.at;
+          return {
+            prefill: log.map((e) => e.what ?? '').join(','),
+            because: log.find((e) => e.because !== undefined)?.because ?? null,
+            primeMs: begun !== undefined && ended !== undefined ? ended - begun : null,
+          };
+        }, t0)
+        .catch(() => ({ prefill: '', because: null, primeMs: null }));
+      Object.assign(st, { pill: pillMs > 0, pillMs, ...poke });
+      report.pokes = (report.pokes ?? 0) + 1;
+    }
     appendFileSync(path.join(OUT, 'timeline.jsonl'), `${JSON.stringify({ t: since(), ...st })}\n`);
     if (st.running) started = true;
     if (Date.now() - lastShot >= SHOT_S * 1000) {
