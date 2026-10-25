@@ -3,6 +3,7 @@ import {
   escapeHtml,
   highlightCode,
   highlightLanguage,
+  inferLanguage,
   splitHighlightedLines,
 } from './highlight.ts';
 
@@ -121,5 +122,31 @@ describe('splitHighlightedLines', () => {
     const code = 'const s = `a\nb\nc`;\n// done';
     const lines = splitHighlightedLines(highlightCode(code, 'js').html);
     expect(lines.map(textOf)).toEqual(code.split('\n'));
+  });
+});
+
+describe('a fence with no language is named from what is in it', () => {
+  it("names the user's project.godot, a scene and a script", () => {
+    expect(
+      inferLanguage(
+        'config_version=5\n\n[application]\nconfig/name="Sample Godot Demo"\nrun/main_scene="res://scenes/main.tscn"\n',
+      ),
+    ).toBe('godot');
+    expect(
+      inferLanguage('[gd_scene load_steps=2 format=3]\n\n[node name="Main" type="Node2D"]\n'),
+    ).toBe('godot');
+    expect(inferLanguage('extends Node2D\n\nfunc _ready() -> void:\n\tprint("hi")\n')).toBe(
+      'gdscript',
+    );
+    expect(inferLanguage('{"a": 1, "b": [2, 3]}')).toBe('json');
+  });
+  it('leaves anything uncertain unnamed', () => {
+    expect(inferLanguage('[section]\nkey=value\n')).toBeUndefined();
+    expect(inferLanguage('just some words\nand more')).toBeUndefined();
+    expect(inferLanguage('{ not: json }')).toBeUndefined();
+  });
+  it('highlights the Godot names', () => {
+    expect(highlightLanguage('gdscript')).toBe('python');
+    expect(highlightLanguage('godot')).toBe('ini');
   });
 });

@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import type { HTMLAttributes } from 'react';
 import { forwardRef, useMemo } from 'react';
-import { highlightCode, splitHighlightedLines } from '../highlight.ts';
+import { highlightCode, inferLanguage, splitHighlightedLines } from '../highlight.ts';
 import { useCopyFeedback } from './copy-button.tsx';
 import { IconCheck, IconCopy } from './icons.tsx';
 
@@ -39,9 +39,11 @@ export interface CodeBlockProps extends Omit<HTMLAttributes<HTMLDivElement>, 'on
  * tints. Pass pre-rendered `children` to skip all of it.
  */
 export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function CodeBlock(
-  { code, language, showLineNumbers = false, onCopy, className, children, ...rest },
+  { code, language: given, showLineNumbers = false, onCopy, className, children, ...rest },
   ref,
 ) {
+  // A fence with no tag is named from its contents, when that is certain.
+  const language = given !== undefined && given.trim() !== '' ? given : inferLanguage(code);
   const { copied, copy } = useCopyFeedback({ onCopy });
   const handleCopy = () => copy(code);
 

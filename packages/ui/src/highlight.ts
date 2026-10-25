@@ -111,6 +111,13 @@ const ALIASES: Readonly<Record<string, string>> = {
   sqlite: 'sql',
   patch: 'diff',
   udiff: 'diff',
+  // GDScript reads like Python closely enough to colour it as Python; Godot's
+  // own config and scene files (project.godot, .tscn, .tres) are INI-shaped.
+  gdscript: 'python',
+  gd: 'python',
+  godot: 'ini',
+  tscn: 'ini',
+  tres: 'ini',
   text: 'plaintext',
   plain: 'plaintext',
   none: 'plaintext',
@@ -140,6 +147,36 @@ export function highlightLanguage(language: string | undefined): string | null {
  * a fence re-highlights on every streamed delta, and a model pasting a whole
  * file is a real case — this keeps that at a few milliseconds a keystroke.
  */
+/*
+ * A FENCE WITH NO LANGUAGE, NAMED FROM WHAT IS IN IT.
+ *
+ * The user (2026-10-25), on a project.godot shown in a bare ``` fence: "there's
+ * no header on the coding block here for the language, it should indicate
+ * godotscript". Models often leave the tag off. Only shapes that cannot be
+ * anything else are named — a wrong label is worse than none — and Godot's
+ * first, since a 4B writing a game names it least: its config and scene files
+ * start with their own headers, and a script `extends` a class and has `func`s.
+ */
+export function inferLanguage(code: string): string | undefined {
+  const head = code.slice(0, 4000);
+  if (/^\s*(config_version=\d|\[gd_scene\b|\[gd_resource\b)/m.test(head)) return 'godot';
+  if (/^\[(ext_resource|sub_resource|node)\b[^\]]*\]\s*$/m.test(head) && /\bres:\/\//.test(head)) {
+    return 'godot';
+  }
+  if (/^\s*extends\s+[A-Z]\w*\s*$/m.test(head) && /^\s*func\s+\w+\s*\(/m.test(head))
+    return 'gdscript';
+  const t = head.trim();
+  if ((t.startsWith('{') && t.endsWith('}')) || (t.startsWith('[{') && t.endsWith('}]'))) {
+    try {
+      JSON.parse(code);
+      return 'json';
+    } catch {
+      /* not JSON after all */
+    }
+  }
+  return undefined;
+}
+
 const MAX_HIGHLIGHT_CHARS = 120_000;
 
 export interface Highlighted {
