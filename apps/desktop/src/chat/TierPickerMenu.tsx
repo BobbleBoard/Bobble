@@ -1,11 +1,11 @@
 /**
  * TierPickerMenu (round-14 keystone) — the ONE model picker, shared by the
  * footer chip and the composer bar. Auto, the user's pins, the presets (the
- * capability tiers, editable), "More models" and the way to the Models page.
+ * capability tiers, editable) and "More models".
  *
  * Self-contained: it reads its own state (recommendation catalog, current
  * selection, the user's quick-menu config) so a consumer only supplies the
- * trigger element (children) and, optionally, an `onOpenManager` callback.
+ * trigger element (children).
  *
  * THE SHAPE, after the user's notes of 2026-10-20 ("manage models has a > as if
  * it's a hover to expand … the whole dropdown becomes scrollable if too many
@@ -13,7 +13,7 @@
  *
  *   - The menu itself never scrolls. It is a column whose one flexible part is
  *     the PINNED list: that list takes the room there is and scrolls inside it,
- *     so Auto stays at the top and More models / Manage models at the foot
+ *     so Auto stays at the top and More models at the foot
  *     however many models are pinned.
  *   - Pins and presets say whether their model is on this Mac: a size for one
  *     that is, the app's Download button for one that is not. Pins are sorted,
@@ -21,8 +21,9 @@
  *   - The Presets group has a header that folds it away (remembered) and an
  *     Edit switch that turns each preset into a flyout to re-point, rename or
  *     remove it, plus "New preset" (PresetFlyout.tsx).
- *   - "Manage models" goes to a page, so it is drawn as the button it is, at
- *     the foot — not as a row with a chevron promising a flyout.
+ *   - No "Manage models" at the foot (the user, 2026-10-25: "remove the model
+ *     manager link from the model selector modal and just clean it up"); the
+ *     Models page is a sidebar click away.
  */
 
 import { sayIfRaw } from '@bobble/shared';
@@ -39,7 +40,6 @@ import {
   IconCheck,
   IconChevronDown,
   IconPlus,
-  IconSlider,
 } from '@bobble/ui';
 import { type ReactNode, useState } from 'react';
 import type { ModelTier } from '../../../../packages/harness/src/model/tier.ts';
@@ -126,10 +126,11 @@ function RowDownload({
       type="button"
       data-testid={`tier-download-${modelId}`}
       onClick={() => void onStart(modelId)}
-      /* The app's one download button: blue ground, white text. Same rule the
-         Model hub follows — a user does not care which of two blues matters,
-         only which thing is the button. */
-      className="pd-focusable h-7 shrink-0 rounded-full bg-accent-primary px-3 text-caption font-medium text-text-on-accent transition-opacity hover:opacity-90"
+      /* The app's one download button: blue ground, white text. In this menu it
+         appears only under the pointer (model-selector.css › .pd-qm-swap), and
+         when the pointer is ON it, it says so — darker, ringed — so the button
+         and the row it sits in can never both look like the thing you are on. */
+      className="pd-qm-dl pd-focusable"
     >
       Download
     </button>
@@ -141,8 +142,6 @@ export interface TierPickerMenuProps {
   children: ReactNode;
   side?: 'top' | 'bottom' | 'left' | 'right';
   align?: 'start' | 'center' | 'end';
-  /** "Manage models" — the Models page (omit to hide). */
-  onOpenManager?: (() => void) | undefined;
   /** Optional `data-testid` for the menu surface (e.g. the footer's). */
   menuTestId?: string;
 }
@@ -152,7 +151,6 @@ export function TierPickerMenu({
   children,
   side = 'top',
   align = 'start',
-  onOpenManager,
   menuTestId,
 }: TierPickerMenuProps) {
   const recommendation = useLlmStore((s) => s.recommendation);
@@ -196,7 +194,6 @@ export function TierPickerMenu({
     });
     return secondary === undefined ? badge : `${secondary} · ${badge}`;
   };
-  const showManager = onOpenManager !== undefined;
 
   const menuModels = useMenuModels();
   const tierPicks = useTierPicks(menuModels);
@@ -232,14 +229,25 @@ export function TierPickerMenu({
         </span>
       </span>
     ) : (
-      <span className="pd-qm-state" data-testid="model-state" data-state="not-downloaded">
-        <RowDownload
-          modelId={downloadIdFor(row)}
-          label={row.secondary ?? row.label}
-          download={download}
-          onStart={downloadModel}
-          onCancel={cancelDownload}
-        />
+      <span
+        className="pd-qm-state"
+        data-testid="model-state"
+        data-state="not-downloaded"
+        data-busy={download !== null && download.modelId === downloadIdFor(row)}
+      >
+        {/* At rest the row says how big the model is; under the pointer the
+            same place offers to fetch it. One cell, so nothing moves. */}
+        <span className="pd-qm-swap">
+          {row.bytes > 0 ? <span className="pd-qm-size">{compactBytes(row.bytes)}</span> : null}
+          <RowDownload
+            modelId={downloadIdFor(row)}
+            label={row.secondary ?? row.label}
+            download={download}
+            onStart={downloadModel}
+            onCancel={cancelDownload}
+          />
+        </span>
+        <span className="pd-qm-tick" aria-hidden="true" />
       </span>
     );
 
@@ -265,6 +273,16 @@ export function TierPickerMenu({
     // No preventDefault otherwise: the menu MUST close on selection (the user #3).
     if (row.modelId !== null) void selectModel(row.modelId);
     else if (row.tier !== undefined) void selectTier(row.tier);
+  };
+
+  /* The keyboard's way to the Download button, which a menu's arrow keys
+     cannot reach: Enter on a row that needs a download starts it. */
+  const downloadOnEnter = (row: QuickMenuRow, e: { key: string; preventDefault(): void }): void => {
+    if (row.downloaded || (e.key !== 'Enter' && e.key !== ' ')) return;
+    const id = downloadIdFor(row);
+    if (id === null) return;
+    e.preventDefault();
+    void downloadModel(id);
   };
 
   const togglePresets = (): void => {
@@ -306,11 +324,7 @@ export function TierPickerMenu({
           <>
             <DropdownMenuLabel className="pd-qm-label">Pinned</DropdownMenuLabel>
             {/* THE ONE PART THAT SCROLLS (see the file docstring). */}
-            <div
-              className="pd-qm-pinned pd-scroll"
-              data-testid="quick-pinned-list"
-              data-count={pins.length}
-            >
+            <div className="pd-qm-pinned" data-testid="quick-pinned-list" data-count={pins.length}>
               {pins.map((row) => (
                 <DropdownMenuItem
                   key={row.key}
@@ -320,6 +334,7 @@ export function TierPickerMenu({
                   className="pd-qm-pin"
                   hint={stateOf(row)}
                   onSelect={(e) => pickRow(row, e)}
+                  onKeyDown={(e) => downloadOnEnter(row, e)}
                 >
                   <span className="pd-qm-pin-name" data-downloaded={row.downloaded}>
                     {row.label}
@@ -448,6 +463,7 @@ export function TierPickerMenu({
                     }
                     hint={stateOf(row)}
                     onSelect={(e) => pickRow(row, e)}
+                    onKeyDown={(e) => downloadOnEnter(row, e)}
                   >
                     {row.label}
                   </DropdownMenuItem>
@@ -488,56 +504,36 @@ export function TierPickerMenu({
           </div>
         )}
 
-        {showManager ? (
-          <>
-            <DropdownMenuSeparator />
-            {/*
-             * "More models" FLIES OUT TO THE SIDE — a real submenu, so its
-             * chevron is honest. The user: "I need to hover on the more models >
-             * and then have the stuff popup on the right side, not click and
-             * have a menu within a menu."
-             */}
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger data-testid="footer-more-models">
-                More models
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent
-                data-testid="footer-more-models-panel"
-                alignOffset={-4}
-                /* The panel carries a search field, and Radix's menu typeahead
+        <DropdownMenuSeparator />
+        {/*
+         * "More models" FLIES OUT TO THE SIDE — a real submenu, so its
+         * chevron is honest. The user: "I need to hover on the more models >
+         * and then have the stuff popup on the right side, not click and
+         * have a menu within a menu."
+         */}
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger data-testid="footer-more-models">
+            More models
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent
+            data-testid="footer-more-models-panel"
+            alignOffset={-4}
+            /* The panel carries a search field, and Radix's menu typeahead
                    would otherwise eat the keystrokes and jump focus to whatever
                    row started with that letter. */
-                onKeyDown={(e) => e.stopPropagation()}
-              >
-                <QuickMenuPanel
-                  models={menuModels}
-                  favourites={quickMenu.favourites}
-                  activeModelId={selection.mode === 'model' ? selection.modelId : null}
-                  onToggleFavourite={(id) => void editQuickMenu((c) => toggleFavourite(c, id))}
-                  onPick={(id) => void selectModel(id)}
-                  onDownload={(id) => void downloadModel(id)}
-                  downloading={downloading}
-                />
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-            {/*
-             * "MANAGE MODELS" IS A BUTTON, SO IT LOOKS LIKE ONE. The user:
-             * "manage models has a > as if it's a hover to expand like the others
-             * that usually indicates rather than a button". It goes to the Models
-             * page; the chevron it wore is the mark of a flyout, the thing the
-             * row above it really is. Now: no chevron, no ellipsis (nothing asks
-             * a question first), a ringed button at the menu's foot.
-             */}
-            <DropdownMenuItem
-              data-testid="footer-open-manager"
-              className="pd-qm-manage"
-              onSelect={() => onOpenManager?.()}
-            >
-              <IconSlider size={14} />
-              <span>Manage models</span>
-            </DropdownMenuItem>
-          </>
-        ) : null}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
+            <QuickMenuPanel
+              models={menuModels}
+              favourites={quickMenu.favourites}
+              activeModelId={selection.mode === 'model' ? selection.modelId : null}
+              onToggleFavourite={(id) => void editQuickMenu((c) => toggleFavourite(c, id))}
+              onPick={(id) => void selectModel(id)}
+              onDownload={(id) => void downloadModel(id)}
+              downloading={downloading}
+            />
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -91,13 +91,7 @@ function StatRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function ComposerFooter({
-  piModels,
-  onOpenModels,
-}: {
-  piModels: Model[];
-  onOpenModels?: () => void;
-}) {
+export function ComposerFooter({ piModels }: { piModels: Model[] }) {
   const agentModel = usePiStore((s) => s.agent.model);
   const messages = usePiStore((s) => s.messages);
   const status = useLlmStore((s) => s.status);
@@ -146,12 +140,7 @@ export function ComposerFooter({
         <AutoDownloadPrompt />
         {/* The shared tier picker (Auto + the three capability tiers, + a power-mode
             "More models" deep-link). The chip is its trigger. */}
-        <TierPickerMenu
-          align="start"
-          side="top"
-          onOpenManager={onOpenModels}
-          menuTestId="footer-model-menu"
-        >
+        <TierPickerMenu align="start" side="top" menuTestId="footer-model-menu">
           <Button variant="ghost" size="sm" className="gap-1" data-testid="footer-model-chip">
             <span className="max-w-[180px] truncate">{label}</span>
             <IconChevronDown size={16} />

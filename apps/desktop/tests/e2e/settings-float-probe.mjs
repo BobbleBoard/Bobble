@@ -309,15 +309,11 @@ try {
   }
 
   /* ------------------------------------------------------------------ models */
-  const chip = await page.$('[data-testid="footer-model-chip"]');
-  if (chip !== null) {
-    await chip.click();
-    const manager = await page
-      .waitForSelector('[data-testid="footer-open-manager"]', { timeout: 5000 })
-      .catch(() => null);
-    if (manager !== null) await manager.click();
-    await page.waitForTimeout(700);
-  }
+  // The sidebar's Models (the model menu has no Manage models row since 2026-10-25).
+  await page
+    .click('.pd-sidebar >> text=Models', { timeout: 5000 })
+    .catch(() => undefined);
+  await page.waitForTimeout(700);
   const modelsShown = (await page.$('[data-testid="models-view"]')) !== null;
   if (!modelsShown) {
     console.log('settings-float-probe: model chip did not route to the models view; check wiring');

@@ -246,9 +246,9 @@ try {
   /* The hub is NOT a settings section any more, so there is no settings-nav row
      for it. The user's way in is the composer's model chip -> "More models",
      which only appears in Power mode (set above). */
-  await page.click('[data-testid="footer-model-chip"]');
-  await page.waitForSelector('[data-testid="footer-open-manager"]', { timeout: 5000 });
-  await page.click('[data-testid="footer-open-manager"]');
+  // The model menu has no Manage models row any more (2026-10-25): the
+  // sidebar's Models is the way in.
+  await page.click('.pd-sidebar >> text=Models');
   await page.waitForSelector('[data-testid="models-view"]', { timeout: 10_000 });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: path.join(OUT, 'r20-03-models.png') });

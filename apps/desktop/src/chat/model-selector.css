@@ -1,5 +1,5 @@
 /*
- * THE CHAT'S MODEL MENU — Auto, pins, presets, More models, Manage models.
+ * THE CHAT'S MODEL MENU — Auto, pins, presets, More models.
  *
  * Scoped to its own classes (.pd-qm*, .pd-quickmenu*) on top of the shared
  * .pd-menu row recipe, which stays the one source of a row's geometry.
@@ -40,6 +40,22 @@
   max-height: calc(var(--pd-row-height) * 7.5);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* NO GUTTER. It was a `.pd-scroll`, which reserves the scrollbar's width, so
+     a pinned row's highlight stopped 10px short of every other row's and its
+     size sat 10px left of the presets' (the user, 2026-10-25: "the hover
+     highlight isn't lopsided … the text being pushed to the left a bit on the
+     pinned model sizes"). Menus hide their scrollbars (menu.css). */
+  scrollbar-width: none;
+}
+.pd-qm > .pd-qm-pinned::-webkit-scrollbar {
+  display: none;
+}
+
+/* Dividers stop short of the menu's edges, under the rows' text, as a list's
+   rules do (the user: "the dividing lines … don't need to go all the way edge
+   to edge"). */
+.pd-qm .pd-menu-separator {
+  margin: 4px 10px;
 }
 
 /* Section words: the label face, the menu's own inset. */
@@ -55,10 +71,65 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A pin that is not on this Mac yet reads one step quieter; its Download
-   button says the rest. */
+/*
+ * A MODEL THAT IS NOT ON THIS MAC YET: greyed, and never highlighted — there
+ * is nothing to pick, so the row must not look like a thing you are on. Under
+ * the pointer its size gives way to the Download button, the one control in
+ * it, which shows its own hover (the user: "if there's going to be a button in
+ * a button, make sure it's clear which one is hovered … grey out the ones that
+ * need download and don't highlight on hover").
+ */
+.pd-qm .pd-menu-item[data-downloaded="false"] {
+  color: var(--pd-text-muted);
+}
+.pd-qm .pd-menu-item[data-downloaded="false"] .pd-menu-item-description,
 .pd-qm-pin-name[data-downloaded="false"] {
-  color: var(--pd-text-secondary);
+  color: var(--pd-text-muted);
+}
+.pd-qm .pd-menu-item[data-downloaded="false"]:is(:hover, [data-highlighted], :focus-visible) {
+  background: transparent;
+}
+.pd-qm-swap {
+  display: inline-grid;
+  align-items: center;
+  justify-items: end;
+}
+.pd-qm-swap > * {
+  grid-area: 1 / 1;
+}
+.pd-qm-swap > .pd-qm-dl {
+  visibility: hidden;
+}
+.pd-qm .pd-menu-item:is(:hover, [data-highlighted]) .pd-qm-swap > .pd-qm-dl,
+.pd-qm-state[data-busy="true"] .pd-qm-swap > * {
+  visibility: visible;
+}
+.pd-qm .pd-menu-item:is(:hover, [data-highlighted]) .pd-qm-swap > .pd-qm-size,
+.pd-qm-state[data-busy="true"] .pd-qm-swap > .pd-qm-size {
+  visibility: hidden;
+}
+.pd-qm-dl {
+  height: 22px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pd-accent-primary);
+  color: var(--pd-text-on-accent);
+  font: inherit;
+  font-size: var(--pd-font-size-caption);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--pd-duration-fast) var(--pd-easing-standard),
+    box-shadow var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-qm-dl:hover {
+  background: color-mix(in srgb, var(--pd-accent-primary) 80%, #000);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pd-accent-primary) 28%, transparent);
+}
+.pd-qm-dl:active {
+  background: color-mix(in srgb, var(--pd-accent-primary) 70%, #000);
 }
 
 /* The hint column: size, then a tick slot that is always there so every size
@@ -79,12 +150,6 @@
   justify-content: center;
   width: 14px;
   color: var(--pd-text-secondary);
-}
-/* On a one-line pin the app's Download button is a size smaller, so it fits
-   the row rather than stretching it. */
-.pd-qm-pin .pd-qm-state > button {
-  height: 22px;
-  padding-inline: 10px;
 }
 
 /* ── the Presets header: fold and Edit ─────────────────────────────────── */
@@ -151,22 +216,6 @@
   overscroll-behavior: contain;
 }
 .pd-qm-add {
-  color: var(--pd-text-secondary);
-}
-
-/* ── Manage models: a button, at the foot ──────────────────────────────── */
-.pd-qm-manage.pd-menu-item {
-  justify-content: center;
-  gap: 6px;
-  margin-top: 2px;
-  box-shadow: inset 0 0 0 1px var(--pd-border-default);
-  color: var(--pd-text-primary);
-}
-.pd-qm-manage.pd-menu-item[data-highlighted],
-.pd-qm-manage.pd-menu-item:hover {
-  box-shadow: inset 0 0 0 1px var(--pd-border-strong);
-}
-.pd-qm-manage .pd-icon {
   color: var(--pd-text-secondary);
 }
 

@@ -806,7 +806,6 @@ export function ChatApp({
     <ChatComposer
       key={`composer-${sessionEpoch}`}
       piModels={piModels}
-      onOpenModels={() => onOpenSettings('models')}
       onCorpSubmit={onCorpSubmit}
       onCorpFollowUp={onCorpFollowUp}
     />

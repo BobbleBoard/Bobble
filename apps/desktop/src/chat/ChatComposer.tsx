@@ -404,12 +404,10 @@ function AttachmentPreview({
 
 export function ChatComposer({
   piModels,
-  onOpenModels,
   onCorpSubmit,
   onCorpFollowUp,
 }: {
   piModels: Model[];
-  onOpenModels?: () => void;
   /** EXPERIMENTAL: when the production-harness flag is on, a submitted prompt is
    * routed here (the CorpEngine + situation room) instead of the normal pi turn.
    * Absent / flag off ⇒ the composer behaves exactly as it does today. */
@@ -1873,7 +1871,7 @@ export function ChatComposer({
               <chip.Component key={chip.id} />
             ))}
             <div className="pd-composer-footer-spacer" />
-            <ComposerFooter piModels={piModels} onOpenModels={onOpenModels} />
+            <ComposerFooter piModels={piModels} />
             {isBusy ? (
               // Streaming: Pause (left) + Stop (right), in the composer's own
               // button language (the user, 2026-10-10: the teal disc with a
