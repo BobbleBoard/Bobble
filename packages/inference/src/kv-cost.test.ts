@@ -2,6 +2,43 @@ import { describe, expect, it } from 'vitest';
 import { kvCostFromMeta } from './kv-cost.js';
 
 describe('kvCostFromMeta', () => {
+  it('a looped model counts each pass of its looped block (Dory 1.0 4B)', () => {
+    // The file's own header: 16 input, 40 looped, 16 output layers; 4 loops.
+    const meta = {
+      'dory.block_count': 72,
+      'dory.embedding_length': 2560,
+      'dory.attention.head_count': 16,
+      'dory.attention.head_count_kv': 4,
+      'dory.attention.key_length': 256,
+      'dory.attention.value_length': 256,
+      'dory.attention.sliding_window': 1024,
+      'dory.context_length': 262_144,
+      'dory.input_layer_count': 16,
+      'dory.recurrent_layer_count': 40,
+      'dory.output_layer_count': 16,
+      'dory.num_loops': 4,
+    };
+    const strings = {
+      'dory.layer_pattern': 'S-S-S-*-'.repeat(9),
+      'dory.recurrent_kv_cache_mode': 'per_loop',
+    };
+    const cost = kvCostFromMeta(meta, 'dory', 2, strings);
+    // 2 + 5×4 + 2 full layers; 6 + 15×4 + 6 window layers.
+    expect(cost?.fullLayers).toBe(24);
+    expect(cost?.windowLayers).toBe(72);
+    expect(cost?.bytesPerToken).toBe(96 * 1024);
+    expect(cost?.fixedBytes).toBe(72 * 4 * 512 * 2 * (1024 + 512));
+    expect(cost?.trainedContext).toBe(262_144);
+    // last_loop: the passes share one cache.
+    const shared = kvCostFromMeta(meta, 'dory', 2, {
+      ...strings,
+      'dory.recurrent_kv_cache_mode': 'last_loop',
+    });
+    expect(shared?.fullLayers).toBe(9);
+    // Without the layout strings, the old reading (every block full) stands.
+    expect(kvCostFromMeta(meta, 'dory')?.fullLayers).toBe(72);
+  });
+
   it("matches llama.cpp's own allocation for Spark-X2.6 4B (sliding window)", () => {
     const pattern = Array.from({ length: 36 }, (_, i) => (i % 4 === 3 ? 0 : 1));
     const cost = kvCostFromMeta(

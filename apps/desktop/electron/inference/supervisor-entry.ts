@@ -80,6 +80,7 @@ import {
   type KvCost,
   kvCostFromMeta,
   kvCostKeys,
+  kvCostStringKeys,
   type LaunchMode,
   type LaunchProfile,
   LlamaServerSupervisor,
@@ -449,7 +450,14 @@ async function kvCostOfFile(path: string): Promise<KvCost | undefined> {
   try {
     const arch = (await readGgufStrings(path, ['general.architecture']))['general.architecture'];
     if (arch === undefined || arch === '') return undefined;
-    return kvCostFromMeta(await readGgufNumbers(path, kvCostKeys(arch)), arch) ?? undefined;
+    return (
+      kvCostFromMeta(
+        await readGgufNumbers(path, kvCostKeys(arch)),
+        arch,
+        2,
+        await readGgufStrings(path, kvCostStringKeys(arch)),
+      ) ?? undefined
+    );
   } catch {
     return undefined;
   }
@@ -3268,12 +3276,32 @@ async function startServerExclusive(
      * THE PROMPT CACHE, SIZED FOR A LONG WINDOW. llama-server keeps up to 8 GiB of
      * saved conversations in host RAM by default — on unified memory, the same RAM
      * as the model. At a 200k window one saved conversation is ~7 GiB (Spark), so
-     * the default could take what the model needs. Past 64k it is capped at what
-     * the launch leaves of the budget; never below 2 GiB (supervisor.ts: under
-     * ~1.5 GiB the cache falls off a cliff and every follow-up re-reads).
+     * the default could take what the model needs. Past 64k, or wherever one
+     * saved conversation could pass 2 GiB (a large window state, below), it is
+     * capped at what the launch leaves of the budget; never below 2 GiB
+     * (supervisor.ts: under ~1.5 GiB the cache falls off a cliff and every
+     * follow-up re-reads).
      */
     const cacheArgs: string[] = [];
-    if (kv !== undefined && contextWindow > 65_536) {
+    /*
+     * AND THE WINDOW CHECKPOINTS. For a sliding-window model llama-server keeps
+     * up to 32 copies of the window layers' state per slot (`--ctx-checkpoints`,
+     * default 32), in host RAM and again in each saved conversation. Spark's is
+     * 108 MiB; a looped model's is ~452 MiB (Dory: 72 window layers). MEASURED
+     * 2026-10-24, Dory at a 32k window: one saved conversation of 14.8k tokens
+     * was 6.3 GB, the server 11.5 GB, and the Mac swapped hard. A large state
+     * gets as many checkpoints as fit in 2 GiB (Dory: 4); a small one keeps 32.
+     */
+    const CHECKPOINT_BUDGET = 2 * 1024 ** 3;
+    let checkpoints = 32;
+    if (kv !== undefined && kv.fixedBytes >= 256 * 1024 ** 2) {
+      checkpoints = Math.max(2, Math.min(32, Math.floor(CHECKPOINT_BUDGET / kv.fixedBytes)));
+      cacheArgs.push('--ctx-checkpoints', String(checkpoints));
+    }
+    // One saved conversation at the full window, checkpoints and all.
+    const savedBytes =
+      kv === undefined ? 0 : kv.bytesPerToken * contextWindow + (checkpoints + 1) * kv.fixedBytes;
+    if (kv !== undefined && (contextWindow > 65_536 || savedBytes > 2 * 1024 ** 3)) {
       const leftGB =
         budgetGB * powerNow.memoryFraction -
         estimateLaunchRamGBKnown(file.bytes + mmprojBytes, contextWindow, kv, slots);

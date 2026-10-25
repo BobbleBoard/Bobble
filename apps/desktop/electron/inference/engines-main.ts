@@ -38,6 +38,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import {
   cacheRoot,
+  DORY_VARIANT,
   installVariant,
   K2_HORIZON_VARIANT,
   type LlamaCppVariant,
@@ -574,6 +575,7 @@ const OPS: Record<string, EngineOps> = {
   'llamacpp-prism': variantOps(PRISM_TERNARY_VARIANT),
   'llamacpp-k2': variantOps(K2_HORIZON_VARIANT),
   'llamacpp-b11756': variantOps(UPSTREAM_B11756_VARIANT),
+  'llamacpp-dory': variantOps(DORY_VARIANT),
   llamacpp: {
     installed: () => existsSync(llamaRoot()) && readdirSync(llamaRoot()).length > 0,
     bytes: () => (existsSync(llamaRoot()) ? dirBytes(llamaRoot()) : undefined),

@@ -12,6 +12,12 @@
  *    cells = 108 MiB, whatever the window. The heuristic would have said ~4x.
  *  - HYBRID (Qwen3.5/3.8 `qwen35`): only every `full_attention_interval`-th
  *    layer holds a growing cache; the rest carry a fixed recurrent state.
+ *  - LOOPED (NVIDIA's Dory, `dory`): the file's 72 layers are input, looped and
+ *    output blocks, and the looped block runs `num_loops` times, each pass with
+ *    its own cache (`recurrent_kv_cache_mode: per_loop`). A `layer_pattern`
+ *    string says per layer: `*` full, `S` sliding, `-` no attention. Read as 72
+ *    full layers it came to 288 KiB a token; it is 24 full layers at 4 loops,
+ *    96 KiB, plus 72 window layers fixed at ~452 MiB (NVIDIA's dory.cpp).
  *
  * The user, on hearing a 64k window costs Spark 2.4 GB: "budgeting 12gb for
  * model we can have a ~200k context window? that's incredibly usable". It is —
@@ -42,6 +48,22 @@ export function kvCostKeys(arch: string): string[] {
     `${arch}.attention.sliding_window_pattern`,
     `${arch}.full_attention_interval`,
     `${arch}.context_length`,
+    ...loopKeys(arch),
+  ];
+}
+
+/** The header STRINGS {@link kvCostFromMeta} reads (a looped model's layout). */
+export function kvCostStringKeys(arch: string): string[] {
+  return [`${arch}.layer_pattern`, `${arch}.recurrent_kv_cache_mode`];
+}
+
+/** The numeric keys of a looped model, read alongside {@link kvCostKeys}. */
+function loopKeys(arch: string): string[] {
+  return [
+    `${arch}.input_layer_count`,
+    `${arch}.recurrent_layer_count`,
+    `${arch}.output_layer_count`,
+    `${arch}.num_loops`,
   ];
 }
 
@@ -60,7 +82,10 @@ export function kvCostFromMeta(
   meta: Readonly<Record<string, number | number[]>>,
   arch: string,
   bytesPerValue = 2,
+  strings: Readonly<Record<string, string>> = {},
 ): KvCost | null {
+  const looped = loopedKvCost(meta, arch, bytesPerValue, strings);
+  if (looped !== undefined) return looped;
   const layers = at(meta[`${arch}.block_count`], 0);
   const kvHeads = meta[`${arch}.attention.head_count_kv`];
   if (layers === undefined || layers <= 0 || kvHeads === undefined) return null;
@@ -99,6 +124,67 @@ export function kvCostFromMeta(
     } else {
       bytesPerToken += perToken;
       fullLayers++;
+    }
+  }
+  if (fullLayers === 0 && windowLayers === 0) return null;
+  const trained = at(meta[`${arch}.context_length`], 0);
+  return {
+    bytesPerToken,
+    fixedBytes,
+    fullLayers,
+    windowLayers,
+    ...(trained !== undefined && trained > 0 ? { trainedContext: trained } : {}),
+  };
+}
+
+/**
+ * A looped model's cost (Dory): the virtual layers llama.cpp builds — input,
+ * then the looped block once per loop, then output — each keeping its own
+ * cache per its `layer_pattern` character; with `last_loop` the passes of a
+ * looped layer share one cache. Undefined when the file is not laid out so.
+ */
+function loopedKvCost(
+  meta: Readonly<Record<string, number | number[]>>,
+  arch: string,
+  bytesPerValue: number,
+  strings: Readonly<Record<string, string>>,
+): KvCost | null | undefined {
+  const pattern = strings[`${arch}.layer_pattern`];
+  const [input, recurrent, output, loops] = loopKeys(arch).map((k) => at(meta[k], 0));
+  if (
+    pattern === undefined ||
+    input === undefined ||
+    recurrent === undefined ||
+    output === undefined ||
+    loops === undefined ||
+    pattern.length !== input + recurrent + output ||
+    loops < 1
+  ) {
+    return undefined;
+  }
+  const kvHeads = at(meta[`${arch}.attention.head_count_kv`], 0);
+  const k = at(meta[`${arch}.attention.key_length`], 0);
+  const v = at(meta[`${arch}.attention.value_length`], 0) ?? k;
+  const window = at(meta[`${arch}.attention.sliding_window`], 0) ?? 0;
+  if (kvHeads === undefined || kvHeads <= 0 || k === undefined || k <= 0 || v === undefined) {
+    return null;
+  }
+  const passes = strings[`${arch}.recurrent_kv_cache_mode`] === 'last_loop' ? 1 : loops;
+  const perToken = kvHeads * (k + v) * bytesPerValue;
+  let bytesPerToken = 0;
+  let fixedBytes = 0;
+  let fullLayers = 0;
+  let windowLayers = 0;
+  for (let p = 0; p < pattern.length; p++) {
+    const kind = pattern[p];
+    if (kind === '-') continue;
+    const times = p >= input && p < input + recurrent ? passes : 1;
+    if (kind === 'S' && window > 0) {
+      fixedBytes += perToken * (window + UBATCH) * times;
+      windowLayers += times;
+    } else {
+      bytesPerToken += perToken * times;
+      fullLayers += times;
     }
   }
   if (fullLayers === 0 && windowLayers === 0) return null;
