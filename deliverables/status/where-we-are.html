@@ -190,6 +190,13 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>Corp run 6 finished by itself, in 73 minutes.</b> Same data-tool task as run 5, on the fixed build, and every run-5 fix held: no fake replies, follow-ups added to the engineer's running job instead of piling up, no false "there is no file", and a desktop window that opens on a Mac. The tool's counts match the known answer except the TOTAL row and a repeated header. There are still no revenue totals (the contract narrowed again). It found five more harness bugs, all fixed after it. The worst: every role's reply reached the manager one job late, because the reply was read after an end-of-turn compaction; the auditor's written audit arrived as "no written report". Full flow in <code>deliverables/corp-2026-10-25/REPORT.md</code>.</li>
+      <li><b>Live rows: "Thinking", "Working", and no past tense until done.</b> No ellipsis on the working words. Between two steps a live chain read "Ran a command, thought 7s"; it reads "Working 7s" now, and "Worked" waits until the reply's words start or the turn ends. Subagent and corp role chats now run their clocks: their running commands read "Queued" with no clock, and a chat opened late counted from when you opened it. Opened five minutes into a turn, it reads 5m and the command its own 3m.
+        <figure style="margin:10px 0 4px"><img src="images/live-row.png" alt="A role's chat before and after: mid-thought, between steps, and opened late" style="width:100%;max-width:760px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>The subchat tree is one piece.</b> Every joint was two strokes on the same pixels, so it brightened (measured along the trunk: 80 to 132 before, one even 81 after). A working row's band now runs the whole line into the row, and peaks at about two-thirds brightness, never white. The Subagents panel's tree is drawn the same way.
+        <figure style="margin:10px 0 4px"><img src="images/subchat-tree-v2.png" alt="Six frames of the sidebar tree, before above and after below" style="width:100%;max-width:640px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
       <li><b>"Getting this ready" no longer sits over a running team.</b> Every time you came back to the window, the composer primed your chat, and during a corp run that prime queued behind the team on the model server, with the pill up for as long as it waited. Reproduced in a real corp run, coming back to the window every 14 seconds: the pill was up 20 times in 21 before, 0 in 21 after. A prime now waits while anything else holds the model, and a corp chat never primes, since its next message goes to the CEO.
         <figure style="margin:10px 0 4px"><img src="images/prefill-pill.png" alt="A corp run: before, Getting this ready over the composer and an empty chat; after, Orchestrating 1m 41s and no pill" style="width:100%;max-width:760px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
       </li>
@@ -631,7 +638,7 @@
         <h3>State</h3>
         <ul>
           <li><span class="x">main</span><span class="w"><code>8aaa5454</code>, the same as GitHub's main</span></li>
-          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w"><code>f4e0bfcb</code>, 168 commits ahead of main (a push waits on your OK)</span></li>
+          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w"><code>6c991f62</code>, 178 commits ahead of main (a push waits on your OK)</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
           <li><span class="x">Installed build</span><span class="w"><code>fac1f903</code> (Spark default, the Google page, snappy motion, low power switch); <code>f897c8c5</code> not yet</span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
