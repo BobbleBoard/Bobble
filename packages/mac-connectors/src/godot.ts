@@ -407,8 +407,54 @@ func _initialize():
 	else:
 		img.save_png(out)
 		print("SAVED ", out, " ", img.get_width(), "x", img.get_height())
+		print(frameStats(img))
 	quit()
+
+${FRAME_STATS_FN}`;
+}
+
+/**
+ * HOW MUCH OF THE FRAME IS ONE FLAT COLOUR — counted by Godot itself, on a
+ * grid, right after the shot is saved. MEASURED, corp run 3 of 2026-10-25: the
+ * engineer and the visual specialist both took a shot, and both were told
+ * "Current model does not support images" — Spark-X2.6 sees nothing — so a
+ * frame that was a grey screen with one line of text was never seen as one.
+ * A share is something a text-only model can read. `FRAME <hex> <percent> <colours>`.
+ */
+export const FRAME_STATS_FN = `func frameStats(img: Image) -> String:
+	var counts := {}
+	var step := maxi(1, img.get_width() / 160)
+	var n := 0
+	for y in range(0, img.get_height(), step):
+		for x in range(0, img.get_width(), step):
+			var key := img.get_pixel(x, y).to_html(false)
+			counts[key] = counts.get(key, 0) + 1
+			n += 1
+	var top := ""
+	var most := 0
+	for k in counts:
+		if counts[k] > most:
+			most = counts[k]
+			top = k
+	return "FRAME %s %d %d" % [top, int(round(100.0 * most / maxi(n, 1))), counts.size()]
 `;
+
+/** The line a shot's result carries about what the frame holds, or null. */
+export function frameNote(output: string): string | null {
+  const m = /FRAME ([0-9a-f]{6}) (\d+) (\d+)/i.exec(output);
+  if (m === null) return null;
+  const hex = (m[1] as string).toLowerCase();
+  const pct = Number(m[2]);
+  const colours = Number(m[3]);
+  const what =
+    hex === '4d4d4d' || hex === '4c4c4c' ? `#${hex}, Godot's default background` : `#${hex}`;
+  if (pct >= 90) {
+    return (
+      `The picture is ${pct}% one flat colour (${what}): the game draws almost nothing ` +
+      'on screen. If it should show a scene, its nodes are not visible or not in the main scene.'
+    );
+  }
+  return `The most common colour is ${what}, ${pct}% of the picture; ${colours} colours in all.`;
 }
 
 /**

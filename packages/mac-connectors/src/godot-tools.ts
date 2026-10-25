@@ -20,6 +20,7 @@ import {
   CHECK_SCRIPT,
   ensureImported,
   findGodot,
+  frameNote,
   type GodotInstall,
   type GodotRun,
   godotShot,
@@ -385,8 +386,9 @@ export function registerGodotTools(
         return result(`No picture was saved.\n\n${r.text}`, true);
       }
       const r = describeRun(shot, 'The picture');
+      const frame = frameNote(shot.output);
       return result(
-        `Saved ${shot.saved} — look at it before saying it is done.${
+        `Saved ${shot.saved}.${frame !== null ? ` ${frame}` : ''} Look at it before saying it is done.${
           r.isError ? `\n\n${r.text}` : ''
         }`,
         false,

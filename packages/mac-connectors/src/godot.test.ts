@@ -8,7 +8,9 @@ import {
   cleanOutput,
   ensureImported,
   errorsIn,
+  FRAME_STATS_FN,
   findGodot,
+  frameNote,
   pointAtSource,
   projectFile,
   resolveProject,
@@ -49,6 +51,18 @@ describe('the godot command is there only where Godot is', () => {
       'godot_shot',
       'godot_api',
     ]);
+  });
+});
+
+describe('what a shot says about its frame, for a model that cannot see it', () => {
+  it('a frame that is nearly all one colour says the game draws almost nothing', () => {
+    expect(frameNote('SAVED x.png 1280x720\nFRAME 4d4d4d 98 3')).toContain(
+      "98% one flat colour (#4d4d4d, Godot's default background)",
+    );
+    expect(frameNote('FRAME 1e2a3b 41 212')).toBe(
+      'The most common colour is #1e2a3b, 41% of the picture; 212 colours in all.',
+    );
+    expect(frameNote('SAVED x.png')).toBeNull();
   });
 });
 
@@ -119,6 +133,17 @@ describe.skipIf(godot === undefined)('godot, run for real', () => {
   );
   const run = (script: string) =>
     runSceneTreeScript(bin, proj, script, { timeoutMs: 60_000 }).then((r) => r);
+
+  it("the shot's frame count runs in Godot (headless, on a made image)", async () => {
+    const r = await run(
+      `extends SceneTree\n\nfunc _initialize():\n\tvar img := Image.create_empty(320, 180, false, Image.FORMAT_RGBA8)\n\timg.fill(Color(0.3, 0.3, 0.3))\n\tfor x in 40:\n\t\tfor y in 10:\n\t\t\timg.set_pixel(x, y, Color.WHITE)\n\tprint(frameStats(img))\n\tquit()\n\n${FRAME_STATS_FN}`,
+    );
+    expect(r.errors).toEqual([]);
+    // Color(0.3) is #4c4c4c as an image's pixel, #4d4d4d as the viewport clears it.
+    expect(frameNote(r.output)).toMatch(
+      /one flat colour \(#4[cd]4[cd]4[cd], Godot's default background\)/,
+    );
+  }, 60_000);
 
   it('godot_new makes a project whose main scene already runs main.gd', async () => {
     process.env.HOME = home;
