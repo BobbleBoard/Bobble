@@ -212,6 +212,9 @@ export class AgentMesh {
   private readonly waiters = new Map<string, () => void>();
   /** Jobs waiting for an agent's current turn to end before theirs starts. */
   private readonly freed = new Map<string, Array<() => void>>();
+  /** Agents holding an ANSWER to their own job in their waiting messages, not
+   * yet read — what the root loop gives one more turn for. */
+  private readonly answerWaiting = new Set<string>();
   /** Turns actually in flight, for the concurrency cap. */
   private running = 0;
   /** Agents whose turn is queued behind the cap, released FIFO as slots free. */
@@ -307,7 +310,16 @@ export class AgentMesh {
     for (;;) {
       if (this.aborted) break;
       const outstanding = this.outstanding(rootId);
-      if (outstanding.length === 0) break;
+      if (outstanding.length === 0) {
+        // An answer to the root's own job that reached it mid-turn and was never
+        // read there (its turn ended without another tool result) is still news
+        // to act on. Other waiting messages keep for its next turn, as before.
+        if (!this.answerWaiting.has(rootId)) break;
+        const unread = this.queued(rootId);
+        if (unread === '') break;
+        reply = await this.deliver(ROOT_SENDER, rootId, unread.trimEnd(), 0);
+        continue;
+      }
       const out = await this.waitOn(rootId);
       // `idle` with nothing outstanding is the loop's own exit; anything else is
       // news the root has to act on, so give it a turn with that news.
@@ -384,6 +396,28 @@ export class AgentMesh {
     void job.done.then((reply) => {
       job.settled = true;
       job.reply = reply;
+      /*
+       * AN ANSWER TO SOMEONE MID-TURN IS READ AT THEIR NEXT STEP.
+       *
+       * It used to wait for their turn to END, in the jobs list, for a waitOn
+       * that only runs between turns. MEASURED, corp run 6 of 2026-10-25: the
+       * manager spent twenty minutes in one turn asking engineer:1 for its
+       * output a dozen times while four of its answers sat here; they reached it
+       * together, at the end. Now it goes in their waiting messages — the next
+       * tool result carries it — and the job is consumed, so it is not reported
+       * twice.
+       */
+      if (this.active.has(from) && !this.aborted) {
+        const waiting = this.pending.get(from) ?? [];
+        waiting.push(`[${to} came back while you were working]\n${reply}`);
+        this.pending.set(from, waiting);
+        this.answerWaiting.add(from);
+        this.jobs.set(
+          from,
+          (this.jobs.get(from) ?? []).filter((j) => j !== job),
+        );
+        return;
+      }
       // Whoever handed this out may be parked waiting for exactly this.
       this.nudge(from);
     });
@@ -544,6 +578,7 @@ export class AgentMesh {
   }
 
   private queued(to: string): string {
+    this.answerWaiting.delete(to);
     const waiting = this.pending.get(to);
     if (waiting === undefined || waiting.length === 0) return '';
     this.pending.delete(to);

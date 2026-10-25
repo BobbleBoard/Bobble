@@ -1487,6 +1487,17 @@ interface TurnState {
   /** Stop reason of the most recent assistant message, so the prompt loop can
    * tell a turn that ran out of OUTPUT budget from one that finished. */
   lastStopReason: string | undefined;
+  /**
+   * The text of this turn's most recent assistant message, as it ended — the
+   * turn's reply. Read from the event, not from the session afterwards: pi can
+   * compact at the end of a turn, and the context it rebuilds does not yet hold
+   * the newest message, so `getLastAssistantText()` returned the turn BEFORE's
+   * reply, or nothing. MEASURED, corp run 6 of 2026-10-25: every engineer reply
+   * reached the manager one job late — job A came back "ended its turn without
+   * writing a reply" over a 1,908-character answer, and job B came back with
+   * job A's.
+   */
+  lastAssistantText: string | undefined;
 }
 
 function newTurnState(
@@ -1504,6 +1515,7 @@ function newTurnState(
     sentSampling: undefined,
     callTimedOut: false,
     lastStopReason: undefined,
+    lastAssistantText: undefined,
   };
 }
 
@@ -1643,13 +1655,25 @@ export async function openRoleSession(
      * in time to refuse.
      */
     let lastStopReason: string | undefined;
-    pi.on('message_end', (e: { message?: { role?: string; stopReason?: string } }) => {
-      if (e.message?.role !== 'assistant') return;
-      lastStopReason = e.message.stopReason;
-      /* Also on the TURN, so the prompt loop (a different closure) can see that
+    pi.on(
+      'message_end',
+      (e: { message?: { role?: string; stopReason?: string; content?: unknown } }) => {
+        if (e.message?.role !== 'assistant') return;
+        lastStopReason = e.message.stopReason;
+        const parts = Array.isArray(e.message.content) ? e.message.content : [];
+        turn.lastAssistantText = parts
+          .map((p) =>
+            p !== null && typeof p === 'object' && (p as { type?: unknown }).type === 'text'
+              ? String((p as { text?: unknown }).text ?? '')
+              : '',
+          )
+          .join('')
+          .trim();
+        /* Also on the TURN, so the prompt loop (a different closure) can see that
          a turn died at the output ceiling — see the steer after session.prompt. */
-      turn.lastStopReason = lastStopReason;
-    });
+        turn.lastStopReason = lastStopReason;
+      },
+    );
     pi.on('tool_call', (e: ToolCallEvent) => {
       /*
        * A TRUNCATED CALL IS NOT A CALL.
@@ -2007,6 +2031,8 @@ export async function openRoleSession(
     }
   };
   const lastText = (): string => {
+    // This turn's own last message when it has one (see lastAssistantText).
+    if (turn.lastAssistantText !== undefined) return turn.lastAssistantText;
     try {
       return session.getLastAssistantText() ?? '';
     } catch {
