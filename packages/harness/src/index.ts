@@ -167,6 +167,7 @@ import {
 } from './tools/failure-salience.js';
 import { withForegroundServerStop } from './tools/foreground-server.js';
 import { godotWindowRefusal } from './tools/godot-window.js';
+import { godotWriteCheck } from './tools/godot-write-check.js';
 import { handmadeChartRefusal, isHandmadeChart } from './tools/handmade-chart.js';
 import { newGodotProjectRefusal } from './tools/handmade-godot.js';
 import { mathFigureMarkup } from './tools/handmade-math.js';
@@ -4967,6 +4968,18 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
        the dispatch (see the CLI host's `call`); tally there instead, or the
        whole split reads as zero. */
     if (!toolCliMode) noteResult(modality, event.toolName, lastCallInput?.input, event.content);
+    /* A Godot scene or script is loaded by Godot as it is written
+       (godot-write-check.ts): its parse error is this write's result. */
+    if ((event.toolName === 'write' || event.toolName === 'edit') && event.isError !== true) {
+      const p = (lastCallInput?.input as { path?: unknown } | undefined)?.path;
+      if (typeof p === 'string' && /\.(tscn|gd)$/i.test(p)) {
+        const root = runtime.workspaceRoot ?? runtime.currentCtx?.cwd ?? process.cwd();
+        const note = await godotWriteCheck(isAbsolute(p) ? p : join(root, p)).catch(() => null);
+        if (note !== null) {
+          return { content: [...event.content, { type: 'text' as const, text: `\n\n${note}` }] };
+        }
+      }
+    }
     const mctx = runtime.currentCtx;
     if (mctx?.hasUI === true) {
       mctx.ui.setStatus('harness-modality', JSON.stringify(modality));
