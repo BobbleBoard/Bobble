@@ -25,7 +25,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import nodePath from 'node:path';
 import {
@@ -99,6 +99,22 @@ const log = createLogger('desktop:corp');
 /** The ONLY string that means the project is fine. Everything else is a failure,
  * however it is worded — see the note in the bump. */
 export const CLEAN_LOAD = 'It loaded with NO errors.';
+
+/**
+ * WHAT A TEXT-ONLY TEAM IS TOLD ABOUT ITS OWN EYES. MEASURED, corp run 3 of
+ * 2026-10-25 (Spark-X2.6, which reads no images): the engineer and the visual
+ * specialist each took a screenshot to check their work and were answered
+ * "Current model does not support images" — and the scene in it was a grey
+ * screen. Said once, up front, so nobody plans a check they cannot do and the
+ * user is told what was not looked at.
+ */
+export const BLIND_TEAM_NOTE =
+  'THIS TEAM CANNOT SEE IMAGES. The model every role runs on reads text only: a ' +
+  'screenshot, a render or a preview comes back to you as nothing — the visual ' +
+  'specialist included. Check what is on screen in words instead: the structure (a ' +
+  "scene's node list, a page's DOM text), what a render REPORTS (`godot shot` says " +
+  'how much of the frame is one flat colour), sizes, counts and logs. And when you ' +
+  'report, say plainly which visual parts nobody looked at.';
 /**
  * There is no runtime we know how to check for this project.
  *
@@ -135,11 +151,49 @@ export function isUncheckable(state: string): boolean {
  */
 function crashComplaint(cwd: string): string | null {
   const movie = nodePath.join(tmpdir(), `pd-crash-${Date.now().toString(36)}.avi`);
+  /*
+   * OFF THE SCREEN AND OUT OF THE WAY. Drawing frames needs a real window (a
+   * headless Godot draws nothing to crash on), so this opened one in the middle
+   * of the person's screen on every final check of a Godot run, and took focus.
+   * Placed far off-screen with Godot's own no-focus setting (an override.cfg,
+   * only for this run and only where the project has none), as `godot shot`
+   * does (mac-connectors godot.ts).
+   */
+  const override = nodePath.join(cwd, 'override.cfg');
+  let ownOverride = false;
+  try {
+    readFileSync(override);
+  } catch {
+    try {
+      writeFileSync(override, '[display]\n\nwindow/size/no_focus=true\n');
+      ownOverride = true;
+    } catch {
+      /* read-only project: run without it */
+    }
+  }
   const r = spawnSync(
     'godot',
-    ['--path', cwd, '--write-movie', movie, '--fixed-fps', '30', '--quit-after', '20'],
+    [
+      '--path',
+      cwd,
+      '--position',
+      '-20000,-20000',
+      '--write-movie',
+      movie,
+      '--fixed-fps',
+      '30',
+      '--quit-after',
+      '20',
+    ],
     { encoding: 'utf8', timeout: 45_000 },
   );
+  if (ownOverride) {
+    try {
+      unlinkSync(override);
+    } catch {
+      /* already gone */
+    }
+  }
   try {
     unlinkSync(movie);
   } catch {
@@ -414,6 +468,14 @@ export function testSuiteReport(cwd: string): string {
     timeout: 120_000,
   });
   const out = `${res.stdout ?? ''}${res.stderr ?? ''}`.trim();
+  /* A runner that is not installed has not run anything: saying the tests FAIL
+     sends the team to fix code that may be fine. */
+  if (/No module named pytest/i.test(out)) {
+    return (
+      'I could not run your tests: pytest is not installed in this environment. Run them ' +
+      'the way the project expects (or install pytest) and report what passed.'
+    );
+  }
   if (/no tests ran|collected 0 items/i.test(out)) {
     return [
       'I RAN YOUR TESTS AND THERE ARE NONE.',
@@ -1261,6 +1323,14 @@ export interface MeshAgentHostConfig {
   readonly cwd: string;
   /** The user's task, verbatim — restated to the manager with every message. */
   readonly task?: string;
+  /**
+   * Whether the team's model can read an image. False (a text-only model, as
+   * Spark-X2.6 is): every role is told so up front, and the final check asks
+   * for what can be checked in words instead of "look at the screenshot" — an
+   * order nobody on the team could carry out (corp runs 3–4 of 2026-10-25).
+   * Absent: assumed to see, as before.
+   */
+  readonly canSee?: boolean;
   /** Extra tool registrars for every role's session — the web and browser
    * factories the desktop host owns. Without these the names in a role's
    * allowlist (web_search, browser_*) resolve to nothing, which is what the mesh
@@ -1308,6 +1378,131 @@ export type MeshAgentHost = RunAgentTurn & {
   /** Close every open session. Their files are kept — they resume on next use. */
   dispose(): void;
 };
+
+/**
+ * THE FINAL CHECK'S FIRST QUESTION — does it load, is there anything yet — with
+ * the words said to the role that can act on them. Pure but for the reads of
+ * the project folder (listProject, excerptFailures, hasProduct); `state` is
+ * runtimeCheck's answer. 'final' means: nothing to send back, go on to the
+ * claims. Tested per role and per state (mesh-host.test.ts), because the
+ * message it replaced told a manager with nothing built and no edit rights to
+ * "fix exactly these errors" in a folder with nothing in it.
+ */
+export function checkBump(input: {
+  role: string;
+  agentId: string;
+  state: string;
+  cwd: string;
+}): { kind: 'send'; text: string } | { kind: 'final' } {
+  const { role, agentId, state, cwd } = input;
+  /*
+   * ANYTHING THAT IS NOT THE CLEAN SENTENCE IS BROKEN.
+   *
+   * This tested for a leading "N problem(s):", so the
+   * empty-project complaint I added — "There is no
+   * project.godot at all" — fell through to the CLEAN branch
+   * and run 32 was told "loads clean but nothing was said"
+   * about a directory with two scripts and no project in it.
+   * A new failure message must never be able to read as
+   * success just because it is phrased differently.
+   */
+  /*
+   * THREE STATES, NOT TWO. "Could not check" is not a verdict:
+   * sending a correct project back to be repaired is worse
+   * than not checking it, because it burns the verification
+   * budget and tells the team something false about its work.
+   */
+  const broken = !state.startsWith(CLEAN_LOAD) && !isUncheckable(state);
+  /*
+   * AN EMPTY FOLDER IS NOT A BROKEN PROJECT. Corp run 1 of
+   * 2026-10-25: the manager's turn was cut off before it had
+   * briefed anyone, and it was told "Fix exactly these errors
+   * and nothing else … Read the file named in each error" about
+   * a folder holding only its notes. Nothing built yet is the
+   * branch below; "does not load" is for a product that exists.
+   */
+  if (broken && hasProduct(cwd)) {
+    log.info('corp bump: project does not load, sending it back', {
+      agentId,
+      state: state.split('\n')[0],
+    });
+    /*
+     * SAID TO THE ROLE THAT CAN ACT ON IT. The manager cannot
+     * edit the product (its writes there are refused, by
+     * design), so telling it to "correct the line it names"
+     * sent it into a refused write and a second brief to the
+     * same engineer (corp run 1 of 2026-10-25). It routes the
+     * errors; whoever can write fixes them.
+     */
+    const fix =
+      role === 'manager'
+        ? [
+            'These are in files your engineers own, and you cannot edit the product.',
+            'Send each error — its file, its line, the words Godot printed — to the',
+            'engineer who owns that file (talk_to), and ask for exactly that fix and',
+            'nothing else. Then wait for them; do not brief anyone else meanwhile.',
+          ]
+        : [
+            'Fix exactly these errors and nothing else. Do not add features, do not',
+            'refactor, do not write new files unless one of these says a file is',
+            'missing. Read the file named in each error and correct the line it names.',
+          ];
+    return {
+      kind: 'send',
+      text: [
+        'I ran the project check myself and it DOES NOT LOAD:',
+        state,
+        `The project directory contains:\n${listProject(cwd)}`,
+        excerptFailures(state, cwd),
+        fix.join('\n'),
+      ]
+        .filter((part) => part.trim() !== '')
+        .join('\n\n'),
+    };
+  }
+  /*
+   * A HANDBACK NEEDS A PRODUCT. Nothing built yet means this is
+   * a START, not a finish — see hasProduct for the run this
+   * cost. Checked BEFORE `finalChecked` is set, so the real
+   * handback still gets its one check later.
+   *
+   * CONTINUE, DO NOT STOP. My first version returned undefined
+   * here, which ended the bump loop — and run 12 showed what
+   * that was really holding up: the manager wrote a plan, ended
+   * its turn without commissioning anybody, and nothing started
+   * it again. `manager:done`, zero files, no engineer ever run.
+   *
+   * The premature final check had been MASKING that. It was
+   * wrong about what it said, but it was the kick that made the
+   * manager delegate, so removing it removed the kick too. The
+   * weakness is real and predates both: a manager that stops
+   * after planning is exactly the premature stop the bump was
+   * built for (see RoleAgentRunInput.bump). So say the true
+   * thing instead of the false one, and keep it going.
+   * Bounded by maxBumps like every other bump.
+   */
+  if (!hasProduct(cwd)) {
+    log.info('corp bump: nothing built yet, continue', { agentId });
+    return {
+      kind: 'send',
+      text: [
+        'NOTHING HAS BEEN BUILT YET. I looked in the workspace and there is',
+        'no product in it — only your own notes.',
+        '',
+        'This is not a criticism of the plan. It is that a plan is not the',
+        'thing the user asked for, and your turn ended without the work',
+        'starting. Get it underway now:',
+        role === 'manager'
+          ? '— if delegation is not open yet, call ready_to_delegate; then talk_to an engineer with the contract you wrote (you do not build the product yourself).'
+          : '— commission the contracts you just described, or build the first piece yourself if it is small enough.',
+        '',
+        'Do not reply to me with the plan again. The next thing that happens',
+        'should be a file existing.',
+      ].join('\n'),
+    };
+  }
+  return { kind: 'final' };
+}
 
 /**
  * Build the {@link RunAgentTurn} the {@link import('@bobble/harness/corp').AgentMesh}
@@ -1527,8 +1722,8 @@ export function createMeshAgentHost(config: MeshAgentHostConfig): MeshAgentHost 
           purpose: ROLE_PURPOSE[agent.role] ?? 'engineer',
           systemPrompt:
             agent.id === specialistId('document')
-              ? `${agent.systemPrompt}\n${workspaceNote}\n${officeGenNote()}`
-              : `${agent.systemPrompt}\n${workspaceNote}`,
+              ? `${agent.systemPrompt}\n${workspaceNote}\n${officeGenNote()}${config.canSee === false ? `\n${BLIND_TEAM_NOTE}` : ''}`
+              : `${agent.systemPrompt}\n${workspaceNote}${config.canSee === false ? `\n${BLIND_TEAM_NOTE}` : ''}`,
           // The comm-tool NAMES must be in the allowlist or the SDK never offers them.
           tools: [
             ...agent.tools,
@@ -1767,104 +1962,13 @@ export function createMeshAgentHost(config: MeshAgentHostConfig): MeshAgentHost 
                       return undefined;
                     }
                     const state = runtimeCheck(taskProfileRef.value.runtime, config.cwd);
-                    /*
-                     * ANYTHING THAT IS NOT THE CLEAN SENTENCE IS BROKEN.
-                     *
-                     * This tested for a leading "N problem(s):", so the
-                     * empty-project complaint I added — "There is no
-                     * project.godot at all" — fell through to the CLEAN branch
-                     * and run 32 was told "loads clean but nothing was said"
-                     * about a directory with two scripts and no project in it.
-                     * A new failure message must never be able to read as
-                     * success just because it is phrased differently.
-                     */
-                    /*
-                     * THREE STATES, NOT TWO. "Could not check" is not a verdict:
-                     * sending a correct project back to be repaired is worse
-                     * than not checking it, because it burns the verification
-                     * budget and tells the team something false about its work.
-                     */
-                    const broken = !state.startsWith(CLEAN_LOAD) && !isUncheckable(state);
-                    /*
-                     * AN EMPTY FOLDER IS NOT A BROKEN PROJECT. Corp run 1 of
-                     * 2026-10-25: the manager's turn was cut off before it had
-                     * briefed anyone, and it was told "Fix exactly these errors
-                     * and nothing else … Read the file named in each error" about
-                     * a folder holding only its notes. Nothing built yet is the
-                     * branch below; "does not load" is for a product that exists.
-                     */
-                    if (broken && hasProduct(config.cwd)) {
-                      log.info('corp bump: project does not load, sending it back', {
-                        agentId,
-                        state: state.split('\n')[0],
-                      });
-                      return [
-                        'STOP. I ran the project check myself and IT DOES NOT LOAD:',
-                        '',
-                        state,
-                        '',
-                        /*
-                         * WHAT IS ACTUALLY THERE, next to what is missing. Run 15
-                         * looped twice on "Cannot open file 'res://main.tscn'"
-                         * against a project containing no .tscn file at all — the
-                         * error names what is absent and never what is present,
-                         * which is exactly the gap a listing closes. General, not
-                         * Godot-specific: an error about a file is easier to act
-                         * on beside the file list.
-                         */
-                        `The project directory actually contains:\n${listProject(config.cwd)}`,
-                        '',
-                        /*
-                         * THE OFFENDING LINES THEMSELVES. An error that says
-                         * "line 27: Unexpected identifier 'deadzone'is only
-                         * actionable next to line 27. Runs 10 and 16 both died on
-                         * a malformed project.godot while the model was told the
-                         * line number and never shown the line.
-                         */
-                        excerptFailures(state, config.cwd),
-                        '',
-                        'Fix exactly these errors and nothing else. Do not add features, do not',
-                        'refactor, do not write new files unless one of these says a file is',
-                        'missing. Read the file named in each error and correct the line it names.',
-                        'This is the only thing standing between the user and a working product.',
-                      ].join('\n');
-                    }
-                    /*
-                     * A HANDBACK NEEDS A PRODUCT. Nothing built yet means this is
-                     * a START, not a finish — see hasProduct for the run this
-                     * cost. Checked BEFORE `finalChecked` is set, so the real
-                     * handback still gets its one check later.
-                     *
-                     * CONTINUE, DO NOT STOP. My first version returned undefined
-                     * here, which ended the bump loop — and run 12 showed what
-                     * that was really holding up: the manager wrote a plan, ended
-                     * its turn without commissioning anybody, and nothing started
-                     * it again. `manager:done`, zero files, no engineer ever run.
-                     *
-                     * The premature final check had been MASKING that. It was
-                     * wrong about what it said, but it was the kick that made the
-                     * manager delegate, so removing it removed the kick too. The
-                     * weakness is real and predates both: a manager that stops
-                     * after planning is exactly the premature stop the bump was
-                     * built for (see RoleAgentRunInput.bump). So say the true
-                     * thing instead of the false one, and keep it going.
-                     * Bounded by maxBumps like every other bump.
-                     */
-                    if (!hasProduct(config.cwd)) {
-                      log.info('corp bump: nothing built yet, continue', { agentId });
-                      return [
-                        'NOTHING HAS BEEN BUILT YET. I looked in the workspace and there is',
-                        'no product in it — only your own notes.',
-                        '',
-                        'This is not a criticism of the plan. It is that a plan is not the',
-                        'thing the user asked for, and your turn ended without the work',
-                        'starting. Get it underway now: commission the contracts you just',
-                        'described, or build the first piece yourself if it is small enough.',
-                        '',
-                        'Do not reply to me with the plan again. The next thing that happens',
-                        'should be a file existing.',
-                      ].join('\n');
-                    }
+                    const early = checkBump({
+                      role: agent.role,
+                      agentId,
+                      state,
+                      cwd: config.cwd,
+                    });
+                    if (early.kind === 'send') return early.text;
                     // Clean. One last look at the claims, then done.
                     if (finalChecked.has(agentId)) return undefined;
                     finalChecked.add(agentId);
@@ -1904,9 +2008,13 @@ export function createMeshAgentHost(config: MeshAgentHostConfig): MeshAgentHost 
                             'check for this kind of project, so nobody has verified it loads. ' +
                             'Run it yourself the way a user would before you say it works. ') +
                         'You never replied, though. ' +
-                        'Do not build anything more. `present` it so the user actually gets it ' +
-                        'in front of them, look at the preview that comes back, and then say ' +
-                        'what exists and what it does.'
+                        (agent.role === 'manager'
+                          ? 'Do not build anything more. Ask the engineer who built it to `present` ' +
+                            'it to the user and tell you what the preview showed, then reply with ' +
+                            'what exists, where it is, and how to run it.'
+                          : 'Do not build anything more. `present` it so the user actually gets it ' +
+                            'in front of them, look at the preview that comes back, and then say ' +
+                            'what exists and what it does.')
                       );
                     }
                     /*
@@ -1970,6 +2078,7 @@ export function createMeshAgentHost(config: MeshAgentHostConfig): MeshAgentHost 
                               claims,
                               profile: contractProfile.get(agentId) ?? taskProfileRef.value,
                               perspective: agent.role === 'ceo' ? 'ceo' : 'manager',
+                              ...(config.canSee === false ? { canSee: false } : {}),
                               ...(config.task !== undefined ? { vision: config.task } : {}),
                             }),
                             '',
@@ -1992,14 +2101,25 @@ export function createMeshAgentHost(config: MeshAgentHostConfig): MeshAgentHost 
                             'check I know how to run for this kind of project. So nothing has',
                             'verified it except you. RUN IT YOURSELF, the way the user will,',
                             'and say what you actually saw happen.',
+                            ...(agent.role === 'manager'
+                              ? ['(No shell yet? request_test_tools gives you one.)']
+                              : []),
                           ]
                         : [
                             `I RAN THE PROJECT CHECK MYSELF: ${state}`,
                             '',
-                            'It loads. Before you sign off, `present` it — that is what puts the',
-                            'finished thing in front of the user and hands you back a picture of',
-                            'what they will see. Look at that picture. If it is empty or wrong,',
-                            'the project loading is not the same as the game working.',
+                            ...(agent.role === 'manager'
+                              ? [
+                                  'It loads. Before you sign off, ask the engineer who built it to',
+                                  '`present` it to the user and to run it the way the user will, and',
+                                  'tell you what happened. Loading is not the same as working.',
+                                ]
+                              : [
+                                  'It loads. Before you sign off, `present` it — that is what puts the',
+                                  'finished thing in front of the user and hands you back a picture of',
+                                  'what they will see. Look at that picture. If it is empty or wrong,',
+                                  'the project loading is not the same as the game working.',
+                                ]),
                           ]),
                     ].join('\n');
                   },
@@ -2009,6 +2129,15 @@ export function createMeshAgentHost(config: MeshAgentHostConfig): MeshAgentHost 
         },
       );
       reply = result.finalText.trim();
+      /*
+       * WHAT THIS AGENT HAS SEEN INCLUDES WHAT IT JUST WROTE. The snapshot was
+       * only taken when a turn began, so every file an agent wrote in its own
+       * turn came back on its next message as "APPEARED SINCE YOU LAST WORKED —
+       * other people wrote these" (corp run 1 of 2026-10-25: engineer:1 was told
+       * other people wrote its own three files). Taken again at the turn's end,
+       * the list holds only other people's work.
+       */
+      seenTree.set(agentId, listProject(config.cwd));
       toolCallCount = result.toolCalls?.length ?? 0;
       lastStopReason = result.lastStopReason;
       const work = submitted.get(agentId);
@@ -2103,6 +2232,8 @@ export interface CorpMeshRunResult {
  */
 export async function runCorpMeshTask(opts: {
   readonly handle: CorpModelHandle;
+  /** Whether the model can read an image (see MeshAgentHostConfig.canSee). */
+  readonly canSee?: boolean;
   readonly task: string;
   readonly cwd: string;
   readonly engineerCount?: number;
@@ -2188,6 +2319,7 @@ export async function runCorpMeshTask(opts: {
   const meshRef: { value?: MeshDispatcher } = {};
   const host = createMeshAgentHost({
     handle: opts.handle,
+    ...(opts.canSee !== undefined ? { canSee: opts.canSee } : {}),
     cwd: opts.cwd,
     roster,
     task: opts.task,

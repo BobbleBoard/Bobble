@@ -492,8 +492,8 @@ export class AgentMesh {
       this.pending.set(to, waiting);
       this.record({ from, to, message, reply: '(queued)', depth, queued: true });
       return (
-        `(Delivered. ${to} is mid-task, so it will read this the moment it next picks ` +
-        `up work — you do not need to wait or resend.)`
+        `(Delivered. ${to} is mid-task and will read this at its next step — do not ` +
+        `send it again; its answer comes back when it reports.)`
       );
     }
     const refusal = this.refuse(from, to, depth);

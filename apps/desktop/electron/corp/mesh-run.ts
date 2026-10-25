@@ -254,6 +254,8 @@ function activityToEvent(nodeId: string, r: RoleAgentActivity): CoordinationEven
  */
 export function startMeshTask(opts: {
   readonly handle: CorpModelHandle;
+  /** Whether the model can read an image (see MeshAgentHostConfig.canSee). */
+  readonly canSee?: boolean;
   readonly task: string;
   readonly taskId: string;
   readonly cwd: string;
@@ -326,6 +328,7 @@ export function startMeshTask(opts: {
       askCeo = ask;
     },
     handle: opts.handle,
+    ...(opts.canSee !== undefined ? { canSee: opts.canSee } : {}),
     task: opts.task,
     cwd: opts.cwd,
     signal: controller.signal,

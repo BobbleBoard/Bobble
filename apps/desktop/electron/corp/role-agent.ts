@@ -1047,6 +1047,13 @@ export interface CorpModelProviderConfig {
   /** Max output tokens to advertise (default 8192). */
   readonly maxTokens?: number;
   /**
+   * Whether the server can read an image (llm-main's getInferenceVisionReady).
+   * It was always registered `['text']`, so every role on a model that SEES was
+   * told "Current model does not support images" and could not look at what it
+   * built. Absent: text only, as before.
+   */
+  readonly vision?: boolean;
+  /**
    * INJECTABLE fetch (tests only). Threaded into `createLlamaCppStream`'s
    * `deps.fetchImpl` so a unit test can feed a mock SSE `ReadableStream` (and
    * capture the outgoing request body) without a live llama-server. Absent → the
@@ -1157,7 +1164,7 @@ export async function createCorpModelProvider(
         id: config.model,
         name: 'Corp Local',
         reasoning: true,
-        input: ['text'],
+        input: config.vision === true ? ['text', 'image'] : ['text'],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         contextWindow: config.contextWindow ?? DEFAULT_CONTEXT_WINDOW,
         maxTokens: config.maxTokens ?? DEFAULT_MAX_TOKENS,

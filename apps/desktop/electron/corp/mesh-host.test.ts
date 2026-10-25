@@ -21,6 +21,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   CLEAN_LOAD,
+  checkBump,
   communicationTools,
   dispatchesTo,
   emptyProjectComplaint,
@@ -498,25 +499,80 @@ describe('hasProduct — a handback needs something to hand back', () => {
   });
 });
 
-describe('nothing built yet is a continue, not a stop', () => {
+describe('the final check, per role and per state (checkBump)', () => {
   /*
-   * Run 12, after the hasProduct guard landed: the manager wrote a plan, ended
-   * its turn without commissioning anybody, and nothing restarted it —
-   * `manager:done`, zero files, no engineer ever run.
-   *
-   * The premature final check had been masking that. It said something false but
-   * it was the kick that made the manager delegate, so removing it removed the
-   * kick. hasProduct decides WHICH message to send, never whether to stop
-   * bumping: a manager that halts after planning is the premature stop the bump
-   * exists to catch.
+   * The message the user screenshotted (2026-10-25): a manager with nothing built
+   * and no right to edit the product was told "STOP. I ran the project check
+   * myself and IT DOES NOT LOAD … The project directory actually contains:
+   * (nothing at all) … Fix exactly these errors and nothing else … correct the
+   * line it names". Every role × state is pinned here, by what is SENT.
    */
-  it('keeps hasProduct as a message choice, not a termination', () => {
-    const src = readFileSync(path.join(__dirname, 'mesh-host.ts'), 'utf8');
-    const guard = src.slice(src.indexOf('if (!hasProduct(config.cwd))'));
-    const body = guard.slice(0, guard.indexOf('// Clean.'));
-    expect(body).toContain('NOTHING HAS BEEN BUILT YET');
-    // The regression in one line: this branch must never end the loop.
-    expect(body).not.toContain('return undefined');
+  const folder = (files: Record<string, string>) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'checkbump-'));
+    for (const [rel, body] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+      writeFileSync(path.join(dir, rel), body);
+    }
+    return dir;
+  };
+  const empty = () => folder({ '.scratch/contract.md': 'the plan' });
+  const built = () =>
+    folder({
+      'project.godot': 'config_version=5\n',
+      'main.tscn': '[gd_scene format=3]\n[node name="M", parent=""]\n',
+    });
+  const NOT_GODOT = 'There is no project.godot at all, so this is not a Godot project yet.';
+  const BROKEN =
+    '1 problem(s):\nERROR: Parse Error: Parse error. [Resource file res://main.tscn:2]';
+  const send = (role: string, state: string, cwd: string) => {
+    const r = checkBump({ role, agentId: role, state, cwd });
+    return r.kind === 'send' ? r.text : null;
+  };
+
+  it('an empty folder is "nothing built yet" — never "does not load" — for either lead', () => {
+    for (const state of [NOT_GODOT, BROKEN, CLEAN_LOAD]) {
+      const m = send('manager', state, empty()) ?? '';
+      expect(m).toContain('NOTHING HAS BEEN BUILT YET');
+      expect(m).not.toMatch(/DOES NOT LOAD|correct the line/i);
+    }
+  });
+
+  it('the manager is told what IT can do: open delegation and brief, not build', () => {
+    const m = send('manager', NOT_GODOT, empty()) ?? '';
+    expect(m).toContain('ready_to_delegate');
+    expect(m).toContain('talk_to');
+    expect(m).not.toContain('build the first piece yourself');
+    // The CEO may build, and is told so.
+    expect(send('ceo', NOT_GODOT, empty())).toContain('build the first piece yourself');
+  });
+
+  it('a broken product goes to whoever can fix it: the manager routes, the CEO fixes', () => {
+    const m = send('manager', BROKEN, built()) ?? '';
+    expect(m).toContain('DOES NOT LOAD');
+    expect(m).toContain('you cannot edit the product');
+    expect(m).toContain('talk_to');
+    expect(m).not.toContain('correct the line it names');
+    expect(send('ceo', BROKEN, built())).toContain('correct the line it names');
+  });
+
+  it('says nothing empty: no blank section, no "(nothing at all)" beside a product', () => {
+    const m = send('manager', BROKEN, built()) ?? '';
+    expect(m).not.toMatch(/\n\s*\n\s*\n/);
+    expect(m).not.toContain('(nothing at all)');
+  });
+
+  it('a product that loads, or one with no automatic check, goes on to the claims', () => {
+    expect(checkBump({ role: 'manager', agentId: 'm', state: CLEAN_LOAD, cwd: built() }).kind).toBe(
+      'final',
+    );
+    expect(
+      checkBump({
+        role: 'manager',
+        agentId: 'm',
+        state: '(no automatic check exists for this kind of project.)',
+        cwd: built(),
+      }).kind,
+    ).toBe('final');
   });
 });
 

@@ -25,7 +25,7 @@ import { createIpcEventSender, createLogger } from '@bobble/shared';
 import { type BrowserSearchFn, registerWebTools } from '@bobble/web-tools';
 import { app, type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { chatActivity } from '../activity/chat-activity';
-import { ensureCorpInferenceServer } from '../inference/llm-main';
+import { ensureCorpInferenceServer, getInferenceVisionReady } from '../inference/llm-main';
 import type { AppEventMap } from '../ipc-contract';
 import { piToolExtensionPaths } from '../pi/pi-main';
 import { currentWorkspaceDir } from '../project/project-main';
@@ -357,12 +357,15 @@ async function handleStart(
       team: hierarchy.dir,
       returning: hierarchy.existed,
     });
+    const vision = getInferenceVisionReady();
     const modelHandle = await createCorpModelProvider({
       baseUrl: resolved.baseUrl,
       model: resolved.model,
+      vision,
     });
     const meshHandle = startMeshTask({
       handle: modelHandle,
+      canSee: vision,
       task: req.prompt,
       taskId: meshTaskId,
       cwd,

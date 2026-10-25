@@ -306,8 +306,11 @@ export function finalCheck(opts: {
    * the FIRST one toward another round of feedback — see the ending it builds.
    */
   readonly round?: number;
+  /** False: the team's model reads no images — see mesh-host BLIND_TEAM_NOTE. */
+  readonly canSee?: boolean;
 }): string {
   const { claims, profile, perspective } = opts;
+  const blind = opts.canSee === false;
 
   /*
    * THE CEO'S CHECK IS A FLAT LIST, AND NOTHING ELSE.
@@ -349,7 +352,9 @@ export function finalCheck(opts: {
       'THIS CHECK DECIDES WHETHER YOU CAN ANSWER THE USER.',
       '',
       '- Drive the product the way a real user would, across the ENTIRE project —',
-      '  by automation where you can, visually where it applies.',
+      blind
+        ? '  by automation and by what it reports in words — you cannot see images.'
+        : '  by automation where you can, visually where it applies.',
       '- Do every main thing it was built to do, with real inputs. Drive it, do not',
       '  read it.',
       '- Building, packaging, copying it somewhere and `ls` are not testing.',
@@ -418,7 +423,9 @@ export function finalCheck(opts: {
   const musts: string[] = [];
   if (profile.visual) {
     musts.push(
-      'ANYTHING VISUAL — LOOK AT IT. Open it, render it, screenshot it and view the image. A file that exists and a picture that is right are different facts.',
+      blind
+        ? 'ANYTHING VISUAL — nobody here can see an image, so check it in words: its structure, what a render reports (how much of a frame is one flat colour, sizes, counts), the logs. Then tell the user plainly which visual parts nobody looked at.'
+        : 'ANYTHING VISUAL — LOOK AT IT. Open it, render it, screenshot it and view the image. A file that exists and a picture that is right are different facts.',
     );
   }
   if (profile.functional) {

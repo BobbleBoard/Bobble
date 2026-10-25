@@ -271,3 +271,22 @@ describe('the CEO check is a flat list, in the order that matters', () => {
     expect(t).not.toContain('verbatim');
   });
 });
+
+describe('a team that cannot see is never told to look (canSee: false)', () => {
+  const profile = { visual: true, functional: false, ui: false, runtime: null } as never;
+  it('asks for the visual parts in words, and for an honest account of what was not looked at', () => {
+    const m = finalCheck({
+      claims: ['the title animates'],
+      profile,
+      perspective: 'manager',
+      canSee: false,
+    });
+    expect(m).not.toContain('LOOK AT IT');
+    expect(m).not.toContain('view the image');
+    expect(m).toContain('nobody here can see an image');
+    expect(m).toContain('which visual parts nobody looked at');
+  });
+  it('still says LOOK AT IT to a team that can see', () => {
+    expect(finalCheck({ claims: [], profile, perspective: 'manager' })).toContain('LOOK AT IT');
+  });
+});
