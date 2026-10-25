@@ -166,6 +166,7 @@ import {
   workingDirOf,
 } from './tools/failure-salience.js';
 import { withForegroundServerStop } from './tools/foreground-server.js';
+import { godotWindowRefusal } from './tools/godot-window.js';
 import { handmadeChartRefusal, isHandmadeChart } from './tools/handmade-chart.js';
 import { newGodotProjectRefusal } from './tools/handmade-godot.js';
 import { mathFigureMarkup } from './tools/handmade-math.js';
@@ -4410,6 +4411,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
          * …AND A `find /` — see disk-walk.ts. Spotlight is one command away and
          * the walk was still running when the assessment's turn timed out.
          */
+        /* …AND GODOT IN A WINDOW — see godot-window.ts. */
+        const windowed = godotWindowRefusal(cmd);
+        if (windowed !== null) {
+          pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'block', cause: 'godot-window' });
+          return { block: true, reason: windowed };
+        }
         const walk = wouldWalkDisk(cmd);
         if (walk !== null) {
           pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'block', cause: 'disk-walk' });
