@@ -41,6 +41,12 @@ export interface PrefillInputs {
   readonly parked?: boolean;
   /** Is a turn using the slot right now? */
   readonly busy: boolean;
+  /**
+   * Does the next message go somewhere other than this chat's own turn — the
+   * corp's CEO, once a production exists here? Then nothing this chat renders
+   * is a prefix of what will be sent.
+   */
+  readonly elsewhere?: boolean;
   /** Characters of fixed attachment prefix (0 when nothing is attached). */
   readonly prefixChars: number;
   /** Turns already in the conversation. */
@@ -66,6 +72,17 @@ export function prefillDecision(input: PrefillInputs): PrefillDecision {
   // signature), which is the point of loading it on the first keystroke.
   if (input.parked === true) return { prime: false, because: 'the model is unloaded' };
   if (input.busy) return { prime: false, because: 'a turn is using the slot' };
+  /*
+   * A CORP CHAT IS NEVER PRIMED. Its next message is answered by the CEO, a
+   * role with its own prompt, so this chat's history is not a prefix of
+   * anything that will be sent — and the team's roles are on the same server,
+   * so the prime only queued behind them, showing "Getting this ready" for the
+   * whole run, and then wrote over a role's prompt. The user, 2026-10-25:
+   * "that appears way too much when things are already running or happening".
+   */
+  if (input.elsewhere === true) {
+    return { prime: false, because: 'the next message goes to the team, not this chat' };
+  }
   if (typeof input.system !== 'string' || input.system.length === 0) {
     return { prime: false, because: 'no system prompt published yet' };
   }

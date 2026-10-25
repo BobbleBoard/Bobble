@@ -16,19 +16,47 @@
  * frames like the other model-driving channels.
  */
 import { prefillCompletion } from '@bobble/provider-llamacpp/prefill';
-import { createLogger } from '@bobble/shared';
-import { type IpcMainInvokeEvent, ipcMain } from 'electron';
+import { createIpcEventSender, createLogger } from '@bobble/shared';
+import { type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
+import { chatActivity } from '../activity/chat-activity';
 import { getInferenceUtility } from '../inference/llm-main';
+import type { AppEventMap } from '../ipc-contract';
 import { isTrustedIpcEvent } from '../trusted-senders';
 import type { PiInvokeMap } from './contract';
+import { endsPrime, primeRefusal } from './prefill-busy';
 
 const log = createLogger('desktop:pi-prefill');
+const events = createIpcEventSender<AppEventMap>();
 
 /** Register the predictive-prefill channels (guarded like the other pi channels). */
 export function registerPrefillIpc(): void {
   /** In-flight prefill per sender (WebContents id) — aborted on a new prefill or
    * an explicit `pi:prefill-abort` (the turn was sent). */
   const controllers = new Map<number, AbortController>();
+  /** Windows whose prime was refused because the model was in use — told when
+   * it is free again, so they prime then (prefill-busy.ts). */
+  const refused = new Map<number, WebContents>();
+
+  /*
+   * A RUN STARTING ENDS A PRIME, AND A RUN ENDING INVITES ONE. A prime that
+   * started on a free model is cancelled the moment a run takes it (it would
+   * hold the run's first request behind it, then be overwritten by it), and a
+   * window that was turned away hears when the model is free.
+   */
+  chatActivity.onChange((snap) => {
+    if (snap.busy) {
+      if (!endsPrime(snap.active)) return;
+      for (const [wcId, controller] of controllers) {
+        controller.abort();
+        controllers.delete(wcId);
+      }
+      return;
+    }
+    for (const wc of refused.values()) {
+      if (!wc.isDestroyed()) events.send(wc, 'pi:prefill-ready', undefined);
+    }
+    refused.clear();
+  });
 
   const guard = (event: IpcMainInvokeEvent, channel: string): void => {
     if (!isTrustedIpcEvent(event)) {
@@ -46,6 +74,12 @@ export function registerPrefillIpc(): void {
     // No server yet ⇒ nothing to prime. Not an error — the caller ignores it.
     if (utility === null) return { success: false, error: 'no local model server is running' };
     const wcId = event.sender.id;
+    /* Not while anything else holds the model: it would only queue behind it. */
+    const busy = primeRefusal(chatActivity.snapshot().active);
+    if (busy !== null) {
+      refused.set(wcId, event.sender);
+      return { success: false, busy: true, error: busy };
+    }
     // One prefill at a time per window: cancel any prior in-flight one so a fast
     // typist can't queue requests behind each other on the single slot.
     controllers.get(wcId)?.abort();

@@ -190,6 +190,9 @@ export type PiInvokeMap = {
        * makes "this switch costs about 18s" a fact rather than a guess. */
       processedN?: number;
       processedMs?: number;
+      /** Refused, not tried: something else holds the model (prefill-busy.ts).
+       * `pi:prefill-ready` follows when it is free. */
+      busy?: boolean;
       error?: string;
     };
   };
@@ -260,4 +263,7 @@ export type PiEventMap = {
    * `resumeId` from `pi:resume-continue` so the renderer appends it to the right
    * paused reply. */
   'pi:resume-delta': { resumeId: string; token: string };
+  /** The model is free again after a prime was refused because it was in use
+   * (prefill-busy.ts) — the window primes now. */
+  'pi:prefill-ready': undefined;
 };

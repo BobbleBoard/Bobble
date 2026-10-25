@@ -239,7 +239,11 @@ export function historyIsRenderable(
  * Returns `abortPrefill`, which the composer calls the instant it dispatches a
  * real turn — see there for why it usually does NOT abort.
  */
-export function useAttachmentPrefill(attachmentPrefix: string): {
+export function useAttachmentPrefill(
+  attachmentPrefix: string,
+  /** The next message goes to the corp's CEO, not this chat (prefill-gate.ts). */
+  elsewhere = false,
+): {
   /**
    * Called the instant a turn is dispatched. Pass the message body that is being
    * sent and an in-flight prime that the turn BEGINS WITH is left alone — see
@@ -348,6 +352,18 @@ export function useAttachmentPrefill(attachmentPrefix: string): {
     };
   }, []);
 
+  /*
+   * THE MODEL IS FREE AGAIN. A prime asked for while a run held the model is
+   * refused rather than queued (prefill-busy.ts), and main says when the run is
+   * over — the moment a prime can help, since the run has just written its own
+   * prompts over this chat's.
+   */
+  const [freeEpoch, setFreeEpoch] = useState(0);
+  useEffect(
+    () => window.piDesktop.onEvent('pi:prefill-ready', () => setFreeEpoch((n) => n + 1)),
+    [],
+  );
+
   /* The rule lives in `abortsOnSend` above — read it before changing this. */
   const abortPrefill = useCallback((sending?: { readonly body: string }) => {
     const keep = !abortsOnSend(priming.current, sending, turnsNow.current);
@@ -383,6 +399,7 @@ export function useAttachmentPrefill(attachmentPrefix: string): {
       serverRunning,
       parked,
       busy,
+      elsewhere,
       prefixChars: prefix.length,
       historyTurns: history.length,
       focusEpoch,
@@ -394,7 +411,7 @@ export function useAttachmentPrefill(attachmentPrefix: string): {
     }
 
     // Cheap dedupe key (avoid stringifying the whole prefix each render).
-    const sig = `${focusEpoch}|${slotEpoch}|${parked ? 'p' : 'u'}|${resident === null ? 't' : 'w'}${history.length}|${prefix.length}|${prefix.slice(0, 96)}`;
+    const sig = `${focusEpoch}|${freeEpoch}|${slotEpoch}|${parked ? 'p' : 'u'}|${resident === null ? 't' : 'w'}${history.length}|${prefix.length}|${prefix.slice(0, 96)}`;
     if (sig === lastSig.current) return;
 
     const timer = window.setTimeout(() => {
@@ -454,7 +471,13 @@ export function useAttachmentPrefill(attachmentPrefix: string): {
           // A refusal is not a prime: it logged "primed" on every MLX engine
           // while nothing was read (prefill-completion's chat fallback).
           const ok = (res as { success?: boolean } | undefined)?.success !== false;
-          note({ what: ok ? 'primed' : 'prime-failed', ...(res as Record<string, unknown>) });
+          const refused = (res as { busy?: boolean } | undefined)?.busy === true;
+          note({
+            what: ok ? 'primed' : refused ? 'refused-busy' : 'prime-failed',
+            ...(res as Record<string, unknown>),
+          });
+          // Turned away, so not primed: `pi:prefill-ready` brings it back.
+          if (refused) lastSig.current = null;
           /*
            * EVERY PREFILL IS ALSO A MEASUREMENT of how fast this machine reads a
            * prompt under this model — which is the only honest basis for telling
@@ -486,8 +509,10 @@ export function useAttachmentPrefill(attachmentPrefix: string): {
     busy,
     messages,
     focusEpoch,
+    freeEpoch,
     slotEpoch,
     modelId,
+    elsewhere,
   ]);
 
   return { abortPrefill, inFlight, estimatedMs };

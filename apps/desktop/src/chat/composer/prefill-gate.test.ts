@@ -27,6 +27,14 @@ describe('prefillDecision', () => {
     expect(prefillDecision({ ...base, busy: true })).toMatchObject({ prime: false });
   });
 
+  it('never primes a chat whose next message goes to the team', () => {
+    expect(prefillDecision({ ...base, elsewhere: true })).toMatchObject({ prime: false });
+    // An attachment does not change that: the CEO's prompt does not begin with it.
+    expect(prefillDecision({ ...base, elsewhere: true, prefixChars: 5000 })).toMatchObject({
+      prime: false,
+    });
+  });
+
   it('waits for the system prompt', () => {
     expect(prefillDecision({ ...base, system: '' })).toMatchObject({ prime: false });
     expect(prefillDecision({ ...base, system: undefined })).toMatchObject({ prime: false });

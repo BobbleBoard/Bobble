@@ -817,7 +817,11 @@ export function ChatComposer({
     abortPrefill,
     inFlight: prefillInFlight,
     estimatedMs: prefillEstimateMs,
-  } = useAttachmentPrefill(attachmentPrefix);
+  } = useAttachmentPrefill(
+    attachmentPrefix,
+    // The same test submit() routes a follow-up to the CEO by.
+    onCorpFollowUp !== undefined && productionHarnessEnabled() && corpTaskId !== null,
+  );
   /*
    * ...and SAY SO when it takes long enough to matter. The user's rule for all of
    * this is "when I don't see anything I get an instant response", which only
