@@ -217,21 +217,56 @@ function StudioTopBarControls() {
   );
 }
 
+/*
+ * THE TOGGLE'S SLOT GROWS AND SHRINKS WITH THE CANVAS. The user (2026-10-25):
+ * "when I close the canvas I notice a snap of some top right buttons before a
+ * smooth slide". The button mounted the instant the canvas began to close, so
+ * the overview toggle stepped 36 px left in one frame and then slid right with
+ * the chat column (canvas-close-corner-probe: 56 px back and forth on close,
+ * 55 on open). Kept mounted, its slot opens on the rail's own clock, so the
+ * corner only ever moves one way.
+ */
 function CanvasTopBarControls() {
   const canvasOpen = useCanvasStore((s) => s.canvasOpen);
   const toggleCanvasOpen = useCanvasStore((s) => s.toggleCanvasOpen);
-  if (canvasOpen) return null;
+  /* Opening, the rail mounts at width 0 and starts growing two frames later
+     (CanvasTabsPanel's double requestAnimationFrame, so a 0-frame is painted
+     first), so the slot starts closing on that same frame — together they move
+     one way. Closing, both start at once. */
+  const [hidden, setHidden] = useState(canvasOpen);
+  useEffect(() => {
+    if (!canvasOpen) {
+      setHidden(false);
+      return;
+    }
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setHidden(true));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      if (second !== 0) cancelAnimationFrame(second);
+    };
+  }, [canvasOpen]);
   return (
-    <Tooltip label="Open canvas">
-      <IconButton
-        aria-label="Open canvas"
-        aria-pressed={false}
-        data-testid="canvas-toggle"
-        onClick={() => toggleCanvasOpen()}
-      >
-        <IconPanelRight />
-      </IconButton>
-    </Tooltip>
+    <span
+      className="pd-canvas-toggle-slot"
+      data-canvas-toggle-slot
+      data-shown={!hidden || undefined}
+      aria-hidden={canvasOpen || undefined}
+    >
+      <Tooltip label="Open canvas">
+        <IconButton
+          aria-label="Open canvas"
+          aria-pressed={false}
+          tabIndex={canvasOpen ? -1 : undefined}
+          data-testid={canvasOpen ? undefined : 'canvas-toggle'}
+          onClick={() => toggleCanvasOpen()}
+        >
+          <IconPanelRight />
+        </IconButton>
+      </Tooltip>
+    </span>
   );
 }
 

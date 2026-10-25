@@ -1045,6 +1045,34 @@ body {
 .pd-topbar-right-cluster[data-hold="true"] {
   left: var(--pd-hold-x, 296px);
 }
+/* The "Open canvas" button's slot (ChatApp's CanvasTopBarControls): open while
+   the canvas is closed, on the canvas rail's own duration and curve, so the
+   buttons beside it slide with the chat column instead of stepping first. The
+   -8px margin takes back the cluster's gap while the slot is shut. */
+.pd-canvas-toggle-slot {
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  width: 0;
+  margin-left: -8px;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    width var(--pd-duration-base, 220ms) var(--pd-easing-standard, ease),
+    margin-left var(--pd-duration-base, 220ms) var(--pd-easing-standard, ease),
+    opacity var(--pd-duration-base, 220ms) var(--pd-easing-standard, ease);
+}
+.pd-canvas-toggle-slot[data-shown="true"] {
+  width: 28px;
+  margin-left: 0;
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-canvas-toggle-slot {
+    transition: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .pd-topbar-right-cluster {
     transition: none;
