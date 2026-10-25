@@ -2019,6 +2019,24 @@ export async function openRoleSession(
     );
     session.setActiveToolsByName(roleActiveTools([...config.tools, ...customNames]));
   }
+  /*
+   * COMPACTION SIZED AROUND WHAT IT CANNOT FREE — this role's own prompt and
+   * tools, known only now that the session exists (compaction-settings.ts).
+   * pi reads the settings at each compaction, so this takes effect at once.
+   */
+  try {
+    const tools = session.state.tools.map((t) => ({
+      n: t.name,
+      d: t.description,
+      p: t.parameters,
+    }));
+    const fixedTokens = Math.ceil((session.systemPrompt.length + JSON.stringify(tools).length) / 4);
+    settings.applyOverrides({
+      compaction: compactionSettingsFor(handle.model.contextWindow, fixedTokens),
+    });
+  } catch {
+    // Unreadable: the window-only settings above still hold.
+  }
 
   // --- run: fully autonomous, guarded ONLY by the per-CALL network abort ---
   sessionRef = session; // arm the watchdog's abort target

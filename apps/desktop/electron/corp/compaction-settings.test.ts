@@ -4,6 +4,7 @@ import {
   compactionDeadBand,
   compactionSettingsFor,
   PI_DEFAULT_COMPACTION,
+  SUMMARY_TOKENS,
 } from './compaction-settings.js';
 
 /** The window the app reports for qwen3.5-4b-mtp, which is what roles actually run on. */
@@ -39,6 +40,20 @@ describe('the defect this module exists for', () => {
 });
 
 describe('compactionSettingsFor', () => {
+  /* Corp run 6: a 32k window, ~10k of prompt and tools, a compaction before
+     almost every turn. After one, there must be room for several turns. */
+  it('leaves real room after a compaction once the fixed prompt is counted', () => {
+    const window = 32_768;
+    const fixed = 10_000;
+    const s = compactionSettingsFor(window, fixed);
+    const afterCompaction = fixed + SUMMARY_TOKENS + s.keepRecentTokens;
+    const firesAbove = window - s.reserveTokens;
+    expect(firesAbove - afterCompaction).toBeGreaterThan(8_000);
+    // Without it, the same window left a few thousand tokens.
+    const blind = compactionSettingsFor(window);
+    expect(firesAbove - (fixed + SUMMARY_TOKENS + blind.keepRecentTokens)).toBeLessThan(4_000);
+  });
+
   /* THE INVARIANT. Everything else here is a consequence of it. */
   it('leaves no dead band at any window we could plausibly run', () => {
     for (const w of [4096, 8192, 16384, 32768, 65536, 131072, 200000]) {

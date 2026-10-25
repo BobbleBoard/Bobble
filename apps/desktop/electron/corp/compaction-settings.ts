@@ -68,13 +68,28 @@ function reserveFor(contextWindow: number): number {
  * recent working state — while guaranteeing a compaction that fires frees about
  * as much as it keeps.
  */
-export function compactionSettingsFor(contextWindow: number): CompactionSettings {
+/** About what a compaction's summary costs back in the context (the run-6
+ * summaries were 4.6k–8.8k characters, ~1.2k–2.2k tokens). */
+export const SUMMARY_TOKENS = 2500;
+
+/**
+ * `fixedTokens` is what NO compaction can free: the system prompt and the tool
+ * definitions every request carries. Left out, the keep budget was sized as if
+ * the whole window were history — and after a compaction the prompt, the
+ * summary and the kept history together sat just under the trigger, so the very
+ * next turn crossed it. MEASURED, corp run 6 of 2026-10-25 (a 32k window): the
+ * engineer compacted before almost every turn, six times in thirty minutes, at
+ * 28k–33k tokens each, every one a summarization call on the one model slot.
+ */
+export function compactionSettingsFor(contextWindow: number, fixedTokens = 0): CompactionSettings {
   // A nonsense window must not produce nonsense settings; fall back to the
   // smallest geometry we support rather than dividing by something absurd.
   const window = Number.isFinite(contextWindow) && contextWindow > 0 ? contextWindow : 8192;
+  const fixed = Number.isFinite(fixedTokens) && fixedTokens > 0 ? fixedTokens : 0;
   const reserveTokens = reserveFor(window);
   const usable = window - reserveTokens;
-  const keepRecentTokens = Math.max(1024, Math.round(usable * 0.45));
+  const history = fixed > 0 ? usable - fixed - SUMMARY_TOKENS : usable;
+  const keepRecentTokens = Math.max(1024, Math.round(history * 0.45));
   return { enabled: true, reserveTokens, keepRecentTokens };
 }
 
