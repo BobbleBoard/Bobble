@@ -167,6 +167,7 @@ import {
 } from './tools/failure-salience.js';
 import { withForegroundServerStop } from './tools/foreground-server.js';
 import { handmadeChartRefusal, isHandmadeChart } from './tools/handmade-chart.js';
+import { newGodotProjectRefusal } from './tools/handmade-godot.js';
 import { mathFigureMarkup } from './tools/handmade-math.js';
 import {
   handmadeMediaRefusal,
@@ -2382,8 +2383,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
    * the app's own folder while its `write`s landed in the project.
    */
   const liveRoot = (): string =>
-    runtime.workspaceRoot ??
-    resolveWorkspaceRoot(runtime.currentCtx?.cwd, process.env, homedir());
+    runtime.workspaceRoot ?? resolveWorkspaceRoot(runtime.currentCtx?.cwd, process.env, homedir());
   /*
    * `process.cwd()` for the definition's static cwd, NOT liveRoot().
    *
@@ -4592,6 +4592,23 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * and the refusal does not advertise it (advertising "write it again" made
      * re-writing the path of least resistance the first time).
      */
+    /* A new Godot project is started with godot_new (handmade-godot.ts). */
+    if (event.toolName === 'write') {
+      const p = (event.input as { path?: unknown } | null)?.path;
+      if (typeof p === 'string') {
+        const root = runtime.workspaceRoot ?? (ctx !== null ? ctx.cwd : process.cwd());
+        const refused = newGodotProjectRefusal({
+          path: p,
+          exists: existsSync(isAbsolute(p) ? p : join(root, p)),
+          godotNew: pi.getAllTools().some((t) => t.name === 'godot_new'),
+          command: cliCommandForTool?.('godot_new') ?? 'godot_new',
+        });
+        if (refused !== null) {
+          pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'block', cause: 'handmade-godot' });
+          return { block: true, reason: refused };
+        }
+      }
+    }
     if (event.toolName === 'write' || event.toolName === 'edit') {
       const input = event.input as {
         path?: unknown;
