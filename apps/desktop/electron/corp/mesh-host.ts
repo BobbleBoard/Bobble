@@ -901,6 +901,8 @@ export interface MeshDispatcher {
   dispatch(from: string, to: string, message: string): string;
   waitOn(from: string): Promise<WaitOutcome>;
   outstanding(from: string): string[];
+  /** Messages queued for a busy agent, handed over and cleared (mesh.takeWaiting). */
+  takeWaiting?(agentId: string): string;
 }
 
 /**
@@ -1599,6 +1601,9 @@ export function createMeshAgentHost(config: MeshAgentHostConfig): MeshAgentHost 
               : []),
           ],
           cwd: config.cwd,
+          // A message sent while this role is mid-turn rides its next tool
+          // result (role-agent's waitingMessages), not the end of the turn.
+          waitingMessages: () => config.meshRef?.value?.takeWaiting?.(agentId) ?? '',
           thinking: true,
           samplingMode: 'thinking-general',
           // A BUDGET ON WORK, NOT ON FINISHING. One message gets a bounded number

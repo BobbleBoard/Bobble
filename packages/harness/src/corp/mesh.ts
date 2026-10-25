@@ -466,6 +466,17 @@ export class AgentMesh {
    * agent is next prompted. The sender is told it was delivered and carries on,
    * which is what "sending a message to a colleague" should have meant all along.
    */
+  /**
+   * WHAT IS WAITING FOR `agentId`, handed over now and cleared — for a busy
+   * agent's next tool result (mesh-host → role-agent `waitingMessages`), so a
+   * message sent mid-turn is read within a step instead of at the turn's end.
+   * MEASURED, corp run 4 of 2026-10-25: the manager's "rename this file now"
+   * waited 30+ minutes behind one 166-call turn and was sent ~40 times.
+   */
+  takeWaiting(agentId: string): string {
+    return this.queued(agentId);
+  }
+
   private queued(to: string): string {
     const waiting = this.pending.get(to);
     if (waiting === undefined || waiting.length === 0) return '';

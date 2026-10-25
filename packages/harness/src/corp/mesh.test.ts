@@ -188,6 +188,29 @@ describe('AgentMesh — bounds (an emergent loop must never run away)', () => {
     expect(seenByCeo[1]).toContain('while you were working');
   });
 
+  it('hands a queued message over mid-turn, once (takeWaiting)', async () => {
+    let taken = '';
+    let takenAgain = 'unset';
+    const mesh = scriptedMesh([agent('ceo', ['manager']), agent('manager', ['ceo'])], {
+      ceo: async (req) => {
+        // The CEO is still in its turn when the manager's report arrives: it
+        // reads it at its next tool result, not at its next turn.
+        await req.talk('ceo', 'manager', 'go and build it');
+        taken = mesh.takeWaiting('ceo');
+        takenAgain = mesh.takeWaiting('ceo');
+        return 'ceo done';
+      },
+      manager: async (req) => {
+        await req.talk('manager', 'ceo', 'REPORT: built');
+        return 'manager done';
+      },
+    });
+    await mesh.run('ceo', 'start');
+    expect(taken).toContain('REPORT: built');
+    expect(taken).toContain('while you were working');
+    expect(takenAgain).toBe('');
+  });
+
   it('records a queued hop so a transcript shows it was delivered, not lost', async () => {
     const mesh = scriptedMesh([agent('ceo', ['manager']), agent('manager', ['ceo'])], {
       ceo: (req) => req.talk('ceo', 'manager', req.message),

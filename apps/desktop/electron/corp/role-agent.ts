@@ -1229,6 +1229,12 @@ export interface RoleAgentConfig {
   readonly customTools?: ToolDefinition[];
   /** The per-run workspace root (produced files land here). */
   readonly cwd: string;
+  /**
+   * Messages that arrived for this role while it was mid-turn, taken (and
+   * cleared) at each tool result and added to it — see the tool_result hook.
+   * Empty string: nothing waiting.
+   */
+  readonly waitingMessages?: () => string;
   /** Whether the role runs with model "thinking" on. */
   readonly thinking: boolean;
   /** Which owner-tuned sampling profile to send every turn. */
@@ -1752,7 +1758,27 @@ export async function openRoleSession(
        * and a shell, grep, find or ls dump is cut to its head and tail
        * (tool-output-truncate.ts).
        */
-      const replaced = roleResultContent(e.toolName, e.input, e.content, e.isError === true);
+      const shaped = roleResultContent(e.toolName, e.input, e.content, e.isError === true);
+      /*
+       * A MESSAGE THAT ARRIVED MID-TURN, READ AT THE NEXT STEP. The mesh queues
+       * a message for a busy role until its next turn; an engineer inside one
+       * long turn never had one. MEASURED, corp run 4 of 2026-10-25: the
+       * manager's corrections sat unread behind a 166-call turn for over half
+       * an hour, and it re-sent them about forty times.
+       */
+      const waiting = config.waitingMessages?.() ?? '';
+      const replaced =
+        waiting === ''
+          ? shaped
+          : {
+              content: [
+                ...(shaped?.content ?? e.content),
+                {
+                  type: 'text',
+                  text: `\n\n[A message arrived while you were working — read it before your next step]\n${waiting.trim()}`,
+                } as unknown as (typeof e.content)[number],
+              ],
+            };
       if (e.isError) return replaced;
       const fileWrite = fileWriteActivity(
         e.toolName,
