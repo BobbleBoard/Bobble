@@ -219,7 +219,11 @@ export function CommandPalette({
     setSelected(0);
     setBodyHits([]);
     void ensureSessionList();
-    void useTasksStore.getState().load();
+    // The routines for the Scheduled type; with no bridge (a test) there are none.
+    void useTasksStore
+      .getState()
+      .load()
+      .catch(() => undefined);
     void getCommands()
       .then((res) => setCommands(res.success ? res.commands : []))
       .catch(() => setCommands([]));
