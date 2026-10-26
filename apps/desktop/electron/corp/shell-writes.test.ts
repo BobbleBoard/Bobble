@@ -4,7 +4,7 @@
  * of owning a file, which is worse than missing one.
  */
 import { describe, expect, it } from 'vitest';
-import { heredocBody, shellWrites } from './shell-writes';
+import { cdDirBefore, heredocBody, shellWrites } from './shell-writes';
 
 const paths = (cmd: string): string[] => shellWrites(cmd).map((w) => w.path);
 
@@ -140,5 +140,22 @@ describe('heredocBody — the live-write body for a shell write', () => {
     // undefined, never an empty string, so the canvas can tell the two apart.
     expect(heredocBody('echo hi > a.txt')).toBeUndefined();
     expect(shellWrites('echo hi > a.txt')[0]?.body).toBeUndefined();
+  });
+});
+
+describe('cdDirBefore — where a relative write lands', () => {
+  const tester =
+    "cd .scratch && python3 - <<'PY'\nsrc = open('orders_export.csv','rb').read()\n" +
+    "open('case_bom.csv','wb').write(b'\\xef\\xbb\\xbf'+src)\nPY";
+  it('after a cd, in the folder it went to (corp run 7’s tester)', () => {
+    expect(cdDirBefore(tester, tester.indexOf('case_bom.csv'), '/p', '/h')).toBe('/p/.scratch');
+  });
+  it('before a cd, where the command started', () => {
+    const c = 'echo x > a.txt && cd .scratch';
+    expect(cdDirBefore(c, c.indexOf('a.txt'), '/p', '/h')).toBe('/p');
+  });
+  it('an absolute cd and ~ are taken as written', () => {
+    const c = 'cd ~/out; cd sub && echo y > b.txt';
+    expect(cdDirBefore(c, c.indexOf('b.txt'), '/p', '/h')).toBe('/h/out/sub');
   });
 });

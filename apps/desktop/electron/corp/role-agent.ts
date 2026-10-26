@@ -79,7 +79,7 @@ import type {
   TurnStartEvent,
 } from '@mariozechner/pi-coding-agent';
 import { compactionSettingsFor } from './compaction-settings';
-import { shellWrites } from './shell-writes';
+import { cdDirBefore, shellWrites } from './shell-writes';
 
 // ---------------------------------------------------------------------------
 // LAZY pi-SDK loader — the boot-crash fix.
@@ -610,9 +610,17 @@ export function bashWriteGate(
    * one it will use. Matching only the bare prefix refused the manager access to
    * the corner it had just been told was its own.
    */
-  const outside = shellWrites(command).filter(
-    (w) => !inScratchPath(w.path) && writesIntoProject(w.path, cwd),
-  );
+  /* Where each write LANDS: a relative path after `cd .scratch` is in the
+     corner (cdDirBefore, shell-writes.ts). */
+  const landsAt = (p: string): string => {
+    if (cwd === undefined || path.isAbsolute(p) || p.startsWith('~/')) return p;
+    const at = command.indexOf(p);
+    return path.resolve(cdDirBefore(command, at < 0 ? command.length : at, cwd, os.homedir()), p);
+  };
+  const outside = shellWrites(command).filter((w) => {
+    const where = landsAt(w.path);
+    return !inScratchPath(where) && writesIntoProject(where, cwd);
+  });
   if (outside.length === 0) return undefined;
   const names = outside.map((w) => w.path).join(', ');
   return {
@@ -1471,6 +1479,13 @@ export interface OpenRoleSession {
    * test file each time. Something has to be able to reach in.
    */
   abort(): void;
+  /**
+   * Make more tools ACTIVE in this open session, from its next model call on —
+   * inside the turn under way too, the way tool_search activates what it finds.
+   * False when the session was opened with a hard allowlist and cannot take
+   * them. Optional so a stand-in session (tests) need not have it.
+   */
+  addTools?(names: readonly string[]): boolean;
   /** Close the session and clean up its agent dir. */
   dispose(): void;
 }
@@ -2218,6 +2233,13 @@ export async function openRoleSession(
     prompt: promptOnce,
     sessionFile: sessionManager.getSessionFile(),
     contextPercent: () => readContextPercent(),
+    addTools: (names) => {
+      if (!useToolSearch) return false;
+      const now = session.getActiveToolNames();
+      const missing = names.filter((n) => !now.includes(n));
+      if (missing.length > 0) session.setActiveToolsByName([...now, ...missing]);
+      return true;
+    },
     abort: () => {
       try {
         void session.abort();

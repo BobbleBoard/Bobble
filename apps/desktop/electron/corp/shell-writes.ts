@@ -168,3 +168,25 @@ export function shellWrites(command: string): ShellWrite[] {
     return [];
   }
 }
+
+/**
+ * The folder a relative path at `index` in `command` resolves against: the
+ * last `cd` before it, else `cwd`. A write gate that ignored the `cd` read
+ * `cd .scratch && python3 … open('case_bom.csv','wb')` as writing the
+ * project's own case_bom.csv — MEASURED, corp run 7 of 2026-10-25: the tester
+ * was refused eleven times for writing into the very corner the refusal told
+ * it to use. Only the cds BEFORE the write count, so `echo > a.txt && cd x`
+ * still writes a.txt where it started. Pure.
+ */
+export function cdDirBefore(command: string, index: number, cwd: string, home: string): string {
+  let dir = cwd;
+  for (const m of command
+    .slice(0, Math.max(0, index))
+    .matchAll(/(?:^|&&|;|\(|\|\||\n)\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|)]+))/g)) {
+    const raw = m[1] ?? m[2] ?? m[3];
+    if (raw === undefined) continue;
+    const expanded = raw.replace(/^~(?=\/|$)/, home).replace(/\$\{?HOME\}?/g, home);
+    dir = expanded.startsWith('/') ? expanded : `${dir.replace(/\/$/, '')}/${expanded}`;
+  }
+  return dir;
+}

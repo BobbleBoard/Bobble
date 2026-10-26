@@ -642,6 +642,25 @@ describe('role separation is enforced by CAPABILITY, not by the prompt', () => {
     ).toBe(true);
     expect(bashWriteGate('write', { path: '/Users/x/proj/main.py' }, false, cwd)?.block).toBe(true);
   });
+  /* Corp run 7: refused eleven times for writing INTO .scratch, after a cd there. */
+  it('follows a cd: writes after `cd .scratch` are in the corner', () => {
+    const cwd = '/Users/x/proj';
+    const tester =
+      "cd .scratch && python3 - <<'PY'\nsrc = open('orders_export.csv','rb').read()\n" +
+      "open('case_bom.csv','wb').write(b'\\xef\\xbb\\xbf'+src)\nPY\nls -la";
+    expect(bashWriteGate('bash', { command: tester }, false, cwd)).toBeUndefined();
+    expect(
+      bashWriteGate('bash', { command: 'cd .scratch && echo x > out.txt' }, false, cwd),
+    ).toBeUndefined();
+    // …but a write before the cd is where it started, and cd-ing into the
+    // product is still the product.
+    expect(
+      bashWriteGate('bash', { command: 'echo x > a.py && cd .scratch' }, false, cwd)?.block,
+    ).toBe(true);
+    expect(bashWriteGate('bash', { command: 'cd src && echo x > a.py' }, false, cwd)?.block).toBe(
+      true,
+    );
+  });
 });
 
 describe('commands that open a window and wait', () => {
