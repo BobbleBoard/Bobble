@@ -1000,8 +1000,10 @@ function officeGenDir(): string {
 interface ManagerGateState {
   /** False until `ready_to_delegate` is called; the contract tools refuse. */
   delegationOpen: boolean;
-  /** Tools granted by `request_test_tools`, added from the NEXT turn onward. */
+  /** Tools granted by `request_test_tools` (also merged into every later turn's spec). */
   grantedTools: Set<string>;
+  /** Activate granted tools in the agent's open session at once (AgentPool.addTools). */
+  activate?: (agentId: string, names: readonly string[]) => boolean;
   /** What the manager said it was about to hand out. */
   planSummary: string;
 }
@@ -1269,11 +1271,20 @@ export function communicationTools(
         }
         for (const t of granted) gates.grantedTools.add(t);
         /*
-         * The grant takes effect on the manager's NEXT turn, because the tool
-         * list for this one was already sent. Saying so is the difference
-         * between a manager that waits a beat and one that concludes the tools
-         * are broken and starts working around them.
+         * IN HAND NOW, not "from the next message". The grant used to wait for
+         * the next turn's tool list — and the persistent session never took a
+         * new list at all, so it never came (corp run 7: asked for a shell in
+         * its FINAL CHECK, "do it now, in this turn", it was told to finish
+         * the turn first, and it never had one). Activated in the open session
+         * it is usable from the very next step. Only when that could not happen
+         * is the old wording kept, because it is then the truth.
          */
+        if (gates.activate?.(agent.id, granted) === true) {
+          return textResult(
+            `Granted: ${granted.join(', ')} — yours now, in this turn. Use them to TEST ` +
+              'what the team built, as an end user would.',
+          );
+        }
         return textResult(
           `Granted: ${granted.join(', ')}. These are available from your next message ` +
             'onward — finish this turn and they will be in your hands. Use them to TEST ' +
@@ -1656,6 +1667,7 @@ export function createMeshAgentHost(config: MeshAgentHostConfig): MeshAgentHost 
     delegationOpen: false,
     grantedTools: new Set<string>(),
     planSummary: '',
+    activate: (agentId, names) => pool.addTools(agentId, names),
   };
   /* Raised hands for this run. One ledger, because a hand goes up during one
    * agent's turn and is read during another's. */
@@ -1778,10 +1790,9 @@ export function createMeshAgentHost(config: MeshAgentHostConfig): MeshAgentHost 
           // The comm-tool NAMES must be in the allowlist or the SDK never offers them.
           tools: [
             ...agent.tools,
-            /* Kits the manager asked for via `request_test_tools`. Merged HERE,
-             * at turn construction, which is why the grant message says they
-             * arrive from the next message onward — this turn's list was already
-             * sent when the tool ran. */
+            /* Kits the manager asked for via `request_test_tools`: activated in
+             * its open session when granted, and merged here so a session
+             * opened again later (evicted, resumed) has them too. */
             ...(agent.role === 'manager' ? [...managerGates.grantedTools] : []),
             TALK_TO_TOOL,
             COMMISSION_SPECIALIST_TOOL,

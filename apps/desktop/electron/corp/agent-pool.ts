@@ -125,7 +125,18 @@ export class AgentPool {
   ): Promise<RoleAgentResult> {
     const agent = await this.acquire(agentId, spec);
     agent.usedAt = ++this.clock;
+    /* A LIVE SESSION TAKES THIS TURN'S TOOLS TOO. acquire() hands back the open
+       session as it was opened, so a tool added to the spec since (a kit the
+       manager was granted) never reached it. MEASURED, corp run 7 of
+       2026-10-25: granted bash at 34 minutes, the manager said "my own shell
+       isn't available" at 96 and never ran a command. */
+    agent.open.addTools?.(spec.tools);
     return agent.open.prompt(message, options);
+  }
+
+  /** Make more tools active in an agent's open session, now. False when it is not open or cannot. */
+  addTools(agentId: string, names: readonly string[]): boolean {
+    return this.live.get(agentId)?.open.addTools?.(names) ?? false;
   }
 
   /** How full an agent's context is (0..100), when it is live and readable. */

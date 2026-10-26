@@ -235,3 +235,38 @@ describe('teardown', () => {
     expect(() => pool.disposeAll()).not.toThrow();
   });
 });
+
+describe('a live session takes tools it was granted', () => {
+  /* Corp run 7: the manager was granted bash and never had it — acquire()
+   * returned the session as it was first opened and dropped the new spec. */
+  it('each turn’s tools reach the open session, and addTools reaches it at once', async () => {
+    const active = new Set<string>(spec.tools);
+    const opened: number[] = [];
+    const open = async (): Promise<OpenRoleSession> => {
+      opened.push(1);
+      return {
+        prompt: async () =>
+          ({ finalText: [...active].sort().join(',') }) as unknown as RoleAgentResult,
+        sessionFile: undefined,
+        contextPercent: () => undefined,
+        addTools: (names) => {
+          for (const n of names) active.add(n);
+          return true;
+        },
+        abort: () => undefined,
+        dispose: () => undefined,
+      };
+    };
+    const pool = new AgentPool({ handle, openSession: open });
+    await pool.talk('manager', spec, 'plan');
+    // Granted mid-turn: in hand at once.
+    expect(pool.addTools('manager', ['bash'])).toBe(true);
+    expect(active.has('bash')).toBe(true);
+    // And a later turn's spec with more in it reaches the same session.
+    const later = await pool.talk('manager', { ...spec, tools: [...spec.tools, 'grep'] }, 'check');
+    expect(opened).toHaveLength(1);
+    expect(later.finalText).toBe('bash,grep,read,write');
+    // An agent with no open session cannot be given anything.
+    expect(pool.addTools('nobody', ['bash'])).toBe(false);
+  });
+});
