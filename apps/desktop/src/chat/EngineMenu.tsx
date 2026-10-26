@@ -498,6 +498,16 @@ function EngineRow({
  */
 export function useVisionSwitch(onNote?: (text: string | null) => void): {
   loadVision: boolean;
+  /**
+   * What the switch SHOWS: the setting, except under a model that has no vision
+   * at all — then off, and not switchable. The user, 2026-10-25: "vision shows
+   * as on for a model without vision". The switch drew the setting ("load
+   * vision when there is some"), which is on by default, under Spark, which
+   * cannot see; the setting itself is left alone for the next model.
+   */
+  shownOn: boolean;
+  /** The running model has no vision to load. */
+  noVision: boolean;
   sees: boolean;
   switching: boolean;
   line: string;
@@ -510,6 +520,7 @@ export function useVisionSwitch(onNote?: (text: string | null) => void): {
   const busyTurn = usePiStore((s) => s.agent.isStreaming || s.promptInFlight || s.resuming);
   const [switching, setSwitching] = useState(false);
   const sees = status.visionReady === true;
+  const noVision = status.serverRunning && !sees && status.blindReason === 'model';
   const line = !status.serverRunning
     ? loadVision
       ? 'On — the next model loads with its vision.'
@@ -546,16 +557,24 @@ export function useVisionSwitch(onNote?: (text: string | null) => void): {
       setSwitching(false);
     }
   };
-  return { loadVision, sees, switching, line, setVision };
+  return {
+    loadVision,
+    shownOn: loadVision && !noVision,
+    noVision,
+    sees,
+    switching,
+    line,
+    setVision,
+  };
 }
 
 export function VisionRow({ onNote }: { onNote: (text: string | null) => void }) {
-  const { loadVision, sees, switching, line, setVision } = useVisionSwitch(onNote);
+  const { shownOn, noVision, sees, switching, line, setVision } = useVisionSwitch(onNote);
   return (
     <div
       className="pd-engine-vision"
       data-testid="engine-vision"
-      data-on={loadVision ? 'yes' : 'no'}
+      data-on={shownOn ? 'yes' : 'no'}
       data-sees={sees ? 'yes' : 'no'}
     >
       <span className="pd-engine-vision-text">
@@ -566,8 +585,8 @@ export function VisionRow({ onNote }: { onNote: (text: string | null) => void })
       </span>
       <Switch
         size="sm"
-        checked={loadVision}
-        disabled={switching}
+        checked={shownOn}
+        disabled={switching || noVision}
         aria-label="Load vision"
         data-testid="engine-vision-switch"
         onCheckedChange={(v) => void setVision(v)}

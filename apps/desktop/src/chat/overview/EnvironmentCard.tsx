@@ -148,12 +148,18 @@ export function EnvironmentCard() {
         <OverviewRow
           icon={<IconEye size={16} />}
           text="Vision"
-          sub={vision.switching ? 'Relaunching the model…' : 'Lets the model see pictures'}
+          sub={
+            vision.switching
+              ? 'Relaunching the model…'
+              : vision.noVision
+                ? 'This model can’t see pictures'
+                : 'Lets the model see pictures'
+          }
           control={
             <Switch
               size="sm"
-              checked={vision.loadVision}
-              disabled={vision.switching}
+              checked={vision.shownOn}
+              disabled={vision.switching || vision.noVision}
               aria-label="Vision"
               data-testid="overview-vision-switch"
               onCheckedChange={(on) => void vision.setVision(on)}
