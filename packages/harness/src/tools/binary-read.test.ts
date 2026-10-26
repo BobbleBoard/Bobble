@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { binaryReadNote, commandAsPathNote, looksBinary } from './binary-read.js';
+import { binaryReadNote, commandAsPathNote, leadingPath, looksBinary } from './binary-read.js';
 
 describe('looksBinary', () => {
   it('a Mach-O read as text is binary', () => {
@@ -45,5 +45,24 @@ describe('commandAsPathNote', () => {
     expect(commandAsPathNote('src/main.gd', none)).toBeNull();
     expect(commandAsPathNote('/Users/x/My Files/notes - draft.txt', none)).toBeNull();
     expect(commandAsPathNote('weird; name.txt', () => true)).toBeNull();
+  });
+  it('answers run 7’s ls, and says the folder it started with is there', () => {
+    const line = '~/Desktop/sales-data 2>/dev/null; echo "---"; ls -la ~/Desktop 2>/dev/null';
+    const note = commandAsPathNote(line, (p) => p === '~/Desktop/sales-data', 'ls') ?? '';
+    expect(note).toContain('`ls` lists one folder by its path');
+    expect(note).toContain('`~/Desktop/sales-data` itself IS there');
+    // Not claimed when it is not there.
+    expect(commandAsPathNote(line, none, 'ls')).not.toContain('IS there');
+  });
+});
+
+describe('leadingPath', () => {
+  it('is the path before the shell starts', () => {
+    expect(leadingPath('~/data 2>/dev/null; echo')).toBe('~/data');
+    expect(leadingPath('/usr/local/bin/godot --help | head -5')).toBe('/usr/local/bin/godot');
+  });
+  it('is null for a line that starts with the shell, or with more than one word', () => {
+    expect(leadingPath('$(which godot)')).toBeNull();
+    expect(leadingPath('cat notes.txt | head')).toBeNull();
   });
 });

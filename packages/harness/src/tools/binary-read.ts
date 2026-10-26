@@ -53,13 +53,50 @@ export function binaryReadNote(path: string, chars: number): string {
  */
 const SHELL_IN_PATH = /\s(?:\d?>|\||&&|;|--?[a-z])|\$\(|`/i;
 
-/** The note for a `read` handed a command line, or null when it looks like a path. */
-export function commandAsPathNote(path: string, exists: (p: string) => boolean): string | null {
+/*
+ * Every tool that takes a path, not only `read`. MEASURED, corp run 7 of
+ * 2026-10-25: the manager's first look for the user's CSV was `ls` with
+ * `~/Desktop/sales-data 2>/dev/null; echo "---"; ls -la ~/Desktop`. It came
+ * back "Path not found" for that whole line, so the manager wrote a contract
+ * saying the file was missing and had the engineer test on a made-up fixture —
+ * while ~/Desktop/sales-data/orders_export.csv sat there. So the note also says
+ * whether the path the line STARTS with is there: the fact it was looking for.
+ */
+const WHAT_IT_DOES: Record<string, string> = {
+  read: 'opens one file by its path',
+  ls: 'lists one folder by its path',
+  find: 'looks in one folder by its path',
+  grep: 'searches one file or folder by its path',
+};
+
+/** The path a command line starts with (`~/data 2>/dev/null; echo` → `~/data`), or null. */
+export function leadingPath(line: string): string | null {
+  const at = line.search(SHELL_IN_PATH);
+  if (at <= 0) return null;
+  const head = line.slice(0, at).trim();
+  return head === '' || /\s/.test(head) ? null : head;
+}
+
+/**
+ * The note for a path-taking tool handed a command line, or null when it looks
+ * like a path. `exists` resolves the path the way the tool would (`~`, relative).
+ */
+export function commandAsPathNote(
+  path: string,
+  exists: (p: string) => boolean,
+  tool = 'read',
+): string | null {
   if (!SHELL_IN_PATH.test(path) || exists(path)) return null;
+  const does = WHAT_IT_DOES[tool] ?? 'takes one path';
+  const lead = leadingPath(path);
+  const there =
+    lead !== null && exists(lead)
+      ? ` \`${lead}\` itself IS there — give \`${tool}\` just that path to see it.`
+      : '';
   return (
-    `Not run: \`read\` opens one file by its path — it does not run commands, and ` +
-    `"${path}" is a command line. To run a program and see its output you need a ` +
+    `Not run: \`${tool}\` ${does} — it does not run commands, and ` +
+    `"${path}" is a command line.${there} To run a program and see its output you need a ` +
     'shell: use `bash` if you have it, or ask whoever on the team has one to run it ' +
-    'and tell you what it printed. To look at a file, give `read` just its path.'
+    `and tell you what it printed. To look at a file, give \`${tool}\` just its path.`
   );
 }

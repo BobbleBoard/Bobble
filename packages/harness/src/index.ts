@@ -4337,12 +4337,26 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     if (carriesElidedArgument(event.input)) {
       return { block: true, reason: ELIDED_ARGUMENT_REFUSAL };
     }
-    /* A command line handed to `read` is answered as one (binary-read.ts). */
-    if (event.toolName === 'read') {
+    /* A command line handed to a path-taking tool is answered as one (binary-read.ts). */
+    if (
+      event.toolName === 'read' ||
+      event.toolName === 'ls' ||
+      event.toolName === 'find' ||
+      event.toolName === 'grep'
+    ) {
       const p = (event.input as { path?: unknown } | null)?.path;
       if (typeof p === 'string') {
-        const root = runtime.workspaceRoot ?? (ctx !== null ? ctx.cwd : process.cwd());
-        const note = commandAsPathNote(p, (q) => existsSync(isAbsolute(q) ? q : join(root, q)));
+        const root = liveRoot();
+        const home = homedir();
+        const resolve = (q: string): string =>
+          q === '~'
+            ? home
+            : q.startsWith('~/')
+              ? join(home, q.slice(2))
+              : isAbsolute(q)
+                ? q
+                : join(root, q);
+        const note = commandAsPathNote(p, (q) => existsSync(resolve(q)), event.toolName);
         if (note !== null) return { block: true, reason: note };
       }
     }
