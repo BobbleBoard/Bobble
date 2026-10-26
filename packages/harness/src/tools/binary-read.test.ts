@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { binaryReadNote, commandAsPathNote, leadingPath, looksBinary } from './binary-read.js';
+import {
+  binaryReadNote,
+  commandAsPathNote,
+  folderReadNote,
+  leadingPath,
+  looksBinary,
+} from './binary-read.js';
 
 describe('looksBinary', () => {
   it('a Mach-O read as text is binary', () => {
@@ -64,5 +70,14 @@ describe('leadingPath', () => {
   it('is null for a line that starts with the shell, or with more than one word', () => {
     expect(leadingPath('$(which godot)')).toBeNull();
     expect(leadingPath('cat notes.txt | head')).toBeNull();
+  });
+});
+
+describe('folderReadNote', () => {
+  it('is the listing run 7’s manager went to get next', () => {
+    const note = folderReadNote('.scratch/testrun', ['capture_header_only.txt', 'report.md']);
+    expect(note).toContain('.scratch/testrun is a folder, not a file');
+    expect(note).toContain('capture_header_only.txt\nreport.md');
+    expect(note).toContain('(.scratch/testrun/<name>)');
   });
 });

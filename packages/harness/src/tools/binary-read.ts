@@ -100,3 +100,20 @@ export function commandAsPathNote(
     `and tell you what it printed. To look at a file, give \`${tool}\` just its path.`
   );
 }
+
+/*
+ * A FOLDER IS NOT A FILE. MEASURED, corp run 7 of 2026-10-25: the manager
+ * `read` `.scratch` and `.scratch/testrun` and got back the bare
+ * "EISDIR: illegal operation on a directory, read" both times, then listed them
+ * with `ls` one call later. What it wanted was the listing, so the note IS it.
+ */
+/** The note for a `read` of a folder: what is in it, and to `read` one of them. */
+export function folderReadNote(path: string, entries: readonly string[]): string {
+  const shown = entries.slice(0, 40);
+  const more = entries.length > shown.length ? `\n…and ${entries.length - shown.length} more` : '';
+  return (
+    `${path} is a folder, not a file — \`read\` opens one file. What is in it:\n` +
+    (shown.length > 0 ? shown.join('\n') : '(nothing)') +
+    `${more}\n\`read\` one of these by its path (${path.replace(/\/$/, '')}/<name>).`
+  );
+}

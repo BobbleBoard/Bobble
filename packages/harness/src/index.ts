@@ -142,7 +142,12 @@ import {
 } from './title/conversation-title.js';
 import { registerAskUser } from './tools/ask-user.js';
 import { bashWrites } from './tools/bash-writes.js';
-import { binaryReadNote, commandAsPathNote, looksBinary } from './tools/binary-read.js';
+import {
+  binaryReadNote,
+  commandAsPathNote,
+  folderReadNote,
+  looksBinary,
+} from './tools/binary-read.js';
 import { registerCapabilityTool } from './tools/capability-tool.js';
 import { CHART_TOOL, projectChartKit, registerChartTool } from './tools/chart-tool.js';
 import {
@@ -4358,6 +4363,20 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
                 : join(root, q);
         const note = commandAsPathNote(p, (q) => existsSync(resolve(q)), event.toolName);
         if (note !== null) return { block: true, reason: note };
+        /* A folder handed to `read` is answered with what is in it (binary-read.ts). */
+        if (event.toolName === 'read') {
+          const where = resolve(p);
+          try {
+            if (statSync(where).isDirectory()) {
+              const entries = readdirSync(where, { withFileTypes: true }).map((d) =>
+                d.isDirectory() ? `${d.name}/` : d.name,
+              );
+              return { block: true, reason: folderReadNote(p, entries.sort()) };
+            }
+          } catch {
+            // missing or unreadable: the read tool says so itself
+          }
+        }
       }
     }
     if (ctx !== null) warnIfSmallModelForCapability(event.toolName, event.input, ctx);
