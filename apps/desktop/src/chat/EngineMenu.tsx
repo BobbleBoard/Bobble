@@ -576,6 +576,7 @@ export function VisionRow({ onNote }: { onNote: (text: string | null) => void })
       data-testid="engine-vision"
       data-on={shownOn ? 'yes' : 'no'}
       data-sees={sees ? 'yes' : 'no'}
+      data-unavailable={noVision ? 'true' : undefined}
     >
       <span className="pd-engine-vision-text">
         <span className="pd-engine-row-name">Vision</span>

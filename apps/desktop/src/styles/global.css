@@ -11477,6 +11477,15 @@ body[data-media-expanded="true"] .pd-studio-compose {
   color: var(--pd-text-muted);
   text-wrap: pretty;
 }
+/* A switch the row cannot use (a model that cannot see) greys the WHOLE row
+   with it — the icon and both lines at the switch's own half strength. The
+   user, 2026-10-25, of a Vision row whose switch alone had greyed: "why is the
+   text and all not greyed out also?" */
+.pd-overview-row[data-disabled="true"] > .pd-overview-row-icon,
+.pd-overview-row[data-disabled="true"] > .pd-overview-row-main,
+.pd-engine-vision[data-unavailable="true"] > .pd-engine-vision-text {
+  opacity: 0.5;
+}
 .pd-overview-row > .pd-switch {
   flex: none;
   align-self: center;

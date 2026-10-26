@@ -165,6 +165,7 @@ export function EnvironmentCard() {
               onCheckedChange={(on) => void vision.setVision(on)}
             />
           }
+          disabled={vision.noVision}
           testid="overview-vision"
         />
         <OverviewRow

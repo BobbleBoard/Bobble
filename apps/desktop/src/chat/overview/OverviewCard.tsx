@@ -69,6 +69,7 @@ export function OverviewRow({
   onClick,
   title,
   control,
+  disabled,
   testid,
 }: {
   icon: ReactNode;
@@ -82,6 +83,11 @@ export function OverviewRow({
   title?: string;
   /** A control on the far right (a switch); the row itself is then not a button. */
   control?: ReactNode;
+  /**
+   * The control cannot be used here (a model that cannot see): the whole row
+   * greys with its switch — icon and words too, not the switch alone.
+   */
+  disabled?: boolean;
   testid?: string;
 }) {
   const body = (
@@ -125,6 +131,7 @@ export function OverviewRow({
       <div
         className="pd-overview-row pd-overview-row--control"
         title={title}
+        data-disabled={disabled === true ? 'true' : undefined}
         data-testid={testid}
         onClick={(e) => {
           const sw = e.currentTarget.querySelector<HTMLButtonElement>('.pd-switch');
