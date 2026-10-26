@@ -6640,6 +6640,10 @@ button.pd-tray-head:hover,
 .pd-search-key--end {
   margin-left: auto;
 }
+/* A key's name reads as one word ("Esc", not "E s c"). */
+.pd-search-key .pd-kbd {
+  letter-spacing: 0;
+}
 
 /*
  * WHILE A CARD IS EXPANDED, THE ROOM'S CHROME STEPS BACK.
