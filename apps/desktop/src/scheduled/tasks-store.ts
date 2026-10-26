@@ -31,6 +31,9 @@ interface TasksState {
   stop: (id: string) => Promise<void>;
   loadRuns: (taskId: string) => Promise<void>;
   deleteRun: (taskId: string, runId: string) => Promise<void>;
+  /** A task asked to be opened from elsewhere (the search); ScheduledView takes it. */
+  readonly openRequest: string | null;
+  requestOpen: (taskId: string | null) => void;
 }
 
 function apply(set: (s: Partial<TasksState>) => void, state: ScheduleState): void {
@@ -42,6 +45,8 @@ export const useTasksStore = create<TasksState>((set, get) => ({
   tasks: [],
   loaded: false,
   runs: {},
+  openRequest: null,
+  requestOpen: (taskId) => set({ openRequest: taskId }),
 
   load: async () => {
     const state = await window.piDesktop.invoke('tasks:get', undefined).catch(() => null);

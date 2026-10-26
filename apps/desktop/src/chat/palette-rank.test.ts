@@ -7,7 +7,7 @@
  * actually type.
  */
 import { describe, expect, it } from 'vitest';
-import { paletteScore, rankRows } from './CommandPalette';
+import { nextKind, paletteScore, rankRows } from './CommandPalette';
 
 const rows = [
   { id: 'a', label: 'New chat', section: 'Actions' as const, run: () => {} },
@@ -96,5 +96,32 @@ describe('section grouping', () => {
   it('still puts the section holding the best match first', () => {
     expect(rankRows(rows, 'set up')[0]?.section).toBe('Chats');
     expect(rankRows(rows, 'sett')[0]?.section).toBe('Actions');
+  });
+});
+
+/* The unified search (2026-10-25): a chat found by what was SAID in it, and
+   the arrows that change type. */
+describe('the search', () => {
+  it('finds a chat by its body even when its title shares nothing with the query', () => {
+    const found = rankRows(
+      [
+        {
+          id: 'x',
+          label: 'Untitled',
+          section: 'Chats' as const,
+          excerpt: '…the spoofdpi flags…',
+          run: () => {},
+        },
+        { id: 'y', label: 'Garden notes', section: 'Chats' as const, run: () => {} },
+      ],
+      'spoofdpi',
+    );
+    expect(found.map((r) => r.id)).toEqual(['x']);
+  });
+
+  it('steps through the types and wraps', () => {
+    expect(nextKind('all', 1)).toBe('chats');
+    expect(nextKind('all', -1)).toBe('commands');
+    expect(nextKind('commands', 1)).toBe('all');
   });
 });

@@ -17,9 +17,11 @@ import {
 } from '@bobble/canvas';
 import type { Model } from '@bobble/engine';
 import {
+  Glyph,
   IconButton,
   IconGears,
   IconOverview,
+  IconSettings,
   IconSidebar,
   MainSurface,
   OpenUrlProvider,
@@ -448,14 +450,41 @@ export function ChatApp({
   }, []);
   const paletteActions = useMemo(
     (): PaletteAction[] => [
-      { id: 'new-chat', label: 'New chat', hint: '⌘N', run: () => void newSession() },
-      { id: 'settings', label: 'Settings', run: () => onOpenSettings('personalization') },
-      { id: 'models', label: 'Models', run: () => onOpenSettings('models') },
-      { id: 'connectors', label: 'Extensions', run: onOpenConnectors },
-      { id: 'scheduled', label: 'Scheduled tasks', run: onOpenScheduled },
+      {
+        id: 'new-chat',
+        label: 'New chat',
+        hint: '⌘N',
+        icon: <Glyph name="newChat" size={15} />,
+        run: () => void newSession(),
+      },
+      {
+        id: 'settings',
+        label: 'Settings',
+        icon: <IconSettings size={15} />,
+        run: () => onOpenSettings('personalization'),
+      },
+      {
+        id: 'models',
+        label: 'Models',
+        icon: <Glyph name="models" size={15} />,
+        run: () => onOpenSettings('models'),
+      },
+      {
+        id: 'connectors',
+        label: 'Extensions',
+        icon: <Glyph name="extensions" size={15} />,
+        run: onOpenConnectors,
+      },
+      {
+        id: 'scheduled',
+        label: 'Scheduled tasks',
+        icon: <Glyph name="scheduled" size={15} />,
+        run: onOpenScheduled,
+      },
       {
         id: 'sidebar',
         label: sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar',
+        icon: <IconSidebar size={15} />,
         run: () => setSidebarOpen((v) => !v),
       },
     ],
@@ -853,6 +882,7 @@ export function ChatApp({
               onOpenChange={setPaletteOpen}
               actions={paletteActions}
               onEnterChat={onEnterChat}
+              onOpenScheduled={onOpenScheduled}
             />
             <div className="pd-sidebar-slot" data-open={sidebarOpen}>
               <SessionSidebar
@@ -861,6 +891,7 @@ export function ChatApp({
                 onOpenSettings={onOpenSettings}
                 onOpenConnectors={onOpenConnectors}
                 onOpenScheduled={onOpenScheduled}
+                onOpenSearch={() => setPaletteOpen(true)}
                 onEnterChat={onEnterChat}
               />
             </div>

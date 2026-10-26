@@ -1,6 +1,5 @@
 import {
   Checkbox,
-  CollapsibleSearch,
   Dialog,
   DialogBody,
   DialogContent,
@@ -24,6 +23,7 @@ import {
   IconPencil,
   IconPin,
   IconPlus,
+  IconSearch,
   IconSettings,
   IconShare,
   IconTrash,
@@ -81,14 +81,6 @@ import {
   useThreadMenuEntries,
 } from './thread-menu-entries';
 import { type WorkspaceNavContext, workspaceNavRows } from './workspace-nav';
-
-/**
- * How long typing has to settle before main searches session BODIES.
- *
- * Title filtering is in-memory and instant; this one walks every session file
- * on a synchronous main-process handler, so it must not run per keystroke.
- */
-const SEARCH_DEBOUNCE_MS = 220;
 
 /**
  * How long a background run has to have taken before finishing is worth an OS
@@ -356,10 +348,13 @@ export function SessionSidebar({
   onOpenSettings,
   onOpenConnectors,
   onOpenScheduled,
+  onOpenSearch,
   onEnterChat,
 }: {
   open: boolean;
   onTruncated: () => void;
+  /** The Search (CommandPalette): finding a chat, a project, a routine. */
+  onOpenSearch: () => void;
   onOpenSettings: (section: SettingsSection) => void;
   /** Open the Codex-style connectors gallery (its own top-level view). */
   onOpenConnectors: () => void;
@@ -420,7 +415,6 @@ export function SessionSidebar({
 
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const deletedFiles = useDeletedChats((s) => s.files);
-  const [query, setQuery] = useState('');
   const currentFile = usePiStore((s) => s.session?.sessionFile ?? null);
   const sessionId = usePiStore((s) => s.session?.sessionId ?? null);
   // Fields for the optimistic row a brand-new chat needs before its file lands.
@@ -559,19 +553,8 @@ export function SessionSidebar({
   const deleteOptionDefs = useDeleteChatOptions();
   const [deleteChoices, setDeleteChoices] = useState<Record<string, boolean>>({});
 
-  /*
-   * The query main is currently searching bodies for.
-   *
-   * Debounced, and deliberately separate from `query`: the typed value drives
-   * the title filter (instant, in memory) while this one drives a synchronous
-   * main-process pass over every session file, which must not run per keystroke.
-   */
-  const [contentQuery, setContentQuery] = useState('');
-  const contentQueryRef = useRef('');
-  contentQueryRef.current = contentQuery;
-
   const refresh = useCallback(() => {
-    void listSessions(undefined, contentQueryRef.current).then((list) => {
+    void listSessions().then((list) => {
       setSessions(list);
       // Share it: the composer's project picker derives its list from the SAME
       // sessions, so both surfaces agree on what a project is (the user: nothing in
@@ -579,18 +562,6 @@ export function SessionSidebar({
       publishSessionList(list);
     });
   }, []);
-
-  // Typing settles → ask main to search the bodies too.
-  useEffect(() => {
-    const q = query.trim();
-    const id = setTimeout(() => setContentQuery(q), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(id);
-  }, [query]);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: contentQuery is the trigger
-  useEffect(() => {
-    refresh();
-  }, [contentQuery, refresh]);
 
   // Refresh on mount and whenever pi reports a session change (new turn/switch).
   // biome-ignore lint/correctness/useExhaustiveDependencies: sessionId is a refresh trigger
@@ -872,23 +843,9 @@ export function SessionSidebar({
     bgRun,
   ]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    /*
-     * A chat matches on its TITLE (which the renderer owns, because it knows
-     * about renames) or on its BODY (which main found while reading the file it
-     * was already reading). Searching titles alone meant the chat you remember
-     * by something that was SAID in it was the one you could not get back to —
-     * the title is just the first message cut to 80 characters.
-     */
-    const list =
-      q.length === 0
-        ? displaySessions
-        : displaySessions.filter(
-            (s) => displayTitle(s, org).toLowerCase().includes(q) || s.match !== undefined,
-          );
-    return list.slice(0, 50);
-  }, [displaySessions, query, org]);
+  /* No filter here any more: finding a chat is the Search's (⌘K, CommandPalette),
+     which searches titles and what was said in every chat. */
+  const filtered = useMemo(() => displaySessions.slice(0, 50), [displaySessions]);
 
   // Partition the flat list into project groups + ungrouped (pinned float to top).
   const grouped = useMemo(() => groupChats(filtered, org), [filtered, org]);
@@ -1108,16 +1065,6 @@ export function SessionSidebar({
               void onOpen(s.file);
             }}
           />
-          {/* WHY THIS ROW MATCHED. Without the excerpt a content hit is a chat
-              whose title has nothing to do with what was typed, which reads as a
-              broken search rather than a found conversation. Shown only when the
-              title does NOT already contain the query — then the row explains
-              itself. */}
-          {s.match !== undefined && !title.toLowerCase().includes(query.trim().toLowerCase()) ? (
-            <div className="pd-chat-excerpt" data-testid={`chat-excerpt-${title}`}>
-              {s.match.excerpt}
-            </div>
-          ) : null}
           {/* Hover-revealed 3-dot menu. A SIBLING of the row button (not nested) so
             it's valid HTML; :focus-within keeps it up while the menu is open. */}
           <div className="pd-chatrow-actions">
@@ -1344,15 +1291,19 @@ export function SessionSidebar({
         <span className="pd-wordmark text-text-primary">Bobble</span>
       </div>
 
-      <div className="pd-sidebar-search-wrap px-2 pb-2">
-        <div className="min-w-0 flex-1" data-testid="sidebar-search">
-          <CollapsibleSearch placeholder="Search chats" value={query} onChange={setQuery} />
-        </div>
-      </div>
-
       {/* The rail's one lead action (sidebar.css), pinned under the search so
           both stay put while the list scrolls (the user, 2026-10-17). */}
       <div className="shrink-0 px-2" data-testid="sidebar-pinned">
+        {/* SEARCH OPENS THE SEARCH. It was a filter field over this list; the
+            user (2026-10-25): "we should have a unified search interface …
+            rather than the current inline chat search". */}
+        <SidebarRow
+          icon={<IconSearch size={16} />}
+          label="Search"
+          meta={<Kbd keys="⌘K" />}
+          onClick={onOpenSearch}
+          data-testid="sidebar-search"
+        />
         <SidebarRow
           className="pd-sidebar-row--lead"
           icon={<Glyph name="newChat" />}
@@ -1625,9 +1576,7 @@ export function SessionSidebar({
 
         <SidebarSection label="Chats">
           {filtered.length === 0 ? (
-            <div className="px-2 py-1.5 text-footnote text-text-muted">
-              {query.trim().length > 0 ? 'No matching chats.' : 'No chats yet.'}
-            </div>
+            <div className="px-2 py-1.5 text-footnote text-text-muted">No chats yet.</div>
           ) : grouped.ungrouped.length === 0 ? (
             <div className="px-2 py-1.5 text-footnote text-text-muted">
               All chats are in projects.

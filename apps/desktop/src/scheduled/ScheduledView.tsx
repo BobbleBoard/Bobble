@@ -74,6 +74,7 @@ import {
   useSchedule,
 } from './shared';
 import { TaskDialog } from './TaskEditor';
+import { useTasksStore } from './tasks-store';
 import { NEEDS_APPS_NOTE, type TaskTemplate } from './templates';
 
 /**
@@ -417,6 +418,13 @@ export function ScheduledView() {
   const compact = width > 0 && width < COMPACT_BELOW;
   const columns: 1 | 2 = width >= TWO_COLUMNS_FROM ? 2 : 1;
   const [openId, setOpenId] = useState<string | null>(null);
+  /* A routine picked in the search opens here, once. */
+  const openRequest = useTasksStore((s) => s.openRequest);
+  useEffect(() => {
+    if (openRequest === null) return;
+    setOpenId(openRequest);
+    useTasksStore.getState().requestOpen(null);
+  }, [openRequest]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
