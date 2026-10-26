@@ -190,6 +190,19 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>The canvas tab strip fades again, even on the selected tab.</b> In run 7 a present's tab opened and then got its note a moment later; the selected tab grew past the + and was left cut flat ("Sales C"), because nothing scrolled it back and the raised tab sat over its own fade. A selected tab that grows is scrolled back whole now; one cut at the end fades into the bar, with the line under the strip fading in beneath it.
+        <figure style="margin:10px 0 4px"><img src="images/canvas-tabs-fade.png" alt="The tab strip before and after: the selected tab cut flat at the + before, whole after; scrolled back, cut flat before, fading after" style="width:100%;max-width:760px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>The file picker stays inside the canvas.</b> In a narrow canvas the folder button's picker hung 17 px past the canvas's left edge, where it was cut under the chat. It slides right to clear that edge now, and narrows when the canvas is thinner than it.
+        <figure style="margin:10px 0 4px"><img src="images/file-picker.png" alt="The file picker before, cut at the canvas edge, and after, whole and inside the canvas" style="width:100%;max-width:760px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>Vision under a model that can't see greys the whole row.</b> Only the switch dimmed; the icon and both lines now go to the same half strength, in the Overview and the engine menu.
+        <figure style="margin:10px 0 4px"><img src="images/vision-grey.png" alt="The Vision row before and after, dark and light: under a model that sees, under one that cannot, and in the engine menu" style="width:100%;max-width:640px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>Corp run 7: 100 minutes, the time limit.</b> Every run-6 fix held: replies on their own job, follow-ups added to the engineer's running job, compaction about a third as often. What landed reads the real file (293 rows, the BOM and TOTAL row handled) but prints every row under a "first 20 shown" label, and none of the data's problems. Four harness bugs, fixed after it. An <code>ls</code> of a path with shell after it came back "Path not found", so the manager planned around a CSV it thought was missing. The shell it was granted for its final check never reached its session: it could not check anything itself for the last hour, and now a grant works in the same turn. A tester was refused eleven times for writing into its own <code>.scratch</code> after a <code>cd</code> there. And <code>read</code> of a folder now answers with what is in it. Full flow in <code>deliverables/corp-2026-10-25/REPORT.md</code>.</li>
+      <li><b>Orqo Hype v1, tested.</b> A 7B made only to write HyperFrames compositions, 52–58 tok/s here. The brief alone gives no composition (0 of 6). Prompted in stages, all 12 rendered through the sealed renderer; with our guidance (the bundled fonts, the brief's language and words) half are presentable, and the rest overlap or ignore the brief's colours. A candidate composer beside the blocks, with a lint-and-fix loop and the font pack; not a default. <code>deliverables/orqo-2026-10-25/REPORT.md</code>.
+        <figure style="margin:10px 0 4px"><img src="images/orqo.png" alt="The middle frame of every Orqo run: staged, guided and the blocks baseline, for three briefs" style="width:100%;max-width:900px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
       <li><b>The model menu, cleaned up.</b> No Manage models link; dividers that stop short of the edges; pinned rows that line up with the rest (the list reserved a scrollbar's width, so its hover and sizes sat 10 px in). A model that isn't on this Mac is greyed, never highlights, shows its size, and offers Download only under the pointer, with its own clear hover.
         <figure style="margin:10px 0 4px"><img src="images/model-menu-clean.png" alt="The model menu before (Manage models, a Download button at rest) and after, at rest and under the pointer" style="width:100%;max-width:760px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
       </li>
@@ -576,6 +589,7 @@
     <div class="table ideas">
       <div class="row head"><span>Idea</span><span>Where it stands</span><span></span></div>
       <div class="row"><span class="t">One model, one engine, made fast on the Mac</span><span class="d">An inference engine hyper-optimized for a single model, as NInfer is for a 5090. Wait for Qwen4 27B (announced; hoped to bring the attention upgrades and native drafters) and start the day it lands. Qwen3.8 27B at Q4 is the fallback: likely better than the 4B across the board if it can be made fast enough.</span><span class="pill" data-s="watch">Pinned</span></div>
+      <div class="row"><span class="t">Orqo Hype v1</span><span class="d">A 7B that writes only HyperFrames compositions. Tested 10-25: staged, 12 of 12 render and half the guided ones are presentable; the bare brief gives nothing. A candidate <code>motion compose</code> path, not a default.</span><span class="pill" data-s="watch">Tested</span></div>
       <div class="row"><span class="t">MOSS-Image</span><span class="d">A new image model you dropped in (10-17). Noted to poke at later; nothing tested yet.</span><span class="pill" data-s="watch">Watch</span></div>
       <div class="row"><span class="t">Two image models</span><span class="d">Support and suggest SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo.</span><span class="pill" data-s="todo">Pinned</span></div>
       <div class="row"><span class="t">Godot through code</span><span class="d">The Blender command is the model for it (UE5 doesn't fit in 24 GB). A Godot connector isn't started.</span><span class="pill" data-s="todo">Idea</span></div>
@@ -649,7 +663,7 @@
         <h3>State</h3>
         <ul>
           <li><span class="x">main</span><span class="w"><code>8aaa5454</code>, the same as GitHub's main</span></li>
-          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w"><code>98db3da9</code>, 185 commits ahead of main (a push waits on your OK)</span></li>
+          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w"><code>71b68c50</code> and this update, 195 commits ahead of main (a push waits on your OK)</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
           <li><span class="x">Installed build</span><span class="w"><code>fac1f903</code> (Spark default, the Google page, snappy motion, low power switch); <code>f897c8c5</code> not yet</span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
