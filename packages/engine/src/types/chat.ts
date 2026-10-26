@@ -53,6 +53,14 @@ export interface AssistantMsg {
   isStreaming?: boolean;
   usage?: Usage;
   timestamp: number;
+  /**
+   * When this message's first generated token arrived, and when it ended —
+   * its DECODE window, stamped live by the renderer's store. With `usage`
+   * these give the reply's own speed. Absent on a transcript read back from
+   * disk: a rate nobody measured is not shown.
+   */
+  firstTokenAt?: number;
+  endedAt?: number;
 }
 
 export interface ToolResultMsg {

@@ -42,7 +42,7 @@ import CubeIcon from '@hugeicons/core-free-icons/CubeIcon';
 import Cursor01Icon from '@hugeicons/core-free-icons/Cursor01Icon';
 import CursorInWindowIcon from '@hugeicons/core-free-icons/CursorInWindowIcon';
 import CursorRectangleSelection01Icon from '@hugeicons/core-free-icons/CursorRectangleSelection01Icon';
-import DashboardSpeed02Icon from '@hugeicons/core-free-icons/DashboardSpeed02Icon';
+import DashboardSpeed01Icon from '@hugeicons/core-free-icons/DashboardSpeed01Icon';
 import DashboardSquare01Icon from '@hugeicons/core-free-icons/DashboardSquare01Icon';
 import Delete02Icon from '@hugeicons/core-free-icons/Delete02Icon';
 import Download01Icon from '@hugeicons/core-free-icons/Download01Icon';
@@ -334,8 +334,11 @@ export function IconGauge(props: IconProps) {
   return <Huge icon={PieChartIcon} {...props} />;
 }
 
+/* A dial with its needle over to the right — the user, 2026-10-25, of the
+   arc-and-upright-needle it replaces: "it doesn't say 'speedometer' to me
+   immediately, it's confusing". */
 export function IconSpeed(props: IconProps) {
-  return <Huge icon={DashboardSpeed02Icon} {...props} />;
+  return <Huge icon={DashboardSpeed01Icon} {...props} />;
 }
 
 export function IconCamera(props: IconProps) {

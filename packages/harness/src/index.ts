@@ -3953,6 +3953,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     runtime.currentCtx = ctx;
     runtime.runs += 1;
     runtime.taskStart = Date.now();
+    // A steer that was coming has come (see steerWhenIdle).
+    if (ctx.hasUI === true) ctx.ui.setStatus(CONTINUING_STATUS, '');
     setStage('working', ctx);
     publishStatus(ctx);
   });
@@ -3965,17 +3967,33 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
    * the steer waits for idle (milliseconds, polled), and is dropped when the
    * person has started a run of their own meanwhile: they outrank it.
    */
+  /*
+   * …AND THE TURN IS NOT OVER WHILE IT WAITS. Between this agent_end and the
+   * steer's agent_start nothing streams, so the chat read the turn as finished
+   * and printed "Worked for …" (and Done) over work about to go on — the user,
+   * 2026-10-25: "flashing 'worked' as if finished". `harness-continuing` says a
+   * run is coming; the chat holds the turn live until it starts, or until the
+   * steer is dropped.
+   */
+  const continuing = (ctx: ExtensionContext, on: boolean): void => {
+    if (ctx.hasUI === true) ctx.ui.setStatus(CONTINUING_STATUS, on ? '1' : '');
+  };
   const steerWhenIdle = (ctx: ExtensionContext, text: string): void => {
     const run = runtime.runs;
     let tries = 0;
+    continuing(ctx, true);
     const attempt = (): void => {
-      if (runtime.runs !== run) return;
+      if (runtime.runs !== run) {
+        continuing(ctx, false);
+        return;
+      }
       if (typeof ctx.isIdle !== 'function' || ctx.isIdle()) {
         pi.sendUserMessage?.(text);
         return;
       }
       tries += 1;
       if (tries <= 400) setTimeout(attempt, 25);
+      else continuing(ctx, false);
     };
     attempt();
   };
@@ -5660,6 +5678,9 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
 }
 
 /** pi extension factory (default export loaded via `-e`). */
+/** Set while an agent_end steer is about to start another run (steerWhenIdle). */
+export const CONTINUING_STATUS = 'harness-continuing';
+
 export default function activate(pi: ExtensionAPI): void {
   wireHarness(pi);
 }

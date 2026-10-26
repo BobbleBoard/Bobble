@@ -595,6 +595,8 @@ export function createPiSink(
           model: message?.model ?? m.model,
           provider: message?.provider ?? m.provider,
           usage: message?.usage ?? m.usage,
+          // The decode window's end, for the reply's own speed (reply-speed.ts).
+          endedAt: Date.now(),
         })),
       ),
 
@@ -610,7 +612,12 @@ export function createPiSink(
 
     beginToolCall: (id, call) =>
       threadSet((msgs) =>
-        mutateAssistant(msgs, id, (m) => ({ ...m, blocks: [...m.blocks, call] })),
+        mutateAssistant(msgs, id, (m) => ({
+          ...m,
+          blocks: [...m.blocks, call],
+          // A call's arguments are generated tokens too.
+          firstTokenAt: m.firstTokenAt ?? Date.now(),
+        })),
       ),
 
     appendToolCallArgs: (id, callId, argsDelta) =>

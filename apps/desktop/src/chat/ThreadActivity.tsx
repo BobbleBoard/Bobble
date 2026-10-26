@@ -17,7 +17,7 @@
 import { useCanvasTabs } from '@bobble/canvas';
 import type { ToolResultMsg } from '@bobble/engine';
 import { ActivityChain, plausibleStart } from '@bobble/ui';
-import { type ReactNode, useMemo, useRef } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { useCanvasStore } from '../state/canvas-store';
 import { useLlmStore } from '../state/llm-store';
 import { usePiStore } from '../state/pi-slice';
@@ -42,6 +42,10 @@ import {
   prefillLabel,
   useHarnessStatus,
 } from './harness-status';
+
+/** When each live chain stopped being the live one, for the life of the
+ * renderer — its "Worked for" end (see the note on the clock below). */
+const CHAIN_ENDED = new Map<string, number>();
 
 export { segmentBlocks } from './activity-mapping';
 
@@ -199,12 +203,35 @@ export function ThreadActivityChain({
     if (ts === undefined) return max;
     return max === undefined ? ts : Math.max(max, ts);
   }, undefined);
+  /*
+   * ONE CLOCK, START TO END. The live head counted the TURN while "Worked for"
+   * counted the chain's tool calls alone — MEASURED (chat-live-truth, Spark):
+   * a chain's clock reached 12s and it settled on "Worked for 5s", the six
+   * seconds of thinking after its command counted by the one and not the
+   * other. The user: "timer unreliable". Now the head counts THIS chain from
+   * its start, and the chain's end is the moment it stopped being the live one
+   * (the reply's words began, or the turn ended) — recorded as it happens, so
+   * the last reading and "Worked for" are the same span. A chain read back from
+   * disk has no recorded end and keeps the span to its last result.
+   */
+  const liveSince = plausibleStart(chainStartedAt) ?? plausibleStart(turnStartedAt);
+  const wasLive = useRef(streaming);
+  // Recorded in the render that settles it (once), so that render already
+  // reads the true span — an effect would leave it on the old one.
+  if (streaming) CHAIN_ENDED.delete(chainScope);
+  else if (wasLive.current && !CHAIN_ENDED.has(chainScope)) CHAIN_ENDED.set(chainScope, Date.now());
+  useEffect(() => {
+    wasLive.current = streaming;
+  }, [streaming]);
+  const endedAt = CHAIN_ENDED.get(chainScope);
   const wallMs =
-    !streaming && chainStartedAt !== undefined && lastToolResultTs !== undefined
-      ? Math.max(0, lastToolResultTs - chainStartedAt)
-      : undefined;
-  // The first start the clock can count from: a corp role's messages carry 0.
-  const liveSince = plausibleStart(turnStartedAt) ?? plausibleStart(chainStartedAt);
+    streaming || chainStartedAt === undefined
+      ? undefined
+      : endedAt !== undefined && liveSince !== undefined
+        ? Math.max(0, endedAt - liveSince)
+        : lastToolResultTs !== undefined
+          ? Math.max(0, lastToolResultTs - chainStartedAt)
+          : undefined;
   // Thinking-only run: no tool result to bound the window, so estimate from the
   // thought length + live throughput (round-6 unify — same estimate the old
   // standalone-thought path used, now feeding the chain summary "Thought for X").

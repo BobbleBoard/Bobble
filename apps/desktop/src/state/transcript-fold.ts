@@ -32,6 +32,8 @@ export function appendOrMergeBlock(
   return mutateAssistant(messages, id, (m) => {
     const blocks = [...m.blocks];
     const last = blocks[blocks.length - 1];
+    // The first token of the reply starts its decode clock (AssistantMsg).
+    const firstTokenAt = m.firstTokenAt ?? Date.now();
     if (kind === 'text') {
       if (last?.type === 'text')
         blocks[blocks.length - 1] = { type: 'text', text: last.text + delta };
@@ -43,7 +45,7 @@ export function appendOrMergeBlock(
         blocks.push({ type: 'thinking', thinking: delta });
       }
     }
-    return { ...m, blocks };
+    return { ...m, blocks, firstTokenAt };
   });
 }
 

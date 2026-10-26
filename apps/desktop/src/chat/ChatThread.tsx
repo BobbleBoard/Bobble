@@ -73,6 +73,7 @@ import { HistoryPole } from './HistoryPole';
 import { effectiveToolName } from './long-job';
 import { MessageErrorBoundary } from './MessageErrorBoundary';
 import { ArrivingPresentCard, PresentedInline } from './PresentedInline';
+import { replyTokensPerSecond } from './reply-speed';
 import { awaitingReplyAfterLatestTurn, sentAttachmentsPrefilling } from './sent-prefill';
 import { ThreadMedia } from './ThreadMedia';
 import { followToLatest, useThreadFollow } from './thread-follow';
@@ -264,7 +265,13 @@ export function ChatThread() {
    * A background chat's turn is pi's too, but not this thread's.
    */
   const turnLive = usePiStore(
-    (s) => (s.agent.isStreaming || s.promptInFlight) && s.bgRun?.streaming !== true,
+    (s) =>
+      (s.agent.isStreaming ||
+        s.promptInFlight ||
+        // The harness has another run coming (an agent_end steer): the gap
+        // before it starts is not the end of the turn.
+        s.extensionStatus['harness-continuing'] === '1') &&
+      s.bgRun?.streaming !== true,
   );
   const tps = useLlmStore((s) => s.status.metrics?.avgTps ?? s.status.metrics?.lastTps);
 
@@ -1226,7 +1233,13 @@ export function ChatThread() {
                          keep the copy reload and toks/s". It was also the least
                          trustworthy number on the row — a whole-conversation
                          total rendered under every individual message. */
-                        tokensPerSecond={streaming ? undefined : plausibleTps(tps)}
+                        /* THIS reply's speed: its tokens over its own decode
+                           time (reply-speed.ts) — not the server's running
+                           average, which read "~0 tok/s" after an idle stretch. */
+                        tokensPerSecond={
+                          streaming ? undefined : plausibleTps(replyTokensPerSecond(group))
+                        }
+                        approxSpeed={false}
                       />
                     }
                   >
