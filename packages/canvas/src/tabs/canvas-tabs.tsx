@@ -316,6 +316,22 @@ export function CanvasTabs({
     setOverflow({ start: x > 1, end: x < max - 1 });
   }, []);
 
+  // Keep the active tab visible. Manual scrollLeft nudge via bounding rects
+  // (offsetParent-agnostic) so it never scrolls an ancestor the way
+  // scrollIntoView can.
+  const revealActive = useCallback((): void => {
+    const list = tablistRef.current;
+    const slot = activeSlotRef.current;
+    if (!list || !slot) return;
+    const listRect = list.getBoundingClientRect();
+    const slotRect = slot.getBoundingClientRect();
+    if (slotRect.left < listRect.left) {
+      list.scrollLeft -= listRect.left - slotRect.left + 12;
+    } else if (slotRect.right > listRect.right) {
+      list.scrollLeft += slotRect.right - listRect.right + 12;
+    }
+  }, []);
+
   // Callback ref so the ResizeObserver (re)binds exactly when the strip mounts
   // — the strip only exists in the expanded branch, so a plain effect keyed on a
   // stable dep would miss the collapsed→expanded remount.
@@ -330,39 +346,40 @@ export function CanvasTabs({
            changes when a tab's title or subtitle grows, so the overflow was
            measured once and never again, and the last tab was clipped flat
            with no fade. Each tab is watched, and so is a tab arriving. */
-        const ro = new ResizeObserver(() => measureOverflow());
+        /* …AND THE SELECTED TAB KEPT WHOLE WHEN IT GROWS. The user
+           (2026-10-25, corp run 7): the cutoff "made a return". A present
+           opens its tab first and sets the note under the title a moment
+           later; the selected tab widened past the + button and nothing
+           scrolled it back, and as the raised tab it sat over the end fade —
+           so it stopped flat. Scrolled into view on its own resize (or the
+           strip's), the way it is when it is selected. */
+        const ro = new ResizeObserver((entries) => {
+          if (entries.some((e) => e.target === node || e.target === activeSlotRef.current)) {
+            revealActive();
+          }
+          measureOverflow();
+        });
         ro.observe(node);
         for (const child of Array.from(node.children)) ro.observe(child);
         resizeObsRef.current = ro;
       }
       measureOverflow();
     },
-    [measureOverflow],
+    [measureOverflow, revealActive],
   );
 
   useEffect(() => () => resizeObsRef.current?.disconnect(), []);
 
-  // Keep the active tab visible whenever it (or the tab set) changes. Manual
-  // scrollLeft nudge via bounding rects (offsetParent-agnostic) so it never
-  // scrolls an ancestor the way scrollIntoView can.
+  // Keep the active tab visible whenever it (or the tab set) changes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll on active/count change.
   useEffect(() => {
     const list = tablistRef.current;
-    const slot = activeSlotRef.current;
-    if (list && slot) {
-      const listRect = list.getBoundingClientRect();
-      const slotRect = slot.getBoundingClientRect();
-      if (slotRect.left < listRect.left) {
-        list.scrollLeft -= listRect.left - slotRect.left + 12;
-      } else if (slotRect.right > listRect.right) {
-        list.scrollLeft += slotRect.right - listRect.right + 12;
-      }
-    }
+    revealActive();
     // A tab that arrived since the strip mounted is watched too (observing one
     // already watched does nothing).
     if (list) for (const child of Array.from(list.children)) resizeObsRef.current?.observe(child);
     measureOverflow();
-  }, [activeTabId, tabCount, measureOverflow]);
+  }, [activeTabId, tabCount, measureOverflow, revealActive]);
 
   if (canvas.collapsed) {
     return (

@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { click, render } from '../test-utils.tsx';
-import { CanvasOperationBar, deriveBreadcrumb } from './canvas-operation-bar.tsx';
+import { CanvasOperationBar, deriveBreadcrumb, treePlacement } from './canvas-operation-bar.tsx';
 import type { CanvasTab, FileTreeNode } from './tab-model.ts';
 
 function tab(partial: Partial<CanvasTab> & Pick<CanvasTab, 'kind'>): CanvasTab {
@@ -433,5 +433,18 @@ describe('chart + inline tabs', () => {
       expect(onShowInline).toHaveBeenCalledTimes(1);
       await unmount();
     }
+  });
+});
+
+describe('treePlacement', () => {
+  it('hangs right-aligned under its button when the canvas has room', () => {
+    expect(treePlacement(900, { left: 400, right: 1000 })).toEqual({ dx: 0, width: 280 });
+  });
+  it('moves right to clear the canvas’s left edge (corp run 7: cut under the chat)', () => {
+    // A narrow canvas, the folder button 200px in: the left 88px was past the edge.
+    expect(treePlacement(600, { left: 400, right: 760 })).toEqual({ dx: 88, width: 280 });
+  });
+  it('narrows when the canvas is thinner than it', () => {
+    expect(treePlacement(500, { left: 300, right: 540 })).toEqual({ dx: 32, width: 224 });
   });
 });

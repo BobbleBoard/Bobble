@@ -15,6 +15,7 @@ import {
   type ReactElement,
   type ReactNode,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -306,6 +307,29 @@ function OpenSplit({
   );
 }
 
+/** The file picker's width and its distance from the canvas's own edges. */
+const TREE_WIDTH = 280;
+const TREE_GAP = 8;
+
+/**
+ * Where the file picker sits so it stays inside the canvas: how far right of
+ * its anchor's right edge (`right: -dx`), and its width. It hangs under the
+ * folder button, right-aligned; when the canvas is narrow that put its left
+ * part past the canvas's left edge, where the chat column covered it (the user,
+ * 2026-10-25: "this rendering below the chat area is also unacceptable"). So it
+ * moves right until it clears that edge, and narrows when the canvas is thinner
+ * than it. Pure.
+ */
+export function treePlacement(
+  anchorRight: number,
+  bounds: { left: number; right: number },
+): { dx: number; width: number } {
+  const width = Math.max(0, Math.min(TREE_WIDTH, bounds.right - bounds.left - 2 * TREE_GAP));
+  const left = anchorRight - width;
+  const dx = Math.max(0, bounds.left + TREE_GAP - left);
+  return { dx: Math.round(dx), width: Math.round(width) };
+}
+
 function FileOps({
   tab,
   onOpen,
@@ -318,8 +342,21 @@ function FileOps({
 }: CanvasOperationBarProps) {
   const [treeOpen, setTreeOpen] = useState(false);
   const treeRef = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ dx: number; width: number } | null>(null);
 
   useOutsideClose(treeRef, treeOpen, () => setTreeOpen(false));
+
+  // Measured before paint, so it never shows where it would be cut.
+  useLayoutEffect(() => {
+    const anchor = treeRef.current;
+    const canvas = anchor?.closest('.pd-canvas-tabs');
+    if (!treeOpen || !anchor || !canvas) {
+      setPlace(null);
+      return;
+    }
+    const b = canvas.getBoundingClientRect();
+    setPlace(treePlacement(anchor.getBoundingClientRect().right, b));
+  }, [treeOpen]);
 
   const fullCrumbs = deriveBreadcrumb(tab);
   const crumbs = visibleCrumbs(fullCrumbs);
@@ -372,7 +409,12 @@ function FileOps({
           <IconFolders size={16} />
         </IconButton>
         {treeOpen ? (
-          <div className="pd-canvas-tree-panel" role="dialog" aria-label="Files">
+          <div
+            className="pd-canvas-tree-panel"
+            role="dialog"
+            aria-label="Files"
+            style={place !== null ? { right: -place.dx, width: place.width } : undefined}
+          >
             <FileTree
               tree={tab.fileTree ?? []}
               rootLabel={tab.fileTreeRootLabel}

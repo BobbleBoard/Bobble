@@ -244,6 +244,11 @@
 .pd-canvas-tabfade {
   --pd-canvas-tabfade-w: 24px;
   position: absolute;
+  /* Above the selected tab's slot (z-index 1, raised over the seam): a selected
+   * tab cut at the strip's end painted OVER its fade and stopped flat (the
+   * user, 2026-10-25). It covers the seam's row too; the end fade draws that
+   * row itself (below). */
+  z-index: 2;
   top: 0;
   bottom: 0;
   width: var(--pd-canvas-tabfade-w);
@@ -267,14 +272,20 @@
   );
 }
 
+/* The end fade's bottom row is the seam, faded IN at the same rate the tabs
+ * fade out: the seam runs on past the strip under the + and the window
+ * buttons, so a fade that only covered it broke it there and it began again
+ * with a hard end; one that left it alone let a cut selected tab (which folds
+ * into the pane, over the seam) stop flat against it. SEEN at 4x both ways. The
+ * start fade needs neither: the seam fades out at the panel's left edge
+ * itself. */
 .pd-canvas-tabfade--end {
   right: calc(-1 * var(--pd-canvas-tablist-bleed));
   width: calc(var(--pd-canvas-tabfade-w) + var(--pd-canvas-tablist-bleed));
-  background: linear-gradient(
-    to left,
-    var(--pd-bg-inset) var(--pd-canvas-tablist-bleed),
-    transparent
-  );
+  background:
+    linear-gradient(to left, var(--pd-canvas-tab-rule) var(--pd-canvas-tablist-bleed), transparent)
+    left bottom / 100% 1px no-repeat,
+    linear-gradient(to left, var(--pd-bg-inset) var(--pd-canvas-tablist-bleed), transparent);
 }
 
 .pd-canvas-tablist::-webkit-scrollbar {
