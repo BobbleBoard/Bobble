@@ -702,6 +702,16 @@ export function ChatThread() {
       remember();
       return;
     }
+    /*
+     * A POSITION WE DID NOT SET IS THE READER'S — and it ends anything still
+     * holding the thread in place. A scrollbar drag sends no wheel or key, so
+     * the handlers below never saw it: the hold after a click (800 ms) and the
+     * restore after a chat switch (1.5 s) went on writing their own scrollTop
+     * every frame, pulling the view back while the reader moved it (the user,
+     * 2026-10-25: "scrolling down gets pushed back up with some jitter").
+     */
+    holdRef.current = null;
+    restoreRef.current = null;
     if (gap > 2) pinnedRef.current = false;
     else if (intentRef.current === 'down') pinnedRef.current = true;
     remember();
@@ -714,15 +724,19 @@ export function ChatThread() {
   useEffect(() => {
     const el = scrollRef.current;
     if (el === null) return;
-    // The reader moving ends any restore still settling: their hand wins.
+    // The reader moving ends any restore still settling, and any hold left by
+    // a click: their hand wins. The hold kept pulling a just-clicked header back
+    // to where it was clicked for 800 ms, against the wheel.
     const releaseUp = () => {
       pinnedRef.current = false;
       intentRef.current = 'up';
       restoreRef.current = null;
+      holdRef.current = null;
     };
     const meanDown = () => {
       intentRef.current = 'down';
       restoreRef.current = null;
+      holdRef.current = null;
     };
     const onWheel = (e: WheelEvent) => {
       if (e.deltaY < 0) releaseUp();
