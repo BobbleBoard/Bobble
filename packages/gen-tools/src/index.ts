@@ -12,6 +12,7 @@
  */
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import { GenBridgeClient } from './gen-bridge-client.js';
+import { composeFromPrompt } from './motion/compose-tool.js';
 import { isInstalled, readMotionInstall } from './motion/manifest.js';
 import { makeFromPrompt, registerMotionTools } from './motion/tools.js';
 import { type GenToolsOptions, registerAudioTools, registerGenTools } from './tools.js';
@@ -46,6 +47,7 @@ export default function activate(pi: ExtensionAPI): void {
      (tools/motion-setup), as `godot` exists only where Godot does — and then
      `generate_video`'s motion-graphics path is made there too. */
   const motion = readMotionInstall();
+  const composer = process.env.PI_MOTION_COMPOSER_READY === '1';
   const installed = isInstalled(motion) ? motion : null;
   registerGenTools(pi, {
     bridge,
@@ -53,7 +55,16 @@ export default function activate(pi: ExtensionAPI): void {
     svg: svgEngines.omnisvg || svgEngines.vfig,
     svgEngines,
     ...(installed !== null
-      ? { motion: (input) => makeFromPrompt({ install: installed }, input) }
+      ? {
+          /* Composed from the brief where the motion composer is on disk; a
+             registry block otherwise, and when the composer cannot make it. */
+          motion: (input) => {
+            const block = (i: typeof input) => makeFromPrompt({ install: installed }, i);
+            return composer && bridge !== null
+              ? composeFromPrompt(bridge, input, block)
+              : block(input);
+          },
+        }
       : {}),
   });
   if (media) registerAudioTools(pi, { bridge });

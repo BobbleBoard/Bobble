@@ -48,6 +48,11 @@ export type GenBridgeMethod =
   | 'generateSvg'
   /** Whether OmniSVG's files are on disk — the connector card's install state. */
   | 'omnisvgStatus'
+  /**
+   * A motion-graphics video composed from a brief by the motion composer (Orqo
+   * Hype, one llama-server per job) on the sealed HyperFrames: motion-compose.ts.
+   */
+  | 'composeMotion'
   | 'cancel'
   /**
    * The tool that sent request `params.requestId` stopped waiting for it (its
@@ -229,4 +234,34 @@ export interface GenModelSummary {
   readonly commercialUse: boolean;
   readonly runsLocally: boolean;
   readonly reserved: boolean;
+}
+
+/** Params for `composeMotion`. */
+export interface ComposeMotionParams {
+  /** What the video shows and says; quoted words appear as written. */
+  readonly brief: string;
+  /** The working folder: the project goes under `<cwd>/motion/<name>/`. */
+  readonly cwd?: string;
+  readonly name?: string;
+  /** 16:9, 9:16, 1:1 or 4:5; else what the brief says in words. */
+  readonly format?: string;
+  /** The language of the words on screen, in Portuguese as the model's briefs are (`inglês`). */
+  readonly language?: string;
+}
+
+/** Result of `composeMotion`. */
+export interface ComposeMotionResult {
+  readonly ok: boolean;
+  /** The joined video, when any scene rendered. */
+  readonly file?: string;
+  readonly project: string;
+  readonly seconds?: number;
+  readonly scenes: ReadonlyArray<{
+    readonly id: string;
+    readonly duration: number;
+    readonly clean: boolean;
+    readonly issues: readonly string[];
+    readonly rendered: boolean;
+  }>;
+  readonly why?: string;
 }

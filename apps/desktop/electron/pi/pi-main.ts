@@ -24,6 +24,7 @@ import { registerDiagramLiveIpc } from '../gen/diagram-live';
 import { renderDiagram } from '../gen/diagram-render';
 import { guardRun } from '../gen/guardian-main';
 import { openStillWindow } from '../gen/hyperframes-window';
+import { motionComposerFiles } from '../gen/motion-compose';
 import { omniSvgFiles } from '../gen/omnisvg';
 import { vfigFiles } from '../gen/vfig';
 import { registerGen3dBridge } from '../gen3d/gen3d-bridge';
@@ -213,6 +214,10 @@ function buildPiEnv(cwd: string | undefined): Record<string, string | undefined>
        connector install restarts pi so the change is live at once. */
     BOBBLE_GEN_MEDIA: generationExperimentEnabled() ? '1' : '0',
     PI_OMNISVG_READY: omniSvgFiles().ready ? '1' : '0',
+    /* The motion composer (Orqo Hype) and the motion module both on disk: a
+       motion-graphics `generate_video` is composed from the brief, not set up
+       from a block. */
+    PI_MOTION_COMPOSER_READY: motionComposerFiles().ready ? '1' : '0',
     /* VFIG — figures to SVG code, and SVG edits — beside OmniSVG: `svg` is
        there when either is on disk, and sends each job to the one that can do it. */
     PI_VFIG_READY: vfigFiles().ready ? '1' : '0',

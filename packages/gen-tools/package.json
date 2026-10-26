@@ -7,7 +7,9 @@
   "description": "pi extension: a generate_image tool that generates on-device (Apple-Silicon MLX/mflux) by enqueuing jobs over a token-authed socket bridge to the app's JobQueue; progress streams to the canvas.",
   "exports": {
     ".": "./src/index.ts",
-    "./contract": "./src/gen-contract.ts"
+    "./contract": "./src/gen-contract.ts",
+    "./motion/compose": "./src/motion/compose.ts",
+    "./motion/manifest": "./src/motion/manifest.ts"
   },
   "scripts": {
     "lint": "biome check .",

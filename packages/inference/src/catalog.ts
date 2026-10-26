@@ -335,7 +335,7 @@ export interface CatalogModel {
    * entire output is SVG tokens, useless as a conversation partner and exactly
    * right behind the `svg` command.
    */
-  readonly purpose?: 'chat' | 'svg';
+  readonly purpose?: 'chat' | 'svg' | 'motion';
   /** True when the quants are split into multiple shards (needs shard-join on
    * download/launch — a follow-up; reserved entries only for now). */
   readonly sharded?: boolean;
@@ -1859,6 +1859,41 @@ export const OMNISVG_1_1_4B: CatalogModel = {
 };
 
 /**
+ * Orqo Hype v1 (cristianoaredes, 2026-07) — a tool's model, not a chat model
+ * (`purpose: 'motion'`). A Qwen2.5-Coder-7B-Instruct LoRA trained only to write
+ * HyperFrames compositions: design.json → storyboard.json → one scene's HTML and
+ * GSAP timeline per call, from Portuguese stage prompts (its dataset,
+ * cristianoaredes/hyperframes-composer-data). The motion composer runs it one
+ * server per job (electron/gen/motion-compose.ts, gen-tools motion/compose.ts).
+ * MEASURED 2026-10-25 on this Mac: 52–58 tok/s; the bare brief gives no
+ * composition, its staged prompts do. Apache-2.0 (the base model's own terms).
+ */
+export const ORQO_HYPE_V1: CatalogModel = {
+  id: 'orqo-hype-v1',
+  displayName: 'Orqo Hype v1',
+  hfRepo: 'cristianoaredes/orqo-hype-v1',
+  baseRepo: 'Qwen/Qwen2.5-Coder-7B-Instruct',
+  files: [
+    {
+      name: 'gguf/sft-v9b-mix-Q4_K_M.gguf',
+      bytes: 4_683_073_472,
+      quant: 'Q4_K_M',
+      sha256: 'f28ee9e91cfbf81aeaff3386f4a02d4ff3295e851f09bec6346d3d0e3e8504fa',
+    },
+  ],
+  license: 'Apache-2.0',
+  minRamGB: 12,
+  contextWindow: 16_384,
+  input: ['text'],
+  verified: true,
+  engine: 'llamacpp',
+  publisher: { handle: 'cristianoaredes', reliable: false },
+  tier: 'fast',
+  purpose: 'motion',
+  quantRange: 'Q4_K_M',
+};
+
+/**
  * Ternary Bonsai 2 27B (Prism ML) — Qwen3.8 27B in ternary weights, 7.2 GB.
  *
  * MEASURED 2026-10-16/17 on a 24 GB M5 Pro, against the Qwen3.8 27B UD-Q3_K_XL
@@ -1976,6 +2011,7 @@ export const DIFFUSIONGEMMA_26B_A4B: CatalogModel = {
 
 export const CATALOG: readonly CatalogModel[] = [
   OMNISVG_1_1_4B,
+  ORQO_HYPE_V1,
   GEMMA4_E2B,
   GEMMA4_E4B,
   GEMMA4_12B,

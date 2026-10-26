@@ -57,6 +57,8 @@ import {
   resolveWorkerScript,
 } from '@bobble/gen-service';
 import {
+  type ComposeMotionParams,
+  type ComposeMotionResult,
   GEN_SOCK_ENV,
   GEN_TOKEN_ENV,
   type GenBridgeRequest,
@@ -94,6 +96,7 @@ import { createStillRenderer } from './hyperframes-still';
 import { openStillWindow } from './hyperframes-window';
 import { buildComfyImageJob, isComfyImageModel } from './image-dispatch';
 import { createRoomKeeper, type RoomKeeper } from './make-room';
+import { composeMotion } from './motion-compose';
 import { generateSvg, omniSvgFiles } from './omnisvg';
 import { omniSvgPictureBase64, vfigFigureBase64 } from './omnisvg-picture';
 import { PendingJobs, unlessStopped } from './pending-jobs';
@@ -1347,6 +1350,54 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         }
         send('gen:svg-live', { status: 'done', outputs, ...prompt, jobId: svgId });
         return result;
+      }
+      case 'composeMotion': {
+        /* The motion composer: its own short-lived llama-server, like OmniSVG,
+           and the renders on the sealed HyperFrames (motion-compose.ts). The
+           project lands in the chat's folder, under motion/, beside the ones
+           `motion make` sets up. */
+        const p = params as unknown as ComposeMotionParams;
+        const brief = String(p.brief ?? '').trim();
+        if (brief === '') throw new Error('give the brief: what the video shows and says');
+        const cwd = typeof p.cwd === 'string' && p.cwd !== '' ? p.cwd : outputRoot;
+        const root = path.join(cwd, 'motion');
+        const name = uniqueName(root, slug(p.name ?? brief, 'motion'));
+        const motionId = `motion-${++svgSeq}`;
+        const stop = new AbortController();
+        svgRuns.set(motionId, stop);
+        if (signal?.aborted === true) stop.abort();
+        else signal?.addEventListener('abort', () => stop.abort(), { once: true });
+        announceAgentJob(motionId, from);
+        try {
+          const r = await composeMotion(
+            {
+              brief,
+              dir: path.join(root, name),
+              name,
+              ...(p.format !== undefined ? { format: p.format } : {}),
+              ...(p.language !== undefined ? { language: p.language } : {}),
+              signal: stop.signal,
+            },
+            (line) => log.info('motion composer', { motionId, line }),
+          );
+          const result: ComposeMotionResult = {
+            ok: r.ok,
+            project: r.dir,
+            ...(r.file !== undefined ? { file: r.file } : {}),
+            ...(r.seconds !== undefined ? { seconds: r.seconds } : {}),
+            scenes: r.scenes.map((x) => ({
+              id: x.id,
+              duration: x.duration,
+              clean: x.clean,
+              issues: x.issues,
+              rendered: x.rendered,
+            })),
+            ...(r.why !== undefined ? { why: r.why } : {}),
+          };
+          return result;
+        } finally {
+          svgRuns.delete(motionId);
+        }
       }
       case 'omnisvgStatus':
         return omniSvgFiles();

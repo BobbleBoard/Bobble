@@ -32,6 +32,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { rewriteCdn } from './cdn.js';
+import { composeVideo } from './compose.js';
 import { isInstalled, type MotionInstall, readMotionInstall } from './manifest.js';
 import { runSealed } from './seal.js';
 import { makeFromPrompt } from './tools.js';
@@ -108,12 +109,20 @@ interface Turn {
   ms: number;
 }
 
-async function chat(messages: { role: string; content: string }[]): Promise<Turn> {
+async function chat(
+  messages: { role: string; content: string }[],
+  opts: { maxTokens?: number; temperature?: number } = {},
+): Promise<Turn> {
   const t0 = Date.now();
   const r = await fetch(`${LLM_URL}/v1/chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ messages, temperature: TEMP, max_tokens: MAX_TOKENS, stream: false }),
+    body: JSON.stringify({
+      messages,
+      temperature: opts.temperature ?? TEMP,
+      max_tokens: opts.maxTokens ?? MAX_TOKENS,
+      stream: false,
+    }),
     signal: AbortSignal.timeout(900_000),
   });
   const j = (await r.json()) as {
@@ -148,7 +157,7 @@ function writeProject(dir: string, html: string): { unvendored: string[] } {
 }
 
 /** Five frames across the video and a strip of them; its length from ffprobe. */
-function cutFrames(mp4: string, dir: string): { seconds: number; frames: string[] } {
+function cutFrames(mp4: string, dir: string, count = 5): { seconds: number; frames: string[] } {
   const seconds = Number(
     execFileSync(motion.ffprobe, [
       '-v',
@@ -165,8 +174,8 @@ function cutFrames(mp4: string, dir: string): { seconds: number; frames: string[
   const fdir = path.join(dir, 'frames');
   mkdirSync(fdir, { recursive: true });
   const frames: string[] = [];
-  for (let i = 0; i < 5; i++) {
-    const at = Math.max(0, Math.min(seconds - 0.05, (seconds * (i + 0.5)) / 5));
+  for (let i = 0; i < count; i++) {
+    const at = Math.max(0, Math.min(seconds - 0.05, (seconds * (i + 0.5)) / count));
     const f = path.join(fdir, `f${i + 1}-${at.toFixed(1)}s.png`);
     execFileSync(motion.ffmpeg, [
       '-v',
@@ -253,6 +262,55 @@ describe.skipIf(!live)('compose bench', () => {
               } else row.rendered = false;
               results.push(row);
               save();
+              continue;
+            }
+            /* The composer as it was trained (compose.ts): its own staged prompts,
+               one scene per call, lint and one repair per scene, scenes joined. */
+            if (mode === 'orqo') {
+              const t0 = Date.now();
+              const r = await composeVideo(
+                {
+                  install: motion,
+                  chat: (m, o) => chat(m, o),
+                  language: (b as { language?: string }).language ?? 'inglês',
+                  ...((b as { format?: string }).format !== undefined
+                    ? { format: (b as { format?: string }).format }
+                    : {}),
+                  candidates: Number(process.env.CANDIDATES ?? 2),
+                  repairs: Number(process.env.REPAIRS ?? 1),
+                  onStep: (l) => console.log(`${b.id} #${n} ${l}`),
+                },
+                { brief: b.brief, dir, name: b.id },
+              );
+              Object.assign(row, {
+                ok: r.ok,
+                why: r.why,
+                outTokens: r.outTokens,
+                ms: Date.now() - t0,
+                fonts: r.design?.typography,
+                scenes: r.scenes.map((x) => ({
+                  id: x.id,
+                  duration: x.duration,
+                  beat: x.beat,
+                  clean: x.clean,
+                  score: x.score,
+                  repairs: x.repairs,
+                  rendered: x.rendered,
+                  issues: x.issues.slice(0, 4),
+                  why: x.why,
+                })),
+                file: r.file,
+              });
+              if (r.file !== undefined) {
+                Object.assign(row, cutFrames(r.file, dir, Math.max(5, r.scenes.length * 2)));
+              }
+              results.push(row);
+              save();
+              console.log(
+                `${b.id} orqo #${n}: ${r.ok ? 'ok' : `FAIL (${r.why})`} · ${r.scenes.length} scenes · ` +
+                  `clean ${r.scenes.filter((x) => x.clean).length}/${r.scenes.length} · ` +
+                  `${Math.round((Date.now() - t0) / 1000)}s`,
+              );
               continue;
             }
             const turns: Turn[] = [];

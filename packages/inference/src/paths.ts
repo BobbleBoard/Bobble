@@ -103,8 +103,13 @@ export function legacyModelsDir(): string {
  */
 export function modelDir(modelId: string): string {
   // A tool's model rather than a chat model goes on its own shelf: OmniSVG
-  // makes vectors, and belongs under Image/Vector like everything that does.
-  const shelf = /^omnisvg/i.test(modelId) ? join(libraryRoot(), 'Image', 'Vector') : modelsDir();
+  // makes vectors, and belongs under Image/Vector like everything that does;
+  // the motion composer makes videos, under Video/Motion.
+  const shelf = /^omnisvg/i.test(modelId)
+    ? join(libraryRoot(), 'Image', 'Vector')
+    : /^orqo/i.test(modelId)
+      ? join(libraryRoot(), 'Video', 'Motion')
+      : modelsDir();
   const here = join(shelf, modelId);
   if (existsSync(here)) return here;
   const legacy = join(legacyModelsDir(), modelId);
