@@ -190,6 +190,17 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>The model menu, cleaned up.</b> No Manage models link; dividers that stop short of the edges; pinned rows that line up with the rest (the list reserved a scrollbar's width, so its hover and sizes sat 10 px in). A model that isn't on this Mac is greyed, never highlights, shows its size, and offers Download only under the pointer, with its own clear hover.
+        <figure style="margin:10px 0 4px"><img src="images/model-menu-clean.png" alt="The model menu before (Manage models, a Download button at rest) and after, at rest and under the pointer" style="width:100%;max-width:760px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>One Search.</b> The sidebar's Search and ⌘K open the same window: the types as tabs (All, Chats, Projects, Scheduled, Commands), your recent chats and the actions when nothing is typed, chats found by what was said in them with the line that matched, routines that open in Scheduled.
+        <figure style="margin:10px 0 4px"><img src="images/search.png" alt="The search window, light and dark: empty, a chat found by its body, the Scheduled tab" style="width:100%;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>Scrolling is never pulled back.</b> After you click a chain's header the thread held that header still for 800 ms, and your own scrolling didn't end it: every wheel step down was undone (measured 16 of 16). Your scroll ends it now; a still click still keeps the header under the pointer.</li>
+      <li><b>Each reply's own speed, and one clock.</b> The footer showed the server's running average under every reply ("~0 tok/s" after an idle stretch); it is each reply's tokens over its own writing time now. The working row's clock and its "Worked for" are the same span (6m 54s on the clock, "Worked for 6m 55s"), and the speed icon is a dial.</li>
+      <li><b>Vision reads off for a model that has none.</b>
+        <figure style="margin:10px 0 4px"><img src="images/vision.png" alt="The overview's Vision row before (on) and after (off, This model can't see pictures)" style="width:100%;max-width:420px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
       <li><b>Corp run 6 finished by itself, in 73 minutes.</b> Same data-tool task as run 5, on the fixed build, and every run-5 fix held: no fake replies, follow-ups added to the engineer's running job instead of piling up, no false "there is no file", and a desktop window that opens on a Mac. The tool's counts match the known answer except the TOTAL row and a repeated header. There are still no revenue totals (the contract narrowed again). It found five more harness bugs, all fixed after it. The worst: every role's reply reached the manager one job late, because the reply was read after an end-of-turn compaction; the auditor's written audit arrived as "no written report". Full flow in <code>deliverables/corp-2026-10-25/REPORT.md</code>.</li>
       <li><b>Live rows: "Thinking", "Working", and no past tense until done.</b> No ellipsis on the working words. Between two steps a live chain read "Ran a command, thought 7s"; it reads "Working 7s" now, and "Worked" waits until the reply's words start or the turn ends. Subagent and corp role chats now run their clocks: their running commands read "Queued" with no clock, and a chat opened late counted from when you opened it. Opened five minutes into a turn, it reads 5m and the command its own 3m.
         <figure style="margin:10px 0 4px"><img src="images/live-row.png" alt="A role's chat before and after: mid-thought, between steps, and opened late" style="width:100%;max-width:760px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
@@ -638,7 +649,7 @@
         <h3>State</h3>
         <ul>
           <li><span class="x">main</span><span class="w"><code>8aaa5454</code>, the same as GitHub's main</span></li>
-          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w"><code>6c991f62</code>, 178 commits ahead of main (a push waits on your OK)</span></li>
+          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w"><code>98db3da9</code>, 185 commits ahead of main (a push waits on your OK)</span></li>
           <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
           <li><span class="x">Installed build</span><span class="w"><code>fac1f903</code> (Spark default, the Google page, snappy motion, low power switch); <code>f897c8c5</code> not yet</span></li>
           <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
