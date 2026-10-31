@@ -339,6 +339,15 @@ export function ChatApp({
       needs to take it down, or the chat opens invisibly behind it. */
   onEnterChat?: () => void;
 }) {
+  /* The sidebar's material shows only while this shell is up (global.css): the
+     other screens paint on the body and keep it opaque. Mac only, with main.ts. */
+  useEffect(() => {
+    if (!/Mac/i.test(navigator.platform)) return;
+    document.documentElement.dataset.vibrant = 'true';
+    return () => {
+      delete document.documentElement.dataset.vibrant;
+    };
+  }, []);
   const messageCount = usePiStore((s) => s.messages.length);
   const queuedCount = usePiStore((s) => s.queuedSends.length);
   const windowTitle = usePiStore((s) => s.windowTitle);

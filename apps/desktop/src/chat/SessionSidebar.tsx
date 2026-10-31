@@ -115,6 +115,14 @@ function SidebarProfileMenu({
 }) {
   const mode = useThemeStore((s) => s.mode);
   const setTheme = useSettingsStore((s) => s.setTheme);
+  const [owner, setOwner] = useState('Bobble');
+  useEffect(() => {
+    void window.piDesktop
+      .invoke('app:get-info', undefined)
+      .then((info) => setOwner(info.userName))
+      .catch(() => undefined);
+  }, []);
+  const initial = owner.charAt(0).toUpperCase();
 
   const trigger =
     variant === 'rail' ? (
@@ -128,7 +136,7 @@ function SidebarProfileMenu({
         {/* Same --pd-icon-size centering box as the rail icons so the avatar
             sits on the identical x through the collapse (round-14 #7). */}
         <span className="pd-rail-btn-icon">
-          <span className="pd-sidebar-avatar">B</span>
+          <span className="pd-sidebar-avatar">{initial}</span>
         </span>
       </button>
     ) : (
@@ -151,9 +159,10 @@ function SidebarProfileMenu({
           aria-label="Account and theme"
           className="pd-sidebar-footer-main pd-focusable"
         >
-          <span className="pd-sidebar-avatar">B</span>
+          <span className="pd-sidebar-avatar">{initial}</span>
           <span className="pd-sidebar-footer-name">
-            Bobble<span className="pd-sidebar-footer-plan"> · Local</span>
+            {owner}
+            <span className="pd-sidebar-footer-plan"> · Local</span>
           </span>
         </button>
       </span>

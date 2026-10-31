@@ -64,11 +64,24 @@ function PreBlock({ children }: ComponentPropsWithoutRef<'pre'> & ExtraProps) {
   return <pre className="pd-scroll">{children}</pre>;
 }
 
+const FILE_EXT =
+  /\.(md|txt|csv|tsv|json|ya?ml|toml|pdf|docx?|pptx?|xlsx?|py|ts|tsx|js|jsx|mjs|html?|css|svg|png|jpe?g|gif|webp|mp4|mov|wav|mp3|zip|tscn|gd|blend|glb|obj)$/i;
+
+/** A file's path or name, as a reply mentions one: `out/notes.md`, `~/Desktop/a.csv`. */
+export function isPathToken(text: string): boolean {
+  const t = text.trim();
+  if (!/^(~|\.{0,2}\/)?[\w@.+-]+(\/[\w@.+-]+)*\/?$/.test(t)) return false;
+  return FILE_EXT.test(t) || (t.includes('/') && !/^\d/.test(t));
+}
+
 /** Inline code chip; prefixes a color swatch when the token is a hex color. */
 function InlineCode({ className, children }: ComponentPropsWithoutRef<'code'> & ExtraProps) {
   const hex = hexColor(toText(children));
   return (
-    <code className={clsx('pd-md-code', className)}>
+    <code
+      className={clsx('pd-md-code', className)}
+      {...(isPathToken(toText(children)) ? { 'data-path': '' } : {})}
+    >
       {hex ? (
         <span className="pd-md-swatch" style={{ backgroundColor: hex }} aria-hidden="true" />
       ) : null}

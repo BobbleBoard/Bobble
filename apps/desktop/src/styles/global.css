@@ -116,6 +116,11 @@ body {
   background-color: var(--pd-bg-base);
   color: var(--pd-text-primary);
   font-family: var(--pd-font-sans);
+  /* Glyph smoothing off: Chromium's default on a Mac dilates every stem, which
+     reads heavier and softer than the same font in a native app. The user,
+     2026-10-27: "the font bugging me for some reason I can't put my finger on". */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   font-size: var(--pd-font-size-body);
   line-height: var(--pd-leading-body);
   font-weight: var(--pd-font-weight-body);
@@ -519,6 +524,8 @@ body {
  */
 .pd-elastic-scroll {
   overscroll-behavior: none;
+  /* Deeper than a line of the thread, so no line is ever seen sliced. */
+  --pd-fade-depth: 44px;
 }
 
 /* #A8c: attachment previews — image thumbnail, else a filename + ext chip. */
@@ -11870,4 +11877,22 @@ body[data-media-expanded="true"] .pd-studio-compose {
   .pd-ctx-reserve {
     transition: none;
   }
+}
+
+/*
+ * THE SIDEBAR, A LITTLE OF THE DESKTOP THROUGH IT. The user, 2026-10-27: "the left
+ * sidebar could use a slight translucency with some color poking through very
+ * little". The window has a macOS sidebar material behind it (main.ts); while the
+ * chat shell is up (ChatApp sets data-vibrant) the body lets it show, everything
+ * beside the sidebar stays opaque, and the sidebar's own colour covers most of it.
+ * :where keeps this at no specificity, so a column's own background still wins.
+ */
+:root[data-vibrant="true"] body {
+  background-color: transparent;
+}
+:where(:root[data-vibrant="true"]) :where(.pd-main-surface, .pd-overview, .pd-canvas-rail) {
+  background-color: var(--pd-bg-base);
+}
+:root[data-vibrant="true"] .pd-sidebar {
+  background: color-mix(in srgb, var(--pd-bg-base) 74%, transparent);
 }

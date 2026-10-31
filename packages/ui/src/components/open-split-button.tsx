@@ -43,9 +43,9 @@ export interface OpenSplitButtonProps {
   readonly extraItem?: { readonly label: string; readonly onSelect: () => void };
   readonly className?: string;
   /**
-   * `primary` paints the control in the accent colour — the present card's
-   * Open, which is the one thing to do with a finished file. The canvas
-   * operation bar keeps the quiet default: there the file is already open.
+   * `primary` is the present card's Open: it opens in the canvas, with the panel
+   * mark, not an app. Same neutral paint as the default since 2026-10-27 (the
+   * user: the card "looks generic"; the row itself is the thing to click).
    */
   readonly tone?: 'default' | 'primary';
   /** A heading row at the top of the dropdown ("Open with"). */

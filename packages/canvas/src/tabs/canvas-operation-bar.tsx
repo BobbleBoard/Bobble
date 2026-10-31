@@ -5,6 +5,7 @@ import {
   IconChevronRight,
   IconClose,
   IconExternal,
+  IconEye,
   IconMore,
   IconRefresh,
   OpenSplitButton,
@@ -28,7 +29,6 @@ import {
   IconExpand,
   IconFolders,
   IconInline,
-  IconMarkup,
 } from '../tab-icons.tsx';
 import { FileTree } from './file-tree.tsx';
 import type {
@@ -131,7 +131,7 @@ export const CRUMB_LIMIT = 4;
  */
 export function visibleCrumbs(crumbs: readonly string[]): readonly string[] {
   if (crumbs.length <= CRUMB_LIMIT) return crumbs;
-  return [crumbs[0] ?? '', '…', crumbs[crumbs.length - 2] ?? '', crumbs[crumbs.length - 1] ?? ''];
+  return ['…', crumbs[crumbs.length - 2] ?? '', crumbs[crumbs.length - 1] ?? ''];
 }
 
 /**
@@ -254,19 +254,19 @@ function ViewModeToggle({
         {
           value: 'rendered',
           label: (
-            <>
-              <IconMarkup size={12} />
-              <span>Rendered</span>
-            </>
+            <span title="Rendered" className="inline-flex">
+              <IconEye size={14} />
+              <span className="sr-only">Rendered</span>
+            </span>
           ),
         },
         {
           value: 'raw',
           label: (
-            <>
-              <IconCode size={12} />
-              <span>Raw</span>
-            </>
+            <span title="Raw" className="inline-flex">
+              <IconCode size={14} />
+              <span className="sr-only">Raw</span>
+            </span>
           ),
         },
       ]}

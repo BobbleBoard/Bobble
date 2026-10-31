@@ -96,12 +96,20 @@
   initial-value: 0px;
 }
 
+/*
+ * --pd-fade-depth is how far the top edge fades. A depth less than a line of text
+ * is not a fade: the user, 2026-10-27, on the chat's 16 px under a 23 px line,
+ * "hard cutoff even though a fading exists". The eased stop keeps the part
+ * nearest the edge nearly gone instead of a straight ramp.
+ */
 .pd-scroll-fade-y {
-  --pd-fade-start: 16px;
+  --pd-fade-depth: 16px;
+  --pd-fade-start: var(--pd-fade-depth);
   --pd-fade-end: 16px;
   mask-image: linear-gradient(
     to bottom,
     transparent 0,
+    color-mix(in srgb, black 22%, transparent) calc(var(--pd-fade-start) * 0.4),
     black var(--pd-fade-start),
     black calc(100% - var(--pd-fade-end)),
     transparent 100%
@@ -109,6 +117,7 @@
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0,
+    color-mix(in srgb, black 22%, transparent) calc(var(--pd-fade-start) * 0.4),
     black var(--pd-fade-start),
     black calc(100% - var(--pd-fade-end)),
     transparent 100%
@@ -152,11 +161,11 @@
     }
     8%,
     92% {
-      --pd-fade-start: 16px;
+      --pd-fade-start: var(--pd-fade-depth, 16px);
       --pd-fade-end: 16px;
     }
     100% {
-      --pd-fade-start: 16px;
+      --pd-fade-start: var(--pd-fade-depth, 16px);
       --pd-fade-end: 0px;
     }
   }

@@ -365,8 +365,16 @@ function createMainWindow(): BrowserWindow {
      * live there; nothing here should be nudged by feel.
      */
     trafficLightPosition: { x: TRAFFIC_LIGHTS.x, y: TRAFFIC_LIGHTS.y },
-    // Claude-dark bg-base; avoids a white flash before the renderer paints.
-    backgroundColor: '#262624',
+    /* The sidebar's material: a little of the desktop through it, as in other
+       Mac apps (global.css, data-vibrant). Nothing but the sidebar lets it show.
+       Elsewhere, Claude-dark bg-base avoids a white flash before first paint. */
+    ...(process.platform === 'darwin'
+      ? {
+          vibrancy: 'sidebar' as const,
+          visualEffectState: 'followWindow' as const,
+          backgroundColor: '#00000000',
+        }
+      : { backgroundColor: '#262624' }),
     // In background mode the window is created hidden. A window shown the
     // ordinary way asks to become key, which pulls focus even under the
     // 'accessory' activation policy — and by default it is not shown at all
@@ -673,6 +681,28 @@ async function reapChildProcesses(): Promise<void> {
   ]);
 }
 
+/**
+ * The sidebar's footer says whose Mac this is rather than a made-up account: the
+ * row every desktop app has, with nothing behind it to sign in to (the user,
+ * 2026-10-27, on the bottom left: "why should there be an account system … that's
+ * there in every other app"). A probe keeps the product's name, so a person's name
+ * never lands in a screenshot.
+ */
+let accountFirstName: string | null = null;
+function macAccountFirstName(): string {
+  if (accountFirstName !== null) return accountFirstName;
+  let name = '';
+  if (process.platform === 'darwin' && process.env.PI_E2E !== '1') {
+    try {
+      name = execFileSync('/usr/bin/id', ['-F'], { encoding: 'utf8', timeout: 1000 }).trim();
+    } catch {
+      name = '';
+    }
+  }
+  accountFirstName = name.split(/\s+/)[0] || 'Bobble';
+  return accountFirstName;
+}
+
 function registerAppIpc(): void {
   // ipcMain.handle always passes an IpcMainInvokeEvent (registration-side
   // guarantee), which satisfies the structural ValidatableIpcEvent slice.
@@ -685,6 +715,7 @@ function registerAppIpc(): void {
         appVersion: app.getVersion(),
         electronVersion: process.versions.electron ?? 'unknown',
         chromeVersion: process.versions.chrome ?? 'unknown',
+        userName: macAccountFirstName(),
         nodeVersion: process.versions.node ?? 'unknown',
         platform: process.platform,
         arch: process.arch,

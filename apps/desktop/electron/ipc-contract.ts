@@ -117,6 +117,8 @@ export interface AppInfo {
   appVersion: string;
   electronVersion: string;
   chromeVersion: string;
+  /** The first name of this Mac's account, for the sidebar's footer. No account of ours. */
+  userName: string;
   nodeVersion: string;
   /** `process.platform` value, e.g. `darwin`. */
   platform: string;

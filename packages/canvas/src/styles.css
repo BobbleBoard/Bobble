@@ -885,10 +885,16 @@
 /* Breadcrumb "folder › file.ext" on the left of the file operation bar. */
 .pd-canvas-crumbs {
   display: flex;
+  flex: 1 1 0;
   align-items: center;
   min-width: 0;
   overflow: hidden;
   font-size: var(--pd-font-size-caption);
+  /* Its width decides how many ancestors it can afford (below). */
+  container-type: inline-size;
+}
+.pd-canvas-crumbs + .pd-canvas-opbar-spacer {
+  flex: 0 0 0;
 }
 
 .pd-canvas-crumb {
@@ -907,8 +913,25 @@
   max-width: 70%;
 }
 
+/* An ancestor shrinks INSIDE its own box. It used to keep a label wider than the
+   box it had shrunk to, which then ran over the next crumb — the user's
+   "overlapping text": `var.. >>dnotes.md`, 32 px measured. */
 .pd-canvas-crumb:not([data-file]) {
   flex-shrink: 1;
+  overflow: hidden;
+}
+
+/* Too narrow for a path to say anything: the file alone. */
+@container (max-width: 190px) {
+  .pd-canvas-crumb:not([data-file]) {
+    display: none;
+  }
+  .pd-canvas-crumb[data-file] {
+    max-width: 100%;
+  }
+  .pd-canvas-crumb[data-file] .pd-canvas-crumb-sep {
+    display: none;
+  }
 }
 
 /* SEEN after the collapse landed: the "…" standing for the middle shrank to a
@@ -929,10 +952,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   padding: 0 2px;
-}
-
-.pd-canvas-crumb:not([data-file]) .pd-canvas-crumb-label {
-  min-width: 3.5ch;
 }
 
 /*
@@ -1042,7 +1061,7 @@
   flex: 0 0 auto;
   --pd-segment-height: 22px;
   --pd-segment-track-padding: 2px;
-  --pd-segment-padding-x: 7px;
+  --pd-segment-padding-x: 6px;
   --pd-segment-font-size: var(--pd-font-size-caption);
 }
 
@@ -6388,4 +6407,19 @@
   max-width: 44ch;
   color: var(--pd-text-muted);
   font-size: var(--pd-font-size-footnote);
+}
+
+/*
+ * WHAT THE CANVAS SHOWS CAN BE SELECTED. The user, 2026-10-27: "user can't
+ * highlight anything in right side panel". The app is user-select:none so its
+ * chrome never catches a drag, and a rendered file inherited that. Controls keep
+ * their own none (button.css, and the rule below for anything acting as one).
+ */
+.pd-canvas-tabpanel {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.pd-canvas-tabpanel :is(button, [role="button"], [role="tab"], [role="menuitem"]) {
+  -webkit-user-select: none;
+  user-select: none;
 }

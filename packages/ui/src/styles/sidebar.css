@@ -343,6 +343,18 @@
   flex: none;
 }
 
+/* A line across the sidebar above the footer: the list ends here. */
+.pd-sidebar-footer-row::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  left: -8px;
+  height: 1px;
+  background: var(--pd-border-subtle);
+  pointer-events: none;
+}
+
 /*
  * FOOTER: a full-width row, not a floating pill.
  *
@@ -371,7 +383,7 @@
   display: flex;
   align-items: center;
   flex: none;
-  margin: 0 8px 8px;
+  margin: 8px;
 }
 .pd-sidebar-footer-slot {
   display: flex;
