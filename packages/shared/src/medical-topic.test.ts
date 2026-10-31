@@ -12,6 +12,11 @@ const HEALTH = [
   'my doctor said my blood pressure is high, what now',
   'I feel dizzy when I stand up',
   'does this pill interact with alcohol, should I worry about my liver',
+  'I keep waking up at 3am with my heart racing',
+  'can I give my dog human painkillers',
+  'why do I bruise so easily lately',
+  'my periods stopped two months ago',
+  'how do I taper off coffee, I get bad headaches',
 ];
 const NOT = [
   'What are the biggest pain points for developers using this API?',
@@ -32,6 +37,8 @@ const NOT = [
   'What is DNS cache poisoning?',
   'Export the logo at Retina display size',
   'Draw a bicycle with one pen stroke',
+  'The race condition is racing the two writers',
+  'Fix the billing cycle in my app',
 ];
 
 describe('medicalTopic', () => {

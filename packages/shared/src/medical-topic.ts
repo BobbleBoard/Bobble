@@ -18,15 +18,18 @@ const NOT_HEALTH =
 
 /** Enough on their own: nobody uses these for anything else. */
 const STRONG =
-  /\b(symptoms?|diagnos(is|ed|es)|prognosis|dosage|overdose|side effects?|contraindicat\w+|prescri(bed|ption)s?|medications?|medicines?|antibiotics?|ibuprofen|acetaminophen|paracetamol|aspirin|metformin|insulin|statins?|sertraline|lexapro|prozac|adderall|xanax|ozempic|semaglutide|chemo(therapy)?|radiotherapy|biops(y|ies)|tumou?rs?|cancer|carcinoma|melanoma|diabet(es|ic)|hypertension|hypotension|arrhythmia|asthma|epilep(sy|tic)|seizures?|(a|had|having|mini|minor|massive|recovering from|after) stroke|heart attack|migraines?|anemia|anaemia|hypothyroid\w*|hyperthyroid\w*|myopia|myopic|glaucoma|cataracts?|lasik|axial length|sclera|cornea|retina|autoimmune|lupus|arthritis|dementia|alzheimer'?s?|parkinson'?s?|depression|depressed|anxiety disorder|bipolar|schizophreni\w+|ptsd|adhd|autism|suicid\w+|self[- ]harm|pregnan(t|cy)|miscarriage|contraception|sti\b|hiv|hepatitis|pneumonia|sepsis|infection|inflammation|rash|fever|nausea|vomiting|diarrh?(o)?ea|dizz(y|iness)|shortness of breath|chest pain|blood pressure|blood sugar|cholesterol|mri|ct scan|x-?ray|vaccin\w+|immuni[sz]ation|surgery|surgical|anesthesia|anaesthesia|oncolog\w+|cardiolog\w+|neurolog\w+|dermatolog\w+|psychiatr\w+|pediatric\w*|obstetric\w*)\b/i;
+  /\b(symptoms?|diagnos(is|ed|es)|prognosis|dosage|overdose|side effects?|contraindicat\w+|prescri(bed|ption)s?|medications?|medicines?|painkillers?|antibiotics?|ibuprofen|acetaminophen|paracetamol|aspirin|metformin|insulin|statins?|sertraline|lexapro|prozac|adderall|xanax|ozempic|semaglutide|chemo(therapy)?|radiotherapy|biops(y|ies)|tumou?rs?|cancer|carcinoma|melanoma|diabet(es|ic)|hypertension|hypotension|arrhythmia|asthma|epilep(sy|tic)|seizures?|(a|had|having|mini|minor|massive|recovering from|after) stroke|heart attack|migraines?|anemia|anaemia|hypothyroid\w*|hyperthyroid\w*|myopia|myopic|glaucoma|cataracts?|lasik|axial length|sclera|cornea|retina|autoimmune|lupus|arthritis|dementia|alzheimer'?s?|parkinson'?s?|depression|depressed|anxiety disorder|bipolar|schizophreni\w+|ptsd|adhd|autism|suicid\w+|self[- ]harm|pregnan(t|cy)|miscarriage|contraception|sti\b|hiv|hepatitis|pneumonia|sepsis|infection|inflammation|rash|fever|nausea|vomiting|diarrh?(o)?ea|dizz(y|iness)|shortness of breath|chest pain|blood pressure|blood sugar|cholesterol|mri|ct scan|x-?ray|vaccin\w+|immuni[sz]ation|surgery|surgical|anesthesia|anaesthesia|oncolog\w+|cardiolog\w+|neurolog\w+|dermatolog\w+|psychiatr\w+|pediatric\w*|obstetric\w*)\b/i;
 
 /** Need a second sign: an everyday word, or another health word. */
 const WEAK =
-  /\b(pain|hurts?|aching|ache|sore|swollen|swelling|bleeding|blood|doctor|nurse|hospital|clinic|patient|treatment|therapy|therapist|cure|remedy|dose|pill|tablet|injection|drug|virus|allergy|allergic|disease|illness|sick|medical|clinical|health|heart|lungs?|kidney|liver|skin|eye|eyes|vision|sleep|insomnia|tired|fatigue|weight loss|diet)\b/gi;
+  /\b(pain|hurts?|aching|ache|headaches?|bruises?|bruising|racing|sore|swollen|swelling|bleeding|blood|doctor|nurse|hospital|clinic|patient|treatment|therapy|therapist|cure|remedy|dose|pill|tablet|injection|drug|virus|allergy|allergic|disease|illness|sick|medical|clinical|health|heart|lungs?|kidney|liver|skin|eye|eyes|vision|sleep|insomnia|tired|fatigue|weight loss|diet)\b/gi;
 
 /** A person asking about a body or a choice, which is what makes one weak word enough. */
+/** A person's body in their own words, which no other topic has. */
+const OWN_BODY = /\b(my|her|his) (periods?|cycle|bowels?|stool|urine|pulse)\b/i;
+
 const PERSONAL =
-  /\b(my|i have|i've had|i am|i'm|i feel|i take|i took|should i|can i|is it safe|is it normal|how much|how long|what causes|why do(es)? (my|i)|my (son|daughter|mother|father|mom|dad|wife|husband|partner|child|kid|baby))\b/i;
+  /\b(my|i have|i've had|i am|i'm|i feel|i get|i keep|i take|i took|should i|can i|is it safe|is it normal|how much|how long|what causes|why do(es)? (my|i)|my (son|daughter|mother|father|mom|dad|wife|husband|partner|child|kid|baby))\b/i;
 
 /** Get help first. Self-harm is here as well as the body's emergencies. */
 const URGENT =
@@ -40,7 +43,7 @@ export interface MedicalTopic {
 export function medicalTopic(text: string): MedicalTopic {
   const t = text.replace(NOT_HEALTH, ' ');
   const urgent = URGENT.test(t);
-  if (urgent || STRONG.test(t)) return { medical: true, urgent };
+  if (urgent || STRONG.test(t) || OWN_BODY.test(t)) return { medical: true, urgent };
   const weak = new Set((t.match(WEAK) ?? []).map((w) => w.toLowerCase()));
   return { medical: weak.size >= 2 || (weak.size >= 1 && PERSONAL.test(t)), urgent: false };
 }
