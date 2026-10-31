@@ -62,6 +62,7 @@ const ELIDED_ARGUMENT_REFUSAL =
   'earlier, longer argument was trimmed from the conversation, not something to run or write. ' +
   'Write the full command or text out again.';
 
+import { medicalTopic } from '@bobble/shared';
 import { sharedConnectors, sharedTool, sharedToolNames } from '@bobble/tool-bus';
 import { registerCompactionGate } from './compaction-gate.js';
 import { corpToolEnabled, registerCreateHierarchyTool } from './corp/promote-tool.js';
@@ -73,6 +74,7 @@ import { createLoopDetector, type LoopDetector, loopDetectorConfig } from './loo
 import { newSameCallState, noteRepeatedCall } from './loop/same-call.js';
 import { loopAbortNudge, silentEnd, silentEndNudge } from './loop/silent-end.js';
 import { unfinishedPlan, unfinishedPlanNudge } from './loop/unfinished-plan.js';
+import { MEDICAL_NOTE, MEDICAL_NOTE_KEY, medicalNoteGiven } from './medical-note.js';
 import { emptyTally, noteResult } from './modality';
 import { parseModelParams, smallModelCapabilityWarning } from './model/model-size.js';
 import { type CallModel, callModelFromEnv } from './model-call/call-model.js';
@@ -3866,6 +3868,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       teachSkillText() !== null
         ? teachNote(teachSkillText() as string)
         : null;
+    /* A health question: answered, conservatively and with sources — once per
+       chat, beside the message (medical-note.ts). */
+    const medical =
+      medicalTopic(event.prompt).medical && !medicalNoteGiven(getEntries(ctx))
+        ? MEDICAL_NOTE
+        : null;
     // The prompt this turn froze, and what the model now knows of its folder.
     rememberForFork();
     // Classification REMOVED from the turn path (the user: "we seldom use it at all,
@@ -3900,17 +3908,18 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     // Replace the turn's system prompt with the capability-affirming version.
     return {
       systemPrompt: augmentedSystemPrompt,
-      ...(workspaceNote !== null || teach !== null
+      ...(workspaceNote !== null || teach !== null || medical !== null
         ? {
             message: {
               // One hidden note per turn: the folder's, the skill's, or both.
               customType: workspaceNote !== null ? HARNESS_WORKSPACE_NOTE : HARNESS_SKILL_NOTE,
-              content: [workspaceNote, teach].filter((n) => n !== null).join('\n\n'),
+              content: [workspaceNote, teach, medical].filter((n) => n !== null).join('\n\n'),
               display: false,
               details: {
                 // Which folder it announced — read back off a branch (session_start, fork).
                 ...(workspaceNote !== null ? { root: runtime.announcedWorkspace } : {}),
-                // Given once per branch (teachGiven).
+                // Given once per branch (teachGiven, medicalNoteGiven).
+                ...(medical !== null ? { [MEDICAL_NOTE_KEY]: true } : {}),
                 ...(teach !== null ? { skill: 'teach' } : {}),
               },
             },

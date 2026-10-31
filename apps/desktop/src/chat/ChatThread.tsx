@@ -71,6 +71,7 @@ import { HarnessChecklistPanel, ThreadStatusIndicator } from './HarnessStatus';
 import { HeldSendCard } from './HeldSendCard';
 import { HistoryPole } from './HistoryPole';
 import { effectiveToolName } from './long-job';
+import { MedicalNotice } from './MedicalNotice';
 import { MessageErrorBoundary } from './MessageErrorBoundary';
 import { ArrivingPresentCard, PresentedInline } from './PresentedInline';
 import { replyTokensPerSecond } from './reply-speed';
@@ -1208,6 +1209,7 @@ export function ChatThread() {
                       {attached.text.length > 0 ? <ClampedText text={attached.text} /> : null}
                     </MessageRow>
                     {switcher}
+                    <MedicalNotice text={message.text} />
                   </div>
                 );
               }

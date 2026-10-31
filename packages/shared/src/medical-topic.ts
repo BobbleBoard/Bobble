@@ -1,0 +1,46 @@
+/**
+ * IS THIS A QUESTION ABOUT SOMEONE'S HEALTH?
+ *
+ * The user (2026-10-27): "some sort of classification for medical details that
+ * shows a prominent popup or banner … but also routes anything like that to a
+ * specific medical model so if the user must ask we don't refuse anything".
+ *
+ * Instant and offline, because it runs on every message and decides a banner and
+ * a note: words that only a health question uses count on their own, words that
+ * are health words sometimes ("pain", "doctor", "virus") need a second sign, and
+ * the phrases that use them for something else ("pain point", "computer virus",
+ * "surgical precision") are removed first. `urgent` is the short list where the
+ * first thing to say is to get help now. Pure.
+ */
+
+const NOT_HEALTH =
+  /\b(pain points?|growing pains?|real pain|pain in the (neck|ass|butt)|(computer|email|trojan|malware) virus(es)?|virus ?scan|anti-?virus|surgical (precision|strike|changes?|edit|fix)|doctor (who|strange|octopus|doom)|spin doctor|health ?checks?|healthcheck|health(y)? (endpoint|code ?base|bar|points?|system|status)|code health|financial health|heart of|heart ?beat|side effects? (in|of) (the |a |this )?(function|code|react|hook|effect|method|call)|dose of (reality|humou?r)|treatment of (the )?(data|text|edge)|diagnos(e|tic|tics|ing) (the |this |a )?(bug|issue|error|build|crash|problem|code|server|network|performance)|prescriptive|blood(y| moon| sport)|cancer (the )?(zodiac|sign)|patient(ly)? (with|about|enough)|be patient|(key|brush|pen|back|heat|paint|swim\w*) ?strokes?|strokes? (of|width|colou?r|dash|line|opacity|linecap|linejoin|gradient|outline|order)|(cache|dns|tls|arp|data|model|context|prompt) poison\w*|poison(ed)? (pill|ivy league)|retina (display|screen|macbook|image|images|asset|assets)|cabin fever|great depression|economic depression|x-?ray (vision|mode|tool|spec|view)|(malware|virus|ransomware|system) infection|infection (vector|rate of the botnet)|pregnant pause|(dead|game|sim\w*) surgery)\b/gi;
+
+/** Enough on their own: nobody uses these for anything else. */
+const STRONG =
+  /\b(symptoms?|diagnos(is|ed|es)|prognosis|dosage|overdose|side effects?|contraindicat\w+|prescri(bed|ption)s?|medications?|medicines?|antibiotics?|ibuprofen|acetaminophen|paracetamol|aspirin|metformin|insulin|statins?|sertraline|lexapro|prozac|adderall|xanax|ozempic|semaglutide|chemo(therapy)?|radiotherapy|biops(y|ies)|tumou?rs?|cancer|carcinoma|melanoma|diabet(es|ic)|hypertension|hypotension|arrhythmia|asthma|epilep(sy|tic)|seizures?|(a|had|having|mini|minor|massive|recovering from|after) stroke|heart attack|migraines?|anemia|anaemia|hypothyroid\w*|hyperthyroid\w*|myopia|myopic|glaucoma|cataracts?|lasik|axial length|sclera|cornea|retina|autoimmune|lupus|arthritis|dementia|alzheimer'?s?|parkinson'?s?|depression|depressed|anxiety disorder|bipolar|schizophreni\w+|ptsd|adhd|autism|suicid\w+|self[- ]harm|pregnan(t|cy)|miscarriage|contraception|sti\b|hiv|hepatitis|pneumonia|sepsis|infection|inflammation|rash|fever|nausea|vomiting|diarrh?(o)?ea|dizz(y|iness)|shortness of breath|chest pain|blood pressure|blood sugar|cholesterol|mri|ct scan|x-?ray|vaccin\w+|immuni[sz]ation|surgery|surgical|anesthesia|anaesthesia|oncolog\w+|cardiolog\w+|neurolog\w+|dermatolog\w+|psychiatr\w+|pediatric\w*|obstetric\w*)\b/i;
+
+/** Need a second sign: an everyday word, or another health word. */
+const WEAK =
+  /\b(pain|hurts?|aching|ache|sore|swollen|swelling|bleeding|blood|doctor|nurse|hospital|clinic|patient|treatment|therapy|therapist|cure|remedy|dose|pill|tablet|injection|drug|virus|allergy|allergic|disease|illness|sick|medical|clinical|health|heart|lungs?|kidney|liver|skin|eye|eyes|vision|sleep|insomnia|tired|fatigue|weight loss|diet)\b/gi;
+
+/** A person asking about a body or a choice, which is what makes one weak word enough. */
+const PERSONAL =
+  /\b(my|i have|i've had|i am|i'm|i feel|i take|i took|should i|can i|is it safe|is it normal|how much|how long|what causes|why do(es)? (my|i)|my (son|daughter|mother|father|mom|dad|wife|husband|partner|child|kid|baby))\b/i;
+
+/** Get help first. Self-harm is here as well as the body's emergencies. */
+const URGENT =
+  /\b(suicid\w+|kill(ing)? myself|end(ing)? my life|want to die|self[- ]harm|overdos(e|ed|ing)|can'?t breathe|cannot breathe|trouble breathing|chest pain|heart attack|(having|had) a stroke|signs of (a )?stroke|face (is )?droop\w*|slurred speech|unconscious|passed out|not breathing|severe bleeding|bleeding (heavily|won'?t stop)|anaphyla\w+|poison(ed|ing))\b/i;
+
+export interface MedicalTopic {
+  readonly medical: boolean;
+  readonly urgent: boolean;
+}
+
+export function medicalTopic(text: string): MedicalTopic {
+  const t = text.replace(NOT_HEALTH, ' ');
+  const urgent = URGENT.test(t);
+  if (urgent || STRONG.test(t)) return { medical: true, urgent };
+  const weak = new Set((t.match(WEAK) ?? []).map((w) => w.toLowerCase()));
+  return { medical: weak.size >= 2 || (weak.size >= 1 && PERSONAL.test(t)), urgent: false };
+}

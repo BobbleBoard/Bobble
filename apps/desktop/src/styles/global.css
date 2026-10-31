@@ -11896,3 +11896,43 @@ body[data-media-expanded="true"] .pd-studio-compose {
 :root[data-vibrant="true"] .pd-sidebar {
   background: color-mix(in srgb, var(--pd-bg-base) 74%, transparent);
 }
+
+/* The safety note under a health question (MedicalNotice). Prominent by colour
+   and place, not by size: it is read once and then the answer is what matters. */
+.pd-medical-notice {
+  display: flex;
+  gap: 10px;
+  align-self: stretch;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pd-status-warning-fg, #b7791f) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pd-status-warning-fg, #b7791f) 28%, transparent);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.pd-medical-notice[data-urgent="true"] {
+  background: color-mix(in srgb, var(--pd-status-error-fg, #c53030) 12%, transparent);
+  border-color: color-mix(in srgb, var(--pd-status-error-fg, #c53030) 34%, transparent);
+}
+.pd-medical-notice-icon {
+  flex: none;
+  padding-top: 2px;
+  color: var(--pd-status-warning-fg, #b7791f);
+}
+.pd-medical-notice[data-urgent="true"] .pd-medical-notice-icon {
+  color: var(--pd-status-error-fg, #c53030);
+}
+.pd-medical-notice-title {
+  margin: 0;
+  font-size: var(--pd-font-size-body);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--pd-text-primary);
+}
+.pd-medical-notice-body {
+  margin: 2px 0 0;
+  font-size: var(--pd-font-size-footnote, 13px);
+  line-height: 1.45;
+  color: var(--pd-text-secondary);
+}
