@@ -216,8 +216,10 @@ function buildPiEnv(cwd: string | undefined): Record<string, string | undefined>
     PI_OMNISVG_READY: omniSvgFiles().ready ? '1' : '0',
     /* The motion composer (Orqo Hype) and the motion module both on disk: a
        motion-graphics `generate_video` is composed from the brief, not set up
-       from a block. */
-    PI_MOTION_COMPOSER_READY: motionComposerFiles().ready ? '1' : '0',
+       from a block. Off unless asked for while it is being tuned: MEASURED, two
+       of six videos in the last pass had hero text the colour of its background. */
+    PI_MOTION_COMPOSER_READY:
+      process.env.BOBBLE_MOTION_COMPOSER === '1' && motionComposerFiles().ready ? '1' : '0',
     /* VFIG — figures to SVG code, and SVG edits — beside OmniSVG: `svg` is
        there when either is on disk, and sends each job to the one that can do it. */
     PI_VFIG_READY: vfigFiles().ready ? '1' : '0',
