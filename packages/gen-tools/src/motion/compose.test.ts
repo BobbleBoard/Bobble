@@ -4,9 +4,11 @@ import {
   bundledFontFor,
   bundleFonts,
   carryWords,
+  contrastOf,
   extractPage,
   fitScene,
   formatFrom,
+  largestType,
   lintErrors,
   missingWords,
   normalizeDesign,
@@ -14,6 +16,8 @@ import {
   parseJsonReply,
   quotedWords,
   raiseSmallType,
+  readablePalette,
+  repaintUnreadable,
   reviewOf,
   sceneMessage,
   typeFloor,
@@ -221,5 +225,38 @@ describe('the format a brief asks for in words', () => {
   it('a format asked for wins over the art director’s', () => {
     const d = normalizeDesign({ format: '16:9' }, undefined, '9:16');
     expect([d.format, d.width, d.height]).toEqual(['9:16', 1080, 1920]);
+  });
+});
+
+describe('colours a viewer can read', () => {
+  it('measures contrast', () => {
+    expect(contrastOf('#000', '#fff')).toBeCloseTo(21, 0);
+    expect(contrastOf('#007F68', '#007F68')).toBe(1);
+    expect(contrastOf('nope', '#fff')).toBeNull();
+  });
+  it('corrects an accent the colour of the page (Tidewell)', () => {
+    const p = readablePalette({
+      bg: '#007F68',
+      fg: '#F7FFF2',
+      accent: '#007F68',
+      muted: '#C8E6DB',
+    });
+    expect(p.accent).toBe('#F7FFF2');
+    expect(p.fg).toBe('#F7FFF2');
+    expect(p.muted).toBe('#C8E6DB');
+  });
+  it('corrects ink that cannot be read (62% black on near-black)', () => {
+    expect(readablePalette({ bg: '#1a1a1a', fg: '#000000' }).fg).toBe('#F7F8FA');
+    expect(readablePalette({ bg: '#f5f1e8', fg: '#f7f7f7' }).fg).toBe('#0B0E14');
+  });
+  it('repaints text the page swallows, leaving text on its own background', () => {
+    const page =
+      '<style>html, body { width: 1px; background: #007F68; }\n#brand { font-size: 32px; color: #007F68; }\n#tag { color: #F7FFF2; }\n#btn { background: #fff; color: #007F68; }</style>';
+    const out = repaintUnreadable(page, '#F7FFF2');
+    expect(out).toContain('#brand { font-size: 32px; color: #F7FFF2; }');
+    expect(out).toContain('#btn { background: #fff; color: #007F68; }');
+  });
+  it('finds the largest type', () => {
+    expect(largestType('a{font-size:32px} b{font-size: 40.5px}')).toBe(40.5);
   });
 });

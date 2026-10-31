@@ -221,6 +221,85 @@ export interface Storyboard {
   scenes: StoryScene[];
 }
 
+// ── Colours a viewer can read ───────────────────────────────────────────────
+
+function rgbOf(hex: string): [number, number, number] | null {
+  const h = hex.trim().replace(/^#/, '');
+  const full = h.length === 3 ? [...h].map((c) => c + c).join('') : h.slice(0, 6);
+  if (!/^[0-9a-f]{6}$/i.test(full)) return null;
+  return [0, 2, 4].map((i) => Number.parseInt(full.slice(i, i + 2), 16)) as [
+    number,
+    number,
+    number,
+  ];
+}
+
+/** WCAG contrast of two hex colours; null when either is not one. */
+export function contrastOf(a: string, b: string): number | null {
+  const lum = (c: [number, number, number]) => {
+    const [r, g, bl] = c.map((v) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    }) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const ca = rgbOf(a);
+  const cb = rgbOf(b);
+  if (ca === null || cb === null) return null;
+  const [hi, lo] = [lum(ca), lum(cb)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * A palette whose text can be read on its own background. MEASURED: Tidewell's
+ * design had accent #007F68 on bg #007F68, and the brand was drawn in the colour
+ * of the page; `62%` came out black on near-black. The repair turn did not fix
+ * either: the model follows its design. So the design is corrected first.
+ */
+export function readablePalette(palette: Record<string, string>): Record<string, string> {
+  const bg = palette.bg;
+  if (bg === undefined || rgbOf(bg) === null) return palette;
+  const ink =
+    (contrastOf('#ffffff', bg) ?? 0) >= (contrastOf('#0b0e14', bg) ?? 0) ? '#F7F8FA' : '#0B0E14';
+  const out = { ...palette };
+  if ((contrastOf(out.fg ?? '', bg) ?? 0) < 4.5) out.fg = ink;
+  if ((contrastOf(out.accent ?? '', bg) ?? 0) < 3) out.accent = out.fg as string;
+  if ((contrastOf(out.muted ?? '', bg) ?? 0) < 3) out.muted = out.fg as string;
+  return out;
+}
+
+/**
+ * Stylesheet text the page's own background swallows, repainted in its ink. Only
+ * rules with no background of their own: text on a pill is judged against the
+ * pill, by HyperFrames' check.
+ */
+export function repaintUnreadable(page: string, ink: string): string {
+  const body = page.match(
+    /(?:^|[\s,}])(?:body|html)[^{]*\{[^}]*?background(?:-color)?:\s*(#[0-9a-f]{3,8})/i,
+  );
+  const bg = body?.[1];
+  if (bg === undefined) return page;
+  return page.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, (sheet) =>
+    sheet.replace(/\{[^{}]*\}/g, (rule) => {
+      if (/background/i.test(rule)) return rule;
+      return rule.replace(
+        /(^|[;{\s])color:\s*(#[0-9a-f]{3,8})/i,
+        (whole, lead: string, hex: string) =>
+          (contrastOf(hex, bg) ?? 21) < 3 ? `${lead}color: ${ink}` : whole,
+      );
+    }),
+  );
+}
+
+/** The largest text a page's stylesheet sets, in px; 0 when it sets none. */
+export function largestType(page: string): number {
+  let most = 0;
+  for (const m of page.matchAll(/font-size\s*:\s*(\d+(?:\.\d+)?)px/gi)) {
+    most = Math.max(most, Number(m[1]));
+  }
+  return most;
+}
+
 /** The first JSON object in a reply (fenced or bare), parsed; null when there is none. */
 export function parseJsonReply(reply: string): Record<string, unknown> | null {
   const fenced = reply.match(/```(?:json)?\s*\n([\s\S]*?)```/i)?.[1];
@@ -285,7 +364,7 @@ export function normalizeDesign(
     format,
     width,
     height,
-    palette: (raw.palette ?? {}) as Record<string, string>,
+    palette: readablePalette((raw.palette ?? {}) as Record<string, string>),
     typography: {
       ...typo,
       display: bundledFontFor(typeof typo.display === 'string' ? typo.display : 'Inter'),
@@ -522,6 +601,8 @@ export function extractPage(reply: string): string | null {
 export function fitScene(html: string, design: Design, scene: StoryScene): string {
   let page = bundleFonts(html);
   page = raiseSmallType(page, typeFloor(design.width, design.height));
+  const ink = design.palette.fg;
+  if (ink !== undefined) page = repaintUnreadable(page, ink);
   const root = page.match(/<([a-z]+)([^>]*\bdata-composition-id=["']([^"']+)["'][^>]*)>/i);
   if (root !== null) {
     const id = root[3] as string;
@@ -710,6 +791,11 @@ export async function composeVideo(
       report = null;
     }
     const missing = missingWords(page, scene, words);
+    /* A scene whose biggest words are small has no hero (MEASURED: "Tidewell" at
+       32 px under a 40 px tagline). Said with the check's findings, scored alike. */
+    const shortSide = Math.min(design.width, design.height);
+    const biggest = largestType(page);
+    const smallHero = biggest > 0 && biggest < shortSide * 0.08;
     if (report === null) {
       return {
         issues: ['the check could not load the page', ...missing],
@@ -718,7 +804,18 @@ export async function composeVideo(
         score: 3 + missing.length * 4,
       };
     }
-    return reviewOf(report, missing);
+    const rv = reviewOf(report, missing);
+    return smallHero
+      ? {
+          ...rv,
+          warnings: rv.warnings + 1,
+          score: rv.score + 1,
+          issues: [
+            ...rv.issues,
+            `o maior texto da cena tem ${biggest}px: o texto principal deve ter pelo menos ${Math.ceil(shortSide * 0.08)}px`,
+          ],
+        }
+      : rv;
   };
 
   const scenes: SceneOutcome[] = [];
