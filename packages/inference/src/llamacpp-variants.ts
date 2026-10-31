@@ -211,6 +211,32 @@ export const UPSTREAM_B11756_VARIANT: LlamaCppVariant = {
 };
 
 /**
+ * The upstream release with LFM3 and its d1 decision models (`lfm3`, `lfm3-d1`,
+ * `lfm3-d1-omni`, b11960 / v0.8.0, 2026-10-28), newer than the pin and than b11756.
+ * The digest was checked against the downloaded archive.
+ */
+export const UPSTREAM_B11960_VARIANT: LlamaCppVariant = {
+  id: 'upstream-b11960',
+  displayName: 'llama.cpp (b11960)',
+  shortName: 'a newer llama.cpp',
+  architectures: ['lfm3', 'lfm3-d1', 'lfm3-d1-omni'],
+  source: {
+    repo: 'ggml-org/llama.cpp',
+    ref: 'b11960',
+    commit: '8642541b255bfb5dc39cd351a178be09013a55d6',
+  },
+  prebuilt: {
+    'darwin-arm64': {
+      name: 'llama-b11960-bin-macos-arm64.tar.gz',
+      url: 'https://github.com/ggml-org/llama.cpp/releases/download/b11960/llama-b11960-bin-macos-arm64.tar.gz',
+      sha256: '58e5a5e1d7c2bf66cedd9c29e0323f3e570660a70a1e2156d32eed08f4cc1e3c',
+      sizeBytes: 16_465_074,
+    },
+  },
+  why: 'LFM3 needs a newer llama.cpp than the one Bobble ships; this is the same project, a later release.',
+};
+
+/**
  * NVIDIA's llama.cpp, for Nemotron-Labs Dory 1.0 4B (a looped nGPT: a shared
  * block of layers run 1–4 times, `dory.num_loops`). Upstream has no `dory`
  * architecture; NVIDIA's model card points at ggml-org/llama.cpp#30306, still
@@ -241,6 +267,7 @@ export const LLAMACPP_VARIANTS: readonly LlamaCppVariant[] = [
   K2_HORIZON_VARIANT,
   PRISM_TERNARY_VARIANT,
   UPSTREAM_B11756_VARIANT,
+  UPSTREAM_B11960_VARIANT,
   DORY_VARIANT,
 ];
 

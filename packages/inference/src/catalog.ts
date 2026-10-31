@@ -130,6 +130,7 @@ export const RELIABLE_PUBLISHER_LIST: readonly ReliablePublisher[] = [
   { handle: 'ggml-org', domains: ['gguf', 'text'] },
   { handle: 'mlx-community', domains: ['gguf', 'text'] },
   { handle: 'lmstudio-community', domains: ['gguf', 'text'] },
+  { handle: 'LiquidAI', domains: ['gguf', 'text'] },
   // First-party LLM / VLM labs.
   { handle: 'Qwen', domains: ['text'] },
   { handle: 'deepseek-ai', domains: ['text'] },
@@ -1715,6 +1716,105 @@ const SPARK_X26_4B: CatalogModel = {
 };
 
 /**
+ * LFM3-1.7B (Liquid AI, 2026-10-27): a tri-hybrid (13 gated short convolutions, 5
+ * sliding-window and 6 global attention layers), post-trained for agent harnesses
+ * (its card names Pi) with a 256K window and deferred tools. Runs on llama.cpp
+ * b11960+. The card asks for temperature 0.1, top_k 50, repetition penalty 1.1 for
+ * tool use. LFM Open License v1.0.
+ *
+ * MEASURED here (2026-10-31, M5 24 GB, tools/speed-bench/long-context.mjs, 131K
+ * window): Q4_K_M 170 / 132 / 87 tok/s at 1K / 30K / 100K of prompt, prefill
+ * 1,650–3,450 t/s, under 2 GB; Q8_0 120 / 100 / 70.
+ */
+const LFM3_1_7B: CatalogModel = {
+  id: 'lfm3-1.7b',
+  displayName: 'LFM3 1.7B',
+  hfRepo: 'LiquidAI/LFM3-1.7B-GGUF',
+  baseRepo: 'LiquidAI/LFM3-1.7B',
+  architecture: 'lfm3',
+  engineVariant: 'upstream-b11960',
+  files: [
+    {
+      name: 'LFM3-1.7B-Q4_K_M.gguf',
+      bytes: 1_099_627_808,
+      quant: 'Q4_K_M',
+      sha256: '3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4',
+    },
+  ],
+  license: 'LFM Open License v1.0',
+  minRamGB: 4,
+  contextWindow: 65_536,
+  input: ['text'],
+  verified: true,
+  engine: 'llamacpp',
+  publisher: { handle: 'LiquidAI', reliable: true },
+  tier: 'fast',
+  quantRange: 'Q4_K_M',
+};
+
+/** LFM3-Omni-2B: LFM3-1.7B with vision and audio towers (mmproj), 128K window. */
+const LFM3_OMNI_2B: CatalogModel = {
+  id: 'lfm3-omni-2b',
+  displayName: 'LFM3 Omni 2B',
+  hfRepo: 'LiquidAI/LFM3-Omni-2B-GGUF',
+  baseRepo: 'LiquidAI/LFM3-Omni-2B',
+  architecture: 'lfm3',
+  engineVariant: 'upstream-b11960',
+  files: [
+    {
+      name: 'LFM3-Omni-2B-Q4_K_M.gguf',
+      bytes: 1_099_630_080,
+      quant: 'Q4_K_M',
+      sha256: '9f8d30e9d4fd7a9349d586e077988229b3ca0a0e4ad730897563d1eccc9893e2',
+    },
+  ],
+  mmproj: {
+    name: 'mmproj-LFM3-Omni-2B-Q4_K_M.gguf',
+    bytes: 291_586_720,
+    quant: 'Q4_K_M',
+    sha256: '0a746c0794782a16d4456b230c2a0b5888a2d94a6677211edbed7d7a4177a39a',
+  },
+  license: 'LFM Open License v1.0',
+  minRamGB: 4,
+  contextWindow: 65_536,
+  input: ['text', 'image'],
+  verified: true,
+  engine: 'llamacpp',
+  publisher: { handle: 'LiquidAI', reliable: true },
+  tier: 'fast',
+  quantRange: 'Q4_K_M',
+};
+
+/**
+ * Spark-X2.6 1.7B (XHToken): the current fast default's edge sibling. Thinking
+ * levels none/low/high. Its "Q4_K_M" is 1.77 GB against 1.82 for Q8_0.
+ */
+const SPARK_X26_1_7B: CatalogModel = {
+  id: 'spark-x2.6-1.7b',
+  displayName: 'Spark-X2.6 1.7B',
+  hfRepo: 'XHToken/Spark-X2.6-1.7B-GGUF',
+  architecture: 'spark2_5',
+  engineVariant: 'upstream-b11960',
+  files: [
+    {
+      name: 'Spark-X2.6-1.7B-Q4_K_M.gguf',
+      bytes: 1_768_720_512,
+      quant: 'Q4_K_M',
+      sha256: '7abd9859c10924be3c583945456fa9b25d0569484876105a7b7376f7938fffb7',
+    },
+  ],
+  license: 'Apache-2.0',
+  minRamGB: 4,
+  contextWindow: 32_768,
+  input: ['text'],
+  verified: true,
+  engine: 'llamacpp',
+  publisher: { handle: 'XHToken', reliable: false },
+  tier: 'fast',
+  quantRange: 'Q4_K_M–Q8_0',
+};
+
+/**
  * NVIDIA Nemotron-Labs Dory 1.0 4B (2026-10-16): a looped model — the GGUF says
  * 16 input, 40 looped and 16 output layers, the looped block run
  * `dory.num_loops` = 4 times, a KV cache per loop; sliding-window attention
@@ -2022,6 +2122,9 @@ export const CATALOG: readonly CatalogModel[] = [
   MINICPM5_2B,
   NANBEIGE42_3B,
   SPARK_X26_4B,
+  SPARK_X26_1_7B,
+  LFM3_1_7B,
+  LFM3_OMNI_2B,
   DORY10_4B,
   BOLT_E4B,
   QWEN35_4B_MTP,
