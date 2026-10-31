@@ -47,6 +47,7 @@ import {
   PRISM_TERNARY_VARIANT,
   prebuiltFor,
   UPSTREAM_B11756_VARIANT,
+  UPSTREAM_B11960_VARIANT,
 } from '@bobble/inference';
 import { ensureUv, findInstalledUv } from '@bobble/web-tools';
 import type { EngineState } from '../ipc-contract';
@@ -575,6 +576,7 @@ const OPS: Record<string, EngineOps> = {
   'llamacpp-prism': variantOps(PRISM_TERNARY_VARIANT),
   'llamacpp-k2': variantOps(K2_HORIZON_VARIANT),
   'llamacpp-b11756': variantOps(UPSTREAM_B11756_VARIANT),
+  'llamacpp-b11960': variantOps(UPSTREAM_B11960_VARIANT),
   'llamacpp-dory': variantOps(DORY_VARIANT),
   llamacpp: {
     installed: () => existsSync(llamaRoot()) && readdirSync(llamaRoot()).length > 0,

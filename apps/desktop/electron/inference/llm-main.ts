@@ -891,6 +891,7 @@ const KNOWN_ENGINE_IDS = [
   'llamacpp-prism',
   'llamacpp-k2',
   'llamacpp-b11756',
+  'llamacpp-b11960',
   'llamacpp-dory',
   'rapid-mlx',
   'dflash-mlx',

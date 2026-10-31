@@ -465,6 +465,48 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
         minMemoryGB: 6,
         engineVariant: 'upstream-b11756',
       },
+      {
+        repo: 'XHToken/Spark-X2.6-1.7B-GGUF',
+        label: '1.7B',
+        paramsB: 1.7,
+        note: 'Comes with a newer llama.cpp (16 MB), the same project.',
+        approxBytes: 1_770_000_000,
+        minMemoryGB: 4,
+        engineVariant: 'upstream-b11960',
+      },
+    ],
+  },
+  {
+    id: 'lfm3',
+    name: 'LFM3',
+    org: 'LiquidAI',
+    output: 'text',
+    fast: true,
+    blurb: 'Tiny agent models from Liquid AI, trained for tool use, with very long context.',
+    /*
+     * MEASURED 2026-10-31 on the 24 GB M5 Pro, long-context bench at a 131K window:
+     * 1.7B Q4_K_M 170 / 132 / 87 tok/s at 1K / 30K / 100K of prompt, about 3× the
+     * Spark-X2.6 4B at each; strict tools 24/30 right, 0 malformed; 3/3 agent tasks.
+     */
+    variants: [
+      {
+        repo: 'LiquidAI/LFM3-1.7B-GGUF',
+        label: '1.7B',
+        paramsB: 1.7,
+        note: 'Comes with a newer llama.cpp (16 MB), the same project.',
+        approxBytes: 1_100_000_000,
+        minMemoryGB: 4,
+        engineVariant: 'upstream-b11960',
+      },
+      {
+        repo: 'LiquidAI/LFM3-Omni-2B-GGUF',
+        label: 'Omni 2B',
+        paramsB: 2,
+        note: 'Also reads pictures and hears audio. Comes with a newer llama.cpp (16 MB).',
+        approxBytes: 1_390_000_000,
+        minMemoryGB: 4,
+        engineVariant: 'upstream-b11960',
+      },
     ],
   },
   {
