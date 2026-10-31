@@ -20,6 +20,8 @@
  *   MODEL=qwen3.5-4b-mtp ENGINE=rapid-mlx/mtp TASKS=svg,chart,… \
  *     SHOT_DIR=/tmp/deep node apps/desktop/tests/e2e/deep-tasks-probe.mjs
  *
+ * TASK_FILE=<json> adds requests of your own; name them in TASKS.
+ *
  * Results: <SHOT_DIR>/results.md (one row per task) and a screenshot per task.
  */
 import {
@@ -147,6 +149,13 @@ const TASKS = [
     present: true,
   },
 ];
+// More requests from a file: [{ id, prompt, reply?: [source], tools?: [source] }].
+if (process.env.TASK_FILE !== undefined) {
+  const re = (list) => list?.map((r) => new RegExp(r, 'i'));
+  for (const t of JSON.parse(readFileSync(process.env.TASK_FILE, 'utf8'))) {
+    TASKS.push({ ...t, reply: re(t.reply), tools: re(t.tools) });
+  }
+}
 const WANT = new Set(
   (
     process.env.TASKS ??

@@ -121,22 +121,41 @@ async function chat(
       messages,
       temperature: opts.temperature ?? TEMP,
       max_tokens: opts.maxTokens ?? MAX_TOKENS,
-      stream: false,
+      /* Streamed: fetch gives up on a response whose headers take over 300 s, and
+         a non-streamed reply sends none until it is done. MEASURED 2026-10-31:
+         Code2Video at 15 tok/s lost its first reply that way. */
+      stream: true,
+      stream_options: { include_usage: true },
     }),
-    signal: AbortSignal.timeout(900_000),
+    signal: AbortSignal.timeout(1_800_000),
   });
-  const j = (await r.json()) as {
-    choices?: { message?: { content?: string }; finish_reason?: string }[];
-    timings?: { prompt_n?: number; predicted_n?: number; predicted_per_second?: number };
-    usage?: { prompt_tokens?: number; completion_tokens?: number };
-  };
-  const c = j.choices?.[0];
+  let text = '';
+  let finish = 'none';
+  let timings: { prompt_n?: number; predicted_n?: number; predicted_per_second?: number } = {};
+  let held = '';
+  const decoder = new TextDecoder();
+  for await (const chunk of r.body as unknown as AsyncIterable<Uint8Array>) {
+    held += decoder.decode(chunk, { stream: true });
+    const lines = held.split('\n');
+    held = lines.pop() ?? '';
+    for (const line of lines) {
+      if (!line.startsWith('data: ') || line === 'data: [DONE]') continue;
+      const j = JSON.parse(line.slice(6)) as {
+        choices?: { delta?: { content?: string }; finish_reason?: string | null }[];
+        timings?: typeof timings;
+      };
+      const c = j.choices?.[0];
+      text += c?.delta?.content ?? '';
+      if (typeof c?.finish_reason === 'string') finish = c.finish_reason;
+      if (j.timings !== undefined) timings = j.timings;
+    }
+  }
   return {
-    text: c?.message?.content ?? '',
-    finish: c?.finish_reason ?? 'none',
-    promptTokens: j.timings?.prompt_n ?? j.usage?.prompt_tokens ?? 0,
-    outTokens: j.timings?.predicted_n ?? j.usage?.completion_tokens ?? 0,
-    tokPerS: Math.round((j.timings?.predicted_per_second ?? 0) * 10) / 10,
+    text,
+    finish,
+    promptTokens: timings.prompt_n ?? 0,
+    outTokens: timings.predicted_n ?? 0,
+    tokPerS: Math.round((timings.predicted_per_second ?? 0) * 10) / 10,
     ms: Date.now() - t0,
   };
 }

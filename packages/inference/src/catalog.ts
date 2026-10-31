@@ -336,7 +336,7 @@ export interface CatalogModel {
    * entire output is SVG tokens, useless as a conversation partner and exactly
    * right behind the `svg` command.
    */
-  readonly purpose?: 'chat' | 'svg' | 'motion';
+  readonly purpose?: 'chat' | 'svg' | 'motion' | 'health';
   /** True when the quants are split into multiple shards (needs shard-join on
    * download/launch — a follow-up; reserved entries only for now). */
   readonly sharded?: boolean;
@@ -1996,6 +1996,40 @@ export const ORQO_HYPE_V1: CatalogModel = {
 };
 
 /**
+ * MedGemma 1.5 4B (Google, on Gemma 3): the health route's model, never a model to
+ * talk to (`purpose: 'health'`). A health question is looked up first and this
+ * answers from the sources (electron/gen/health-answer.ts, gen-tools health/).
+ * MEASURED 2026-10-31: 77 to 79 tok/s at Q4_K_M. Alone it repeats a system note
+ * back and gave 600 mg as a single ibuprofen dose, which is why it never answers
+ * from memory without saying so. HAI-DEF terms: the app says it is not medical advice.
+ */
+export const MEDGEMMA_1_5_4B: CatalogModel = {
+  id: 'medgemma-1.5-4b',
+  displayName: 'MedGemma 1.5 4B',
+  hfRepo: 'unsloth/medgemma-1.5-4b-it-GGUF',
+  baseRepo: 'google/medgemma-1.5-4b-it',
+  architecture: 'gemma3',
+  files: [
+    {
+      name: 'medgemma-1.5-4b-it-Q4_K_M.gguf',
+      quant: 'Q4_K_M',
+      bytes: 2_489_894_976,
+      sha256: 'b31becdf4f39561800505514cce67681604fe449d04dd35c8c92fd7848c6d7bd',
+    },
+  ],
+  license: 'HAI-DEF',
+  minRamGB: 8,
+  contextWindow: 16_384,
+  input: ['text'],
+  verified: true,
+  engine: 'llamacpp',
+  publisher: { handle: 'unsloth', reliable: true },
+  tier: 'fast',
+  purpose: 'health',
+  quantRange: 'Q4_K_M',
+};
+
+/**
  * Ternary Bonsai 2 27B (Prism ML) — Qwen3.8 27B in ternary weights, 7.2 GB.
  *
  * MEASURED 2026-10-16/17 on a 24 GB M5 Pro, against the Qwen3.8 27B UD-Q3_K_XL
@@ -2114,6 +2148,7 @@ export const DIFFUSIONGEMMA_26B_A4B: CatalogModel = {
 export const CATALOG: readonly CatalogModel[] = [
   OMNISVG_1_1_4B,
   ORQO_HYPE_V1,
+  MEDGEMMA_1_5_4B,
   GEMMA4_E2B,
   GEMMA4_E4B,
   GEMMA4_12B,

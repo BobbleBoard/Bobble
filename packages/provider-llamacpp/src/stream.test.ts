@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REASONING_BUDGET_MESSAGE } from '@bobble/inference/reasoning-budget';
+import { setTurnRoute } from '@bobble/shared';
 import {
   type AssistantMessage,
   type AssistantMessageEvent,
@@ -333,6 +334,75 @@ describe('createLlamaCppStream — text', () => {
     const { final } = await consume(stream);
     const text = final.content.find((c) => c.type === 'text');
     expect(text?.type === 'text' && text.text).toBe('ok');
+  });
+});
+
+describe('createLlamaCppStream — a turn another server answers', () => {
+  const route = {
+    forPrompt: 'how much ibuprofen?',
+    baseUrl: 'http://127.0.0.1:9999/v1',
+    modelId: 'medgemma-1.5-4b',
+    window: 16_384,
+    system: 'Answer from the sources.',
+    messages: [{ role: 'user' as const, content: 'how much ibuprofen?' }],
+    temperature: 0.2,
+    maxTokens: 900,
+    closing: (reply: string) => `\n\nCited: ${reply.includes('[1]')}`,
+  };
+  const chatContext = (text: string): Context => ({
+    systemPrompt: 'You are the chat model.',
+    messages: [
+      { role: 'user', content: text, timestamp: 0 },
+      // The harness's hidden note reaches the model as a user message after it.
+      { role: 'user', content: '[a hidden note]', timestamp: 0 },
+    ],
+    tools: [{ name: 'bash', description: 'b', parameters: Type.Object({}) }],
+  });
+  const answer = [
+    { choices: [{ delta: { content: 'At most 1200 mg [1].' } }] },
+    { choices: [{ delta: {}, finish_reason: 'stop' }] },
+  ];
+
+  it('goes to the route’s server with its prompt, settings and no tools, and ends with its closing', async () => {
+    setTurnRoute(route);
+    const urls: string[] = [];
+    const { fetchImpl: inner, calls } = sseFetch(answer);
+    const fetchImpl = ((url: string, init: RequestInit) => {
+      urls.push(url);
+      return inner(url, init);
+    }) as typeof fetch;
+    const { events, final } = await consume(
+      createLlamaCppStream({ fetchImpl })(makeModel(), chatContext('how much ibuprofen?')),
+    );
+    expect(urls).toEqual(['http://127.0.0.1:9999/v1/chat/completions']);
+    const body = JSON.parse(String(calls[0]?.body));
+    expect(body.messages[0]).toEqual({ role: 'system', content: 'Answer from the sources.' });
+    expect(body.messages).toHaveLength(2);
+    expect(body.tools).toBeUndefined();
+    expect(body.temperature).toBe(0.2);
+    expect(body.max_tokens).toBe(900);
+    const text = final.content.find((c) => c.type === 'text');
+    expect(text?.type === 'text' && text.text).toBe('At most 1200 mg [1].\n\nCited: true');
+    // The closing streamed like the rest of it, before the block ended.
+    const closingAt = events.findIndex((e) => e.type === 'text_delta' && e.delta.includes('Cited'));
+    expect(closingAt).toBeLessThan(events.findIndex((e) => e.type === 'text_end'));
+  });
+
+  it('is taken once, and a request for another message leaves it alone', async () => {
+    setTurnRoute(route);
+    const urls: string[] = [];
+    const { fetchImpl: inner } = sseFetch(answer);
+    const fetchImpl = ((url: string, init: RequestInit) => {
+      urls.push(url);
+      return inner(url, init);
+    }) as typeof fetch;
+    const send = (text: string) =>
+      consume(createLlamaCppStream({ fetchImpl })(makeModel(), chatContext(text)));
+    await send('a different message');
+    await send('how much ibuprofen?');
+    await send('how much ibuprofen?');
+    expect(urls.map((u) => new URL(u).port)).toEqual(['8080', '9999', '8080']);
+    setTurnRoute(null);
   });
 });
 

@@ -53,6 +53,9 @@ describe('medicalTopic', () => {
     expect(medicalTopic('I want to kill myself').urgent).toBe(true);
     expect(medicalTopic('my dad is having a stroke, his face is drooping').urgent).toBe(true);
     expect(medicalTopic('she took too much and may have overdosed').urgent).toBe(true);
+    expect(medicalTopic('I took too many pills, what do I do')).toEqual({ medical: true, urgent: true });
+    expect(medicalTopic('my kid swallowed some tablets').urgent).toBe(true);
+    expect(medicalTopic('she drank a whole bottle of tylenol').urgent).toBe(true);
     expect(medicalTopic('what are the side effects of sertraline').urgent).toBe(false);
   });
   it('is the same answer every call (no global-regex state)', () => {

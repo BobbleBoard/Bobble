@@ -13,6 +13,7 @@
 import { readFileSync } from 'node:fs';
 import { autoThinkingBudget, REASONING_BUDGET_MESSAGE } from '@bobble/inference/reasoning-budget';
 import { type BlindReason, blindNote } from '@bobble/inference/vision-launch';
+import { type TurnRoute, takeTurnRoute } from '@bobble/shared';
 import {
   type Api,
   type AssistantMessage,
@@ -325,6 +326,33 @@ export function contextHasImage(context: Context): boolean {
     if (content.some((part) => part.type === 'image')) return true;
   }
   return false;
+}
+
+/** What the person (and the hidden notes beside them) said since the last reply. */
+function trailingUserText(context: Context): string {
+  const parts: string[] = [];
+  for (let i = context.messages.length - 1; i >= 0; i--) {
+    const m = context.messages[i];
+    if (m?.role !== 'user') break;
+    if (typeof m.content === 'string') parts.push(m.content);
+    else for (const c of m.content) if (c.type === 'text') parts.push(c.text);
+  }
+  return parts.join('\n');
+}
+
+function routedContext(route: TurnRoute): Context {
+  return {
+    systemPrompt: route.system,
+    messages: route.messages.map((m) =>
+      m.role === 'user'
+        ? { role: 'user', content: m.content, timestamp: 0 }
+        : ({
+            role: 'assistant',
+            content: [{ type: 'text', text: m.content }],
+            timestamp: 0,
+          } as unknown as Context['messages'][number]),
+    ),
+  };
 }
 
 /** Build the OpenAI chat/completions request body from pi's Context. Pure.
@@ -648,7 +676,21 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
    */
   let tokensPerChar: number | undefined;
 
-  return (model, context, options) => {
+  return (askedModel, askedContext, options) => {
+    /* A turn another server answers (shared turn-route.ts): the same stream from
+       here on, to its server, with its prompt and no tools. */
+    const route = takeTurnRoute(trailingUserText(askedContext));
+    const model: typeof askedModel =
+      route === null
+        ? askedModel
+        : {
+            ...askedModel,
+            id: route.modelId,
+            baseUrl: route.baseUrl,
+            contextWindow: route.window,
+            reasoning: false,
+          };
+    const context: typeof askedContext = route === null ? askedContext : routedContext(route);
     const stream = createAssistantMessageEventStream();
 
     const output: AssistantMessage = {
@@ -1008,6 +1050,11 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
             if (replaced !== null && typeof replaced === 'object') {
               body = replaced as Record<string, unknown>;
             }
+            if (route !== null) {
+              // The route's own settings, over the chat's sampling.
+              body.temperature = route.temperature;
+              body.max_tokens = route.maxTokens;
+            }
             /* HEADROOM FOR THE ANSWER (replyReserveTokens): checked once, before
                the first send; a prompt that would leave the reply too little of the
                window is trimmed now instead of being cut off mid-answer. */
@@ -1152,6 +1199,20 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
           } finally {
             watch?.stop();
             unlink();
+          }
+        }
+
+        if (route?.closing !== undefined && textIndex !== undefined) {
+          const block = output.content[textIndex];
+          if (block?.type === 'text') {
+            const closing = route.closing(block.text);
+            block.text += closing;
+            stream.push({
+              type: 'text_delta',
+              contentIndex: textIndex,
+              delta: closing,
+              partial: output,
+            });
           }
         }
 

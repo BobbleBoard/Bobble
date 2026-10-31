@@ -97,6 +97,7 @@ import { openStillWindow } from './hyperframes-window';
 import { buildComfyImageJob, isComfyImageModel } from './image-dispatch';
 import { createRoomKeeper, type RoomKeeper } from './make-room';
 import { composeMotion } from './motion-compose';
+import { prepareHealthAnswer, stopHealthServer } from './health-answer';
 import { generateSvg, omniSvgFiles } from './omnisvg';
 import { omniSvgPictureBase64, vfigFigureBase64 } from './omnisvg-picture';
 import { PendingJobs, unlessStopped } from './pending-jobs';
@@ -1351,6 +1352,10 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         send('gen:svg-live', { status: 'done', outputs, ...prompt, jobId: svgId });
         return result;
       }
+      case 'prepareHealthAnswer': {
+        // The health model's server, and the lookup before it answers (health-answer.ts).
+        return await prepareHealthAnswer(String(params.question ?? ''));
+      }
       case 'composeMotion': {
         /* The motion composer: its own short-lived llama-server, like OmniSVG,
            and the renders on the sealed HyperFrames (motion-compose.ts). The
@@ -1808,6 +1813,7 @@ export function registerGenCatalogIpc(
 export function disposeGen(): void {
   for (const dispose of roomKeepers) dispose();
   roomKeepers.clear();
+  void stopHealthServer();
   server?.close();
   server = null;
 }

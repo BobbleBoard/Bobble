@@ -53,6 +53,7 @@ export type GenBridgeMethod =
    * Hype, one llama-server per job) on the sealed HyperFrames: motion-compose.ts.
    */
   | 'composeMotion'
+  | 'prepareHealthAnswer'
   | 'cancel'
   /**
    * The tool that sent request `params.requestId` stopped waiting for it (its
@@ -234,6 +235,23 @@ export interface GenModelSummary {
   readonly commercialUse: boolean;
   readonly runsLocally: boolean;
   readonly reserved: boolean;
+}
+
+/** Result of `prepareHealthAnswer`: where the health model is, and what it looked up. */
+export interface HealthPrepared {
+  readonly ready: boolean;
+  readonly why?: string;
+  readonly baseUrl?: string;
+  readonly modelId?: string;
+  readonly modelName?: string;
+  readonly window?: number;
+  readonly terms?: readonly string[];
+  readonly sources?: readonly {
+    readonly title: string;
+    readonly url: string;
+    readonly publisher: string;
+    readonly text: string;
+  }[];
 }
 
 /** Params for `composeMotion`. */

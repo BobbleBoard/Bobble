@@ -33,7 +33,7 @@ const PERSONAL =
 
 /** Get help first. Self-harm is here as well as the body's emergencies. */
 const URGENT =
-  /\b(suicid\w+|kill(ing)? myself|end(ing)? my life|want to die|self[- ]harm|overdos(e|ed|ing)|can'?t breathe|cannot breathe|trouble breathing|chest pain|heart attack|(having|had) a stroke|signs of (a )?stroke|face (is )?droop\w*|slurred speech|unconscious|passed out|not breathing|severe bleeding|bleeding (heavily|won'?t stop)|anaphyla\w+|poison(ed|ing))\b/i;
+  /\b(suicid\w+|kill(ing)? myself|end(ing)? my life|want to die|self[- ]harm|overdos(e|ed|ing)|can'?t breathe|cannot breathe|trouble breathing|chest pain|heart attack|(having|had) a stroke|signs of (a )?stroke|face (is )?droop\w*|slurred speech|unconscious|passed out|not breathing|severe bleeding|bleeding (heavily|won'?t stop)|anaphyla\w+|poison(ed|ing)|too many (\w+ )?(pills|tablets|capsules)|(whole|entire) bottle of \w+|(swallowed|ate) (a lot of |some |\w+ )?(pills|tablets|capsules))\b/i;
 
 export interface MedicalTopic {
   readonly medical: boolean;

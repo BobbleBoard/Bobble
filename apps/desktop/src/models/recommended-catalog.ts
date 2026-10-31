@@ -477,6 +477,28 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
     ],
   },
   {
+    id: 'medgemma',
+    name: 'MedGemma',
+    org: 'Google',
+    output: 'text',
+    blurb:
+      'Answers health questions in your chats, from sources it looks up and cites. Download it and it takes those questions on its own.',
+    /*
+     * Not a model to talk to (catalog `purpose: 'health'`). HAI-DEF terms, not
+     * Apache: research and information, never a medical device. The app shows
+     * "This is not medical advice" above every such answer.
+     */
+    variants: [
+      {
+        repo: 'unsloth/medgemma-1.5-4b-it-GGUF',
+        label: '4B',
+        paramsB: 4,
+        approxBytes: 2_489_894_976,
+        minMemoryGB: 8,
+      },
+    ],
+  },
+  {
     id: 'lfm3',
     name: 'LFM3',
     org: 'LiquidAI',

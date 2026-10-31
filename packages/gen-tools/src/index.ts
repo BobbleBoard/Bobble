@@ -12,6 +12,7 @@
  */
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import { GenBridgeClient } from './gen-bridge-client.js';
+import { registerHealthRoute } from './health/hook.js';
 import { composeFromPrompt } from './motion/compose-tool.js';
 import { isInstalled, readMotionInstall } from './motion/manifest.js';
 import { makeFromPrompt, registerMotionTools } from './motion/tools.js';
@@ -68,5 +69,6 @@ export default function activate(pi: ExtensionAPI): void {
       : {}),
   });
   if (media) registerAudioTools(pi, { bridge });
+  registerHealthRoute(pi, bridge);
   if (installed !== null) registerMotionTools(pi, { install: installed });
 }

@@ -486,6 +486,13 @@ and move an item out when it is tested or dropped.
 | **Nemotron-3.5 Bolt E4B 4GB** (NVIDIA, 2026-10-23) | Gemma-4-E4B post-trained by NVIDIA: better multi-turn tool use and instruction following; 8B total, 4B effective; 64K context; thinking budget; Q4_K_M GGUF 6.18 GB; a companion DFlash drafter | **Tested 2026-10-25** (`deliverables/bolt-2026-10-25/REPORT.md`): in the catalog on upstream-b11756; 62.5 tok/s, 91.9 with its DFlash drafter, the fastest small model measured here; the four-task bake-off in under 3 minutes. Text only: its vision needs the 15.9 GB BF16 release and the disk room to convert it |
 | **Orqo Hype v1** (cristianoaredes, 2026-07) | A Qwen2.5-Coder-7B LoRA that writes HyperFrames compositions only: design → storyboard → scene HTML with a GSAP timeline. Q4_K_M GGUF 4.68 GB; also MLX 4-bit | **Tested 2026-10-25** (`deliverables/orqo-2026-10-25/REPORT.md`): 52–58 tok/s. The brief alone gives no composition (0/6). Prompted in stages, 12/12 rendered through the sealed renderer, and half of the guided ones are presentable. A candidate `motion compose` path beside the blocks, with a lint → fix loop and the font pack; not a default. In the library, not in the catalog |
 | **Kapitsa** (nace-ai/kapitsa, Apache-2.0, C++) | An Apple Silicon engine for Qwen and Nemotron with OpenAI and Anthropic APIs. Its "KFlash" is tree speculative decoding: the drafter proposes branches of tokens, not one line, and the target checks the whole tree in one pass. Claimed on an M4 Pro, v0.2: Qwen3.5 4B 201 tok/s, Qwen3.6 35B-A3B 161, Qwen3.8 27B 63 | Watch. Two weeks old; 425 stars. If it holds, it is the "~80+ tok/s" answer for the 4Bs and the one-model-one-engine idea for the 27B. A third-party binary: test only after a look at its code and with the user's OK |
+| **LFM3-1.7B, LFM3-Omni-2B** (Liquid AI, 2026-10-27) | Tri-hybrid (gated short convolutions, Liquid attention); 128K window; Omni adds vision and audio towers. Needs llama.cpp b11960 | **Measured 2026-10-31** (`deliverables/models-2026-10-31/`). 1.7B Q4: 170 / 132 / 87 tok/s at 1K / 30K / 100K of prompt, so "100+ at 100K" holds only near 30K; 24/30 strict tool calls, 3/3 agent tasks. In-app bake-off: see STATUS |
+| **Spark-X2.6-1.7B** (XHToken) | The 4B favourite's edge version. Q4 is 1.77 GB | **Measured 2026-10-31.** 127 / 97 / 65 tok/s, follow-up latency 21–49 ms (better prefix reuse than LFM3). llama-server b11960 rejects its template with tools, so it stays on b11756 |
+| **d1-2B, d1-Omni-2B** (Liquid AI) | Decision models: one forward pass, no tokens generated (`/v1/systemone`). Boxes, extraction and estimates are not in llama.cpp yet, only Transformers with remote code | **d1-2B measured 2026-10-31.** Health 15/15, 1 false alarm in 16, 74 ms. Dangerous tool calls with a "choice" question: held-out 11/12 caught, 0/12 false alarms, 92 ms, no chat KV eviction. A candidate for the reviewer gate |
+| **SenseNova-6.8-Code2Video** (SenseNova) | A 256K-window model for writing video code. Not a default; IQ2_XXS is 8.64 GB | **Speed measured 2026-10-31:** 20 / 15 tok/s at 1K / 30K, prefill ~270 t/s. Quality: see Orqo's report |
+| **MedGemma 1.5 4B** (Google, HAI-DEF terms) | A health-trained Gemma 3. Q4 is 2.49 GB, 77–79 tok/s | **Tried 2026-10-31.** Repeats a system note back at the start of its reply; no citations of its own; said 600 mg as a single ibuprofen dose. See the health route |
+| **LFM3-Audio-2B** (Liquid AI) | Audio chat. Q4 + mmproj | Downloaded; not tested |
+| **Deepthink** (ryoiki-tokuiten) | A max-effort orchestrator: parallel strategy branches, a critic that diagnoses without rewriting, deterministic continue/evolve/rollback/prune verdicts | Read 2026-10-31; notes under "Max-effort mode" below |
 | **Xiaomi Lens 0** | Visual grounding | Watch (computer-use grounding, beside d1-3B) |
 | **Falcon Perception** | Visual grounding | Watch |
 | **LocateAnything** | Visual grounding | Watch |
@@ -497,6 +504,31 @@ and move an item out when it is tested or dropped.
 | **Uno** (Qwen3-8B) | A diffusion LoRA that drafts for its own frozen base, lossless, up to 3× | Watch: Transformers/CUDA only |
 | **MOSS-Image** | An image model | Watch: nothing tested yet |
 | **SenseNova-U1.5-8B-MoT, Qwen-Image-2.1-Turbo** | Image models to support and suggest | Pinned: Turbo is in the app and recommended |
+
+### Max-effort mode: what to take from Deepthink
+
+Read 2026-10-31 (`ryoiki-tokuiten/Deepthink`, the user: "could inspire or help us
+build on for a max effort mode or help us improve on the corp harness"). It runs
+parallel strategy branches, each a generator and a reviewer, then a final judge.
+What is worth taking:
+
+- **A critic that diagnoses and never rewrites.** Our reviewers either pass or
+  redo. A list of what is wrong, handed back to the author, keeps the author's
+  context and costs one role's turn. Corp's manager is the first place to try it.
+- **Deterministic verdicts on a branch:** continue, evolve, roll back, prune,
+  decided by code from what was measured (does it parse, do the tests pass), not
+  by a model's opinion of its own work. This is the same principle as the corp
+  submit gate.
+- **Rollback by git.** Its sandbox commits each step, so a bad branch is thrown
+  away rather than repaired. Corp already works in worktrees, so the cost is small.
+- **Memory distilled at each correction,** not a growing transcript. Fits a small
+  window and keeps the prefix stable.
+
+What not to take yet: parallel branches on a big model. One 27B has one serious
+slot. At LFM3 and Spark 1.7B speeds (130+ tok/s at 2 GB) several small generators
+at once become affordable, which is what would make a real "max" setting possible
+here; measure that before designing it. All of this comes after corp, which is
+paused.
 
 ---
 
