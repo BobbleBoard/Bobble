@@ -1787,14 +1787,16 @@ const LFM3_OMNI_2B: CatalogModel = {
 
 /**
  * Spark-X2.6 1.7B (XHToken): the current fast default's edge sibling. Thinking
- * levels none/low/high. Its "Q4_K_M" is 1.77 GB against 1.82 for Q8_0.
+ * levels none/low/high. Its "Q4_K_M" is 1.77 GB against 1.82 for Q8_0. On b11756,
+ * as the 4B: llama-server b11960 rejects Spark's template when tools are sent
+ * ("Unable to generate parser for this template").
  */
 const SPARK_X26_1_7B: CatalogModel = {
   id: 'spark-x2.6-1.7b',
   displayName: 'Spark-X2.6 1.7B',
   hfRepo: 'XHToken/Spark-X2.6-1.7B-GGUF',
   architecture: 'spark2_5',
-  engineVariant: 'upstream-b11960',
+  engineVariant: 'upstream-b11756',
   files: [
     {
       name: 'Spark-X2.6-1.7B-Q4_K_M.gguf',

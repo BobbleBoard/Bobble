@@ -151,6 +151,9 @@ describe('applyFamilySampling (FLIP run 23)', () => {
     const mine = applyFamilySampling({ model: 'lfm2.5-1.2b', temperature: 0.55, min_p: 0 });
     expect(mine.temperature).toBe(0.55);
     expect(mine.min_p).toBe(0.15);
+    const lfm3 = applyFamilySampling({ model: 'lfm3-1.7b', temperature: 0.8, repeat_penalty: 1 });
+    expect(lfm3.temperature).toBe(0.1);
+    expect(lfm3.repeat_penalty).toBe(1.1);
     const qwen = applyFamilySampling({ model: 'qwen3.8-27b-mtp', temperature: 0.8 });
     expect(qwen.temperature).toBe(0.8);
   });

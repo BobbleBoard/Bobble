@@ -106,7 +106,11 @@ const APP_DEFAULT_SAMPLING = { temperature: 0.8, min_p: 0, repeat_penalty: 1 } a
 const FAMILY_SAMPLING: ReadonlyArray<{
   readonly match: RegExp;
   readonly set: Partial<Record<keyof typeof APP_DEFAULT_SAMPLING, number>>;
-}> = [{ match: /lfm2/i, set: { temperature: 0.3, min_p: 0.15, repeat_penalty: 1.05 } }];
+}> = [
+  { match: /lfm2/i, set: { temperature: 0.3, min_p: 0.15, repeat_penalty: 1.05 } },
+  // LFM3's card, for chat, tools and agents (2026-10-27).
+  { match: /lfm3/i, set: { temperature: 0.1, repeat_penalty: 1.1 } },
+];
 
 export function applyFamilySampling(body: Record<string, unknown>): Record<string, unknown> {
   const model = typeof body.model === 'string' ? body.model : '';

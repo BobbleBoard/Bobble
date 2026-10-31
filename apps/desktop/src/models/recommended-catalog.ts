@@ -472,7 +472,7 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
         note: 'Comes with a newer llama.cpp (16 MB), the same project.',
         approxBytes: 1_770_000_000,
         minMemoryGB: 4,
-        engineVariant: 'upstream-b11960',
+        engineVariant: 'upstream-b11756',
       },
     ],
   },

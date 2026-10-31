@@ -377,6 +377,10 @@ export function normalizeDesign(
     ...(language !== undefined
       ? { idioma: `${language} — todo texto na tela em ${language}` }
       : {}),
+    /* MEASURED, pass 3: an "88%" nobody gave it, and a real person's name as a
+       podcast's host. On screen, that is a video saying something false. */
+    fatos:
+      'Use apenas nomes, números e fatos que estão no brief. Não invente pessoas, estatísticas, preços, datas nem URLs; se faltar um dado, deixe-o de fora.',
   };
 }
 
