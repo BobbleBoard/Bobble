@@ -49,7 +49,8 @@ export interface HealthPrepared {
 
 function healthGguf(): string | null {
   const model = getCatalogModel(HEALTH_MODEL_ID);
-  const name = model?.files[0]?.name;
+  const quant = process.env.BOBBLE_HEALTH_QUANT;
+  const name = (model?.files.find((f) => f.quant === quant) ?? model?.files[0])?.name;
   if (name === undefined) return null;
   const file = path.join(modelDir(HEALTH_MODEL_ID), name);
   return existsSync(file) ? file : null;

@@ -514,7 +514,7 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
         repo: 'unsloth/medgemma-1.5-4b-it-GGUF',
         label: '4B',
         paramsB: 4,
-        approxBytes: 2_489_894_976,
+        approxBytes: 3_190_741_056,
         minMemoryGB: 8,
       },
     ],

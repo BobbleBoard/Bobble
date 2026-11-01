@@ -385,8 +385,12 @@ function createMainWindow(): BrowserWindow {
   });
   if (isBackgroundMode() && !isHiddenMode()) {
     // PI_E2E_HEADED — someone wants to watch. Inactive, so it still never
-    // takes focus.
-    win.once('ready-to-show', () => win.showInactive());
+    // takes focus; moved to the top, or it can open behind whatever they are using
+    // and "headed" means nothing to them.
+    win.once('ready-to-show', () => {
+      win.showInactive();
+      win.moveTop();
+    });
   }
 
   /*

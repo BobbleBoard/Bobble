@@ -1787,9 +1787,10 @@ const LFM3_OMNI_2B: CatalogModel = {
 
 /**
  * Spark-X2.6 1.7B (XHToken): the current fast default's edge sibling. Thinking
- * levels none/low/high. Its "Q4_K_M" is 1.77 GB against 1.82 for Q8_0. On b11756,
- * as the 4B: llama-server b11960 rejects Spark's template when tools are sent
- * ("Unable to generate parser for this template").
+ * levels none/low/high. Its "Q4_K_M" is 1.77 GB against 1.82 for Q8_0. On b11756, as
+ * the 4B, where it runs in the app. MEASURED 2026-10-31: a bare `--jinja` server with
+ * tools answers HTTP 400 "Unable to generate parser for this template" on b11960 and
+ * on b11756 alike, so that error is not the engine's version.
  */
 const SPARK_X26_1_7B: CatalogModel = {
   id: 'spark-x2.6-1.7b',
@@ -1996,6 +1997,36 @@ export const ORQO_HYPE_V1: CatalogModel = {
 };
 
 /**
+ * SenseNova-6.8-Code2Video (SenseNova), unsloth's lowest quant, IQ2_XXS: a model for
+ * writing video code, here to be compared with Orqo. Not a default. MEASURED
+ * 2026-10-31: 20 / 15 tok/s at 1K / 30K of prompt, prefill about 270 t/s.
+ */
+export const SENSENOVA_CODE2VIDEO: CatalogModel = {
+  id: 'sensenova-code2video',
+  displayName: 'SenseNova Code2Video',
+  hfRepo: 'sensenova/SenseNova-6.8-Code2Video-GGUF',
+  architecture: 'qwen35',
+  engineVariant: 'upstream-b11960',
+  files: [
+    {
+      name: 'sensenova_SenseNova-6.8-Code2Video-IQ2_XXS.gguf',
+      quant: 'IQ2_XXS',
+      bytes: 8_642_284_768,
+      sha256: 'd61536c8fb25ab3926a226c19168746834ebe4eec956a680e83e7e6d6a68a4c2',
+    },
+  ],
+  license: 'Apache-2.0',
+  minRamGB: 16,
+  contextWindow: 65_536,
+  input: ['text'],
+  verified: true,
+  engine: 'llamacpp',
+  publisher: { handle: 'sensenova', reliable: false },
+  tier: 'fast',
+  quantRange: 'IQ2_XXS',
+};
+
+/**
  * d1-2B (Liquid AI): a decision model, one forward pass and no tokens generated,
  * never a model to talk to (`purpose: 'decision'`). It answers the reviewer's
  * question about a command (harness permissions/d1-gate.ts) on its own server, so
@@ -2033,7 +2064,7 @@ export const D1_2B: CatalogModel = {
  * MedGemma 1.5 4B (Google, on Gemma 3): the health route's model, never a model to
  * talk to (`purpose: 'health'`). A health question is looked up first and this
  * answers from the sources (electron/gen/health-answer.ts, gen-tools health/).
- * MEASURED 2026-10-31: 77 to 79 tok/s at Q4_K_M. Alone it repeats a system note
+ * MEASURED 2026-10-31, at Q4_K_M: 77 to 79 tok/s. Alone it repeats a system note
  * back and gave 600 mg as a single ibuprofen dose, which is why it never answers
  * from memory without saying so. HAI-DEF terms: the app says it is not medical advice.
  */
@@ -2044,11 +2075,18 @@ export const MEDGEMMA_1_5_4B: CatalogModel = {
   baseRepo: 'google/medgemma-1.5-4b-it',
   architecture: 'gemma3',
   files: [
+    // Not below Q6 at this size (the user, 2026-10-31); Q4 keeps less of what it knows.
     {
-      name: 'medgemma-1.5-4b-it-Q4_K_M.gguf',
-      quant: 'Q4_K_M',
-      bytes: 2_489_894_976,
-      sha256: 'b31becdf4f39561800505514cce67681604fe449d04dd35c8c92fd7848c6d7bd',
+      name: 'medgemma-1.5-4b-it-Q6_K.gguf',
+      quant: 'Q6_K',
+      bytes: 3_190_741_056,
+      sha256: '0dd2ca26bf238712c3d6808951e7b4c26b32f1f7c3cb37389a90c4e16f5f7dc5',
+    },
+    {
+      name: 'medgemma-1.5-4b-it-Q8_0.gguf',
+      quant: 'Q8_0',
+      bytes: 4_130_403_136,
+      sha256: '10c7b9a0d8027c0c151e2050156376f5ed9d4b437494eae81d9cdb81e9b50219',
     },
   ],
   license: 'HAI-DEF',
@@ -2060,7 +2098,7 @@ export const MEDGEMMA_1_5_4B: CatalogModel = {
   publisher: { handle: 'unsloth', reliable: true },
   tier: 'fast',
   purpose: 'health',
-  quantRange: 'Q4_K_M',
+  quantRange: 'Q6_K-Q8_0',
 };
 
 /**
@@ -2184,6 +2222,7 @@ export const CATALOG: readonly CatalogModel[] = [
   ORQO_HYPE_V1,
   MEDGEMMA_1_5_4B,
   D1_2B,
+  SENSENOVA_CODE2VIDEO,
   GEMMA4_E2B,
   GEMMA4_E4B,
   GEMMA4_12B,

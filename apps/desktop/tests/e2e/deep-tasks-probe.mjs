@@ -276,6 +276,11 @@ try {
     await sleep(1500);
     const n = await page.evaluate(() => window.__pi_store().getState().messages.length);
     await page.click('[data-testid="composer-input"]');
+    // A picture the request is about, attached as a person attaches one.
+    if (task.attach !== undefined) {
+      await page.setInputFiles('input[type="file"]', task.attach);
+      await sleep(1500);
+    }
     await page.keyboard.type(task.prompt);
     await page.keyboard.press('Enter');
     const t0 = Date.now();

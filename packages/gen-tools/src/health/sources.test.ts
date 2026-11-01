@@ -53,6 +53,21 @@ describe('searching the library', () => {
     );
     expect(named.map((s) => s.url)).toEqual(['otc', 'rx', 'topic']);
   });
+  it('two drugs asked about together: one label each, by brand or generic', () => {
+    const docs: LibraryDoc[] = [
+      { k: 'label', t: 'ibuprofen: prescription drug label', n: 'ibuprofen', u: 'i-rx', x: 'a' },
+      { k: 'label', t: 'ibuprofen: over-the-counter drug label', n: 'ibuprofen', u: 'i', x: 'a' },
+      {
+        k: 'label',
+        t: 'acetaminophen: over-the-counter drug label',
+        n: 'acetaminophen',
+        u: 'a',
+        x: 'a',
+      },
+    ];
+    const urls = searchHealthLibrary(docs, ['Tylenol', 'Advil']).map((s) => s.url);
+    expect(urls.sort()).toEqual(['a', 'i']);
+  });
   it('finds a topic by another name for it', () => {
     expect(searchHealthLibrary(DOCS, ['nearsightedness'])[0]?.title).toBe('Myopia');
     expect(searchHealthLibrary(DOCS, ['painkillers'])[0]?.title).toBe('Pain Relievers');

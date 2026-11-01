@@ -36,6 +36,28 @@ const PUBLISHER = { topic: 'MedlinePlus (NIH)', label: 'US FDA label' } as const
 /** A label scoring this names the drug outright. */
 const NAMED = 40;
 
+/** The brands people say, as the generic names the labels are filed under. */
+const BRANDS: Readonly<Record<string, string>> = {
+  tylenol: 'acetaminophen',
+  paracetamol: 'acetaminophen',
+  advil: 'ibuprofen',
+  motrin: 'ibuprofen',
+  aleve: 'naproxen',
+  benadryl: 'diphenhydramine',
+  zyrtec: 'cetirizine',
+  claritin: 'loratadine',
+  prilosec: 'omeprazole',
+  nexium: 'esomeprazole',
+  pepcid: 'famotidine',
+  zoloft: 'sertraline',
+  lexapro: 'escitalopram',
+  prozac: 'fluoxetine',
+  xanax: 'alprazolam',
+  ambien: 'zolpidem',
+  lipitor: 'atorvastatin',
+  ozempic: 'semaglutide',
+};
+
 const words = (s: string): string[] => s.toLowerCase().match(/[a-z0-9][a-z0-9-]+/g) ?? [];
 
 /** Words that say nothing about which page it is. */
@@ -55,9 +77,10 @@ export function searchHealthLibrary(
   terms: readonly string[],
   limit = 3,
 ): HealthSource[] {
-  const wanted = [...new Set(terms.flatMap(words))].filter((w) => !NOISE.has(w));
+  const asked = [...terms, ...terms.flatMap(words).flatMap((w) => BRANDS[w] ?? [])];
+  const wanted = [...new Set(asked.flatMap(words))].filter((w) => !NOISE.has(w));
   if (wanted.length === 0) return [];
-  const phrases = terms.map((t) => t.toLowerCase().trim()).filter((t) => t !== '');
+  const phrases = asked.map((t) => t.toLowerCase().trim()).filter((t) => t !== '');
   const scored: { doc: LibraryDoc; score: number }[] = [];
   for (const doc of docs) {
     const names = [doc.t, doc.n ?? '', ...(doc.a ?? [])].map((n) => n.toLowerCase());
@@ -91,14 +114,25 @@ export function searchHealthLibrary(
    * prescription labels, and a reply saying "up to 3200 mg" where the shelf's limit
    * is 1200.
    */
-  const named = scored.find(({ doc, score }) => doc.k === 'label' && score >= NAMED)?.doc.n;
-  if (named !== undefined) {
-    const ofDrug = scored.filter(({ doc }) => doc.n === named);
+  const drugs = [
+    ...new Set(
+      scored.flatMap(({ doc, score }) =>
+        doc.k === 'label' && score >= NAMED && doc.n !== undefined ? [doc.n] : [],
+      ),
+    ),
+  ].slice(0, 2);
+  if (drugs.length > 0) {
     const otc = (d: LibraryDoc): number => (d.t.includes('over-the-counter') ? 0 : 1);
-    ofDrug.sort((a, b) => otc(a.doc) - otc(b.doc));
-    const rest = scored.filter(({ doc }) => doc.n !== named);
-    const topic = rest.filter(({ doc }) => doc.k === 'topic').slice(0, 1);
-    scored.splice(0, scored.length, ...ofDrug.slice(0, 2), ...topic, ...rest);
+    const labelsOf = (n: string) =>
+      scored.filter(({ doc }) => doc.n === n).sort((a, b) => otc(a.doc) - otc(b.doc));
+    // Two drugs asked about together: each one's label a person would buy.
+    const labels =
+      drugs.length === 2
+        ? drugs.flatMap((n) => labelsOf(n).slice(0, 1))
+        : labelsOf(drugs[0] as string).slice(0, 2);
+    const topic = scored.filter(({ doc }) => doc.k === 'topic').slice(0, 1);
+    const rest = scored.filter((s) => !labels.includes(s) && !topic.includes(s));
+    scored.splice(0, scored.length, ...labels, ...topic, ...rest);
   }
   return scored.slice(0, limit).map(({ doc }) => ({
     title: doc.t,
