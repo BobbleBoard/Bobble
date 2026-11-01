@@ -826,3 +826,42 @@ function shellScript(args: readonly Word[]): string {
   }
   return script.text;
 }
+
+/**
+ * Is this ONE PLAIN COMMAND: a single word from `names`, then arguments, with nothing
+ * the shell would act on? No chaining, pipes, redirects, subshells or substitution
+ * outside single quotes; a double-quoted `$(…)` still runs, so it does not count.
+ *
+ * The user (2026-10-31): "if the command is one of our cli tools only (without any &&
+ * or anything) if it's completely known eg. --help then just pass it". Our own tools
+ * are gated where they run (the CLI host's admitToolCall), and a brief may say
+ * "drop table" or "shutdown" in quotes without meaning it.
+ */
+export function isPlainCommandOf(command: string, names: ReadonlySet<string>): boolean {
+  const trimmed = command.trim();
+  const first = /^[A-Za-z0-9_-]+(?=\s|$)/.exec(trimmed)?.[0];
+  if (first === undefined || !names.has(first)) return false;
+  let quote: "'" | '"' | null = null;
+  for (let i = first.length; i < trimmed.length; i++) {
+    const c = trimmed[i] as string;
+    if (quote === "'") {
+      if (c === "'") quote = null;
+      continue;
+    }
+    if (c === '\\') {
+      i += 1;
+      continue;
+    }
+    if (c === '`' || (c === '$' && trimmed[i + 1] === '(')) return false;
+    if (quote === '"') {
+      if (c === '"') quote = null;
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      quote = c;
+      continue;
+    }
+    if (/[;&|<>()\n]/.test(c)) return false;
+  }
+  return quote === null;
+}

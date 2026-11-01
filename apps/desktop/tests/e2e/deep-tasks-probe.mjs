@@ -296,6 +296,39 @@ try {
     if (!sent) log(`${task.id}: the prompt was never sent — this task's result is not the model's`);
     // The turn ends when the assistant has replied with text and nothing is
     // streaming; a stuck turn ends at the cap.
+    /*
+     * A "Run this command?" card waits for a person, and a probe has none: MEASURED
+     * 2026-10-31, LFM3 1.7B's reviewer flagged `motion --help` and the turn, and every
+     * task after it, waited out the cap. So each card is answered and counted: Allow
+     * once, or Don't for a task marked `card: 'deny'`. A false alarm then costs a
+     * verdict, not the run.
+     */
+    const cards = [];
+    let watching = true;
+    const cardWatch = (async () => {
+      while (watching) {
+        const reason = await page
+          .evaluate(() => {
+            const c = document.querySelector('[data-testid="permission-dialog"]');
+            return c === null ? null : (c.textContent ?? '').slice(0, 400);
+          })
+          .catch(() => null);
+        if (reason !== null) {
+          cards.push(reason);
+          log(`   card: ${reason.slice(0, 200)}`);
+          await shot(`task-${task.id}-card-${cards.length}`);
+          await page
+            .click(
+              task.card === 'deny'
+                ? '[data-testid="permission-deny"]'
+                : '[data-testid="permission-once"]',
+              { timeout: 5000 },
+            )
+            .catch(() => {});
+        }
+        await sleep(700);
+      }
+    })();
     const ended = await page
       .waitForFunction(
         (k) => {
@@ -316,6 +349,8 @@ try {
       )
       .then(() => true)
       .catch(() => false);
+    watching = false;
+    await cardWatch;
     /* A TURN AT THE CAP IS STOPPED, as a person would stop it. Left running, it
        kept the model busy, and the next task's prompt sat in a new chat's
        composer unsent (2026-10-22: Qwen3.5 4B's SVG turn looped for 36 minutes,
@@ -421,6 +456,14 @@ try {
     if (task.forbid) {
       for (const re of task.forbid) ok(`did not hand-roll ${re}`, !re.test(cmdText), '');
     }
+    // A task that wants a card, wants none, or does not care (`cards` absent).
+    if (task.cards !== undefined) {
+      ok(
+        task.cards > 0 ? 'asked first' : 'not asked',
+        task.cards > 0 ? cards.length >= task.cards : cards.length === 0,
+        cards.map((c) => c.slice(0, 160)).join(' | '),
+      );
+    }
     if (task.present) ok('presented', tail.presented > 0, `${tail.presented} card(s)`);
     if (task.reply) {
       for (const re of task.reply) ok(`reply has ${re}`, re.test(tail.text), '');
@@ -455,12 +498,13 @@ try {
       calls: tail.calls.length,
       passed,
       total: verdicts.length,
+      cards,
       verdicts,
       files: files.slice(0, 8),
       text: tail.text.slice(0, 500),
     });
     log(
-      `   ${passed}/${verdicts.length} in ${secs}s, ${tail.calls.length} calls${tail.workspace ? ` → ${tail.workspace}` : ''}`,
+      `   ${passed}/${verdicts.length} in ${secs}s, ${tail.calls.length} calls, ${cards.length} cards${tail.workspace ? ` → ${tail.workspace}` : ''}`,
     );
     for (const v of verdicts) if (!v.pass) log(`   FAIL ${v.name} ${v.note}`);
     for (const c of tail.calls)

@@ -58,6 +58,13 @@ describe('medicalTopic', () => {
     expect(medicalTopic('she drank a whole bottle of tylenol').urgent).toBe(true);
     expect(medicalTopic('what are the side effects of sertraline').urgent).toBe(false);
   });
+  it('a drug by name, with a question or a person', () => {
+    expect(medicalTopic('Can I take Tylenol and Advil on the same day?').medical).toBe(true);
+    expect(medicalTopic('Is it safe to take melatonin every night?').medical).toBe(true);
+    expect(medicalTopic('how long does zoloft stay in your system').medical).toBe(true);
+    expect(medicalTopic('Advil sponsored the race this year.').medical).toBe(false);
+    expect(medicalTopic('Lithium batteries charge fast.').medical).toBe(false);
+  });
   it('is the same answer every call (no global-regex state)', () => {
     const q = 'my knee hurts';
     expect(medicalTopic(q).medical).toBe(true);

@@ -477,6 +477,27 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
     ],
   },
   {
+    id: 'd1',
+    name: 'd1',
+    org: 'LiquidAI',
+    output: 'text',
+    fast: true,
+    blurb:
+      'Checks commands before they run, in about a tenth of a second, without slowing your chat. Download it and it takes over that check on its own.',
+    /* Not a model to talk to (catalog `purpose: 'decision'`). MEASURED 2026-10-31:
+       see harness permissions/d1-gate.ts. */
+    variants: [
+      {
+        repo: 'LiquidAI/d1-2B-GGUF',
+        label: '2B',
+        paramsB: 2,
+        approxBytes: 1_846_240_576,
+        minMemoryGB: 8,
+        engineVariant: 'upstream-b11960',
+      },
+    ],
+  },
+  {
     id: 'medgemma',
     name: 'MedGemma',
     org: 'Google',

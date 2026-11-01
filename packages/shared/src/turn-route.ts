@@ -22,6 +22,8 @@ export interface TurnRoute {
   readonly messages: readonly { readonly role: 'user' | 'assistant'; readonly content: string }[];
   readonly temperature: number;
   readonly maxTokens: number;
+  /** Said before the model says anything, whatever it goes on to say. */
+  readonly opening?: string;
   /** Added to the reply when it ends, from what it said (the sources it cited). */
   readonly closing?: (reply: string) => string;
 }

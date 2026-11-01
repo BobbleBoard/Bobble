@@ -8,7 +8,13 @@ import { medicalTopic, setTurnRoute } from '@bobble/shared';
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import type { GenBridge } from '../gen-bridge-client.js';
 import { GEN_AGENT_ENV, type HealthPrepared } from '../gen-contract.js';
-import { healthClosing, healthSystem, wantsHealthRoute } from './route.js';
+import {
+  healthClosing,
+  healthOpening,
+  healthQuestion,
+  healthSystem,
+  wantsHealthRoute,
+} from './route.js';
 
 /** The last few turns, so "and with alcohol?" means something. Text only. */
 const HISTORY_MESSAGES = 4;
@@ -52,18 +58,21 @@ export function registerHealthRoute(pi: ExtensionAPI, bridge: GenBridge | null):
       }
       const sources = r.sources ?? [];
       const modelName = r.modelName ?? 'the health model';
+      const urgent = medicalTopic(event.prompt).urgent;
+      const opening = healthOpening(urgent);
       setTurnRoute({
         forPrompt: event.prompt,
         baseUrl: r.baseUrl,
         modelId: r.modelId ?? 'health',
         window: r.window ?? 16_384,
-        system: healthSystem(sources, medicalTopic(event.prompt).urgent),
+        system: healthSystem(sources, urgent),
         messages: [
           ...historyOf(ctx.sessionManager.getBranch()),
-          { role: 'user', content: event.prompt },
+          { role: 'user', content: healthQuestion(event.prompt, sources) },
         ],
         temperature: 0.2,
-        maxTokens: 900,
+        maxTokens: 500,
+        ...(opening !== undefined ? { opening } : {}),
         closing: (reply) => healthClosing(reply, sources, modelName),
       });
       console.log(`[health] routed to ${modelName}, ${sources.length} sources`);

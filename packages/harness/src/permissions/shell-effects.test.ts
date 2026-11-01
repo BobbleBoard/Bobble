@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { physicalPath, shellEffects, writesStayInside } from './shell-effects.js';
+import { isPlainCommandOf, physicalPath, shellEffects, writesStayInside } from './shell-effects.js';
 
 const HOME = '/Users/user';
 const CHAT = `${HOME}/Bobble/hi-im-a-really-visual-learner`;
@@ -384,5 +384,40 @@ describe.skipIf(!fs.existsSync('/bin/bash'))('the reader against /bin/bash', () 
     const effects = shellEffects(command, { cwd: chat, home });
     expect(writesStayInside(effects?.writes ?? [], [chat], home)).toBe(false);
     expect(changedBy(command)).toEqual([path.join(base, 'outside.txt')]);
+  });
+});
+
+describe('one plain command of ours', () => {
+  const names = new Set(['motion', 'office', 'file']);
+  it('passes the word alone, with flags, and with anything in quotes', () => {
+    expect(isPlainCommandOf('motion --help', names)).toBe(true);
+    expect(isPlainCommandOf('  motion  ', names)).toBe(true);
+    expect(isPlainCommandOf('office make --brief "drop table; shutdown" --out a.pptx', names)).toBe(
+      true,
+    );
+    expect(isPlainCommandOf("office make --brief 'costs $(a lot) | `more`'", names)).toBe(true);
+  });
+  it('anything the shell would act on is not plain', () => {
+    for (const c of [
+      'motion --help && rm -rf x',
+      'motion --help; rm x',
+      'motion --help | sh',
+      'motion make > ~/x',
+      'motion make < y',
+      'motion make &',
+      'motion "$(rm x)"',
+      'motion `rm x`',
+      'motion "unclosed',
+      'motion make\nrm x',
+      '(motion)',
+    ]) {
+      expect(isPlainCommandOf(c, names), c).toBe(false);
+    }
+  });
+  it('only our words', () => {
+    expect(isPlainCommandOf('rm --help', names)).toBe(false);
+    expect(isPlainCommandOf('motions --help', names)).toBe(false);
+    expect(isPlainCommandOf('X=1 motion --help', names)).toBe(false);
+    expect(isPlainCommandOf('./motion --help', names)).toBe(false);
   });
 });

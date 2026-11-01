@@ -117,6 +117,25 @@ function ctxWith(
 }
 const answers = (a: 'once' | 'session' | 'deny') => vi.fn(async () => a);
 
+describe('registerPermissions — one of our own commands', () => {
+  it('passes without the rules or a model, and anything chained does not', async () => {
+    const { pi, fire } = fakePi();
+    const flagBash = vi.fn(async () => 'a harm');
+    registerPermissions(pi, {
+      initialMode: 'reviewer',
+      flagBash,
+      ownCommand: (c) => c.startsWith('office') && !c.includes('&&'),
+    });
+    const ask = answers('deny');
+    const own = await fire(bashEvent('office make --brief "drop table"'), ctxWith(ask as never));
+    expect(own).toBeUndefined();
+    expect(flagBash).not.toHaveBeenCalled();
+    const chained = await fire(bashEvent('office make && frobnicate'), ctxWith(ask as never));
+    expect(flagBash).toHaveBeenCalledTimes(1);
+    expect(chained).toBeDefined();
+  });
+});
+
 describe('registerPermissions — a call refused anyway is never put to the person', () => {
   it('refuses before any review or card (FLIP run 11: a trim marker as the command)', async () => {
     const { pi, fire } = fakePi();

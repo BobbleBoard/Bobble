@@ -5,28 +5,35 @@
  * chat's own turn (shared turn-route.ts). Here: the app's llama-server on the
  * health model's GGUF, up on the first health question and gone five minutes after
  * the last, since a follow-up is likely and it holds under 3 GB; the question
- * turned into search terms on that server; and the services asked. The chat's own
- * server never hears of it, so its saved prefix stays warm.
+ * turned into search terms on that server; and the library on this Mac searched
+ * (resources/health-library.json.gz). Nothing about the question leaves the Mac.
+ * The chat's own server never hears of it, so its saved prefix stays warm.
  *
  * Not on disk, or not up in time: this says so and the chat's own model answers,
  * with its note and the banner.
  */
-import { type ChildProcess, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import net from 'node:net';
+import { execFile } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import { gunzipSync } from 'node:zlib';
 import { fallbackTerms, HEALTH_TERMS_SYSTEM, parseTerms } from '@bobble/gen-tools/health/route';
-import { type HealthSource, lookUpHealth } from '@bobble/gen-tools/health/sources';
-import { ensureLlamaCpp, getCatalogModel, modelDir } from '@bobble/inference';
+import {
+  type HealthSource,
+  type LibraryDoc,
+  searchHealthLibrary,
+} from '@bobble/gen-tools/health/sources';
+import { ensureEngineFor, getCatalogModel, modelDir } from '@bobble/inference';
 import { createLogger } from '@bobble/shared';
+import { app } from 'electron';
+import { IdleServer } from './idle-server';
 
 const log = createLogger('desktop:health-answer');
 
-export const HEALTH_MODEL_ID = 'medgemma-1.5-4b';
+export const HEALTH_MODEL_ID = process.env.BOBBLE_HEALTH_MODEL ?? 'medgemma-1.5-4b';
 const WINDOW = 16_384;
 const IDLE_MS = 5 * 60_000;
 const UP_TIMEOUT_MS = 45_000;
-const LOOKUP_TIMEOUT_MS = 6000;
 
 export interface HealthPrepared {
   readonly ready: boolean;
@@ -48,53 +55,19 @@ function healthGguf(): string | null {
   return existsSync(file) ? file : null;
 }
 
-async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const srv = net.createServer();
-    srv.listen(0, '127.0.0.1', () => {
-      const addr = srv.address();
-      srv.close(() =>
-        typeof addr === 'object' && addr ? resolve(addr.port) : reject(new Error('no port')),
-      );
-    });
-  });
-}
-
-let server: { child: ChildProcess; root: string; idle: NodeJS.Timeout | null } | null = null;
-let starting: Promise<string> | null = null;
-
-/** The server itself, and wait: never leave one to abort in Metal teardown. */
-export async function stopHealthServer(): Promise<void> {
-  const s = server;
-  server = null;
-  if (s === null) return;
-  if (s.idle !== null) clearTimeout(s.idle);
-  const gone = new Promise<void>((resolve) => s.child.once('exit', () => resolve()));
-  s.child.kill('SIGTERM');
-  await Promise.race([gone, new Promise((r) => setTimeout(r, 3000))]);
-  if (s.child.exitCode === null) s.child.kill('SIGKILL');
-}
-
-function touch(): void {
-  if (server === null) return;
-  if (server.idle !== null) clearTimeout(server.idle);
-  server.idle = setTimeout(() => void stopHealthServer(), IDLE_MS);
-  server.idle.unref?.();
-}
-
-async function startServer(gguf: string): Promise<string> {
-  const { serverPath } = await ensureLlamaCpp();
-  const port = await freePort();
-  const root = `http://127.0.0.1:${port}`;
-  const child = spawn(
-    serverPath,
-    [
+const server = new IdleServer({
+  name: 'the health model',
+  idleMs: IDLE_MS,
+  upTimeoutMs: UP_TIMEOUT_MS,
+  command: async () => ({
+    serverPath: (
+      await ensureEngineFor(getCatalogModel(HEALTH_MODEL_ID) ?? { displayName: HEALTH_MODEL_ID }, {
+        execFileImpl: promisify(execFile),
+      })
+    ).serverPath,
+    args: [
       '-m',
-      gguf,
-      '--host',
-      '127.0.0.1',
-      '--port',
-      String(port),
+      healthGguf() ?? '',
       '-c',
       String(WINDOW),
       '-ngl',
@@ -103,38 +76,10 @@ async function startServer(gguf: string): Promise<string> {
       '1',
       '--jinja',
     ],
-    { stdio: ['ignore', 'ignore', 'ignore'] },
-  );
-  let exited = false;
-  child.once('exit', () => {
-    exited = true;
-    if (server?.child === child) server = null;
-  });
-  const deadline = Date.now() + UP_TIMEOUT_MS;
-  while (Date.now() < deadline && !exited) {
-    const ok = await fetch(`${root}/health`)
-      .then((r) => r.ok)
-      .catch(() => false);
-    if (ok) {
-      server = { child, root, idle: null };
-      log.info('health model up', { port });
-      return root;
-    }
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  child.kill('SIGTERM');
-  throw new Error(
-    exited ? 'the health model exited as it started' : 'the health model was slow to start',
-  );
-}
+  }),
+});
 
-async function serverRoot(gguf: string): Promise<string> {
-  if (server !== null) return server.root;
-  starting ??= startServer(gguf).finally(() => {
-    starting = null;
-  });
-  return starting;
-}
+export const stopHealthServer = (): Promise<void> => server.stop();
 
 /** The model's own short list of search terms; the question's words if it has none. */
 async function termsFor(root: string, question: string): Promise<string[]> {
@@ -149,6 +94,8 @@ async function termsFor(root: string, question: string): Promise<string[]> {
         ],
         temperature: 0,
         max_tokens: 40,
+        // With thinking on, the 40 tokens were all thought and no terms came back.
+        chat_template_kwargs: { enable_thinking: false },
       }),
       signal: AbortSignal.timeout(15_000),
     });
@@ -161,21 +108,31 @@ async function termsFor(root: string, question: string): Promise<string[]> {
   return fallbackTerms(question);
 }
 
-async function httpGet(url: string): Promise<string> {
-  const r = await fetch(url, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) });
-  if (!r.ok) throw new Error(`${r.status}`);
-  return r.text();
+/** The library, read once. In the app's resources, or beside the source in a dev run. */
+let library: readonly LibraryDoc[] | null = null;
+function healthLibrary(): readonly LibraryDoc[] {
+  if (library !== null) return library;
+  const file = [
+    path.join(process.resourcesPath ?? '', 'health-library.json.gz'),
+    path.join(app.getAppPath(), 'resources', 'health-library.json.gz'),
+  ].find((f) => existsSync(f));
+  if (file === undefined) {
+    log.warn('the health library is missing');
+    library = [];
+    return library;
+  }
+  library = (JSON.parse(gunzipSync(readFileSync(file)).toString('utf8')) as { docs: LibraryDoc[] })
+    .docs;
+  return library;
 }
 
 export async function prepareHealthAnswer(question: string): Promise<HealthPrepared> {
-  const gguf = healthGguf();
-  if (gguf === null) return { ready: false, why: 'the health model is not on this Mac' };
+  if (healthGguf() === null) return { ready: false, why: 'the health model is not on this Mac' };
   try {
-    const root = await serverRoot(gguf);
-    touch();
+    const root = await server.root();
     const terms = await termsFor(root, question);
-    const sources = await lookUpHealth(terms, httpGet);
-    touch();
+    const sources = searchHealthLibrary(healthLibrary(), terms);
+    server.touch();
     log.info('health lookup', { terms, sources: sources.length });
     return {
       ready: true,

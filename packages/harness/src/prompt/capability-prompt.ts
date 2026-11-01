@@ -336,8 +336,8 @@ export function workingFolderLine(root: string | undefined): string {
   const own = root === undefined ? '' : root.replace(/\/+$/, '').split('/').filter(Boolean).at(-1);
   const named = own === undefined || own === '' ? '' : ` \`${own}\``;
   return (
-    `the chat's working folder${named}. Every path you write or read is relative to it ` +
-    '(`notes.md`, `assets/logo.svg`); say paths that way too. `pwd` prints where it is on disk.'
+    `the chat's working folder${named}. Every path you write or read is relative to it; ` +
+    'say paths that way too. `pwd` prints where it is on disk.'
   );
 }
 

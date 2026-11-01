@@ -39,6 +39,7 @@
     "@bobble/browser-use": "workspace:*",
     "@bobble/charts": "workspace:*",
     "@bobble/design-kit": "workspace:*",
+    "@bobble/gen-tools": "workspace:*",
     "@bobble/google-workspace": "workspace:*",
     "@bobble/mac-computer-use": "workspace:*",
     "@bobble/mac-connectors": "workspace:*",

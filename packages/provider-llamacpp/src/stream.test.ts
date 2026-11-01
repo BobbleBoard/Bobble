@@ -388,6 +388,20 @@ describe('createLlamaCppStream — a turn another server answers', () => {
     expect(closingAt).toBeLessThan(events.findIndex((e) => e.type === 'text_end'));
   });
 
+  it('says its opening first, and its limit is not a reason to carry on', async () => {
+    setTurnRoute({ ...route, opening: 'Call now.\n\n' });
+    const { fetchImpl } = sseFetch([
+      { choices: [{ delta: { content: 'Then this.' } }] },
+      { choices: [{ delta: {}, finish_reason: 'length' }] },
+    ]);
+    const { final } = await consume(
+      createLlamaCppStream({ fetchImpl })(makeModel(), chatContext('how much ibuprofen?')),
+    );
+    const text = final.content.find((c) => c.type === 'text');
+    expect(text?.type === 'text' && text.text.startsWith('Call now.\n\nThen this.')).toBe(true);
+    expect(final.stopReason).toBe('stop');
+  });
+
   it('is taken once, and a request for another message leaves it alone', async () => {
     setTurnRoute(route);
     const urls: string[] = [];

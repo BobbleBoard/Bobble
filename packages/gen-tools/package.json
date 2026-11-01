@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./contract": "./src/gen-contract.ts",
+    "./gen-bridge-client": "./src/gen-bridge-client.ts",
     "./health/route": "./src/health/route.ts",
     "./health/sources": "./src/health/sources.ts",
     "./motion/compose": "./src/motion/compose.ts",

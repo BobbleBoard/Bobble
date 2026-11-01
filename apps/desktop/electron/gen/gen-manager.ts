@@ -97,6 +97,7 @@ import { openStillWindow } from './hyperframes-window';
 import { buildComfyImageJob, isComfyImageModel } from './image-dispatch';
 import { createRoomKeeper, type RoomKeeper } from './make-room';
 import { composeMotion } from './motion-compose';
+import { askDecisionModel, stopDecisionServer, warmDecisionModel } from './decision-model';
 import { prepareHealthAnswer, stopHealthServer } from './health-answer';
 import { generateSvg, omniSvgFiles } from './omnisvg';
 import { omniSvgPictureBase64, vfigFigureBase64 } from './omnisvg-picture';
@@ -1352,6 +1353,14 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         send('gen:svg-live', { status: 'done', outputs, ...prompt, jobId: svgId });
         return result;
       }
+      case 'askDecisionModel': {
+        // The reviewer's question, on d1-2B's own server (decision-model.ts).
+        return await askDecisionModel(String(params.state ?? ''), params.questions);
+      }
+      case 'warmDecisionModel': {
+        void warmDecisionModel();
+        return { ok: true };
+      }
       case 'prepareHealthAnswer': {
         // The health model's server, and the lookup before it answers (health-answer.ts).
         return await prepareHealthAnswer(String(params.question ?? ''));
@@ -1814,6 +1823,7 @@ export function disposeGen(): void {
   for (const dispose of roomKeepers) dispose();
   roomKeepers.clear();
   void stopHealthServer();
+  void stopDecisionServer();
   server?.close();
   server = null;
 }

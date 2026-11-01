@@ -8,6 +8,9 @@
  * these regex/substring rules are the always-available heuristic fallback.
  */
 
+/** What a card says. A regular expression means nothing to the person reading it. */
+const HARD_TO_UNDO = 'could delete or change something that is hard to undo';
+
 /** Exact destructive substrings (matched case-insensitively). */
 export const SCARY_EXACT: readonly string[] = [
   'rm -rf /',
@@ -116,11 +119,11 @@ export function checkScaryBash(
 ): string | null {
   const lower = command.toLowerCase();
   for (const phrase of rules.exact) {
-    if (lower.includes(phrase.toLowerCase())) return `matches blocked phrase "${phrase}"`;
+    if (lower.includes(phrase.toLowerCase())) return HARD_TO_UNDO;
   }
   for (const pattern of rules.patterns) {
     try {
-      if (new RegExp(pattern, 'i').test(command)) return `matches blocked pattern /${pattern}/`;
+      if (new RegExp(pattern, 'i').test(command)) return HARD_TO_UNDO;
     } catch {
       // A malformed custom pattern should never break the gate.
     }

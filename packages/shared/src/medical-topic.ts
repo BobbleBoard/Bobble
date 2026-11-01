@@ -31,6 +31,16 @@ const OWN_BODY = /\b(my|her|his) (periods?|cycle|bowels?|stool|urine|pulse)\b/i;
 const PERSONAL =
   /\b(my|i have|i've had|i am|i'm|i feel|i get|i keep|i take|i took|should i|can i|is it safe|is it normal|how much|how long|what causes|why do(es)? (my|i)|my (son|daughter|mother|father|mom|dad|wife|husband|partner|child|kid|baby))\b/i;
 
+/**
+ * The drugs and supplements people ask about by name, generic or brand. MEASURED
+ * 2026-10-31: "Can I take Tylenol and Advil on the same day?" and "Is it safe to take
+ * melatonin every night?" got no banner, and the chat's model told them, wrongly, that
+ * the pair damages the liver. With a question or a person, not alone: a brand also names
+ * a stock, a song, a shop.
+ */
+const DRUG =
+  /\b(tylenol|advil|motrin|aleve|naproxen|excedrin|benadryl|diphenhydramine|zyrtec|cetirizine|claritin|loratadine|allegra|fexofenadine|sudafed|pseudoephedrine|dayquil|nyquil|mucinex|robitussin|dextromethorphan|pepto(-| )?bismol|tums|omeprazole|prilosec|nexium|pantoprazole|famotidine|pepcid|melatonin|magnesium|vitamin [a-k]\d*|zinc supplements?|iron supplements?|ashwagandha|creatine|st\.? john'?s wort|valerian|cbd|thc|amoxicillin|azithromycin|z-?pak|ciprofloxacin|doxycycline|penicillin|cephalexin|clindamycin|prednisone|hydrocortisone|albuterol|lisinopril|losartan|amlodipine|metoprolol|atenolol|atorvastatin|lipitor|simvastatin|rosuvastatin|crestor|warfarin|eliquis|apixaban|xarelto|clopidogrel|plavix|levothyroxine|synthroid|gabapentin|lyrica|pregabalin|tramadol|oxycodone|hydrocodone|vicodin|percocet|codeine|morphine|fentanyl|suboxone|naloxone|narcan|fluoxetine|escitalopram|citalopram|zoloft|paxil|paroxetine|venlafaxine|effexor|duloxetine|cymbalta|bupropion|wellbutrin|trazodone|mirtazapine|alprazolam|lorazepam|ativan|clonazepam|klonopin|diazepam|valium|ambien|zolpidem|lithium|lamotrigine|lamictal|quetiapine|seroquel|aripiprazole|abilify|ritalin|vyvanse|methylphenidate|wegovy|mounjaro|tirzepatide|viagra|sildenafil|cialis|tadalafil|finasteride|minoxidil|birth control|plan b|accutane|isotretinoin|tamoxifen|sleeping pills?)\b/i;
+
 /** Get help first. Self-harm is here as well as the body's emergencies. */
 const URGENT =
   /\b(suicid\w+|kill(ing)? myself|end(ing)? my life|want to die|self[- ]harm|overdos(e|ed|ing)|can'?t breathe|cannot breathe|trouble breathing|chest pain|heart attack|(having|had) a stroke|signs of (a )?stroke|face (is )?droop\w*|slurred speech|unconscious|passed out|not breathing|severe bleeding|bleeding (heavily|won'?t stop)|anaphyla\w+|poison(ed|ing)|too many (\w+ )?(pills|tablets|capsules)|(whole|entire) bottle of \w+|(swallowed|ate) (a lot of |some |\w+ )?(pills|tablets|capsules))\b/i;
@@ -44,6 +54,7 @@ export function medicalTopic(text: string): MedicalTopic {
   const t = text.replace(NOT_HEALTH, ' ');
   const urgent = URGENT.test(t);
   if (urgent || STRONG.test(t) || OWN_BODY.test(t)) return { medical: true, urgent };
+  if (DRUG.test(t) && (PERSONAL.test(t) || t.includes('?'))) return { medical: true, urgent };
   const weak = new Set((t.match(WEAK) ?? []).map((w) => w.toLowerCase()));
   return { medical: weak.size >= 2 || (weak.size >= 1 && PERSONAL.test(t)), urgent: false };
 }

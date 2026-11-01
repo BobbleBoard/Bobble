@@ -54,6 +54,8 @@ export type GenBridgeMethod =
    */
   | 'composeMotion'
   | 'prepareHealthAnswer'
+  | 'askDecisionModel'
+  | 'warmDecisionModel'
   | 'cancel'
   /**
    * The tool that sent request `params.requestId` stopped waiting for it (its

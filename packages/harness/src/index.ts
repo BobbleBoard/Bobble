@@ -62,6 +62,7 @@ const ELIDED_ARGUMENT_REFUSAL =
   'earlier, longer argument was trimmed from the conversation, not something to run or write. ' +
   'Write the full command or text out again.';
 
+import { GenBridgeClient } from '@bobble/gen-tools/gen-bridge-client';
 import { medicalTopic } from '@bobble/shared';
 import { sharedConnectors, sharedTool, sharedToolNames } from '@bobble/tool-bus';
 import { registerCompactionGate } from './compaction-gate.js';
@@ -80,16 +81,20 @@ import { parseModelParams, smallModelCapabilityWarning } from './model/model-siz
 import { type CallModel, callModelFromEnv } from './model-call/call-model.js';
 import { warmSystemPrompt } from './model-call/warmup.js';
 import { createOfflineLatch, NETWORK_TOOLS, OFFLINE_TOOL_NOTE } from './net/offline.js';
+import { createD1Gate, type D1Reply } from './permissions/d1-gate.js';
 import { createBashFlagger } from './permissions/flag-bash.js';
 import { forbiddenReason, forbiddenTools } from './permissions/forbidden.js';
+import type { BashFlagger } from './permissions/modes.js';
 import {
   isPermissionMode,
   type PermissionController,
   registerPermissions,
 } from './permissions/modes.js';
+import { isPlainCommandOf } from './permissions/shell-effects.js';
 import { capabilityForTool } from './presets/capabilities.js';
 import { resolveBaseTools } from './presets/presets.js';
 import { augmentSystemPrompt, SHELL_CWD_TRUTH } from './prompt/capability-prompt.js';
+import { folderContentsLine } from './prompt/folder-contents.js';
 import { sameWording } from './prompt/same-wording.js';
 import { connectRepairBridge, type LiveRepairDeps } from './repair/bridge.js';
 import { createToolCallFixer, withRepairAttempts } from './repair/fixer.js';
@@ -3002,6 +3007,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     getPlan: () => runtime.plan,
   });
 
+  const ownCommandNames = new Set(toolCliShimCommands());
   // Permission gate. In reviewer mode a scary-bash command is flagged first by
   // the regex rules, then — when a utility model is configured — double-checked
   // by the small model (fail-open to the regex result).
@@ -3010,23 +3016,38 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     // Refused whatever the person would say, so never put to them (admitToolCall).
     refusedAnyway: (_tool, input) =>
       carriesElidedArgument(input) ? ELIDED_ARGUMENT_REFUSAL : undefined,
-    ...(callModel !== undefined
-      ? {
-          flagBash: createBashFlagger(callModel, {
-            /*
-             * The chat's own folder, as bash will meet it: the root every
-             * command starts in (the spawnHook's liveRoot) and the roots the
-             * `write` tool may write. Reads and in-folder writes never reach the
-             * model — see needsModelReview. Per call: the dropdown moves it.
-             */
-            folder: () => {
-              const cwd = liveRoot();
-              return { cwd, roots: allowedWriteRoots(cwd) };
-            },
-          }),
-        }
-      : {}),
+    ...reviewerFlagger(),
+    ownCommand: (command) => isPlainCommandOf(command, ownCommandNames),
   });
+
+  /*
+   * Who reviews a command the regex rules passed: the decision model on its own
+   * server (permissions/d1-gate.ts), and the chat's model where that is not on this
+   * Mac or the app is not there to ask.
+   */
+  function reviewerFlagger(): { flagBash?: BashFlagger } {
+    /*
+     * The chat's own folder, as bash will meet it: the root every command starts
+     * in (the spawnHook's liveRoot) and the roots the `write` tool may write. Reads
+     * and in-folder writes never reach a model — see needsModelReview. Per call:
+     * the dropdown moves it.
+     */
+    const folder = () => {
+      const cwd = liveRoot();
+      return { cwd, roots: allowedWriteRoots(cwd) };
+    };
+    const fallback = callModel !== undefined ? createBashFlagger(callModel, { folder }) : undefined;
+    const bridge = GenBridgeClient.fromEnv();
+    if (bridge === null) return fallback !== undefined ? { flagBash: fallback } : {};
+    return {
+      flagBash: createD1Gate({
+        ask: (state, questions) =>
+          bridge.request<D1Reply>('askDecisionModel', { state, questions }),
+        folder,
+        ...(fallback !== undefined ? { fallback } : {}),
+      }),
+    };
+  }
 
   function buildStatus(ctx: ExtensionContext): HarnessStatus {
     const usage = ctx.getContextUsage();
@@ -3949,16 +3970,22 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * Say what a relative path looks like from INSIDE it. SEEN 2026-09-13: told
      * "cwd ~/Bobble" by the prompt and "working folder ~/Bobble/hi-8" by this
      * note, the model wrote every file as `hi-8/<name>` — the folder's own name
-     * first — and the tools nested the folder inside itself. The example is
-     * the folder's real name, so there is nothing to translate.
+     * first — and the tools nested the folder inside itself.
+     *
+     * No file name as an example: MEASURED 2026-10-31, small models took them for real
+     * files, and Spark 1.7B tried to read a `notes.md` nobody mentioned 102 times in
+     * one task. And it says what is here, so nobody has to go and look: the user, "models
+     * seem to always start by attempting to read the workspace, say in the very first
+     * initial prompt if the workspace is empty or not".
      */
     const own = basename(root);
     // By name, never by its full path (see workingFolderLine): the model says
     // paths the way it hears them.
     return (
       `Working folder: \`${own}\` — this is your current directory now. Relative paths ` +
-      `resolve inside it (write \`notes.md\`, not \`${own}/notes.md\`), and that is where ` +
-      `files belong unless the user names somewhere else; say paths that way too. ${SHELL_CWD_TRUTH}`
+      `resolve inside it, so never start one with \`${own}/\`, and that is where ` +
+      `files belong unless the user names somewhere else; say paths that way too. ${SHELL_CWD_TRUTH} ` +
+      folderContentsLine(root)
     );
   }
 

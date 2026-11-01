@@ -988,6 +988,17 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
 
       try {
         stream.push({ type: 'start', partial: output });
+        if (route?.opening !== undefined) {
+          output.content.push({ type: 'text', text: route.opening });
+          textIndex = output.content.length - 1;
+          stream.push({ type: 'text_start', contentIndex: textIndex, partial: output });
+          stream.push({
+            type: 'text_delta',
+            contentIndex: textIndex,
+            delta: route.opening,
+            partial: output,
+          });
+        }
 
         // Build the request body, then give the host a chance to inspect/replace it
         // via pi's `onPayload` (the `before_provider_request` hook) — the SAME seam
@@ -1054,6 +1065,13 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
               // The route's own settings, over the chat's sampling.
               body.temperature = route.temperature;
               body.max_tokens = route.maxTokens;
+              // A small model's loop ("The sources do not specify…" to the limit).
+              body.repeat_penalty = 1.15;
+              /* An answer, not a deliberation. MEASURED 2026-10-31: LFM3 and Spark default
+                 to thinking, and the 500 tokens were all thought, read out as the reply. */
+              body.chat_template_kwargs = { enable_thinking: false };
+              delete body.thinking_budget_tokens;
+              delete body.reasoning_budget_message;
             }
             /* HEADROOM FOR THE ANSWER (replyReserveTokens): checked once, before
                the first send; a prompt that would leave the reply too little of the
@@ -1202,6 +1220,9 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
           }
         }
 
+        /* Its answer is finished at its limit: no nudge to carry on, which would wake
+           the chat's model. MEASURED 2026-10-31: 43 s and a notes.md nobody asked for. */
+        if (route !== null) finishReason = 'stop';
         if (route?.closing !== undefined && textIndex !== undefined) {
           const block = output.content[textIndex];
           if (block?.type === 'text') {

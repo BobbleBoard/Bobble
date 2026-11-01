@@ -626,6 +626,9 @@ importers:
       '@bobble/design-kit':
         specifier: workspace:*
         version: link:../design-kit
+      '@bobble/gen-tools':
+        specifier: workspace:*
+        version: link:../gen-tools
       '@bobble/google-workspace':
         specifier: workspace:*
         version: link:../google-workspace

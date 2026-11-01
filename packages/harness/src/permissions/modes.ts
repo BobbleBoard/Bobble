@@ -98,6 +98,8 @@ export interface RegisterPermissionsOptions {
   readonly rules?: ScaryBashRules;
   /** Optional utility-model bash flagger, layered on top of the regex rules. */
   readonly flagBash?: BashFlagger;
+  /** A bash line that is only one of the app's own commands: never reviewed. */
+  readonly ownCommand?: (command: string) => boolean;
   /** Notified whenever a call is blocked (for status/telemetry). */
   readonly onBlock?: (info: { readonly toolName: string; readonly reason: string }) => void;
   /**
@@ -150,8 +152,10 @@ export function registerPermissions(
     let scaryReason: string | null | undefined;
     if (mode === 'reviewer' && isToolCallEventType('bash', event)) {
       const command = event.input.command ?? '';
-      scaryReason = checkScaryBash(command, opts.rules);
-      if (scaryReason === null && opts.flagBash !== undefined) {
+      // One of our own commands and nothing else is known, and gated where it runs.
+      const own = opts.ownCommand?.(command) === true;
+      scaryReason = own ? null : checkScaryBash(command, opts.rules);
+      if (!own && scaryReason === null && opts.flagBash !== undefined) {
         try {
           scaryReason = await opts.flagBash(command);
         } catch {

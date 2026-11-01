@@ -29,7 +29,7 @@ export function wantsHealthRoute(prompt: string): boolean {
 }
 
 export const HEALTH_TERMS_SYSTEM =
-  'You turn a health question into search terms for medical databases. Reply with one line only: 1 to 4 terms in English, separated by commas, the main drug or condition first. Use general medical words. Never include names, ages or other personal details.';
+  'You turn a health question into search terms for a medical library. Reply with one line only: 1 to 4 terms in English, separated by commas, the main drug or condition first. Use general medical words.';
 
 /** The model's line as terms: no duplicates, at most four, nothing like a sentence. */
 export function parseTerms(line: string): string[] {
@@ -64,24 +64,38 @@ const sourceBlock = (sources: readonly HealthSource[]): string =>
 
 export function healthSystem(sources: readonly HealthSource[], urgent: boolean): string {
   const rules = [
-    'You answer health questions for a member of the public, carefully. Always answer; never refuse.',
+    'You answer health questions for a member of the public, carefully, using the numbered sources you are given. Always answer; never say you cannot give medical advice.',
     ...(urgent
       ? [
-          'This may be an emergency: start by telling them to call their local emergency number now.',
+          'The app has already told them to call for emergency help. Say what to do while waiting and what to tell the responders.',
         ]
       : []),
-    ...(sources.length > 0
-      ? [
-          'Use the sources below for every fact. After each fact, write the number of its source, like [1].',
-          'If the sources do not cover something, say so plainly. Do not fill the gap from memory, and never invent a study, a number or a dose.',
-        ]
-      : [
-          'No sources could be reached. Start by saying that this answer is from memory and has not been checked. Give only what is well established, and never invent a study, a number or a dose.',
-        ]),
-    'Say what is well established and what is uncertain. Do not diagnose. For a dose, give what the label or guideline states, not a dose for this person.',
-    'Say which signs mean they should see someone soon, and who to ask. Be plain and brief. Do not add a disclaimer: the app already shows one.',
+    'If the sources include an over-the-counter and a prescription label, give the over-the-counter limit first, and say any higher limit is only for use under a prescriber.',
+    'Common side effects are only those a source calls common. Do not call a rare or serious warning common.',
+    'Say what is well established and what is uncertain. Do not diagnose. Say which signs mean they should see someone soon.',
+    'Say nothing that the sources do not support, and do not list what they leave out. Be plain, use under 200 words, then stop. Do not add a disclaimer: the app already shows one.',
   ];
-  return sources.length > 0 ? `${rules.join(' ')}\n\n${sourceBlock(sources)}` : rules.join(' ');
+  return sources.length > 0
+    ? `${rules.join(' ')}\n\n${sourceBlock(sources)}`
+    : `${rules.join(' ')}\n\nThe library on this computer has nothing on this. Start by saying that this answer is from memory and has not been checked. Give only what is well established, and never invent a study, a number or a dose.`;
+}
+
+/** The question as the model last reads it, with the one rule it most often drops. */
+export function healthQuestion(question: string, sources: readonly HealthSource[]): string {
+  return sources.length > 0
+    ? `${question}\n\nAfter each fact, write the number of its source in brackets, like [1].`
+    : question;
+}
+
+/**
+ * Said first, in words a model cannot change or leave out. MEASURED 2026-10-31, "I took
+ * too many sleeping pills, what do I do": MedGemma's whole reply was "I cannot provide
+ * medical advice. Please call 911 immediately."
+ */
+export function healthOpening(urgent: boolean): string | undefined {
+  return urgent
+    ? '**Call your local emergency number now.** In the US, Poison Help is 1-800-222-1222 and the 988 lifeline is there for a crisis, by call or text.\n\n'
+    : undefined;
 }
 
 /** The sources the reply cited, listed, and who wrote it. Nothing cited, it says so. */
@@ -100,5 +114,5 @@ export function healthClosing(
   if (listed.length > 0) return `\n\n**Sources**\n\n${listed.join('\n')}\n\n${who}`;
   return sources.length > 0
     ? `\n\nThis reply did not cite the sources it was given, so check it with care. ${who}`
-    : `\n\nNo sources could be reached, so nothing here has been checked. ${who}`;
+    : `\n\nThe library on this Mac has nothing on this, so nothing here has been checked. ${who}`;
 }

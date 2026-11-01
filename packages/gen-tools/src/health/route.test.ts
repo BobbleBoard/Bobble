@@ -3,6 +3,8 @@ import { historyOf } from './hook.js';
 import {
   fallbackTerms,
   healthClosing,
+  healthOpening,
+  healthQuestion,
   healthSystem,
   parseTerms,
   wantsHealthRoute,
@@ -38,7 +40,7 @@ describe('search terms', () => {
       'side effects',
     ]);
   });
-  it('drops a sentence, which could carry something personal', () => {
+  it('drops a sentence, which is not a search term', () => {
     expect(parseTerms('My mother Ana has been taking sertraline since May')).toEqual([]);
   });
   it('falls back on the question’s own words', () => {
@@ -54,16 +56,19 @@ const SOURCE: HealthSource = {
 };
 
 describe('what the health model is told', () => {
-  it('numbers the sources and says to cite them', () => {
+  it('numbers the sources, and asks for citations last', () => {
     const s = healthSystem([SOURCE], false);
     expect(s).toContain('Source [1] Pain Relievers (MedlinePlus (NIH)):');
-    expect(s).toContain('like [1]');
-    expect(s).not.toContain('emergency');
+    expect(s).toContain('over-the-counter limit first');
+    expect(healthQuestion('How much?', [SOURCE])).toContain('like [1]');
   });
-  it('an emergency comes first, and no sources are never hidden', () => {
-    const s = healthSystem([], true);
-    expect(s).toContain('call their local emergency number');
-    expect(s).toContain('from memory');
+  it('nothing found is never hidden', () => {
+    expect(healthSystem([], false)).toContain('from memory');
+    expect(healthQuestion('How much?', [])).toBe('How much?');
+  });
+  it('an emergency opens in the app’s own words', () => {
+    expect(healthOpening(true)).toContain('Call your local emergency number now');
+    expect(healthOpening(false)).toBeUndefined();
   });
 });
 
@@ -77,7 +82,7 @@ describe('how the reply ends', () => {
   });
   it('says so when nothing was cited or nothing was found', () => {
     expect(healthClosing('Take with food.', [SOURCE], 'M')).toContain('did not cite');
-    expect(healthClosing('Take with food.', [], 'M')).toContain('No sources could be reached');
+    expect(healthClosing('Take with food.', [], 'M')).toContain('has nothing on this');
   });
 });
 

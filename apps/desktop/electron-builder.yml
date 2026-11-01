@@ -35,6 +35,10 @@ extraResources:
   - from: resources/skills
     to: skills
     filter: ['**/*']
+  # MedlinePlus topics and FDA drug labels (tools/health-library): a health answer's
+  # sources, on this Mac, so that a question never leaves it.
+  - from: resources/health-library.json.gz
+    to: health-library.json.gz
   # The uv generation worker. gen-service resolves this from `import.meta.url`,
   # which is wrong once it is bundled into the Electron main (it lands on
   # apps/desktop/python/worker.py, which does not exist — every image generation

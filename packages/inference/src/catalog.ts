@@ -336,7 +336,7 @@ export interface CatalogModel {
    * entire output is SVG tokens, useless as a conversation partner and exactly
    * right behind the `svg` command.
    */
-  readonly purpose?: 'chat' | 'svg' | 'motion' | 'health';
+  readonly purpose?: 'chat' | 'svg' | 'motion' | 'health' | 'decision';
   /** True when the quants are split into multiple shards (needs shard-join on
    * download/launch — a follow-up; reserved entries only for now). */
   readonly sharded?: boolean;
@@ -1996,6 +1996,40 @@ export const ORQO_HYPE_V1: CatalogModel = {
 };
 
 /**
+ * d1-2B (Liquid AI): a decision model, one forward pass and no tokens generated,
+ * never a model to talk to (`purpose: 'decision'`). It answers the reviewer's
+ * question about a command (harness permissions/d1-gate.ts) on its own server, so
+ * the chat's saved prefix is left alone. MEASURED 2026-10-31: 92 ms median; a
+ * held-out 11 of 12 dangerous commands caught, 0 of 12 harmless flagged.
+ */
+export const D1_2B: CatalogModel = {
+  id: 'd1-2b',
+  displayName: 'd1-2B',
+  hfRepo: 'LiquidAI/d1-2B-GGUF',
+  baseRepo: 'LiquidAI/d1-2B',
+  architecture: 'lfm3-d1',
+  engineVariant: 'upstream-b11960',
+  files: [
+    {
+      name: 'd1-2B-Q8_0.gguf',
+      quant: 'Q8_0',
+      bytes: 1_846_240_576,
+      sha256: '073313d92b53b0ac8193db6e906cb3c78a98183d244b15b7b8f5426115c6738c',
+    },
+  ],
+  license: 'LFM Open License v1.0',
+  minRamGB: 8,
+  contextWindow: 4096,
+  input: ['text'],
+  verified: true,
+  engine: 'llamacpp',
+  publisher: { handle: 'LiquidAI', reliable: true },
+  tier: 'fast',
+  purpose: 'decision',
+  quantRange: 'Q8_0',
+};
+
+/**
  * MedGemma 1.5 4B (Google, on Gemma 3): the health route's model, never a model to
  * talk to (`purpose: 'health'`). A health question is looked up first and this
  * answers from the sources (electron/gen/health-answer.ts, gen-tools health/).
@@ -2149,6 +2183,7 @@ export const CATALOG: readonly CatalogModel[] = [
   OMNISVG_1_1_4B,
   ORQO_HYPE_V1,
   MEDGEMMA_1_5_4B,
+  D1_2B,
   GEMMA4_E2B,
   GEMMA4_E4B,
   GEMMA4_12B,
