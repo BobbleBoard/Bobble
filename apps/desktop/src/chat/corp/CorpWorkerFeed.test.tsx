@@ -358,6 +358,10 @@ describe('a subagent’s tool shows its RESULT, exactly as the chat does', () =>
         },
       ]),
     );
+    // One line until it is opened, like every step.
+    await act(async () => {
+      (container.querySelector('.pd-chain-step [aria-expanded]') as HTMLElement | null)?.click();
+    });
     const rows = container.querySelectorAll('.pd-websearch-row');
     expect(rows.length).toBe(2);
     expect(container.textContent).toContain('Example Domain');

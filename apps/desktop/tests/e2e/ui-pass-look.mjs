@@ -192,7 +192,7 @@ try {
   check((report.dragClosed?.hits ?? []).length === 0, `no control under a drag strip, sidebar closed: ${report.dragClosed?.hits}`);
   check((report.dragCanvas?.hits ?? []).length === 0, `no control under a drag strip, canvas open: ${report.dragCanvas?.hits}`);
   check(report.projectMenu === undefined || report.projectMenu?.empty === false, 'no empty "No matching projects" row');
-  check((report.canvasWide ?? 0) > 800, `canvas reaches past 800 with the sidebar closed: ${report.canvasWide}`);
+  check(Math.abs((report.canvasWide ?? 0) - 1008) < 4, `the canvas reaches 70% with the sidebar closed: ${report.canvasWide}`);
   check((report.canvasBack ?? 999) <= 760, `and comes back to 760 with it open: ${report.canvasBack}`);
   check(report.nav1?.back === true, 'Back is live after moving');
   check(report.nav2?.forward === true, 'Forward is live after going back');

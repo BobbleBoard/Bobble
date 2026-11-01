@@ -125,7 +125,12 @@ describe('CorpChatStream — pushed deltas stream like the normal chat', () => {
     expect(container.querySelector('.pd-chain-steps')).not.toBeNull();
     const thinkingStep = container.querySelector('.pd-chain-step[data-kind="thinking"]');
     expect(thinkingStep).not.toBeNull();
-    // The live thought text streams inside the step (un-clamped).
+    // One line until it is opened; the live thought streams inside it then.
+    const header = thinkingStep?.querySelector('[aria-expanded]') as HTMLElement | null;
+    expect(header?.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => {
+      header?.click();
+    });
     expect(container.querySelector('.pd-chain-thought')?.textContent).toContain(
       'weighing the approach',
     );

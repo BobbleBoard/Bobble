@@ -995,3 +995,18 @@ button.pd-chain-step-row:hover .pd-chain-step-chevron {
   object-fit: contain;
   display: block;
 }
+
+/* The > appears on the row you are pointing at, and stays on one that is open. The row
+   itself is the button, so a chain reads as a plain list until you reach for it. */
+.pd-chain-step-chevron {
+  opacity: 0;
+  transition:
+    rotate var(--pd-duration-base) var(--pd-easing-standard),
+    opacity var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-chain-step-chevron[data-expanded="true"],
+.pd-chain-step-row:hover .pd-chain-step-chevron,
+.pd-chain-step-row:focus-visible .pd-chain-step-chevron,
+.pd-chain-step-disclose:focus-visible .pd-chain-step-chevron {
+  opacity: 1;
+}

@@ -26,7 +26,6 @@ export function officeChromeCss(dark: boolean): string {
   const rule = dark ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.08)';
   const handle = dark ? '#2c2c2e' : '#ffffff';
   const handleEdge = dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)';
-  const handleShadow = dark ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.14)';
   return `
 /* What is not ours to show. */
 .autosave-toggle, .qa-sep, #pd-toolbar-toggle { display: none !important; }
@@ -141,10 +140,11 @@ html[${TRAY_ATTR}="bottom"] .slide-list {
   overflow-x: auto !important;
   overflow-y: hidden !important;
   border-right: 0 !important;
-  border-top: 0 !important;
+  border-top: 1px solid ${handleEdge} !important;
 }
 html[${TRAY_ATTR}="bottom"] .slide-list .thumb { flex: none; margin: 0 !important; }
-.slide-list { border-right: 0 !important; }
+.slide-list { background: ${handle} !important; border-right: 1px solid ${handleEdge} !important; }
+html[${TRAY_ATTR}="bottom"] .slide-list { border-right: 0 !important; }
 .slide-list .thumb { background: transparent !important; border-width: 1px !important; border-color: ${rule} !important; border-radius: 6px !important; }
 .slide-list .thumb.active { border-color: var(--accent, ${handleEdge}) !important; }
 
@@ -159,11 +159,10 @@ html[${TRAY_ATTR}="bottom"] .slide-list .thumb { flex: none; margin: 0 !importan
   border: 1px solid ${handleEdge};
   background: ${handle};
   color: inherit;
-  box-shadow: 0 1px 4px ${handleShadow};
   cursor: pointer;
-  opacity: 0.86;
 }
-.pd-tray-btn:hover { opacity: 1; }
+.pd-tray-btn:hover svg { opacity: 1; }
+.pd-tray-btn svg { opacity: 0.72; }
 .pd-tray-btn svg { width: 14px; height: 14px; }
 `.trim();
 }
@@ -323,13 +322,14 @@ export function officeChromeScript(): string {
     const edge = (el, s) => Object.assign(el.style, s);
     if (where === 'bottom') {
       const tray = tucked() || !list ? 0 : list.getBoundingClientRect().height;
-      const bottom = box.bottom - tray;
+      // One pixel over the tray's edge: the tab covers the line, and the two are one shape.
+      const bottom = box.bottom - tray + (tucked() ? 0 : 1);
       const mid = (box.left + box.right) / 2;
       h.innerHTML = SVG(tucked() ? CHEVRON.up : CHEVRON.down);
       edge(h, { left: (mid - 22) + 'px', top: (bottom - 18) + 'px', width: '44px', height: '18px', borderRadius: '9px 9px 0 0', borderBottom: '0' });
       edge(d, { left: (mid + 26) + 'px', top: (bottom - 18) + 'px', width: '22px', height: '18px', borderRadius: '9px 9px 0 0', borderBottom: '0' });
     } else {
-      const left = tucked() || !list ? box.left : list.getBoundingClientRect().right;
+      const left = tucked() || !list ? box.left : list.getBoundingClientRect().right - 1;
       const mid = (box.top + box.bottom) / 2;
       h.innerHTML = SVG(tucked() ? CHEVRON.right : CHEVRON.left);
       edge(h, { left: left + 'px', top: (mid - 22) + 'px', width: '18px', height: '44px', borderRadius: '0 9px 9px 0', borderLeft: '0', borderBottom: '' });

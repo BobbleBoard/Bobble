@@ -40,11 +40,11 @@ interface CanvasUiState {
 /**
  * How wide the canvas may go. The user (2026-11-01): "when the left sidebar is collapsed
  * you can make the canvas area drag out distance able to be further than it is right now
- * (maybe an 80/20 split)". With the sidebar open, the chat is already sharing the window.
+ * (then: "maybe go for 70/30 split instead actually 80/20 looks a bit cramped"). With the sidebar open, the chat is already sharing the window.
  */
 export function canvasMaxWidth(sidebarOpen: boolean, windowWidth: number): number {
   if (sidebarOpen) return CANVAS_MAX_WIDTH;
-  return Math.max(CANVAS_MAX_WIDTH, Math.round(windowWidth * 0.8));
+  return Math.max(CANVAS_MAX_WIDTH, Math.round(windowWidth * 0.7));
 }
 
 export const useCanvasStore = create<CanvasUiState>((set) => ({

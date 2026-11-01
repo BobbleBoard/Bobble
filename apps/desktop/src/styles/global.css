@@ -11894,11 +11894,19 @@ body[data-media-expanded="true"] .pd-studio-compose {
   background-color: var(--pd-bg-base);
 }
 :root[data-vibrant="true"] .pd-sidebar {
-  background: color-mix(in srgb, var(--pd-bg-base) 56%, transparent);
-  /* Whatever shows through, the words stay solid: the muted steps are pulled up a
-     notch here, as the panel behind them now varies. */
-  --pd-text-muted: color-mix(in srgb, var(--pd-text-primary) 72%, var(--pd-bg-base));
-  --pd-text-secondary: color-mix(in srgb, var(--pd-text-primary) 88%, var(--pd-bg-base));
+  background: color-mix(in srgb, var(--pd-bg-base) 64%, transparent);
+  /*
+   * WORDS ON GLASS. The user (2026-11-01), a real window over a dark wallpaper: "the text
+   * in the left sidebar here looks faded for some reason even if it technically isn't".
+   * Over that wallpaper the panel lands on mid-grey, where a grey word has nowhere to go
+   * (MEASURED off the shot: panel near #9c9c9e, labels about 3.3:1). So on glass every word
+   * is drawn from the primary ink, the quiet ones only a little lighter, and at the
+   * heavier of the two renderings, since the page's thin antialiased text is for opaque
+   * surfaces.
+   */
+  --pd-text-secondary: var(--pd-text-primary);
+  --pd-text-muted: color-mix(in srgb, var(--pd-text-primary) 84%, var(--pd-bg-base));
+  -webkit-font-smoothing: auto;
 }
 
 /* The safety note under a health question (MedicalNotice). Prominent by colour

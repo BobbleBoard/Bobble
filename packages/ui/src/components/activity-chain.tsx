@@ -670,9 +670,15 @@ export function activitySummary(
 /* Step classification + content by kind                               */
 /* ------------------------------------------------------------------ */
 
-/** thinking + search render their content inline (no click) inside an open chain. */
-function isInlineKind(kind: ActivityStepKind): boolean {
-  return kind === 'thinking' || kind === 'search';
+/**
+ * NOTHING RENDERS OPEN BY ITSELF. The user (2026-11-01): "for tool calls and thinking we
+ * want to do one more layer of collapsing for readability … collapse these to each an
+ * expandable button from their header plus a > on hover so each thinking and tool block
+ * can be expanded individually but they can mostly be all seen at once". A chain of two
+ * hundred steps is then two hundred lines you can read down, not a wall of thoughts.
+ */
+function isInlineKind(_kind: ActivityStepKind): boolean {
+  return false;
 }
 
 function basename(path: string): string {
@@ -1868,7 +1874,7 @@ export const ActivityStep = forwardRef<HTMLDivElement, ActivityStepProps>(functi
                     {detail}
                   </div>
                 ) : null}
-                <StepContent step={data} />
+                <StepContent step={data} live={live} />
               </div>
             ) : null}
           </div>
@@ -2112,7 +2118,10 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
     if (autoExpandLive && active && !wasActive.current) setUserChose(false);
     wasActive.current = active;
   }, [active, autoExpandLive]);
-  const [openStep, setOpenStep] = useState<number | null>(defaultOpenStep ?? null);
+  /* As many open as you like: each row is its own. */
+  const [openSteps, setOpenSteps] = useState<ReadonlySet<number>>(
+    () => new Set(defaultOpenStep !== undefined ? [defaultOpenStep] : []),
+  );
 
   const running = steps.some((s) => s.status === 'running');
   /*
@@ -2194,7 +2203,7 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
     if (foldedOnDone.current || userChose) return;
     foldedOnDone.current = true;
     setInternalExpanded(false);
-    setOpenStep(null);
+    setOpenSteps(new Set());
   }, [doneNow, userChose]);
 
   useEffect(() => {
@@ -2236,7 +2245,13 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
     }
     onExpandedChange?.(next);
   };
-  const toggleStep = (index: number) => setOpenStep((cur) => (cur === index ? null : index));
+  const toggleStep = (index: number) =>
+    setOpenSteps((cur) => {
+      const next = new Set(cur);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
   /* What a row's handlers act on: always this render's props (see ChainRow). */
   const latest = useRef({ steps, onOpenCanvas, onOpenFile });
   latest.current = { steps, onOpenCanvas, onOpenFile };
@@ -2305,7 +2320,7 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
               <ChainRow
                 key={key}
                 data={step}
-                expanded={openStep === index}
+                expanded={openSteps.has(index)}
                 live={active}
                 onToggle={() => toggleStep(index)}
                 onOpenCanvas={() =>

@@ -62,7 +62,7 @@ describe('ActivityStep — primary arg surfaced inline', () => {
     expect(html).toContain('cat src/app.ts');
   });
 
-  it('surfaces a search query inline without turning the row into a disclosure', () => {
+  it('surfaces a search query on a row that opens to its results', () => {
     const html = render({
       kind: 'search',
       label: 'Searched the web',
@@ -70,8 +70,8 @@ describe('ActivityStep — primary arg surfaced inline', () => {
       results: [{ title: 'Tokyo', url: 'https://example.com', domain: 'example.com' }],
     });
     expect(html).toContain('weather in tokyo');
-    // Search renders its results inline (always open) — no click-to-reveal chevron.
-    expect(html).not.toContain('pd-chain-step-chevron');
+    // A header you can open, like every other step: the results wait behind it.
+    expect(html).toContain('pd-chain-step-chevron');
   });
 
   it('still surfaces the arg while running, before any result exists', () => {
@@ -407,14 +407,17 @@ describe('ActivityStep — reveals for the rows that used to be dead', () => {
   });
 
   it('an empty search shows the query and the backend note that explains it', () => {
-    const html = render({
-      kind: 'search',
-      label: 'Searched the web',
-      detail: 'tokyo weather',
-      query: 'tokyo weather',
-      results: [],
-      note: 'search backend rate-limited',
-    });
+    const html = render(
+      {
+        kind: 'search',
+        label: 'Searched the web',
+        detail: 'tokyo weather',
+        query: 'tokyo weather',
+        results: [],
+        note: 'search backend rate-limited',
+      },
+      true,
+    );
     expect(html).toContain('tokyo weather');
     expect(html).toContain('search backend rate-limited');
   });
