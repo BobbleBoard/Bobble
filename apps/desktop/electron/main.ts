@@ -371,7 +371,7 @@ function createMainWindow(): BrowserWindow {
     ...(process.platform === 'darwin'
       ? {
           vibrancy: 'sidebar' as const,
-          visualEffectState: 'followWindow' as const,
+          visualEffectState: 'active' as const,
           backgroundColor: '#00000000',
         }
       : { backgroundColor: '#262624' }),

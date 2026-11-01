@@ -47,7 +47,7 @@ describe('createCanvasDragResize gesture (round-14 #8)', () => {
       setCanvasOpen: vi.fn(),
       cleanup: vi.fn(),
     };
-    return { cb, drag: createCanvasDragResize(START_X, START_W, cb) };
+    return { cb, drag: createCanvasDragResize(START_X, START_W, cb, CANVAS_MAX_WIDTH) };
   }
 
   // Drag the handle RIGHT far enough that next drops past the collapse threshold.

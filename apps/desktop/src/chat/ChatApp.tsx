@@ -19,6 +19,8 @@ import type { Model } from '@bobble/engine';
 import {
   Glyph,
   IconButton,
+  IconChevronLeft,
+  IconChevronRight,
   IconGears,
   IconOverview,
   IconSettings,
@@ -35,7 +37,7 @@ import { CHROME_LEFT, TOP_BAR_HEIGHT } from '../../electron/window-chrome';
 import { conversationNameFrom } from '../../electron/workspace/project-dir';
 import { lazyRoute } from '../RouteBoundary';
 import type { SettingsSection } from '../settings/SettingsView';
-import { registerCanvasController, useCanvasStore } from '../state/canvas-store';
+import { canvasMaxWidth, registerCanvasController, useCanvasStore } from '../state/canvas-store';
 import { productionHome } from '../state/chat-jobs';
 import { useChildAgentStore } from '../state/child-agent-store';
 import { resetCorpChildren, syncCorpChildren } from '../state/corp-child-bridge';
@@ -47,6 +49,7 @@ import {
 } from '../state/corp-connect';
 import { useCorpStore } from '../state/corp-store';
 import { useModalityStore } from '../state/modality-store';
+import { useNavHistory } from '../state/nav-history';
 import { useOverviewStore } from '../state/overview-store';
 import {
   getModels,
@@ -361,6 +364,27 @@ export function ChatApp({
   useHarnessTitleSync();
   const [piModels, setPiModels] = useState<Model[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const canBack = useNavHistory((s) => s.at > 0);
+  const canForward = useNavHistory((s) => s.at < s.places.length - 1);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (!e.metaKey || e.altKey || e.shiftKey || e.ctrlKey) return;
+      if (e.key === '[') useNavHistory.getState().back();
+      else if (e.key === ']') useNavHistory.getState().forward();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  // How far the canvas may go depends on whether the sidebar is taking its share.
+  useEffect(() => {
+    const apply = (): void =>
+      useCanvasStore.getState().setMaxWidth(canvasMaxWidth(sidebarOpen, window.innerWidth));
+    apply();
+    window.addEventListener('resize', apply);
+    return () => window.removeEventListener('resize', apply);
+  }, [sidebarOpen]);
 
   /*
    * The corner beside the traffic lights publishes its own width, so the
@@ -1186,6 +1210,28 @@ export function ChatApp({
                 className="[-webkit-app-region:no-drag] pd-focusable flex h-8 w-8 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-bg-hover hover:text-text-primary"
               >
                 <IconSidebar size={16} />
+              </button>
+              <button
+                type="button"
+                aria-label="Back"
+                title="Back (⌘[)"
+                data-testid="nav-back"
+                disabled={!canBack}
+                onClick={() => useNavHistory.getState().back()}
+                className="pd-nav-step [-webkit-app-region:no-drag] pd-focusable"
+              >
+                <IconChevronLeft size={16} />
+              </button>
+              <button
+                type="button"
+                aria-label="Forward"
+                title="Forward (⌘])"
+                data-testid="nav-forward"
+                disabled={!canForward}
+                onClick={() => useNavHistory.getState().forward()}
+                className="pd-nav-step [-webkit-app-region:no-drag] pd-focusable"
+              >
+                <IconChevronRight size={16} />
               </button>
               {/*
                 THE TASKS YOU LEFT, immediately right of the toggle and in the

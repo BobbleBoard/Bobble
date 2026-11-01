@@ -810,6 +810,29 @@ export class NativeSurfaces {
    * pick that switches tabs leaves visibility to the normal mount/rect path.
    */
   setOverlayOpen(open: boolean): void {
+    this.#menuOver = open;
+    this.#lowerOrRaise();
+  }
+
+  /**
+   * A dialog over the whole window (Settings, the search, an intro). The user
+   * (2026-11-01), a shot of Settings cut off by the office viewer: "this layering issue
+   * is not good". Same answer as a menu: the view lowers, and its last frame stays in
+   * its place for the dialog to dim.
+   */
+  setCoveredByDialog(covered: boolean): void {
+    this.#dialogOver = covered;
+    this.#lowerOrRaise();
+  }
+
+  #menuOver = false;
+  #dialogOver = false;
+  #lowered = false;
+
+  #lowerOrRaise(): void {
+    const open = this.#menuOver || this.#dialogOver;
+    if (open === this.#lowered) return;
+    this.#lowered = open;
     const activeId = this.#controller.getState().activeTabId;
     if (activeId === null) return;
     const tab = this.#tab(activeId);
@@ -1218,6 +1241,8 @@ export interface NativeSurfacesApi {
   handlers: CanvasTabsHandlers;
   /** The `+` new-tab menu opened/closed — lower/raise the active browser view. */
   setOverlayOpen: (open: boolean) => void;
+  /** A window-wide dialog is up: the view lowers under it, leaving its last frame. */
+  setCoveredByDialog: (covered: boolean) => void;
   /** The canvas panel opened/closed — hide every native browser view on close,
    * re-show the active one on open (round-14 close bug). */
   setPanelOpen: (open: boolean) => void;
@@ -1335,5 +1360,9 @@ export function useNativeSurfaces(controller: CanvasController): NativeSurfacesA
   // don't re-fire every render.
   const setOverlayOpen = useCallback((open: boolean) => manager.setOverlayOpen(open), [manager]);
   const setPanelOpen = useCallback((open: boolean) => manager.setPanelOpen(open), [manager]);
-  return { handlers: manager.handlers, setOverlayOpen, setPanelOpen };
+  const setCoveredByDialog = useCallback(
+    (covered: boolean) => manager.setCoveredByDialog(covered),
+    [manager],
+  );
+  return { handlers: manager.handlers, setOverlayOpen, setPanelOpen, setCoveredByDialog };
 }

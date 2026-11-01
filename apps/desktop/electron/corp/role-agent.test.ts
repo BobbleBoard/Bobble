@@ -310,11 +310,11 @@ describe('createStepCapCounter — the hard tool-call cap', () => {
 });
 
 describe('bashDenylistGate — the rule-based scary-bash denylist (spec §9)', () => {
-  it('BLOCKS a known-dangerous bash command with the matched rule reason', () => {
+  it('BLOCKS a known-dangerous bash command, and says why in words', () => {
     const decision = bashDenylistGate('bash', { command: 'rm -rf /' });
     expect(decision).toEqual({
       block: true,
-      reason: 'blocked by denylist: matches blocked phrase "rm -rf /"',
+      reason: 'blocked by denylist: could delete or change something that is hard to undo',
     });
   });
 

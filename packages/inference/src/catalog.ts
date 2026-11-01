@@ -1734,6 +1734,13 @@ const LFM3_1_7B: CatalogModel = {
   architecture: 'lfm3',
   engineVariant: 'upstream-b11960',
   files: [
+    // Under 4B, Q8: the user, 2026-11-01. There is little in a model this size to lose.
+    {
+      name: 'LFM3-1.7B-Q8_0.gguf',
+      bytes: 1_846_238_496,
+      quant: 'Q8_0',
+      sha256: '8f6b24182258205e9e01e21f1f24a1f208c1e8115578825d202ce39976af20b6',
+    },
     {
       name: 'LFM3-1.7B-Q4_K_M.gguf',
       bytes: 1_099_627_808,
@@ -1762,6 +1769,12 @@ const LFM3_OMNI_2B: CatalogModel = {
   engineVariant: 'upstream-b11960',
   files: [
     {
+      name: 'LFM3-Omni-2B-Q8_0.gguf',
+      bytes: 1_846_240_768,
+      quant: 'Q8_0',
+      sha256: '59118f661eaacb93d204723d76355b53347f0940b508c11412f6290fd49158d4',
+    },
+    {
       name: 'LFM3-Omni-2B-Q4_K_M.gguf',
       bytes: 1_099_630_080,
       quant: 'Q4_K_M',
@@ -1769,10 +1782,10 @@ const LFM3_OMNI_2B: CatalogModel = {
     },
   ],
   mmproj: {
-    name: 'mmproj-LFM3-Omni-2B-Q4_K_M.gguf',
-    bytes: 291_586_720,
-    quant: 'Q4_K_M',
-    sha256: '0a746c0794782a16d4456b230c2a0b5888a2d94a6677211edbed7d7a4177a39a',
+    name: 'mmproj-LFM3-Omni-2B-Q8_0.gguf',
+    bytes: 506_842_528,
+    quant: 'Q8_0',
+    sha256: '8a25f9d1931244429de404fccacfb7fb933970a36aa5688d2f5069f29c6b27b1',
   },
   license: 'LFM Open License v1.0',
   minRamGB: 4,
@@ -1799,6 +1812,13 @@ const SPARK_X26_1_7B: CatalogModel = {
   architecture: 'spark2_5',
   engineVariant: 'upstream-b11756',
   files: [
+    // Under 4B, Q8: the user, 2026-11-01. There is little in a model this size to lose.
+    {
+      name: 'Spark-X2.6-1.7B-Q8_0.gguf',
+      bytes: 1_820_113_440,
+      quant: 'Q8_0',
+      sha256: '8d96279c95ae2be111576f3f599880598be0922efee15069b4d7e4dd96ef6ed4',
+    },
     {
       name: 'Spark-X2.6-1.7B-Q4_K_M.gguf',
       bytes: 1_768_720_512,

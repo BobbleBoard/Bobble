@@ -147,14 +147,21 @@ export function ProjectPicker({
   // Keep the placement correct if the window resizes / scrolls while open.
   useEffect(() => {
     if (!open) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || naming) return;
+      event.preventDefault();
+      setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
     const update = (): void => setPos(placeProjectMenu(chipRef.current));
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
     return () => {
       window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, true);
+      window.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, naming]);
 
   const activeProject = active != null ? projects.find((p) => p.id === active) : undefined;
   const filtered = useMemo(() => {
@@ -192,45 +199,47 @@ export function ProjectPicker({
               role="menu"
               style={pos ? menuStyle(pos) : undefined}
             >
-              <div className="pd-project-search">
-                <IconSearch size={14} />
-                <input
-                  className="pd-project-search-input"
-                  type="text"
-                  placeholder="Search projects"
-                  aria-label="Search projects"
-                  value={query}
-                  onChange={(event) => {
-                    setQuery(event.target.value);
-                    onSearch?.(event.target.value);
-                  }}
-                />
-              </div>
-              {filtered.length > 0 ? (
-                filtered.map((project) => (
-                  <button
-                    key={project.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={project.id === active}
-                    className={`pd-menu-item${project.id === active ? ' pd-menu-item--current' : ''}`}
-                    onClick={() => pick(() => onSelect(project.id))}
-                  >
-                    <span className="pd-menu-icon" aria-hidden="true">
-                      <IconFolder size={16} />
-                    </span>
-                    <span className="pd-project-name">{project.name}</span>
-                    {project.id === active ? (
-                      <span className="pd-menu-check" aria-hidden="true">
-                        <IconCheck size={14} />
+              {projects.length > 0 ? (
+                <div className="pd-project-search">
+                  <IconSearch size={14} />
+                  <input
+                    className="pd-project-search-input"
+                    type="text"
+                    placeholder="Search projects"
+                    aria-label="Search projects"
+                    value={query}
+                    onChange={(event) => {
+                      setQuery(event.target.value);
+                      onSearch?.(event.target.value);
+                    }}
+                  />
+                </div>
+              ) : null}
+              {filtered.length > 0
+                ? filtered.map((project) => (
+                    <button
+                      key={project.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={project.id === active}
+                      className={`pd-menu-item${project.id === active ? ' pd-menu-item--current' : ''}`}
+                      onClick={() => pick(() => onSelect(project.id))}
+                    >
+                      <span className="pd-menu-icon" aria-hidden="true">
+                        <IconFolder size={16} />
                       </span>
-                    ) : null}
-                  </button>
-                ))
-              ) : (
-                <p className="pd-project-empty">No matching projects</p>
-              )}
-              <div className="pd-menu-separator" aria-hidden="true" />
+                      <span className="pd-project-name">{project.name}</span>
+                      {project.id === active ? (
+                        <span className="pd-menu-check" aria-hidden="true">
+                          <IconCheck size={14} />
+                        </span>
+                      ) : null}
+                    </button>
+                  ))
+                : null}
+              {filtered.length > 0 ? (
+                <div className="pd-menu-separator" aria-hidden="true" />
+              ) : null}
               {naming ? (
                 <div className="pd-menu-item pd-project-new">
                   <span className="pd-menu-icon" aria-hidden="true">

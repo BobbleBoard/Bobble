@@ -109,8 +109,8 @@
   visibility: hidden;
 }
 .pd-qm-dl {
-  height: 22px;
-  padding-inline: 10px;
+  height: 26px;
+  padding-inline: 12px;
   border: 0;
   border-radius: 999px;
   background: var(--pd-accent-primary);
@@ -252,9 +252,10 @@
   align-items: center;
   gap: 8px;
   min-height: calc(var(--pd-row-height) - 2px);
-  margin: 0 calc(-1 * var(--pd-menu-padding)) 4px;
-  padding: 0 calc(9px + var(--pd-menu-padding)) 4px;
-  border-bottom: 1px solid var(--pd-border-default);
+  margin: 0 0 4px;
+  padding: 0 9px;
+  border-radius: var(--pd-radius-md);
+  background: var(--pd-bg-hover);
   color: var(--pd-text-muted);
 }
 .pd-quickmenu-search > .pd-icon {

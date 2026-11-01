@@ -348,8 +348,8 @@
   content: "";
   position: absolute;
   top: -8px;
-  right: -8px;
-  left: -8px;
+  right: 0;
+  left: 0;
   height: 1px;
   background: var(--pd-border-subtle);
   pointer-events: none;

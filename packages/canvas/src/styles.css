@@ -335,6 +335,20 @@
   opacity: 0;
 }
 
+/*
+ * A NEIGHBOUR'S HOVER STOPS SHORT OF THE SELECTED TAB'S FLARE. The user (2026-11-01):
+ * "white squares in the corners of tabs when hovering others". A flare is a square box:
+ * pane colour, with the strip's colour and the arc drawn inside it. It reaches a flare's
+ * width past the tab, the gap between tabs is narrower than that, and so it lay on top
+ * of the neighbour's rounded hover fill as a pale square. The neighbours keep clear.
+ */
+.pd-canvas-tab-slot:has(.pd-canvas-tab[data-active]) + .pd-canvas-tab-slot {
+  margin-left: var(--pd-canvas-tab-flare);
+}
+.pd-canvas-tab-slot:has(+ .pd-canvas-tab-slot .pd-canvas-tab[data-active]) {
+  margin-right: var(--pd-canvas-tab-flare);
+}
+
 /* The new-tab `+` — now the RIGHTMOST element of the tab strip (a direct child of
  * the tab bar, after the scrolling tab list), always visible and vertically
  * centred against the tabs. */
@@ -1260,9 +1274,10 @@
   display: flex;
   align-items: center;
   gap: var(--pd-space-xs);
-  padding: var(--pd-space-xs) var(--pd-space-sm) var(--pd-space-sm);
+  padding: var(--pd-space-xs) var(--pd-space-sm);
   margin-bottom: var(--pd-space-xs);
-  border-bottom: 1px solid var(--pd-border-subtle);
+  border-radius: var(--pd-radius-md);
+  background: var(--pd-bg-hover);
   color: var(--pd-text-muted);
 }
 

@@ -22,8 +22,9 @@ import { startTaskRunner } from './scheduled/tasks-store';
 import { type SettingsSection, SettingsView } from './settings/SettingsView';
 import { placeOf, useActivePlace } from './state/active-place';
 import { type NavTarget, navHandler, setNavAllowList, useAppNavStore } from './state/app-nav-store';
-import { exitModality, useModalityStore } from './state/modality-store';
-import { newSession } from './state/pi-connect';
+import { exitModality, type Modality, useModalityStore } from './state/modality-store';
+import { useNavHistory } from './state/nav-history';
+import { newSession, switchSession } from './state/pi-connect';
 import { usePiStore } from './state/pi-slice';
 import { applyThemeAttributes, useThemeStore } from './store/theme';
 import { GuidedTour } from './tour/GuidedTour';
@@ -282,6 +283,20 @@ export function App() {
    * re-bound every render (it closes over `openSettings`), the subscription
    * once.
    */
+  const openChat = usePiStore((s) => s.session?.sessionFile ?? null);
+  useEffect(() => {
+    useNavHistory.getState().report({ view, studio: modalityView, chat: openChat });
+  }, [view, modalityView, openChat]);
+  useEffect(() => {
+    useNavHistory.getState().setGo((place) => {
+      setSettingsOpen(false);
+      setView(place.view as MainView);
+      useModalityStore.getState().setView(place.studio as Modality);
+      if (place.chat !== null && place.chat !== usePiStore.getState().session?.sessionFile) {
+        void switchSession(place.chat);
+      }
+    });
+  }, []);
   const handleNav = useRef<(target: NavTarget) => void>(() => undefined);
   handleNav.current = (target) => {
     switch (target.kind) {

@@ -11894,7 +11894,11 @@ body[data-media-expanded="true"] .pd-studio-compose {
   background-color: var(--pd-bg-base);
 }
 :root[data-vibrant="true"] .pd-sidebar {
-  background: color-mix(in srgb, var(--pd-bg-base) 74%, transparent);
+  background: color-mix(in srgb, var(--pd-bg-base) 56%, transparent);
+  /* Whatever shows through, the words stay solid: the muted steps are pulled up a
+     notch here, as the panel behind them now varies. */
+  --pd-text-muted: color-mix(in srgb, var(--pd-text-primary) 72%, var(--pd-bg-base));
+  --pd-text-secondary: color-mix(in srgb, var(--pd-text-primary) 88%, var(--pd-bg-base));
 }
 
 /* The safety note under a health question (MedicalNotice). Prominent by colour
@@ -11935,4 +11939,84 @@ body[data-media-expanded="true"] .pd-studio-compose {
   font-size: var(--pd-font-size-footnote, 13px);
   line-height: 1.45;
   color: var(--pd-text-secondary);
+}
+
+/*
+ * A DRAG STRIP ONLY WHERE IT CAN BE SEEN. The user (2026-11-01): "sometimes … the tabs in
+ * the canvas and some other top left controls are in some place unclickable, there's
+ * something invisible blocking the hover effect and click". Chromium builds the window's
+ * drag regions from layout and does not clip them, so a closed panel's strip stays live
+ * where the panel is parked. macOS takes those events before the page sees them, so hover
+ * dies too, and a test clicking through CDP never notices. Closed means no strip.
+ */
+.pd-sidebar-slot[data-open="false"] .pd-sidebar-tl,
+.pd-overview[data-open="false"] .pd-overview-drag {
+  -webkit-app-region: no-drag;
+}
+/* And the things on the top row say so themselves: last in paint order, they win. */
+.pd-canvas-tabs,
+.pd-canvas-rail {
+  -webkit-app-region: no-drag;
+}
+
+/* Back and forward, beside the sidebar's toggle. */
+.pd-nav-step {
+  display: flex;
+  width: 26px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--pd-radius-md);
+  color: var(--pd-text-muted);
+  transition: background-color var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-nav-step:hover:not(:disabled) {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.pd-nav-step:disabled {
+  opacity: 0.35;
+}
+
+/*
+ * LINES THAT STOP SHORT OF THE EDGES. The user (2026-11-01): "clean up a lot of solid edge
+ * to edge horizontal lines". Same box, same 1px of layout, so nothing moves: only the
+ * line's own ends draw in.
+ */
+.pd-task-tray-foot,
+.pd-palette-field,
+.pd-search-tabs,
+.pd-search-foot,
+.pd-engine-head,
+.pd-engine-vision,
+.pd-engine-section,
+.pd-code-theme-search,
+.pd-qm-namefield,
+.pd-ctx-group,
+.pd-ctx-footer,
+.pd-file-tree-filter {
+  border-image: linear-gradient(
+      to right,
+      transparent 12px,
+      var(--pd-border-subtle) 12px,
+      var(--pd-border-subtle) calc(100% - 12px),
+      transparent calc(100% - 12px)
+    )
+    1;
+}
+
+/* The bar under the composer, when the chat is down to a narrow column: the folder keeps
+   its icon and gives up its name, rather than the two sides running into each other. */
+.pd-composer-bar {
+  container-type: inline-size;
+}
+.pd-composer-bar-left,
+.pd-composer-bar-right {
+  min-width: 0;
+}
+@container (max-width: 300px) {
+  .pd-composer-bar .pd-project-chip-label,
+  .pd-composer-bar .pd-composer-bar-center {
+    display: none;
+  }
 }

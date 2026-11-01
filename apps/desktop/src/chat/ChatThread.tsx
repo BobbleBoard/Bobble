@@ -30,7 +30,6 @@ import {
   MessageActions,
   MessageRow,
   ScrollArea,
-  Spinner,
   Thread,
   writeClipboardText,
 } from '@bobble/ui';
@@ -145,7 +144,7 @@ function threadItemId(item: RenderItem): string {
 }
 
 /** Coalesce consecutive assistant messages (no user turn between) into groups. */
-function toRenderItems(messages: ChatMsg[], claimed: Set<string>): RenderItem[] {
+function toRenderItems(messages: ChatMsg[], claimed: Set<string>, live: boolean): RenderItem[] {
   const items: RenderItem[] = [];
   let group: AssistantMsg[] = [];
   const flush = () => {
@@ -161,6 +160,11 @@ function toRenderItems(messages: ChatMsg[], claimed: Set<string>): RenderItem[] 
     // result rows between the agent-iteration messages) — it must NOT split the
     // group, or each iteration's tool would render as its own chain.
     if (m.kind === 'toolResult' && claimed.has(m.toolCallId)) continue;
+    /* A result whose call this view does not have, while the turn is running, is not
+       news to anyone: the turn goes on and the model is reading it. MEASURED 2026-10-31:
+       the office tool's report ("Made a 4-slide deck (midnight): /private/var/…") split
+       the turn in two and floated above the input as raw text. */
+    if (m.kind === 'toolResult' && live) continue;
     flush();
     if (m.kind === 'user') items.push({ kind: 'user', message: m });
     else if (m.kind === 'bashExec') items.push({ kind: 'bash', message: m });
@@ -882,7 +886,7 @@ export function ChatThread() {
   /* Cards a feature hangs under a turn (./thread-slots.ts) — none until one
      registers, and then the row renders exactly as below plus the slot. */
   const threadSlotDefs = useThreadSlots();
-  const items = toRenderItems(messages, claimed);
+  const items = toRenderItems(messages, claimed, turnLive);
   /* The row the live turn is writing into: the last one, when it is the
      assistant's (a user row after it means the reply has not begun). */
   const liveItemIndex = turnLive && items.at(-1)?.kind === 'assistant' ? items.length - 1 : -1;
@@ -1305,7 +1309,7 @@ export function ChatThread() {
                   icon={<IconTerminal size={14} />}
                   label={message.toolName}
                 >
-                  <pre className="whitespace-pre-wrap pt-1 text-code text-text-secondary">
+                  <pre className="whitespace-pre-wrap break-words pt-1 text-code text-text-secondary">
                     {message.text || '(no output)'}
                   </pre>
                 </ActivityRow>

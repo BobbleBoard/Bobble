@@ -6,7 +6,7 @@
  *
  * Pure so the threshold is unit-testable independent of the drag wiring.
  */
-import { CANVAS_MAX_WIDTH, CANVAS_MIN_WIDTH } from '../../state/canvas-store';
+import { CANVAS_MIN_WIDTH } from '../../state/canvas-store';
 
 /** The rail closes once the (unclamped) dragged width drops below this — half of
  * the canvas minimum width. */
@@ -50,6 +50,7 @@ export function createCanvasDragResize(
   startX: number,
   startWidth: number,
   cb: CanvasDragResizeCallbacks,
+  maxWidth: number,
 ): { move: (clientX: number) => void; up: () => void } {
   let willClose = false;
   let committed = false;
@@ -57,10 +58,10 @@ export function createCanvasDragResize(
     const next = startWidth + (startX - clientX);
     willClose = shouldCollapseOnResize(next);
     // Live preview may go below min (down toward 0) so the collapse is visible.
-    cb.setDragWidth(Math.max(0, Math.min(CANVAS_MAX_WIDTH, next)));
+    cb.setDragWidth(Math.max(0, Math.min(maxWidth, next)));
     // Only remember widths at/above the minimum — an over-drag must not persist.
     if (next >= CANVAS_MIN_WIDTH) {
-      cb.setSideWidth(Math.max(CANVAS_MIN_WIDTH, Math.min(CANVAS_MAX_WIDTH, next)));
+      cb.setSideWidth(Math.max(CANVAS_MIN_WIDTH, Math.min(maxWidth, next)));
     }
   };
   const up = (): void => {

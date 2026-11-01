@@ -16,6 +16,8 @@ const CANVAS_DEFAULT_WIDTH = 440;
 interface CanvasUiState {
   sideWidth: number;
   setSideWidth: (width: number) => void;
+  maxWidth: number;
+  setMaxWidth: (width: number) => void;
   /**
    * App-owned desired open/closed state of the canvas rail. The persistent
    * top-right toggle (round-7) drives this so the canvas can be opened/closed
@@ -35,11 +37,24 @@ interface CanvasUiState {
   swapEpoch: number;
 }
 
-const clampWidth = (w: number): number => Math.max(CANVAS_MIN_WIDTH, Math.min(CANVAS_MAX_WIDTH, w));
+/**
+ * How wide the canvas may go. The user (2026-11-01): "when the left sidebar is collapsed
+ * you can make the canvas area drag out distance able to be further than it is right now
+ * (maybe an 80/20 split)". With the sidebar open, the chat is already sharing the window.
+ */
+export function canvasMaxWidth(sidebarOpen: boolean, windowWidth: number): number {
+  if (sidebarOpen) return CANVAS_MAX_WIDTH;
+  return Math.max(CANVAS_MAX_WIDTH, Math.round(windowWidth * 0.8));
+}
 
 export const useCanvasStore = create<CanvasUiState>((set) => ({
   sideWidth: CANVAS_DEFAULT_WIDTH,
-  setSideWidth: (width) => set({ sideWidth: clampWidth(width) }),
+  /* Remembered as dragged, and only ever shown up to the limit of the moment
+     (CanvasTabsPanel): opening the sidebar and closing it again gets the width back. */
+  setSideWidth: (width) =>
+    set((s) => ({ sideWidth: Math.max(CANVAS_MIN_WIDTH, Math.min(s.maxWidth, width)) })),
+  maxWidth: CANVAS_MAX_WIDTH,
+  setMaxWidth: (maxWidth) => set({ maxWidth }),
   canvasOpen: false,
   setCanvasOpen: (open) => set({ canvasOpen: open }),
   toggleCanvasOpen: () => set((s) => ({ canvasOpen: !s.canvasOpen })),

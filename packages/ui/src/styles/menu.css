@@ -375,7 +375,7 @@
 
 .pd-menu-separator {
   height: 1px;
-  margin: 4px calc(-1 * var(--pd-menu-padding));
+  margin: 4px 8px;
   /* Also an <hr>, whose UA/preflight border would otherwise draw a bright
      currentColor rule over the hairline this is meant to be. */
   border: 0;

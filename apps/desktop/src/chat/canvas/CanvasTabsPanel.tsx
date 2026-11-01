@@ -41,6 +41,10 @@ import {
 import { openProjectFileTree, useFileTabRefresh } from './file-tabs';
 import { useMacMonitor } from './mac-monitor';
 import { useNativeSurfaces } from './native-surfaces';
+
+/** What covers the whole window. aria-modal="false" (a permission card) is in the chat. */
+const WINDOW_DIALOGS = '[role="dialog"][aria-modal="true"], .pd-settings-enter';
+
 import { createCanvasDragResize } from './resize-collapse';
 import { useSubagentCanvasRouting } from './subagent-routing';
 import { useArtifactCanvasRouting } from './tabs-routing';
@@ -116,7 +120,9 @@ export function renderPeekHtml(title: string, peek: ProductPeek | null): string 
 
 export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean } = {}) {
   const { controller, tabs, fullscreen } = useCanvasTabs();
-  const sideWidth = useCanvasStore((s) => s.sideWidth);
+  const rememberedWidth = useCanvasStore((s) => s.sideWidth);
+  const maxWidth = useCanvasStore((s) => s.maxWidth);
+  const sideWidth = Math.min(rememberedWidth, maxWidth);
   const setSideWidth = useCanvasStore((s) => s.setSideWidth);
   // Round-7: the rail's open/closed state is app-owned in the canvas store so the
   // persistent top-right toggle (ChatApp) can open/close it even with no tabs.
@@ -142,7 +148,30 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
   // Phase 2b: the real WebContentsView / PTY handlers for the live surfaces, plus
   // the overlay-open seam that lowers a native browser view while the `+` menu is
   // up (round-10 #2 — the view otherwise paints over the DOM menu).
-  const { handlers: surfaceHandlers, setOverlayOpen, setPanelOpen } = useNativeSurfaces(controller);
+  const {
+    handlers: surfaceHandlers,
+    setOverlayOpen,
+    setPanelOpen,
+    setCoveredByDialog,
+  } = useNativeSurfaces(controller);
+  /* Any dialog over the window: a native view would otherwise paint straight through
+     it. Watched rather than wired to each dialog, because new ones keep arriving. */
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const check = (): void => {
+      timer = null;
+      setCoveredByDialog(document.querySelector(WINDOW_DIALOGS) !== null);
+    };
+    const observer = new MutationObserver(() => {
+      timer ??= setTimeout(check, 60);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    check();
+    return () => {
+      observer.disconnect();
+      if (timer !== null) clearTimeout(timer);
+    };
+  }, [setCoveredByDialog]);
   // browser-use: open/focus + register the agent browser tab on request from
   // the main-process bridge, and reflect its "driving" chrome.
   useBrowserAgent(controller);
@@ -306,20 +335,25 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
       // Round-14 (#8): the gesture PREVIEWS on move (live `dragWidth`, persisting
       // only above min) and COMMITS the close ONCE on release — the panel is no
       // longer torn down mid-drag, so dragging back past the threshold un-collapses.
-      const drag = createCanvasDragResize(e.clientX, sideWidth, {
-        setSideWidth,
-        // Mirror the live preview into `renderWidth` so that when the drag ends
-        // the animated width picks up from the RELEASE position instead of a
-        // stale open width. Without this, a drag-close first snaps the rail back
-        // to its (still-open) width for a frame before sliding shut — the panel
-        // now animates smoothly from where the cursor left it down to 0.
-        setDragWidth: (w) => {
-          setDragWidth(w);
-          if (w !== null) setRenderWidth(w);
+      const drag = createCanvasDragResize(
+        e.clientX,
+        sideWidth,
+        {
+          setSideWidth,
+          // Mirror the live preview into `renderWidth` so that when the drag ends
+          // the animated width picks up from the RELEASE position instead of a
+          // stale open width. Without this, a drag-close first snaps the rail back
+          // to its (still-open) width for a frame before sliding shut — the panel
+          // now animates smoothly from where the cursor left it down to 0.
+          setDragWidth: (w) => {
+            setDragWidth(w);
+            if (w !== null) setRenderWidth(w);
+          },
+          setCanvasOpen,
+          cleanup,
         },
-        setCanvasOpen,
-        cleanup,
-      });
+        maxWidth,
+      );
       const onMove = (ev: MouseEvent) => {
         if (!dragActive.current) return;
         drag.move(ev.clientX);
@@ -328,7 +362,7 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
       window.addEventListener('mousemove', onMove);
       window.addEventListener('mouseup', onUp);
     },
-    [sideWidth, setSideWidth, setCanvasOpen],
+    [sideWidth, maxWidth, setSideWidth, setCanvasOpen],
   );
 
   // Canvas `+` menu (round-8 #10): open a new browser / terminal / subagent tab,
