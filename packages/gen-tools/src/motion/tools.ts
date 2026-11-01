@@ -193,6 +193,12 @@ export interface MotionToolsOptions {
   readonly install: MotionInstall;
   /** Which Node runs the CLI (tests; default: this process's own). */
   readonly runtime?: NodeRuntime;
+  /** A model that writes the video from a brief, where it is on this Mac (compose-tool.ts). */
+  readonly compose?: (input: {
+    prompt: string;
+    cwd: string;
+    signal?: AbortSignal;
+  }) => Promise<Result>;
 }
 
 /** Render a project's page to `renders/<name>.mp4`, sealed. */
@@ -378,42 +384,56 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
       ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
     });
 
-  shareTool(pi, {
-    name: MOTION_BLOCKS_TOOL,
-    label: 'Motion Blocks',
-    description:
-      'Find a ready-made motion-graphics block (kinetic titles, chart races, logo reveals, ' +
-      'lower thirds…) and what can be set in it. Search with a few words of what the video ' +
-      'should be; with none, lists blocks whose words and colours can be set.',
-    promptSnippet: 'Find a motion-graphics block to make a video from',
-    parameters: Type.Object({
-      query: Type.Optional(Type.String({ description: 'A few words: what the video is.' })),
-    }),
-    async execute(_id, params): Promise<Result> {
-      const found = searchBlocks(blocks(), params.query ?? '', 8);
-      if (found.length === 0) {
+  /* With the composer there is no block to find: MEASURED 2026-10-31, offered both, Spark
+     4B searched blocks 12 to 15 times a brief and never wrote one. */
+  if (options.compose === undefined) {
+    shareTool(pi, {
+      name: MOTION_BLOCKS_TOOL,
+      label: 'Motion Blocks',
+      description:
+        'Find a ready-made motion-graphics block (kinetic titles, chart races, logo reveals, ' +
+        'lower thirds…) and what can be set in it. Search with a few words of what the video ' +
+        'should be; with none, lists blocks whose words and colours can be set.',
+      promptSnippet: 'Find a motion-graphics block to make a video from',
+      parameters: Type.Object({
+        query: Type.Optional(Type.String({ description: 'A few words: what the video is.' })),
+      }),
+      async execute(_id, params): Promise<Result> {
+        const found = searchBlocks(blocks(), params.query ?? '', 8);
+        if (found.length === 0) {
+          return text(
+            `No block matches "${params.query ?? ''}". Try broader words (title, chart, logo, ` +
+              'quote, countdown, map).',
+          );
+        }
         return text(
-          `No block matches "${params.query ?? ''}". Try broader words (title, chart, logo, ` +
-            'quote, countdown, map).',
+          `${found.map(describeBlock).join('\n\n')}\n\nMake one with motion_make: the block's name ` +
+            'and the values to set.',
         );
-      }
-      return text(
-        `${found.map(describeBlock).join('\n\n')}\n\nMake one with motion_make: the block's name ` +
-          'and the values to set.',
-      );
-    },
-  });
+      },
+    });
+  }
 
   shareTool(pi, {
     name: MOTION_MAKE_TOOL,
     label: 'Motion Make',
-    description:
-      'Make a video from a block: set it up as a project in the working folder (motion/<name>/) ' +
-      'and render it to an MP4, offline. `set` gives the block its words, colours and numbers ' +
-      '(key=value pairs separated by ";", or a JSON object) — the names motion_blocks listed.',
-    promptSnippet: 'Render a motion-graphics video from a block',
+    description: options.compose
+      ? 'Make a motion-graphics video from a brief: a model trained for this writes and renders ' +
+        'it to an MP4, offline, in the working folder (motion/<name>/). Give the whole brief in ' +
+        "`brief`, in the person's own words, with any exact wording in quotes. One call."
+      : 'Make a video from a block: set it up as a project in the working folder (motion/<name>/) ' +
+        'and render it to an MP4, offline. `set` gives the block its words, colours and numbers ' +
+        '(key=value pairs separated by ";", or a JSON object) — the names motion_blocks listed.',
+    promptSnippet: options.compose
+      ? 'Make a motion-graphics video from a brief'
+      : 'Render a motion-graphics video from a block',
     parameters: Type.Object({
-      block: Type.String({ description: "The block's name, as motion_blocks printed it." }),
+      brief: Type.Optional(
+        Type.String({ description: 'What the video shows and says, as the person asked.' }),
+      ),
+      block: Type.Optional(
+        Type.String({ description: "The block's name, as motion_blocks printed it." }),
+      ),
       set: Type.Optional(
         Type.Unknown({
           description: 'Values for its variables: "title=Tidewell; accent=#0f766e" or JSON.',
@@ -422,6 +442,22 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
       name: Type.Optional(Type.String({ description: 'What to call the video (its file name).' })),
     }),
     async execute(_id, params, signal, _onUpdate, ctx): Promise<Result> {
+      const brief = (params.brief ?? '').trim();
+      if (options.compose !== undefined && brief !== '') {
+        return options.compose({
+          prompt: brief,
+          cwd: cwdOf(ctx),
+          ...(signal !== undefined ? { signal } : {}),
+        });
+      }
+      if (params.block === undefined) {
+        return text(
+          options.compose !== undefined
+            ? 'Give the brief: what the video shows and says.'
+            : 'Give a block: run motion_blocks to find one.',
+          true,
+        );
+      }
       const all = blocks();
       const spilled = recoverSpilledValues(params.block, params.set, all);
       if (spilled !== null) {

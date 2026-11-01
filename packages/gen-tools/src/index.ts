@@ -70,5 +70,15 @@ export default function activate(pi: ExtensionAPI): void {
   });
   if (media) registerAudioTools(pi, { bridge });
   registerHealthRoute(pi, bridge);
-  if (installed !== null) registerMotionTools(pi, { install: installed });
+  if (installed !== null) {
+    registerMotionTools(pi, {
+      install: installed,
+      ...(composer && bridge !== null
+        ? {
+            compose: (input: { prompt: string; cwd: string; signal?: AbortSignal }) =>
+              composeFromPrompt(bridge, input, (i) => makeFromPrompt({ install: installed }, i)),
+          }
+        : {}),
+    });
+  }
 }

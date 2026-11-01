@@ -8,7 +8,7 @@ import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { ToolDefinition } from '@mariozechner/pi-coding-agent';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { isInstalled, readMotionInstall } from './manifest.js';
 import {
   MOTION_TOOLS,
@@ -184,5 +184,25 @@ describe.skipIf(!live)('motion commands, live and sealed', () => {
     const out = await call(collect(), 'motion_make', { block: 'weight wave' }, tmpdir());
     expect(out.isError).toBe(true);
     expect(said(out)).toContain('weight-wave');
+  });
+});
+
+describe('motion_make with the composer on this Mac', () => {
+  it('a brief goes to the composer, and there are no blocks to go looking through', async () => {
+    const tools = new Map<string, { execute: (...a: unknown[]) => Promise<unknown> }>();
+    const pi = {
+      registerTool: (t: { name: string; execute: (...a: unknown[]) => Promise<unknown> }) =>
+        tools.set(t.name, t),
+    };
+    const compose = vi.fn(async () => ({ content: [{ type: 'text', text: 'made' }], details: {} }));
+    registerMotionTools(pi as never, {
+      install: { registry: '/nowhere' } as never,
+      compose: compose as never,
+    });
+    expect(tools.has('motion_blocks')).toBe(false);
+    await tools.get('motion_make')?.execute('id', { brief: 'A title card' }, undefined, undefined, {
+      cwd: '/tmp/x',
+    });
+    expect(compose).toHaveBeenCalledWith({ prompt: 'A title card', cwd: '/tmp/x' });
   });
 });
