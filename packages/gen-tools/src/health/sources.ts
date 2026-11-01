@@ -131,7 +131,12 @@ export function searchHealthLibrary(
         ? drugs.flatMap((n) => labelsOf(n).slice(0, 1))
         : labelsOf(drugs[0] as string).slice(0, 2);
     const topic = scored.filter(({ doc }) => doc.k === 'topic').slice(0, 1);
-    const rest = scored.filter((s) => !labels.includes(s) && !topic.includes(s));
+    const rest = scored.filter(
+      (s) =>
+        !labels.includes(s) &&
+        !topic.includes(s) &&
+        !(s.doc.n !== undefined && drugs.includes(s.doc.n)),
+    );
     scored.splice(0, scored.length, ...labels, ...topic, ...rest);
   }
   return scored.slice(0, limit).map(({ doc }) => ({
