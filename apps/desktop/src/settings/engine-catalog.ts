@@ -319,6 +319,23 @@ export const ENGINES: readonly EngineSpec[] = [
      * is keeping several models warm; Calibrate measures it as one more way to
      * run the one you are talking to.
      */
+    /* MEASURED 2026-11-01 on a 24 GB M5 Pro against llama.cpp: Qwen3.5 4B 208 / 126 / 99 tok/s
+       against 54 / 43 / 34 (code, 4K, 30K of prompt); Qwen3.8 27B 42 / 33 against 14. Runs the
+       Qwen3.5 family, Dory and Flint only, so not Spark or LFM3 yet. */
+    id: 'kapitsa',
+    name: 'Kapitsa',
+    blurb: 'The fastest engine for Qwen models on this Mac. Brings its own weights.',
+    role: 'general',
+    platforms: ['darwin'],
+    formats: ['mlx'],
+    gpuVendors: ['apple'],
+    wired: true,
+    modalities: ['text'],
+    rank: 24,
+    requiresAppleSilicon: true,
+    approxBytes: 12_000_000,
+  },
+  {
     id: 'omlx',
     name: 'oMLX',
     blurb: 'Multi-model MLX server with an SSD prompt cache. Built from source.',

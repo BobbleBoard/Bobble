@@ -190,3 +190,30 @@ describe('enginePatchEnv — the thinking-end patch rides in on PYTHONPATH for r
     expect(enginePatchEnv('rapid-mlx', undefined, 'msg')).toEqual({});
   });
 });
+
+describe('Kapitsa', () => {
+  it('runs a catalog name, on this Mac only, with the window it is told', () => {
+    const launch = assembleEngineLaunch({ engine: 'kapitsa', spec: 'auto' } as never, {
+      command: '/e/kapitsa',
+      modelDir: '4b:6bit',
+      servedModelId: 'qwen3.5-4b-mtp@kapitsa',
+      host: '127.0.0.1',
+      port: 9,
+      contextWindow: 32768,
+    });
+    expect(launch.args).toEqual([
+      'serve',
+      '--model',
+      '4b:6bit',
+      '--model-id',
+      'qwen3.5-4b-mtp@kapitsa',
+      '--context',
+      '32768',
+      '--host',
+      '127.0.0.1',
+      '--port',
+      '9',
+    ]);
+    expect(launch.healthPath).toBe('/v1/models');
+  });
+});

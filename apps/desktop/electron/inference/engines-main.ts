@@ -20,7 +20,9 @@
  * removed by deleting that directory, which is the property that makes a
  * one-click uninstall honest.
  */
+
 import { execFile, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   type Dirent,
   existsSync,
@@ -59,6 +61,7 @@ import {
 } from './comfy-h3-shim';
 import {
   engineInstalled,
+  kapitsaRoot,
   mlxVenvRoot,
   rapidVisionMarker,
   rapidVisionReady,
@@ -572,7 +575,42 @@ function variantOps(variant: LlamaCppVariant): EngineOps {
   };
 }
 
+/**
+ * KAPITSA, pinned: one release, its checksum, unpacked into our own folder. Its self-update is
+ * turned off wherever it runs (supervisor-entry.ts), so what was read is what runs. Read before
+ * adopting, 2026-11-01: no telemetry in its source, benchmark sharing only when asked.
+ */
+const KAPITSA_RELEASE = {
+  version: '0.2.26',
+  sha256: '575269ea3553055729e89c88e9a4134cf84772770e0e8c810b54d2a4f70b1cd9',
+} as const;
+
+async function installKapitsa(): Promise<void> {
+  const name = `kapitsa-${KAPITSA_RELEASE.version}-darwin-arm64`;
+  const root = kapitsaRoot();
+  mkdirSync(root, { recursive: true });
+  const archive = path.join(root, `${name}.tar.gz`);
+  const res = await fetch(
+    `https://github.com/nace-ai/kapitsa/releases/download/v${KAPITSA_RELEASE.version}/${name}.tar.gz`,
+  );
+  if (!res.ok) throw new Error(`Kapitsa did not download (${res.status})`);
+  const body = Buffer.from(await res.arrayBuffer());
+  const got = createHash('sha256').update(body).digest('hex');
+  if (got !== KAPITSA_RELEASE.sha256) throw new Error('Kapitsa did not match its checksum');
+  writeFileSync(archive, body);
+  await run('tar', ['-xzf', archive, '-C', root, '--strip-components', '1']);
+  rmSync(archive, { force: true });
+}
+
 const OPS: Record<string, EngineOps> = {
+  kapitsa: {
+    installed: () => engineInstalled('kapitsa'),
+    bytes: () => (existsSync(kapitsaRoot()) ? dirBytes(kapitsaRoot()) : undefined),
+    install: installKapitsa,
+    uninstall: async () => {
+      rmSync(kapitsaRoot(), { recursive: true, force: true });
+    },
+  },
   'llamacpp-prism': variantOps(PRISM_TERNARY_VARIANT),
   'llamacpp-k2': variantOps(K2_HORIZON_VARIANT),
   'llamacpp-b11756': variantOps(UPSTREAM_B11756_VARIANT),

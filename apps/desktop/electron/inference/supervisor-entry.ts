@@ -93,6 +93,7 @@ import {
   mmprojFileFor,
   modelDir,
   modelEngine,
+  modelsDir,
   PINNED_LLAMACPP,
   parseArgparseHelp,
   parseLlamaHelp,
@@ -1943,7 +1944,12 @@ async function startExternalEngine(
     return { success: false, error: `${engine} needs Apple Silicon` };
   }
   if (!engineInstalled(engine)) return { success: false, error: `${engine} is not installed` };
-  const modelDirPath = await mlxDirFor(model);
+  // Kapitsa brings its own weights: the "directory" is the model's name in its catalog.
+  const isKapitsa = engine === 'kapitsa';
+  if (isKapitsa && model.kapitsaModel === undefined) {
+    return { success: false, error: `Kapitsa does not run ${model.displayName} yet` };
+  }
+  const modelDirPath = isKapitsa ? model.kapitsaModel : await mlxDirFor(model);
   if (modelDirPath === undefined) {
     return { success: false, error: 'MLX weights are not downloaded for this model' };
   }
@@ -2019,10 +2025,11 @@ async function startExternalEngine(
     // was generated as and the engine's prefix cache holds across turns.
     const pinnedEffort = model.chatTemplateKwargs?.reasoning_effort;
     if (
-      await patchModelDirTemplate(
+      !isKapitsa &&
+      (await patchModelDirTemplate(
         modelDirPath,
         typeof pinnedEffort === 'string' ? { reasoningEffort: pinnedEffort } : {},
-      ).catch(() => false)
+      ).catch(() => false))
     ) {
       console.log(
         `[chat-template] ${model.id}: patched the MLX twin's template for preserved thinking`,
@@ -2038,7 +2045,8 @@ async function startExternalEngine(
       healthPath: '/v1/models',
       // Loading multi-GB weights into unified memory, plus a drafter, plus
       // whatever graph compile the engine does on first request.
-      healthTimeoutMs: 300_000,
+      // Kapitsa's first start of a model also downloads it.
+      healthTimeoutMs: isKapitsa ? 60 * 60_000 : 300_000,
       maxRestarts: 0,
       buildArgsFn: (port) => {
         const launch = assembleEngineLaunch(profile, {
@@ -2050,8 +2058,9 @@ async function startExternalEngine(
           ...(draftDir !== undefined ? { draftDir } : {}),
           modelRoot: omlxModelRoot(),
           ...(laneVision ? { vision: true } : {}),
-          modelBytes: mlxWeightBytes(modelDirPath) || file.bytes,
+          modelBytes: isKapitsa ? file.bytes : mlxWeightBytes(modelDirPath) || file.bytes,
           totalRamBytes: hw.totalRamGB * 1024 ** 3,
+          ...(isKapitsa ? { contextWindow } : {}),
         });
         servedModelId = launch.servedModelId;
         return [...launch.args, ...userArgsFor(engine)];
@@ -2092,6 +2101,17 @@ async function startExternalEngine(
            a fresh HOME — so give every engine one that does, under the app's
            root rather than the user's. */
         HF_HOME: engineHfHome(),
+        ...(isKapitsa
+          ? {
+              // What we vetted is what runs; its weights go where the others' do.
+              KAPITSA_NO_AUTO_UPDATE: '1',
+              KAPITSA_NO_PROMPT: '1',
+              KAPITSA_HOME: join(modelsDir(), 'Kapitsa'),
+              // Unlike the others, it fetches its model on first use, by design.
+              HF_HUB_OFFLINE: '0',
+              TRANSFORMERS_OFFLINE: '0',
+            }
+          : {}),
         /* THE THINKING-END MESSAGE (rapid-mlx). Its own cap closes the thought
            with no words and skips tool turns; Bobble's start-up patch makes it
            end in the same message llama.cpp's --reasoning-budget-message does.
@@ -2407,6 +2427,7 @@ async function calibrationInputFor(
     mtpAvailable: gguf && mtpSupported && (model.mtpEmbedded === true || mtpSibling),
     draftsPresent: drafts,
     mlxPresent: mlxDir !== undefined,
+    ...(model.kapitsaModel !== undefined ? { kapitsaModel: model.kapitsaModel } : {}),
     mlxDraftsPresent: mlxDrafts,
     mlxMtpAvailable: mlxMtp,
     catalogued,
@@ -2424,6 +2445,7 @@ const CALIB_ENGINES: readonly CalibEngine[] = [
   'dflash-mlx',
   'mlx-dspark',
   'omlx',
+  'kapitsa',
   'vllm',
 ];
 function isCalibEngine(e: string): e is CalibEngine {

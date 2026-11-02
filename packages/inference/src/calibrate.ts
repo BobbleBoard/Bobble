@@ -23,6 +23,7 @@ export type CalibEngine =
   | 'dflash-mlx'
   | 'mlx-dspark'
   | 'omlx'
+  | 'kapitsa'
   | 'vllm'
   /** mlx-vlm's server: the engine of the models mlx-lm cannot run (DiffusionGemma). */
   | 'mlx-vlm';
@@ -101,6 +102,8 @@ export interface CalibrationInput {
     readonly mlxDrafts: readonly ('dflash' | 'dspark')[];
     readonly mlxMtp: boolean;
   };
+  /** The model's name in Kapitsa's catalog, where it has one. */
+  readonly kapitsaModel?: string;
   /** Engines this machine could install (supported here, not installed). */
   readonly installableEngines?: readonly CalibEngine[];
 }
@@ -112,6 +115,7 @@ const LABELS: Record<CalibEngine, string> = {
   'dflash-mlx': 'DFlash (MLX)',
   'mlx-dspark': 'mlx-dspark',
   omlx: 'oMLX',
+  kapitsa: 'Kapitsa',
   vllm: 'vLLM',
   'mlx-vlm': 'mlx-vlm',
 };
@@ -246,6 +250,10 @@ export function planCandidates(input: CalibrationInput): {
           break;
       }
     }
+  }
+  if (input.platform === 'darwin' && input.appleSilicon && input.kapitsaModel !== undefined) {
+    if (has('kapitsa')) candidates.push(candidateOf('kapitsa', 'auto'));
+    else skips.push(engineSkip('kapitsa', 'auto'));
   }
   if (input.platform === 'linux' && has('vllm') && input.mlxPresent === false) {
     // vLLM serves safetensors; the GGUF twin is a different artifact. Measured

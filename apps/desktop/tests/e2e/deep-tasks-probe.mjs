@@ -27,6 +27,7 @@
 import {
   appendFileSync,
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -190,6 +191,7 @@ const { app, page, shot, check, finish } = await launchApp('deep-tasks', {
     HOME: home,
     PI_BIN: undefined,
     BOBBLE_GEN: '1',
+    BOBBLE_E2E_LIFE_LOG: path.join(SHOT_DIR, 'life.log'),
     // Hidden by default (the standing rule); HEADED=1 when the user asks to watch.
     ...(process.env.HEADED === '1' ? { PI_E2E_HEADED: '1' } : {}),
     HF_HOME: path.join(homedir(), '.cache', 'huggingface'),
@@ -199,6 +201,23 @@ const { app, page, shot, check, finish } = await launchApp('deep-tasks', {
   timeout: 120_000,
 });
 const mainLog = path.join(SHOT_DIR, 'main.log');
+/* If the window goes, say how, and keep the transcripts: the home is removed at the end. */
+const lifeLine = (line) =>
+  appendFileSync(path.join(SHOT_DIR, 'life.log'), `${new Date().toISOString()} probe: ${line}\n`);
+app.process().on('exit', (code, signal) => lifeLine(`app exit code ${code} signal ${signal}`));
+page.on('crash', () => lifeLine('page crash'));
+page.on('close', () => {
+  lifeLine('page close');
+  try {
+    cpSync(path.join(home, '.pi'), path.join(SHOT_DIR, 'kept-pi'), { recursive: true });
+    cpSync(path.join(home, '.bobble'), path.join(SHOT_DIR, 'kept-bobble'), {
+      recursive: true,
+      filter: (src) => !/\/(cache|models|logs)(\/|$)/.test(src),
+    });
+  } catch (err) {
+    lifeLine(`keeping the home failed: ${err}`);
+  }
+});
 for (const stream of [app.process().stderr, app.process().stdout]) {
   stream?.on('data', (chunk) => appendFileSync(mainLog, chunk));
 }

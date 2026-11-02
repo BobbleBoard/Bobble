@@ -144,6 +144,7 @@ describe('portable knobs', () => {
       'dflash-mlx',
       'mlx-dspark',
       'omlx',
+      'kapitsa',
       'vllm',
     ]);
   });

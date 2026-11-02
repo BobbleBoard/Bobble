@@ -338,6 +338,41 @@ function attachRendererRecovery(contents: WebContents, label: string): void {
   contents.on('responsive', () => log.info('renderer responsive again', { window: label }));
 }
 
+/**
+ * A TEST RUN'S WINDOW SHOULD NOT VANISH UNEXPLAINED. MEASURED 2026-11-01: four headed runs
+ * ended with the page closed, no crash report and no error, and the log that would say why
+ * was a pipe to the probe that died with it. So with BOBBLE_E2E_LIFE_LOG set, every way this
+ * process or window can end is written straight to a file of its own.
+ */
+const lifeLogFile = process.env.BOBBLE_E2E_LIFE_LOG;
+function lifeLog(line: string): void {
+  if (lifeLogFile !== undefined) {
+    try {
+      fs.appendFileSync(lifeLogFile, `${new Date().toISOString()} ${line}\n`);
+    } catch {
+      /* a log must not change what it watches */
+    }
+  }
+}
+if (lifeLogFile !== undefined) {
+  lifeLog(`main start pid ${process.pid}`);
+  app.on('before-quit', () => lifeLog(`before-quit ${new Error().stack ?? ''}`));
+  app.on('will-quit', () => lifeLog('will-quit'));
+  app.on('quit', (_e, code) => lifeLog(`quit code ${code}`));
+  app.on('window-all-closed', () => lifeLog('window-all-closed'));
+  app.on('render-process-gone', (_e, wc, d) =>
+    lifeLog(`render-process-gone ${wc.getURL().slice(0, 80)} ${d.reason} ${d.exitCode}`),
+  );
+  app.on('child-process-gone', (_e, d) =>
+    lifeLog(`child-process-gone ${d.type} ${d.reason} ${d.exitCode} ${d.name ?? ''}`),
+  );
+  process.on('exit', (code) => lifeLog(`process exit ${code}`));
+  process.on('uncaughtException', (err) => lifeLog(`uncaught ${err.stack ?? String(err)}`));
+  for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
+    process.on(sig, () => lifeLog(`signal ${sig}`));
+  }
+}
+
 function createMainWindow(): BrowserWindow {
   const icon = appIconImage();
   const win = new BrowserWindow({
@@ -383,6 +418,11 @@ function createMainWindow(): BrowserWindow {
     ...(isBackgroundMode() ? { show: false } : {}),
     webPreferences: SHARED_WEB_PREFERENCES,
   });
+  if (lifeLogFile !== undefined) {
+    win.on('close', () => lifeLog(`window close ${new Error().stack ?? ''}`));
+    win.on('closed', () => lifeLog('window closed'));
+    win.webContents.on('destroyed', () => lifeLog('webContents destroyed'));
+  }
   if (isBackgroundMode() && !isHiddenMode()) {
     // PI_E2E_HEADED — someone wants to watch. Inactive, so it still never
     // takes focus; moved to the top, or it can open behind whatever they are using

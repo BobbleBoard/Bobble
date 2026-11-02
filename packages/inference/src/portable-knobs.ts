@@ -41,6 +41,7 @@ export type KnobEngine =
   | 'dflash-mlx'
   | 'mlx-dspark'
   | 'omlx'
+  | 'kapitsa'
   | 'vllm';
 
 export const KNOB_ENGINES: readonly KnobEngine[] = [
@@ -50,6 +51,7 @@ export const KNOB_ENGINES: readonly KnobEngine[] = [
   'dflash-mlx',
   'mlx-dspark',
   'omlx',
+  'kapitsa',
   'vllm',
 ];
 

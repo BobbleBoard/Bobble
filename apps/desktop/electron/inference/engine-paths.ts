@@ -55,7 +55,19 @@ export function vllmVenvRoot(): string {
 }
 
 /** The engines that are launched as an OpenAI-compatible CLI from a venv. */
-export type VenvEngine = 'mlx-lm' | 'rapid-mlx' | 'dflash-mlx' | 'mlx-dspark' | 'omlx' | 'vllm';
+export type VenvEngine =
+  | 'mlx-lm'
+  | 'rapid-mlx'
+  | 'dflash-mlx'
+  | 'mlx-dspark'
+  | 'omlx'
+  | 'kapitsa'
+  | 'vllm';
+
+/** Kapitsa's own folder: a prebuilt binary, no venv. */
+export function kapitsaRoot(): string {
+  return path.join(path.dirname(mlxVenvRoot()), 'kapitsa');
+}
 
 /** Absolute path of the CLI a launch would exec for this engine. */
 export function engineCommand(engine: VenvEngine): string {
@@ -70,6 +82,8 @@ export function engineCommand(engine: VenvEngine): string {
       return path.join(mlxVenvRoot(), 'bin', 'mlx-dspark');
     case 'omlx':
       return path.join(mlxVenvRoot(), 'bin', 'omlx');
+    case 'kapitsa':
+      return path.join(kapitsaRoot(), 'kapitsa');
     case 'vllm':
       return path.join(vllmVenvRoot(), 'bin', 'vllm');
     default:
@@ -87,6 +101,7 @@ export const VENV_ENGINES: readonly VenvEngine[] = [
   'dflash-mlx',
   'mlx-dspark',
   'omlx',
+  'kapitsa',
   'vllm',
 ];
 

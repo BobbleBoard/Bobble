@@ -20,6 +20,7 @@
  *                    [--drafter <path>] --host --port
  *   omlx serve --model-dir <dir> --host --port        (models = subdirectories)
  *   mlx_lm.server --model <path> --host --port
+ *   kapitsa serve --model <catalog name> --model-id <id> --context N --host --port
  *   vllm serve <path> --host --port --served-model-name <id>
  *
  * Weights are LOCAL DIRECTORIES, never hub ids: every one of these would happily
@@ -40,6 +41,8 @@ export interface EngineLaunchConfig {
   /** Local drafter directory for the drafted methods (DFlash / DSpark), or
    * the MTP head sidecar for rapid-mlx's MTP. */
   readonly draftDir?: string;
+  /** The window, for an engine told its size at launch (Kapitsa). */
+  readonly contextWindow?: number;
   /** oMLX: the directory whose SUBDIRECTORIES are the models it serves. */
   readonly modelRoot?: string;
   /**
@@ -225,6 +228,23 @@ export function assembleEngineLaunch(
         servedModelId: cfg.servedModelId,
       };
     }
+    case 'kapitsa':
+      /* `modelDir` is the model's name in Kapitsa's catalog: it keeps its own weights
+         (KAPITSA_HOME). Its default host is every address on the network. */
+      return {
+        command: cfg.command,
+        args: [
+          'serve',
+          '--model',
+          cfg.modelDir,
+          '--model-id',
+          cfg.servedModelId,
+          ...(cfg.contextWindow !== undefined ? ['--context', String(cfg.contextWindow)] : []),
+          ...hostPort,
+        ],
+        healthPath: '/v1/models',
+        servedModelId: cfg.servedModelId,
+      };
     case 'mlx-lm':
       return {
         command: cfg.command,

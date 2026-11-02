@@ -897,6 +897,7 @@ const KNOWN_ENGINE_IDS = [
   'dflash-mlx',
   'mlx-dspark',
   'omlx',
+  'kapitsa',
   'mlx-lm',
   'comfyui',
   'lemonade',

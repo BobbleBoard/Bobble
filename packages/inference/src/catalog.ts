@@ -304,6 +304,12 @@ export interface CatalogModel {
    * require internet to run the calibration").
    */
   readonly mlxRepo?: string;
+  /**
+   * The model's name in Kapitsa's own catalog, `name:precision`, where Kapitsa runs it:
+   * only the Qwen3.5 family, Dory and Flint so far, not Spark or LFM3. It downloads its
+   * own weights and drafter, built for its kernels. Not below Q6 at 4B and under.
+   */
+  readonly kapitsaModel?: string;
   /** MLX drafters for the twin, by method (z-lab DFlash adapters, DSpark heads). */
   readonly mlxDrafts?: readonly { readonly method: SpecMethod; readonly repo: string }[];
   /** HF repo the (EAGLE-3) draft lives in, when different from {@link hfRepo}. */
@@ -809,6 +815,7 @@ const QWEN35_2B_MTP: CatalogModel = {
  */
 const QWEN35_4B_MTP: CatalogModel = {
   id: 'qwen3.5-4b-mtp',
+  kapitsaModel: '4b:6bit',
   displayName: 'Qwen3.5 4B (MTP)',
   mlxRepo: 'mlx-community/Qwen3.5-4B-MLX-8bit',
   /* The MTP head is a SIDECAR on MLX: mlx-community's trunk conversions drop
@@ -869,6 +876,7 @@ const QWEN35_4B_MTP: CatalogModel = {
 /** Qwen3.5 9B (embedded MTP): the 16GB-tier speed pick. */
 const QWEN35_9B_MTP: CatalogModel = {
   id: 'qwen3.5-9b-mtp',
+  kapitsaModel: '9b',
   displayName: 'Qwen3.5 9B (MTP)',
   mlxRepo: 'mlx-community/Qwen3.5-9B-MLX-8bit',
   mlxDrafts: [
@@ -1086,6 +1094,7 @@ const QWEN36_27B_MTP: CatalogModel = {
  */
 const QWEN38_27B_MTP: CatalogModel = {
   id: 'qwen3.8-27b-mtp',
+  kapitsaModel: '27b',
   displayName: 'Qwen3.8 27B (MTP)',
   /* The 4-bit MLX twin is what a 24 GB Mac can hold beside a KV cache; its
      MTP head is the matching 4-bit sidecar, and the DFlash2 head is z-lab's
