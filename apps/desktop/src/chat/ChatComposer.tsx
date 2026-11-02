@@ -1340,10 +1340,10 @@ export function ChatComposer({
   ];
 
   const submit = async () => {
-    /* From the editor's last word, not this render's state. MEASURED 2026-11-01, in the
-       user's window: a question typed and Enter pressed straight after stayed in the box,
-       unsent, with nothing said: the render that held Enter had not seen the text yet. */
-    const raw = textRef.current.trim();
+    /* From the editor itself, not state that a chat switch can have reset under it. SEEN
+       2026-11-01, in the user's window: a question sat typed in a new chat's box with Enter
+       doing nothing, and the probe's "prompt was never sent" on that same chat. */
+    const raw = (apiRef.current?.text() ?? text).trim();
     if (raw === '' && attachments.length === 0) return;
     // Taken BEFORE the box is cleared: what ⌘Z would put back (see unsendRef).
     const draft = apiRef.current?.snapshot() ?? null;
@@ -1807,7 +1807,6 @@ export function ChatComposer({
             <ComposerEditor
               placeholder={placeholder}
               onTextChange={(next) => {
-                textRef.current = next;
                 setText(next);
                 // Typing starts the next message: ⌘Z is text undo from here on,
                 // even if the box is emptied again.

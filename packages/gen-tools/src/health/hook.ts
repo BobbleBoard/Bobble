@@ -45,6 +45,14 @@ export function historyOf(entries: readonly unknown[]): Said[] {
 export function registerHealthRoute(pi: ExtensionAPI, bridge: GenBridge | null): void {
   // The chat's own pi: a subagent or a corp role has work to do and tools to do it.
   if (bridge === null || process.env[GEN_AGENT_ENV] !== undefined) return;
+  /*
+   * OFF UNTIL THERE IS A MODEL FOR IT. MEASURED 2026-11-01, MedGemma 1.5 4B at Q6 and LFM3
+   * 1.7B at Q8, each answering from the FDA label in front of it: "6 tablets (3600 mg)",
+   * "240 mg per tablet", "sleeping pills (opioids)". The user: "pause on medical stuffs
+   * we'll tune a model for it later". The chat's model answers until then, with the banner
+   * and the note. `BOBBLE_HEALTH_ROUTE=1` brings this back for that work.
+   */
+  if (process.env.BOBBLE_HEALTH_ROUTE !== '1') return;
   pi.on('before_agent_start', async (event, ctx) => {
     setTurnRoute(null);
     if ((event.images?.length ?? 0) > 0 || !wantsHealthRoute(event.prompt)) return;

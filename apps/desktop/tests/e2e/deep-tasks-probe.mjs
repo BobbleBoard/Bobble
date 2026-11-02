@@ -153,7 +153,7 @@ const TASKS = [
 if (process.env.TASK_FILE !== undefined) {
   const re = (list) => list?.map((r) => new RegExp(r, 'i'));
   for (const t of JSON.parse(readFileSync(process.env.TASK_FILE, 'utf8'))) {
-    TASKS.push({ ...t, reply: re(t.reply), tools: re(t.tools) });
+    TASKS.push({ ...t, reply: re(t.reply), tools: re(t.tools), files: re(t.files) });
   }
 }
 const WANT = new Set(

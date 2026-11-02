@@ -3034,7 +3034,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      */
     const folder = () => {
       const cwd = liveRoot();
-      return { cwd, roots: allowedWriteRoots(cwd) };
+      return { cwd, roots: allowedWriteRoots(cwd), own: ownCommandNames };
     };
     const fallback = callModel !== undefined ? createBashFlagger(callModel, { folder }) : undefined;
     const bridge = GenBridgeClient.fromEnv();

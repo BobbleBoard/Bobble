@@ -141,6 +141,8 @@ export interface ChatFolder {
   readonly cwd: string;
   /** Folders whose files are the chat's: the workspace root and the sandbox. */
   readonly roots: readonly string[];
+  /** The app's own commands, in a line with others (`cd x && motion make …`). */
+  readonly own?: ReadonlySet<string>;
 }
 
 /**
@@ -162,7 +164,11 @@ export function needsModelReview(
 ): boolean {
   const trimmed = command.trim();
   if (trimmed.length === 0) return false;
-  const effects = shellEffects(trimmed, { cwd: folder?.cwd ?? process.cwd(), home });
+  const effects = shellEffects(trimmed, {
+    cwd: folder?.cwd ?? process.cwd(),
+    home,
+    ...(folder?.own !== undefined ? { own: folder.own } : {}),
+  });
   if (effects === null) return true;
   if (effects.writes.length === 0) return false;
   if (folder === undefined) return true;

@@ -63,6 +63,8 @@ export interface ComposerEditorApi {
    * mention re-typed as a bare path is a different message.
    */
   snapshot: () => SerializedEditorState;
+  /** What the box says right now, whatever the last render was told. */
+  text: () => string;
   /** Put a {@link snapshot} back, caret at its end. */
   restore: (draft: SerializedEditorState) => void;
 }
@@ -237,6 +239,7 @@ function EditorBridge(props: Omit<ComposerEditorProps, 'placeholder' | 'disabled
       },
       focus: () => editor.focus(),
       snapshot: () => editor.getEditorState().toJSON(),
+      text: () => editor.getEditorState().read(() => $getRoot().getTextContent()),
       restore: (draft) => {
         editor.setEditorState(editor.parseEditorState(draft));
         editor.update(() => {

@@ -421,3 +421,13 @@ describe('one plain command of ours', () => {
     expect(isPlainCommandOf('./motion --help', names)).toBe(false);
   });
 });
+
+describe('our own commands in a line with others', () => {
+  const own = new Set(['motion']);
+  it('have no effect of their own here; the rest of the line still counts', () => {
+    const line = 'cd /w && mkdir old && motion make title --set x';
+    expect(shellEffects(line, { cwd: '/w', home: '/h' })).toBeNull();
+    expect(shellEffects(line, { cwd: '/w', home: '/h', own })?.writes.length).toBeGreaterThan(0);
+    expect(shellEffects('motion --help', { cwd: '/w', home: '/h', own })?.writes).toEqual([]);
+  });
+});

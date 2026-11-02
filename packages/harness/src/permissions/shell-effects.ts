@@ -50,6 +50,8 @@ export interface ShellEffectsOptions {
   readonly cwd: string;
   /** HOME, for `~`. */
   readonly home: string;
+  /** The app's own commands: gated where they run, so no effect of theirs is read here. */
+  readonly own?: ReadonlySet<string>;
 }
 
 /**
@@ -59,7 +61,16 @@ export interface ShellEffectsOptions {
 export function shellEffects(command: string, opts: ShellEffectsOptions): ShellEffects | null {
   const writes: string[] = [];
   try {
-    readScript(command, { cwds: [opts.cwd], home: opts.home, writes }, 0);
+    readScript(
+      command,
+      {
+        cwds: [opts.cwd],
+        home: opts.home,
+        writes,
+        ...(opts.own !== undefined ? { own: opts.own } : {}),
+      },
+      0,
+    );
   } catch (error) {
     if (error instanceof Unreadable) return null;
     throw error;
@@ -495,6 +506,7 @@ interface State {
   cwds: string[];
   readonly home: string;
   readonly writes: string[];
+  readonly own?: ReadonlySet<string>;
 }
 
 /** How deep `bash -c 'bash -c …'` is followed before the reader gives up. */
@@ -635,7 +647,7 @@ function runCommand(command: SimpleCommand, state: State, depth: number): void {
   if (head === undefined) return;
   const name = commandName(head);
 
-  if (READS.has(name)) return;
+  if (READS.has(name) || state.own?.has(name) === true) return;
   const except = READS_EXCEPT[name];
   if (except !== undefined) {
     for (const arg of args) {
