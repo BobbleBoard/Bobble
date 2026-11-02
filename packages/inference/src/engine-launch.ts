@@ -20,7 +20,7 @@
  *                    [--drafter <path>] --host --port
  *   omlx serve --model-dir <dir> --host --port        (models = subdirectories)
  *   mlx_lm.server --model <path> --host --port
- *   kapitsa serve --model <catalog name> --model-id <id> --context N --host --port
+ *   kapitsa serve --model <catalog name> --model-id <id> --slots 1 [--context N] --host --port
  *   vllm serve <path> --host --port --served-model-name <id>
  *
  * Weights are LOCAL DIRECTORIES, never hub ids: every one of these would happily
@@ -230,7 +230,10 @@ export function assembleEngineLaunch(
     }
     case 'kapitsa':
       /* `modelDir` is the model's name in Kapitsa's catalog: it keeps its own weights
-         (KAPITSA_HOME). Its default host is every address on the network. */
+         (KAPITSA_HOME). Its default host is every address on the network. One slot: every
+         slot keeps its own state (0.61 GB on the 27B), which on a 24 GB Mac is half the KV
+         room, and two slots read the same prompt twice. Without --context it plans the
+         window itself, the most that keeps its drafter beside one conversation. */
       return {
         command: cfg.command,
         args: [
@@ -239,6 +242,8 @@ export function assembleEngineLaunch(
           cfg.modelDir,
           '--model-id',
           cfg.servedModelId,
+          '--slots',
+          '1',
           ...(cfg.contextWindow !== undefined ? ['--context', String(cfg.contextWindow)] : []),
           ...hostPort,
         ],

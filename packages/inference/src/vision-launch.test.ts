@@ -31,6 +31,13 @@ describe('planVisionEngine — vision on unless the user says otherwise (the use
     });
   });
 
+  it('Kapitsa sees with its own encoder, so the 27B stays on it with its drafter', () => {
+    expect(planVisionEngine({ ...base, profile: { engine: 'kapitsa', spec: 'auto' } })).toEqual({
+      profile: { engine: 'kapitsa', spec: 'auto' },
+      vision: 'own',
+    });
+  });
+
   it('the run the user hit: rapid-mlx + MTP with no vision runtime goes to llama.cpp, and says why', () => {
     const plan = planVisionEngine(
       { ...base, profile: { engine: 'rapid-mlx', spec: 'mtp' }, rapidVisionReady: false },

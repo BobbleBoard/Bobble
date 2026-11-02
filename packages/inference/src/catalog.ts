@@ -310,6 +310,12 @@ export interface CatalogModel {
    * own weights and drafter, built for its kernels. Not below Q6 at 4B and under.
    */
   readonly kapitsaModel?: string;
+  /**
+   * The folder Kapitsa keeps those weights in (under `<models>/Kapitsa/models`). When it
+   * is on disk and Kapitsa is installed, Kapitsa is this model's engine unless the user
+   * or a calibration says otherwise.
+   */
+  readonly kapitsaPack?: string;
   /** MLX drafters for the twin, by method (z-lab DFlash adapters, DSpark heads). */
   readonly mlxDrafts?: readonly { readonly method: SpecMethod; readonly repo: string }[];
   /** HF repo the (EAGLE-3) draft lives in, when different from {@link hfRepo}. */
@@ -1095,6 +1101,10 @@ const QWEN36_27B_MTP: CatalogModel = {
 const QWEN38_27B_MTP: CatalogModel = {
   id: 'qwen3.8-27b-mtp',
   kapitsaModel: '27b',
+  /* MEASURED 2026-11-01, 24 GB M5 Pro: 42 / 33 tok/s (code, 4K of prompt) with its MTP head
+     and KFlash, against 14 / 11 on llama.cpp UD-Q3; chart 8/8, web 7/7, code 7/7 in the app.
+     Its DFlash2 drafter (2.04 GB) does not fit beside a 16K conversation here. */
+  kapitsaPack: 'qwen3.8-27b-4bit',
   displayName: 'Qwen3.8 27B (MTP)',
   /* The 4-bit MLX twin is what a 24 GB Mac can hold beside a KV cache; its
      MTP head is the matching 4-bit sidecar, and the DFlash2 head is z-lab's

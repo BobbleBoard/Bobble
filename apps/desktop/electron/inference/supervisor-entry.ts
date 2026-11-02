@@ -1535,6 +1535,17 @@ function userProfileFor(model: CatalogModel): LaunchProfile | null {
  * calibration did. `specDisabled` is honoured further down (mtpSupported).
  */
 function defaultProfile(model: CatalogModel): LaunchProfile {
+  /* KAPITSA FIRST where its pack is on disk (the user, 2026-11-02: "get kapitsa in for the
+     27b (by default) w/ drafter"). It brings its own weights and drafter; without the pack a
+     launch would start a 19 GB download with no progress shown, so the GGUF runs instead. */
+  if (
+    model.kapitsaPack !== undefined &&
+    isMlxSupported() &&
+    engineInstalled('kapitsa') &&
+    existsSync(join(modelsDir(), 'Kapitsa', 'models', model.kapitsaPack, 'config.json'))
+  ) {
+    return { engine: 'kapitsa', spec: 'auto' };
+  }
   if (model.spec === 'eagle3') return { engine: 'llamacpp', spec: 'eagle3' };
   /*
    * A DRAFTER THE CATALOGUE DECLARES, AND THAT IS ON DISK, IS USED. Before,
@@ -1814,6 +1825,29 @@ async function rapidServingLane(baseUrl: string): Promise<string | undefined> {
   }
 }
 
+/**
+ * The window a Kapitsa server can really hold: `/v1/models` names its `context_length`
+ * and `context_fit`, the positions one conversation fits in memory (less where the budget
+ * ends first; 15,524 on the 27B on a 24 GB Mac). pi compacts against this number.
+ */
+async function kapitsaWindow(baseUrl: string): Promise<number | undefined> {
+  try {
+    const res = await fetch(`${baseUrl.replace(/\/v1\/?$/, '')}/v1/models`, {
+      signal: AbortSignal.timeout(4000),
+    });
+    const body = (await res.json()) as {
+      data?: Array<{ context_length?: unknown; context_fit?: unknown }>;
+    };
+    const m = body.data?.[0];
+    const sizes = [m?.context_length, m?.context_fit].filter(
+      (n): n is number => typeof n === 'number' && n > 0,
+    );
+    return sizes.length > 0 ? Math.min(...sizes) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The hub cache the engines are given (see startExternalEngine's env). */
 function engineHfHome(): string {
   const dir = join(cacheRoot(), 'hf');
@@ -2060,7 +2094,6 @@ async function startExternalEngine(
           ...(laneVision ? { vision: true } : {}),
           modelBytes: isKapitsa ? file.bytes : mlxWeightBytes(modelDirPath) || file.bytes,
           totalRamBytes: hw.totalRamGB * 1024 ** 3,
-          ...(isKapitsa ? { contextWindow } : {}),
         });
         servedModelId = launch.servedModelId;
         return [...launch.args, ...userArgsFor(engine)];
@@ -2146,12 +2179,13 @@ async function startExternalEngine(
        /v1/models. Only the vision lane can read an image; everything else on
        this path is text-only. */
     const lane = laneVision ? await rapidServingLane(baseUrl) : undefined;
-    const sees = lane === 'vision';
+    // Kapitsa reads images with its own encoder (vision-launch `own`).
+    const sees = lane === 'vision' || (isKapitsa && visionOpts.vision === true);
     current = {
       supervisor,
       model,
       file,
-      contextWindow,
+      contextWindow: isKapitsa ? ((await kapitsaWindow(baseUrl)) ?? contextWindow) : contextWindow,
       baseUrl,
       launchMode: 'fast-text',
       visionReady: sees,
@@ -2876,7 +2910,7 @@ async function startServerExclusive(
   }
   if (profile.engine !== 'llamacpp' && modelEngine(model) !== 'mlx') {
     const external = await startExternalEngine(model, file, profile, force, {
-      vision: plan?.vision === 'lane',
+      vision: plan?.vision === 'lane' || plan?.vision === 'own',
       ...(plan?.blindReason !== undefined ? { blindReason: plan.blindReason } : {}),
     });
     /*

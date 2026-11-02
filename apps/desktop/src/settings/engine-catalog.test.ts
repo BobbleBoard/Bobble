@@ -136,7 +136,13 @@ describe('what onboarding installs on its own', () => {
   it('fetches the MLX set on Apple Silicon, vLLM on Linux, nothing extra elsewhere', () => {
     // The user: "omlx rapidmlx and dflashmlx (always llamacpp also …) on some other
     // machines like big linux boxes, vllm". llama.cpp is fetched by the launch.
-    expect(defaultEngineSet(mac)).toEqual(['rapid-mlx', 'dflash-mlx', 'mlx-dspark', 'omlx']);
+    expect(defaultEngineSet(mac)).toEqual([
+      'rapid-mlx',
+      'dflash-mlx',
+      'mlx-dspark',
+      'omlx',
+      'kapitsa',
+    ]);
     expect(defaultEngineSet(linux)).toEqual(['vllm']);
     expect(defaultEngineSet(intelMac)).toEqual([]);
     expect(defaultEngineSet(windows)).toEqual([]);

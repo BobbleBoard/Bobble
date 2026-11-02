@@ -656,7 +656,8 @@ export function defaultEngineSet(
 ): string[] {
   const ids =
     host.platform === 'darwin' && host.appleSilicon
-      ? ['rapid-mlx', 'dflash-mlx', 'mlx-dspark', 'omlx']
+      ? /* Kapitsa: 12 MB, and the 27B's engine wherever its pack is on disk. */
+        ['rapid-mlx', 'dflash-mlx', 'mlx-dspark', 'omlx', 'kapitsa']
       : host.platform === 'linux'
         ? ['vllm', 'ninfer', 'ninfer-3090']
         : host.platform === 'win32'

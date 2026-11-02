@@ -50,9 +50,9 @@ export interface VisionEnginePlan {
   readonly profile: LaunchProfile;
   /**
    * How it sees: `projector` = llama.cpp `--mmproj`; `lane` = rapid-mlx
-   * `--mllm`; `none` = it cannot.
+   * `--mllm`; `own` = the engine's own image encoder (Kapitsa); `none` = it cannot.
    */
-  readonly vision: 'projector' | 'lane' | 'none';
+  readonly vision: 'projector' | 'lane' | 'own' | 'none';
   /** Set when `vision` is `none`. */
   readonly blindReason?: BlindReason;
   /** Set when vision moved the launch off the engine that was chosen. */
@@ -86,6 +86,10 @@ export function planVisionEngine(
       ? { profile, vision: 'projector' }
       : { profile, vision: 'none', blindReason: 'model' };
   }
+
+  /* KAPITSA SEES with its own encoder (the Qwen3.5 ViT in its pack, loaded with the
+     first image), speculative decoder and all. */
+  if (profile.engine === 'kapitsa') return { profile, vision: 'own' };
 
   /* RAPID-MLX SEES on its vision lane — without a speculative decoder, which
      that lane does not honour, and only from its own runtime. A row that names

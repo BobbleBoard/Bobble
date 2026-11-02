@@ -207,6 +207,8 @@ describe('Kapitsa', () => {
       '4b:6bit',
       '--model-id',
       'qwen3.5-4b-mtp@kapitsa',
+      '--slots',
+      '1',
       '--context',
       '32768',
       '--host',
