@@ -360,6 +360,26 @@ export function patchReasoningEffortDefault(content: string, effort: string): st
  * gate — and a pinned reasoning effort — can reach them. Idempotent; returns
  * whether anything changed.
  */
+/**
+ * Only the effort default, in a pack whose template is otherwise its engine's own
+ * (Kapitsa keeps preserved thinking itself). MEASURED 2026-11-07: the 27B's pack
+ * template defaults to xhigh, which Kapitsa renders as is, so the pinned medium never
+ * reached it and a turn thought 12,425 tokens with no call until the window was full.
+ * Idempotent; true when the file changed.
+ */
+export async function patchTemplateEffort(dir: string, effort: string): Promise<boolean> {
+  const jinja = join(dir, TEMPLATE_FILE);
+  try {
+    const body = await readFile(jinja, 'utf8');
+    const patched = patchReasoningEffortDefault(body, effort);
+    if (patched === body) return false;
+    await writeFile(jinja, patched, 'utf8');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function patchModelDirTemplate(
   dir: string,
   opts: { readonly reasoningEffort?: string } = {},

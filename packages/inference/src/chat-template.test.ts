@@ -9,6 +9,7 @@ import {
   extractChatTemplate,
   patchModelDirTemplate,
   patchReasoningEffortDefault,
+  patchTemplateEffort,
   repoSlug,
 } from './chat-template.js';
 
@@ -385,6 +386,22 @@ describe('patchReasoningEffortDefault — a pinned effort reaches the MLX twin',
     );
     const other = '{{ messages }}';
     expect(patchReasoningEffortDefault(other, 'medium')).toBe(other);
+  });
+
+  it("sets only the effort in Kapitsa's pack, once (the 27B thought 12k tokens at xhigh)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pd-pack-'));
+    try {
+      const { writeFile } = await import('node:fs/promises');
+      const body = `${QWEN}\n{%- if preserve_thinking %}keep{%- endif %}`;
+      await writeFile(join(dir, 'chat_template.jinja'), body, 'utf8');
+      expect(await patchTemplateEffort(dir, 'medium')).toBe(true);
+      const out = await readFile(join(dir, 'chat_template.jinja'), 'utf8');
+      expect(out).toBe(body.replace("default('xhigh')", "default('medium')"));
+      expect(await patchTemplateEffort(dir, 'medium')).toBe(false);
+      expect(await patchTemplateEffort(join(dir, 'none'), 'medium')).toBe(false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it('patches a model directory when asked, and only then', async () => {

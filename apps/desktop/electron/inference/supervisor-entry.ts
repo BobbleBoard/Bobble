@@ -98,6 +98,7 @@ import {
   parseArgparseHelp,
   parseLlamaHelp,
   patchModelDirTemplate,
+  patchTemplateEffort,
   planCandidates,
   planVisionEngine,
   powerBudgetGB,
@@ -2078,6 +2079,18 @@ async function startExternalEngine(
       console.log(
         `[chat-template] ${model.id}: patched the MLX twin's template for preserved thinking`,
       );
+    }
+    // Kapitsa's pack: only the pinned effort (it keeps preserved thinking itself).
+    if (
+      isKapitsa &&
+      model.kapitsaPack !== undefined &&
+      typeof pinnedEffort === 'string' &&
+      (await patchTemplateEffort(
+        join(modelsDir(), 'Kapitsa', 'models', model.kapitsaPack),
+        pinnedEffort,
+      ).catch(() => false))
+    ) {
+      console.log(`[chat-template] ${model.id}: Kapitsa's pack thinks at ${pinnedEffort}`);
     }
     const host = '127.0.0.1';
     let servedModelId = servedName;
