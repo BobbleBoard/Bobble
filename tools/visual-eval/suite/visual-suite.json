@@ -1,0 +1,337 @@
+[
+  {
+    "id": "vs-type-easy",
+    "category": "Kinetic type and titles",
+    "level": "easy",
+    "prompt": "Make a 6-second animated title card for our product launch: \"Tidewell\" with the tagline \"Stop leaks before they start\", in our brand teal.",
+    "files": "\\.mp4$",
+    "capS": 900,
+    "look": [
+      "Both lines on screen, spelled exactly, readable against the background",
+      "Teal is the brand colour, not an accent lost on another colour",
+      "Motion with intent: an entrance, a hold, something alive after the entrance",
+      "Type set with care: hierarchy between name and tagline, nothing touching the edges"
+    ]
+  },
+  {
+    "id": "vs-type-medium",
+    "category": "Kinetic type and titles",
+    "level": "medium",
+    "prompt": "Make a 15-second launch film for Quill, a note-taking app, no sound. Three beats: the problem (a desk buried in scattered sticky notes, each with a half-written thought), the turn (the notes peel off and fly into one clean page that organizes itself into headings), and the payoff (the Quill logo, a feather drawn as one stroke, with \"Everything, in one place.\"). Warm paper tones, one ink-blue accent.",
+    "files": "\\.mp4$",
+    "capS": 1800,
+    "look": [
+      "All three beats are there and read in order without explanation",
+      "The notes physically travel into the page (continuity), not a cut or a fade",
+      "The feather is drawn as a stroke, the line is exact",
+      "Palette held: warm paper, one ink blue; timing has rhythm (holds, overlaps, easing)"
+    ]
+  },
+  {
+    "id": "vs-type-hard",
+    "category": "Kinetic type and titles",
+    "level": "hard",
+    "prompt": "Make a 20-second video of a retro airport split-flap departures board, no sound. Eight rows: time, flight, destination, gate, status (use real-looking flights to Lisbon, Osaka, Reykjavik, Nairobi, Lima, Montreal, Seoul and Cape Town). Every character is a mechanical flap: when a row updates, its flaps flip through the alphabet at slightly different speeds before landing, with the top half falling over the bottom half and a thin shadow under each flap. At 6 seconds Osaka's status flips from ON TIME to DELAYED in amber, at 12 seconds Lisbon flips to BOARDING in green, and at 16 seconds the whole board flips to the next page of departures. Dark board, warm off-white characters, a clock in the corner that ticks.",
+    "files": "\\.mp4$",
+    "capS": 3600,
+    "look": [
+      "Flaps are mechanical: top half falls over the bottom, staggered speeds, a shadow line",
+      "The three timed changes happen at about 6, 12 and 16 s, in the right colours",
+      "Eight readable rows in columns that line up; the page flip at 16 s",
+      "A ticking clock; the board feels like an object (material, depth), not flat text"
+    ]
+  },
+  {
+    "id": "vs-explain-easy",
+    "category": "Explainers",
+    "level": "easy",
+    "prompt": "Make a 10-second animation that shows why the Moon has phases: the Sun's light from the left, the Moon going around the Earth, and beside it the Moon as we see it from Earth changing from new to full and back. Label the four main phases.",
+    "files": "\\.mp4$",
+    "capS": 900,
+    "look": [
+      "The lit half of the Moon always faces the Sun",
+      "The view from Earth matches the orbit position at the same moment",
+      "Four phases labelled correctly",
+      "Clean diagram style, readable labels"
+    ]
+  },
+  {
+    "id": "vs-explain-medium",
+    "category": "Explainers",
+    "level": "medium",
+    "prompt": "Create a 15-second animation explaining how a rainbow forms.",
+    "files": "\\.mp4$",
+    "capS": 1800,
+    "look": [
+      "Physically right: sunlight enters a droplet, refracts, reflects off the back, refracts out, colours separate (red on the outside of the bow)",
+      "Moves from one droplet to many droplets to the bow in the sky, or another clear progression",
+      "Few, well-placed words; the picture carries the explanation",
+      "Looks designed: palette, composition, pacing"
+    ]
+  },
+  {
+    "id": "vs-explain-hard",
+    "category": "Explainers",
+    "level": "hard",
+    "prompt": "Make a 25-second Fourier light-painting film, no sound. A chain of rotating circles (epicycles), each one spinning at a different frequency on the tip of the one before, draws the outline of a treble clef with a glowing pen at the tip of the last circle, leaving a trail of light that fades slowly. Start with only 3 circles so the drawing is a rough blob, then add circles in steps (3, 8, 20, 60) so the clef sharpens each time, with a small counter showing how many circles are drawing. End on the finished glowing clef with the line \"Every shape is a sum of circles.\" Deep navy background.",
+    "files": "\\.mp4$",
+    "capS": 3600,
+    "look": [
+      "Real epicycles: circles chained tip to tip, each spinning, the pen at the last tip",
+      "The drawing visibly improves at each step and the counter matches",
+      "The final shape is recognisably a treble clef",
+      "Glowing trail that fades; the closing line exact and well set"
+    ]
+  },
+  {
+    "id": "vs-sim-easy",
+    "category": "Generative and simulation",
+    "level": "easy",
+    "prompt": "Make a 10-second animation where seeds appear one by one from the centre, each turned by the golden angle from the last, until they fill a sunflower head, then a golden spiral is traced over them. Warm yellows and browns on a dark background.",
+    "files": "\\.mp4$",
+    "capS": 900,
+    "look": [
+      "Phyllotaxis is right: the golden angle (about 137.5 degrees) gives the interlocking spirals",
+      "Seeds grow outward and the head fills",
+      "The spiral overlay traces over the pattern",
+      "Pleasing colour and seed shapes, not dots of one size"
+    ]
+  },
+  {
+    "id": "vs-sim-medium",
+    "category": "Generative and simulation",
+    "level": "medium",
+    "prompt": "Make a 15-second video of a starling murmuration at dusk, no sound: a few hundred birds flying as one flock that folds, splits around a hawk that dives through it, and closes again, over a city skyline silhouette with an orange-to-purple sky. The birds should follow simple flocking rules (stay close, align, don't collide) so it moves like the real thing.",
+    "files": "\\.mp4$",
+    "capS": 1800,
+    "look": [
+      "Hundreds of birds that move as a flock (alignment, cohesion), not a moving blob or random noise",
+      "The hawk dive makes the flock split and re-form",
+      "Dusk sky gradient and a skyline silhouette",
+      "Smooth over the whole 15 s, deterministic (no jumps between frames)"
+    ]
+  },
+  {
+    "id": "vs-sim-hard",
+    "category": "Generative and simulation",
+    "level": "hard",
+    "prompt": "Make a 30-second explainer film titled \"Can a Forest Hide a Landslide?\", no sound. Show a hillside in cross-section: a forested slope with roots reaching into layered soil over bedrock. Heavy rain falls; water soaks down through the layers (show the soil darkening as it saturates and a water table rising). The roots hold the top layer, but the deeper layer under them turns weak, a crack opens along it, and the whole slope, trees still standing on it, slides as one block down the hill. End on the scarred slope and one line answering the title. Use labels sparingly and a calm, illustrated look.",
+    "files": "\\.mp4$",
+    "capS": 3600,
+    "look": [
+      "A cross-section with soil layers, bedrock, roots",
+      "Saturation shown progressing over time, a rising water table",
+      "The failure is below the roots and the slope moves as a block with trees standing",
+      "A clear closing answer; an illustrated, calm look; at least three distinct stages"
+    ]
+  },
+  {
+    "id": "vs-3d-easy",
+    "category": "3D scenes and camera",
+    "level": "easy",
+    "prompt": "Make an 8-second 3D animation of a small low-poly planet slowly turning, with a moon orbiting it and a few stars twinkling behind. Soft lighting from one side.",
+    "files": "\\.mp4$",
+    "capS": 900,
+    "look": [
+      "Real 3D: shading from one light, faceted low-poly surface, the moon passes in front and behind",
+      "Continuous rotation and orbit",
+      "Stars behind, depth reads",
+      "Pleasant palette"
+    ]
+  },
+  {
+    "id": "vs-3d-medium",
+    "category": "3D scenes and camera",
+    "level": "medium",
+    "prompt": "Make a 12-second 3D product video for a pair of wireless earbuds in a pebble-shaped charging case: the camera orbits the closed case on a soft studio floor, the lid opens on a hinge, the two earbuds rise out and turn to show off, and the line \"Pebble Buds\" fades in. Matte white plastic, a soft shadow, a gradient backdrop.",
+    "files": "\\.mp4$",
+    "capS": 1800,
+    "look": [
+      "A recognisable case and earbuds modelled in 3D, not flat shapes",
+      "The lid opens on a hinge; the earbuds rise and turn",
+      "A camera orbit; studio light with a soft contact shadow",
+      "The product name exact; the whole reads as a premium product shot"
+    ]
+  },
+  {
+    "id": "vs-3d-hard",
+    "category": "3D scenes and camera",
+    "level": "hard",
+    "prompt": "Make a 25-second 3D film called \"Paper Sea\", no sound: an ocean made of layered folded paper at night, its waves rolling as paper folds rise and fall. A fleet of origami paper boats rides the waves, rocking with them. A lighthouse made of paper on a cliff sweeps a warm beam across the water, lighting the boats it passes. The camera starts low among the boats and slowly rises and pulls back to show the whole bay, the paper moon and clouds. Paper texture and soft shadows everywhere.",
+    "files": "\\.mp4$",
+    "capS": 3600,
+    "look": [
+      "The sea is paper-like (folds, layers, texture) and moves as waves",
+      "Boats are origami-shaped and ride and rock with the waves",
+      "The lighthouse beam sweeps and lights what it passes",
+      "The camera move is continuous low-to-high pull back; the whole scene holds one paper style"
+    ]
+  },
+  {
+    "id": "vs-char-easy",
+    "category": "Character and creature motion",
+    "level": "easy",
+    "prompt": "Make a 6-second looping animation of a red rubber ball bouncing across the floor from left to right, squashing when it lands and stretching as it rises, each bounce a little lower, with a shadow that grows and shrinks under it.",
+    "files": "\\.mp4$",
+    "capS": 900,
+    "look": [
+      "Squash on contact, stretch in the fall and rise",
+      "Decaying bounces with arcs and ease (slow at the top, fast at the floor)",
+      "The shadow tracks height",
+      "Loops cleanly"
+    ]
+  },
+  {
+    "id": "vs-char-medium",
+    "category": "Character and creature motion",
+    "level": "medium",
+    "prompt": "Make a 12-second animation of a sleepy orange cat on a windowsill in the morning, no sound: it opens one eye, yawns, does a long stretch with its back arching, flicks its tail, hops down and pads out of frame. Flat illustrated style, sunlight through the window.",
+    "files": "\\.mp4$",
+    "capS": 1800,
+    "look": [
+      "A cat drawn with a body that moves in parts (eyes, mouth, back, tail, legs), not a sliding picture",
+      "Every action in the brief happens in order",
+      "Weight and timing: anticipation before the hop, follow-through in the tail",
+      "Warm morning light, a coherent illustrated style"
+    ]
+  },
+  {
+    "id": "vs-char-hard",
+    "category": "Character and creature motion",
+    "level": "hard",
+    "prompt": "Make a 30-second animated short, \"The Robot and the Night Lamp\", no sound and no dialogue. In a dark kid's bedroom, a small round robot rolls out from under the bed and finds the night lamp broken and dark. It tries to fix it three ways: it bangs it (nothing), it rewires it with a spark that makes it jump back, and finally it plugs its own power cord in and its own light dims as the lamp glows. The room fills with warm light, a sleeping child smiles, and the robot, almost out of power, settles beside the lamp. Use at least four different shots (wide, close-up on the robot's face, close-up on the lamp, and the final wide), and make the robot's feelings readable from its eyes and posture.",
+    "files": "\\.mp4$",
+    "capS": 3600,
+    "look": [
+      "A story told without words: the three tries and the sacrifice read clearly",
+      "At least four distinct shots including close-ups",
+      "Acting: the robot's eyes and posture change with its feelings; the spark jump-back reads",
+      "Lighting tells the story: dark room, warm light filling it, the robot dimming"
+    ]
+  },
+  {
+    "id": "vs-data-easy",
+    "category": "Data visualisation",
+    "level": "easy",
+    "prompt": "Make a bar chart of monthly active users by quarter (Q1 2025: 48k, Q2: 61k, Q3: 79k, Q4: 102k) and a line chart comparing revenue vs costs for 2021–2025 (revenue 1.2, 1.9, 2.8, 4.1, 5.6 $M; costs 1.5, 1.8, 2.2, 2.9, 3.4 $M).",
+    "capS": 900,
+    "look": [
+      "Both charts, every value right",
+      "Axes, labels and units readable",
+      "The crossover year of revenue and costs is visible",
+      "Clean, consistent styling"
+    ]
+  },
+  {
+    "id": "vs-data-medium",
+    "category": "Data visualisation",
+    "level": "medium",
+    "prompt": "Make a 20-second bar chart race video of the most spoken languages from 1900 to 2020 in 20-year steps, using this data in millions of speakers. 1900: English 115, Mandarin 380, Hindi 95, Spanish 60, Russian 80, Arabic 35, Portuguese 30, Bengali 50. 1940: English 190, Mandarin 450, Hindi 140, Spanish 110, Russian 140, Arabic 50, Portuguese 55, Bengali 70. 1960: English 260, Mandarin 570, Hindi 190, Spanish 160, Russian 190, Arabic 80, Portuguese 85, Bengali 95. 1980: English 380, Mandarin 780, Hindi 300, Spanish 250, Russian 250, Arabic 140, Portuguese 140, Bengali 150. 2000: English 900, Mandarin 1000, Hindi 480, Spanish 400, Russian 270, Arabic 250, Portuguese 200, Bengali 210. 2020: English 1350, Mandarin 1120, Hindi 600, Spanish 540, Russian 260, Arabic 370, Portuguese 260, Bengali 270. Bars should slide past each other as ranks change, with a big year counter and values that count up.",
+    "files": "\\.mp4$",
+    "capS": 1800,
+    "look": [
+      "Bars re-rank and slide past each other (English overtaking Mandarin by 2020)",
+      "Values interpolate between years and the year counter advances",
+      "Every value matches the data at each step",
+      "Readable labels, one colour per language held throughout"
+    ]
+  },
+  {
+    "id": "vs-data-hard",
+    "category": "Data visualisation",
+    "level": "hard",
+    "prompt": "Here is a week of hourly data for our office building: temperature outside (°C) and electricity used (kWh). Find what drives the electricity use and make a designed one-page analysis as a web page with at least four linked charts (hovering an hour highlights it in every chart), the three findings that matter most in plain words, and one recommendation with the saving it would bring. Data: generate it yourself as a realistic week (weekday office hours 8–18 use 3× the night load, use rises 4% per degree above 22 °C for cooling, a heat wave on Wednesday and Thursday peaking at 34 °C, Saturday and Sunday near night load all day), and state that it is generated.",
+    "files": "\\.html?$",
+    "capS": 3600,
+    "look": [
+      "Four or more charts that are linked: hovering highlights the same hour everywhere",
+      "Findings correct for the data: office-hours load, the cooling slope, the heat-wave peak, the weekend",
+      "A recommendation with a computed saving",
+      "Designed as a page (hierarchy, spacing, consistent palette), and says the data is generated"
+    ]
+  },
+  {
+    "id": "vs-illus-easy",
+    "category": "Illustration",
+    "level": "easy",
+    "prompt": "Draw a flat illustration of a coffee cup on a saucer with steam rising, as an SVG, two or three warm colours.",
+    "files": "\\.svg$",
+    "capS": 900,
+    "look": [
+      "Recognisable cup, saucer and steam",
+      "Flat style, a limited palette",
+      "Balanced composition, clean shapes",
+      "Valid SVG that renders"
+    ]
+  },
+  {
+    "id": "vs-illus-medium",
+    "category": "Illustration",
+    "level": "medium",
+    "prompt": "Draw an editorial illustration as an SVG: a lighthouse on a cliff at dusk, waves breaking on the rocks below, a few gulls, the first stars. Flat vector style with at least five depth layers (sky, far sea, cliff, lighthouse, foreground rocks), a warm-to-cool gradient sky, and the lighthouse beam cutting across.",
+    "files": "\\.svg$",
+    "capS": 1800,
+    "look": [
+      "Every element named in the brief is there",
+      "Depth from five or more layers (value and colour change with distance)",
+      "The gradient sky and the beam",
+      "Looks like a published editorial piece, not clip art"
+    ]
+  },
+  {
+    "id": "vs-illus-hard",
+    "category": "Illustration",
+    "level": "hard",
+    "prompt": "Draw an isometric illustration of a city block on a rainy evening as an SVG: at least ten buildings of different kinds (a corner café with an awning, a bookshop, apartments with lit windows, a small park, a tram stop), streets with a tram, people with umbrellas, puddles reflecting the lights, and one consistent light direction. True isometric angles throughout.",
+    "files": "\\.svg$",
+    "capS": 3600,
+    "look": [
+      "True isometric: consistent 30-degree projection everywhere",
+      "Ten or more distinct buildings including the named ones",
+      "Street life (tram, people, umbrellas) and puddle reflections",
+      "One light direction, lit windows, a coherent rainy-evening palette"
+    ]
+  },
+  {
+    "id": "vs-page-easy",
+    "category": "Pages and decks",
+    "level": "easy",
+    "prompt": "Build a landing page for \"Kiln\", a pottery studio in Portland offering wheel-throwing classes (6-week beginner course $280, drop-in open studio $25), with a hero, class schedule, pricing, and a signup CTA.",
+    "files": "\\.html?$",
+    "capS": 900,
+    "look": [
+      "Hero, schedule, pricing and CTA all present with the right prices",
+      "A designed look (type scale, spacing, imagery or illustration), not a default template",
+      "Readable, works at phone width",
+      "The CTA stands out"
+    ]
+  },
+  {
+    "id": "vs-page-medium",
+    "category": "Pages and decks",
+    "level": "medium",
+    "prompt": "Make a 6-slide pitch deck for Tidewell, a startup making smart water-leak sensors for apartment buildings. Problem: water damage is the #1 insurance claim for multifamily buildings, averaging $24,000 per claim. Solution: $39 stick-on sensors plus a building dashboard that shuts off the water automatically. Traction: 42 buildings, 3,100 units, $38k MRR growing 18% month over month. Market: 22M rental units in US mid/large buildings. Business model: $3/unit/month SaaS, hardware at cost. Team: ex-Nest hardware lead, ex-Zillow PM. Ask: raising $2.5M seed for 18 months of runway.",
+    "files": "\\.pptx$",
+    "capS": 1800,
+    "look": [
+      "Six slides, every number right",
+      "One idea per slide, big type, a chart for traction",
+      "A consistent designed look across slides",
+      "Nothing overflowing or overlapping"
+    ]
+  },
+  {
+    "id": "vs-page-hard",
+    "category": "Pages and decks",
+    "level": "hard",
+    "prompt": "Build a scrollytelling web page, \"How a City Wakes Up\", that follows one city from 4 a.m. to 9 a.m. as you scroll: a sticky illustrated skyline (drawn in SVG) whose sky, lights and traffic change with each hour, and beside it short sections for the bakers, the first trams, the deliveries, the commute and the open shops, each with one number (for example 4 a.m.: 1,200 bakers already at work). The skyline must change smoothly with scroll position, not jump between pictures. One self-contained HTML file.",
+    "files": "\\.html?$",
+    "capS": 3600,
+    "look": [
+      "A sticky SVG skyline that changes smoothly with scroll (sky colour, lit windows, traffic)",
+      "Five hour sections with their numbers",
+      "A designed editorial page: typography, rhythm, transitions",
+      "Self-contained, no broken layout at desktop or phone width"
+    ]
+  }
+]

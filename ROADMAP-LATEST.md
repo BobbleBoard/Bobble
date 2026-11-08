@@ -91,6 +91,21 @@ they cannot be one click; the rest already are, one "Add to Bobble"):
 - Photoshop — scriptable over AppleScript (`do javascript`) with no setup.
 - DaVinci Resolve — scripting needs one preference (External scripting: Local).
 
+**Drop-ins (the user, 2026-11-07):**
+- **Connectors inside popular apps, one-click installs** wherever the app can
+  load a piece of ours (the Blender pattern above), rather than a guide.
+- **A full VM, side by side in the canvas** — a first-party connector, one-click
+  download: computer use (and anything else) in a machine of its own, beside the
+  chat, so the agent never drives the user's own desktop for it.
+- **3D asset coder as a connector, like OmniSVG** (the user, 2026-11-02):
+  `ccore/Qwen3.5-4B-GLB-3D-Coder` (Apache-2.0, a Qwen3.5 4B fine-tune, preview,
+  checkpoint replaced 2026-11-02). It writes one standalone Three.js page per
+  asset with a GLB export; fixed system prompt, temperature 0.8, top-k 40,
+  top-p 0.95. Q8_0 4.48 GB (the 4B floor rules out its Q4), optional 676 MB
+  projector for an image reference. Shape: its own idle server, the page run
+  headless, the export saved as `.glb`, shown in the 3D viewer, one click into
+  Godot or Blender through their connectors.
+
 **Replayable demos that show real work** (the user, 2026-10-22: "the
 connectors page needs more real examples with actual work to show for it
 (that is representative of what it can actually do, in a good case scenario)
@@ -244,6 +259,25 @@ DSpark's 1.89. A Qwen3.5-4B checkpoint is out, but the release is inference
 code for CUDA only; its training framework (LiteSpec) is not public yet.
 Needs a port to llama.cpp or MLX before Bobble can use it.
 
+### Data and RL for the behaviour we want (the user, 2026-11-07)
+
+Ideas to turn into data and rewards, each checkable rather than judged by feel:
+- **Persistence** — keeps going on a long task to the end, no stopping for "context".
+- **A few tool calls, then a word to the user**, then a few more: talking out loud
+  as it goes, never ten minutes of silent thinking and acting before one answer.
+- **Delegation where a tool or subagent exists** for the job, instead of doing it
+  by hand in bash.
+- **Efficiency and directness** — the fewest calls that do the job.
+- **Visual design principles and true verification** — a reasonable "this looks
+  good" from looking at the result, and noticing flaws big and small, not a
+  pass because a file exists.
+- **Deep research and data analysis** as their own skills, with sources and numbers.
+- **No templates in the training data.** Core building blocks for commonplace
+  things are fine; whole outputs assembled from blocks (motion's registry blocks
+  today) teach a model that everything looks like a template. Once we LoRA a model
+  to our harness, it should write the thing, with small helpers only where they
+  save repeated work.
+
 ### Vision for Spark-X2.6 (the user, 2026-10-25)
 
 The user: "an extreme problem is a lack of vision. it is an absolute must
@@ -312,6 +346,23 @@ it is not usable on our engines without work.
 
 These run alongside the stages above. They are the user's, and they had drifted
 out of this document, so they are written down here.
+
+### Drop-ins (the user, 2026-11-07)
+
+- **Memory and personalization, to explore:** Google's SLEEP framework (Behrouz
+  and Mirrokni, blog 2026-10-27, arXiv 2606.03979). A "wake" phase works in
+  context; an offline "sleep" phase distils what was learned into low-rank MoE
+  experts (on-policy distillation), resets the short-term parameters, then
+  "dreams" synthetic practice and fine-tunes on the best of it. Reported: little
+  to no forgetting on continual translation where ICL and SFT forget, BABILong
+  near-perfect to 10M tokens. No code or weights linked. For us: what a nightly
+  "sleep" over a person's chats could be on a Mac, with nothing leaving it.
+- **Headed-browser web search as the default:** a real browser (headed, the
+  built-in surface) that searches and reads reliably with good results, instead
+  of the API-style fetch that gets blocked or returns thin pages.
+- **Native effort levels on the effort slider:** where a model has its own
+  setting (a `reasoning_effort`, a thinking budget), the slider sets that, rather
+  than anything custom of ours.
 
 ### Workspaces (image, video, audio, 3D)
 
@@ -387,6 +438,14 @@ The plan:
 - The output is an MP4: a video card, the video viewer, poster and moments
   from its own `snapshot`; the old still renderer stays as the fallback until
   the module is installed.
+
+**Direction, the user 2026-11-07:** steer away from blocks. "The over pushing of
+the 'blocks' for motion … trends toward everything looking like a template";
+models should essentially just use HyperFrames, with a few small helpers for
+common things that save rebuilding them each time. The model-benchmark suite for
+visual work is categories by levels (easy / medium / hard), with hard levels that
+are genuinely ambitious, the Code2Video showcase as the bar: small models are to
+be shown where they are on complex work, not given only simple briefs.
 
 ### Explain anything on screen
 
@@ -485,7 +544,7 @@ and move an item out when it is tested or dropped.
 | **Nemotron Dory 1.0 4B** (NVIDIA) | Looped nGPT: 20 shared layers run 1–4 times; 256K context. Card: SWE-bench Verified 59.5 at 2 loops (Qwen3.5 4B 54.7). Q5_K_M 3.67 GB. llama.cpp support is the open PR ggml-org/llama.cpp#30306; MLX ports need dory-mlx or mlx-lm PR 1988 | **Testing (2026-10-23).** In the catalog on NVIDIA's llama.cpp (the `dory` variant, built here at the PR head 3834b4a). 10-16 at 98a74c9: tools 7/10, 16.6 / 10.6 / 6.2 tok/s at 1 / 2 / 4 loops |
 | **Nemotron-3.5 Bolt E4B 4GB** (NVIDIA, 2026-10-23) | Gemma-4-E4B post-trained by NVIDIA: better multi-turn tool use and instruction following; 8B total, 4B effective; 64K context; thinking budget; Q4_K_M GGUF 6.18 GB; a companion DFlash drafter | **Tested 2026-10-25** (`deliverables/bolt-2026-10-25/REPORT.md`): in the catalog on upstream-b11756; 62.5 tok/s, 91.9 with its DFlash drafter, the fastest small model measured here; the four-task bake-off in under 3 minutes. Text only: its vision needs the 15.9 GB BF16 release and the disk room to convert it |
 | **Orqo Hype v1** (cristianoaredes, 2026-07) | A Qwen2.5-Coder-7B LoRA that writes HyperFrames compositions only: design → storyboard → scene HTML with a GSAP timeline. Q4_K_M GGUF 4.68 GB; also MLX 4-bit | **Tested 2026-10-25** (`deliverables/orqo-2026-10-25/REPORT.md`): 52–58 tok/s. The brief alone gives no composition (0/6). Prompted in stages, 12/12 rendered through the sealed renderer, and half of the guided ones are presentable. A candidate `motion compose` path beside the blocks, with a lint → fix loop and the font pack; not a default. In the library, not in the catalog |
-| **Kapitsa** (nace-ai/kapitsa, Apache-2.0, C++) | An Apple Silicon engine for Qwen and Nemotron with OpenAI and Anthropic APIs. Its "KFlash" is tree speculative decoding: the drafter proposes branches of tokens, not one line, and the target checks the whole tree in one pass. Claimed on an M4 Pro, v0.2: Qwen3.5 4B 201 tok/s, Qwen3.6 35B-A3B 161, Qwen3.8 27B 63 | Watch. Two weeks old; 425 stars. If it holds, it is the "~80+ tok/s" answer for the 4Bs and the one-model-one-engine idea for the 27B. A third-party binary: test only after a look at its code and with the user's OK |
+| **Kapitsa** (nace-ai/kapitsa, Apache-2.0, C++) | An Apple Silicon engine for Qwen and Nemotron with OpenAI and Anthropic APIs. Its "KFlash" is tree speculative decoding: the drafter proposes branches of tokens, not one line, and the target checks the whole tree in one pass. Claimed on an M4 Pro, v0.2: Qwen3.5 4B 201 tok/s, Qwen3.6 35B-A3B 161, Qwen3.8 27B 63 | **Measured 2026-11-01/02, the 27B's default engine since 381fc732** (`deliverables/engines-2026-11-01/`). Qwen3.5 4B 6-bit + DFlash2: 208 / 126 / 99 tok/s (code, 4K, 30K of prompt) vs llama.cpp Q8 54 / 43 / 34. Qwen3.8 27B 4-bit + MTP head with KFlash: 42 / 33 vs llama.cpp UD-Q3 14 / 11; the claim of ~70 needs DFlash2, whose 2.04 GB does not fit beside a 16K conversation on 24 GB. KFlash is the verify method (a tree of a published drafter's guesses), not a drafter. Runs Qwen3.5/3.8, Dory, Flint; refuses LFM3 and Spark (fork card started; hit a session limit). On 24 GB: one slot, no Neural Engine split, no decision model beside it |
 | **LFM3-1.7B, LFM3-Omni-2B** (Liquid AI, 2026-10-27) | Tri-hybrid (gated short convolutions, Liquid attention); 128K window; Omni adds vision and audio towers. Needs llama.cpp b11960 | **Measured 2026-10-31** (`deliverables/models-2026-10-31/`). 1.7B Q4: 170 / 132 / 87 tok/s at 1K / 30K / 100K of prompt, so "100+ at 100K" holds only near 30K; 24/30 strict tool calls, 3/3 agent tasks. In-app bake-off: see STATUS |
 | **Spark-X2.6-1.7B** (XHToken) | The 4B favourite's edge version. Q4 is 1.77 GB | **Measured 2026-10-31.** 127 / 97 / 65 tok/s, follow-up latency 21–49 ms (better prefix reuse than LFM3). llama-server b11960 rejects its template with tools, so it stays on b11756 |
 | **d1-2B, d1-Omni-2B** (Liquid AI) | Decision models: one forward pass, no tokens generated (`/v1/systemone`). Boxes, extraction and estimates are not in llama.cpp yet, only Transformers with remote code | **d1-2B measured 2026-10-31.** Health 15/15, 1 false alarm in 16, 74 ms. Dangerous tool calls with a "choice" question: held-out 11/12 caught, 0/12 false alarms, 92 ms, no chat KV eviction. A candidate for the reviewer gate |
@@ -493,6 +552,10 @@ and move an item out when it is tested or dropped.
 | **MedGemma 1.5 4B** (Google, HAI-DEF terms) | A health-trained Gemma 3 | **Tried 2026-10-31/11-01, not used.** Even reading the FDA label in front of it, at Q6: "6 tablets (3600 mg)". The health route, with its library of MedlinePlus and FDA labels on the Mac, is built and off (`BOBBLE_HEALTH_ROUTE=1`). Paused: a tuned model comes first |
 | **LFM3-Audio-2B** (Liquid AI) | Audio chat. Q4 + mmproj | Downloaded; not tested |
 | **Deepthink** (ryoiki-tokuiten) | A max-effort orchestrator: parallel strategy branches, a critic that diagnoses without rewriting, deterministic continue/evolve/rollback/prune verdicts | Read 2026-10-31; notes under "Max-effort mode" below |
+| **SenseNova-Loop-9B-Preview** (SenseNova, Apache-2.0, 2026-10-30) | A looped multimodal 9B: layers 4–27 run twice (56 layer passes from 32), two-stream mHC, hybrid linear/full attention; 256K training context; agentic, PPT and data-analysis showcase. Q6_K 7.37 GB, Q8_0 9.54 GB | Mid-tier candidate, to test (the user, 2026-11-07). Stock llama.cpp and mlx-lm cannot load it; only a third-party llama.cpp fork (GuideboardLabs) and third-party MLX ports exist, plus SGLang/vLLM PRs. Test when upstream support lands, or on the user's OK to build the fork |
+| **Qwen3.5-4B-GLB-3D-Coder** (ccore) | Three.js assets with GLB export | Connector plan in section 3 |
+| **Mage-VL-Cowork** (Microsoft) | Computer-use VL model | **Speed only, 2026-11-01** (MLX 4-bit, the Q6 GGUF needs a projector llama.cpp lacks): ~2.1 s per step, ~1,300-token prompt with a screenshot in 0.85 s, 96 tok/s, 4.5 GB peak. Competence tested on another machine by the user |
+| **Drex Max v1** (nace-ai) | A 27B classifier for browser use and tools | **Not runnable here:** Q8 27 GB; the affine Q4 (14.5 GB) asks Metal for one 14.45 GB buffer, over the device's limit. d1 stays the classifier |
 | **Xiaomi Lens 0** | Visual grounding | Watch (computer-use grounding, beside d1-3B) |
 | **Falcon Perception** | Visual grounding | Watch |
 | **LocateAnything** | Visual grounding | Watch |

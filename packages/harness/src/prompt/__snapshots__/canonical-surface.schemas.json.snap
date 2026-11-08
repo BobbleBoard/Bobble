@@ -479,6 +479,11 @@
    "parameters": "{\"type\":\"object\",\"properties\":{}}"
   },
   {
+   "name": "motion_new",
+   "description": "motion_new tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
    "name": "motion_render",
    "description": "motion_render tool",
    "parameters": "{\"type\":\"object\",\"properties\":{}}"

@@ -8,12 +8,14 @@
  * but localhost, its own HOME, every opt-out on), registered only where the
  * module is installed — in bash-CLI mode `motion blocks`, `motion make`, …
  *
- * The path a 4B does well is a BLOCK: a finished, designed piece whose words,
- * colours and numbers are declared variables. `motion blocks` finds one,
- * `motion make` sets it up in the chat's folder and renders it to an MP4 — the
- * result names the file, so the thread mounts it in the video card and the
- * viewer, not as an animated picture. `motion look` shows frames of it, `motion
- * check` lints it, and `motion render` renders a project again after an edit.
+ * The model WRITES the video (the user, 2026-11-07: blocks "trend toward everything
+ * looking like a template, let's allow them to essentially just use hyperframes").
+ * `motion new` makes an empty project in the chat's folder and says the render
+ * contract (project.ts); the model writes its page; `motion check` lints it,
+ * `motion look` shows frames, `motion render` renders the MP4 — the result names
+ * the file, so the thread mounts it in the video card and the viewer. A BLOCK, a
+ * finished piece whose words, colours and numbers are variables, is a helper for a
+ * common part: `motion blocks` finds one, `motion make` renders it on its own.
  *
  * Never offered: HyperFrames' cloud, lambda, publish or usage commands, and
  * `add` (it copies to the clipboard by default and wants an https registry).
@@ -36,14 +38,23 @@ import {
 } from './blocks.js';
 import { readFontPack } from './fonts.js';
 import type { MotionInstall } from './manifest.js';
+import {
+  BUNDLED_FONTS,
+  LOCAL_LIBRARIES,
+  localizeProject,
+  prepareNewProject,
+  RENDER_CONTRACT,
+} from './project.js';
 import { type NodeRuntime, runSealed } from './seal.js';
 
+export const MOTION_NEW_TOOL = 'motion_new';
 export const MOTION_BLOCKS_TOOL = 'motion_blocks';
 export const MOTION_MAKE_TOOL = 'motion_make';
 export const MOTION_RENDER_TOOL = 'motion_render';
 export const MOTION_LOOK_TOOL = 'motion_look';
 export const MOTION_CHECK_TOOL = 'motion_check';
 export const MOTION_TOOLS = [
+  MOTION_NEW_TOOL,
   MOTION_BLOCKS_TOOL,
   MOTION_MAKE_TOOL,
   MOTION_RENDER_TOOL,
@@ -212,6 +223,7 @@ async function renderProject(
 ) {
   const out = path.join('renders', `${slugOf(name)}.mp4`);
   mkdirSync(path.join(dir, 'renders'), { recursive: true });
+  localize(options, dir);
   const args = ['render', '--quiet', '-c', entry, '-o', out];
   if (Object.keys(variables).length > 0) args.push('--variables', JSON.stringify(variables));
   const run = await runSealed(options.install, args, {
@@ -221,6 +233,19 @@ async function renderProject(
     ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
   });
   return renderOutcome(dir, out, run);
+}
+
+/** A page the model wrote, made to load with no network (project.ts); what stays remote. */
+function localize(options: MotionToolsOptions, dir: string): string[] {
+  const pack = options.install.fonts !== undefined ? readFontPack(options.install.fonts) : null;
+  const r = localizeProject({
+    dir,
+    vendorDir: options.install.vendor,
+    ...(pack !== null && options.install.fonts !== undefined
+      ? { fonts: { dir: options.install.fonts, pack } }
+      : {}),
+  });
+  return r.unvendored;
 }
 
 /** Set a block up in `<cwd>/motion/<name>/` and render it — `motion_make`'s whole job. */
@@ -369,6 +394,16 @@ export async function makeFromPrompt(
   });
 }
 
+/** What `generate_video` says to a motion-graphics request: the video is written, not picked. */
+export function writeItYourself(): Result {
+  return text(
+    'Motion graphics are written as a HyperFrames page, not generated: start the project with ' +
+      'motion_new (it says the render contract), write its index.html, then motion_check, ' +
+      'motion_render and motion_look.',
+    true,
+  );
+}
+
 export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOptions): void {
   const { install } = options;
   let cache: BlockInfo[] | null = null;
@@ -384,6 +419,49 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
       ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
     });
 
+  shareTool(pi, {
+    name: MOTION_NEW_TOOL,
+    label: 'Motion New',
+    description:
+      'Start a motion-graphics video you write yourself: an empty HyperFrames project in the ' +
+      'working folder (motion/<name>/) whose index.html you then write — HTML and CSS animated ' +
+      'by a GSAP timeline, or three.js / canvas drawn from the time. Says the render contract ' +
+      'and the libraries and fonts that work offline. Then motion_check, motion_render, motion_look.',
+    promptSnippet: 'Start a motion-graphics video project to write',
+    parameters: Type.Object({
+      name: Type.String({ description: 'What to call the video (its folder and file name).' }),
+      seconds: Type.Optional(Type.Number({ description: 'How long the video is (default 10).' })),
+      format: Type.Optional(
+        Type.String({ description: '16:9 (default, 1920×1080), 9:16 (1080×1920) or 1:1 (1080×1080).' }),
+      ),
+    }),
+    async execute(_id, params, _signal, _onUpdate, ctx): Promise<Result> {
+      const [width, height] =
+        params.format === '9:16' ? [1080, 1920] : params.format === '1:1' ? [1080, 1080] : [1920, 1080];
+      const seconds =
+        typeof params.seconds === 'number' && params.seconds > 0 ? Math.min(params.seconds, 300) : 10;
+      const dir = path.join(cwdOf(ctx), 'motion', slugOf(params.name));
+      const r = prepareNewProject({ dir, vendorDir: install.vendor, width, height, seconds });
+      const page = path.join(dir, r.entry);
+      return text(
+        [
+          r.existed
+            ? `The project is already there; its page is kept: ${page}`
+            : `Made an empty project (${width}×${height}, ${seconds} s). Write its page: ${page}`,
+          '',
+          RENDER_CONTRACT,
+          '',
+          `Libraries that load offline (use these URLs; they become local files): ${LOCAL_LIBRARIES.map((l) => `${l.name} ${l.url}`).join('; ')}.`,
+          `Fonts by name: ${BUNDLED_FONTS}.`,
+          '',
+          `Then motion_check and motion_render with project "motion/${slugOf(params.name)}", and motion_look at the frames before saying it is done. motion_blocks has ready pieces for common parts.`,
+        ].join('\n'),
+        false,
+        { project: dir, page },
+      );
+    },
+  });
+
   /* With the composer there is no block to find: MEASURED 2026-10-31, offered both, Spark
      4B searched blocks 12 to 15 times a brief and never wrote one. */
   if (options.compose === undefined) {
@@ -391,10 +469,10 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
       name: MOTION_BLOCKS_TOOL,
       label: 'Motion Blocks',
       description:
-        'Find a ready-made motion-graphics block (kinetic titles, chart races, logo reveals, ' +
-        'lower thirds…) and what can be set in it. Search with a few words of what the video ' +
-        'should be; with none, lists blocks whose words and colours can be set.',
-      promptSnippet: 'Find a motion-graphics block to make a video from',
+        'Find a ready-made piece for a common part of a video (a lower third, a counter, a ' +
+        'logo sting, a chart race…) and what can be set in it, to render on its own with ' +
+        'motion_make or to borrow from. The video itself is yours to write (motion_new).',
+      promptSnippet: 'Find a ready-made motion piece for a common part',
       parameters: Type.Object({
         query: Type.Optional(Type.String({ description: 'A few words: what the video is.' })),
       }),
@@ -421,12 +499,13 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
       ? 'Make a motion-graphics video from a brief: a model trained for this writes and renders ' +
         'it to an MP4, offline, in the working folder (motion/<name>/). Give the whole brief in ' +
         "`brief`, in the person's own words, with any exact wording in quotes. One call."
-      : 'Make a video from a block: set it up as a project in the working folder (motion/<name>/) ' +
-        'and render it to an MP4, offline. `set` gives the block its words, colours and numbers ' +
-        '(key=value pairs separated by ";", or a JSON object) — the names motion_blocks listed.',
+      : 'Render one ready-made block (motion_blocks) on its own as a short video, in the ' +
+        'working folder (motion/<name>/). `set` gives it its words, colours and numbers ' +
+        '(key=value pairs separated by ";", or a JSON object). To make the video itself, write ' +
+        'it: motion_new.',
     promptSnippet: options.compose
       ? 'Make a motion-graphics video from a brief'
-      : 'Render a motion-graphics video from a block',
+      : 'Render a ready-made motion block on its own',
     parameters: Type.Object({
       brief: Type.Optional(
         Type.String({ description: 'What the video shows and says, as the person asked.' }),
@@ -454,7 +533,7 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
         return text(
           options.compose !== undefined
             ? 'Give the brief: what the video shows and says.'
-            : 'Give a block: run motion_blocks to find one.',
+            : 'Give a block (motion_blocks finds them), or write the video yourself: motion_new.',
           true,
         );
       }
@@ -495,9 +574,9 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
     name: MOTION_RENDER_TOOL,
     label: 'Motion Render',
     description:
-      'Render a motion project again, after editing it, to an MP4 (offline). `project` is the ' +
-      'folder motion_make made.',
-    promptSnippet: 'Re-render an edited motion project',
+      'Render a motion project (motion/<name>) to an MP4, offline, after writing or editing ' +
+      'its page. Libraries from the offline list become local files first.',
+    promptSnippet: 'Render a motion project to an MP4',
     parameters: Type.Object({
       project: Type.String({ description: 'The project folder (motion/<name>).' }),
       composition: Type.Optional(
@@ -538,6 +617,7 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
     }),
     async execute(_id, params, signal, _onUpdate, ctx): Promise<Result> {
       const dir = resolveIn(cwdOf(ctx), params.project);
+      localize(options, dir);
       const outDir = path.join(dir, 'snapshots');
       const args = ['snapshot', '.', '-o', outDir, '--describe', 'false', '--json'];
       if (params.at !== undefined && params.at.trim() !== '')
@@ -564,9 +644,14 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
     }),
     async execute(_id, params, signal, _onUpdate, ctx): Promise<Result> {
       const dir = resolveIn(cwdOf(ctx), params.project);
+      const remote = localize(options, dir);
       const run = await sealed(['lint', '.'], dir, LOOK_TIMEOUT_MS, signal);
       const said = `${run.stdout}\n${run.stderr}`.trim();
-      return text(said === '' ? 'No problems found.' : said, run.code !== 0);
+      const offline =
+        remote.length > 0
+          ? `\nThese load from the internet, which the renderer cannot reach: ${remote.join(', ')}. Use a library from the offline list, or draw it yourself.`
+          : '';
+      return text((said === '' ? 'No problems found.' : said) + offline, run.code !== 0);
     },
   });
 }

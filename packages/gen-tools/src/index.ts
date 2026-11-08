@@ -15,7 +15,7 @@ import { GenBridgeClient } from './gen-bridge-client.js';
 import { registerHealthRoute } from './health/hook.js';
 import { composeFromPrompt } from './motion/compose-tool.js';
 import { isInstalled, readMotionInstall } from './motion/manifest.js';
-import { makeFromPrompt, registerMotionTools } from './motion/tools.js';
+import { makeFromPrompt, registerMotionTools, writeItYourself } from './motion/tools.js';
 import { type GenToolsOptions, registerAudioTools, registerGenTools } from './tools.js';
 
 export * from './gen-bridge-client.js';
@@ -57,13 +57,15 @@ export default function activate(pi: ExtensionAPI): void {
     svgEngines,
     ...(installed !== null
       ? {
-          /* Composed from the brief where the motion composer is on disk; a
-             registry block otherwise, and when the composer cannot make it. */
+          /* Composed from the brief where the motion composer is on disk (a registry
+             block when it cannot make it). Otherwise the model writes it: no block
+             picked for it (the user, 2026-11-07: blocks "trend toward everything
+             looking like a template"). */
           motion: (input) => {
             const block = (i: typeof input) => makeFromPrompt({ install: installed }, i);
             return composer && bridge !== null
               ? composeFromPrompt(bridge, input, block)
-              : block(input);
+              : Promise.resolve(writeItYourself());
           },
         }
       : {}),

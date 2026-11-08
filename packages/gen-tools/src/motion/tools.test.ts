@@ -115,7 +115,7 @@ const call = async (
 const said = (o: Out): string => o.content.map((c) => c.text ?? '').join('');
 
 describe.skipIf(!live)('motion commands, live and sealed', () => {
-  it('registers all five', () => {
+  it('registers all six', () => {
     expect([...collect().keys()].sort()).toEqual([...MOTION_TOOLS].sort());
   });
 

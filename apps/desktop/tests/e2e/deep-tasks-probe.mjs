@@ -150,9 +150,10 @@ const TASKS = [
     present: true,
   },
 ];
-// More requests from a file: [{ id, prompt, reply?: [source], tools?: [source] }].
+// More requests from a file: [{ id, prompt, reply?: [source], tools?: [source],
+// files?: source | [source], capS?: seconds this task may take }].
 if (process.env.TASK_FILE !== undefined) {
-  const re = (list) => list?.map((r) => new RegExp(r, 'i'));
+  const re = (list) => (list === undefined ? undefined : [list].flat().map((r) => new RegExp(r, 'i')));
   for (const t of JSON.parse(readFileSync(process.env.TASK_FILE, 'utf8'))) {
     TASKS.push({ ...t, reply: re(t.reply), tools: re(t.tools), files: re(t.files) });
   }
@@ -289,6 +290,8 @@ try {
 
   for (const task of TASKS) {
     if (!WANT.has(task.id)) continue;
+    // A task's own cap (the visual suite's levels), else the run's.
+    const capMs = task.capS !== undefined ? task.capS * 1000 : TURN_CAP_MS;
     log(`── ${task.id}: ${task.prompt}`);
     // A fresh chat for every task: its own folder, its own transcript.
     await page.click('[data-testid="new-chat"]').catch(() => {});
@@ -369,7 +372,7 @@ try {
           return replied && !s.messages.some((x) => x.isStreaming) && s.promptInFlight !== true;
         },
         n,
-        { timeout: TURN_CAP_MS, polling: 1000 },
+        { timeout: capMs, polling: 1000 },
       )
       .then(() => true)
       .catch(() => false);
@@ -465,7 +468,7 @@ try {
     const cmdText = tail.calls.map((c) => c.command).join('\n');
     const verdicts = [];
     const ok = (name, pass, note = '') => verdicts.push({ name, pass, note });
-    ok('turn ended', ended, ended ? `${secs}s` : `cap ${TURN_CAP_MS / 1000}s`);
+    ok('turn ended', ended, ended ? `${secs}s` : `cap ${capMs / 1000}s`);
     if (task.files) {
       const hit = task.files.map((re) => files.find((f) => re.test(f.rel)));
       ok(
