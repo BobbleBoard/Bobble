@@ -237,6 +237,28 @@ export function presentedFor(state: PresentState, chat: string): PresentedRecord
   return state.byChat[chat] ?? NONE;
 }
 
+/**
+ * Are two anchors in the same turn — no message the person sent between them? Every
+ * step of a turn is its own assistant message, so the office tool's own card (anchored
+ * to its step) and the model's later `present` of the same file (anchored to a later
+ * step) both stood: the user saw notes.docx twice, 2026-11-08. A card travels only
+ * across a message the person sent. Unknown anchors are not the same turn.
+ */
+export function sameTurn(
+  a: string | null,
+  b: string | null,
+  messages: ReadonlyArray<{ id: string; kind: string }> = usePiStore.getState().messages,
+): boolean {
+  if (a === null || b === null) return false;
+  const ia = messages.findIndex((m) => m.id === a);
+  const ib = messages.findIndex((m) => m.id === b);
+  if (ia < 0 || ib < 0) return false;
+  for (let k = Math.min(ia, ib) + 1; k <= Math.max(ia, ib); k++) {
+    if (messages[k]?.kind === 'user') return false;
+  }
+  return true;
+}
+
 export const usePresentStore = create<PresentState>((set, get) => ({
   byChat: {},
   add: ({
@@ -292,6 +314,7 @@ export const usePresentStore = create<PresentState>((set, get) => ({
               !(
                 i.path === path &&
                 (i.afterMessageId === afterMessageId ||
+                  sameTurn(i.afterMessageId, afterMessageId) ||
                   (callId !== undefined && i.callId === callId))
               ),
           ),

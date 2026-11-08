@@ -15,6 +15,12 @@ export interface RendererTargetInput {
   /** PI_E2E=1: threads the `?piE2E=1` opt-in that unlocks `window.__pi_store`
    * (see src/state/pi-connect.ts and tests/e2e/pi-probe.mjs). */
   e2e: boolean;
+  /** PI_E2E_HEADED=1: a test window someone watches applies the saved theme at boot,
+   * as the app does (`?piSavedTheme=1`). Hidden probes keep the default and set
+   * their own. The user, watching a headed run: the first press of Low power
+   * swapped dark and light, and the sidebar's macOS material (following the OS)
+   * sat under the default dark tint. */
+  savedTheme?: boolean;
 }
 
 export type RendererTarget =
@@ -38,6 +44,7 @@ export function resolveRendererTarget(input: RendererTargetInput): RendererTarge
           // without also preventing it from starting a model. See
           // ensureChatServerReady in src/chat/auto-router.ts.
           ...(input.noServer === true ? { piNoServer: '1' } : {}),
+          ...(input.e2e && input.savedTheme === true ? { piSavedTheme: '1' } : {}),
         }
       : undefined;
   const { devServerUrl } = input;

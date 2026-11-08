@@ -13,6 +13,7 @@ import {
   presentingCall,
   presentTabKey,
   rehydratePresented,
+  sameTurn,
   showPresented,
   UNSAVED_CHAT,
   usePresentStore,
@@ -577,5 +578,26 @@ describe('the cards follow the chat', () => {
       ]),
     ).toBe('c2');
     expect(presentingCall([{ kind: 'user' }])).toBeUndefined();
+  });
+});
+
+describe('sameTurn — a card travels only across a message the person sent', () => {
+  const msgs = [
+    { id: 'u1', kind: 'user' },
+    { id: 'a1', kind: 'assistant' },
+    { id: 't1', kind: 'toolResult' },
+    { id: 'a2', kind: 'assistant' },
+    { id: 'u2', kind: 'user' },
+    { id: 'a3', kind: 'assistant' },
+  ];
+  it('two steps of one turn are the same turn (office made it, then present)', () => {
+    expect(sameTurn('a1', 'a2', msgs)).toBe(true);
+  });
+  it('across a message the person sent they are not', () => {
+    expect(sameTurn('a2', 'a3', msgs)).toBe(false);
+  });
+  it('an unknown or missing anchor is not', () => {
+    expect(sameTurn(null, 'a2', msgs)).toBe(false);
+    expect(sameTurn('zz', 'a2', msgs)).toBe(false);
   });
 });

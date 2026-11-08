@@ -39,11 +39,40 @@ def post_json(url: str, payload: dict, timeout: float = 600) -> dict:
     with an empty ProxyHandler ignores the system settings entirely.
     """
     import json
+    import urllib.error
     import urllib.request
 
-    req = urllib.request.Request(
-        url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"}
-    )
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(req, timeout=timeout) as r:
-        return json.loads(r.read())
+
+    def send(body: dict) -> dict:
+        req = urllib.request.Request(
+            url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}
+        )
+        with opener.open(req, timeout=timeout) as r:
+            return json.loads(r.read())
+
+    # A SERVER THAT REFUSES THE REQUEST'S SHAPE, NOT ITS CONTENT. MEASURED 2026-11-08:
+    # Nanbeige 4.2 3B on llama.cpp b11756 answered every office call "HTTP Error 400:
+    # Bad Request" (Spark 4B on the same build took the same request), and the model
+    # retried the same brief over and over, unaware nothing it changed could matter.
+    # The JSON mode and the template switch are the parts a server can refuse for a
+    # template it cannot constrain; without them the reply is still JSON-parsed (and
+    # salvaged) by the caller. The server's own reason goes into the error at the end.
+    tries = [payload]
+    if "response_format" in payload:
+        tries.append({k: v for k, v in payload.items() if k != "response_format"})
+    if "chat_template_kwargs" in payload:
+        tries.append({k: v for k, v in tries[-1].items() if k != "chat_template_kwargs"})
+    last: Exception | None = None
+    for body in tries:
+        try:
+            return send(body)
+        except urllib.error.HTTPError as err:
+            if err.code != 400:
+                raise
+            try:
+                reason = err.read().decode("utf8", "replace")[:300]
+            except Exception:  # noqa: BLE001
+                reason = ""
+            last = RuntimeError(f"the model server refused the request (HTTP 400): {reason or err.reason}")
+    raise last  # type: ignore[misc]

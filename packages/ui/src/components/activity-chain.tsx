@@ -871,7 +871,7 @@ function TerminalBlock({
     <div className="pd-chain-output pd-chain-termblock">
       <div className="pd-chain-output-frame">
         <pre
-          className="pd-chain-output-body pd-scroll"
+          className="pd-chain-output-body pd-scroll pd-scroll-fade-y"
           ref={body}
           data-live={live ? '' : undefined}
         >
@@ -998,14 +998,14 @@ function StepContent({ step, live = false }: { step: ActivityStepData; live?: bo
     case 'skill':
     case 'folder':
       return step.preview !== undefined ? (
-        <div className="pd-chain-preview">{step.preview}</div>
+        <div className="pd-chain-step-preview">{step.preview}</div>
       ) : (
         <EmptyPreviewNote kind={step.kind} />
       );
     case 'browser-read':
     case 'page':
       return step.preview !== undefined ? (
-        <div className="pd-chain-preview">{step.preview}</div>
+        <div className="pd-chain-step-preview">{step.preview}</div>
       ) : (
         <>
           {/* No BrowserReveal here: this kind is in ARG_HEADER_KINDS, so the
@@ -1243,7 +1243,7 @@ function GeneratedReveal({
   return rows.some((r) => nonEmpty(r.value)) ? (
     <ChainFacts rows={rows} />
   ) : note !== undefined ? (
-    <div className="pd-chain-preview">{note}</div>
+    <div className="pd-chain-step-preview">{note}</div>
   ) : null;
 }
 
@@ -1857,7 +1857,7 @@ export const ActivityStep = forwardRef<HTMLDivElement, ActivityStepProps>(functi
         <div
           className={clsx(
             'pd-chain-step-inline',
-            data.kind !== 'thinking' && 'pd-chain-step-inline--scroll pd-scroll',
+            data.kind !== 'thinking' && 'pd-chain-step-inline--scroll pd-scroll pd-scroll-fade-y',
           )}
         >
           <StepContent step={data} live={live} />
@@ -1868,7 +1868,7 @@ export const ActivityStep = forwardRef<HTMLDivElement, ActivityStepProps>(functi
         <div className="pd-chain-reveal" data-open={expanded}>
           <div className="pd-chain-reveal-inner">
             {opened ? (
-              <div className="pd-chain-step-content pd-scroll">
+              <div className="pd-chain-step-content pd-scroll pd-scroll-fade-y">
                 {argHeader ? (
                   <div className="pd-chain-arg" title={detail}>
                     {detail}

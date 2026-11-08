@@ -651,7 +651,7 @@ button.pd-chain-step-row:hover .pd-chain-step-chevron {
   max-height: 7.5rem;
 }
 
-.pd-chain-preview {
+.pd-chain-step-preview {
   color: var(--pd-text-secondary);
   font-size: var(--pd-font-size-body);
 }

@@ -2528,6 +2528,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
    * two half-answers to "how are tools offered" instead of one switch.
    */
   if (toolCliMode) {
+    // Numbers each CLI-routed call (see "ITS OWN ID PER CALL" below).
+    let cliCallSeq = 0;
     const handle = registerToolCli(
       {
         tools: cliVisibleTools,
@@ -2561,8 +2563,17 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
            * picture sat at its module gate, unasked-for. The bridge fires it
            * when the command's shim goes away (tool-cli-bridge.ts).
            */
+          /*
+           * ITS OWN ID PER CALL. Every CLI-routed call ran as 'tool-cli', and a tool that
+           * keys anything by its call id kept one thing for all of them: `subagent` uses
+           * it as the child's id, so in CLI mode every subagent streamed into ONE child
+           * chat — the user (2026-11-08): "clicking different subagents in the subagents
+           * panel shows ... a second subagent's response appended to the end of the
+           * first one's chat".
+           */
+          cliCallSeq += 1;
           const res = (await target.execute(
-            'tool-cli',
+            `tool-cli-${Date.now().toString(36)}-${cliCallSeq}`,
             args,
             signal,
             undefined,

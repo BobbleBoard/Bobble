@@ -581,14 +581,17 @@ export function connectSettings(): void {
   // (claude/dark) and drives the flavor/mode toggles itself, so we must not
   // apply a persisted/seeded theme at boot. Live changes via update() still
   // apply — only this boot-time application is suppressed.
-  const isE2E = new URLSearchParams(window.location.search).has('piE2E');
+  const params = new URLSearchParams(window.location.search);
+  const isE2E = params.has('piE2E');
+  // A headed test window applies the saved theme like the app (window-policy savedTheme).
+  const keepDefaultTheme = isE2E && !params.has('piSavedTheme');
 
   void useSettingsStore
     .getState()
     .load()
     .then(() => {
       const { settings } = useSettingsStore.getState();
-      if (!isE2E) applyTheme(settings);
+      if (!keepDefaultTheme) applyTheme(settings);
       // Icon stroke is orthogonal to the theme probes (a unitless override that
       // matches the token at its default), so it is safe to apply at boot even
       // under E2E — this is what makes a persisted thickness survive a reload.
@@ -607,7 +610,7 @@ export function connectSettings(): void {
     const mql = window.matchMedia('(prefers-color-scheme: dark)');
     mql.addEventListener('change', () => {
       const { settings } = useSettingsStore.getState();
-      if (!isE2E && settings.theme.mode === 'system') applyTheme(settings);
+      if (!keepDefaultTheme && settings.theme.mode === 'system') applyTheme(settings);
     });
   }
 

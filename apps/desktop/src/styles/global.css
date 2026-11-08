@@ -11908,6 +11908,12 @@ body[data-media-expanded="true"] .pd-studio-compose {
   --pd-text-muted: color-mix(in srgb, var(--pd-text-primary) 84%, var(--pd-bg-base));
   -webkit-font-smoothing: auto;
 }
+/* Light glass covers more. The user (2026-11-08): "light mode the left sidebar looks
+   oddly dark / not bright". At 64% a dark wallpaper behind the material pulls the
+   light panel to grey; dark mode keeps its 64%. */
+:root[data-vibrant="true"][data-mode="light"] .pd-sidebar {
+  background: color-mix(in srgb, var(--pd-bg-base) 84%, transparent);
+}
 
 /* The safety note under a health question (MedicalNotice). Prominent by colour
    and place, not by size: it is read once and then the answer is what matters. */

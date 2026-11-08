@@ -1069,7 +1069,7 @@ export function ChatApp({
               {contentOverride !== undefined ? (
                 contentOverride
               ) : viewedChildId !== null ? (
-                <ChildChatView childId={viewedChildId} />
+                <ChildChatView key={viewedChildId} childId={viewedChildId} />
               ) : (
                 /* One flex column that hosts BOTH states so the keyed composer slot
               below keeps the same DOM parent across empty→thread. #A3: the empty

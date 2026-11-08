@@ -304,6 +304,7 @@ function loadRenderer(win: BrowserWindow, extraQuery?: Record<string, string>): 
     devServerUrl: process.env.VITE_DEV_SERVER_URL,
     e2e: process.env.PI_E2E === '1',
     noServer: process.env.PI_E2E_NO_SERVER === '1',
+    savedTheme: process.env.PI_E2E_HEADED === '1',
   });
   if (target.kind === 'dev-server') {
     const url = new URL(target.url);

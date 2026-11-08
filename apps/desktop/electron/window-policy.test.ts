@@ -32,6 +32,25 @@ describe('resolveRendererTarget', () => {
     });
   });
 
+  it('a headed test window applies the saved theme; a hidden one does not', () => {
+    expect(
+      resolveRendererTarget({
+        isPackaged: true,
+        devServerUrl: undefined,
+        e2e: true,
+        savedTheme: true,
+      }),
+    ).toEqual({ kind: 'packaged-file', query: { piE2E: '1', piSavedTheme: '1' } });
+    expect(
+      resolveRendererTarget({
+        isPackaged: true,
+        devServerUrl: undefined,
+        e2e: false,
+        savedTheme: true,
+      }),
+    ).toEqual({ kind: 'packaged-file', query: undefined });
+  });
+
   it('threads the piE2E opt-in into the file query', () => {
     expect(
       resolveRendererTarget({ isPackaged: false, devServerUrl: undefined, e2e: true }),

@@ -47,6 +47,40 @@ import {
  * renderer — its "Worked for" end (see the note on the clock below). */
 const CHAIN_ENDED = new Map<string, number>();
 
+/*
+ * EACH THOUGHT'S OWN TIME, MEASURED WHILE IT RAN. The user (2026-11-08): "thought/worked
+ * timers show the total time not the actual time that block worked/thought for even though
+ * the live timer counts correctly". A settled thought was labelled from the turn's clock
+ * (start of the turn to the first tool result) or a length estimate, so a three-second
+ * thought late in a long turn could read as minutes. The live row knows better: this
+ * records when a step started running and when it stopped, per step id, and a settled
+ * thought shows that. A chat opened later (nothing measured) keeps the estimate.
+ */
+const STEP_CLOCK = new Map<string, { start: number; end?: number }>();
+const STEP_CLOCK_MAX = 2000;
+
+/** Record a step's run; returns its measured duration once it has stopped. */
+export function stepClock(
+  id: string,
+  running: boolean,
+  now: number = Date.now(),
+): number | undefined {
+  const entry = STEP_CLOCK.get(id);
+  if (running) {
+    if (entry === undefined) {
+      if (STEP_CLOCK.size >= STEP_CLOCK_MAX) {
+        const oldest = STEP_CLOCK.keys().next();
+        if (!oldest.done) STEP_CLOCK.delete(oldest.value);
+      }
+      STEP_CLOCK.set(id, { start: now });
+    }
+    return undefined;
+  }
+  if (entry === undefined) return undefined;
+  if (entry.end === undefined) entry.end = now;
+  return Math.max(0, entry.end - entry.start);
+}
+
 export { segmentBlocks } from './activity-mapping';
 
 /**
@@ -324,9 +358,11 @@ export function ThreadActivityChain({
     const running = runningFlags[i] ?? false;
     const id = block.type === 'thinking' ? `${chainScope}:thinking:${i}` : block.id;
     const attachment = block.type === 'toolCall' ? attachments?.get(block.id) : undefined;
+    const measured = block.type === 'thinking' ? stepClock(id, running) : undefined;
+    const thoughtMs = measured ?? (!streaming && i === firstThinkingIdx ? thinkingMs : undefined);
     const inputs: readonly unknown[] =
       block.type === 'thinking'
-        ? [block, running, !streaming && i === firstThinkingIdx ? thinkingMs : undefined]
+        ? [block, running, thoughtMs]
         : [
             block,
             resultForBlock.get(block.id),
@@ -345,11 +381,7 @@ export function ThreadActivityChain({
     }
     const mapped =
       block.type === 'thinking'
-        ? mapThinkingStep(
-            block,
-            running,
-            !streaming && i === firstThinkingIdx ? thinkingMs : undefined,
-          )
+        ? mapThinkingStep(block, running, thoughtMs)
         : mapToolStep(
             block,
             /*

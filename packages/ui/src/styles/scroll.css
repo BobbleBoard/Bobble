@@ -144,12 +144,20 @@
 }
 
 @supports (animation-timeline: scroll(self)) {
+  /* No fade where there is nothing to scroll. A box too short to scroll has no
+     active scroll timeline, so the animation never runs and the values above
+     stood: the user, 2026-11-08, "before the chat gets long enough to be
+     scrollable the initial user message is slightly faded out on the top". */
   .pd-scroll-fade-y {
+    --pd-fade-start: 0px;
+    --pd-fade-end: 0px;
     animation: pd-scroll-fade linear both;
     animation-timeline: scroll(self y);
   }
 
   .pd-scroll-fade-x {
+    --pd-fade-start: 0px;
+    --pd-fade-end: 0px;
     animation: pd-scroll-fade linear both;
     animation-timeline: scroll(self x);
   }
