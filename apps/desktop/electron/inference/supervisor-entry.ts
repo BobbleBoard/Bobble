@@ -1984,7 +1984,19 @@ async function startExternalEngine(
   if (isKapitsa && model.kapitsaModel === undefined) {
     return { success: false, error: `Kapitsa does not run ${model.displayName} yet` };
   }
-  const modelDirPath = isKapitsa ? model.kapitsaModel : await mlxDirFor(model);
+  /* Kapitsa: its pack's folder where that is on disk. By name it checks every file against
+     the hub at each start and puts back the template the pinned effort was set in
+     (MEASURED 2026-11-07: "Downloaded 9 KB", xhigh again, a 12k-token thought). The folder
+     keeps the MTP head, KFlash and images (checked the same day). */
+  const kapitsaPackDir =
+    isKapitsa && model.kapitsaPack !== undefined
+      ? join(modelsDir(), 'Kapitsa', 'models', model.kapitsaPack)
+      : undefined;
+  const modelDirPath = isKapitsa
+    ? kapitsaPackDir !== undefined && existsSync(join(kapitsaPackDir, 'config.json'))
+      ? kapitsaPackDir
+      : model.kapitsaModel
+    : await mlxDirFor(model);
   if (modelDirPath === undefined) {
     return { success: false, error: 'MLX weights are not downloaded for this model' };
   }
