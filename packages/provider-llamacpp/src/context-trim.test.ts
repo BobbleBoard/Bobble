@@ -63,6 +63,17 @@ describe('parseContextOverflow', () => {
     expect(parseContextOverflow(body)).toEqual({ nCtx: 32768, nPromptTokens: 40000 });
   });
 
+  it('reads the OpenAI wording vLLM and Kapitsa use', () => {
+    const body = JSON.stringify({
+      error: {
+        message:
+          "This model's maximum context length is 16382 tokens. However, your messages resulted in 16722 tokens. Please reduce the length of the messages.",
+        type: 'invalid_request_error',
+      },
+    });
+    expect(parseContextOverflow(body)).toEqual({ nCtx: 16382, nPromptTokens: 16722 });
+  });
+
   it('returns undefined for a non-overflow error', () => {
     expect(parseContextOverflow('{"error":{"message":"bad request","code":400}}')).toBeUndefined();
     expect(parseContextOverflow('Internal Server Error')).toBeUndefined();

@@ -50,6 +50,7 @@ import {
   type ToolSchemaLike,
   tapRequest,
   tapUsage,
+  parseContextOverflow,
   trimContextForOverflow,
   type UnknownToolResolver,
   validateAgainstSchema,
@@ -723,6 +724,7 @@ export function createMlxStream(deps: MlxStreamDeps = {}): MlxStreamFn {
                 rawFetch,
                 buildRequestHeaders(model, options),
               );
+        let overflowRetried = false;
         for (let attempt = 1; ; attempt++) {
           // The attempt's own abort: the person's Stop still reaches it, and the
           // watchdog can cancel this request without touching pi's signal.
@@ -744,6 +746,34 @@ export function createMlxStream(deps: MlxStreamDeps = {}): MlxStreamFn {
             );
             if (!res.ok) {
               const detail = await res.text().catch(() => '');
+              /* OVER THE WINDOW: the estimate above counts ~4 characters a token, and a
+                 page of code packs closer to 3, so a request can still go over. The
+                 engine says by how much: trim that, with the reply's room, and send it
+                 once more (provider-llamacpp does the same for llama-server). */
+              const overflow = res.status === 400 ? parseContextOverflow(detail) : undefined;
+              if (overflow !== undefined && !overflowRetried) {
+                overflowRetried = true;
+                const over =
+                  overflow.nPromptTokens - (overflow.nCtx - replyReserveTokens(overflow.nCtx));
+                const trim = trimContextForOverflow(context, Math.max(over, 1));
+                if (trim.trimmedCount > 0) {
+                  body = buildChatCompletionsRequest(model, trim.context, options);
+                  const again = await options?.onPayload?.(body, model);
+                  if (again !== null && again !== undefined && typeof again === 'object') {
+                    body = again as typeof body;
+                  }
+                  body = shapeForOpenAiServer(body, {
+                    engine: engineOf(model),
+                    maxTokens: model.maxTokens,
+                  });
+                  sentChars = requestChars(body);
+                  process.stderr.write(
+                    `[pi-ctx] ${engineOf(model)}: ${overflow.nPromptTokens} tokens over a ${overflow.nCtx} window; trimmed ~${trim.removedTokens} from ${trim.trimmedCount} item(s), sending again\n`,
+                  );
+                  restart();
+                  continue;
+                }
+              }
               throw new Error(`mlx_lm.server HTTP ${res.status}: ${detail.slice(0, 500)}`);
             }
             if (stallPolicy !== null) {

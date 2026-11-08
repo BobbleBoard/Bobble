@@ -175,6 +175,17 @@ export function parseContextOverflow(body: string): ContextOverflow | undefined 
     const nCtx = Number(m[2]);
     if (nCtx > 0 && nPromptTokens > 0) return { nCtx, nPromptTokens };
   }
+  /* The OpenAI wording (vLLM, Kapitsa): "This model's maximum context length is 16382
+     tokens. However, your messages resulted in 16722 tokens." MEASURED 2026-11-07, the
+     27B on Kapitsa writing a motion page: read as nothing, the turn ended on it. */
+  const o = body.match(
+    /maximum context length is\s*(\d+)\s*tokens?[\s\S]{0,80}?resulted in\s*(\d+)\s*tokens?/i,
+  );
+  if (o?.[1] !== undefined && o[2] !== undefined) {
+    const nCtx = Number(o[1]);
+    const nPromptTokens = Number(o[2]);
+    if (nCtx > 0 && nPromptTokens > 0) return { nCtx, nPromptTokens };
+  }
   return undefined;
 }
 

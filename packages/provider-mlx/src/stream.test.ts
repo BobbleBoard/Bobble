@@ -609,3 +609,59 @@ describe('the thinking cap on the MLX engines', () => {
     expect(out.reasoning_max_tokens).toBeUndefined();
   });
 });
+
+describe('a request over the window (Kapitsa, 2026-11-07)', () => {
+  it('is trimmed by what the engine says it was over, and sent once more', async () => {
+    const calls: string[] = [];
+    let n = 0;
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      calls.push(String(init.body));
+      n++;
+      if (n === 1) {
+        return {
+          ok: false,
+          status: 400,
+          text: async () =>
+            JSON.stringify({
+              error: {
+                message:
+                  "This model's maximum context length is 16382 tokens. However, your messages resulted in 16722 tokens.",
+              },
+            }),
+          headers: new Headers(),
+        } as unknown as Response;
+      }
+      async function* body(): AsyncGenerator<Uint8Array> {
+        const enc = new TextEncoder();
+        yield enc.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: 'done' }, finish_reason: 'stop' }] })}\n\n`);
+        yield enc.encode('data: [DONE]\n\n');
+      }
+      return { ok: true, status: 200, body: body(), headers: new Headers() } as unknown as Response;
+    }) as unknown as typeof fetch;
+    // An old, long tool result is what a trim takes out first.
+    const big = 'x'.repeat(40_000);
+    const context: Context = {
+      systemPrompt: 'You are a test.',
+      messages: [
+        { role: 'user', content: 'make it', timestamp: 0 },
+        {
+          role: 'assistant',
+          content: [{ type: 'toolCall', id: 't1', name: 'read', arguments: { path: 'a' } }],
+          api: 'openai-completions',
+          provider: 'mlx',
+          model: 'm',
+          usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+          stopReason: 'toolUse',
+          timestamp: 0,
+        },
+        { role: 'toolResult', toolCallId: 't1', toolName: 'read', content: [{ type: 'text', text: big }], isError: false, timestamp: 0 },
+        { role: 'user', content: 'go on', timestamp: 0 },
+      ],
+    } as never;
+    const model = { ...makeModel(), contextWindow: 0 };
+    const { final } = await consume(createMlxStream({ fetchImpl })(model, context));
+    expect(calls).toHaveLength(2);
+    expect((calls[1] as string).length).toBeLessThan((calls[0] as string).length);
+    expect(final.stopReason).toBe('stop');
+  });
+});

@@ -97,6 +97,7 @@ export {
   replyReserveTokens,
   requestChars,
   streamErrorMessage,
+  parseContextOverflow,
   trimContextForOverflow,
 } from './context-trim.js';
 export * from './engine-held.js';
