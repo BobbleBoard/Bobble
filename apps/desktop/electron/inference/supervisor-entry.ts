@@ -2054,6 +2054,16 @@ async function startExternalEngine(
       modelMaxContext: model.contextWindow,
       totalRamGB: hw.totalRamGB,
     });
+    /* A KAPITSA MODEL THAT FILLS THE MAC (the 27B on 24 or 32 GB): no Neural Engine split
+       (its 0.72 GB comes out of the KV room once the program is ready, and its 517 MB Metal
+       program out of the Mac), the 16K window it plans with the split on (with the split off
+       it spends the room on 24K), and 1024-row prefill chunks (it took 2048 when it could,
+       17.12 GB). MEASURED 2026-11-07, 24 GB M5 Pro: 16.66 GB allocated, prefill ~330 t/s on
+       the GPU alone, chart 8/8 in 26 s, code 7/7 in 46 s; a picture reads on a bare server at
+       16K, but in the app, with other apps holding ~5 GB, Kapitsa can still turn one away
+       ("insufficient memory for the image", put in words by provider context-trim). */
+    const tightKapitsa =
+      isKapitsa && hw.totalRamGB <= 32 && file.bytes > hw.totalRamGB * 1024 ** 3 * 0.4;
     // The MLX engines render from the model directory: give its template the
     // preserved-thinking gate (idempotent) so the history renders the bytes it
     // was generated as and the engine's prefix cache holds across turns.
@@ -2094,9 +2104,15 @@ async function startExternalEngine(
           ...(laneVision ? { vision: true } : {}),
           modelBytes: isKapitsa ? file.bytes : mlxWeightBytes(modelDirPath) || file.bytes,
           totalRamBytes: hw.totalRamGB * 1024 ** 3,
+          ...(tightKapitsa ? { contextWindow: 16384 } : {}),
         });
         servedModelId = launch.servedModelId;
-        return [...launch.args, ...userArgsFor(engine)];
+        return [
+          ...launch.args,
+          // Kapitsa fills its budget: 2048-row chunks would take the room the encoder needs.
+          ...(tightKapitsa ? ['--prefill-chunk', '1024'] : []),
+          ...userArgsFor(engine),
+        ];
       },
       env: {
         ...process.env,
@@ -2140,6 +2156,8 @@ async function startExternalEngine(
               KAPITSA_NO_AUTO_UPDATE: '1',
               KAPITSA_NO_PROMPT: '1',
               KAPITSA_HOME: join(modelsDir(), 'Kapitsa'),
+              // No Neural Engine split where memory is tight (tightKapitsa).
+              ...(tightKapitsa ? { NI_ANE: '0' } : {}),
               // Unlike the others, it fetches its model on first use, by design.
               HF_HUB_OFFLINE: '0',
               TRANSFORMERS_OFFLINE: '0',

@@ -117,6 +117,22 @@ export function getInferenceContextWindow(): number | null {
 }
 
 /**
+ * Does the running chat engine hold the GPU's whole budget? Kapitsa plans its memory to
+ * macOS's recommended working set less 4%, so a second model beside it does not fit.
+ * MEASURED 2026-11-02, 24 GB M5 Pro: the 27B on Kapitsa (16.7 GB and growing) died with
+ * a Metal out-of-memory error 25 s after the decision model came up beside it.
+ */
+export function chatEngineHoldsGpu(): boolean {
+  return lastStatus?.profile?.engine === 'kapitsa';
+}
+
+const gpuHoldListeners = new Set<() => void>();
+/** Called when a chat engine that holds the GPU comes up (see chatEngineHoldsGpu). */
+export function onChatEngineHoldsGpu(handler: () => void): void {
+  gpuHoldListeners.add(handler);
+}
+
+/**
  * The model the server has loaded RIGHT NOW, by id and display name, or null
  * while nothing is up. A scheduled run stamps this on its record so the run
  * history can say what ran it — read live, for the same reason as the context
@@ -410,7 +426,9 @@ function ensureChild(): UtilityProcess {
       ) {
         readySince = Date.now();
       }
+      const heldBefore = chatEngineHoldsGpu();
       lastStatus = message.status;
+      if (!heldBefore && chatEngineHoldsGpu()) for (const h of gpuHoldListeners) h();
       if (
         message.status.launchMode !== before ||
         message.status.visionReady !== sawBefore ||

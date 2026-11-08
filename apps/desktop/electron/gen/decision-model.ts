@@ -12,6 +12,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { D1_2B, ensureEngineFor, getCatalogModel, modelDir } from '@bobble/inference';
+import { chatEngineHoldsGpu, onChatEngineHoldsGpu } from '../inference/llm-main';
 import { IdleServer } from './idle-server';
 
 export const DECISION_MODEL_ID = 'd1-2b';
@@ -48,6 +49,12 @@ const server = new IdleServer({
 
 export const stopDecisionServer = (): Promise<void> => server.stop();
 
+/* NOT BESIDE A CHAT ENGINE THAT HOLDS THE GPU. Kapitsa sizes itself to the whole budget;
+   the decision model beside it ran the GPU out of memory. The gate then asks the chat
+   model itself (d1-gate `fallback`). */
+const HELD = 'the chat model runs on an engine that holds the GPU';
+onChatEngineHoldsGpu(() => void server.stop());
+
 export interface DecisionAnswer {
   readonly ready: boolean;
   readonly why?: string;
@@ -57,6 +64,7 @@ export interface DecisionAnswer {
 export async function askDecisionModel(state: string, questions: unknown): Promise<DecisionAnswer> {
   if (decisionGguf() === null)
     return { ready: false, why: 'the decision model is not on this Mac' };
+  if (chatEngineHoldsGpu()) return { ready: false, why: HELD };
   try {
     const root = await server.root();
     const r = await fetch(`${root}/v1/systemone`, {
@@ -75,5 +83,6 @@ export async function askDecisionModel(state: string, questions: unknown): Promi
 
 /** Up ahead of the first question, so a person does not wait through its load. */
 export async function warmDecisionModel(): Promise<void> {
-  if (decisionGguf() !== null) await server.root().catch(() => undefined);
+  if (decisionGguf() !== null && !chatEngineHoldsGpu())
+    await server.root().catch(() => undefined);
 }

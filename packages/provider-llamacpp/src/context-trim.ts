@@ -582,6 +582,12 @@ export function streamErrorMessage(error: unknown): string {
       : typeof (error as { message?: unknown })?.message === 'string'
         ? (error as { message: string }).message
         : '';
+  /* Kapitsa, when an image comes in and the Mac has no room for its encoder (MEASURED
+     2026-11-07: the 27B on a 24 GB Mac with other apps open; the same picture read fine
+     on a quieter Mac). The engine is still up; only this picture was turned away. */
+  if (/insufficient memory for the image/i.test(raw)) {
+    return 'The model could not read the picture: reading one takes about 1 GB more memory than is free on this Mac with this model loaded. Close an app or two and send it again, or switch to a smaller model for pictures.';
+  }
   if (/compute error/i.test(raw)) {
     return 'The local model could not run ("Compute error.") — it is short of memory. Close other apps or choose a smaller model, then try again.';
   }

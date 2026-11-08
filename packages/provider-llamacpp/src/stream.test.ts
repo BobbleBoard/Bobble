@@ -324,6 +324,24 @@ describe('createLlamaCppStream — text', () => {
     expect(final.errorMessage).toMatch(/memory/);
   });
 
+  it('says in words why a picture was not read when Kapitsa has no room for its encoder', async () => {
+    const { fetchImpl } = sseFetch([
+      {
+        error: {
+          message:
+            "insufficient memory for the image: encoding it takes 1061 MB of GPU memory (the encoder's weights and scratch) beyond the KV cache Kapitsa holds within its memory budget. Please try again.",
+          type: 'server_error',
+        },
+      },
+    ]);
+    const stream = createLlamaCppStream({ fetchImpl })(makeModel(), emptyContext());
+    const { final } = await consume(stream);
+    expect(final.stopReason).toBe('error');
+    expect(final.errorMessage).toMatch(/could not read the picture/);
+    expect(final.errorMessage).toMatch(/Close an app/);
+    expect(final.errorMessage).not.toMatch(/stopped/);
+  });
+
   it('does not require onPromptProgress — a prefill frame is a safe no-op without it', async () => {
     const { fetchImpl } = sseFetch([
       { choices: [], prompt_progress: { processed: 10, total: 20 } },
