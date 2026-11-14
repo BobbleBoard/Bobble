@@ -26,8 +26,8 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 **Hard limits.**
 | Limit | Detail |
 |---|---|
-| Memory | 24 GB unified, shared by every model and macOS. The 27B alone leaves 13-15% free |
-| 27B | Cold first send ~122 s. Back from an idle unload in ~2 s while its weights are still cached; first token 0.6 s after Enter if typing outlasts the load; Enter at once from unloaded ~39 s (load + reading 5k tokens) |
+| Memory | 24 GB unified, shared by every model and macOS. The 27B alone leaves 13-15% free. The app itself (measured 2026-11-08, no model): 0.42 GB idle, +0.33-0.37 GB for each open office document (its renderer plus GPU surfaces, kept while hidden), +0.05 GB a browser page; pi ~0.09 GB |
+| 27B | On Kapitsa by default since 2026-11-07 (MTP head + KFlash, ~3x llama.cpp, from its pack folder, one slot, 16K, medium effort); its DFlash2 drafter does not fit on 24 GB; a picture can be refused when other apps hold memory (said in words). On llama.cpp: cold first send ~122 s |
 | Context | Sized from the model file's real KV cost: 128k automatically when the memory is free (Qwen3.5 4B, Spark), up to ~192k by the Context card's slider. Past 32k the automatic window takes only memory free now. pi's compaction is tuned for 200k |
 | Prompt prefix | 9.4k tokens, or 1.8k in bash-CLI mode |
 | Decode slot | One decode slot. The prompt cache has a cliff below ~1.5 GiB |
@@ -62,7 +62,9 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 - Design language: mostly wired. The Made card and the toolbar are left. The five design prototypes are redrawn in it.
 - Big-push tracks: mostly prototypes or plans.
 
-**Branch.** Everything above is merged on `fix/chat-area-polish` at `71b68c50` and built; not installed (`ship:local` waits until Bobble is not in use), not pushed.
+**Latest (2026-11-08).** The UI drop-ins are fixed and installed from the worktree branch `fix/ui-drop-ins-2026-11-08` (e6715ea0): a step preview drew over the rows below (a class shared with the hover card), long bodies now fade, no fade on a chat too short to scroll, each thought's own time, one card per file per turn, one child chat per subagent (CLI calls all had the id 'tool-cli'), office retries a refused request shape, and headed test windows apply the saved theme. Overnight queue: visual suite on Spark 4B Q8 (24) and LFM3 1.7B Q8 (14, driver crashed), deep tasks on Spark 1.7B, Nanbeige 3B, MiniCPM5 2B, then the 27B on Kapitsa; results in `deliverables/overnight-2026-11-07/`. Open: native effort on the effort slider; confirm Nanbeige's office 400 on a real server; drop hidden office views to free memory.
+
+**Branch.** Main tree `fix/chat-area-polish` at `17e5f479`; the drop-ins merge in after the overnight queue (its harness sources are live). Not pushed.
 
 **Resumed 2026-10-21 after the 10-20 pause.** The long-context work and the user's 10-20 UI batch are done, merged on `fix/chat-area-polish` and installed. The bench agent's three harness-loop commits (worktree `agent-ae670a407d49eaecb`) are still unmerged, waiting on the user.
 
