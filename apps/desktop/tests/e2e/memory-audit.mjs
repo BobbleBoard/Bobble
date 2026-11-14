@@ -31,7 +31,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The footprint macOS charges a process, in MB (phys_footprint). */
 function footprintMb(pid) {
   try {
-    const out = execFileSync('/usr/bin/footprint', ['-p', String(pid)], { timeout: 15000 }).toString();
+    const out = execFileSync('/usr/bin/footprint', ['-p', String(pid)], {
+      timeout: 15000,
+    }).toString();
     const m = out.match(/phys_footprint:\s*([\d.]+)\s*([KMG])/i);
     if (m === null) return null;
     return Math.round(Number(m[1]) * { K: 1 / 1024, M: 1, G: 1024 }[m[2].toUpperCase()]);
@@ -41,7 +43,12 @@ function footprintMb(pid) {
 }
 function children(pid) {
   try {
-    return execFileSync('/usr/bin/pgrep', ['-P', String(pid)]).toString().trim().split('\n').filter(Boolean).map(Number);
+    return execFileSync('/usr/bin/pgrep', ['-P', String(pid)])
+      .toString()
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map(Number);
   } catch {
     return [];
   }
@@ -89,7 +96,15 @@ try {
     await page.evaluate(
       ({ file, note }) => {
         const pi = window.__pi_store().getState();
-        window.__present_store?.().getState().add({ path: file, note, chat: pi.session?.sessionFile ?? '', afterMessageId: pi.messages.at(-1)?.id });
+        window
+          .__present_store?.()
+          .getState()
+          .add({
+            path: file,
+            note,
+            chat: pi.session?.sessionFile ?? '',
+            afterMessageId: pi.messages.at(-1)?.id,
+          });
       },
       { file, note },
     );
@@ -104,9 +119,37 @@ try {
   stages.push(measure('+ a Word document open (office viewer)'));
   await present(pptx, 'Deck');
   stages.push(measure('+ a deck open too'));
+  // The Word document is hidden behind the deck: after BOBBLE_OFFICE_SLEEP_MS it sleeps.
+  if (process.env.BOBBLE_OFFICE_SLEEP_MS !== undefined) {
+    await sleep(Number(process.env.BOBBLE_OFFICE_SLEEP_MS) + 6000);
+    stages.push(measure('the hidden document asleep'));
+    const docTab = await page.evaluate(() => {
+      const c = window.__pi_canvas?.();
+      const t = c
+        ?.getState()
+        .tabs.find((x) => /report/i.test(`${x.title} ${x.path ?? ''} ${x.key ?? ''}`));
+      if (t !== undefined) c.focusTab(t.id);
+      return t?.id ?? null;
+    });
+    await sleep(9000);
+    stages.push(measure(`the document shown again (tab ${docTab})`));
+    // The editor is a native view above the page: a page screenshot cannot see it.
+    const shot = await page.evaluate(
+      (tabId) => window.piDesktop.invoke('office:capture', { tabId }),
+      docTab,
+    );
+    const b64 = shot?.dataUrl?.split(',')[1];
+    if (b64) writeFileSync(path.join(OUT, 'document-woken.png'), Buffer.from(b64, 'base64'));
+    console.log(
+      `woken capture: ${b64 ? `${Math.round((b64.length * 0.75) / 1024)} KB` : `none (${shot?.error ?? '?'})`}`,
+    );
+  }
 
   // The built-in browser on a page.
-  await page.evaluate((url) => window.__pi_canvas?.().openTab({ kind: 'browser', title: 'Page', url }), `file://${process.env.PAGE}`);
+  await page.evaluate(
+    (url) => window.__pi_canvas?.().openTab({ kind: 'browser', title: 'Page', url }),
+    `file://${process.env.PAGE}`,
+  );
   await sleep(8000);
   stages.push(measure('+ the built-in browser tab'));
   writeFileSync(path.join(OUT, 'memory-audit.json'), JSON.stringify(stages, null, 1));

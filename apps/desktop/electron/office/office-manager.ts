@@ -59,6 +59,9 @@ interface Entry {
   reloading?: boolean;
   /** A change landed mid-reload: go again when this one has settled. */
   reloadAgain?: boolean;
+  /** Closed while hidden to give its memory back; what to restore when it is shown again. */
+  asleep?: { state: EditorViewState | null };
+  sleepTimer?: NodeJS.Timeout;
 }
 
 /** Change → reload debounce: a pipeline write is several events in a row. */
@@ -67,6 +70,15 @@ const RELOAD_DEBOUNCE_MS = 400;
 const RELOAD_SETTLE_MS = 700;
 /** A change this soon after the editor's own save IS that save. */
 const OWN_SAVE_WINDOW_MS = 2_500;
+/*
+ * A HIDDEN EDITOR SLEEPS. MEASURED 2026-11-08 (memory-audit.mjs, no model): each open
+ * document holds 325-370 MB — its own renderer (~140 MB) and its share of the GPU
+ * process — and kept all of it while hidden behind another tab. After this long hidden,
+ * an editor with no unsaved edits saves its place (page, slide, scroll) and closes; it is
+ * built again from the file the next time its tab is shown. BOBBLE_OFFICE_SLEEP_MS sets it
+ * (0 never sleeps).
+ */
+const SLEEP_AFTER_MS = Number(process.env.BOBBLE_OFFICE_SLEEP_MS ?? 60_000);
 
 /**
  * What the vendored editors expose as `window.__pdViewState` (a Bobble patch
@@ -410,6 +422,8 @@ export function createOfficeView(
   entries.set(tabId, entry);
   watchFile(tabId, entry);
   wireOwner(owner, win);
+  // Created hidden; showing it cancels this.
+  scheduleSleep(tabId, entry);
   log.info('office view created', { tabId, kind, wcId: view.webContents.id });
   return { ok: true, created: true };
 }
@@ -614,6 +628,8 @@ export async function reloadView(
 ): Promise<{ ok: boolean; reloaded: boolean; reason?: string }> {
   const entry = entries.get(tabId);
   if (entry === undefined) return { ok: false, reloaded: false, reason: 'no such tab' };
+  // Asleep, it reads the file as it is when it is next shown.
+  if (entry.asleep !== undefined) return { ok: true, reloaded: false, reason: 'asleep' };
   if (entry.reloading) {
     entry.reloadAgain = true;
     return { ok: true, reloaded: false, reason: 'reload in flight' };
@@ -703,6 +719,58 @@ export async function reloadView(
   return { ok: true, reloaded: true };
 }
 
+function scheduleSleep(tabId: string, entry: Entry): void {
+  if (entry.sleepTimer !== undefined) clearTimeout(entry.sleepTimer);
+  entry.sleepTimer = undefined;
+  if (!(SLEEP_AFTER_MS > 0)) return;
+  entry.sleepTimer = setTimeout(() => void sleepView(tabId), SLEEP_AFTER_MS);
+}
+
+async function sleepView(tabId: string): Promise<void> {
+  const entry = entries.get(tabId);
+  if (entry === undefined || entry.visible || entry.asleep !== undefined || entry.reloading) return;
+  const state = await readViewState(entry.view);
+  // Never close over someone's unsaved work.
+  if (state?.dirty === true || (await isDirty(tabId))) {
+    scheduleSleep(tabId, entry);
+    return;
+  }
+  if (entries.get(tabId) !== entry || entry.visible || entry.reloading) return;
+  closeView(entry, entry.view, tabId);
+  entry.asleep = { state };
+  log.info('office view asleep', { tabId, kind: entry.kind });
+}
+
+/** Build a sleeping tab's editor again, from the file as it is now; shown by the caller. */
+function wakeView(tabId: string, entry: Entry): boolean {
+  const s = loadSeam();
+  const win = BrowserWindow.fromWebContents(entry.owner);
+  if (s === null || win === null) return false;
+  const saved = entry.asleep;
+  entry.asleep = undefined;
+  let view: WebContentsView;
+  try {
+    view = buildView(s, tabId, entry.kind, entry.filePath, win);
+  } catch (err) {
+    entry.asleep = saved;
+    log.error('office view wake failed', { tabId, err: String(err) });
+    return false;
+  }
+  entry.view = view;
+  entry.loaded = stampOf(entry.filePath);
+  if (entry.lastBounds !== undefined) view.setBounds(entry.lastBounds);
+  view.webContents.once('did-finish-load', () => {
+    setTimeout(() => {
+      if (entries.get(tabId) !== entry || entry.view !== view) return;
+      // The same page, slide and scroll as when it went to sleep.
+      if (saved?.state != null) writeViewState(view, saved.state);
+      reflow(entry);
+    }, RELOAD_SETTLE_MS);
+  });
+  log.info('office view woke', { tabId, kind: entry.kind });
+  return true;
+}
+
 /**
  * Make the editor re-measure itself against the view it now occupies.
  *
@@ -742,6 +810,14 @@ export function setBoundsFor(tabId: string, bounds: OfficeBounds, visible: boole
     width: Math.max(0, Math.round(bounds.width)),
     height: Math.max(0, Math.round(bounds.height)),
   };
+  if (entry.asleep !== undefined) {
+    if (!visible) {
+      entry.lastBounds = next;
+      return;
+    }
+    entry.lastBounds = next;
+    if (!wakeView(tabId, entry)) return;
+  }
   const grew = next.width !== entry.lastW || next.height !== entry.lastH;
   entry.lastW = next.width;
   entry.lastH = next.height;
@@ -758,6 +834,12 @@ export function setBoundsFor(tabId: string, bounds: OfficeBounds, visible: boole
   if (entry.visible !== visible) {
     entry.view.setVisible(visible);
     entry.visible = visible;
+    if (visible) {
+      if (entry.sleepTimer !== undefined) clearTimeout(entry.sleepTimer);
+      entry.sleepTimer = undefined;
+    } else {
+      scheduleSleep(tabId, entry);
+    }
     // Show edge: the hidden→visible transition can present one stale frame
     // before the next paint lands, so force a repaint the moment we reveal.
     if (visible && !entry.view.webContents?.isDestroyed()) entry.view.webContents.invalidate();
@@ -769,6 +851,7 @@ export function destroyView(tabId: string): void {
   if (entry === undefined) return;
   entries.delete(tabId);
   if (entry.reloadTimer !== undefined) clearTimeout(entry.reloadTimer);
+  if (entry.sleepTimer !== undefined) clearTimeout(entry.sleepTimer);
   try {
     entry.watcher?.close();
   } catch {
@@ -828,13 +911,22 @@ export async function captureViewForFile(
   const want = resolvePath(filePath);
   const deadline = Date.now() + (opts.waitMs ?? 10_000);
   let entry: Entry | undefined;
+  let foundTab = '';
   while (Date.now() < deadline) {
-    entry = [...entries.values()].find((e) => resolvePath(e.filePath) === want);
-    if (entry !== undefined) break;
+    const hit = [...entries.entries()].find(([, e]) => resolvePath(e.filePath) === want);
+    if (hit !== undefined) {
+      [foundTab, entry] = hit;
+      break;
+    }
     await new Promise((r) => setTimeout(r, 150));
   }
   if (entry === undefined) {
     lastCaptureError = `no office view opened for ${filePath}`;
+    return null;
+  }
+  // A sleeping editor is built again to be looked at.
+  if (entry.asleep !== undefined && !wakeView(foundTab, entry)) {
+    lastCaptureError = 'the editor is asleep and could not be woken';
     return null;
   }
   const wc = entry.view.webContents;
@@ -909,7 +1001,7 @@ export function clickView(tabId: string, x: number, y: number): boolean {
   return true;
 }
 
-/** Test seam: how many views are live right now. */
+/** Test seam: how many views are live right now (a sleeping one is not). */
 export function liveViewCount(): number {
-  return entries.size;
+  return [...entries.values()].filter((e) => e.asleep === undefined).length;
 }
