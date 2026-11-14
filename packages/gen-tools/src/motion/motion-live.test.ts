@@ -12,6 +12,7 @@ import { loadBlocks, prepareBlockProject } from './blocks.js';
 import { isInstalled, readMotionInstall } from './manifest.js';
 import { prepareNewProject } from './project.js';
 import { runSealed } from './seal.js';
+import { filmNote } from './tools.js';
 
 const install = readMotionInstall();
 const live = process.env.MOTION_LIVE === '1' && isInstalled(install);
@@ -97,14 +98,39 @@ window.__timelines = window.__timelines || {}; window.__timelines["main"] = tl;
     // What motion_render does first: the CDN URLs become local files.
     const { localizeProject } = await import('./project.js');
     expect(localizeProject({ dir, vendorDir: install.vendor }).unvendored).toEqual([]);
-    const r = await runSealed(install, ['render', '--quiet', '-c', 'index.html', '-o', 'renders/new.mp4'], {
-      cwd: dir,
-      timeoutMs: 180_000,
-    });
+    const r = await runSealed(
+      install,
+      ['render', '--quiet', '-c', 'index.html', '-o', 'renders/new.mp4'],
+      {
+        cwd: dir,
+        timeoutMs: 180_000,
+      },
+    );
     if (r.code !== 0) console.log(r.stdout.slice(-2000), r.stderr.slice(-2000));
     expect(r.code).toBe(0);
     const mp4 = path.join(dir, 'renders', 'new.mp4');
     expect(existsSync(mp4)).toBe(true);
     console.log(`NEW MP4 ${mp4}`);
+    // It moves, so nothing to say about it.
+    expect(filmNote(install, mp4)).toBeNull();
+  }, 240_000);
+
+  it('says so when a render is one flat colour (the empty page motion_new makes)', async () => {
+    if (!isInstalled(install)) return;
+    const dir = mkdtempSync(path.join(tmpdir(), 'motion-blank-live-'));
+    prepareNewProject({ dir, vendorDir: install.vendor, width: 640, height: 360, seconds: 2 });
+    expect(existsSync(path.join(dir, 'assets/vendor/three@0.147.0/build/three.min.js'))).toBe(true);
+    const r = await runSealed(
+      install,
+      ['render', '--quiet', '-c', 'index.html', '-o', 'renders/blank.mp4'],
+      {
+        cwd: dir,
+        timeoutMs: 180_000,
+      },
+    );
+    expect(r.code).toBe(0);
+    const note = filmNote(install, path.join(dir, 'renders', 'blank.mp4'));
+    console.log('BLANK NOTE', note);
+    expect(note).toContain('one flat colour');
   }, 240_000);
 });

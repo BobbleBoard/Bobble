@@ -2,7 +2,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { localizeProject, newPage, prepareNewProject, RENDER_CONTRACT } from './project.js';
+import {
+  filmVerdict,
+  judgeFrames,
+  localizeProject,
+  newPage,
+  prepareNewProject,
+  RENDER_CONTRACT,
+} from './project.js';
 
 /** A module's node_modules with the files the CDN URLs name. */
 function vendorDir(): string {
@@ -41,7 +48,13 @@ describe('a video the model writes itself', () => {
   it('keeps a page the model already wrote', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'motion-keep-'));
     writeFileSync(path.join(dir, 'index.html'), '<div id="root">mine</div>');
-    const r = prepareNewProject({ dir, vendorDir: vendorDir(), width: 1920, height: 1080, seconds: 5 });
+    const r = prepareNewProject({
+      dir,
+      vendorDir: vendorDir(),
+      width: 1920,
+      height: 1080,
+      seconds: 5,
+    });
     expect(r.existed).toBe(true);
     expect(readFileSync(path.join(dir, 'index.html'), 'utf8')).toBe('<div id="root">mine</div>');
   });
@@ -70,5 +83,25 @@ describe('a video the model writes itself', () => {
     expect(RENDER_CONTRACT).toContain('hf-seek');
     expect(RENDER_CONTRACT).toContain('window.__timelines["main"] = tl');
     expect(RENDER_CONTRACT).toMatch(/Math\.random/);
+  });
+});
+
+describe('what a rendered film shows', () => {
+  const flat = (v: number) => new Uint8Array(64).fill(v);
+  const busy = (seed: number) =>
+    Uint8Array.from({ length: 64 }, (_, i) => (i * 37 + seed * 11) % 255);
+  it('a film of one flat colour is blank', () => {
+    expect(judgeFrames([flat(0), flat(0), flat(1)])).toEqual({ blank: true, still: true });
+    expect(filmVerdict({ blank: true, still: true }, '1, 2 s')).toContain(
+      'nothing on the page shows',
+    );
+  });
+  it('a picture that never changes is still, and says which frames', () => {
+    expect(judgeFrames([busy(1), busy(1), busy(1)])).toEqual({ blank: false, still: true });
+    expect(filmVerdict({ blank: false, still: true }, '0.5, 3, 5.5 s')).toContain('0.5, 3, 5.5 s');
+  });
+  it('a film that moves is neither', () => {
+    expect(judgeFrames([busy(1), busy(2), busy(3)])).toEqual({ blank: false, still: false });
+    expect(filmVerdict({ blank: false, still: false }, '')).toBeNull();
   });
 });

@@ -21,11 +21,23 @@ import { launchChromium } from '../lib/env.mjs';
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const SUITE = JSON.parse(readFileSync(path.join(HERE, 'visual-suite.json'), 'utf8'));
 const LEVELS = ['easy', 'medium', 'hard'];
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const esc = (s) =>
+  String(s).replace(
+    /[&<>"]/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
+  );
 
 function filmSheet(file, out) {
   const dur = Number(
-    execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file])
+    execFileSync('ffprobe', [
+      '-v',
+      'error',
+      '-show_entries',
+      'format=duration',
+      '-of',
+      'csv=p=0',
+      file,
+    ])
       .toString()
       .trim(),
   );
@@ -35,19 +47,66 @@ function filmSheet(file, out) {
   mkdirSync(tmp, { recursive: true });
   for (let i = 0; i < n; i++) {
     const t = (dur * (i + 0.5)) / n;
-    execFileSync('ffmpeg', [
-      '-v', 'error', '-y', '-ss', t.toFixed(2), '-i', file, '-frames:v', '1',
-      '-vf', `scale=480:-2,drawtext=text='${t.toFixed(1)}s':x=8:y=8:fontsize=20:fontcolor=white:box=1:boxcolor=black@0.5`,
-      path.join(tmp, `f${String(i).padStart(2, '0')}.png`),
-    ]);
+    const frame = path.join(tmp, `f${String(i).padStart(2, '0')}.png`);
+    const label = `,drawtext=text='${t.toFixed(1)}s':x=8:y=8:fontsize=20:fontcolor=white:box=1:boxcolor=black@0.5`;
+    // An ffmpeg built without freetype has no drawtext: the frame, unlabelled (times in the note).
+    for (const vf of [`scale=480:-2${label}`, 'scale=480:-2']) {
+      try {
+        execFileSync(
+          'ffmpeg',
+          [
+            '-v',
+            'error',
+            '-y',
+            '-ss',
+            t.toFixed(2),
+            '-i',
+            file,
+            '-frames:v',
+            '1',
+            '-vf',
+            vf,
+            frame,
+          ],
+          { stdio: 'pipe' },
+        );
+        break;
+      } catch {}
+    }
   }
   execFileSync('ffmpeg', [
-    '-v', 'error', '-y', '-pattern_type', 'glob', '-i', path.join(tmp, 'f*.png'),
-    '-vf', 'tile=4x3:padding=4:color=0x202020', '-frames:v', '1', out,
+    '-v',
+    'error',
+    '-y',
+    '-pattern_type',
+    'glob',
+    '-i',
+    path.join(tmp, 'f*.png'),
+    '-vf',
+    'tile=4x3:padding=4:color=0x202020',
+    '-frames:v',
+    '1',
+    out,
   ]);
-  const [w, h] = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file])
-    .toString().trim().split(',');
-  return { kind: 'film', sheet: out, note: `${dur.toFixed(1)} s, ${w}×${h}` };
+  const [w, h] = execFileSync('ffprobe', [
+    '-v',
+    'error',
+    '-select_streams',
+    'v:0',
+    '-show_entries',
+    'stream=width,height',
+    '-of',
+    'csv=p=0',
+    file,
+  ])
+    .toString()
+    .trim()
+    .split(',');
+  return {
+    kind: 'film',
+    sheet: out,
+    note: `${dur.toFixed(1)} s, ${w}×${h}; frames every ${(dur / n).toFixed(1)} s from ${(dur / n / 2).toFixed(1)} s`,
+  };
 }
 
 async function pageShots(browser, file, out) {
@@ -61,7 +120,12 @@ async function pageShots(browser, file, out) {
   await page.screenshot({ path: phone, fullPage: false });
   const scrollW = await page.evaluate(() => document.documentElement.scrollWidth);
   await page.close();
-  return { kind: 'page', sheet: out, extra: phone, note: scrollW > 392 ? `phone width scrolls sideways (${scrollW}px)` : '' };
+  return {
+    kind: 'page',
+    sheet: out,
+    extra: phone,
+    note: scrollW > 392 ? `phone width scrolls sideways (${scrollW}px)` : '',
+  };
 }
 
 function deckThumbs(file, out) {
@@ -88,7 +152,7 @@ async function main() {
     for (const t of SUITE) {
       const filesDir = path.join(run, `task-${t.id}-files`);
       const verdicts = existsSync(path.join(run, `task-${t.id}.json`))
-        ? JSON.parse(readFileSync(path.join(run, `task-${t.id}.json`), 'utf8')).verdicts ?? []
+        ? (JSON.parse(readFileSync(path.join(run, `task-${t.id}.json`), 'utf8')).verdicts ?? [])
         : null;
       const made = [];
       if (existsSync(filesDir)) {
@@ -96,7 +160,10 @@ async function main() {
           .map((f) => path.join(filesDir, String(f)))
           .filter((f) => statSync(f).isFile());
         for (const f of files) {
-          const base = path.join(outDir, `${t.id}-${path.basename(f).replace(/[^\w.-]/g, '_')}.png`);
+          const base = path.join(
+            outDir,
+            `${t.id}-${path.basename(f).replace(/[^\w.-]/g, '_')}.png`,
+          );
           try {
             if (/\.mp4$/i.test(f)) made.push(filmSheet(f, base));
             else if (/\.(html?|svg)$/i.test(f)) made.push(await pageShots(browser, f, base));
@@ -108,9 +175,12 @@ async function main() {
       }
       // Nothing kept: the probe's own end-of-turn shot of the window.
       const shot = path.join(run, `task-${t.id}.png`);
-      if (made.filter(Boolean).length === 0 && existsSync(shot)) made.push({ kind: 'window', sheet: shot, note: 'no file kept; the window at the end' });
+      if (made.filter(Boolean).length === 0 && existsSync(shot))
+        made.push({ kind: 'window', sheet: shot, note: 'no file kept; the window at the end' });
       cells[t.id] = { t, verdicts, made: made.filter(Boolean) };
-      console.log(`${t.id}: ${cells[t.id].made.map((m) => m.kind).join(', ') || (verdicts ? 'nothing made' : 'not run')}`);
+      console.log(
+        `${t.id}: ${cells[t.id].made.map((m) => m.kind).join(', ') || (verdicts ? 'nothing made' : 'not run')}`,
+      );
     }
     const cats = [...new Set(SUITE.map((t) => t.category))];
     const rel = (p) => path.relative(outDir, p);
@@ -121,19 +191,30 @@ async function main() {
       const passed = v.filter((x) => x.pass).length;
       const turn = v.find((x) => x.name === 'turn ended');
       const imgs = c.made
-        .map((m) => (m.sheet ? `<a href="${esc(rel(m.sheet))}"><img src="${esc(rel(m.sheet))}"></a>` : '') +
-          (m.extra ? `<a href="${esc(rel(m.extra))}"><img class="phone" src="${esc(rel(m.extra))}"></a>` : '') +
-          (m.note ? `<div class="note">${esc(m.note)}</div>` : ''))
+        .map(
+          (m) =>
+            (m.sheet ? `<a href="${esc(rel(m.sheet))}"><img src="${esc(rel(m.sheet))}"></a>` : '') +
+            (m.extra
+              ? `<a href="${esc(rel(m.extra))}"><img class="phone" src="${esc(rel(m.extra))}"></a>`
+              : '') +
+            (m.note ? `<div class="note">${esc(m.note)}</div>` : ''),
+        )
         .join('');
       return `<td><div class="head">${esc(t.level)} · ${passed}/${v.length} · ${esc(turn?.note ?? '')}</div>${imgs || '<div class="note">nothing made</div>'}
 <details><summary>brief and checklist</summary><p>${esc(t.prompt)}</p><ul>${t.look.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
-<p class="fails">${v.filter((x) => !x.pass).map((x) => esc(`${x.name} ${x.note ?? ''}`)).join('<br>')}</p></details></td>`;
+<p class="fails">${v
+        .filter((x) => !x.pass)
+        .map((x) => esc(`${x.name} ${x.note ?? ''}`))
+        .join('<br>')}</p></details></td>`;
     };
     const rows = cats
-      .map((c) => `<tr><th>${esc(c)}</th>${LEVELS.map((l) => {
-        const t = SUITE.find((x) => x.category === c && x.level === l);
-        return t ? cell(t) : '<td></td>';
-      }).join('')}</tr>`)
+      .map(
+        (c) =>
+          `<tr><th>${esc(c)}</th>${LEVELS.map((l) => {
+            const t = SUITE.find((x) => x.category === c && x.level === l);
+            return t ? cell(t) : '<td></td>';
+          }).join('')}</tr>`,
+      )
       .join('\n');
     writeFileSync(
       path.join(outDir, 'index.html'),

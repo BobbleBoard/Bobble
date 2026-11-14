@@ -23,7 +23,8 @@
  * frames to Gemini whenever an API key is set — the seal's environment carries
  * none and its network reaches nothing, and the flag says so a third time.
  */
-import { existsSync, mkdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { shareTool } from '@bobble/tool-bus';
@@ -40,6 +41,8 @@ import { readFontPack } from './fonts.js';
 import type { MotionInstall } from './manifest.js';
 import {
   BUNDLED_FONTS,
+  filmVerdict,
+  judgeFrames,
   LOCAL_LIBRARIES,
   localizeProject,
   prepareNewProject,
@@ -233,6 +236,72 @@ async function renderProject(
     ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
   });
   return renderOutcome(dir, out, run);
+}
+
+/**
+ * The project a call means: the one it names, else the latest under `<cwd>/motion/` with a
+ * page. LFM3 called check and render with no project (the visual suite, 2026-11-08).
+ */
+function projectOf(cwd: string, named: string | undefined): string | null {
+  if (named !== undefined && named.trim() !== '') return resolveIn(cwd, named.trim());
+  const root = path.join(cwd, 'motion');
+  let best: { dir: string; at: number } | null = null;
+  try {
+    for (const e of readdirSync(root, { withFileTypes: true })) {
+      if (!e.isDirectory()) continue;
+      const page = path.join(root, e.name, 'index.html');
+      if (!existsSync(page)) continue;
+      const at = statSync(page).mtimeMs;
+      if (best === null || at > best.at) best = { dir: path.join(root, e.name), at };
+    }
+  } catch {
+    return null;
+  }
+  return best?.dir ?? null;
+}
+
+/** Small grey frames across a rendered film, from near its start (project.ts judgeFrames). */
+export function filmNote(install: MotionInstall, file: string): string | null {
+  try {
+    const dur = Number(
+      execFileSync(
+        install.ffprobe,
+        ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file],
+        { timeout: 15_000 },
+      )
+        .toString()
+        .trim(),
+    );
+    if (!(dur > 0)) return null;
+    const at = [0.03, 0.3, 0.6, 0.9].map((f) => Math.round(dur * f * 10) / 10);
+    const frames = at.map(
+      (t) =>
+        new Uint8Array(
+          execFileSync(
+            install.ffmpeg,
+            [
+              '-v',
+              'error',
+              '-ss',
+              String(t),
+              '-i',
+              file,
+              '-frames:v',
+              '1',
+              '-vf',
+              'scale=64:36,format=gray',
+              '-f',
+              'rawvideo',
+              '-',
+            ],
+            { timeout: 15_000 },
+          ),
+        ),
+    );
+    return filmVerdict(judgeFrames(frames), `${at.join(', ')} s`);
+  } catch {
+    return null;
+  }
 }
 
 /** A page the model wrote, made to load with no network (project.ts); what stays remote. */
@@ -429,18 +498,32 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
       'and the libraries and fonts that work offline. Then motion_check, motion_render, motion_look.',
     promptSnippet: 'Start a motion-graphics video project to write',
     parameters: Type.Object({
-      name: Type.String({ description: 'What to call the video (its folder and file name).' }),
+      name: Type.Optional(
+        Type.String({
+          description: 'What to call the video (its folder and file name; default "video").',
+        }),
+      ),
       seconds: Type.Optional(Type.Number({ description: 'How long the video is (default 10).' })),
       format: Type.Optional(
-        Type.String({ description: '16:9 (default, 1920×1080), 9:16 (1080×1920) or 1:1 (1080×1080).' }),
+        Type.String({
+          description: '16:9 (default, 1920×1080), 9:16 (1080×1920) or 1:1 (1080×1080).',
+        }),
       ),
     }),
     async execute(_id, params, _signal, _onUpdate, ctx): Promise<Result> {
       const [width, height] =
-        params.format === '9:16' ? [1080, 1920] : params.format === '1:1' ? [1080, 1080] : [1920, 1080];
+        params.format === '9:16'
+          ? [1080, 1920]
+          : params.format === '1:1'
+            ? [1080, 1080]
+            : [1920, 1080];
       const seconds =
-        typeof params.seconds === 'number' && params.seconds > 0 ? Math.min(params.seconds, 300) : 10;
-      const dir = path.join(cwdOf(ctx), 'motion', slugOf(params.name));
+        typeof params.seconds === 'number' && params.seconds > 0
+          ? Math.min(params.seconds, 300)
+          : 10;
+      // LFM3 called it with no name more often than not (the visual suite, 2026-11-08).
+      const name = params.name?.trim() || 'video';
+      const dir = path.join(cwdOf(ctx), 'motion', slugOf(name));
       const r = prepareNewProject({ dir, vendorDir: install.vendor, width, height, seconds });
       const page = path.join(dir, r.entry);
       return text(
@@ -451,10 +534,10 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
           '',
           RENDER_CONTRACT,
           '',
-          `Libraries that load offline (use these URLs; they become local files): ${LOCAL_LIBRARIES.map((l) => `${l.name} ${l.url}`).join('; ')}.`,
+          `Libraries already in the project, no download needed: ${LOCAL_LIBRARIES.map((l) => `${l.name} ${l.local ?? l.url}`).join('; ')}.`,
           `Fonts by name: ${BUNDLED_FONTS}.`,
           '',
-          `Then motion_check and motion_render with project "motion/${slugOf(params.name)}", and motion_look at the frames before saying it is done. motion_blocks has ready pieces for common parts.`,
+          `Then motion_check and motion_render with project "motion/${slugOf(name)}", and motion_look at the frames before saying it is done. motion_blocks has ready pieces for common parts.`,
         ].join('\n'),
         false,
         { project: dir, page },
@@ -578,14 +661,19 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
       'its page. Libraries from the offline list become local files first.',
     promptSnippet: 'Render a motion project to an MP4',
     parameters: Type.Object({
-      project: Type.String({ description: 'The project folder (motion/<name>).' }),
+      project: Type.Optional(
+        Type.String({
+          description: 'The project folder (motion/<name>; default: the latest one here).',
+        }),
+      ),
       composition: Type.Optional(
         Type.String({ description: 'Which page to render (default: index.html).' }),
       ),
       name: Type.Optional(Type.String({ description: 'The video file name.' })),
     }),
     async execute(_id, params, signal, _onUpdate, ctx): Promise<Result> {
-      const dir = resolveIn(cwdOf(ctx), params.project);
+      const dir = projectOf(cwdOf(ctx), params.project);
+      if (dir === null) return text('No motion project here yet: start one with motion_new.', true);
       const entry = params.composition ?? 'index.html';
       if (!existsSync(path.join(dir, entry))) {
         return text(`No ${entry} in ${dir}. Pass the page to render as composition.`, true);
@@ -598,9 +686,14 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
         params.name ?? path.basename(dir),
         signal,
       );
-      return r.ok
-        ? text(`Rendered:\n${r.file}`, false, { file: r.file, project: dir })
-        : text(r.why, true);
+      if (!r.ok) return text(r.why, true);
+      // Rendered is not done: a film of one flat colour, or one that never moves, says so.
+      const note = filmNote(install, r.file);
+      return text(`Rendered:\n${r.file}${note === null ? '' : `\n\n${note}`}`, false, {
+        file: r.file,
+        project: dir,
+        ...(note !== null ? { unfinished: true } : {}),
+      });
     },
   });
 
@@ -612,11 +705,16 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
       '`at` is seconds, comma-separated (default: five frames across it).',
     promptSnippet: 'See frames of a motion project',
     parameters: Type.Object({
-      project: Type.String({ description: 'The project folder (motion/<name>).' }),
+      project: Type.Optional(
+        Type.String({
+          description: 'The project folder (motion/<name>; default: the latest one here).',
+        }),
+      ),
       at: Type.Optional(Type.String({ description: 'Seconds, e.g. "0.5,2,4.5".' })),
     }),
     async execute(_id, params, signal, _onUpdate, ctx): Promise<Result> {
-      const dir = resolveIn(cwdOf(ctx), params.project);
+      const dir = projectOf(cwdOf(ctx), params.project);
+      if (dir === null) return text('No motion project here yet: start one with motion_new.', true);
       localize(options, dir);
       const outDir = path.join(dir, 'snapshots');
       const args = ['snapshot', '.', '-o', outDir, '--describe', 'false', '--json'];
@@ -640,10 +738,15 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
     description: 'Check a motion project for the mistakes that break a render (lint).',
     promptSnippet: 'Lint a motion project',
     parameters: Type.Object({
-      project: Type.String({ description: 'The project folder (motion/<name>).' }),
+      project: Type.Optional(
+        Type.String({
+          description: 'The project folder (motion/<name>; default: the latest one here).',
+        }),
+      ),
     }),
     async execute(_id, params, signal, _onUpdate, ctx): Promise<Result> {
-      const dir = resolveIn(cwdOf(ctx), params.project);
+      const dir = projectOf(cwdOf(ctx), params.project);
+      if (dir === null) return text('No motion project here yet: start one with motion_new.', true);
       const remote = localize(options, dir);
       const run = await sealed(['lint', '.'], dir, LOOK_TIMEOUT_MS, signal);
       const said = `${run.stdout}\n${run.stderr}`.trim();

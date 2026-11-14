@@ -12,20 +12,44 @@
  * project's pages are made local ({@link localizeProject}): a CDN library the module keeps
  * becomes a file under `assets/vendor/`, a Google Font the font pack has becomes a file.
  */
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { rewriteCdn } from './cdn.js';
 import { type FontPack, localizeFonts } from './fonts.js';
 
 /** The libraries a page can load with no network: these URLs become local files. */
-export const LOCAL_LIBRARIES: readonly { readonly name: string; readonly url: string }[] = [
-  { name: 'GSAP 3.14', url: 'https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js' },
+export const LOCAL_LIBRARIES: readonly {
+  readonly name: string;
+  readonly url: string;
+  /** Where a new project already has it (copied by prepareNewProject), when it is one file. */
+  readonly local?: string;
+}[] = [
+  {
+    name: 'GSAP 3.14',
+    url: 'https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js',
+    local: 'assets/vendor/gsap@3.14.2/dist/gsap.min.js',
+  },
   {
     name: 'its plugins (DrawSVG, MotionPath, MorphSVG, SplitText, CustomEase…)',
     url: 'https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/<Plugin>.min.js',
   },
-  { name: 'three.js r147', url: 'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js' },
-  { name: 'd3 7', url: 'https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js' },
+  {
+    name: 'three.js r147',
+    url: 'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js',
+    local: 'assets/vendor/three@0.147.0/build/three.min.js',
+  },
+  {
+    name: 'd3 7',
+    url: 'https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js',
+    local: 'assets/vendor/d3@7/dist/d3.min.js',
+  },
 ];
 
 /** The fonts that resolve by name in the renderer (HyperFrames' format.md). */
@@ -96,6 +120,20 @@ export function prepareNewProject(input: {
     );
   }
   localizeProject({ dir, vendorDir: input.vendorDir });
+  /* THE LIBRARIES ARE ALREADY THERE. The visual suite (2026-11-08): Spark 4B, told the CDN URLs
+     become local files, still tried to curl three.js into assets/vendor, which the seal blocks.
+     A project that has them on disk from the start answers the question before it is asked. */
+  for (const lib of LOCAL_LIBRARIES) {
+    if (lib.local === undefined) continue;
+    const m = /^assets\/vendor\/([^/]+)@[^/]+\/(.+)$/.exec(lib.local);
+    if (m === null) continue;
+    const pkgDir = m[1] === 'gsap' ? 'gsap' : (m[1] as string);
+    const from = path.join(input.vendorDir, pkgDir, m[2] as string);
+    const to = path.join(dir, lib.local);
+    if (!existsSync(from) || existsSync(to)) continue;
+    mkdirSync(path.dirname(to), { recursive: true });
+    copyFileSync(from, to);
+  }
   return { dir, entry: 'index.html', existed };
 }
 
@@ -159,4 +197,55 @@ export function localizeProject(input: {
     if (page !== before) writeFileSync(file, page);
   }
   return { unvendored: [...unvendored], fontsMissing: [...fontsMissing] };
+}
+
+/**
+ * WHAT A RENDERED FILM SHOWS, IN NUMBERS. The visual suite (2026-11-08): LFM3 1.7B made
+ * films that were black from end to end, or a title that never moved, and was told
+ * "Rendered" — so it said it was done. A few small grey frames across the film answer
+ * two questions a model can act on: is anything on screen, and does anything move.
+ * `frames` are equal-sized grey images (one byte a pixel), in time order.
+ */
+export function judgeFrames(frames: readonly Uint8Array[]): { blank: boolean; still: boolean } {
+  const spread = (f: Uint8Array): number => {
+    let sum = 0;
+    for (const v of f) sum += v;
+    const mean = sum / Math.max(1, f.length);
+    let sq = 0;
+    for (const v of f) sq += (v - mean) ** 2;
+    return Math.sqrt(sq / Math.max(1, f.length));
+  };
+  const diff = (a: Uint8Array, b: Uint8Array): number => {
+    let d = 0;
+    for (let i = 0; i < a.length; i++) d += Math.abs((a[i] ?? 0) - (b[i] ?? 0));
+    return d / Math.max(1, a.length);
+  };
+  const blank = frames.length > 0 && frames.every((f) => spread(f) < 3);
+  let still = frames.length > 1;
+  for (let i = 1; i < frames.length; i++) {
+    if (diff(frames[i - 1] as Uint8Array, frames[i] as Uint8Array) >= 2) still = false;
+  }
+  return { blank, still };
+}
+
+/** What to tell the model about a film that rendered but shows nothing, or nothing moving. */
+export function filmVerdict(
+  judged: { blank: boolean; still: boolean },
+  seconds: string,
+): string | null {
+  if (judged.blank) {
+    return (
+      'But every frame is one flat colour: nothing on the page shows. It is not done. Look at it ' +
+      'with motion_look, then check the elements are inside #root and visible, start states are set ' +
+      'in the tweens (fromTo) rather than hidden in CSS, and three.js or canvas draws in the hf-seek listener.'
+    );
+  }
+  if (judged.still) {
+    return (
+      `But nothing moves: the frames at ${seconds} are the same picture. It is not done. Place the ` +
+      'tweens at times inside the video, register the timeline at window.__timelines["main"], and ' +
+      'draw three.js or canvas from the time in the hf-seek listener.'
+    );
+  }
+  return null;
 }
