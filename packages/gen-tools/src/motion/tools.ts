@@ -749,7 +749,14 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
       if (dir === null) return text('No motion project here yet: start one with motion_new.', true);
       const remote = localize(options, dir);
       const run = await sealed(['lint', '.'], dir, LOOK_TIMEOUT_MS, signal);
-      const said = `${run.stdout}\n${run.stderr}`.trim();
+      /* The Studio's own advice (editable ids, tracks) is not about the video. Raon-1 nano
+         (2026-11-13) rewrote its page four times over `studio_missing_editable_id` and never
+         rendered; the composer's review already drops these (compose.ts reviewOf). */
+      const said = `${run.stdout}\n${run.stderr}`
+        .split('\n')
+        .filter((l) => !/\bstudio_[a-z_]+:/.test(l))
+        .join('\n')
+        .trim();
       const offline =
         remote.length > 0
           ? `\nThese load from the internet, which the renderer cannot reach: ${remote.join(', ')}. Use a library from the offline list, or draw it yourself.`

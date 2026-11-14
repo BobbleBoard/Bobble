@@ -262,6 +262,25 @@ export const DORY_VARIANT: LlamaCppVariant = {
   upstreamPr: 'https://github.com/ggml-org/llama.cpp/pull/30306',
 };
 
+/**
+ * KRAFTON's llama.cpp, for Raon-1 nano (`raon1nano`: Raon Delta Attention, gated MLA, Raon-mHC,
+ * per-layer embeddings). The model card builds this branch from source; upstream has no
+ * `raon1nano` architecture yet. The publisher's own fork, linked from its official card.
+ * Pinned to the branch head of 2026-11-13.
+ */
+export const RAON_VARIANT: LlamaCppVariant = {
+  id: 'raon',
+  displayName: 'llama.cpp (Raon)',
+  shortName: 'KRAFTON’s llama.cpp',
+  architectures: ['raon1nano'],
+  source: {
+    repo: 'krafton-ai/llama.cpp',
+    ref: 'raon-1-nano-preview',
+    commit: '4d72ff0d45d5795aa4bd9655a77501269b52e1bc',
+  },
+  why: 'Raon-1 nano needs KRAFTON’s llama.cpp build — upstream does not read its architecture yet.',
+};
+
 /** Every declared variant. */
 export const LLAMACPP_VARIANTS: readonly LlamaCppVariant[] = [
   K2_HORIZON_VARIANT,
@@ -269,6 +288,7 @@ export const LLAMACPP_VARIANTS: readonly LlamaCppVariant[] = [
   UPSTREAM_B11756_VARIANT,
   UPSTREAM_B11960_VARIANT,
   DORY_VARIANT,
+  RAON_VARIANT,
 ];
 
 /** A declared variant by id. */

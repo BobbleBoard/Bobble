@@ -139,6 +139,7 @@ export const RELIABLE_PUBLISHER_LIST: readonly ReliablePublisher[] = [
   { handle: 'google', domains: ['text', 'embeddings'] },
   { handle: 'microsoft', domains: ['text', '3d'] },
   { handle: 'nvidia', domains: ['text', 'audio'] },
+  { handle: 'KRAFTON', domains: ['text'] },
   { handle: 'moonshotai', domains: ['text'] },
   { handle: 'zai-org', domains: ['text', 'video'] },
   { handle: 'openai', domains: ['text', 'audio'] },
@@ -1914,6 +1915,40 @@ const DORY10_4B: CatalogModel = {
 };
 
 /**
+ * KRAFTON Raon-1 nano (2026-11): a dense 3.1B (1.5B effective; a 1.5B per-layer embedding
+ * table) — 18 Raon Delta Attention layers with a fixed state and 6 gated-MLA layers that keep
+ * a KV cache (~7 KiB a token), NoPE, Raon-mHC, a 55M MTP layer; 262K context; thinking on by
+ * default; tool calls in Qwen-style XML. Korean and English. Runs on KRAFTON's llama.cpp (the
+ * `raon` variant, built here from source). Q8_0 under the quant floor for small models.
+ * Apache-2.0. The card's sampling: 0.1 / presence 1.5 for chat, 1.0 / 0 for agentic work.
+ */
+const RAON_1_NANO: CatalogModel = {
+  id: 'raon-1-nano',
+  displayName: 'Raon-1 nano',
+  hfRepo: 'KRAFTON/Raon-1-nano-gguf',
+  baseRepo: 'KRAFTON/Raon-1-nano',
+  architecture: 'raon1nano',
+  engineVariant: 'raon',
+  files: [
+    {
+      name: 'raon-1-nano-Q8_0.gguf',
+      bytes: 3_391_016_320,
+      quant: 'Q8_0',
+      sha256: '5b4d73eaace1a96f872af4b7e7650bdc8a13389f7ac3da9eeebe06e146d22421',
+    },
+  ],
+  license: 'Apache-2.0',
+  minRamGB: 6,
+  contextWindow: 32_768,
+  input: ['text'],
+  verified: true,
+  engine: 'llamacpp',
+  publisher: { handle: 'KRAFTON', reliable: true },
+  tier: 'fast',
+  quantRange: 'Q8_0',
+};
+
+/**
  * NVIDIA Nemotron-3.5 Bolt E4B (2026-10-23): Gemma-4-E4B post-trained by NVIDIA
  * for multi-turn tool use and instruction following — `gemma4`, 42 layers, 7.5B
  * stored and ~4B active per token (per-layer embeddings), sliding window 512 on
@@ -2295,6 +2330,7 @@ export const CATALOG: readonly CatalogModel[] = [
   LFM3_1_7B,
   LFM3_OMNI_2B,
   DORY10_4B,
+  RAON_1_NANO,
   BOLT_E4B,
   QWEN35_4B_MTP,
   QWEN35_9B_MTP,
