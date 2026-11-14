@@ -1,3 +1,4 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Bobble Status</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -173,8 +174,8 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-10-25</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>13a83eeb</b> (installed: 725db95e, 10-24)</span>
+    <span class="chip">Updated <b>2026-11-13</b></span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>f5c4f66e</b> (installed)</span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -190,6 +191,16 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>The 27B runs on Kapitsa by default</b>, with its MTP head and KFlash (about 3× llama.cpp), from its own pack folder, one slot, a 16K window and the pinned medium effort. You found it usable here only overnight; it is not a default for daytime work.</li>
+      <li><b>The effort slider sets a model's own effort</b> where it has one: Qwen3.8 27B and Bonsai 2 27B think at low, medium, medium, and xhigh only at Max.</li>
+      <li><b>Your UI drop-ins.</b> An opened step's text drew over the rows below and out of the column (a class name shared with the hover card); long bodies fade at their edges; no fade on a chat too short to scroll; each thought shows its own time; one card per file per turn; each subagent has its own chat (every bash-routed call had the same id); a headed test window applies your theme; light glass in the sidebar covers more.
+        <figure style="margin:10px 0 4px"><img src="images/chain-overlap.png" alt="An opened page read before (drawn over the next rows) and after (a bounded box that fades)" style="width:100%;max-width:900px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>Memory.</b> The app itself is 0.42 GB idle and each open office document 0.33–0.37 GB more, kept while hidden. A hidden document now sleeps after a minute and wakes when shown: two documents behind a browser tab, 0.53 GB instead of 1.13. Tauri would save about 0.2 GB for a rewrite; not worth it.</li>
+      <li><b>Motion is written, not picked.</b> Models write their own HyperFrames page (motion new), with blocks only as pieces; a render that is one flat colour or never moves now says so. The visual suite: 8 categories × easy, medium, hard. Overnight, Spark 4B wandered and made almost no films, and LFM3 1.7B made films that were often black or static.</li>
+      <li><b>Office past a refused request.</b> Nanbeige 4.2 3B refuses JSON mode on this llama.cpp; office retries without it.</li>
+      <li><b>New models.</b> Raon-1 nano (KRAFTON, on its own llama.cpp): deep tasks 62/80, 97 tok/s on a short answer. MiniMax-H3-Image is held back by its license, which excludes the US, EU, UK and South Korea.</li>
+      <li class="earlier"><b>Earlier on 10-25:</b></li>
       <li><b>The canvas tab strip fades again, even on the selected tab.</b> In run 7 a present's tab opened and then got its note a moment later; the selected tab grew past the + and was left cut flat ("Sales C"), because nothing scrolled it back and the raised tab sat over its own fade. A selected tab that grows is scrolled back whole now; one cut at the end fades into the bar, with the line under the strip fading in beneath it.
         <figure style="margin:10px 0 4px"><img src="images/canvas-tabs-fade.png" alt="The tab strip before and after: the selected tab cut flat at the + before, whole after; scrolled back, cut flat before, fading after" style="width:100%;max-width:760px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
       </li>
@@ -683,3 +694,5 @@
 
   <footer>Built from STATUS.md, ROADMAP-LATEST.md and our notes. Republished to this same link after every task.</footer>
 </div>
+
+</body></html>
