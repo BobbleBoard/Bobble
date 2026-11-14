@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { EFFORT_LEVELS, effortKnobs, isEffortLevel } from './effort.js';
+import {
+  EFFORT_LEVELS,
+  effortKnobs,
+  isEffortLevel,
+  parseNativeEffort,
+  withNativeEffort,
+} from './effort.js';
 
 describe('effortKnobs', () => {
   it('has knobs for every level', () => {
@@ -76,5 +82,35 @@ describe('effortKnobs', () => {
   it('isEffortLevel guards unknown strings', () => {
     expect(isEffortLevel('high')).toBe(true);
     expect(isEffortLevel('turbo')).toBe(false);
+  });
+});
+
+describe('the model’s own effort, set by the slider', () => {
+  const qwen = {
+    param: 'reasoning_effort',
+    levels: { low: 'low', medium: 'medium', high: 'medium', max: 'xhigh' },
+  } as const;
+  it('reads the app’s command, and nothing malformed', () => {
+    expect(parseNativeEffort(JSON.stringify(qwen))).toEqual(qwen);
+    expect(parseNativeEffort('off')).toBe('off');
+    expect(parseNativeEffort('{"param":"x","levels":{"low":"a"}}')).toBeNull();
+    expect(parseNativeEffort('nope')).toBeNull();
+  });
+  it('puts the level’s value in the template kwargs, beside what is there', () => {
+    const out = withNativeEffort(
+      { messages: [], chat_template_kwargs: { enable_thinking: true } },
+      qwen,
+      'max',
+    );
+    expect(out.chat_template_kwargs).toEqual({ enable_thinking: true, reasoning_effort: 'xhigh' });
+    expect(withNativeEffort({ messages: [] }, qwen, 'high').chat_template_kwargs).toEqual({
+      reasoning_effort: 'medium',
+    });
+  });
+  it('leaves a request that named its own effort, and does nothing without a model setting', () => {
+    const own = { chat_template_kwargs: { reasoning_effort: 'low' } };
+    expect(withNativeEffort(own, qwen, 'max')).toBe(own);
+    const body = { messages: [] };
+    expect(withNativeEffort(body, null, 'max')).toBe(body);
   });
 });

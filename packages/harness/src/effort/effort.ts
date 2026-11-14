@@ -146,3 +146,54 @@ export const EFFORT_KNOBS: Readonly<Record<EffortLevel, EffortKnobs>> = KNOBS;
 export function effortKnobs(level: EffortLevel): EffortKnobs {
   return KNOBS[level];
 }
+
+/**
+ * THE MODEL'S OWN EFFORT, SET BY THE SLIDER. The user (2026-11-07): "if models have native
+ * effort level settings they can be reflected by the effort slider rather than anything
+ * custom", and on Qwen3.8 27B's `reasoning_effort`: "ensure this reasoning effort (because
+ * it's native in this case) is mapped to our slider as well so the user can set it". The
+ * app tells the harness the running model's setting (`/harness native-effort`, from the
+ * catalog); every request then carries the value for the current level in its template
+ * kwargs, which llama.cpp and Kapitsa both read per request.
+ */
+export interface NativeEffort {
+  /** The chat-template variable, e.g. `reasoning_effort`. */
+  readonly param: string;
+  /** The model's own value at each slider level. */
+  readonly levels: Readonly<Record<EffortLevel, string>>;
+}
+
+/** A `/harness native-effort` argument: JSON, or `off`. Null when it is neither. */
+export function parseNativeEffort(raw: string): NativeEffort | 'off' | null {
+  const t = raw.trim();
+  if (t === 'off' || t === '') return 'off';
+  try {
+    const v = JSON.parse(t) as { param?: unknown; levels?: Record<string, unknown> };
+    if (typeof v.param !== 'string' || v.param === '' || typeof v.levels !== 'object') return null;
+    const levels = {} as Record<EffortLevel, string>;
+    for (const l of EFFORT_LEVELS) {
+      const x = v.levels?.[l];
+      if (typeof x !== 'string' || x === '') return null;
+      levels[l] = x;
+    }
+    return { param: v.param, levels };
+  } catch {
+    return null;
+  }
+}
+
+/** The request body with the model's own effort for `level` in its template kwargs. */
+export function withNativeEffort(
+  body: Record<string, unknown>,
+  native: NativeEffort | null,
+  level: EffortLevel,
+): Record<string, unknown> {
+  if (native === null) return body;
+  const kwargs =
+    body.chat_template_kwargs !== null && typeof body.chat_template_kwargs === 'object'
+      ? (body.chat_template_kwargs as Record<string, unknown>)
+      : {};
+  // A caller that set it itself (a titler, the bench) is left alone.
+  if (kwargs[native.param] !== undefined) return body;
+  return { ...body, chat_template_kwargs: { ...kwargs, [native.param]: native.levels[level] } };
+}

@@ -68,7 +68,13 @@ import { sharedConnectors, sharedTool, sharedToolNames } from '@bobble/tool-bus'
 import { registerCompactionGate } from './compaction-gate.js';
 import { corpToolEnabled, registerCreateHierarchyTool } from './corp/promote-tool.js';
 import { CREATE_PRODUCTION_HIERARCHY } from './corp/promotion.js';
-import { effortKnobs, isEffortLevel } from './effort/effort.js';
+import {
+  effortKnobs,
+  isEffortLevel,
+  type NativeEffort,
+  parseNativeEffort,
+  withNativeEffort,
+} from './effort/effort.js';
 import { announcedNextStep, announcedStepNudge } from './loop/announced-step.js';
 import { HANDBACK_NUDGE, isChoiceHandback } from './loop/handback.js';
 import { createLoopDetector, type LoopDetector, loopDetectorConfig } from './loop/loop-detector.js';
@@ -424,6 +430,8 @@ export const PREFIX_WARM_STATUS = 'harness-prefix-warm';
 
 interface HarnessRuntime {
   config: HarnessConfig;
+  /** The running model's own effort setting, from the app (`/harness native-effort`). */
+  nativeEffort: NativeEffort | null;
   /**
    * THE WORKSPACE. One value, decided once per chat, that every tool resolves
    * against — write, edit, read, ls, bash, and anything a role or subagent runs.
@@ -1276,6 +1284,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   const toolRegistry = captureRegisteredTools(pi);
   const runtime: HarnessRuntime = {
     config: DEFAULT_CONFIG,
+    nativeEffort: null,
     workspaceRoot: null,
     announcedWorkspace: null,
     promptWorkspace: null,
@@ -2724,6 +2733,10 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     if (typeof payload !== 'object' || payload === null) return payload;
     const body = payload as Record<string, unknown>;
     if (!Array.isArray(body.messages)) return body;
+    // The model's own effort for the slider's level (effort.ts withNativeEffort).
+    if (runtime.nativeEffort !== null) {
+      Object.assign(body, withNativeEffort(body, runtime.nativeEffort, runtime.config.effort));
+    }
     // The bytes on the wire, kept for whoever shares this prefix next.
     runtime.lastRequestMessages = body.messages as Record<string, unknown>[];
     /*
@@ -5673,6 +5686,18 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
           return;
         }
 
+        case 'native-effort': {
+          const parsed = parseNativeEffort(rest);
+          if (parsed === null) {
+            ctx.ui.notify(
+              `Bad native-effort "${rest.slice(0, 80)}": JSON {param, levels} or off.`,
+              'error',
+            );
+            return;
+          }
+          runtime.nativeEffort = parsed === 'off' ? null : parsed;
+          return;
+        }
         case 'effort': {
           if (!isEffortLevel(rest)) {
             ctx.ui.notify(`Unknown effort "${rest}". Options: low, medium, high, max.`, 'error');

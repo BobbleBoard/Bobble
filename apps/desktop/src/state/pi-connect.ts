@@ -1337,10 +1337,15 @@ export async function applyHarnessTitle(name: string): Promise<void> {
 export async function applyHarnessConfig(opts: {
   permissionMode?: 'bypass' | 'reviewer' | 'review-all';
   effort?: 'low' | 'medium' | 'high' | 'max';
+  /** The running model's own effort setting (catalog `nativeEffort`), set per level. */
+  nativeEffort?: { param: string; levels: Record<'low' | 'medium' | 'high' | 'max', string> };
 }): Promise<void> {
   const messages: string[] = [];
   if (opts.permissionMode !== undefined) messages.push(`/harness set-mode ${opts.permissionMode}`);
   if (opts.effort !== undefined) messages.push(`/harness effort ${opts.effort}`);
+  if (opts.nativeEffort !== undefined) {
+    messages.push(`/harness native-effort ${JSON.stringify(opts.nativeEffort)}`);
+  }
   for (const message of messages) {
     await window.piDesktop.invoke('pi:prompt', { message }).catch(() => {});
   }

@@ -291,6 +291,16 @@ export interface CatalogModel {
    */
   readonly chatTemplateKwargs?: Readonly<Record<string, string | number | boolean>>;
   /**
+   * The model's OWN effort setting, which the effort slider sets per request (the user,
+   * 2026-11-07: "if models have native effort level settings they can be reflected by
+   * the effort slider"). `param` is the template variable; `levels` its value at each
+   * slider level. The pinned default above stays the launch value.
+   */
+  readonly nativeEffort?: {
+    readonly param: string;
+    readonly levels: Readonly<Record<'low' | 'medium' | 'high' | 'max', string>>;
+  };
+  /**
    * The DEFAULT speed method used by the current launch path for a fast-text
    * launch (`--spec-type draft-<spec>`). See {@link variants} for the full set of
    * speed options a model supports (what the manager's variant dropdown offers).
@@ -1098,6 +1108,13 @@ const QWEN36_27B_MTP: CatalogModel = {
  * a tool-argument parse crash; the first of those is the recurring TTFT killer
  * here, so it is not a cosmetic choice.
  */
+/** Qwen3.8's `reasoning_effort` on the slider: low, medium, and xhigh only at Max (its
+ * template takes low, medium and xhigh; xhigh thought 12k tokens with no call, 2026-11-07). */
+const QWEN38_EFFORT = {
+  param: 'reasoning_effort',
+  levels: { low: 'low', medium: 'medium', high: 'medium', max: 'xhigh' },
+} as const;
+
 const QWEN38_27B_MTP: CatalogModel = {
   id: 'qwen3.8-27b-mtp',
   kapitsaModel: '27b',
@@ -1133,6 +1150,7 @@ const QWEN38_27B_MTP: CatalogModel = {
    * without xhigh's line) byte-identical to the turn.
    */
   chatTemplateKwargs: { reasoning_effort: 'medium' },
+  nativeEffort: QWEN38_EFFORT,
   files: [
     {
       name: 'Qwen3.8-27B-UD-Q3_K_XL.gguf',
@@ -2169,6 +2187,7 @@ export const TERNARY_BONSAI_2_27B: CatalogModel = {
   hfRepo: 'prism-ml/Ternary-Bonsai-2-27B-gguf',
   baseRepo: 'froggeric/Qwen-Fixed-Chat-Templates',
   chatTemplateKwargs: { reasoning_effort: 'medium' },
+  nativeEffort: QWEN38_EFFORT,
   engineVariant: 'prism-ternary',
   files: [
     {

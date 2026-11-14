@@ -23,9 +23,10 @@
  */
 
 import type { LaunchMode } from '@bobble/inference';
+import { getCatalogModel } from '@bobble/inference/catalog';
 import { useLlmStore } from './llm-store';
 import { useModelSelectionStore } from './model-selection-store';
-import { getModels, getPiState, restartPi, setModel } from './pi-connect';
+import { applyHarnessConfig, getModels, getPiState, restartPi, setModel } from './pi-connect';
 import { usePiStore } from './pi-slice';
 import { applySavedHarnessConfig, useSettingsStore } from './settings-store';
 
@@ -195,6 +196,15 @@ export async function repointPiAtRunningServer(modelId?: string): Promise<void> 
 
   // A fresh session drops the harness runtime config — re-apply the saved one.
   applySavedHarnessConfig();
+  // And the model's own effort setting, so the slider sets it (catalog `nativeEffort`).
+  const native = getCatalogModel(
+    useLlmStore.getState().status.model?.id ?? modelId ?? '',
+  )?.nativeEffort;
+  if (native !== undefined) {
+    void applyHarnessConfig({
+      nativeEffort: { param: native.param, levels: { ...native.levels } },
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
