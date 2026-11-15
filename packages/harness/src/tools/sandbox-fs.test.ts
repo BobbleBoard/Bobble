@@ -736,7 +736,16 @@ describe('withReadPathHeader', () => {
     const out = withReadPathHeader(ABS, [{ type: 'text', text: 'const x = 1;' }]) as Array<{
       text: string;
     }>;
-    expect(out[0]?.text).toBe(`${ABS}\nconst x = 1;`);
+    expect(out[0]?.text).toBe(`${ABS} — 1 line, 12 characters, below:\nconst x = 1;`);
+  });
+
+  /* A 4B read a path line over 484 lines of markup and called it empty. */
+  it('says how much is below it, and says so when a file is empty', () => {
+    const body = '<!doctype html><html>\n<p>a</p>\n</html>';
+    const out = withReadPathHeader(ABS, [{ type: 'text', text: body }]) as Array<{ text: string }>;
+    expect(out[0]?.text.split('\n')[0]).toBe(`${ABS} — 3 lines, ${body.length} characters, below:`);
+    const empty = withReadPathHeader(ABS, [{ type: 'text', text: '' }]) as Array<{ text: string }>;
+    expect(empty[0]?.text.split('\n')[0]).toBe(`${ABS} — this file is empty.`);
   });
 
   it('always stamps an absolute path, never the relative one the model asked for', () => {

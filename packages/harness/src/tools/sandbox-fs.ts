@@ -769,6 +769,13 @@ function withResultNote<T>(result: T, note: string): T {
  *
  * Also load-bearing for compaction: a stamped blob is provably recoverable from
  * disk, which is what makes it safe to evict first.
+ *
+ * THE LINE SAYS WHAT FOLLOWS IT (2026-11-15). A bare path, then the body: the
+ * reading-layer A/B (Spark-X2.6 4B Q8) read a 34 KB page saved as .html — a
+ * path line, then 484 lines of markup — and thought "the read output shows
+ * nothing visible except the file path line … read returned empty", and went
+ * to grep. The header now says how many lines and characters are below it, and
+ * an empty file says it is empty, so "empty" is never an inference.
  */
 export function withReadPathHeader(abs: string, content: unknown): unknown {
   if (!Array.isArray(content)) return content;
@@ -776,7 +783,17 @@ export function withReadPathHeader(abs: string, content: unknown): unknown {
   const i = parts.findIndex((p) => p?.type === 'text' && typeof p.text === 'string');
   // An image read has no text part to prefix — give it its own.
   if (i === -1) return [{ type: 'text', text: abs }, ...parts];
-  return parts.map((p, n) => (n === i ? { ...p, text: `${abs}\n${String(p.text)}` } : p));
+  return parts.map((p, n) =>
+    n === i ? { ...p, text: `${readHeader(abs, String(p.text))}\n${String(p.text)}` } : p,
+  );
+}
+
+/** `<abs> — 484 lines, 34,334 characters, below:` (or that the file is empty). */
+export function readHeader(abs: string, body: string): string {
+  if (body.trim() === '') return `${abs} — this file is empty.`;
+  const lines = body.split('\n').length;
+  const n = (x: number) => x.toLocaleString('en-US');
+  return `${abs} — ${n(lines)} ${lines === 1 ? 'line' : 'lines'}, ${n(body.length)} characters, below:`;
 }
 
 /** Read a file, or null if it is not there — the shape both guards want. */

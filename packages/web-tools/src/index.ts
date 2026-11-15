@@ -13,6 +13,9 @@
  * Structural / electron-free: everything here is plain Node + pi's public API.
  */
 
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { shareTool } from '@bobble/tool-bus';
 import type {
   AgentToolResult,
@@ -163,6 +166,8 @@ interface WebFetchDetails {
   readonly url?: string;
   readonly title?: string;
   readonly truncated?: boolean;
+  /** The whole page, when it was longer than the result. */
+  readonly savedPath?: string;
   readonly error?: string;
 }
 
@@ -186,6 +191,34 @@ interface SpotlightSearchDetails {
 }
 
 /** Register the three tools + the image-block context hook onto `pi`. */
+/** How much of a page is extracted and kept: far past what one result shows. */
+const SAVE_MAX_CHARS = 2_000_000;
+
+/**
+ * A long page, saved whole in the reading folder (`~/.bobble/reading`, which the
+ * harness's reading layer also keeps and prunes). Undefined when it cannot be
+ * written: the capped result is still a result.
+ */
+function savePage(title: string, url: string, markdown: string): string | undefined {
+  try {
+    const home = process.env.HOME ?? homedir();
+    const dir = join(home, '.bobble', 'reading');
+    mkdirSync(dir, { recursive: true });
+    // `page-<n>.md`, as the harness's reading layer names them: a 4B copies a
+    // short name back; a dated slug it garbled three ways in a row (2026-11-15).
+    let top = 0;
+    for (const f of readdirSync(dir)) {
+      const m = /^page-(\d+)\.md$/.exec(f);
+      if (m) top = Math.max(top, Number(m[1]));
+    }
+    const path = join(dir, `page-${top + 1}.md`);
+    writeFileSync(path, `${title ? `# ${title}\n` : ''}URL: ${url}\n\n${markdown}\n`);
+    return path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
+  } catch {
+    return undefined;
+  }
+}
+
 export function registerWebTools(pi: ExtensionAPI, options: WebToolsOptions = {}): void {
   installImageSanitizer(pi);
 
@@ -270,17 +303,34 @@ export function registerWebTools(pi: ExtensionAPI, options: WebToolsOptions = {}
     }),
     async execute(_id, params, signal): Promise<AgentToolResult<WebFetchDetails>> {
       try {
-        const result = await fetchReadable(params.url, {
+        const cap = fetchOpts.maxMarkdownChars ?? DEFAULT_MAX_MARKDOWN_CHARS;
+        /*
+         * THE WHOLE PAGE IS KEPT, NOT CUT (the reading layer, 2026-11-15). The page
+         * is extracted up to SAVE_MAX_CHARS; past the result's own cap it is saved
+         * whole and the result says where, so the end of a long page still exists
+         * for the model — a bounded `read` of the copy gets any part, and the
+         * harness's reading layer answers from the whole of it.
+         */
+        const fetched = await fetchReadable(params.url, {
           fetchImpl: fetchOpts.fetchImpl,
           timeoutMs: fetchOpts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
           maxBytes: fetchOpts.maxBytes ?? DEFAULT_MAX_BYTES,
-          maxMarkdownChars: fetchOpts.maxMarkdownChars ?? DEFAULT_MAX_MARKDOWN_CHARS,
+          maxMarkdownChars: Math.max(cap, SAVE_MAX_CHARS),
           signal,
         });
+        let savedPath: string | undefined;
+        if (fetched.markdown.length > cap) {
+          savedPath = savePage(fetched.title, fetched.url, fetched.markdown);
+        }
+        const result =
+          fetched.markdown.length > cap
+            ? { ...fetched, markdown: fetched.markdown.slice(0, cap), truncated: true }
+            : fetched;
         const head = [
           result.title ? `# ${result.title}` : undefined,
           `URL: ${result.url}`,
           result.truncated ? '(content truncated)' : undefined,
+          savedPath !== undefined ? `The whole page is saved at ${savedPath}.` : undefined,
         ]
           .filter((l): l is string => l !== undefined)
           .join('\n');
@@ -301,6 +351,7 @@ export function registerWebTools(pi: ExtensionAPI, options: WebToolsOptions = {}
           url: result.url,
           title: result.title,
           truncated: result.truncated,
+          ...(savedPath !== undefined ? { savedPath } : {}),
         });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);

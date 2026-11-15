@@ -87,6 +87,16 @@ import { parseModelParams, smallModelCapabilityWarning } from './model/model-siz
 import { type CallModel, callModelFromEnv } from './model-call/call-model.js';
 import { warmSystemPrompt } from './model-call/warmup.js';
 import { createOfflineLatch, NETWORK_TOOLS, OFFLINE_TOOL_NOTE } from './net/offline.js';
+import {
+  cliPageCommand,
+  type ReadingOutcome,
+  type ReadingTurn,
+  readingLayerOn,
+  readingLogLine,
+  resolveReadPath,
+  shapeFileRead,
+  shapePage,
+} from './reading/reading-layer.js';
 import { createD1Gate, type D1Reply } from './permissions/d1-gate.js';
 import { createBashFlagger } from './permissions/flag-bash.js';
 import { forbiddenReason, forbiddenTools } from './permissions/forbidden.js';
@@ -3852,6 +3862,9 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     runtime.turnIndex += 1;
     runtime.currentCtx = ctx;
     runtime.lastPrompt = event.prompt;
+    /* The reading layer reads against this request (reading/reading-layer.ts). */
+    readingTurn.query = event.prompt;
+    readingTurn.shaped.clear();
     /*
      * WHAT THE TURN ACTUALLY SENDS, for the prefill probes only.
      *
@@ -4986,11 +4999,66 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   // Loop / no-progress breaking (fix #3), plus touched-file tracking for the
   // verify syntax fallback. Feeds the per-turn detector the identical-call streak
   // (before execution) and the consecutive-error streak (after execution).
+  /*
+   * THE READING LAYER (reading/sparse-read.ts): a long document or page comes back
+   * as its outline and the passages that match the request, the whole text one
+   * bounded `read` away. The query is the request plus the search that led to a
+   * page; a chat's own files are read as they are.
+   */
+  const readingTurn: ReadingTurn & { ownFiles: Set<string> } = {
+    query: '',
+    windowTokens: 32_768,
+    usedTokens: 0,
+    ownFiles: new Set<string>(),
+    shaped: new Set<string>(),
+  };
+  const noteReadingCall = (toolName: string, input: unknown): void => {
+    const args = (input ?? {}) as { query?: unknown; path?: unknown; command?: unknown };
+    if (toolName === 'web_search' && typeof args.query === 'string') {
+      readingTurn.query = `${runtime.lastPrompt ?? ''}\n${args.query}`;
+    }
+    if (toolName === 'bash' && typeof args.command === 'string') {
+      const q = /^\s*web\s+search\s+(?:--query[= ])?["']?([^"'\n]+)/.exec(args.command)?.[1];
+      if (q !== undefined) readingTurn.query = `${runtime.lastPrompt ?? ''}\n${q}`;
+    }
+    if ((toolName === 'write' || toolName === 'edit' || toolName === 'multi_edit') && typeof args.path === 'string') {
+      readingTurn.ownFiles.add(resolveReadPath(args.path, liveRoot(), process.env.HOME ?? homedir()));
+    }
+  };
+  const textOf = (content: readonly { type: string; text?: string }[]): string =>
+    content.map((p) => (p.type === 'text' ? (p.text ?? '') : '')).join('\n');
+  /** The layer's answer for this result, or undefined to leave it as it is. */
+  const readingFor = (event: {
+    toolName: string;
+    isError?: boolean;
+    content: readonly { type: string; text?: string }[];
+    input?: unknown;
+  }): ReadingOutcome | null => {
+    if (!readingLayerOn() || event.isError === true) return null;
+    if (event.content.some((p) => p.type === 'image')) return null;
+    const usage = runtime.currentCtx?.getContextUsage();
+    readingTurn.windowTokens = usage?.contextWindow ?? readingTurn.windowTokens;
+    readingTurn.usedTokens = usage?.tokens ?? 0;
+    const home = process.env.HOME ?? homedir();
+    const input = (event.input ?? lastCallInput?.input ?? {}) as Record<string, unknown>;
+    if (event.toolName === 'read') return shapeFileRead(input, liveRoot(), home, readingTurn);
+    if (event.toolName === 'web_fetch' || event.toolName === 'browser_read') {
+      const url = typeof input.url === 'string' ? input.url : undefined;
+      return shapePage(textOf(event.content), home, readingTurn, new Date(), url);
+    }
+    if (event.toolName === 'bash' && typeof input.command === 'string') {
+      const page = cliPageCommand(input.command);
+      if (page === null) return null;
+      return shapePage(textOf(event.content), home, readingTurn, new Date(), page.url);
+    }
+    return null;
+  };
   pi.on('tool_call', (event, ctx) => {
     runtime.currentCtx = ctx;
     // Kept for the result hook: a repeat is only a repeat if the ARGUMENTS
     // matched too, and the result event does not carry them.
     lastCallInput = { tool: event.toolName, input: event.input };
+    noteReadingCall(event.toolName, event.input);
     const refused = admitToolCall(event, ctx);
     if (refused !== undefined) return refused;
     fixLookalikePaths(event, ctx?.cwd);
@@ -5544,6 +5612,15 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * the tools out of the advertised set (see applyPreset) so the retry it might
      * still want is not available to make.
      */
+    /* A long document or page: its outline and the passages that match the
+       request, the rest one bounded read away (reading/reading-layer.ts). */
+    {
+      const reading = readingFor(event);
+      if (reading !== null) {
+        console.error(readingLogLine(reading));
+        return { content: [{ type: 'text' as const, text: reading.text }] };
+      }
+    }
     if (NETWORK_TOOLS.has(event.toolName)) {
       const text = event.content.map((part) => (part.type === 'text' ? part.text : '')).join('\n');
       if (offline.note(event.toolName, event.isError === true, text)) {
