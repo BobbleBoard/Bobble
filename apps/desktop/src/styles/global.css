@@ -12135,35 +12135,71 @@ body[data-media-expanded="true"] .pd-studio-compose {
     color-mix(in srgb, var(--pd-bg-raised) 70%, #000);
 }
 
-.pd-composer-footer {
-  gap: 2px;
-  padding: 6px 10px 10px 8px;
+/* ONE KEY, ONE CORNER, ONE HOVER, on the card and the ledge alike. The user
+   (2026-11-14): "hover highlight shape needs to be all the same not pill circle and
+   rounded rect sometimes, just have it always rounded rect, sizing needs to be more
+   or less consistent". MEASURED before: corners of 10px, 7.5px, a 999px circle and
+   two 9999px pills; heights of 34 and 24; tints of 7% and 4%. Now every control on
+   the card is a 30px-tall key and every control on the ledge 24px, all with an 8px
+   corner and the same grey. */
+:root {
+  --pd-composer-key: 30px;
+  --pd-composer-corner: 8px;
+  /* The reference's key is about #ececec on white: 7%, a step past the 4% row wash. */
+  --pd-composer-hover: rgba(0, 0, 0, 0.07);
+}
+:root[data-mode="dark"] {
+  --pd-composer-hover: rgba(255, 255, 255, 0.1);
 }
 
-/* +, send (↵) and the mic: plain glyphs at a size a thumb finds; on hover a grey
-   rounded key appears behind them, and no colour anywhere — the user's reference
-   (2026-11-14). */
+/* The buttons sit right under the last line of text. MEASURED before: 16px of strip
+   between the text and the keys that was neither — "a dead area where you don't
+   click into the text input but don't click any buttons". The editor's foot drops to
+   4px and the row's head to 0 (the min-height went with it: it was taller than one
+   line plus the padding), and what is left of the card reads as the text box: the
+   I-beam, and a click there puts the caret in (focusEditorFromBlank). */
+.pd-composer-root .pd-composer-editor {
+  min-height: 0;
+  padding-bottom: calc(4px * var(--pd-composer-scale, 1));
+  cursor: text;
+}
+.pd-composer-footer {
+  gap: 2px;
+  padding: 0 8px 8px;
+  cursor: text;
+}
+
+/* +, send (↵), the mic, and Stop / Pause / Resume / Discard in their place: plain
+   glyphs, one size and one stroke; on hover the grey key appears behind them, no
+   colour anywhere — the user's reference (2026-11-14). */
+.pd-composer-footer .pd-composer-tool.pd-icon-btn,
+.pd-composer-footer .pd-composer-go.pd-icon-btn,
+.pd-composer-footer .pd-dictation .pd-icon-btn {
+  width: var(--pd-composer-key);
+  height: var(--pd-composer-key);
+  border-radius: var(--pd-composer-corner);
+}
 .pd-composer-footer .pd-composer-tool.pd-icon-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
   color: var(--pd-text-secondary);
 }
+/* The model chip: the same key height and corner, text inside. */
+.pd-composer-footer .pd-composer-chip.pd-btn {
+  height: var(--pd-composer-key);
+  padding: 0 8px 0 10px;
+  border-radius: var(--pd-composer-corner);
+}
 .pd-composer-footer .pd-composer-tool.pd-icon-btn:hover:not(:disabled),
-.pd-composer-footer .pd-composer-tool.pd-icon-btn[data-state="open"] {
-  /* The reference's key is about #ececec on white: 7%, a step past the 4% row wash. */
-  --pd-btn-bg: rgba(0, 0, 0, 0.07);
+.pd-composer-footer .pd-composer-tool.pd-icon-btn[data-state="open"],
+.pd-composer-footer .pd-composer-chip.pd-btn:hover:not(:disabled),
+.pd-composer-footer .pd-composer-chip.pd-btn[data-state="open"] {
+  --pd-btn-bg: var(--pd-composer-hover);
   color: var(--pd-text-primary);
 }
-:root[data-mode="dark"] .pd-composer-footer .pd-composer-tool.pd-icon-btn:hover:not(:disabled),
-:root[data-mode="dark"] .pd-composer-footer .pd-composer-tool.pd-icon-btn[data-state="open"] {
-  --pd-btn-bg: rgba(255, 255, 255, 0.1);
-}
 .pd-composer-footer .pd-composer-tool .pd-icon {
-  stroke-width: 1.7;
+  stroke-width: 1.5;
 }
 /* Send is the darkest glyph in the row when there is something to send; with
-   nothing to send it fades back, no box. */
+   nothing to send it fades back, no box. Same weight as + and the mic. */
 .pd-composer-footer .pd-composer-send-key.pd-icon-btn {
   color: var(--pd-text-primary);
 }
@@ -12172,21 +12208,15 @@ body[data-media-expanded="true"] .pd-studio-compose {
   color: var(--pd-text-muted);
   --pd-btn-bg: transparent;
 }
-.pd-composer-footer .pd-composer-send-key .pd-icon {
-  stroke-width: 1.9;
-}
 
-/* Stop and Resume, while a reply runs: a solid key in ink, same size and corner as
-   the send key's hover, so the row's one urgent control is unmistakable. */
+/* Stop and Resume, while a reply runs: the same key, solid ink, so the row's one
+   urgent control is unmistakable. */
 .pd-composer-footer .pd-composer-go.pd-icon-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
   --pd-btn-fg: var(--pd-bg-raised);
   --pd-btn-bg: var(--pd-text-primary);
 }
 
-/* The context ring is a button now (hover for the number, click for what fills it). */
+/* The context ring is a button (hover for the number, click for what fills it). */
 .pd-context-ring-btn {
   display: inline-flex;
   align-items: center;
@@ -12196,16 +12226,30 @@ body[data-media-expanded="true"] .pd-studio-compose {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--pd-composer-corner, 8px);
   background: transparent;
   color: inherit;
   cursor: pointer;
   transition: background-color var(--pd-duration-base) var(--pd-easing-standard);
 }
-.pd-context-ring-btn:hover,
-.pd-context-ring-btn[data-state="open"] {
-  background: var(--pd-bg-hover);
+/* The ledge: folder, instructions, context and effort, each a 24px key with the same
+   corner and the same grey as the card's. */
+.pd-composer-bar .pd-project-chip,
+.pd-composer-bar .pd-instructions-chip,
+.pd-composer-bar .pd-effort-trigger,
+.pd-composer-bar .pd-context-ring-btn {
+  height: 24px;
+  border-radius: var(--pd-composer-corner);
 }
+.pd-composer-bar :not(.pd-project-picker--fullaccess) > .pd-project-chip:hover,
+.pd-composer-bar .pd-instructions-chip:hover,
+.pd-composer-bar .pd-effort-trigger:hover,
+.pd-composer-bar .pd-effort-trigger[data-state="open"],
+.pd-composer-bar .pd-context-ring-btn:hover,
+.pd-composer-bar .pd-context-ring-btn[data-state="open"] {
+  background: var(--pd-composer-hover);
+}
+
 .pd-context-popover {
   width: 340px;
   max-height: min(560px, var(--radix-popover-content-available-height, 560px));

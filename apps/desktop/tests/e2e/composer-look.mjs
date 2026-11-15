@@ -3,8 +3,13 @@
  * window, mock pi, no model.
  *
  * Shots (TAG=before|after): the empty composer, the composer in a chat with its context
- * ring, the ring hovered, the ring clicked, the info card, and a chat row's menu (the
- * user's side-by-side with Claude's).
+ * ring, send hovered, Stop and Pause, the ring hovered, the ring clicked, and a chat
+ * row's menu (the user's side-by-side with Claude's). The info button these shots once
+ * covered was removed 2026-11-14.
+ *
+ * Measures (report.json): every control on the card and the ledge, hovered — size,
+ * the corner of the shape that lights up, its tint, the glyph's size and stroke — and
+ * the strip between the last line of text and the buttons.
  *
  * Checks (CHECKS=1, the after build): New chat adds no row; a new chat's text survives
  * going to another chat and back, and a reload; a chat's row appears on Enter; a sent
@@ -93,7 +98,8 @@ try {
   await page.waitForFunction(() => typeof window.__pi_store === 'function', { timeout: 30_000 });
   await page.evaluate((t) => window.__pi_theme?.().setMode(t), THEME);
   await page.waitForSelector('text=chat about apples', { timeout: 15_000 });
-  await sleep(600);
+  // The theme switch plays a wipe; let it finish before the first shot.
+  await sleep(1800);
 
   // 1. The empty composer of a new chat.
   await shot('1-new-chat-composer', await composerClip());
@@ -140,6 +146,77 @@ try {
   });
   await shot('2b-send-hover', await composerClip());
   await page.mouse.move(10, 10);
+
+  /* Every control on the card and the ledge, hovered: its size and the corner of the
+     shape that lights up (the user, 2026-11-14: "pill circle and rounded rect
+     sometimes, just have it always rounded rect"). The lit shape is the button's own
+     background, or its ::before layer (the Button kit paints its fill there). */
+  report.controls = [];
+  const controls = page.locator('.pd-composer-root button:visible');
+  const n = await controls.count();
+  for (let i = 0; i < n; i++) {
+    const c = controls.nth(i);
+    await c.hover().catch(() => {});
+    await sleep(250);
+    report.controls.push(
+      await c.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const own = getComputedStyle(el);
+        const before = getComputedStyle(el, '::before');
+        const lit = (bg) => bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent';
+        const layer = lit(before.backgroundColor) ? before : own;
+        const svg = el.querySelector('svg');
+        return {
+          name:
+            el.getAttribute('data-testid') ??
+            el.getAttribute('aria-label') ??
+            el.textContent?.trim().slice(0, 24),
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+          top: Math.round(r.top),
+          litBy: layer === before ? '::before' : 'self',
+          lit: layer.backgroundColor,
+          radius: layer.borderRadius,
+          icon: svg === null ? null : Math.round(svg.getBoundingClientRect().width),
+          stroke: svg === null ? null : getComputedStyle(svg).strokeWidth,
+        };
+      }),
+    );
+  }
+  await page.mouse.move(10, 10);
+  /* While a reply runs, Stop and Pause stand where send is: the same key. */
+  await page.evaluate(() => window.__pi_store().setState({ promptInFlight: true }));
+  await sleep(400);
+  report.busyKeys = await page.evaluate(() =>
+    ['composer-pause', 'composer-stop'].map((id) => {
+      const el = document.querySelector(`[data-testid="${id}"]`);
+      if (el === null) return { id, missing: true };
+      const r = el.getBoundingClientRect();
+      return {
+        id,
+        w: Math.round(r.width),
+        h: Math.round(r.height),
+        radius: getComputedStyle(el, '::before').borderRadius,
+      };
+    }),
+  );
+  await shot('2c-busy', await composerClip());
+  await page.evaluate(() => window.__pi_store().setState({ promptInFlight: false }));
+  await sleep(300);
+  /* The strip between the last line of text and the buttons: what a click there hits. */
+  report.gap = await page.evaluate(() => {
+    const ed = document.querySelector('[data-testid="composer-input"]');
+    const p = ed?.querySelector('p') ?? ed;
+    const add = document.querySelector('[data-testid="composer-add"]');
+    if (!p || !add) return null;
+    const text = p.getBoundingClientRect();
+    const btn = add.getBoundingClientRect();
+    return {
+      textBottom: Math.round(text.bottom),
+      buttonsTop: Math.round(btn.top),
+      gap: Math.round(btn.top - text.bottom),
+    };
+  });
 
   // 3. The context ring, hovered and then clicked.
   const ring = page

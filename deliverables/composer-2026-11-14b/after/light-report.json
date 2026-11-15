@@ -1,0 +1,148 @@
+{
+  "gaugeInputs": {
+    "usage": {
+      "input": 5200,
+      "output": 900,
+      "totalTokens": 6100
+    },
+    "window": 16384
+  },
+  "sendHover": {
+    "bg": "rgba(0, 0, 0, 0.07)",
+    "image": "none",
+    "radius": "8px"
+  },
+  "controls": [
+    {
+      "name": "composer-add",
+      "w": 30,
+      "h": 30,
+      "top": 755,
+      "litBy": "::before",
+      "lit": "rgba(0, 0, 0, 0.07)",
+      "radius": "8px",
+      "icon": 18,
+      "stroke": "1.5px"
+    },
+    {
+      "name": "footer-model-chip",
+      "w": 93,
+      "h": 30,
+      "top": 755,
+      "litBy": "::before",
+      "lit": "rgba(0, 0, 0, 0.07)",
+      "radius": "8px",
+      "icon": 16,
+      "stroke": "calc(1px)"
+    },
+    {
+      "name": "composer-send",
+      "w": 30,
+      "h": 30,
+      "top": 755,
+      "litBy": "::before",
+      "lit": "rgba(0, 0, 0, 0.07)",
+      "radius": "8px",
+      "icon": 18,
+      "stroke": "1.5px"
+    },
+    {
+      "name": "composer-mic",
+      "w": 30,
+      "h": 30,
+      "top": 755,
+      "litBy": "::before",
+      "lit": "rgba(0, 0, 0, 0.07)",
+      "radius": "8px",
+      "icon": 18,
+      "stroke": "1.5px"
+    },
+    {
+      "name": "No project",
+      "w": 111,
+      "h": 24,
+      "top": 798,
+      "litBy": "self",
+      "lit": "rgba(0, 0, 0, 0.07)",
+      "radius": "8px",
+      "icon": 14,
+      "stroke": "calc(1px)"
+    },
+    {
+      "name": "context-ring",
+      "w": 24,
+      "h": 24,
+      "top": 798,
+      "litBy": "self",
+      "lit": "rgba(0, 0, 0, 0.07)",
+      "radius": "8px",
+      "icon": 16,
+      "stroke": "1px"
+    },
+    {
+      "name": "composer-effort",
+      "w": 127,
+      "h": 24,
+      "top": 798,
+      "litBy": "self",
+      "lit": "rgba(0, 0, 0, 0.07)",
+      "radius": "8px",
+      "icon": 14,
+      "stroke": "calc(1px)"
+    }
+  ],
+  "busyKeys": [
+    {
+      "id": "composer-pause",
+      "w": 30,
+      "h": 30,
+      "radius": "8px"
+    },
+    {
+      "id": "composer-stop",
+      "w": 30,
+      "h": 30,
+      "radius": "8px"
+    }
+  ],
+  "gap": {
+    "textBottom": 751,
+    "buttonsTop": 755,
+    "gap": 4
+  },
+  "ring": true,
+  "ringPopover": true,
+  "menu": {
+    "x": 71,
+    "y": 597,
+    "width": 176,
+    "height": 162
+  },
+  "menuRows": [
+    {
+      "text": "PinP",
+      "h": 26,
+      "top": 602
+    },
+    {
+      "text": "RenameR",
+      "h": 26,
+      "top": 628
+    },
+    {
+      "text": "Add to project",
+      "h": 26,
+      "top": 665
+    },
+    {
+      "text": "Export",
+      "h": 26,
+      "top": 691
+    },
+    {
+      "text": "DeleteD",
+      "h": 26,
+      "top": 728
+    }
+  ]
+}

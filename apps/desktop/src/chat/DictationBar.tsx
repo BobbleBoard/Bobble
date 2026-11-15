@@ -54,7 +54,6 @@ export function DictationBar({
       <IconButton
         aria-label="Discard this recording"
         variant="secondary"
-        circle
         data-testid="dictation-cancel"
         onClick={onCancel}
       >
@@ -76,7 +75,6 @@ export function DictationBar({
       <IconButton
         aria-label="Finish dictating and keep the text"
         variant="accent"
-        circle
         data-testid="dictation-stop"
         onClick={onStop}
         // Nothing has been heard yet while the recogniser loads, so there is

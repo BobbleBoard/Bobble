@@ -1879,7 +1879,7 @@ export function ChatComposer({
                   className="pd-composer-tool"
                   data-testid="composer-add"
                 >
-                  <IconPlus size={20} />
+                  <IconPlus size={18} />
                 </IconButton>
               }
             />
@@ -1893,15 +1893,14 @@ export function ChatComposer({
             {isBusy ? (
               // Streaming: Pause (left) + Stop (right), in the composer's own
               // button language (the user, 2026-10-10: the teal disc with a
-              // hairline square read as a "bubble"). Stop IS the send button,
-              // same disc, a solid square where the arrow was; Pause is the
-              // mic's grey disc with solid bars.
+              // hairline square read as a "bubble"). Every key in this row is the
+              // same rounded square (the user, 2026-11-14: "always rounded rect"):
+              // Stop solid ink, Pause grey with solid bars.
               <div className="flex items-center gap-1.5">
                 {!corpRunning ? (
                   <IconButton
                     aria-label="Pause — keep this reply to resume later"
                     variant="secondary"
-                    circle
                     className="pd-composer-tool pd-composer-tool--filled"
                     onClick={() => pauseBusy()}
                     data-testid="composer-pause"
@@ -1936,7 +1935,7 @@ export function ChatComposer({
                 <IconButton
                   aria-label="Discard — don't resume this reply"
                   variant="secondary"
-                  circle
+                  className="pd-composer-tool pd-composer-tool--filled"
                   onClick={() => discardPaused()}
                   data-testid="composer-discard"
                 >
@@ -1953,7 +1952,7 @@ export function ChatComposer({
                 onClick={() => void submit()}
                 data-testid="composer-send"
               >
-                <IconReturn size={20} />
+                <IconReturn size={18} />
               </IconButton>
             ) : null}
             {/* The mic at the far right, after send, as in Claude's composer. */}
@@ -1963,7 +1962,7 @@ export function ChatComposer({
               data-testid="composer-mic"
               onClick={startDictation}
             >
-              <IconMic size={19} />
+              <IconMic size={18} />
             </IconButton>
           </div>
         </div>
