@@ -1893,53 +1893,55 @@ export function ChatComposer({
             {isBusy ? (
               // Streaming: Pause (left) + Stop (right), in the composer's own
               // button language (the user, 2026-10-10: the teal disc with a
-              // hairline square read as a "bubble"). Every key in this row is the
-              // same rounded square (the user, 2026-11-14: "always rounded rect"):
-              // Stop solid ink, Pause grey with solid bars.
-              <div className="flex items-center gap-1.5">
+              // hairline square read as a "bubble"). Since 2026-11-14 they are
+              // plain glyphs like ↵, with only the grey key on hover — the user:
+              // "the pause/play + stop buttons shouldn't have a container like
+              // that, just like the send button redesign". Stop is the dark one.
+              <div className="flex items-center gap-0.5">
                 {!corpRunning ? (
                   <IconButton
                     aria-label="Pause — keep this reply to resume later"
-                    variant="secondary"
-                    className="pd-composer-tool pd-composer-tool--filled"
+                    variant="ghost"
+                    className="pd-composer-tool"
                     onClick={() => pauseBusy()}
                     data-testid="composer-pause"
                   >
-                    <IconPauseSolid size={15} />
+                    <IconPauseSolid size={18} />
                   </IconButton>
                 ) : null}
                 <IconButton
                   aria-label={corpRunning ? 'Stop — halt all agents' : 'Stop'}
-                  variant="primary"
-                  className="pd-composer-go"
+                  variant="ghost"
+                  className="pd-composer-tool pd-composer-run-key"
                   onClick={() => stopBusy()}
                   data-testid="composer-stop"
                 >
-                  <IconStopSolid size={15} />
+                  <IconStopSolid size={18} />
                 </IconButton>
               </div>
             ) : pausedChat !== null ? (
               // Paused: the Pause button became a Resume ▶ IN PLACE, with text
-              // asking to resume; the X stays to discard (the user).
-              <div className="flex items-center gap-1.5" data-testid="composer-paused">
-                <span className="mr-0.5 text-caption text-text-muted">Paused</span>
+              // asking to resume; the X stays to discard (the user). Plain glyphs,
+              // as above.
+              <div className="flex items-center gap-0.5" data-testid="composer-paused">
+                <span className="mr-1 text-caption text-text-muted">Paused</span>
                 <IconButton
                   aria-label="Resume this reply"
-                  variant="primary"
-                  className="pd-composer-go"
+                  variant="ghost"
+                  className="pd-composer-tool pd-composer-run-key"
                   onClick={() => void resumePausedChat()}
                   data-testid="composer-resume"
                 >
-                  <IconPlaySolid size={15} />
+                  <IconPlaySolid size={18} />
                 </IconButton>
                 <IconButton
                   aria-label="Discard — don't resume this reply"
-                  variant="secondary"
-                  className="pd-composer-tool pd-composer-tool--filled"
+                  variant="ghost"
+                  className="pd-composer-tool"
                   onClick={() => discardPaused()}
                   data-testid="composer-discard"
                 >
-                  <IconClose size={14} />
+                  <IconClose size={18} />
                 </IconButton>
               </div>
             ) : showSend ? (

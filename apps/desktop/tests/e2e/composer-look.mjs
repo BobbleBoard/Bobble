@@ -192,13 +192,21 @@ try {
       const el = document.querySelector(`[data-testid="${id}"]`);
       if (el === null) return { id, missing: true };
       const r = el.getBoundingClientRect();
+      const before = getComputedStyle(el, '::before');
       return {
         id,
         w: Math.round(r.width),
         h: Math.round(r.height),
-        radius: getComputedStyle(el, '::before').borderRadius,
+        radius: before.borderRadius,
+        // At rest, with the pointer away: no container (the user, 2026-11-14).
+        restFill: before.backgroundColor,
+        restRing: before.boxShadow,
+        glyph: getComputedStyle(el).color,
       };
     }),
+  );
+  report.cardEdge = await page.evaluate(
+    () => getComputedStyle(document.querySelector('.pd-composer')).boxShadow,
   );
   await shot('2c-busy', await composerClip());
   await page.evaluate(() => window.__pi_store().setState({ promptInFlight: false }));

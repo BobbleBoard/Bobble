@@ -12060,6 +12060,11 @@ body[data-media-expanded="true"] .pd-studio-compose {
  * shadow instead of casting one; and the row has one solid object, the send key.
  * ========================================================================= */
 :root[data-flavor="bobble"] .pd-composer {
+  /* The edge is a whisper, not a line. The user (2026-11-14): "border is way too
+     prominent" — MEASURED: the focused card's edge was 194 on a 249 face in light
+     and 82 on 28 in dark (border-strong). Now 6% ink at rest and 9% while typing;
+     the shadow does the lifting. */
+  --pd-composer-edge: rgba(0, 0, 0, 0.06);
   --pd-composer-rim: rgba(255, 255, 255, 0.7);
   --pd-composer-foot: color-mix(in srgb, var(--pd-bg-raised) 96.5%, #000);
   background: linear-gradient(
@@ -12076,34 +12081,37 @@ body[data-media-expanded="true"] .pd-studio-compose {
     )
   );
   box-shadow:
-    inset 0 0 0 1px var(--pd-border-default),
+    inset 0 0 0 1px var(--pd-composer-edge),
     inset 0 1px 0 var(--pd-composer-rim),
     0 1px 2px rgba(0, 0, 0, 0.05),
     0 6px 14px -6px rgba(0, 0, 0, 0.1),
     0 18px 32px -18px rgba(0, 0, 0, 0.14);
 }
 :root[data-flavor="bobble"][data-mode="dark"] .pd-composer {
-  --pd-composer-rim: rgba(255, 255, 255, 0.07);
+  --pd-composer-edge: rgba(255, 255, 255, 0.06);
+  --pd-composer-rim: rgba(255, 255, 255, 0.03);
   --pd-composer-foot: color-mix(in srgb, var(--pd-bg-raised) 92%, #000);
   box-shadow:
-    inset 0 0 0 1px var(--pd-border-default),
+    inset 0 0 0 1px var(--pd-composer-edge),
     inset 0 1px 0 var(--pd-composer-rim),
     0 1px 2px rgba(0, 0, 0, 0.4),
     0 8px 18px -8px rgba(0, 0, 0, 0.5),
     0 20px 36px -20px rgba(0, 0, 0, 0.5);
 }
-/* Typing in it: the edge firms up a step (no accent ring — the box is not a warning). */
+/* Typing in it: the edge firms up a hair (no accent ring — the box is not a warning). */
 :root[data-flavor="bobble"] .pd-composer:focus-within {
+  --pd-composer-edge: rgba(0, 0, 0, 0.09);
   box-shadow:
-    inset 0 0 0 1px var(--pd-border-strong),
+    inset 0 0 0 1px var(--pd-composer-edge),
     inset 0 1px 0 var(--pd-composer-rim),
     0 1px 2px rgba(0, 0, 0, 0.06),
     0 8px 18px -8px rgba(0, 0, 0, 0.13),
     0 20px 36px -20px rgba(0, 0, 0, 0.16);
 }
 :root[data-flavor="bobble"][data-mode="dark"] .pd-composer:focus-within {
+  --pd-composer-edge: rgba(255, 255, 255, 0.09);
   box-shadow:
-    inset 0 0 0 1px var(--pd-border-strong),
+    inset 0 0 0 1px var(--pd-composer-edge),
     inset 0 1px 0 var(--pd-composer-rim),
     0 1px 2px rgba(0, 0, 0, 0.45),
     0 10px 22px -10px rgba(0, 0, 0, 0.55),
@@ -12112,7 +12120,7 @@ body[data-media-expanded="true"] .pd-studio-compose {
 
 /* The ledge: in the card's shadow (a soft band where it tucks under), not a sheet of its own. */
 :root[data-flavor="bobble"] .pd-composer-bar {
-  --pd-ledge-shade: rgba(0, 0, 0, 0.07);
+  --pd-ledge-shade: rgba(0, 0, 0, 0.05);
   background:
     linear-gradient(
       180deg,
@@ -12121,10 +12129,11 @@ body[data-media-expanded="true"] .pd-studio-compose {
       transparent calc(var(--pd-radius-surface) + 8px)
     ),
     color-mix(in srgb, var(--pd-bg-raised) 45%, var(--pd-bg-sidebar));
-  box-shadow: inset 0 0 0 1px var(--pd-border-subtle);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.045);
 }
 :root[data-flavor="bobble"][data-mode="dark"] .pd-composer-bar {
   --pd-ledge-shade: rgba(0, 0, 0, 0.32);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.045);
   background:
     linear-gradient(
       180deg,
@@ -12169,17 +12178,14 @@ body[data-media-expanded="true"] .pd-studio-compose {
   cursor: text;
 }
 
-/* +, send (↵), the mic, and Stop / Pause / Resume / Discard in their place: plain
-   glyphs, one size and one stroke; on hover the grey key appears behind them, no
-   colour anywhere — the user's reference (2026-11-14). */
-.pd-composer-footer .pd-composer-tool.pd-icon-btn,
-.pd-composer-footer .pd-composer-go.pd-icon-btn,
-.pd-composer-footer .pd-dictation .pd-icon-btn {
+/* +, send (↵), the mic, and in their place Stop / Pause / Resume / Discard and the
+   dictation row's × and ✓: plain glyphs, one size and one stroke; on hover the grey
+   key appears behind them, no container and no colour anywhere — the user's
+   reference (2026-11-14). */
+.pd-composer-footer .pd-composer-tool.pd-icon-btn {
   width: var(--pd-composer-key);
   height: var(--pd-composer-key);
   border-radius: var(--pd-composer-corner);
-}
-.pd-composer-footer .pd-composer-tool.pd-icon-btn {
   color: var(--pd-text-secondary);
 }
 /* The model chip: the same key height and corner, text inside. */
@@ -12199,21 +12205,17 @@ body[data-media-expanded="true"] .pd-studio-compose {
   stroke-width: 1.5;
 }
 /* Send is the darkest glyph in the row when there is something to send; with
-   nothing to send it fades back, no box. Same weight as + and the mic. */
-.pd-composer-footer .pd-composer-send-key.pd-icon-btn {
+   nothing to send it fades back, no box. Same weight as + and the mic. Stop and
+   Resume, in its place while a reply runs or waits, are dark the same way: plain
+   glyphs, no container (the user, 2026-11-14). */
+.pd-composer-footer .pd-composer-send-key.pd-icon-btn,
+.pd-composer-footer .pd-composer-run-key.pd-icon-btn {
   color: var(--pd-text-primary);
 }
 .pd-composer-footer .pd-composer-send-key.pd-icon-btn:disabled {
   opacity: 1;
   color: var(--pd-text-muted);
   --pd-btn-bg: transparent;
-}
-
-/* Stop and Resume, while a reply runs: the same key, solid ink, so the row's one
-   urgent control is unmistakable. */
-.pd-composer-footer .pd-composer-go.pd-icon-btn {
-  --pd-btn-fg: var(--pd-bg-raised);
-  --pd-btn-bg: var(--pd-text-primary);
 }
 
 /* The context ring is a button (hover for the number, click for what fills it). */

@@ -53,11 +53,12 @@ export function DictationBar({
     >
       <IconButton
         aria-label="Discard this recording"
-        variant="secondary"
+        variant="ghost"
+        className="pd-composer-tool"
         data-testid="dictation-cancel"
         onClick={onCancel}
       >
-        <IconClose size={13} />
+        <IconClose size={18} />
       </IconButton>
       <div className="pd-dictation-wave" aria-hidden="true">
         {padded.map((level, i) => (
@@ -74,14 +75,15 @@ export function DictationBar({
       <span className="pd-dictation-hint">{label}</span>
       <IconButton
         aria-label="Finish dictating and keep the text"
-        variant="accent"
+        variant="ghost"
+        className="pd-composer-tool pd-composer-run-key"
         data-testid="dictation-stop"
         onClick={onStop}
         // Nothing has been heard yet while the recogniser loads, so there is
         // nothing to confirm.
         disabled={phase !== 'recording'}
       >
-        <IconArrowUp size={13} />
+        <IconArrowUp size={18} />
       </IconButton>
     </div>
   );
