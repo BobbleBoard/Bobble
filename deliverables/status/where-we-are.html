@@ -175,7 +175,7 @@
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
     <span class="chip">Updated <b>2026-11-14</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>cbde65ad</b> (installed)</span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>d413dacb</b> (installed)</span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -197,6 +197,11 @@
       <li><b>The context ring, simpler.</b> Hovering it shows one line of text, such as "6.1k/16.4k context · 37%". Clicking it opens a small panel: that line at the left over the coloured bar, then Compact and how far off auto-compaction is ("8.2k until auto-compact"). The full breakdown stays in the Overview panel.
         <figure style="margin:10px 0 4px"><img src="images/context-ring-panel.png" alt="The context ring hovered (one line of text) and clicked (the line, a coloured bar, Compact and the countdown), light and dark" style="width:100%;max-width:640px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
       </li>
+      <li><b>No name or mark at the top.</b> The new-chat screen and the sidebar's top no longer show the Bobble mark or name. The sidebar's rows start right under the window buttons.</li>
+      <li><b>The model picker in the chat.</b> Its search (under More models) is plain text at the top over a short line, not a grey box. A model already on this Mac no longer shows its size; one you have not downloaded still says what it would fetch.
+        <figure style="margin:10px 0 4px"><img src="images/model-picker-before-after.png" alt="The in-chat model picker before and after: the search box becomes a line, and downloaded models lose their sizes" style="width:100%;max-width:560px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>Your message bubbles</b> have a slightly sharper corner: 12 px instead of 16.</li>
       <li class="earlier"><b>Earlier on 11-14:</b></li>
       <li><b>New chat waits for Enter.</b> Clicking New chat adds nothing to the sidebar; the chat's row appears when you send, and stays until you delete it, even if you stop the reply, it is held for memory, or you quit. pi used to write a chat to disk only once the model had replied; it now writes it from your first message.</li>
       <li><b>What you were writing stays.</b> Text, files, pictures and pastes are kept per chat, across switching chats and quitting the app; the unsent new chat keeps its own. A sent message's draft does not come back.</li>
