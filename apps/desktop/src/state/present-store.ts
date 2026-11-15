@@ -274,6 +274,10 @@ export const usePresentStore = create<PresentState>((set, get) => ({
     callId,
   }) => {
     const { kind } = classifyPresented(path);
+    // Its card draws over pd-file://, which serves only the app's folders: a picture the
+    // model presented from ~/Screenshots drew blank (2026-11-13). Presenting it is the ask.
+    const handTo = typeof window === 'undefined' ? undefined : window.piDesktop;
+    void handTo?.invoke?.('attachments:hand', { path })?.catch?.(() => undefined);
     const have = presentedFor(get(), chat);
     // A spec main could read but the chart model cannot make sense of is a
     // plain file again — the card must never throw for a sidecar's typo.

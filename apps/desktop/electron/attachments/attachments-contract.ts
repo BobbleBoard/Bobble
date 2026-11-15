@@ -49,10 +49,33 @@ export type AttachmentsInvokeMap = {
     request: { path?: string; dataUrl?: string };
     response: { ok: boolean; path?: string; error?: string };
   };
+  /** A file from a place that does not last (a temp folder), copied to ~/Bobble/attachments. */
+  'attachments:stash-file': {
+    request: { path: string };
+    response: { ok: boolean; path?: string; error?: string };
+  };
+  /** A file the model presented, handed to pd-file:// so the canvas can show it. */
+  'attachments:hand': {
+    request: { path: string };
+    response: { ok: boolean };
+  };
 };
 
 export const ATTACHMENTS_INVOKE_CHANNELS = [
   'attachments:inspect',
   'attachments:save-image',
   'attachments:view-image',
+  'attachments:stash-file',
+  'attachments:hand',
 ] as const satisfies readonly (keyof AttachmentsInvokeMap)[];
+
+/**
+ * A PLACE THAT DOES NOT LAST. The user (2026-11-13) dragged a screenshot from macOS's
+ * floating thumbnail; its path was screencaptureui's temp copy under
+ * `…/T/TemporaryItems/NSIRD_screencaptureui_…`, which macOS removes once the screenshot
+ * is saved and will not even list ("Operation not permitted"). The message named that
+ * path, and the model spent the turn on a file that was gone.
+ */
+export function isVolatilePath(p: string): boolean {
+  return /^(\/private)?\/var\/folders\/|^(\/private)?\/tmp\/|\/TemporaryItems\//.test(p);
+}

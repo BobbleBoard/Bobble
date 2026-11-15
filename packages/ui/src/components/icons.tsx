@@ -37,6 +37,7 @@ import Clock01Icon from '@hugeicons/core-free-icons/Clock01Icon';
 import CommandIcon from '@hugeicons/core-free-icons/CommandIcon';
 import CommandLineIcon from '@hugeicons/core-free-icons/CommandLineIcon';
 import Copy01Icon from '@hugeicons/core-free-icons/Copy01Icon';
+import CornerDownLeftIcon from '@hugeicons/core-free-icons/CornerDownLeftIcon';
 import CpuIcon from '@hugeicons/core-free-icons/CpuIcon';
 import CubeIcon from '@hugeicons/core-free-icons/CubeIcon';
 import Cursor01Icon from '@hugeicons/core-free-icons/Cursor01Icon';
@@ -63,7 +64,7 @@ import LayoutRightIcon from '@hugeicons/core-free-icons/LayoutRightIcon';
 import LeftToRightListBulletIcon from '@hugeicons/core-free-icons/LeftToRightListBulletIcon';
 import LinkSquare02Icon from '@hugeicons/core-free-icons/LinkSquare02Icon';
 import Menu01Icon from '@hugeicons/core-free-icons/Menu01Icon';
-import Mic01Icon from '@hugeicons/core-free-icons/Mic01Icon';
+import Mic02Icon from '@hugeicons/core-free-icons/Mic02Icon';
 import MinusSignIcon from '@hugeicons/core-free-icons/MinusSignIcon';
 import MonitorIcon from '@hugeicons/core-free-icons/MonitorIcon';
 import Moon02Icon from '@hugeicons/core-free-icons/Moon02Icon';
@@ -234,6 +235,11 @@ export function IconArrowUp(props: IconProps) {
   return <Huge icon={ArrowUp02Icon} {...props} />;
 }
 
+/** ↵ — the composer's send: the Return key it stands for (the user's reference, 2026-11-14). */
+export function IconReturn(props: IconProps) {
+  return <Huge icon={CornerDownLeftIcon} {...props} />;
+}
+
 export function IconPencil(props: IconProps) {
   return <Huge icon={PencilEdit01Icon} {...props} />;
 }
@@ -302,8 +308,10 @@ export function IconGitBranch(props: IconProps) {
   return <Huge icon={GitBranchIcon} {...props} />;
 }
 
+/* Mic02, not Mic01: Mic01's capsule is centred at x 11.5 on a lopsided stand, which
+   read as "something about it" (the user, 2026-11-13). Mic02 is symmetric, on a base. */
 export function IconMic(props: IconProps) {
-  return <Huge icon={Mic01Icon} {...props} />;
+  return <Huge icon={Mic02Icon} {...props} />;
 }
 
 export function IconInfo(props: IconProps) {

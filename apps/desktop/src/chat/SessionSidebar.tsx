@@ -18,15 +18,11 @@ import {
   Glyph,
   IconChat,
   IconChevronDown,
-  IconFolderPlus,
   IconMore,
-  IconPencil,
   IconPin,
   IconPlus,
   IconSearch,
   IconSettings,
-  IconShare,
-  IconTrash,
   Kbd,
   Sidebar,
   SidebarRow,
@@ -430,6 +426,8 @@ export function SessionSidebar({
   const cwd = usePiStore((s) => s.session?.cwd ?? '');
   const windowTitle = usePiStore((s) => s.windowTitle);
   const messageCount = usePiStore((s) => s.messages.length);
+  // Sent and not yet echoed back as a message: the row is due from Enter, not the echo.
+  const sending = usePiStore((s) => s.promptInFlight || s.queuedSends.length > 0);
   const firstUserText = usePiStore((s) => {
     const first = s.messages.find((m) => m.kind === 'user');
     return first !== undefined && first.kind === 'user' ? first.text : null;
@@ -815,10 +813,14 @@ export function SessionSidebar({
       list = [optimisticRow(bgRun.sessionFile, bgRun.title ?? 'New chat'), ...list];
     }
     /*
-     * Optimistic row for the VIEWED brand-new chat — shows the INSTANT it's the
-     * current session, even before its first message (the user: "instantly in the
-     * sidebar the second we click new chat regardless"). The real disk row
-     * replaces it (same file key) once the chat has content.
+     * Optimistic row for the VIEWED brand-new chat — from the moment its first
+     * message is SENT, until the real disk row replaces it (same file key). Not
+     * before: the user (2026-11-13), "when new chat button is clicked, nothing new
+     * appears in the sidebar … only when the enter button is clicked is it added to
+     * the chats area, never before". (It used to show on the click, which put an
+     * empty "New chat" row up for every chat opened and never used.) The harness
+     * writes the file from that first message (persist-first-message.ts), so the
+     * row stays when the turn is stopped or held.
      *
      * `supersedes` is the other half of that match. pi forks a NEW session file
      * whenever it resumes, so after a model switch the store is still pointing at
@@ -828,6 +830,7 @@ export function SessionSidebar({
      */
     if (
       effectiveCurrentFile !== null &&
+      (messageCount > 0 || sending) &&
       !deletedFiles.has(effectiveCurrentFile) &&
       !list.some(
         (s) => s.file === effectiveCurrentFile || s.supersedes.includes(effectiveCurrentFile),
@@ -847,6 +850,7 @@ export function SessionSidebar({
     sessionId,
     cwd,
     messageCount,
+    sending,
     firstUserText,
     windowTitle,
     bgRun,
@@ -1088,28 +1092,19 @@ export function SessionSidebar({
                   <IconMore size={16} />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                side="bottom"
-                sideOffset={4}
-                className="min-w-[190px]"
-              >
-                <DropdownMenuItem
-                  icon={<IconPencil size={16} />}
-                  onSelect={() => beginRenameChat(s)}
-                >
-                  Rename
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  icon={<IconPin size={16} />}
-                  onSelect={() => void togglePin(s.file)}
-                >
+              {/* Claude's sidebar menu, row for row (the user, 2026-11-13: "copy the
+                  sizing and spacing and such"): words only, a letter at the end that
+                  chooses the row while the menu is open. */}
+              <DropdownMenuContent align="end" side="bottom" sideOffset={4}>
+                <DropdownMenuItem shortcut="P" onSelect={() => void togglePin(s.file)}>
                   {pinned ? 'Unpin' : 'Pin'}
                 </DropdownMenuItem>
+                <DropdownMenuItem shortcut="R" onSelect={() => beginRenameChat(s)}>
+                  Rename
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger icon={<IconFolderPlus size={16} />}>
-                    Add to project
-                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger>Add to project</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="min-w-[180px]">
                     {org.projects.length === 0 ? (
                       <DropdownMenuItem disabled>No projects yet</DropdownMenuItem>
@@ -1148,9 +1143,7 @@ export function SessionSidebar({
                   that reads it back, this app included.
                 */}
                 <DropdownMenuSub>
-                  <DropdownMenuSubTrigger icon={<IconShare size={16} />}>
-                    Export
-                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubTrigger>Export</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="min-w-[190px]">
                     <DropdownMenuItem
                       onSelect={() => void exportChat(s, 'markdown', 'file')}
@@ -1175,7 +1168,6 @@ export function SessionSidebar({
                   : threadMenuEntriesFor(extraMenuEntries, menuCtx).map((entry) => (
                       <DropdownMenuItem
                         key={entry.id}
-                        icon={entry.icon}
                         danger={entry.danger}
                         data-testid={entry.testid?.(menuCtx)}
                         onSelect={() => entry.onSelect(menuCtx)}
@@ -1184,11 +1176,7 @@ export function SessionSidebar({
                       </DropdownMenuItem>
                     ))}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  danger
-                  icon={<IconTrash size={16} />}
-                  onSelect={() => requestDeleteChat(s)}
-                >
+                <DropdownMenuItem danger shortcut="D" onSelect={() => requestDeleteChat(s)}>
                   Delete
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -1539,13 +1527,13 @@ export function SessionSidebar({
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" side="bottom" sideOffset={4}>
                             <DropdownMenuItem
-                              icon={<IconPencil size={16} />}
+                              shortcut="R"
                               onSelect={() => beginRenameProject(project.id, project.name)}
                             >
                               Rename project
                             </DropdownMenuItem>
                             <DropdownMenuItem
-                              icon={<IconFolderPlus size={16} />}
+                              shortcut="F"
                               onSelect={() => void setWorkingFolder(project)}
                             >
                               {project.cwd ? 'Change working folder…' : 'Set working folder…'}
@@ -1560,7 +1548,7 @@ export function SessionSidebar({
                             <DropdownMenuSeparator />
                             <DropdownMenuItem
                               danger
-                              icon={<IconTrash size={16} />}
+                              shortcut="D"
                               onSelect={() => void deleteProject(project.id)}
                             >
                               Delete project

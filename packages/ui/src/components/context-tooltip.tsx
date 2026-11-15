@@ -1,10 +1,12 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { CSSProperties, ReactElement, ReactNode } from 'react';
 import { ContextGauge } from './indicators.tsx';
 import { Tooltip } from './tooltip.tsx';
 
-/** 73000 -> "73k", 940 -> "940". Compact, no decimals (Aside copy style). */
+/** 6100 -> "6.1k", 73000 -> "73k", 940 -> "940" — the Overview card's own spelling, so
+ * the ring's hover and its click never print the same count two ways. */
 function formatTokens(n: number): string {
-  if (n >= 1000) return `${Math.round(n / 1000)}k`;
+  if (n >= 100_000) return `${Math.round(n / 1000)}k`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
   return String(Math.round(n));
 }
 
@@ -64,14 +66,20 @@ export function ContextGaugeTooltip({
       defaultOpen={defaultOpen}
       label={
         <span className={`pd-context-card${warn ? ' pd-context-card--warn' : ''}`}>
+          {/* The number leads, in words after it: "37% of the context used". */}
           <span className="pd-context-card-head">
-            <span className="pd-context-card-label">Context used</span>
             <span className="pd-context-card-value">{rounded}%</span>
+            <span className="pd-context-card-label">of the context used</span>
           </span>
           <span className="pd-context-card-track">
             <span
               className="pd-context-card-fill"
-              style={{ width: `${Math.min(100, Math.max(0, rounded))}%` }}
+              style={
+                {
+                  width: `${Math.min(100, Math.max(0, rounded))}%`,
+                  '--pd-fill': Math.min(100, Math.max(1, rounded)),
+                } as CSSProperties
+              }
             />
           </span>
           {/* Token counts only when the window is known — a percent-only source
@@ -79,7 +87,8 @@ export function ContextGaugeTooltip({
            * the "0 / 0 tokens" line is suppressed rather than shown as a lie. */}
           {totalTokens > 0 ? (
             <span className="pd-context-card-line">
-              {formatTokens(usedTokens)} of {formatTokens(totalTokens)} tokens
+              {formatTokens(usedTokens)} of {formatTokens(totalTokens)} tokens ·{' '}
+              {formatTokens(Math.max(0, totalTokens - usedTokens))} free
             </span>
           ) : null}
           {note !== undefined ? <span className="pd-context-card-note">{note}</span> : null}

@@ -18,16 +18,18 @@ import {
   FolderGlyph,
   type GenActionKey,
   Glyph,
-  IconArrowUp,
   IconButton,
   IconClose,
   IconPauseSolid,
   IconPlaySolid,
+  IconPlus,
+  IconReturn,
   IconStopSolid,
   Spinner,
 } from '@bobble/ui';
 import type { SerializedEditorState } from 'lexical';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { isVolatilePath } from '../../electron/attachments/attachments-contract';
 import { useFeatureTipAt, useOneTimeTip } from '../intro/FeatureTip';
 import { ExpandedScrim } from '../media/ExpandedScrim';
 import { ModuleCard } from '../media/ModuleCard';
@@ -84,6 +86,7 @@ import { attachPlan, TEXT_MAX_BYTES } from './composer/incoming-files';
 import type { PillData } from './composer/pill-node';
 import { type AcToken, EMPTY_TOKEN } from './composer/tokens';
 import { claimsUndoForUnsend, isUndoKey, UNSEND_WINDOW_MS } from './composer/unsend-gesture';
+import { useComposerDraft } from './composer/use-composer-draft';
 import { useConnectorsMenuEntry } from './composer-connectors';
 import {
   composerMenuEntries,
@@ -543,6 +546,8 @@ export function ChatComposer({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
+  // Text, files, pictures and pastes stay with their chat across switches and quits.
+  const keptDraft = useComposerDraft({ apiRef, text, attachments, setAttachments });
   const [commands, setCommands] = useState<SlashCommand[]>(BUILTIN_COMMANDS);
   /*
    * NO WEB-SEARCH TOGGLE, until it does something.
@@ -863,16 +868,25 @@ export function ChatComposer({
     const onDisk = new Map(found.map((item) => [item.path, item]));
     const added: Attachment[] = [];
     const rejected: string[] = [];
-    for (const { file, path } of incoming) {
-      const disk = path === '' ? null : (onDisk.get(path) ?? null);
-      const plan = attachPlan(file, path, disk);
+    for (const { file, path: given } of incoming) {
+      const disk = given === '' ? null : (onDisk.get(given) ?? null);
+      const plan = attachPlan(file, given, disk);
+      // From a place that does not last (a screenshot's thumbnail drag): a copy that does.
+      let path = given;
+      if (given !== '' && disk?.kind === 'file' && isVolatilePath(given)) {
+        const kept = await window.piDesktop
+          .invoke('attachments:stash-file', { path: given })
+          .catch(() => null);
+        if (kept?.ok === true && kept.path !== undefined) path = kept.path;
+      }
       const id = crypto.randomUUID();
       const bytes = disk?.bytes ?? file.size;
       try {
         if (plan.as === 'image') {
           const dataUri = await fileToDataUri(file);
-          let at = plan.save ? undefined : path;
-          if (plan.save) {
+          const pixelsOnly = plan.save || (path === given && isVolatilePath(given));
+          let at = pixelsOnly ? undefined : path;
+          if (pixelsOnly) {
             const saved = await window.piDesktop
               .invoke('attachments:save-image', { dataUrl: dataUri })
               .catch(() => null);
@@ -1366,6 +1380,7 @@ export function ChatComposer({
     abortPrefill({
       body: `${pendingInstructionsPreamble()}${buildAgentMessage(raw, attachments, activatable)}`,
     });
+    keptDraft.onSent();
     apiRef.current?.clear();
     setAttachments([]);
     setToken(EMPTY_TOKEN);
@@ -1858,16 +1873,16 @@ export function ChatComposer({
               onGenerateMotion={() => onGenAction('motion')}
               onPerception={() => onGenAction('perception')}
               {...(extraMenuEntries.length > 0 ? { entries: extraMenuEntries } : {})}
+              trigger={
+                <IconButton
+                  aria-label="Add to message"
+                  className="pd-composer-tool"
+                  data-testid="composer-add"
+                >
+                  <IconPlus size={20} />
+                </IconButton>
+              }
             />
-            <IconButton
-              aria-label="Dictate a message"
-              variant="secondary"
-              circle
-              data-testid="composer-mic"
-              onClick={startDictation}
-            >
-              <IconMic size={14} />
-            </IconButton>
             {/* The chip of any mode that is on (Bobble help ×) — none until a
                 feature registers one. */}
             {modeChips.map((chip) => (
@@ -1887,6 +1902,7 @@ export function ChatComposer({
                     aria-label="Pause — keep this reply to resume later"
                     variant="secondary"
                     circle
+                    className="pd-composer-tool pd-composer-tool--filled"
                     onClick={() => pauseBusy()}
                     data-testid="composer-pause"
                   >
@@ -1896,7 +1912,7 @@ export function ChatComposer({
                 <IconButton
                   aria-label={corpRunning ? 'Stop — halt all agents' : 'Stop'}
                   variant="primary"
-                  circle
+                  className="pd-composer-go"
                   onClick={() => stopBusy()}
                   data-testid="composer-stop"
                 >
@@ -1911,7 +1927,7 @@ export function ChatComposer({
                 <IconButton
                   aria-label="Resume this reply"
                   variant="primary"
-                  circle
+                  className="pd-composer-go"
                   onClick={() => void resumePausedChat()}
                   data-testid="composer-resume"
                 >
@@ -1928,17 +1944,27 @@ export function ChatComposer({
                 </IconButton>
               </div>
             ) : showSend ? (
+              /* ↵, plain, with a grey key behind it on hover and no colour — the
+                 user's reference (2026-11-14), like Claude's. */
               <IconButton
                 aria-label="Send message"
-                variant="primary"
-                circle
+                className="pd-composer-tool pd-composer-send-key"
                 disabled={!canSend}
                 onClick={() => void submit()}
                 data-testid="composer-send"
               >
-                <IconArrowUp size={17} />
+                <IconReturn size={20} />
               </IconButton>
             ) : null}
+            {/* The mic at the far right, after send, as in Claude's composer. */}
+            <IconButton
+              aria-label="Dictate a message"
+              className="pd-composer-tool"
+              data-testid="composer-mic"
+              onClick={startDictation}
+            >
+              <IconMic size={19} />
+            </IconButton>
           </div>
         </div>
 

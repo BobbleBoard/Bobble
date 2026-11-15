@@ -29,7 +29,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@bobble/ui';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { assignChat, createProject, useChatOrg } from '../state/chat-org';
 import { restartPi } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
@@ -47,6 +47,7 @@ import {
   usesSandbox,
 } from './composer-bar-logic';
 import { InstructionsChip } from './InstructionsChip';
+import { ContextCard } from './overview/ContextCard';
 import { useContextGauge } from './use-context-gauge';
 
 /** LEFT: the relocated project (working-folder) chip, slimmed for the bar. When
@@ -256,16 +257,44 @@ function ContextRegion() {
   // with the overview panel's Context card (use-context-gauge.ts), so the two
   // never disagree.
   const { gauge, contextWindow } = useContextGauge();
+  const [open, setOpen] = useState(false);
   if (gauge === null) return null;
+  /*
+   * HOVER FOR THE NUMBER, CLICK FOR WHAT FILLS IT. The user (2026-11-13): "the context
+   * button could be hover and clickable for more information rather than only hover".
+   * The click opens the Overview panel's own Context card — the split by part, each
+   * tool's size, Compact — above the ring. The hover card stands down while it is open.
+   */
   return (
-    <ContextGaugeTooltip
-      percent={Math.round(gauge.value * 100)}
-      usedTokens={gauge.usedTokens}
-      totalTokens={contextWindow}
-      note="Older turns are summarised automatically as this fills."
-    >
-      <ContextGauge value={gauge.value} tone={gauge.value > 0.85 ? 'warn' : 'muted'} />
-    </ContextGaugeTooltip>
+    <Popover open={open} onOpenChange={setOpen}>
+      <ContextGaugeTooltip
+        percent={Math.round(gauge.value * 100)}
+        usedTokens={gauge.usedTokens}
+        totalTokens={contextWindow}
+        note="Click for what fills it."
+        {...(open ? { open: false } : {})}
+      >
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="pd-context-ring-btn pd-focusable"
+            aria-label={`Context ${Math.round(gauge.value * 100)}% used. Show what fills it`}
+            data-testid="context-ring"
+          >
+            <ContextGauge value={gauge.value} tone={gauge.value > 0.85 ? 'warn' : 'muted'} />
+          </button>
+        </PopoverTrigger>
+      </ContextGaugeTooltip>
+      <PopoverContent
+        side="top"
+        align="end"
+        sideOffset={10}
+        className="pd-context-popover"
+        data-testid="composer-context-popover"
+      >
+        <ContextCard popover />
+      </PopoverContent>
+    </Popover>
   );
 }
 

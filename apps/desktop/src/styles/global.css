@@ -9863,6 +9863,13 @@ body[data-media-expanded="true"] .pd-studio-compose {
   --pd-hue-pink-tint: #fde5f1;
   --pd-hue-pink-ink: #b0126a;
   --pd-on-hue: #111113;
+  /* How full the context is, from room to spare to nearly full (the bars and the hover). */
+  --pd-context-gradient: linear-gradient(
+    90deg,
+    var(--pd-hue-teal) 0%,
+    var(--pd-accent-primary) 55%,
+    var(--pd-hue-pink) 100%
+  );
 }
 :root[data-mode="dark"] {
   --pd-hue-teal: #2bd0d0;
@@ -11651,19 +11658,26 @@ body[data-media-expanded="true"] .pd-studio-compose {
   box-shadow: inset 1.5px 0 0 var(--pd-bg-raised);
   transition: width var(--pd-duration-base) var(--pd-easing-standard);
 }
-/* One fill before there is a breakdown: ink while there is room, amber and red
-   as it fills, like the composer's gauge. A teal bar at 41% said nothing a
-   grey one does not; the colour is kept for when the window needs you. */
+/* One fill before there is a breakdown. The user (2026-11-14): "make the context bar
+   more colorful". The fill shows its share of one gradient laid over the whole window
+   — teal while there is room, through the accent, to pink as it fills — so the colour
+   at its tip says how far along it is; amber and red still take over near the end. */
 .pd-ctx-seg--fill {
   min-width: 0;
   box-shadow: none;
-  background: var(--pd-text-muted);
+  background-image: var(--pd-context-gradient);
+  background-size: calc(100% * 100 / var(--pd-fill, 100)) 100%;
+  background-repeat: no-repeat;
 }
 .pd-ctx-seg--fill[data-tone="warn"] {
   background: var(--pd-status-warning-solid);
 }
 .pd-ctx-seg--fill[data-tone="danger"] {
   background: var(--pd-status-danger-solid);
+}
+/* The composer's ring, in the same colours as its bars. */
+.pd-context-ring-btn .pd-gauge:not(.pd-gauge--warn, .pd-gauge--danger) .pd-gauge-arc {
+  stroke: var(--pd-accent-primary);
 }
 /* The conversation in the accent; Bobble's instructions in sun, the tool
    schemas in pink — the design language's hues; the rarer parts in status
@@ -12033,4 +12047,174 @@ body[data-media-expanded="true"] .pd-studio-compose {
   .pd-composer-bar .pd-composer-bar-center {
     display: none;
   }
+}
+
+/* =========================================================================
+ * THE INPUT BAR, 2026-11-13. The user: "it feels really 'papery'", the + "feels too
+ * small", the microphone "something about it", the send button "seems generic".
+ *
+ * Papery, in the before shots, was three things: a white sheet with a half-pixel
+ * edge; the ledge under it casting its OWN drop shadow, a second sheet slid under the
+ * first; and every control an outline on a pale disc. Now the card has a drawn edge,
+ * a lit top rim and a faint fall of light down its face; the ledge sits in the card's
+ * shadow instead of casting one; and the row has one solid object, the send key.
+ * ========================================================================= */
+:root[data-flavor="bobble"] .pd-composer {
+  --pd-composer-rim: rgba(255, 255, 255, 0.7);
+  --pd-composer-foot: color-mix(in srgb, var(--pd-bg-raised) 96.5%, #000);
+  background: linear-gradient(
+    180deg,
+    color-mix(
+      in srgb,
+      var(--pd-bg-raised) calc(var(--pd-surface-translucency) * 100%),
+      transparent
+    ),
+    color-mix(
+      in srgb,
+      var(--pd-composer-foot) calc(var(--pd-surface-translucency) * 100%),
+      transparent
+    )
+  );
+  box-shadow:
+    inset 0 0 0 1px var(--pd-border-default),
+    inset 0 1px 0 var(--pd-composer-rim),
+    0 1px 2px rgba(0, 0, 0, 0.05),
+    0 6px 14px -6px rgba(0, 0, 0, 0.1),
+    0 18px 32px -18px rgba(0, 0, 0, 0.14);
+}
+:root[data-flavor="bobble"][data-mode="dark"] .pd-composer {
+  --pd-composer-rim: rgba(255, 255, 255, 0.07);
+  --pd-composer-foot: color-mix(in srgb, var(--pd-bg-raised) 92%, #000);
+  box-shadow:
+    inset 0 0 0 1px var(--pd-border-default),
+    inset 0 1px 0 var(--pd-composer-rim),
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 8px 18px -8px rgba(0, 0, 0, 0.5),
+    0 20px 36px -20px rgba(0, 0, 0, 0.5);
+}
+/* Typing in it: the edge firms up a step (no accent ring — the box is not a warning). */
+:root[data-flavor="bobble"] .pd-composer:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--pd-border-strong),
+    inset 0 1px 0 var(--pd-composer-rim),
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    0 8px 18px -8px rgba(0, 0, 0, 0.13),
+    0 20px 36px -20px rgba(0, 0, 0, 0.16);
+}
+:root[data-flavor="bobble"][data-mode="dark"] .pd-composer:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--pd-border-strong),
+    inset 0 1px 0 var(--pd-composer-rim),
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    0 10px 22px -10px rgba(0, 0, 0, 0.55),
+    0 22px 40px -22px rgba(0, 0, 0, 0.55);
+}
+
+/* The ledge: in the card's shadow (a soft band where it tucks under), not a sheet of its own. */
+:root[data-flavor="bobble"] .pd-composer-bar {
+  --pd-ledge-shade: rgba(0, 0, 0, 0.07);
+  background:
+    linear-gradient(
+      180deg,
+      transparent var(--pd-radius-surface),
+      var(--pd-ledge-shade) var(--pd-radius-surface),
+      transparent calc(var(--pd-radius-surface) + 8px)
+    ),
+    color-mix(in srgb, var(--pd-bg-raised) 45%, var(--pd-bg-sidebar));
+  box-shadow: inset 0 0 0 1px var(--pd-border-subtle);
+}
+:root[data-flavor="bobble"][data-mode="dark"] .pd-composer-bar {
+  --pd-ledge-shade: rgba(0, 0, 0, 0.32);
+  background:
+    linear-gradient(
+      180deg,
+      transparent var(--pd-radius-surface),
+      var(--pd-ledge-shade) var(--pd-radius-surface),
+      transparent calc(var(--pd-radius-surface) + 8px)
+    ),
+    color-mix(in srgb, var(--pd-bg-raised) 70%, #000);
+}
+
+.pd-composer-footer {
+  gap: 2px;
+  padding: 6px 10px 10px 8px;
+}
+
+/* +, send (↵) and the mic: plain glyphs at a size a thumb finds; on hover a grey
+   rounded key appears behind them, and no colour anywhere — the user's reference
+   (2026-11-14). */
+.pd-composer-footer .pd-composer-tool.pd-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--pd-text-secondary);
+}
+.pd-composer-footer .pd-composer-tool.pd-icon-btn:hover:not(:disabled),
+.pd-composer-footer .pd-composer-tool.pd-icon-btn[data-state="open"] {
+  /* The reference's key is about #ececec on white: 7%, a step past the 4% row wash. */
+  --pd-btn-bg: rgba(0, 0, 0, 0.07);
+  color: var(--pd-text-primary);
+}
+:root[data-mode="dark"] .pd-composer-footer .pd-composer-tool.pd-icon-btn:hover:not(:disabled),
+:root[data-mode="dark"] .pd-composer-footer .pd-composer-tool.pd-icon-btn[data-state="open"] {
+  --pd-btn-bg: rgba(255, 255, 255, 0.1);
+}
+.pd-composer-footer .pd-composer-tool .pd-icon {
+  stroke-width: 1.7;
+}
+/* Send is the darkest glyph in the row when there is something to send; with
+   nothing to send it fades back, no box. */
+.pd-composer-footer .pd-composer-send-key.pd-icon-btn {
+  color: var(--pd-text-primary);
+}
+.pd-composer-footer .pd-composer-send-key.pd-icon-btn:disabled {
+  opacity: 1;
+  color: var(--pd-text-muted);
+  --pd-btn-bg: transparent;
+}
+.pd-composer-footer .pd-composer-send-key .pd-icon {
+  stroke-width: 1.9;
+}
+
+/* Stop and Resume, while a reply runs: a solid key in ink, same size and corner as
+   the send key's hover, so the row's one urgent control is unmistakable. */
+.pd-composer-footer .pd-composer-go.pd-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  --pd-btn-fg: var(--pd-bg-raised);
+  --pd-btn-bg: var(--pd-text-primary);
+}
+
+/* The context ring is a button now (hover for the number, click for what fills it). */
+.pd-context-ring-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color var(--pd-duration-base) var(--pd-easing-standard);
+}
+.pd-context-ring-btn:hover,
+.pd-context-ring-btn[data-state="open"] {
+  background: var(--pd-bg-hover);
+}
+.pd-context-popover {
+  width: 340px;
+  max-height: min(560px, var(--radix-popover-content-available-height, 560px));
+  overflow-y: auto;
+  padding: 4px;
+}
+.pd-context-popover .pd-overview-card {
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
 }

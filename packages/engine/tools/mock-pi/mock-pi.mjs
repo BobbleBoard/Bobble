@@ -274,6 +274,15 @@ async function handleCommand(cmd) {
       return;
     }
     case 'new_session':
+      /* MOCK_PI_NEW_SESSION_FILES=1: a new chat is a new session file, as in real pi.
+         Off by default — probes written against the mock count on one stable file. */
+      if (process.env.MOCK_PI_NEW_SESSION_FILES === '1') {
+        branches.push({ file: `/mock/sessions/new-${branches.length}.jsonl`, userMsgs: [] });
+        activeBranch = branches.length - 1;
+      }
+      if (SLOW_MS > 0) await sleep(SLOW_MS);
+      respond(cmd, { data: { cancelled: false } });
+      return;
     case 'clone':
       /*
        * MOCK_PI_SLOW_MS makes the session RPCs take real time.

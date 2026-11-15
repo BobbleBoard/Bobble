@@ -33,6 +33,7 @@
  */
 import { createHash } from 'node:crypto';
 import {
+  copyFileSync,
   type Dir,
   existsSync,
   opendirSync,
@@ -49,6 +50,8 @@ import {
   FOLDER_COUNT_CAP,
   type InspectedPath,
 } from './attachments-contract';
+
+export { isVolatilePath } from './attachments-contract';
 
 /** Where pixels with no file of their own are kept: `~/Bobble/attachments`. */
 export const ATTACHMENTS_DIR = 'attachments';
@@ -68,6 +71,10 @@ const IMAGE_EXT: Readonly<Record<string, string>> = {
 
 /** What the viewer can open: pd-file:// serves these (HEIC transcoded). */
 const VIEWABLE = /\.(png|jpe?g|gif|webp|bmp|tiff?|heic|heif)$/i;
+
+/** What a presented file may be, to be handed to pd-file://: a picture, film, sound or PDF. */
+const PRESENTABLE =
+  /\.(png|jpe?g|gif|webp|bmp|tiff?|heic|heif|mp4|mov|m4v|webm|mp3|wav|m4a|aac|flac|ogg|pdf)$/i;
 
 /** A pasted picture larger than this is refused rather than written. */
 const MAX_IMAGE_BYTES = 64 * 1024 * 1024;
@@ -200,6 +207,55 @@ export function openForViewing(
   return { ok: false, error: 'the picture is not on disk any more' };
 }
 
+/**
+ * Copy a file into `~/Bobble/attachments`, keeping its name (a second copy of the same
+ * bytes reuses the first; a different file of the same name gets ` (2)`, ` (3)`…).
+ */
+export function stashFile(
+  src: string,
+  home: string = homedir(),
+): { ok: true; path: string } | { ok: false; error: string } {
+  try {
+    const st = statSync(src);
+    if (!st.isFile()) return { ok: false, error: 'not a file' };
+    const dir = bobbleDir(ATTACHMENTS_DIR, home);
+    const ext = path.extname(src);
+    const stem = path.basename(src, ext);
+    for (let n = 1; n < 1000; n++) {
+      const file = path.join(dir, n === 1 ? `${stem}${ext}` : `${stem} (${n})${ext}`);
+      if (existsSync(file)) {
+        if (statSync(file).size === st.size) return { ok: true, path: file };
+        continue;
+      }
+      const tmp = `${file}.${process.pid}.${Date.now().toString(36)}.tmp`;
+      copyFileSync(src, tmp);
+      renameSync(tmp, file);
+      return { ok: true, path: file };
+    }
+    return { ok: false, error: 'too many files of that name' };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/**
+ * Hand one file the model presented to pd-file://. The user (2026-11-13): a picture the
+ * model made in ~/Screenshots and presented opened in the canvas blank, since the scheme
+ * serves only the app's working folders; Open with Preview was the only way to see it.
+ */
+export function handFile(p: string): boolean {
+  // Media only: the fence still refuses the rest of the disk to the canvas frame.
+  if (typeof p !== 'string' || !path.isAbsolute(p) || !PRESENTABLE.test(p)) return false;
+  try {
+    const real = realpathSync(p);
+    if (!statSync(real).isFile()) return false;
+    handed.add(real);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** The channel implementations, registered in main.ts like the fs ones. */
 export const attachmentsHandlers: {
   [K in keyof AttachmentsInvokeMap]: (
@@ -214,4 +270,6 @@ export const attachmentsHandlers: {
     return saved.ok ? { ok: true, path: saved.path, bytes: saved.bytes } : saved;
   },
   'attachments:view-image': (req) => openForViewing(req ?? {}),
+  'attachments:stash-file': (req) => stashFile(req?.path ?? ''),
+  'attachments:hand': (req) => ({ ok: handFile(req?.path ?? '') }),
 };

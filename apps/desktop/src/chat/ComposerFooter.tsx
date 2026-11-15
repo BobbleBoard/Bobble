@@ -81,16 +81,6 @@ function deriveTurnStats(messages: ChatMsg[]): TurnStats {
   return { usage, toolCalls, elapsedMs };
 }
 
-/** A labelled row in the stats popover. */
-function StatRow({ label, value }: { label: string; value: string }) {
-  return (
-    <span className="flex items-center justify-between gap-6">
-      <span className="text-text-muted">{label}</span>
-      <span className="text-text-primary tabular-nums">{value}</span>
-    </span>
-  );
-}
-
 export function ComposerFooter({ piModels }: { piModels: Model[] }) {
   const agentModel = usePiStore((s) => s.agent.model);
   const messages = usePiStore((s) => s.messages);
@@ -161,32 +151,40 @@ export function ComposerFooter({ piModels }: { piModels: Model[] }) {
         delayDuration={100}
         className="pd-context-tooltip"
         label={
-          <span
-            className="flex min-w-[220px] flex-col gap-1.5 text-footnote"
-            data-testid="turn-stats"
-          >
-            <span className="font-medium text-text-primary">Last turn</span>
-            {modelName !== null ? <StatRow label="Model" value={modelName} /> : null}
-            {usage !== undefined ? (
-              <>
-                <StatRow
-                  label="Input ↓"
-                  value={`${fmtInt(usage.input)}${inputPct !== null ? ` · ${inputPct}` : ''}`}
-                />
-                <StatRow
-                  label="Output ↑"
-                  value={`${fmtInt(usage.output)}${outputPct !== null ? ` · ${outputPct}` : ''}`}
-                />
-                <StatRow label="Total" value={fmtInt(usage.totalTokens)} />
-              </>
+          <span className="pd-turn-card" data-testid="turn-stats">
+            <span className="pd-turn-card-head">
+              <span className="pd-turn-card-title">Last reply</span>
+              {modelName !== null ? <span className="pd-turn-card-model">{modelName}</span> : null}
+            </span>
+            {usage !== undefined || stats.toolCalls > 0 ? (
+              <dl className="pd-turn-card-grid">
+                {usage !== undefined ? (
+                  <>
+                    <dt>Read</dt>
+                    <dd>
+                      {fmtInt(usage.input)} tokens
+                      {inputPct !== null ? <small>{inputPct}</small> : null}
+                    </dd>
+                    <dt>Wrote</dt>
+                    <dd>
+                      {fmtInt(usage.output)} tokens
+                      {outputPct !== null ? <small>{outputPct}</small> : null}
+                    </dd>
+                  </>
+                ) : null}
+                <dt>Tool calls</dt>
+                <dd>{stats.toolCalls}</dd>
+                {/* A span under a second is two messages stamped together, not a time. */}
+                {stats.elapsedMs !== undefined && stats.elapsedMs >= 1000 ? (
+                  <>
+                    <dt>Took</dt>
+                    <dd>{fmtElapsed(stats.elapsedMs)}</dd>
+                  </>
+                ) : null}
+              </dl>
             ) : (
-              <StatRow label="Tokens" value="None yet" />
+              <span className="pd-context-card-line">Nothing yet. It fills in after a reply.</span>
             )}
-            <StatRow label="Tool calls" value={String(stats.toolCalls)} />
-            {stats.elapsedMs !== undefined ? (
-              <StatRow label="Elapsed*" value={fmtElapsed(stats.elapsedMs)} />
-            ) : null}
-            <span className="text-text-muted">* estimated from message timestamps</span>
           </span>
         }
       >

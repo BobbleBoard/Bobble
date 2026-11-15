@@ -508,6 +508,10 @@ export async function openFileInCanvas(
   if (previewKindForExt(extname(basename(absPath))) !== null) {
     const found = await locateFile(absPath, cwd);
     if (found !== null) absPath = found;
+    /* OUTSIDE THE WORKING FOLDERS. The user (2026-11-13): a picture the model made in
+       ~/Screenshots opened here blank (pd-file:// serves only the app's folders); Open with
+       Preview was the only way to see it. Opening it here is the person asking to see it. */
+    await window.piDesktop?.invoke('attachments:hand', { path: absPath }).catch(() => undefined);
   }
   const key = fileTabKey(absPath);
   const preview = previewKindForExt(extname(basename(absPath)));

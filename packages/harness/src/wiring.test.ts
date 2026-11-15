@@ -1423,9 +1423,10 @@ describe('no internet, no web tools (the user)', () => {
     const first = await webCall(rig, 'TypeError: fetch failed');
     expect(JSON.stringify(first)).toContain('no internet connection');
     // A second failure inside the window does not repeat the note. (`fire`
-    // returns one entry per handler, so an untouched result is [undefined].)
+    // returns one entry per handler, so an untouched result is all undefined.)
     const second = await webCall(rig, 'getaddrinfo ENOTFOUND duckduckgo.com');
-    expect(second).toEqual([undefined]);
+    // No handler says anything (there is more than one tool_result handler).
+    expect(second.every((r: unknown) => r === undefined)).toBe(true);
 
     // The next turn is advertised WITHOUT them.
     await startTurn(rig);

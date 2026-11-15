@@ -14,7 +14,8 @@
 
 .pd-menu {
   z-index: 50;
-  min-width: 180px;
+  /* Claude's sidebar menu, measured 2026-11-13: about 177pt wide, text inset 16pt. */
+  min-width: 176px;
   max-height: var(--pd-menu-max-height, 24rem);
   overflow-y: auto;
   overflow-x: hidden;
@@ -350,6 +351,21 @@
   font-size: calc(var(--pd-font-size-caption) * var(--pd-menu-scale, 1));
 }
 
+/* A row's letter (DropdownMenuItem `shortcut`): the row's own size, a step quieter. */
+.pd-menu-hint:has(> .pd-menu-shortcut) {
+  font-size: inherit;
+}
+.pd-menu-hint .pd-menu-shortcut {
+  display: inline-block;
+  min-width: 1ch;
+  text-align: center;
+  color: var(--pd-text-muted);
+}
+.pd-menu-item--danger .pd-menu-shortcut {
+  color: inherit;
+  opacity: 0.8;
+}
+
 /* A switch row's switch: at the row's end, centred on the whole row. */
 .pd-menu-switch {
   display: inline-flex;
@@ -375,7 +391,8 @@
 
 .pd-menu-separator {
   height: 1px;
-  margin: 4px 8px;
+  /* From the row text's start to its end, as Claude's menu draws it. */
+  margin: 5px 10px;
   /* Also an <hr>, whose UA/preflight border would otherwise draw a bright
      currentColor rule over the hairline this is meant to be. */
   border: 0;

@@ -112,6 +112,7 @@ import {
 } from './repair/rungs.js';
 import { adversarialCheck, reviewOutput } from './review/review.js';
 import { registerScheduledTaskTool } from './scheduled/schedule-tool.js';
+import { persistFromFirstMessage } from './session/persist-first-message.js';
 import { registerSkillInstructions } from './skills/skill-instructions.js';
 import {
   HARNESS_SKILL_NOTE,
@@ -209,6 +210,12 @@ import {
 import { wouldHang } from './tools/hang-guard.js';
 import { registerImageTools } from './tools/image-tools.js';
 import { applyBias, lastAssistantThought, planBias } from './tools/intent-bias.js';
+import {
+  absoluteOf,
+  fixCommandPaths,
+  lookalikeNote,
+  lookalikePath,
+} from './tools/lookalike-path.js';
 import { macDisplayNote } from './tools/mac-display.js';
 import { mathFigureImage, mathFigureImageRefusal } from './tools/math-figure-image.js';
 import {
@@ -3674,6 +3681,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   // Restore persisted config + start the status timer on session start.
   pi.on('session_start', (event, ctx) => {
     runtime.currentCtx = ctx;
+    // A chat is on disk from the message the person sent (session/persist-first-message.ts).
+    persistFromFirstMessage(ctx?.sessionManager);
     const isFork = (event as { reason?: string } | undefined)?.reason === 'fork';
     /*
      * REPUBLISH THE PREFILL CONTEXT — the renderer just threw its copy away.
@@ -3819,6 +3828,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   };
 
   pi.on('before_agent_start', async (event, ctx) => {
+    persistFromFirstMessage(ctx?.sessionManager);
     /* PI_ADV_DEBUG_TIMING=1: how long this hook holds the turn before the
        provider is even asked — the part of TTFT that is ours, not the model's. */
     const hookT0 = Date.now();
@@ -4983,6 +4993,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     lastCallInput = { tool: event.toolName, input: event.input };
     const refused = admitToolCall(event, ctx);
     if (refused !== undefined) return refused;
+    fixLookalikePaths(event, ctx?.cwd);
     /*
      * A command that OPENS something hands the work to a real Mac app, and the
      * model gets back an empty stdout and exit 0 — no way to tell a window now
@@ -5013,6 +5024,45 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       return { block: true, reason: signal.kind === 'abort' ? signal.reason : undefined };
     }
     return;
+  });
+  /** Paths a call named that missed by a space lookalike, said in its result (by call id). */
+  const lookalikeNotes = new Map<string, string>();
+  function fixLookalikePaths(
+    event: { toolName: string; toolCallId: string; input: unknown },
+    cwd: string | undefined,
+  ): void {
+    const input = event.input as Record<string, unknown>;
+    const base = runtime.workspaceRoot ?? cwd ?? process.cwd();
+    if (FILE_TOOLS.has(event.toolName) && typeof input.path === 'string' && input.path !== '') {
+      const abs = absoluteOf(input.path, base);
+      // A write names a file that is not there yet: only its folder can miss.
+      const real =
+        event.toolName === 'write'
+          ? (() => {
+              const dir = lookalikePath(dirname(abs));
+              return dir === null ? null : join(dir, basename(abs));
+            })()
+          : lookalikePath(abs);
+      if (real !== null) {
+        lookalikeNotes.set(event.toolCallId, lookalikeNote(input.path, real));
+        input.path = real;
+      }
+      return;
+    }
+    if (event.toolName === 'bash' && typeof input.command === 'string') {
+      const r = fixCommandPaths(input.command, undefined, undefined, base);
+      const first = r.fixed[0];
+      if (first !== undefined) {
+        input.command = r.command;
+        lookalikeNotes.set(event.toolCallId, lookalikeNote(first.from, first.to));
+      }
+    }
+  }
+  pi.on('tool_result', (event) => {
+    const note = lookalikeNotes.get(event.toolCallId);
+    if (note === undefined) return;
+    lookalikeNotes.delete(event.toolCallId);
+    return { content: [...event.content, { type: 'text' as const, text: `\n\n${note}` }] };
   });
   pi.on('tool_execution_end', (event, ctx) => {
     runtime.currentCtx = ctx;

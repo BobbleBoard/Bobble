@@ -262,6 +262,21 @@ export const ENGINES: readonly EngineSpec[] = [
     modelBound: 'Nemotron Dory',
   },
   {
+    id: 'llamacpp-raon',
+    name: 'llama.cpp (Raon)',
+    blurb:
+      'KRAFTON’s llama.cpp, which reads Raon’s delta-rule attention. Built on this Mac from source.',
+    role: 'general',
+    platforms: ['darwin'],
+    formats: ['gguf'],
+    gpuVendors: ['apple'],
+    wired: true,
+    modalities: ['text'],
+    requiresAppleSilicon: true,
+    autoInstalls: true,
+    modelBound: 'Raon-1 nano',
+  },
+  {
     id: 'rapid-mlx',
     name: 'rapid-mlx',
     blurb: 'Fastest with many agents at once. Batches requests; best prefill on Apple Silicon.',

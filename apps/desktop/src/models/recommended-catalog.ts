@@ -535,7 +535,8 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
     name: 'Nemotron Dory 1.0',
     org: 'nvidia',
     output: 'text',
-    blurb: "NVIDIA's looped 4B: one block of layers run up to four times, trading speed for accuracy.",
+    blurb:
+      "NVIDIA's looped 4B: one block of layers run up to four times, trading speed for accuracy.",
     /* Runs only on NVIDIA's llama.cpp (ggml-org/llama.cpp#30306, open), built
        here from source on first start. See DORY_VARIANT for what was measured. */
     variants: [
@@ -547,6 +548,28 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
         approxBytes: 3_673_288_864,
         minMemoryGB: 6,
         engineVariant: 'dory',
+      },
+    ],
+  },
+  {
+    id: 'raon-1-nano',
+    name: 'Raon-1 nano',
+    org: 'KRAFTON',
+    output: 'text',
+    blurb:
+      "KRAFTON's 3B with linear attention: a 262k window that stays cheap, Korean and English.",
+    /* Runs only on KRAFTON's llama.cpp (the `raon` variant, built here from source on
+       first start). Q8_0, the one quant offered: the quant floor for a small model.
+       Measured 2026-11-13: deep tasks 62/80, 97 tok/s on a short answer. */
+    variants: [
+      {
+        repo: 'KRAFTON/Raon-1-nano-gguf',
+        label: '3B',
+        paramsB: 3.1,
+        note: 'Comes with KRAFTON’s llama.cpp, built on first start.',
+        approxBytes: 3_391_016_320,
+        minMemoryGB: 6,
+        engineVariant: 'raon',
       },
     ],
   },

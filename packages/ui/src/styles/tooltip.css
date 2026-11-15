@@ -50,8 +50,10 @@
  * the top" that did not look right.
  */
 .pd-context-tooltip {
-  max-width: 15rem;
-  padding: 10px 12px;
+  max-width: 16rem;
+  min-width: 13.5rem;
+  padding: 12px 14px;
+  border-radius: 14px;
   /* Opaque: the overlay colour composited over a solid base, so nothing behind
      the card can be read through it. */
   background: linear-gradient(var(--pd-bg-overlay), var(--pd-bg-overlay)), var(--pd-bg-raised);
@@ -64,37 +66,40 @@
 .pd-context-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
-/* Label left, the number right — the one value worth reading first. */
+/*
+ * THE NUMBER FIRST, THEN WHAT IT IS. The user (2026-11-13) did not like this card:
+ * a small grey "Context used" opposite a medium "37%" read as a form row. Now the
+ * figure leads, large, and the words follow it on the same baseline.
+ */
 .pd-context-card-head {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 6px;
 }
 
 .pd-context-card-label {
-  color: var(--pd-text-muted);
-  font-size: var(--pd-font-size-caption);
-  line-height: var(--pd-leading-caption);
+  color: var(--pd-text-secondary);
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
   font-weight: var(--pd-font-weight-regular);
 }
 
 .pd-context-card-value {
-  font-size: var(--pd-font-size-body);
-  line-height: var(--pd-leading-body);
-  font-weight: var(--pd-font-weight-medium);
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: var(--pd-font-weight-semibold, 600);
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 
-/* A hairline track, not a progress bar: this is a level, not a task finishing. */
+/* A level line in the accent, not a progress bar: this is how full, not a task finishing. */
 .pd-context-card-track {
-  /* Both of these are <span>s: an inline box ignores height, so the fill drew
-     nothing and the bar read as a flat grey line at every value. */
+  /* Both of these are <span>s: an inline box ignores height. */
   display: block;
-  height: 3px;
+  height: 4px;
   border-radius: 999px;
   background: var(--pd-bg-track);
   overflow: hidden;
@@ -104,7 +109,12 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: currentColor;
+  /* Its share of one gradient over the whole track: teal with room to spare, through
+     the accent, to pink when nearly full (--pd-context-gradient, the app's hues). */
+  background-color: var(--pd-accent-primary);
+  background-image: var(--pd-context-gradient, none);
+  background-size: calc(100% * 100 / var(--pd-fill, 100)) 100%;
+  background-repeat: no-repeat;
   transition: width var(--pd-duration-base) var(--pd-easing-standard);
 }
 
@@ -116,17 +126,70 @@
 }
 
 .pd-context-card-note {
-  margin-top: 3px;
-  padding-top: 6px;
-  border-top: 0.5px solid var(--pd-border-subtle);
   color: var(--pd-text-muted);
   font-size: var(--pd-font-size-caption);
   line-height: var(--pd-leading-caption);
   text-wrap: pretty;
 }
 
+/*
+ * THE LAST REPLY, IN THE SAME HAND (the composer's info card). The user (2026-11-13)
+ * did not like it either: "Input ↓ / Output ↑", a footnote asterisk and "0ms". Words a
+ * person uses, a figure per row, and no row that has nothing true to say.
+ */
+.pd-turn-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 12.5rem;
+}
+.pd-turn-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pd-turn-card-title {
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+  font-weight: var(--pd-font-weight-semibold, 600);
+}
+.pd-turn-card-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+}
+.pd-turn-card-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 16px;
+  row-gap: 4px;
+  margin: 0;
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+}
+.pd-turn-card-grid dt {
+  color: var(--pd-text-secondary);
+}
+.pd-turn-card-grid dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pd-turn-card-grid dd small {
+  margin-left: 4px;
+  color: var(--pd-text-muted);
+  font-size: inherit;
+}
+
 /* Past 85% the level itself is the warning — the ring beside it already is. */
-.pd-context-card--warn .pd-context-card-fill,
 .pd-context-card--warn .pd-context-card-value {
   color: var(--pd-status-warning-fg);
+}
+.pd-context-card--warn .pd-context-card-fill {
+  background: var(--pd-status-warning-solid, var(--pd-status-warning-fg));
 }
