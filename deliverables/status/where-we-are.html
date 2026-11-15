@@ -174,8 +174,8 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-11-13</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>f5c4f66e</b> (installed)</span>
+    <span class="chip">Updated <b>2026-11-14</b></span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>518e9f05</b> (installed)</span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -191,6 +191,15 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>New chat waits for Enter.</b> Clicking New chat adds nothing to the sidebar; the chat's row appears when you send, and stays until you delete it, even if you stop the reply, it is held for memory, or you quit. pi used to write a chat to disk only once the model had replied; it now writes it from your first message.</li>
+      <li><b>What you were writing stays.</b> Text, files, pictures and pastes are kept per chat, across switching chats and quitting the app; the unsent new chat keeps its own. A sent message's draft does not come back.</li>
+      <li><b>The input bar.</b> A bigger +, the mic redrawn and moved to the far right, send as a plain ↵ with a grey key under the pointer and no colour (your reference), a firmer card, and Stop as a solid key in send's place. The context ring shows the number on hover and, on click, what fills the window, in colour (teal with room to spare, through blue, to pink when full). The info card reads Read, Wrote, Tool calls, Took.
+        <figure style="margin:10px 0 4px"><img src="images/composer-before-after.png" alt="Before and after: the composer, the context hover card, the info card and a chat row's menu" style="width:100%;max-width:900px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li><b>Menus like Claude's.</b> Measured from your two screenshots: same row height and type, but ours had an icon column and was wider. The chat and project menus are words only now, 176 px, with a letter on the right that chooses the row (P pins, R renames, D deletes).</li>
+      <li><b>Your resize test, fixed three ways.</b> A screenshot dragged from macOS's thumbnail is a temporary file that disappears a moment later; it is copied into Bobble's attachments first. macOS puts an invisible narrow space before "PM" in screenshot names, so a path typed with a normal space found nothing; it now finds the file and tells the model the real name. And a picture the model shows from anywhere on the Mac draws in the canvas instead of blank. Tried live with Spark-X2.6 4B: given the path with a normal space, it found the file, made a real 448×448 PNG, and the picture drew in the chat and the canvas.</li>
+      <li><b>Breeze-TTS-2 on the watch list.</b> A strong 3B voice model, but research and non-commercial only, and CUDA only as published; an opt-in module once it runs on a Mac.</li>
+      <li class="earlier"><b>Earlier on 11-13:</b></li>
       <li><b>The 27B runs on Kapitsa by default</b>, with its MTP head and KFlash (about 3× llama.cpp), from its own pack folder, one slot, a 16K window and the pinned medium effort. You found it usable here only overnight; it is not a default for daytime work.</li>
       <li><b>The effort slider sets a model's own effort</b> where it has one: Qwen3.8 27B and Bonsai 2 27B think at low, medium, medium, and xhigh only at Max.</li>
       <li><b>Your UI drop-ins.</b> An opened step's text drew over the rows below and out of the column (a class name shared with the hover card); long bodies fade at their edges; no fade on a chat too short to scroll; each thought shows its own time; one card per file per turn; each subagent has its own chat (every bash-routed call had the same id); a headed test window applies your theme; light glass in the sidebar covers more.
