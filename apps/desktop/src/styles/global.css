@@ -12252,15 +12252,40 @@ body[data-media-expanded="true"] .pd-studio-compose {
   background: var(--pd-composer-hover);
 }
 
+/* What the ring opens: one line, the bar, Compact and how far off auto-compaction is,
+   tight (the user, 2026-11-14: "too much complexity and spacing"). The line sits at
+   the left over the bar, not centred over the ring. */
 .pd-context-popover {
-  width: 340px;
-  max-height: min(560px, var(--radix-popover-content-available-height, 560px));
-  overflow-y: auto;
-  padding: 4px;
+  width: 248px;
+  padding: 10px 12px 12px;
 }
-.pd-context-popover .pd-overview-card {
+.pd-ctx-pop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pd-ctx-pop-line {
   margin: 0;
-  border: 0;
-  box-shadow: none;
-  background: transparent;
+  color: var(--pd-text-primary);
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.pd-ctx-pop-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+.pd-ctx-pop-compact.pd-btn {
+  flex: none;
+  border-radius: var(--pd-composer-corner, 8px);
+}
+.pd-ctx-pop-aside {
+  min-width: 0;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }

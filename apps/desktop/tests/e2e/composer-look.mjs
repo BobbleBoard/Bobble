@@ -236,12 +236,38 @@ try {
   if (report.ring) {
     await ring.hover();
     await sleep(500);
+    // The hover is one line of text (the user, 2026-11-14: "no visual just some text").
+    report.ringHover = await page.evaluate(() => {
+      const tip = document.querySelector('[role="tooltip"]');
+      return tip === null
+        ? null
+        : { text: tip.textContent?.trim(), visuals: tip.querySelectorAll('svg, [style]').length };
+    });
     await shot('3-ring-hover', await composerClip(260));
     await ring.click();
     await sleep(500);
     report.ringPopover = await page.evaluate(
       () => document.querySelector('[data-testid="composer-context-popover"]') !== null,
     );
+    // The click: the line at the left over the bar, then Compact and the countdown.
+    report.ringPanel = await page.evaluate(() => {
+      const pop = document.querySelector('[data-testid="composer-context-popover"]');
+      const line = pop?.querySelector('.pd-ctx-pop-line');
+      const bar = pop?.querySelector('.pd-ctx-bar');
+      const fill = pop?.querySelector('.pd-ctx-seg--fill');
+      if (!pop || !line || !bar) return null;
+      const p = pop.getBoundingClientRect();
+      const l = line.getBoundingClientRect();
+      const b = bar.getBoundingClientRect();
+      return {
+        width: Math.round(p.width),
+        height: Math.round(p.height),
+        text: pop.textContent?.trim(),
+        lineLeft: Math.round(l.left - b.left),
+        lineAbove: l.bottom <= b.top,
+        fill: fill === null ? null : getComputedStyle(fill).backgroundImage.slice(0, 40),
+      };
+    });
     await shot('4-ring-click', await composerClip(420));
     await page.keyboard.press('Escape');
     await page.mouse.move(10, 10);

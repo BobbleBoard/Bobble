@@ -22,13 +22,10 @@
  * for always run.
  */
 import { type ExtensionAPI, estimateTokens } from '@mariozechner/pi-coding-agent';
+import { compactionReserve } from './compaction-reserve.js';
 
 export { MANUAL_COMPACTION_FOCUS } from './compaction-focus.js';
-
-/** Headroom for the turn about to happen — the corp roles' reserve (compaction-settings.ts). */
-export function compactionReserve(window: number): number {
-  return Math.min(16384, Math.max(2048, Math.round(window / 8)));
-}
+export { autoCompactAt, compactionReserve } from './compaction-reserve.js';
 
 export interface CompactionPlan {
   /** The model's context window. */

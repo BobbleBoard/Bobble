@@ -80,21 +80,14 @@ function useRememberedOpen(): [boolean, () => void] {
   return [open, toggle];
 }
 
-/**
- * `popover`: the same card opened from the composer's context ring (the user,
- * 2026-11-13: "the context button could be hover and clickable for more information
- * rather than only hover") — always open, no disclosure, nothing else changed, so the
- * ring's click and the Overview panel can never say different things.
- */
-export function ContextCard({ popover = false }: { popover?: boolean } = {}) {
+export function ContextCard() {
   const { gauge, contextWindow } = useContextGauge();
   const gt = useGroundTruth();
   const userText = usePiStore((s) => lastUserText(s.messages));
   const promptTokens = usePiStore((s) => promptTokensForCapture(s.messages));
   // A corp run fills the gauge with ITS usage; the capture is this chat's.
   const corpGauge = useCorpStore((s) => s.taskId !== null && s.contextPercent !== null);
-  const [remembered, toggle] = useRememberedOpen();
-  const expanded = popover || remembered;
+  const [expanded, toggle] = useRememberedOpen();
 
   const chars = useMemo(
     () => (gt !== null && !corpGauge && captureIsForChat(gt, userText) ? measureRequest(gt) : null),
@@ -133,11 +126,7 @@ export function ContextCard({ popover = false }: { popover?: boolean } = {}) {
   const approx = breakdown?.calibration === 'estimate' ? '~' : '';
 
   return (
-    <OverviewCard
-      title="Context"
-      {...(popover ? {} : { expanded, onToggle: toggle })}
-      testid="overview-context"
-    >
+    <OverviewCard title="Context" expanded={expanded} onToggle={toggle} testid="overview-context">
       <div className="pd-overview-context">
         <div className="pd-ctx-summary">
           <span className="pd-ctx-used" data-tone={tone} data-testid="overview-context-percent">

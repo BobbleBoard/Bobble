@@ -1,0 +1,199 @@
+{
+  "gaugeInputs": {
+    "usage": {
+      "input": 5200,
+      "output": 900,
+      "totalTokens": 6100
+    },
+    "window": 16384
+  },
+  "sendHover": {
+    "bg": "rgba(255, 255, 255, 0.1)",
+    "image": "none",
+    "radius": "8px"
+  },
+  "controls": [
+    {
+      "name": "composer-add",
+      "w": 30,
+      "h": 30,
+      "top": 755,
+      "litBy": "::before",
+      "lit": "rgba(255, 255, 255, 0.1)",
+      "radius": "8px",
+      "icon": 18,
+      "stroke": "1.5px"
+    },
+    {
+      "name": "footer-model-chip",
+      "w": 93,
+      "h": 30,
+      "top": 755,
+      "litBy": "::before",
+      "lit": "rgba(255, 255, 255, 0.1)",
+      "radius": "8px",
+      "icon": 16,
+      "stroke": "calc(1px)"
+    },
+    {
+      "name": "composer-send",
+      "w": 30,
+      "h": 30,
+      "top": 755,
+      "litBy": "::before",
+      "lit": "rgba(255, 255, 255, 0.1)",
+      "radius": "8px",
+      "icon": 18,
+      "stroke": "1.5px"
+    },
+    {
+      "name": "composer-mic",
+      "w": 30,
+      "h": 30,
+      "top": 755,
+      "litBy": "::before",
+      "lit": "rgba(255, 255, 255, 0.1)",
+      "radius": "8px",
+      "icon": 18,
+      "stroke": "1.5px"
+    },
+    {
+      "name": "No project",
+      "w": 111,
+      "h": 24,
+      "top": 798,
+      "litBy": "self",
+      "lit": "rgba(255, 255, 255, 0.1)",
+      "radius": "8px",
+      "icon": 14,
+      "stroke": "calc(1px)"
+    },
+    {
+      "name": "context-ring",
+      "w": 24,
+      "h": 24,
+      "top": 798,
+      "litBy": "self",
+      "lit": "rgba(255, 255, 255, 0.1)",
+      "radius": "8px",
+      "icon": 16,
+      "stroke": "1px"
+    },
+    {
+      "name": "composer-effort",
+      "w": 127,
+      "h": 24,
+      "top": 798,
+      "litBy": "self",
+      "lit": "rgba(255, 255, 255, 0.1)",
+      "radius": "8px",
+      "icon": 14,
+      "stroke": "calc(1px)"
+    }
+  ],
+  "busyKeys": [
+    {
+      "id": "composer-pause",
+      "w": 30,
+      "h": 30,
+      "radius": "8px",
+      "restFill": "rgba(0, 0, 0, 0)",
+      "restRing": "rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+      "glyph": "rgb(192, 192, 198)"
+    },
+    {
+      "id": "composer-stop",
+      "w": 30,
+      "h": 30,
+      "radius": "8px",
+      "restFill": "rgba(0, 0, 0, 0)",
+      "restRing": "rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+      "glyph": "rgb(245, 245, 247)"
+    }
+  ],
+  "cardEdge": "rgba(255, 255, 255, 0.09) 0px 0px 0px 1px inset, rgba(255, 255, 255, 0.03) 0px 1px 0px 0px inset, rgba(0, 0, 0, 0.45) 0px 1px 2px 0px, rgba(0, 0, 0, 0.55) 0px 10px 22px -10px, rgba(0, 0, 0, 0.55) 0px 22px 40px -22px",
+  "gap": {
+    "textBottom": 751,
+    "buttonsTop": 755,
+    "gap": 4
+  },
+  "ring": true,
+  "ringHover": {
+    "text": "6.1k/16.4k context · 37%",
+    "visuals": 0
+  },
+  "ringPopover": true,
+  "ringPanel": {
+    "width": 248,
+    "height": 86,
+    "text": "6.1k/16.4k context · 37%Compact8.2k until auto-compact",
+    "lineLeft": 0,
+    "lineAbove": true,
+    "fill": "linear-gradient(90deg, rgb(43, 208, 208)"
+  },
+  "menu": {
+    "x": 71,
+    "y": 597,
+    "width": 176,
+    "height": 162
+  },
+  "menuRows": [
+    {
+      "text": "PinP",
+      "h": 26,
+      "top": 602
+    },
+    {
+      "text": "RenameR",
+      "h": 26,
+      "top": 628
+    },
+    {
+      "text": "Add to project",
+      "h": 26,
+      "top": 665
+    },
+    {
+      "text": "Export",
+      "h": 26,
+      "top": 691
+    },
+    {
+      "text": "DeleteD",
+      "h": 26,
+      "top": 728
+    }
+  ],
+  "pinnedByLetter": true,
+  "rowsOnNewChat": {
+    "before": 2,
+    "after": 2
+  },
+  "inOtherChat": "Resize the screenshot to 448 by 448",
+  "backInNewChat": "draft that must survive",
+  "afterSendState": {
+    "file": "/mock/sessions/new-2.jsonl",
+    "messages": [
+      "user",
+      "assistant",
+      "toolResult",
+      "assistant",
+      "toolResult",
+      "assistant"
+    ],
+    "inFlight": false,
+    "queued": 0,
+    "title": null
+  },
+  "rowsOnSend": {
+    "before": 2,
+    "after": 3,
+    "rows": [
+      "chat-row-chat about bananas",
+      "chat-row-draft that must survive",
+      "chat-row-chat about apples"
+    ]
+  },
+  "afterSendNewChat": "",
+  "afterReload": "draft that must survive a reload"
+}

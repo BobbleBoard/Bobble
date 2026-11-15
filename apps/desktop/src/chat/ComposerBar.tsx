@@ -22,12 +22,12 @@
 import { ProjectPicker } from '@bobble/canvas';
 import {
   ContextGauge,
-  ContextGaugeTooltip,
   EffortSlider,
   IconGauge,
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Tooltip,
 } from '@bobble/ui';
 import { useMemo, useState } from 'react';
 import { assignChat, createProject, useChatOrg } from '../state/chat-org';
@@ -40,6 +40,8 @@ import {
   autoProjectPath,
   useVisibleProjects,
 } from '../state/visible-projects';
+import { ContextPopoverBody } from './composer/ContextPopover';
+import { contextLine } from './composer/context-words';
 import {
   EFFORT_STEP_COUNT,
   effortSliderView,
@@ -47,7 +49,6 @@ import {
   usesSandbox,
 } from './composer-bar-logic';
 import { InstructionsChip } from './InstructionsChip';
-import { ContextCard } from './overview/ContextCard';
 import { useContextGauge } from './use-context-gauge';
 
 /** LEFT: the relocated project (working-folder) chip, slimmed for the bar. When
@@ -260,39 +261,41 @@ function ContextRegion() {
   const [open, setOpen] = useState(false);
   if (gauge === null) return null;
   /*
-   * HOVER FOR THE NUMBER, CLICK FOR WHAT FILLS IT. The user (2026-11-13): "the context
-   * button could be hover and clickable for more information rather than only hover".
-   * The click opens the Overview panel's own Context card — the split by part, each
-   * tool's size, Compact — above the ring. The hover card stands down while it is open.
+   * HOVER FOR THE NUMBER, CLICK FOR A LITTLE MORE. The user (2026-11-13): "the context
+   * button could be hover and clickable for more information rather than only hover";
+   * then (2026-11-14) "too many words too much complexity and spacing in the context
+   * area, hover can just show no visual just some text". So the hover is one line of
+   * text, and the click opens the reading over a coloured bar, Compact, and how far
+   * off auto-compaction is (composer/ContextPopover.tsx). The breakdown by part stays
+   * in the Overview panel. The hover stands down while the panel is open.
    */
+  const line = contextLine(gauge.usedTokens, contextWindow, gauge.value * 100);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <ContextGaugeTooltip
-        percent={Math.round(gauge.value * 100)}
-        usedTokens={gauge.usedTokens}
-        totalTokens={contextWindow}
-        note="Click for what fills it."
-        {...(open ? { open: false } : {})}
-      >
+      <Tooltip label={line} side="top" delayDuration={100} {...(open ? { open: false } : {})}>
         <PopoverTrigger asChild>
           <button
             type="button"
             className="pd-context-ring-btn pd-focusable"
-            aria-label={`Context ${Math.round(gauge.value * 100)}% used. Show what fills it`}
+            aria-label={line}
             data-testid="context-ring"
           >
             <ContextGauge value={gauge.value} tone={gauge.value > 0.85 ? 'warn' : 'muted'} />
           </button>
         </PopoverTrigger>
-      </ContextGaugeTooltip>
+      </Tooltip>
       <PopoverContent
         side="top"
         align="end"
-        sideOffset={10}
+        sideOffset={8}
         className="pd-context-popover"
         data-testid="composer-context-popover"
       >
-        <ContextCard popover />
+        <ContextPopoverBody
+          value={gauge.value}
+          usedTokens={gauge.usedTokens}
+          window={contextWindow}
+        />
       </PopoverContent>
     </Popover>
   );
