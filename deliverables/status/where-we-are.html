@@ -175,7 +175,7 @@
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
     <span class="chip">Updated <b>2026-11-14</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>518e9f05</b> (installed)</span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>b67681a9</b> (installed)</span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -191,6 +191,10 @@
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>The input bar's keys, one shape.</b> Every control on the card and on the ledge under it lights up as the same rounded rectangle, with the same corner and the same grey. Before, it was 10 px keys, a 7.5 px chip, a circle and two pills. The card's +, model, ↵ and mic are all 30 px tall (Stop and Pause too), and the ledge's folder, context and effort are 24 px. +, ↵ and the mic share one glyph size and one thinner stroke. The info button is gone. The buttons sit 4 px under your text instead of 16, and the bit of card that is left acts as the text box: the text cursor shows there, and a click puts the caret in. After your next look, Stop, Pause, Resume, Discard and the dictation keys are plain glyphs like ↵, with no box (only the grey key under the pointer), and the card's edge is a hairline instead of a line.
+        <figure style="margin:10px 0 4px"><img src="images/composer-busy-before-after.png" alt="The composer while a reply runs, before and after, in light and dark: Pause and Stop as plain glyphs and a softer edge" style="width:100%;max-width:760px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
+      </li>
+      <li class="earlier"><b>Earlier on 11-14:</b></li>
       <li><b>New chat waits for Enter.</b> Clicking New chat adds nothing to the sidebar; the chat's row appears when you send, and stays until you delete it, even if you stop the reply, it is held for memory, or you quit. pi used to write a chat to disk only once the model had replied; it now writes it from your first message.</li>
       <li><b>What you were writing stays.</b> Text, files, pictures and pastes are kept per chat, across switching chats and quitting the app; the unsent new chat keeps its own. A sent message's draft does not come back.</li>
       <li><b>The input bar.</b> A bigger +, the mic redrawn and moved to the far right, send as a plain ↵ with a grey key under the pointer and no colour (your reference), a firmer card, and Stop as a solid key in send's place. The context ring shows the number on hover and, on click, what fills the window, in colour (teal with room to spare, through blue, to pink when full). The info card reads Read, Wrote, Tool calls, Took.
