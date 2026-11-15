@@ -1,0 +1,38 @@
+{
+  "phase": "before",
+  "theme": "dark",
+  "newChat": {
+    "identity": {
+      "text": "BobbleBobble",
+      "mark": true
+    },
+    "lead": {
+      "text": "BobbleBobble",
+      "mark": true
+    },
+    "firstRowTop": 84,
+    "lightsStripBottom": 48
+  },
+  "search": {
+    "fill": "rgb(30, 30, 33)",
+    "border": "1px solid / bottom 1px",
+    "radius": "1.67772e+07px",
+    "shadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.03) 0px 1px 2px 0px",
+    "line": null,
+    "field": {
+      "left": 673,
+      "right": 1256,
+      "top": 144
+    },
+    "page": {
+      "left": 272,
+      "right": 1280
+    },
+    "tabsTop": 146,
+    "searchAboveTabs": false
+  },
+  "searchFocused": {
+    "fill": "rgb(30, 30, 33)",
+    "line": "rgba(0, 0, 0, 0)"
+  }
+}

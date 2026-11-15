@@ -8,12 +8,12 @@
  * the more. the search bar is akward".
  *
  * So the list now holds EVERY model, in two quiet groups — "On this Mac" first,
- * then "Not downloaded" — and each row says which it is in the size column: a
- * size for one on the disk, a download glyph beside the size it would fetch for
- * one that is not. The search is a ROW of the menu rather than a text box set
- * inside it: the row's height, the glyph in the column where a row's glyph
- * sits, no inset well, a hairline under it. It reads as the first line of the
- * list, which is what it is.
+ * then "Not downloaded" — and a row that is not on the disk says so in the size
+ * column: a download glyph beside the size it would fetch. One on the disk shows
+ * no size (the user, 2026-11-14). The search is a ROW of the menu rather than a
+ * text box set inside it: the row's height, the glyph in the column where a
+ * row's glyph sits, no fill, an inset hairline under it. It reads as the first
+ * line of the list, which is what it is.
  *
  * The same list is what a preset's flyout offers when the user re-points it
  * ("choose" mode), so picking a model looks the same wherever it happens.
@@ -78,15 +78,15 @@ function StateChip({
     );
   }
   if (m.downloaded) {
+    /* No size for a model already here (the user, 2026-11-14: "don't display sizes
+       next to downloaded models"); the group heading says where it is. */
     return (
       <span
         className="pd-quickmenu-size"
         data-testid="model-state"
         data-state="on-disk"
         title="On this Mac"
-      >
-        {compactBytes(m.bytes)}
-      </span>
+      />
     );
   }
   return (

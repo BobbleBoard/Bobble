@@ -15,7 +15,7 @@
  *     the PINNED list: that list takes the room there is and scrolls inside it,
  *     so Auto stays at the top and More models at the foot
  *     however many models are pinned.
- *   - Pins and presets say whether their model is on this Mac: a size for one
+ *   - Pins and presets say whether their model is on this Mac: a tick slot for one
  *     that is, the app's Download button for one that is not. Pins are sorted,
  *     downloaded first (quick-menu.ts › pinnedModels).
  *   - The Presets group has a header that folds it away (remembered) and an
@@ -216,14 +216,14 @@ export function TierPickerMenu({
       : row.tier !== undefined && activeTier === row.tier;
 
   /*
-   * A ROW'S STATE, in the hint column: the model's size when it is on this Mac
-   * (ticked when it is the one chosen), the Download button when it is not.
-   * Both carry `model-state`, so the probe can ask every row the same question.
+   * A ROW'S STATE, in the hint column: nothing but the tick when its model is on
+   * this Mac (no size: the user, 2026-11-14, "don't display sizes next to
+   * downloaded models"), its size and the Download button when it is not. Both
+   * carry `model-state`, so the probe can ask every row the same question.
    */
   const stateOf = (row: QuickMenuRow): ReactNode =>
     row.downloaded ? (
       <span className="pd-qm-state" data-testid="model-state" data-state="on-disk">
-        {row.bytes > 0 ? <span className="pd-qm-size">{compactBytes(row.bytes)}</span> : null}
         <span className="pd-qm-tick" aria-hidden="true">
           {isSelected(row) ? <IconCheck size={14} /> : null}
         </span>

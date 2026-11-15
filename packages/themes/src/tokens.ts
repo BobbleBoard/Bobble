@@ -986,7 +986,9 @@ const bobbleRadius: ThemeTokens['radius'] = {
   surface: '18px', // composer/dialog cards
   popover: '14px', // menus — visibly softer than claude's 8
   row: '9px',
-  bubble: '16px',
+  // The user (2026-11-14): "the user message bubbles need a very slightly sharper
+  // edge, less beveled corners" — 16px on a ~44px single-line bubble read soft.
+  bubble: '12px',
   button: '10px', // rounded-rect, deliberately NOT a pill
   menuItem: '7px',
 };

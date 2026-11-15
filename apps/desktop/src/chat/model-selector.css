@@ -247,16 +247,28 @@
  * its glyph in the column a row's glyph sits in, no box at all, and a hairline
  * across the menu under it — the first line of the list it searches.
  */
+/* 2026-11-14, the user: "instead of the search bar being a box just make it no color
+   change and a not edge to edge horizontal line with the search above it at the top".
+   No fill; the hairline under it stops short of the panel's sides. */
 .pd-quickmenu-search {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: calc(var(--pd-row-height) - 2px);
   margin: 0 0 4px;
-  padding: 0 9px;
-  border-radius: var(--pd-radius-md);
-  background: var(--pd-bg-hover);
+  padding: 0 9px 2px;
   color: var(--pd-text-muted);
+}
+.pd-quickmenu-search::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  left: 8px;
+  height: 1px;
+  background: var(--pd-border-default);
+  pointer-events: none;
 }
 .pd-quickmenu-search > .pd-icon {
   flex: none;

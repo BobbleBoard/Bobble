@@ -893,7 +893,7 @@
   --pd-radius-surface: 18px;
   --pd-radius-popover: 14px;
   --pd-radius-row: 9px;
-  --pd-radius-bubble: 16px;
+  --pd-radius-bubble: 12px;
   --pd-radius-button: 10px;
   --pd-radius-menu-item: 7px;
   --pd-shadow-sm: 0 0.5px 1px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.07);
@@ -1089,7 +1089,7 @@
   --pd-radius-surface: 18px;
   --pd-radius-popover: 14px;
   --pd-radius-row: 9px;
-  --pd-radius-bubble: 16px;
+  --pd-radius-bubble: 12px;
   --pd-radius-button: 10px;
   --pd-radius-menu-item: 7px;
   --pd-shadow-sm: 0 0.5px 1px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.3);

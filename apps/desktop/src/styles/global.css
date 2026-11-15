@@ -1272,19 +1272,6 @@ body {
   -webkit-app-region: no-drag;
 }
 /*
- * THE WORDMARK. The user: "the bobble in the top left should be some nice font and
- * a bit bigger."
- *
- * `ui-rounded` resolves to SF Pro Rounded on macOS — a system face, so nothing
- * is downloaded and this still works with the network off, which the rest of
- * this app insists on. It suits a name like Bobble and the three-tile mark far
- * better than the UI text face does; elsewhere it falls back through the app's
- * own sans stack rather than to something arbitrary.
- *
- * The optical-sizing and tracking matter more than the point size: at 20px a
- * wordmark set with default tracking reads as a heading rather than a name.
- */
-/*
  * The quant menu's rows match the Download button beside them rather than the
  * app's standard menu row height — the user: "hover effect needs to be around same
  * height as the download button". That button is text-footnote with py-1.5, so
@@ -1311,14 +1298,6 @@ body {
 .pd-quant-menu .pd-menu-item:hover,
 .pd-quant-menu .pd-menu-item:focus-visible {
   background: color-mix(in srgb, var(--pd-text-primary) 7%, transparent);
-}
-
-.pd-wordmark {
-  font-family: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", var(--pd-font-sans);
-  font-size: 20px;
-  font-weight: 650;
-  letter-spacing: -0.014em;
-  line-height: 1.1;
 }
 
 .pd-chat-title-name {
@@ -9767,7 +9746,8 @@ body[data-media-expanded="true"] .pd-studio-compose {
 
 /* ---------------------------------------------------------------------------
  * THE EMPTY SCREEN — the user (2026-09-17): the block sits high, with ~45% of the
- * window under the composer, and the lead is ONE line: the mark, then the name.
+ * window under the composer. The lead (the mark, then the name) is gone since
+ * 2026-11-14; the spacers still place the composer.
  * ------------------------------------------------------------------------ */
 .pd-home-space-top {
   flex: 38 1 0;
@@ -9777,40 +9757,6 @@ body[data-media-expanded="true"] .pd-studio-compose {
 .pd-home-space-bottom {
   flex: 62 1 0;
   min-height: 24px;
-}
-
-/* The user (2026-09-18, looking at 28px): "much much larger logo and text, and
-   less space between the text and input bar". */
-.pd-home-lead {
-  display: flex;
-  align-items: center;
-  /* Tile edge to the B about half a capital (with the mark's own inset and the
-     B's side bearing), now that the mark is capital-high. */
-  gap: 10px;
-  margin-bottom: 0;
-  color: var(--pd-text-primary);
-  font-size: 46px;
-  line-height: 56px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  user-select: none;
-}
-
-.pd-home-lead-name {
-  display: inline-block;
-}
-/*
- * THE MARK SIZED TO THE WORD. At 48px the tiles stood 40px tall beside 32px
- * capitals — 5px over the cap line, a pixel under the baseline — so the lockup
- * read as a black block next to a word rather than one logo (the user 2026-09-24,
- * "the bobble text on a new chat"). The tiles fill 26.5/32 of the mark's box, so
- * a box of 1cap / 0.828 makes them exactly the capitals' height; the row centres
- * the box on the line, whose middle is the capitals' middle in SF, so the tiles
- * meet the cap line and the baseline together.
- */
-.pd-home-lead > svg {
-  width: calc(1cap / 0.828);
-  height: calc(1cap / 0.828);
 }
 
 /* THE DRAWING, LIVE (chat/LiveSvgCard): the inline SVG card with the pending

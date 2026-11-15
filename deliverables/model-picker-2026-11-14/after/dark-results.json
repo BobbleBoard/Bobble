@@ -1,0 +1,559 @@
+{
+  "theme": "dark",
+  "phase": "after",
+  "pinned0": {
+    "menuH": 266,
+    "menuScroll": 0,
+    "menuOverflowY": "auto",
+    "listScroll": null,
+    "listH": null,
+    "listOverflowY": null,
+    "autoTop": 77,
+    "manageTop": null,
+    "moreTop": 307,
+    "manageHasChevron": null,
+    "manageHasPopup": null,
+    "pinnedCount": 0,
+    "pinnedDownloaded": [],
+    "pinnedMarked": 0,
+    "presetsCount": 3,
+    "presetsMarked": 3,
+    "presetsDownloaded": [
+      "true",
+      "true",
+      "false"
+    ],
+    "pinnedRows": [],
+    "presetRows": [
+      "Fast Qwen3.5 4B",
+      "Balanced Gemma 4 12B",
+      "Intelligent Qwen3.8 35B A3B 20 GB"
+    ],
+    "menuRect": [
+      994,
+      72,
+      1262,
+      338
+    ]
+  },
+  "pinned3": {
+    "menuH": 381,
+    "menuScroll": 0,
+    "menuOverflowY": "auto",
+    "listScroll": 0,
+    "listH": 86,
+    "listOverflowY": "auto",
+    "autoTop": 383,
+    "manageTop": null,
+    "moreTop": 728,
+    "manageHasChevron": null,
+    "manageHasPopup": null,
+    "pinnedCount": 3,
+    "pinnedDownloaded": [
+      "true",
+      "true",
+      "false"
+    ],
+    "pinnedMarked": 3,
+    "presetsCount": 3,
+    "presetsMarked": 3,
+    "presetsDownloaded": [
+      "true",
+      "true",
+      "false"
+    ],
+    "pinnedRows": [
+      "Qwen3.8 27B",
+      "Phi 5 mini",
+      "LFM2.5 24B A2B 13 GB"
+    ],
+    "presetRows": [
+      "Fast Qwen3.5 4B",
+      "Balanced Gemma 4 12B",
+      "Intelligent Qwen3.8 35B A3B 20 GB"
+    ],
+    "menuRect": [
+      994,
+      378,
+      1262,
+      759
+    ]
+  },
+  "more3": {
+    "rows": 20,
+    "downloaded": [
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "false",
+      "false",
+      "false",
+      "false",
+      "false",
+      "false"
+    ],
+    "names": [
+      "Qwen3.8 27B",
+      "Gemma 4 27B",
+      "Qwen3.5 14B",
+      "Gemma 4 12B",
+      "Bonsai 2 27B",
+      "Gemma 4 E4B",
+      "Qwen3.5 9B",
+      "Ministral 4 8B",
+      "OLMo 3 7B",
+      "Granite 4 Tiny",
+      "Qwen3.5 4B",
+      "Phi 5 mini",
+      "SmolLM3 3B",
+      "LFM2.5 1.2B",
+      "Qwen3.8 35B A3B 20 GB",
+      "Mistral Small 4 13 GB",
+      "LFM2.5 24B A2B 13 GB",
+      "DeepSeek R2 Lite 9.7 GB",
+      "Granite 4 Small 9.1 GB",
+      "Llama 4.2 8B 4.7 GB"
+    ],
+    "side": "left",
+    "rect": [
+      682,
+      343,
+      992,
+      799
+    ],
+    "panelScroll": 0,
+    "marked": 20,
+    "searchH": 26,
+    "searchFill": "rgba(0, 0, 0, 0)",
+    "searchLine": {
+      "color": "rgba(255, 255, 255, 0.12)",
+      "insetLeft": 13,
+      "insetRight": 13
+    },
+    "onDiskSizes": 0,
+    "remoteSizes": 6,
+    "menuOnDiskSizes": 0,
+    "rowH": 26
+  },
+  "pinned12": {
+    "menuH": 415,
+    "menuScroll": 0,
+    "menuOverflowY": "auto",
+    "listScroll": 208,
+    "listH": 120,
+    "listOverflowY": "auto",
+    "autoTop": 383,
+    "manageTop": null,
+    "moreTop": 762,
+    "manageHasChevron": null,
+    "manageHasPopup": null,
+    "pinnedCount": 12,
+    "pinnedDownloaded": [
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "false",
+      "false"
+    ],
+    "pinnedMarked": 12,
+    "presetsCount": 3,
+    "presetsMarked": 3,
+    "presetsDownloaded": [
+      "true",
+      "true",
+      "false"
+    ],
+    "pinnedRows": [
+      "Qwen3.8 27B",
+      "Gemma 4 27B",
+      "Qwen3.5 14B",
+      "Bonsai 2 27B",
+      "Qwen3.5 9B",
+      "Ministral 4 8B",
+      "OLMo 3 7B",
+      "Granite 4 Tiny",
+      "SmolLM3 3B",
+      "LFM2.5 1.2B",
+      "Mistral Small 4 13 GB",
+      "Llama 4.2 8B 4.7 GB"
+    ],
+    "presetRows": [
+      "Fast Qwen3.5 4B",
+      "Balanced Gemma 4 12B",
+      "Intelligent Qwen3.8 35B A3B 20 GB"
+    ],
+    "menuRect": [
+      994,
+      378,
+      1262,
+      793
+    ]
+  },
+  "pinned12Scrolled": {
+    "menuH": 415,
+    "menuScroll": 0,
+    "menuOverflowY": "auto",
+    "listScroll": 208,
+    "listH": 120,
+    "listOverflowY": "auto",
+    "autoTop": 383,
+    "manageTop": null,
+    "moreTop": 762,
+    "manageHasChevron": null,
+    "manageHasPopup": null,
+    "pinnedCount": 12,
+    "pinnedDownloaded": [
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "false",
+      "false"
+    ],
+    "pinnedMarked": 12,
+    "presetsCount": 3,
+    "presetsMarked": 3,
+    "presetsDownloaded": [
+      "true",
+      "true",
+      "false"
+    ],
+    "pinnedRows": [
+      "Qwen3.8 27B",
+      "Gemma 4 27B",
+      "Qwen3.5 14B",
+      "Bonsai 2 27B",
+      "Qwen3.5 9B",
+      "Ministral 4 8B",
+      "OLMo 3 7B",
+      "Granite 4 Tiny",
+      "SmolLM3 3B",
+      "LFM2.5 1.2B",
+      "Mistral Small 4 13 GB",
+      "Llama 4.2 8B 4.7 GB"
+    ],
+    "presetRows": [
+      "Fast Qwen3.5 4B",
+      "Balanced Gemma 4 12B",
+      "Intelligent Qwen3.8 35B A3B 20 GB"
+    ],
+    "menuRect": [
+      994,
+      378,
+      1262,
+      793
+    ]
+  },
+  "more12": {
+    "rows": 20,
+    "downloaded": [
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "true",
+      "false",
+      "false",
+      "false",
+      "false",
+      "false",
+      "false"
+    ],
+    "names": [
+      "Qwen3.8 27B",
+      "Gemma 4 27B",
+      "Qwen3.5 14B",
+      "Gemma 4 12B",
+      "Bonsai 2 27B",
+      "Gemma 4 E4B",
+      "Qwen3.5 9B",
+      "Ministral 4 8B",
+      "OLMo 3 7B",
+      "Granite 4 Tiny",
+      "Qwen3.5 4B",
+      "Phi 5 mini",
+      "SmolLM3 3B",
+      "LFM2.5 1.2B",
+      "Qwen3.8 35B A3B 20 GB",
+      "Mistral Small 4 13 GB",
+      "LFM2.5 24B A2B 13 GB",
+      "DeepSeek R2 Lite 9.7 GB",
+      "Granite 4 Small 9.1 GB",
+      "Llama 4.2 8B 4.7 GB"
+    ],
+    "side": "left",
+    "rect": [
+      682,
+      343,
+      992,
+      799
+    ],
+    "panelScroll": 0,
+    "marked": 20,
+    "searchH": 26,
+    "searchFill": "rgba(0, 0, 0, 0)",
+    "searchLine": {
+      "color": "rgba(255, 255, 255, 0.12)",
+      "insetLeft": 13,
+      "insetRight": 13
+    },
+    "onDiskSizes": 0,
+    "remoteSizes": 6,
+    "menuOnDiskSizes": 0,
+    "rowH": 26
+  },
+  "collapsed": {
+    "rows": 0,
+    "saved": true
+  },
+  "expanded": {
+    "rows": 3,
+    "saved": null
+  },
+  "editing": {
+    "menuH": 407,
+    "menuScroll": 0,
+    "menuOverflowY": "auto",
+    "listScroll": 0,
+    "listH": 86,
+    "listOverflowY": "auto",
+    "autoTop": 383,
+    "manageTop": null,
+    "moreTop": 754,
+    "manageHasChevron": null,
+    "manageHasPopup": null,
+    "pinnedCount": 3,
+    "pinnedDownloaded": [
+      "true",
+      "true",
+      "false"
+    ],
+    "pinnedMarked": 3,
+    "presetsCount": 0,
+    "presetsMarked": 0,
+    "presetsDownloaded": [],
+    "pinnedRows": [
+      "Qwen3.8 27B",
+      "Phi 5 mini",
+      "LFM2.5 24B A2B 13 GB"
+    ],
+    "presetRows": [],
+    "menuRect": [
+      924,
+      378,
+      1271,
+      785
+    ]
+  },
+  "editingFourPresets": {
+    "menuScroll": 0,
+    "rowHeights": [
+      47,
+      47,
+      47,
+      47
+    ]
+  },
+  "dragMidAir": {
+    "ghost": "Qwen3.8 27B",
+    "over": "preset:fast",
+    "editorDragging": "true"
+  },
+  "minusBadge": {
+    "disc": {
+      "w": 18,
+      "h": 18
+    },
+    "dx": 0,
+    "dy": 0,
+    "inkW": 6.67,
+    "box": {
+      "x": 515,
+      "y": 336
+    }
+  },
+  "dragOffMidAir": {
+    "ghost": "Gemma 4 27B",
+    "over": null,
+    "editorDragging": "true"
+  },
+  "editorPins": [
+    [
+      "pinned-chip-bonsai-2-27b",
+      "true"
+    ],
+    [
+      "pinned-chip-lfm2.5-24b-a2b",
+      "false"
+    ]
+  ],
+  "finalQuickMenu": {
+    "favourites": [
+      "lfm2.5-24b-a2b",
+      "bonsai-2-27b"
+    ],
+    "slots": [
+      {
+        "id": "fast",
+        "label": "Fast",
+        "modelId": null,
+        "tier": "fast"
+      },
+      {
+        "id": "balanced",
+        "label": "Balanced",
+        "modelId": null,
+        "tier": "balanced"
+      },
+      {
+        "id": "intelligent",
+        "label": "Intelligent",
+        "modelId": "qwen3.8-27b",
+        "tier": "intelligent"
+      },
+      {
+        "id": "new-preset",
+        "label": "Long reads",
+        "modelId": "qwen3.5-14b"
+      }
+    ]
+  },
+  "persisted": {
+    "favourites": [
+      "lfm2.5-24b-a2b",
+      "bonsai-2-27b"
+    ],
+    "slots": [
+      {
+        "id": "fast",
+        "label": "Fast",
+        "modelId": null,
+        "tier": "fast"
+      },
+      {
+        "id": "balanced",
+        "label": "Balanced",
+        "modelId": null,
+        "tier": "balanced"
+      },
+      {
+        "id": "intelligent",
+        "label": "Intelligent",
+        "modelId": "qwen3.8-27b",
+        "tier": "intelligent"
+      },
+      {
+        "id": "new-preset",
+        "label": "Long reads",
+        "modelId": "qwen3.5-14b"
+      }
+    ]
+  },
+  "menuAfterEditor": [
+    "Fast",
+    "Balanced",
+    "Intelligent",
+    "Long reads"
+  ],
+  "menuAfterEditorMeasure": {
+    "menuH": 402,
+    "menuScroll": 0,
+    "menuOverflowY": "auto",
+    "listScroll": 0,
+    "listH": 60,
+    "listOverflowY": "auto",
+    "autoTop": 383,
+    "manageTop": null,
+    "moreTop": 749,
+    "manageHasChevron": null,
+    "manageHasPopup": null,
+    "pinnedCount": 2,
+    "pinnedDownloaded": [
+      "true",
+      "false"
+    ],
+    "pinnedMarked": 2,
+    "presetsCount": 4,
+    "presetsMarked": 4,
+    "presetsDownloaded": [
+      "true",
+      "true",
+      "true",
+      "true"
+    ],
+    "pinnedRows": [
+      "Bonsai 2 27B",
+      "LFM2.5 24B A2B 13 GB"
+    ],
+    "presetRows": [
+      "Fast Qwen3.5 4B",
+      "Balanced Gemma 4 12B",
+      "Intelligent Qwen3.8 27B",
+      "Long reads Qwen3.5 14B"
+    ],
+    "menuRect": [
+      994,
+      378,
+      1262,
+      780
+    ]
+  },
+  "shots": [
+    "deliverables/model-picker-2026-11-14/after/dark-menu-pinned-0.png",
+    "deliverables/model-picker-2026-11-14/after/dark-menu-pinned-3.png",
+    "deliverables/model-picker-2026-11-14/after/dark-more-models-pinned-3.png",
+    "deliverables/model-picker-2026-11-14/after/dark-menu-pinned-12.png",
+    "deliverables/model-picker-2026-11-14/after/dark-menu-pinned-12-scrolled.png",
+    "deliverables/model-picker-2026-11-14/after/dark-more-models-pinned-12.png",
+    "deliverables/model-picker-2026-11-14/after/dark-more-models-search.png",
+    "deliverables/model-picker-2026-11-14/after/dark-menu-presets-collapsed.png",
+    "deliverables/model-picker-2026-11-14/after/dark-menu-presets-expanded.png",
+    "deliverables/model-picker-2026-11-14/after/dark-menu-presets-editing.png",
+    "deliverables/model-picker-2026-11-14/after/dark-menu-preset-flyout.png",
+    "deliverables/model-picker-2026-11-14/after/dark-menu-presets-added.png",
+    "deliverables/model-picker-2026-11-14/after/dark-editor-0-start.png",
+    "deliverables/model-picker-2026-11-14/after/dark-editor-page.png",
+    "deliverables/model-picker-2026-11-14/after/dark-editor-1-drag-in-progress.png",
+    "deliverables/model-picker-2026-11-14/after/dark-editor-2-dragged-in.png",
+    "deliverables/model-picker-2026-11-14/after/dark-editor-minus-badge-zoom.png",
+    "deliverables/model-picker-2026-11-14/after/dark-editor-3-minus-removed.png",
+    "deliverables/model-picker-2026-11-14/after/dark-editor-4-drag-off-in-progress.png",
+    "deliverables/model-picker-2026-11-14/after/dark-editor-5-added-and-moved.png",
+    "deliverables/model-picker-2026-11-14/after/dark-editor-6-choose-menu.png",
+    "deliverables/model-picker-2026-11-14/after/dark-editor-7-final.png",
+    "deliverables/model-picker-2026-11-14/after/dark-menu-after-editor.png"
+  ]
+}

@@ -108,6 +108,20 @@ try {
   // 2. A chat with a context reading: the ring beside Effort.
   await page.click('text=chat about apples');
   await page.waitForSelector('text=Apples are great.', { timeout: 10_000 });
+  // The user's bubble: its corner (the user, 2026-11-14: "a very slightly sharper edge").
+  const bubble = page.locator('.pd-msg-bubble').first();
+  if ((await bubble.count()) > 0) {
+    report.bubbleRadius = await bubble.evaluate((el) => getComputedStyle(el).borderRadius);
+    const b = await bubble.boundingBox();
+    if (b !== null) {
+      await shot('0-user-bubble', {
+        x: Math.max(0, b.x - 24),
+        y: Math.max(0, b.y - 16),
+        width: b.width + 48,
+        height: b.height + 32,
+      });
+    }
+  }
   await page.evaluate(() => {
     const llm = window.__llm_store?.();
     const s = llm?.getState?.();

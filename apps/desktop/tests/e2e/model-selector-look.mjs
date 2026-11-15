@@ -29,7 +29,10 @@ import { launchApp, probeHome, REPO_ROOT } from './harness.mjs';
 const THEME = process.env.THEME === 'dark' ? 'dark' : 'light';
 const PHASE = process.env.PHASE === 'before' ? 'before' : 'after';
 const AFTER = PHASE === 'after';
-const OUT = path.join(REPO_ROOT, 'deliverables', 'model-selector-2026-10-21', PHASE);
+const OUT = path.join(
+  process.env.OUT ?? path.join(REPO_ROOT, 'deliverables', 'model-selector-2026-10-21'),
+  PHASE,
+);
 mkdirSync(OUT, { recursive: true });
 
 const GB = 1e9;
@@ -419,6 +422,34 @@ try {
           marked: rows.filter((r) => r.querySelector('[data-testid="model-state"]') !== null)
             .length,
           searchH: searchBox === null ? null : Math.round(searchBox.getBoundingClientRect().height),
+          // 2026-11-14: the search is words over an inset hairline, no fill; and a
+          // model on this Mac shows no size (one that is not still says what it fetches).
+          searchFill: searchBox === null ? null : getComputedStyle(searchBox).backgroundColor,
+          searchLine: (() => {
+            if (searchBox === null) return null;
+            const a = getComputedStyle(searchBox, '::after');
+            if (a.content === 'none' || a.content === 'normal') return null;
+            const b = searchBox.getBoundingClientRect();
+            const p = panel.getBoundingClientRect();
+            return {
+              color: a.backgroundColor,
+              insetLeft: Math.round(b.left + Number.parseFloat(a.left) - p.left),
+              insetRight: Math.round(p.right - (b.right - Number.parseFloat(a.right))),
+            };
+          })(),
+          onDiskSizes: rows
+            .filter((r) => r.getAttribute('data-downloaded') === 'true')
+            .map((r) => r.querySelector('[data-state="on-disk"]')?.textContent?.trim() ?? '')
+            .filter((t) => t !== '').length,
+          remoteSizes: rows
+            .filter((r) => r.getAttribute('data-downloaded') === 'false')
+            .map((r) => r.querySelector('[data-state="not-downloaded"]')?.textContent?.trim() ?? '')
+            .filter((t) => t !== '').length,
+          menuOnDiskSizes: [
+            ...document.querySelectorAll(
+              '[data-testid="footer-model-menu"] [data-testid="model-state"][data-state="on-disk"]',
+            ),
+          ].filter((e) => (e.textContent ?? '').trim() !== '').length,
           rowH:
             rows[0] === undefined
               ? null

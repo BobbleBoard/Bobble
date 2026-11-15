@@ -65,7 +65,6 @@ import { useThemeStore } from '../store/theme';
 import { screenOf } from '../tour/tour-steps';
 import { useTourStore } from '../tour/tour-store';
 import { formatModuleSize } from '../tripo/module-state';
-import { BobbleMark } from './BobbleMark';
 import { BG_RUN_IDLE, type BgRunWatch, watchBgRun } from './bg-run-watch';
 import { PROFILE_MENU_ACTIONS } from './profile-menu';
 import {
@@ -1282,11 +1281,9 @@ export function SessionSidebar({
           shell, so it survives the sidebar unmounting. */}
       <div className="pd-sidebar-tl h-[var(--pd-height-topbar)] shrink-0 [-webkit-app-region:drag]" />
 
-      {/* Identity: the app mark + wordmark, above the search. */}
-      <div className="flex items-center gap-2 px-3 pb-2" data-testid="sidebar-identity" aria-hidden>
-        <BobbleMark size={28} />
-        <span className="pd-wordmark text-text-primary">Bobble</span>
-      </div>
+      {/* No mark and no name up here: the user (2026-11-14), "remove the 'bobble' text
+          from both the top left and the centered area" — "also remove the logo/mark
+          beside it". The rows start under the traffic lights. */}
 
       {/* The rail's one lead action (sidebar.css), pinned under the search so
           both stay put while the list scrolls (the user, 2026-10-17). */}

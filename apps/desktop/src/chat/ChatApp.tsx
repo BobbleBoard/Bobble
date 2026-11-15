@@ -70,7 +70,6 @@ import { useLayoutOf } from '../studio/workspace-layout';
 import { AdvancedParamsPanel } from './AdvancedParamsPanel';
 import { AskCard } from './AskCard';
 import { preloadFastestModel } from './auto-router';
-import { BobbleMark } from './BobbleMark';
 import { ChatComposer } from './ChatComposer';
 import { ChatThread } from './ChatThread';
 import { ChatTitle } from './ChatTitle';
@@ -1090,10 +1089,10 @@ export function ChatApp({
                   {empty ? <div key="space-top" aria-hidden className="pd-home-space-top" /> : null}
                   {empty ? (
                     <div key="lead" className="flex flex-col items-center">
-                      <div className="pd-home-lead" data-testid="home-lead">
-                        <BobbleMark size={48} />
-                        <span className="pd-home-lead-name">Bobble</span>
-                      </div>
+                      {/* The mark and the name that stood here are gone: the user
+                          (2026-11-14), "remove the 'bobble' text from both the top
+                          left and the centered area when starting a new chat",
+                          then "also remove the logo/mark beside it". */}
                       {/*
                         NOT "What are we building?".
 
