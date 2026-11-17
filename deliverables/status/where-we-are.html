@@ -174,8 +174,8 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-11-15</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>d413dacb</b> (installed)</span>
+    <span class="chip">Updated <b>2026-11-17</b></span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>defab7ad</b> · installed build <b>d413dacb</b></span>
     <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -185,12 +185,29 @@
     <div class="stat"><div class="k">Waiting on you</div><div class="v">12 items</div><div class="n">The motion font pack and module sources, disk for Bolt's vision, the 3D weights, a Google round trip, 6-bit as default, a push, the loop fixes, a palette, D′, Bonsai and Turbo, CI</div></div>
     <div class="stat"><div class="k">Reliability gaps</div><div class="v">8 open</div><div class="n">Loops, the 27B's cold start, compaction, swap</div></div>
     <div class="stat"><div class="k">Smaller bugs</div><div class="v">7 known</div><div class="n">None that blocks a task</div></div>
-    <div class="stat"><div class="k">Roadmap step 4</div><div class="v">Rebuilt</div><div class="n">The quick panel, ⌘;, after your try</div></div>
+    <div class="stat"><div class="k">Roadmap step 6</div><div class="v">Started</div><div class="n">A harness LoRA on Spark: 45/46 held-out runs on a quarter of the prompt</div></div>
   </div>
 
   <div class="changed">
     <h3>What changed in this update</h3>
     <ul>
+      <li><b>The first model tuned to the harness.</b> You asked to bake the prompt, the guidelines and the tool formats into the weights, keep it direct, and get the data without a larger model. The teacher is Spark-X2.6 4B itself with a cheat sheet beside its prompt (how to behave, every command's reference, a hint per task). The tuned model learns the runs that passed, re-rendered with a short prompt (the date, the folder, which commands exist) and no cheat sheet. 110 tasks in eleven families, every fifth held out; the real app ran hidden, five at once, against the 3090 Ti box; the LoRA trained in 18 minutes with Unsloth. On tasks it never trained on, the tuned model with a quarter of the prompt does as well as the untuned one with all of it, in fewer steps:
+        <table style="border-collapse:collapse;margin:10px 0 4px;font-size:13px;width:100%;max-width:760px">
+          <thead><tr style="text-align:left;border-bottom:1px solid var(--line, #0002)"><th style="padding:4px 8px 4px 0">Spark-X2.6 4B Q8, 46 held-out runs</th><th style="padding:4px 8px">Pass</th><th style="padding:4px 8px">Calls</th><th style="padding:4px 8px">Seconds</th><th style="padding:4px 8px">First prompt</th><th style="padding:4px 8px">Prefilled per task</th></tr></thead>
+          <tbody>
+            <tr><td style="padding:4px 8px 4px 0">Untuned, today's full prompt</td><td style="padding:4px 8px">44/46</td><td style="padding:4px 8px">3.67</td><td style="padding:4px 8px">36</td><td style="padding:4px 8px">3,772</td><td style="padding:4px 8px">5,177</td></tr>
+            <tr><td style="padding:4px 8px 4px 0">Untuned, short prompt</td><td style="padding:4px 8px">33/46</td><td style="padding:4px 8px">2.22</td><td style="padding:4px 8px">44</td><td style="padding:4px 8px">899</td><td style="padding:4px 8px">2,050</td></tr>
+            <tr><td style="padding:4px 8px 4px 0">Pilot 1, short prompt</td><td style="padding:4px 8px">32/46</td><td style="padding:4px 8px">2.96</td><td style="padding:4px 8px">27</td><td style="padding:4px 8px">923</td><td style="padding:4px 8px">2,420</td></tr>
+            <tr style="font-weight:600"><td style="padding:4px 8px 4px 0">Pilot 2, short prompt</td><td style="padding:4px 8px">45/46</td><td style="padding:4px 8px">2.09</td><td style="padding:4px 8px">24</td><td style="padding:4px 8px">923</td><td style="padding:4px 8px">1,721</td></tr>
+          </tbody>
+        </table>
+        Office went from 0/8 to 8/8 under the short prompt (the untuned model made the files but never showed them). Maths pages are the weak spot (1/2). Not measured yet: anything outside the task bank, so it is not in the app.
+        <figure style="margin:10px 0 4px"><img src="images/tuned-office-docs.png" alt="The same meeting-notes request: the untuned model's document on the left, the tuned model's two runs in the middle and on the right; the right one's stat row says 1 decision where there are three" style="width:100%;max-width:760px;border-radius:8px;border:1px solid var(--line, #0001)"><figcaption style="font-size:12px;opacity:.75">The same request: untuned (left), tuned, two runs (middle, right). All correct; the right one's "1 Decisions agreed" should be 3.</figcaption></figure>
+      </li>
+      <li><b>Long files and pages are read by their outline.</b> A long file, a fetched page or a browser page comes back as its size, an outline with line numbers and the passages that match your request, quoted exactly; the whole text is one read away. On five questions with Spark: the same five right answers, 297 s down to 143 s. A 34 KB file was once taken as empty; its read now says how long it is.</li>
+      <li><b>A web address given to the file reader</b> is now pointed at <code>web fetch</code>, instead of a "no such file" on a mangled path (the 4B did this 137 times in the training runs).</li>
+      <li><b>The vision encoder on the box, tested.</b> It describes a simple render and a photo correctly, but misreads a slide's title, answers a chart value with coordinates and echoes a chat screenshot's question. It needs general picture and text-reading data first.</li>
+      <li class="earlier"><b>Earlier on 11-14/15:</b></li>
       <li><b>The input bar's keys, one shape.</b> Every control on the card and on the ledge under it lights up as the same rounded rectangle, with the same corner and the same grey. Before, it was 10 px keys, a 7.5 px chip, a circle and two pills. The card's +, model, ↵ and mic are all 30 px tall (Stop and Pause too), and the ledge's folder, context and effort are 24 px. +, ↵ and the mic share one glyph size and one thinner stroke. The info button is gone. The buttons sit 4 px under your text instead of 16, and the bit of card that is left acts as the text box: the text cursor shows there, and a click puts the caret in. After your next look, Stop, Pause, Resume, Discard and the dictation keys are plain glyphs like ↵, with no box (only the grey key under the pointer), and the card's edge is a hairline instead of a line.
         <figure style="margin:10px 0 4px"><img src="images/composer-busy-before-after.png" alt="The composer while a reply runs, before and after, in light and dark: Pause and Stop as plain glyphs and a softer edge" style="width:100%;max-width:760px;border-radius:8px;border:1px solid var(--line, #0001)"></figure>
       </li>
@@ -521,14 +538,14 @@
       <div class="row"><span class="t">Hardware we can't test</span><span class="d">AMD, NVIDIA and Intel GPUs. Windows and Linux.</span><span class="d">Lemonade behind <code>baseUrl</code> (roadmap 2). A per-platform uv installer.</span></div>
       <div class="row"><span class="t">The Hub</span><span class="d">A catalog repo can disappear. OmniSVG 1.1's GGUF is not on the Hub, so a fresh install can't fetch it.</span><span class="d">Offline-first uv launches and mirror support. The OmniSVG entry still needs a working source.</span></div>
       <div class="row"><span class="t">Blender</span><span class="d">Its MCP add-on serves only while Blender's <b>Allow Online Access</b> is on.</span><span class="d">The connector's message names that first.</span></div>
-      <div class="row"><span class="t">Sleep</span><span class="d">With the lid closed, a headless run stalls (the Mac only DarkWakes).</span><span class="d">Check clamshell, keep-awake, battery and other model servers before any heavy run.</span></div>
+      <div class="row"><span class="t">Sleep</span><span class="d">With the lid closed, a headless run stalls (the Mac only DarkWakes). A sleeping display does the same to runs against the training box: every request fails after eight minutes.</span><span class="d">Check clamshell, keep-awake, battery and other model servers before any heavy run. The training gym holds caffeinate for itself.</span></div>
     </div>
   </section>
 
   <!-- ============ ROADMAP ============ -->
   <section id="roadmap">
     <h2>The roadmap</h2>
-    <p class="sub">The order you set in <code>ROADMAP-LATEST.md</code>. Fine-tuning comes strictly last.</p>
+    <p class="sub">The order you set in <code>ROADMAP-LATEST.md</code>. Fine-tuning came last; you pulled the harness LoRA forward on 2026-11-15.</p>
     <div class="table road">
       <div class="row now"><span class="idx">1</span><div><div class="t">Corp harness</div><div class="d">Done only when <b>the full 3D-game prompt runs end to end, autonomously, without collapse</b>. That has never happened yet. 10-25: twelve hours of runs on Spark-X2.6 4B, seven harness defects fixed so far. Built: the agent mesh, phases 1 and 2a–c (every role a persistent agent, one CEO↔manager channel, gated to the top efforts), the preflight gate, submit verification. Open: phase 3 (emergent concurrency, injecting messages mid tool call, file attachments), coarser decomposition at xhigh/max, inter-agent Q&A with KV caching, and the acceptance run itself.</div></div><span class="pill" data-s="progress">In progress</span></div>
       <div class="row"><span class="idx">2</span><div><div class="t">Lemonade (AMD) as a backend</div><div class="d">An alternative inference server behind the existing <code>baseUrl</code> seam: the fastest route to hardware we can't test.</div></div><span class="pill" data-s="todo">Not started</span></div>
@@ -536,7 +553,7 @@
       <div class="row"><span class="idx">4</span><div><div class="t">Access from anywhere, universal hotkey UI</div><div class="d">The quick panel: ⌘; over any app, one field with everything else under +. Ask with the window, any window on screen (or Use it), a dragged area, the screen, selected text, the clipboard, Finder files or the browser page. Computer use on the app in front, a command palette, pinned and large modes, per-action hotkeys with conflict checks. Rebuilt after your try on 10-09 (no white flash, the answer as a card). Verified headless (76/76 and a frame-by-frame motion probe); click-through, dragging and ⌘; need your hands.</div></div><span class="pill" data-s="done">Built</span></div>
       <div class="milestone">After step 4, the original vision of the project is fulfilled.</div>
       <div class="row"><span class="idx">5</span><div><div class="t">Ubuntu and Windows, then clustering over Tailscale</div><div class="d">Groundwork only: a per-platform uv installer, and a Tailscale Devices backend (safe reads, adapter, pairing, tokens, trust) with no UI yet. Sized 10-25: about two weeks to a Linux build doing everything but driving the desktop, five to six with computer use (X11 first).</div></div><span class="pill" data-s="partly">Groundwork</span></div>
-      <div class="row"><span class="idx">6</span><div><div class="t">Autonomous fine-tuning</div><div class="d">Planned in <code>deliverables/research/PLAN.md</code>, including the harness LoRA of the 4B. You want to start it soon with Spark, vision first: a MoonViT-SO-400M graft in stages (ROADMAP §6).</div></div><span class="pill" data-s="todo">Plan only</span></div>
+      <div class="row"><span class="idx">6</span><div><div class="t">Autonomous fine-tuning</div><div class="d">Started 2026-11-16 (<code>tools/harness-train</code>, ROADMAP §6). A LoRA of Spark-X2.6 4B with a short prompt passes 45/46 held-out runs against 44/46 untuned with the full prompt, in 43% fewer steps. Next: measure it outside the task bank, widen the bank (computer use, browser, Blender, longer work), slimmer tool schemas, a separate macOS user for the gym. Vision: the SparkVL encoder on the box needs more data.</div></div><span class="pill" data-s="progress">Started</span></div>
     </div>
   </section>
 
