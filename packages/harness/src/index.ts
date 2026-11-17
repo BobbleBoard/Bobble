@@ -87,6 +87,8 @@ import { parseModelParams, smallModelCapabilityWarning } from './model/model-siz
 import { type CallModel, callModelFromEnv } from './model-call/call-model.js';
 import { warmSystemPrompt } from './model-call/warmup.js';
 import { createOfflineLatch, NETWORK_TOOLS, OFFLINE_TOOL_NOTE } from './net/offline.js';
+import { compactPrompt, promptMode } from './prompt/compact-prompt.js';
+import { readTrainBrief } from './train-brief.js';
 import {
   cliPageCommand,
   type ReadingOutcome,
@@ -3973,9 +3975,24 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     // A new turn starts at no-ingest, not at whatever the last one reached.
     clearPrefillStatus(ctx);
     if (timing) console.error(`[pi-timing] before_agent_start ${Date.now() - hookT0}ms`);
+    /*
+     * TRAINING ONLY: THE TEACHER'S CHEAT SHEET. When the training gym sets
+     * BOBBLE_TRAIN_BRIEF_FILE, that file (a behaviour brief and this task's
+     * hints) rides after the system prompt. The runs it makes are re-rendered
+     * WITHOUT it for the student, so what it says moves into the weights
+     * (tools/harness-train). Unset — every real chat — this adds nothing.
+     */
+    const trainBrief = readTrainBrief(process.env.BOBBLE_TRAIN_BRIEF_FILE);
+    /*
+     * A MODEL TUNED TO THIS HARNESS gets the short prompt (prompt/compact-prompt.ts):
+     * the guidance is in its weights, so only the date, its folder and which
+     * commands this Mac has are sent. BOBBLE_PROMPT=compact; unset, the full one.
+     */
+    const turnPrompt =
+      promptMode(process.env) === 'compact' ? compactPrompt(augmentedSystemPrompt) : augmentedSystemPrompt;
     // Replace the turn's system prompt with the capability-affirming version.
     return {
-      systemPrompt: augmentedSystemPrompt,
+      systemPrompt: trainBrief === null ? turnPrompt : `${turnPrompt}\n\n${trainBrief}`,
       ...(workspaceNote !== null || teach !== null || medical !== null
         ? {
             message: {
