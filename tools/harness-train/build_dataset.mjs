@@ -37,7 +37,7 @@ const WEIGHTS = Object.fromEntries(
 );
 const BRIEF_MARK = '# Before you start';
 /* The max-effort brief (brief-max.md) is cut the same way. */
-const BRIEF_MARKS = [BRIEF_MARK, '# How to work (max effort)'];
+const BRIEF_MARKS = [BRIEF_MARK, '# How to work (max effort)', '# How you work on things you make'];
 /*
  * THE MAC'S COMMAND LIST. The box gym (boxgym/run.mjs) runs where some commands
  * cannot load (mac, chrome, blender, godot, 3d, media, motion, svg, diagram), so a

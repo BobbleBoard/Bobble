@@ -1,5 +1,14 @@
 """Artifact-anchored traces: a finished SVG, rebuilt as the max-effort loop that leads to it.
 
+DO NOT TRAIN ITERATION ON THESE. The user (2026-11-17), reviewing them: "it will learn
+that the correction is always right, which is not true in real tasks of course, it
+won't actually learn to visually iterate if it's just a 50/50 on the first one being
+bad and the correction is always a specific error and always right". A trace built
+backwards from a known answer has no uncertainty: every edit is the right one, the
+measurement is ceremony ("none found", carry on), the one mistake is canned, and it
+teaches copying coordinates. Kept for the record and for `see`'s own testing; pilot
+data comes from the model's own runs (boxgym, recheck.mjs, build_pilot3.py).
+
 The user (2026-11-17): the tuned model should "steadily improve by iteration or focusing
 on individual pieces … always doing something that has measurable use", with no
 templates, and the data can come from high-quality artifacts "however interpolation needs

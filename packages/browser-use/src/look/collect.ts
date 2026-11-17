@@ -285,8 +285,9 @@ export function fillScript(pairs: readonly { field: string; value: string }[]): 
   }
   var done = [];
   pairs.forEach(function (pr) {
-    var w = norm(pr.field);
-    var el = fields.filter(function (f) { return labelOf(f).some(function (x) { return x === w; }); })[0] || fields.filter(function (f) { return labelOf(f).some(function (x) { return x.indexOf(w) >= 0; }); })[0];
+    // "bill|amount" — any of the words, exact matches first, then a word inside a label.
+    var ws = norm(pr.field).split('|').map(function (x) { return x.trim(); }).filter(Boolean);
+    var el = fields.filter(function (f) { return labelOf(f).some(function (x) { return ws.indexOf(x) >= 0; }); })[0] || fields.filter(function (f) { return labelOf(f).some(function (x) { return ws.some(function (w) { return x.indexOf(w) >= 0; }); }); })[0];
     if (!el) { done.push({ field: pr.field, found: false }); return; }
     if (el.localName === 'select') {
       var opt = Array.prototype.slice.call(el.options).filter(function (o) { return norm(o.textContent) === norm(pr.value) || o.value === pr.value; })[0];

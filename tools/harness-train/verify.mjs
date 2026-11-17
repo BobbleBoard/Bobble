@@ -116,6 +116,15 @@ export function verifyRun(verify = {}, run) {
     const clicks = cmds.filter((c) => /\bsee\b[^\n]*--click/.test(c)).length;
     if (clicks < verify.clicks) reasons.push(`test-drove it with ${clicks} click(s), wanted ${verify.clicks}+`);
   }
+  // Checks the model never saw: the gym's own test-drive, and nothing gutted to
+  // clear the measurement (recheck.mjs fills these in after the run).
+  if (verify.drive !== undefined && run.drive !== undefined) {
+    const ok = (verify.drive.expect ?? []).every((r) => new RegExp(r.replace(/^\(\?i\)/, ''), /^\(\?i\)/.test(r) ? 'i' : '').test(run.drive ?? ''));
+    if (!ok) reasons.push(`the gym's test-drive did not get the expected result (${(verify.drive.expect ?? []).join(', ')})`);
+  }
+  if (verify.notGutted === true && run.gutted === true) {
+    reasons.push('the finished file is much smaller than an earlier version (content removed to clear problems?)');
+  }
   if (verify.lookClean === true) {
     if (run.finalLook == null) reasons.push('no finished page or drawing to look at');
     else if (run.finalLook.problems > 0) reasons.push(`the last look found ${run.finalLook.problems} problem(s)`);

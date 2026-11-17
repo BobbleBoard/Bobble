@@ -80,7 +80,7 @@ writeFileSync(
  */
 let lookProc = null;
 const lookQueue = [];
-function finalLook(file) {
+function finalLook(file, shot) {
   if (LOOK_PW === null) return Promise.resolve(null);
   if (lookProc === null) {
     const jiti = path.join(REPO, 'node_modules', '.pnpm', 'node_modules', '.bin', 'jiti');
@@ -112,7 +112,9 @@ function finalLook(file) {
         resolve(null);
       }
     });
-    lookProc.stdin.write(`${JSON.stringify({ path: file, name: path.basename(file) })}\n`);
+    lookProc.stdin.write(
+      `${JSON.stringify({ path: file, name: path.basename(file), ...(shot ? { shot } : {}) })}\n`,
+    );
   });
 }
 
@@ -304,7 +306,10 @@ async function runOne({ task, k }, slot) {
       .sort((a, b) => statSync(b.abs).mtimeMs - statSync(a.abs).mtimeMs);
     shownFile = made[0]?.abs ?? null;
   }
-  const last = shownFile !== null && existsSync(shownFile) ? await finalLook(shownFile) : null;
+  const last =
+    shownFile !== null && existsSync(shownFile)
+      ? await finalLook(shownFile, process.env.SHOTS === '1' ? path.join(runDir, 'final.png') : undefined)
+      : null;
   const verdict = verifyRun(task.verify, { text, calls, workspace: work, finalLook: last });
   if (existsSync(`${promptsLog}.bodies.jsonl`)) {
     cpSync(`${promptsLog}.bodies.jsonl`, path.join(runDir, 'bodies.jsonl'));

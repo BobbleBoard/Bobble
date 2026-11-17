@@ -19,7 +19,24 @@ tasks: list[dict] = []
 NO_TEMPLATE = [r'office make', r'office draw', r'motion (make|blocks)', r'\bsvg "', r'godot new']
 
 
-def add(tid, family, prompt, ext, *, click=None, min_bytes=1500, contains=None):
+# Independent functional checks for the tools, run by the GYM after the model is done
+# (never shown to it): known input, expected output. Field words take alternatives.
+DRIVES = {
+    'Make a tip calculator': {'fill': 'bill|amount=120; tip|percent=20; people|persons|split=3', 'expect': [r'\b48(\.00)?\b']},
+    'to-do list': {'fill': 'item|task|todo|to-do|add=Buy oat milk', 'click': 'Add', 'expect': ['Buy oat milk']},
+    'BMI calculator': {'fill': 'weight|kg=70; height|cm=175', 'expect': [r'22\.[89]']},
+    'password strength': {'fill': 'password=abc', 'expect': [r'(?i)weak|too short']},
+    'loan repayment': {'fill': 'amount|loan|principal=10000; rate|interest=5; years|term=2', 'expect': [r'438\.7']},
+    'Celsius and Fahrenheit': {'fill': 'celsius|°c|c=100', 'expect': [r'\b212\b']},
+    'word counter': {'fill': 'text|paste=one two three four five', 'expect': [r'\b5\b']},
+}
+
+
+def drive_for(prompt: str):
+    return next((d for k, d in DRIVES.items() if k.lower() in prompt.lower()), None)
+
+
+def add(tid, family, prompt, ext, *, click=None, min_bytes=1500, contains=None, split='train'):
     verify = {
         'files': [{'match': rf'\.{ext}$', 'minBytes': min_bytes, **({'contains': contains} if contains else {})}],
         'present': True,
@@ -29,7 +46,11 @@ def add(tid, family, prompt, ext, *, click=None, min_bytes=1500, contains=None):
     }
     if click:
         verify['clicks'] = 1
-    tasks.append({'id': tid, 'family': family, 'split': 'train', 'prompt': prompt, 'verify': verify})
+    drive = drive_for(prompt)
+    if drive is not None:
+        verify['drive'] = drive
+    verify['notGutted'] = True
+    tasks.append({'id': tid, 'family': family, 'split': split, 'prompt': prompt, 'verify': verify})
 
 
 # Pages: whole, real, for invented people and businesses.
@@ -113,6 +134,25 @@ motion = [
 ]
 for i, p in enumerate(motion):
     add(f'motion-{i}', 'x-motion', p, 'html', min_bytes=1500)
+
+# Held out: never trained on, run WITHOUT the brief — did the loop get into the weights?
+held = [
+    ('page', 'Make a landing page for a solar panel installer called Brightroof, with a button to request a quote.', 'html', True, ['Brightroof']),
+    ('page', 'Build a one-page site for a yoga studio called Still Point with class times and a sign-up button.', 'html', True, ['Still Point']),
+    ('page', 'Make a page for a book club called Dog-Eared: the next meeting, the current book, how to join.', 'html', True, ['Dog-Eared']),
+    ('tool', 'Make a loan repayment calculator page: amount, interest rate and years, and the monthly payment.', 'html', True, None),
+    ('tool', 'Build a page that converts temperatures between Celsius and Fahrenheit, both ways.', 'html', True, None),
+    ('tool', 'Make a word counter page: paste text and see the words, characters and reading time.', 'html', True, None),
+    ('drawing', 'Draw a sailboat on calm water as an SVG.', 'svg', False, None),
+    ('drawing', 'Make an SVG illustration of a stack of books with a desk lamp.', 'svg', False, None),
+    ('anim', 'Make an animated SVG of a windmill whose blades turn.', 'svg', False, None),
+    ('anim', 'Create an SVG progress ring that fills up and loops.', 'svg', False, None),
+    ('motion', 'Make a 5-second animated title card for a bakery called Crumb, as an HTML page.', 'html', False, None),
+    ('motion', 'Create an animated 3-2-1-Go countdown as a web page.', 'html', False, None),
+]
+for i, (fam, prompt, ext, click, contains) in enumerate(held):
+    add(f'held-{fam}-{i}', f'x-{fam}', prompt, ext, click=click, contains=contains,
+        min_bytes=2500 if fam == 'page' else 500 if ext == 'svg' else 1500, split='eval')
 
 OUT.write_text(''.join(json.dumps(t) + '\n' for t in tasks))
 print(f'{len(tasks)} tasks → {OUT}')
