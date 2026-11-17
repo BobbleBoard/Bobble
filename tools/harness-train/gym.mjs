@@ -20,10 +20,13 @@
  *
  * Headless on purpose: a data run is thousands of chats (the gates run headed).
  */
+
+import { spawn } from 'node:child_process';
 import {
   appendFileSync,
   copyFileSync,
   cpSync,
+  createWriteStream,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -62,6 +65,16 @@ const OUT = path.resolve(
   process.env.OUT ?? path.join(REPO, 'deliverables', 'harness-train', `${MODE}-${Date.now()}`),
 );
 mkdirSync(path.join(OUT, 'runs'), { recursive: true });
+/*
+ * THE MAC STAYS AWAKE FOR THE RUN. MEASURED 2026-11-17: the display slept at
+ * 07:50, the Mac dropped to a dark wake, every request to the box hung for eight
+ * minutes and then failed ('fetch failed') — 16 of 46 runs of one evaluation.
+ * caffeinate holds idle, system and disk sleep off until this process exits.
+ */
+spawn('caffeinate', ['-ims', '-w', String(process.pid)], {
+  stdio: 'ignore',
+  detached: true,
+}).unref();
 const BRIEF = MODE === 'teacher' ? readFileSync(path.join(HERE, 'brief.md'), 'utf8') : '';
 
 const log = (...a) => {
@@ -191,7 +204,7 @@ async function instance(n, queue, results) {
     `${JSON.stringify({ modelSelection: { mode: 'model', modelId: MODEL }, contextOverrides: { [MODEL]: CTX } }, null, 2)}\n`,
   );
   writeModelsJson(home);
-  const { page, finish } = await launchApp(`gym-${n}`, {
+  const { app, page, finish } = await launchApp(`gym-${n}`, {
     realCache: true,
     env: {
       HOME: home,
@@ -220,6 +233,15 @@ async function instance(n, queue, results) {
     },
     timeout: 120_000,
   });
+  /*
+   * THE APP'S OWN OUTPUT IS KEPT. 2026-11-17: one instance's app closed in the
+   * middle of a run (the first in ~900 runs), and with the throwaway home gone
+   * nothing said why. Main-process stdout/stderr go to inst-<n>/app.log.
+   */
+  const appLog = createWriteStream(path.join(dir, 'app.log'), { flags: 'a' });
+  app.process().stdout?.pipe(appLog);
+  app.process().stderr?.pipe(appLog);
+  let current = null;
   try {
     await page.waitForFunction(() => typeof window.__pi_store === 'function', { timeout: 90_000 });
     await page.evaluate(() => window.piDesktop.invoke('pi:start', {}));
@@ -234,6 +256,7 @@ async function instance(n, queue, results) {
       if (job === undefined) break;
       const { task, k } = job;
       const id = `${task.id}-k${k}`;
+      current = id;
       writeFileSync(
         briefFile,
         MODE === 'teacher' ? `${BRIEF.trim()}\n\n${fill(task.hint ?? '')}`.trim() : '',
@@ -359,6 +382,14 @@ async function instance(n, queue, results) {
         `inst ${n}: ${verdict.pass ? 'PASS' : 'FAIL'} ${id} ${secs}s ${tail.calls.length} calls${verdict.pass ? '' : ` — ${verdict.reasons.join('; ').slice(0, 160)}`}`,
       );
     }
+  } catch (e) {
+    // The run in flight is lost with the app: say which, so it can be run again (ONLY=…).
+    if (current !== null && !existsSync(path.join(OUT, 'runs', current, 'record.json'))) {
+      log(
+        `inst ${n}: LOST ${current} (the app closed under it; its output is in inst-${n}/app.log)`,
+      );
+    }
+    throw e;
   } finally {
     await finish().catch(() => {});
   }
@@ -378,7 +409,8 @@ pageServer6.close();
 
 const byFamily = {};
 for (const r of results) {
-  const f = (byFamily[r.family] ??= { runs: 0, pass: 0, secs: 0, calls: 0 });
+  byFamily[r.family] ??= { runs: 0, pass: 0, secs: 0, calls: 0 };
+  const f = byFamily[r.family];
   f.runs++;
   f.pass += r.verdict.pass ? 1 : 0;
   f.secs += r.secs;

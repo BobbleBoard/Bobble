@@ -87,18 +87,6 @@ import { parseModelParams, smallModelCapabilityWarning } from './model/model-siz
 import { type CallModel, callModelFromEnv } from './model-call/call-model.js';
 import { warmSystemPrompt } from './model-call/warmup.js';
 import { createOfflineLatch, NETWORK_TOOLS, OFFLINE_TOOL_NOTE } from './net/offline.js';
-import { compactPrompt, promptMode } from './prompt/compact-prompt.js';
-import { readTrainBrief } from './train-brief.js';
-import {
-  cliPageCommand,
-  type ReadingOutcome,
-  type ReadingTurn,
-  readingLayerOn,
-  readingLogLine,
-  resolveReadPath,
-  shapeFileRead,
-  shapePage,
-} from './reading/reading-layer.js';
 import { createD1Gate, type D1Reply } from './permissions/d1-gate.js';
 import { createBashFlagger } from './permissions/flag-bash.js';
 import { forbiddenReason, forbiddenTools } from './permissions/forbidden.js';
@@ -112,8 +100,19 @@ import { isPlainCommandOf } from './permissions/shell-effects.js';
 import { capabilityForTool } from './presets/capabilities.js';
 import { resolveBaseTools } from './presets/presets.js';
 import { augmentSystemPrompt, SHELL_CWD_TRUTH } from './prompt/capability-prompt.js';
+import { compactPrompt, promptMode } from './prompt/compact-prompt.js';
 import { folderContentsLine } from './prompt/folder-contents.js';
 import { sameWording } from './prompt/same-wording.js';
+import {
+  cliPageCommand,
+  type ReadingOutcome,
+  type ReadingTurn,
+  readingLayerOn,
+  readingLogLine,
+  resolveReadPath,
+  shapeFileRead,
+  shapePage,
+} from './reading/reading-layer.js';
 import { connectRepairBridge, type LiveRepairDeps } from './repair/bridge.js';
 import { createToolCallFixer, withRepairAttempts } from './repair/fixer.js';
 import {
@@ -249,7 +248,12 @@ import { detectOpenedApp, openDidNotHappen, openedAppNote } from './tools/opened
 import { registerPlanTool } from './tools/plan-tool.js';
 import { PRESENT_TOOL_NAME, registerPresentTool } from './tools/present.js';
 import { presentBridgeFromEnv } from './tools/present-bridge.js';
-import { rawPageFetchRefusal, rawPageFetchUrl } from './tools/raw-page-fetch.js';
+import {
+  rawPageFetchRefusal,
+  rawPageFetchUrl,
+  urlAsReadPath,
+  urlReadRefusal,
+} from './tools/raw-page-fetch.js';
 import { withRepeatNotice } from './tools/repeat-notice.js';
 import {
   allowedWriteRoots,
@@ -271,6 +275,7 @@ import { truncateToolOutput } from './tools/tool-output-truncate.js';
 import { type CapturedTool, captureRegisteredTools } from './tools/tool-registry.js';
 import { registerUseTool } from './tools/use-tool.js';
 import { wouldDestroyWorkspace } from './tools/workspace-guard.js';
+import { readTrainBrief } from './train-brief.js';
 import { type Checkpoint, capture, prune, restore } from './verify/checkpoints.js';
 import { readmeIn, undemonstrated, workRootOf } from './verify/documented.js';
 import {
@@ -3989,7 +3994,9 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * commands this Mac has are sent. BOBBLE_PROMPT=compact; unset, the full one.
      */
     const turnPrompt =
-      promptMode(process.env) === 'compact' ? compactPrompt(augmentedSystemPrompt) : augmentedSystemPrompt;
+      promptMode(process.env) === 'compact'
+        ? compactPrompt(augmentedSystemPrompt)
+        : augmentedSystemPrompt;
     // Replace the turn's system prompt with the capability-affirming version.
     return {
       systemPrompt: trainBrief === null ? turnPrompt : `${turnPrompt}\n\n${trainBrief}`,
@@ -4461,6 +4468,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
               : isAbsolute(q)
                 ? q
                 : join(root, q);
+        /* A web page handed to `read` is pointed at the page reader (raw-page-fetch.ts). */
+        const pageUrl = event.toolName === 'read' ? urlAsReadPath(p) : null;
+        if (pageUrl !== null && pi.getAllTools().some((t) => t.name === 'web_fetch')) {
+          pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'block', cause: 'url-read' });
+          return { block: true, reason: urlReadRefusal(pageUrl, { cli: toolCliMode }) };
+        }
         const note = commandAsPathNote(p, (q) => existsSync(resolve(q)), event.toolName);
         if (note !== null) return { block: true, reason: note };
         /* A folder handed to `read` is answered with what is in it (binary-read.ts). */
@@ -5038,8 +5051,13 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       const q = /^\s*web\s+search\s+(?:--query[= ])?["']?([^"'\n]+)/.exec(args.command)?.[1];
       if (q !== undefined) readingTurn.query = `${runtime.lastPrompt ?? ''}\n${q}`;
     }
-    if ((toolName === 'write' || toolName === 'edit' || toolName === 'multi_edit') && typeof args.path === 'string') {
-      readingTurn.ownFiles.add(resolveReadPath(args.path, liveRoot(), process.env.HOME ?? homedir()));
+    if (
+      (toolName === 'write' || toolName === 'edit' || toolName === 'multi_edit') &&
+      typeof args.path === 'string'
+    ) {
+      readingTurn.ownFiles.add(
+        resolveReadPath(args.path, liveRoot(), process.env.HOME ?? homedir()),
+      );
     }
   };
   const textOf = (content: readonly { type: string; text?: string }[]): string =>

@@ -117,3 +117,28 @@ export function rawPageFetchRefusal(url: string, opts: { cli: boolean }): string
     `curl is for downloading a file (-o name) or calling an API, and those still run.`
   );
 }
+
+/*
+ * …AND A PAGE HANDED TO `read`, THE FILE READER.
+ *
+ * MEASURED in the training gym (2026-11-16, Spark-X2.6 4B, tools/harness-train):
+ * 137 `read` calls on an http(s) URL across the run sets. Each came back as
+ * ENOENT on the URL joined to the working folder (`…/<folder>/http:/host/page.html`),
+ * which says nothing about pages, so the model read the same URL again — five
+ * times in one run before it tried `web fetch`. The answer names the right
+ * command for the URL it was given.
+ */
+
+/** The URL when a `read` path is a web address rather than a file, or null. */
+export function urlAsReadPath(path: string): string | null {
+  const p = path.trim();
+  return /^https?:\/\/[^\s]+$/i.test(p) ? p : null;
+}
+
+export function urlReadRefusal(url: string, opts: { cli: boolean }): string {
+  const fetch = opts.cli ? `web fetch ${url}` : `web_fetch with url ${url}`;
+  return (
+    `Not run: \`read\` opens files on this Mac, and ${url} is a web page. ` +
+    `\`${fetch}\` returns it as text — title, headings, paragraphs, tables.`
+  );
+}

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { rawPageFetchRefusal, rawPageFetchUrl } from './raw-page-fetch.js';
+import {
+  rawPageFetchRefusal,
+  rawPageFetchUrl,
+  urlAsReadPath,
+  urlReadRefusal,
+} from './raw-page-fetch.js';
 
 describe('rawPageFetchUrl — a page read with curl', () => {
   it('catches the four lines the 4B wrote for the Eiffel Tower', () => {
@@ -61,5 +66,31 @@ describe('rawPageFetchUrl — a page read with curl', () => {
     expect(r).toContain('web fetch https://en.wikipedia.org/wiki/Eiffel_Tower');
     expect(r).toContain('web search');
     expect(rawPageFetchRefusal('https://x.y', { cli: false })).toContain('web_fetch');
+  });
+});
+
+describe('urlAsReadPath — a web page handed to the file reader', () => {
+  it('catches the gym runs: an http(s) URL as the read path', () => {
+    const url = 'http://gym-pages.localhost:50981/library.html';
+    expect(urlAsReadPath(url)).toBe(url);
+    expect(urlAsReadPath(`  ${url}\n`)).toBe(url);
+    expect(urlAsReadPath('https://en.wikipedia.org/wiki/Eiffel_Tower')).toBe(
+      'https://en.wikipedia.org/wiki/Eiffel_Tower',
+    );
+  });
+
+  it('leaves files alone, including ones named after a site', () => {
+    expect(urlAsReadPath('notes/http-status.md')).toBeNull();
+    expect(urlAsReadPath('~/Bobble/reading/page-3.md')).toBeNull();
+    expect(urlAsReadPath('/tmp/https.txt')).toBeNull();
+    expect(urlAsReadPath('see https://example.com later')).toBeNull();
+  });
+
+  it('names the command for the mode the chat is in', () => {
+    const url = 'https://example.com/a';
+    expect(urlReadRefusal(url, { cli: true })).toContain('`web fetch https://example.com/a`');
+    expect(urlReadRefusal(url, { cli: false })).toContain(
+      '`web_fetch with url https://example.com/a`',
+    );
   });
 });
