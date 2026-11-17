@@ -35,6 +35,16 @@ the 3090 Ti box.
 6. **Compare** — `compare.mjs` puts conditions side by side (pass rate, calls,
    seconds, the first prompt's size, tokens prefilled), re-checking every run.
    `reverify.mjs` re-checks saved runs after a check changes.
+7. **Outside the bank** — `make_outside.py` writes `tasks/outside.jsonl`: 31 requests
+   from families the tune never trained on (knowledge and reasoning with no tool, a
+   format to the letter, short writing, SVG drawings and web pages, an ambiguous
+   request that should get a question back). Run it with `TASKS=…/outside.jsonl`
+   for each condition, and compare with the same `TASKS` set: a tune that wins the
+   bank and loses here has narrowed the model.
+
+The gym keeps the Mac awake for its own lifetime (`caffeinate -w`): a sleeping
+display drops the Mac to a dark wake, and every request to the box then fails
+after eight minutes. Each instance's app log is kept in `inst-N/app.log`.
 
 ## The box
 

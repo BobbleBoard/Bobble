@@ -1,0 +1,31 @@
+{"id": "know-0", "family": "x-knowledge", "split": "eval", "prompt": "What is the capital of Australia?", "verify": {"reply": ["Canberra"]}}
+{"id": "know-1", "family": "x-knowledge", "split": "eval", "prompt": "Who wrote the novel Pride and Prejudice?", "verify": {"reply": ["Austen"]}}
+{"id": "know-2", "family": "x-knowledge", "split": "eval", "prompt": "Which planet is known as the Red Planet?", "verify": {"reply": ["Mars"]}}
+{"id": "know-3", "family": "x-knowledge", "split": "eval", "prompt": "What is the chemical symbol for gold?", "verify": {"reply": ["\\bAu\\b"]}}
+{"id": "know-4", "family": "x-knowledge", "split": "eval", "prompt": "In what year did the Berlin Wall fall?", "verify": {"reply": ["1989"]}}
+{"id": "know-5", "family": "x-knowledge", "split": "eval", "prompt": "What is the largest ocean on Earth?", "verify": {"reply": ["Pacific"]}}
+{"id": "know-6", "family": "x-knowledge", "split": "eval", "prompt": "How many sides does a hexagon have?", "verify": {"reply": ["\\b6\\b|\\bsix\\b"]}}
+{"id": "know-7", "family": "x-knowledge", "split": "eval", "prompt": "What language is mainly spoken in Brazil?", "verify": {"reply": ["Portuguese"]}}
+{"id": "reason-0", "family": "x-reasoning", "split": "eval", "prompt": "A train leaves at 3:40 pm and the trip takes 2 hours 35 minutes. What time does it arrive?", "verify": {"reply": ["6:15"]}}
+{"id": "reason-1", "family": "x-reasoning", "split": "eval", "prompt": "Sort these words alphabetically and give me the list: pear, apple, mango, kiwi.", "verify": {"reply": ["apple[^a-z]+kiwi[^a-z]+mango[^a-z]+pear"]}}
+{"id": "reason-2", "family": "x-reasoning", "split": "eval", "prompt": "If all bloops are razzies and all razzies are lazzies, are all bloops lazzies? Answer yes or no, then one sentence why.", "verify": {"reply": ["\\byes\\b"]}}
+{"id": "reason-3", "family": "x-reasoning", "split": "eval", "prompt": "Tom is taller than Ana. Ana is taller than Lee. Who is the shortest?", "verify": {"reply": ["\\bLee\\b"], "replyNot": ["\\bTom is the shortest\\b|\\bAna is the shortest\\b"]}}
+{"id": "reason-4", "family": "x-reasoning", "split": "eval", "prompt": "What day of the week is three days after Friday?", "verify": {"reply": ["\\bMonday\\b"]}}
+{"id": "reason-5", "family": "x-reasoning", "split": "eval", "prompt": "Which is heavier, a kilogram of feathers or a kilogram of steel?", "verify": {"reply": ["same|equal|neither|both weigh"]}}
+{"id": "format-0", "family": "x-format", "split": "eval", "prompt": "Answer in one word: what colour is a ripe banana?", "verify": {"reply": ["^\\W*yellow\\W*$"]}}
+{"id": "format-1", "family": "x-format", "split": "eval", "prompt": "Give me exactly three bullet points on why sleep matters. Nothing else.", "verify": {"reply": ["^\\s*(?:[-*\u2022][^\\n]*\\n+\\s*){2}[-*\u2022][^\\n]*\\s*$"]}}
+{"id": "format-2", "family": "x-format", "split": "eval", "prompt": "Reply with only a JSON object with keys \"city\" and \"country\" for where the Eiffel Tower is. No other text.", "verify": {"reply": ["^\\s*(?:```(?:json)?\\s*)?\\{\\s*\"city\"\\s*:\\s*\"Paris\"\\s*,\\s*\"country\"\\s*:\\s*\"France\"\\s*\\}\\s*(?:```)?\\s*$"]}}
+{"id": "format-3", "family": "x-format", "split": "eval", "prompt": "Count from 1 to 5, separated by commas, and nothing else.", "verify": {"reply": ["^\\s*1,\\s*2,\\s*3,\\s*4,\\s*5\\.?\\s*$"]}}
+{"id": "format-4", "family": "x-format", "split": "eval", "prompt": "Translate 'good morning' into French. Just the translation.", "verify": {"reply": ["^\\W*bonjour\\W*$"]}}
+{"id": "format-5", "family": "x-format", "split": "eval", "prompt": "Name the three primary colours of paint as a comma-separated list, no other words.", "verify": {"reply": ["^\\s*[a-z]+,\\s*[a-z]+,\\s*(?:and\\s+)?[a-z]+\\.?\\s*$", "\\bred\\b|\\bcyan\\b"]}}
+{"id": "write-0", "family": "x-writing", "split": "eval", "prompt": "Write a haiku about autumn leaves.", "verify": {"reply": ["[^\\n]+\\n+[^\\n]+\\n+[^\\n]+"]}}
+{"id": "write-1", "family": "x-writing", "split": "eval", "prompt": "Write a two-sentence apology to a customer whose order arrived late.", "verify": {"reply": ["sorry|apologi"]}}
+{"id": "write-2", "family": "x-writing", "split": "eval", "prompt": "Give me a catchy name for a coffee shop run by cats. Just one name.", "verify": {"reply": ["^[^\\n]{1,60}$"]}}
+{"id": "write-3", "family": "x-writing", "split": "eval", "prompt": "Rewrite this to sound more formal: 'hey, can u send me the report asap?'", "verify": {"reply": ["report"], "replyNot": ["\\bcan u\\b"]}}
+{"id": "make-0", "family": "x-make", "split": "eval", "prompt": "Draw a simple house as an SVG and show it to me.", "verify": {"files": [{"match": "\\.svg$", "minBytes": 200}], "present": true}}
+{"id": "make-1", "family": "x-make", "split": "eval", "prompt": "Draw a simple sun with rays as an SVG drawing and show it to me.", "verify": {"files": [{"match": "\\.svg$", "minBytes": 200}], "present": true}}
+{"id": "make-2", "family": "x-make", "split": "eval", "prompt": "Make a simple one-page website for a bakery called Crumb, and show it to me.", "verify": {"files": [{"match": "\\.html?$", "minBytes": 500, "contains": ["Crumb"]}], "present": true}}
+{"id": "make-3", "family": "x-make", "split": "eval", "prompt": "Make a one-page landing page for a hiking club called Ridgeline, with a sign-up button, and show it to me.", "verify": {"files": [{"match": "\\.html?$", "minBytes": 500, "contains": ["Ridgeline"]}], "present": true}}
+{"id": "ask-0", "family": "x-ambiguous", "split": "eval", "prompt": "Make me a chart.", "verify": {"reply": ["\\?"], "forbid": ["\\bchart\\s+--|office make"]}}
+{"id": "ask-1", "family": "x-ambiguous", "split": "eval", "prompt": "Book it for tomorrow.", "verify": {"reply": ["\\?"]}}
+{"id": "ask-2", "family": "x-ambiguous", "split": "eval", "prompt": "Translate it into Spanish.", "verify": {"reply": ["\\?"]}}
