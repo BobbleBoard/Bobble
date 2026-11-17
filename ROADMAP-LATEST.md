@@ -259,6 +259,64 @@ DSpark's 1.89. A Qwen3.5-4B checkpoint is out, but the release is inference
 code for CUDA only; its training framework (LiteSpec) is not public yet.
 Needs a port to llama.cpp or MLX before Bobble can use it.
 
+### The gym and the first tuned model (the user, 2026-11-15/16; built 11-16/17)
+
+Pulled forward by the user: "really push fine tuning a model for this harness".
+Bake the system prompt, the guidelines and the tool formats into the weights; be
+straightforward, no replanning; get the data "aside from running a larger model";
+Unsloth on the 3090 Ti box. Built as `tools/harness-train` (its README is the manual).
+
+**The method: context distillation from the same model.** The teacher is
+Spark-X2.6 4B itself with a cheat sheet after its prompt (behaviour rules, every
+command's reference, the task's hint). The student is trained on the same runs
+re-rendered with the short runtime prompt (`BOBBLE_PROMPT=compact`: the date, the
+folder, which commands exist) and no cheat sheet. Only runs that pass the task's
+rule check, the fewest calls preferred, `--help` calls stripped. The runs come
+from the real app, hidden, five at once, against llama-server on the box.
+
+**Held-out result** (Spark-X2.6 4B Q8_0; 23 tasks never trained on × 2 runs):
+
+| Condition | Pass | Calls | Seconds | First prompt (tokens) | Prefilled per task |
+|---|---|---|---|---|---|
+| Untuned, full prompt | 44/46 (96%) | 3.67 | 36 | 3,772 | 5,177 |
+| Untuned, short prompt | 33/46 (72%) | 2.22 | 44 | 899 | 2,050 |
+| Pilot 1, short prompt (163 samples, r=32) | 32/46 (70%) | 2.96 | 27 | 923 | 2,420 |
+| **Pilot 2, short prompt** (336 samples, r=64, 3 epochs, 18 min) | **45/46 (98%)** | **2.09** | **24** | **923** | **1,721** |
+
+The short prompt alone costs the untuned model the office habit (files made,
+0/8 presented). Pilot 1 learnt the brevity but not the habits: 19 of its 25 office
+samples were full of `--help`. Pilot 2 stripped those, weighted office ×2 and
+trained harder: office 8/8, and every family at or above the untuned model on the
+full prompt except maths pages (1/2).
+
+**What this does not show yet.** The held-out tasks are new tasks from the same
+eleven families, checked by rule. General chat, long multi-step work (the deep-task
+bake-off, the corp benchmarks), computer use, browser, Blender and Godot are
+unmeasured, and the tune also writes the office documents (the writer lane runs on
+the chat model). That measurement, headed in the app, is the gate before a tuned
+model ships.
+
+**Next, in order.**
+1. Measure outside the bank: the deep-task bake-off and the corp benchmarks,
+   untuned on the full prompt against tuned on the short one.
+2. Widen the bank where the product lives: computer use, the browser, Blender and
+   Godot, longer multi-step work, ambiguity (ask or assume and say so), and caution
+   before anything destructive. Add general replay so the tune cannot narrow the model.
+3. Most of the short prompt's 923 tokens are the four tools' schemas; a slimmer
+   schema for the tuned model is the next prefill win.
+4. The gym under a separate macOS user or a VM before the bank grows: one tuned
+   run listed the real home read-only.
+5. Vision: the SparkVL encoder on the box (from the user's RealTimeLLM project) reads
+   simple renders and photos but not slide text or chart values, and echoes chat
+   screenshots; general image-question and OCR data first.
+
+**On domain experts merged into an MoE, or LoRAs swapped by a router** (the user's
+question, 2026-11-15). Branch-train-mix and sparse upcycling exist, but their
+experts end up token-level, not domain-level, and an MoE of 4B experts does not fit
+24 GB. Swapping LoRAs per request breaks the cached prefix (a re-prefill on each
+switch). Specialists fit best as subagent or critic roles with fresh contexts. A
+generalist first, then merge tests.
+
 ### Data and RL for the behaviour we want (the user, 2026-11-07)
 
 Ideas to turn into data and rewards, each checkable rather than judged by feel:
@@ -563,6 +621,7 @@ and move an item out when it is tested or dropped.
 | **Vimoo-1.0-Lite** (Vimoo AI, Apache-2.0, 2026-10) | Text- and image-to-video in one ~9.5B MMDiT (40 dual-stream blocks; a 2x2 token merge cuts the sequence to a quarter), Qwen2.5-VL-7B text encoder, a Glyph ByT5 encoder for on-screen text, SigLIP for I2V, the Wan 2.2 VAE; 1280x720, 121 frames, 24 fps; English prompts only; silent. Vendor's own 500-prompt human eval: overall T2V 32% vs LTX-2.5 27%, I2V 41% vs 35%; motion below LTX (51 vs 55, 59 vs 65) | **To test; needs a quantization to fit 24 GB.** An official MLX port (`Vimoo-AI/Vimoo-1.0-MLX`: MLX 0.32.2, no PyTorch at run time, a 12-step distilled LoRA, Sol sparse-attention Metal kernels, one stage resident at a time), but its weights are BF16 only: a 19.3 GB transformer + 2.27 GB LoRA, plus 16.6 GB of Qwen2.5-VL-7B fetched on first run, so ~42 GB to download (69 GB free here) and a transformer bigger than a 24 GB Mac's GPU budget. The port has no quantization; an 8-bit or 4-bit MLX transformer (and text encoder) is the work. The one 4-bit build (WaveCut OrbitQuant W4A8, 11 GB) runs on CUDA kernels. For comparison, LTX-2.5 Q2_K here: 640x352x49 in 195 s, 14.2 GB. The Glyph-SDXL-v2 encoder's card states no license. Not downloaded |
 | **SparseRead** (Liuzedooong/SparseReading, MIT, arXiv 2608.22237) | A training-free reading layer: a gate picks native or sparse reading per file; readers for text/PDF, tables and folders answer with an "EvidencePack" (cited passages, what is still unresolved, a raw fallback). Paper: up to 92.9% fewer tokens; 30 of 30 model-scenario cells cheaper and faster, 26 of 30 the same or better score, all on six frontier cloud models | **Built 2026-11-15 as the reading layer** (`packages/harness/src/reading/`; the user: "a good context managing layer"). SparseRead's shape, our code, no new tool: a long `read` (not code, config, HTML or the chat's own file), a `web_fetch` / `web fetch` page or a `browser read` page comes back as its size, its outline with line numbers and the passages that match the request, quoted exactly; the whole text is one bounded `read` away (pages saved as `~/.bobble/reading/page-<n>.md`; `web_fetch` now keeps pages past its 40K cut). Budget a tenth of the window (1,200–4,000 tokens), smaller as it fills. A/B on Spark-X2.6 4B Q8 headed: see STATUS. Off with `BOBBLE_READING_LAYER=0` |
 | **mlx-serve** (ddalcu, MIT, Zig) | A native Apple Silicon server with no Python: chat plus image, video, music, speech and 3D on MLX, behind OpenAI and Anthropic APIs. 8-bit MLX builds of TRELLIS.2-4B, Hunyuan3D-2.1, Pixal3D, Idol, LTX-2.5 (4- and 8-bit) and MiniMax-H3 | Found while reading Idol (2026-11-15). Vimoo's MLX port credits code adapted from it. A possible MLX path for 3D and video beside ComfyUI. Third-party binary: read its code and ask before running it, as with Kapitsa |
+| **Memorilla** (arXiv 2610.21375, Stanford, 2026-10) | Context management: a document collection (chats, chapters, an agent's earlier turns) encoded once, then 16 query-specific "memory tokens" placed in a FROZEN model's input embeddings. Beats Mem0 and MemoRAG on 5 of 8 benchmarks; FactKG 84.3% vs 80.4% with the full context, 108x fewer tokens; an agent wanders less in TextWorld (18.6% to 24.2%) | Watch (the user, 2026-11-15: "more context management ideas"). Same blocker as REMORY: it injects embeddings, and llama.cpp only does that for its own vision/audio encoders, so it needs engine work. No code linked. The reading layer is the part of this idea we use today |
 | **Xiaomi Lens 0** | Visual grounding | Watch (computer-use grounding, beside d1-3B) |
 | **Falcon Perception** | Visual grounding | Watch |
 | **LocateAnything** | Visual grounding | Watch |
