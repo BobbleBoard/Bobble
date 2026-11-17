@@ -1286,6 +1286,57 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
       "Pixal3D on the same native pipeline, with MoGe reading the photo's field of view so the model keeps the camera's perspective. MEASURED on an M5 Pro 24GB at 512³: 260s to a textured GLB — the faster of the two, and the more photographic on a real object. MIT weights.",
   },
 
+  {
+    id: 'idol-comfy',
+    modality: '3d',
+    label: 'Idol (ComfyUI)',
+    backend: 'comfyui',
+    repo: 'Comfy-Org/Idol',
+    license: 'apache-2.0',
+    commercialUse: true,
+    approxSizeGB: 3.7,
+    /*
+     * The vendor's own number is 7.2 GB at peak on CUDA (a 370M DiT, the 840M
+     * DINOv3 ViT-H+ in bf16, the decoders, BiRefNet); the MPS figure replaces
+     * this once measured here.
+     */
+    peakResidentGB: 8,
+    minUnifiedMemoryGB: 16,
+    runsLocally: true,
+    heavy: true,
+    weights: [
+      {
+        repo: 'Comfy-Org/Idol',
+        path: 'diffusion_models/idol_fp16.safetensors',
+        bytes: 741_106_994,
+      },
+      {
+        repo: 'Comfy-Org/Idol',
+        path: 'clip_vision/dino_v3_vit_h_bf16.safetensors',
+        bytes: 1_681_247_696,
+      },
+      { repo: 'Comfy-Org/Idol', path: 'vae/flux2-vae.safetensors', bytes: 336_211_292 },
+      { repo: 'Comfy-Org/Idol', path: 'vae/idol_decoder_fp16.safetensors', bytes: 576_148_442 },
+      {
+        repo: 'speridlabs/idol-turbo',
+        path: 'loras/idol_turbo_slow_comfy.safetensors',
+        bytes: 58_744_176,
+      },
+      {
+        repo: 'Comfy-Org/BiRefNet',
+        path: 'background_removal/birefnet.safetensors',
+        bytes: 444_473_596,
+      },
+    ],
+    comfy: {
+      kind: 'comfyui',
+      workflowTemplate: 'idol-image-to-3d',
+      paramMap: { image: '1.inputs.image', seed: '6.inputs.seed' },
+    },
+    notes:
+      "Idol (Speri Labs, Apache-2.0): one picture to a 3D Gaussian splat — up to a million Gaussians, the unseen sides included — made into a vertex-coloured mesh by ComfyUI's own SplatToMesh. Comfy-Org's ungated repack of its TripoSplat fine-tune; Idol Turbo's phase LoRA (speridlabs/idol-turbo) samples it in 5 steps with no guidance pass. The fast path: a shape in seconds to judge before a slower model, and a mesh the studio's quad retopology and bake take as it is. The DINOv3 encoder in the repack is under Meta's DINOv3 License; the FLUX.2 VAE encoder is Apache-2.0.",
+  },
+
   // ---- 3D (direct MLX/uv workers, NOT ComfyUI on Mac; reserved) ---------
   {
     id: 'triposr',

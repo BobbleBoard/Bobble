@@ -36,10 +36,23 @@ export const GEN_MODELS: readonly ModelVersion[] = [
     label: 'Pixal3D',
     hint: 'Image to 3D on ComfyUI, with the camera read from the picture.',
   },
+  {
+    id: 'idol',
+    label: 'Idol',
+    hint: 'Image to 3D in seconds: a splat made into a coloured mesh. Fastest.',
+  },
 ];
 
 /** The gen catalog id Pixal3D runs under on ComfyUI (its weights module is `weights:<id>`). */
 export const PIXAL3D_COMFY_ID = 'pixal3d-comfy';
+
+/** The gen catalog id Idol runs under on ComfyUI (its weights module is `weights:<id>`). */
+export const IDOL_COMFY_ID = 'idol-comfy';
+
+/** Geometry models that exist only on ComfyUI (no Bobble 3D engine port). */
+export function comfyOnlyModel(id: string): id is 'pixal3d' | 'idol' {
+  return id === 'pixal3d' || id === 'idol';
+}
 
 /** One engine per downstream stage (shown as the stage's Model row). */
 export const SEGMENT_MODEL = 'CubePart';

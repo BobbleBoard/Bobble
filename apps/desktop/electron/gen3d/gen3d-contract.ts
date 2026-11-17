@@ -96,6 +96,10 @@ export interface Comfy3dInfo {
   readonly pixal3dWeightsReady: boolean;
   /** What Pixal3D's weights weigh, GB — the number beside its name. */
   readonly pixal3dGB: number;
+  /** Idol's own weights are on the shelf (it shares the runtime). */
+  readonly idolWeightsReady: boolean;
+  /** What Idol's weights weigh, GB. */
+  readonly idolGB: number;
 }
 
 /** TRELLIS structure resolution presets (verified against the repo by the
@@ -106,7 +110,7 @@ export type Gen3dResolution = 'low' | 'medium' | 'high';
 export type Gen3dFinish = 'grey' | 'color' | 'pbr';
 
 /** The geometry models a generation can name — see `gen3d:generate`. */
-export type Gen3dGeometryModel = 'trellis2' | 'pixal3d';
+export type Gen3dGeometryModel = 'trellis2' | 'pixal3d' | 'idol';
 
 /** A generation/stage job's live update. `overallPercent` spans the whole
  * pipeline; `stagePercent` is within the current stage. */
@@ -245,7 +249,8 @@ export type Gen3dInvokeMap = {
        * Which model makes the geometry. `trellis2` runs on the Bobble 3D engine
        * when it is installed and on ComfyUI's native nodes otherwise; `pixal3d`
        * exists only as ComfyUI's native path (Comfy-Org's int8 weights), so it
-       * always goes there. Absent = trellis2.
+       * always goes there, and so does `idol` (a splat, made a coloured mesh).
+       * Absent = trellis2.
        */
       readonly model?: Gen3dGeometryModel;
       readonly imageOnly?: boolean;

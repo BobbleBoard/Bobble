@@ -85,7 +85,54 @@ def load_concatenated(path: str) -> trimesh.Trimesh:
         loaded = loaded.dump(concatenate=True)
     if not isinstance(loaded, trimesh.Trimesh):
         raise RuntimeError(f"{path} did not load as a mesh")
+    if getattr(loaded.visual, "kind", None) != "vertex" and base_colour(loaded)[0] is None:
+        colours = _gltf_vertex_colours(path, len(loaded.vertices))
+        if colours is not None:
+            loaded.visual = trimesh.visual.ColorVisuals(loaded, vertex_colors=colours)
     return loaded
+
+
+def _gltf_vertex_colours(path: str, n_vertices: int) -> np.ndarray | None:
+    """A glTF's COLOR_0 as uint8 RGBA (still LINEAR), when force='mesh' lost it.
+
+    MEASURED 2026-11-17 on Idol's meshes: ComfyUI's SplatToMesh writes COLOR_0
+    AND an unlit material. trimesh then reads the primitive as TextureVisuals
+    with the colour in `visual.vertex_attributes['color']` (linear floats), and
+    force='mesh' drops that attribute, so the retopo bake found no colour and the
+    quad mesh came out white. Read through the scene instead, and only when the
+    geometries' vertices add up to the mesh already loaded.
+    """
+    if not str(path).lower().endswith((".glb", ".gltf")):
+        return None
+    try:
+        scene = trimesh.load(path, process=False)
+    except Exception:  # noqa: BLE001 — the plain load already succeeded; no colour is the fallback
+        return None
+    # Not scene.dump(): its transformed copies drop vertex_attributes too. Colour
+    # needs no transform, only the order dump() concatenates in (geometry nodes).
+    geoms = (
+        [scene.geometry[scene.graph[node][1]] for node in scene.graph.nodes_geometry]
+        if isinstance(scene, trimesh.Scene)
+        else [scene]
+    )
+    parts: list[np.ndarray] = []
+    for g in geoms:
+        visual = getattr(g, "visual", None)
+        if getattr(visual, "kind", None) == "vertex":
+            parts.append(np.asarray(visual.vertex_colors, dtype=np.uint8))
+            continue
+        attrs = getattr(visual, "vertex_attributes", None)
+        c = None if attrs is None else attrs.get("color")
+        if c is None or len(c) != len(g.vertices):
+            return None
+        c = np.asarray(c, dtype=np.float64)
+        if c.max(initial=0.0) > 1.0:  # stored as normalised integers
+            c = c / 255.0
+        rgba = np.ones((len(c), 4), dtype=np.float64)
+        rgba[:, : min(4, c.shape[1])] = c[:, :4]
+        parts.append(np.clip(np.round(rgba * 255.0), 0, 255).astype(np.uint8))
+    colours = np.concatenate(parts) if parts else None
+    return colours if colours is not None and len(colours) == n_vertices else None
 
 
 def base_colour(mesh: trimesh.Trimesh):

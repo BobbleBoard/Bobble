@@ -83,8 +83,8 @@ interface Gen3dState {
     texture: boolean;
     /** Grey shape / painted colour / full PBR (the default). */
     finish?: 'grey' | 'color' | 'pbr';
-    /** Which geometry model: TRELLIS-2 (engine or ComfyUI) or Pixal3D (ComfyUI). */
-    model?: 'trellis2' | 'pixal3d';
+    /** Which geometry model: TRELLIS-2 (engine or ComfyUI), Pixal3D or Idol (ComfyUI). */
+    model?: 'trellis2' | 'pixal3d' | 'idol';
     /** Stop after the text→image hop (for the Image panel's "Generate image"). */
     imageOnly?: boolean;
     /** TRELLIS bake resolution in texels. */

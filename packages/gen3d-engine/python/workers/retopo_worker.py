@@ -35,7 +35,7 @@ from _meshprep import (  # noqa: E402
     load_concatenated,
 )
 from _progress import artifact, error, progress, stage_done  # noqa: E402
-from _texbake import bake  # noqa: E402
+from _texbake import bake, vertex_colour_source  # noqa: E402
 
 STAGE = "retopo"
 TOTAL_STEPS = 6
@@ -491,7 +491,8 @@ def main() -> None:
     quad_vertices = int(len(remeshed.vertices))
     textured = False
     vertex_map = None
-    if base_colour(source)[0] is not None:
+    # A texture, or colour on the vertices (a mesh made from a splat, _splatmesh).
+    if base_colour(source)[0] is not None or vertex_colour_source(source) is not None:
         painted = bake(source, remeshed, lambda m: progress(STAGE, m, 5, TOTAL_STEPS))
         if painted is not None:
             vertex_map = painted.metadata.pop("pd_vertex_map", None)
@@ -597,7 +598,8 @@ def quick_mode(source, healed, prep, args, out_dir: Path) -> None:
     low_vertices = int(len(lowpoly.vertices))
     textured = False
     vertex_map = None
-    if base_colour(source)[0] is not None:
+    # A texture, or colour on the vertices (a mesh made from a splat, _splatmesh).
+    if base_colour(source)[0] is not None or vertex_colour_source(source) is not None:
         painted = bake(source, lowpoly, lambda m: progress(STAGE, m, 5, TOTAL_STEPS))
         if painted is not None:
             vertex_map = painted.metadata.pop("pd_vertex_map", None)

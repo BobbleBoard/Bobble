@@ -19,7 +19,15 @@ import { useEffect, useRef, useState } from 'react';
 import type { Gen3dModelId, Gen3dRole } from '../../electron/gen3d/gen3d-contract';
 import { ModuleCard } from '../media/ModuleCard';
 import { AnimatePanel } from './AnimatePanel';
-import { GEN_MODELS, PIXAL3D_COMFY_ID, RETOPO_MODEL, SEGMENT_MODEL, TEXTURE_MODEL } from './data';
+import {
+  comfyOnlyModel,
+  GEN_MODELS,
+  IDOL_COMFY_ID,
+  PIXAL3D_COMFY_ID,
+  RETOPO_MODEL,
+  SEGMENT_MODEL,
+  TEXTURE_MODEL,
+} from './data';
 import { CapabilityLoop, DownloadPanel } from './gen-ui';
 import { formatGb, useGen3dStore } from './gen3d-client';
 import {
@@ -469,10 +477,10 @@ function ModelPanel(): JSX.Element {
   // Geometry is TRELLIS-2 (image→3D); a text prompt goes through Mage-Flow first.
   // ComfyUI's native TRELLIS.2 is geometry too — from a picture, with no engine.
   const comfy = useGen3dStore((s) => s.comfy);
-  // Pixal3D is ComfyUI's model only — the engine has no port of it — so
-  // picking it routes a picture there whatever else is installed. Its weights
-  // are its own; a run without them lands on the Download card.
-  const pixal = genModel === 'pixal3d';
+  // Pixal3D and Idol are ComfyUI's models only — the engine has no port of
+  // them — so picking one routes a picture there whatever else is installed.
+  // Their weights are their own; a run without them lands on the Download card.
+  const pixal = comfyOnlyModel(genModel);
   const engineGeometry = engineReady && installed('trellis2') && !pixal;
   // Pixal3D needs the runtime; its weights arrive through the card below — a
   // run asks for them, and Download continues that same run.
@@ -507,7 +515,7 @@ function ModelPanel(): JSX.Element {
       ...(inputMode === 'text' ? { prompt: prompt.trim() } : {}),
       ...(inputMode === 'image' ? { imagePaths: genImages.map((i) => i.path) } : {}),
       resolution: genResolution,
-      model: pixal ? 'pixal3d' : 'trellis2',
+      model: comfyOnlyModel(genModel) ? genModel : 'trellis2',
       texture: genFinish !== 'grey',
       finish: genFinish,
       ...(genFinish !== 'grey' ? { textureSize: genTextureSize } : {}),
@@ -594,7 +602,12 @@ function ModelPanel(): JSX.Element {
         <AiModelSelect />
         {/* Pixal3D's own weights, once a run has asked for them: the same
             download-then-continue card the video studio shows for a model. */}
-        {pixal ? <ModuleCard id={`weights:${PIXAL3D_COMFY_ID}`} place="studio" /> : null}
+        {pixal ? (
+          <ModuleCard
+            id={`weights:${genModel === 'idol' ? IDOL_COMFY_ID : PIXAL3D_COMFY_ID}`}
+            place="studio"
+          />
+        ) : null}
       </div>
       <div className="tp-panel-foot">
         {/* A refused request has no job, so nothing else would ever mention it. */}
@@ -810,7 +823,7 @@ function ImagePanel(): JSX.Element {
                     kind: 'image',
                     imagePaths: [resultImage],
                     resolution: genResolution,
-                    model: genModel === 'pixal3d' ? 'pixal3d' : 'trellis2',
+                    model: comfyOnlyModel(genModel) ? genModel : 'trellis2',
                     texture: genFinish !== 'grey',
                     finish: genFinish,
                   });

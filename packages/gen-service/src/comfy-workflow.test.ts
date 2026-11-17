@@ -281,3 +281,66 @@ describe('image → 3D finish (grey / colour / PBR)', () => {
     }
   });
 });
+
+describe('Idol: one picture to a splat and a coloured mesh', () => {
+  const graphOf = (id: string) => {
+    const t = getWorkflowTemplate(id);
+    if (t === undefined) throw new Error(`no template ${id}`);
+    return t.graph;
+  };
+
+  it('every edge points at a node of the same graph', () => {
+    for (const id of ['idol-image-to-3d', 'idol-image-to-3d-full']) {
+      const g = graphOf(id);
+      for (const [nodeId, node] of Object.entries(g)) {
+        for (const v of Object.values(node.inputs)) {
+          if (Array.isArray(v)) expect(g[String(v[0])], `${id} ${nodeId} → ${v[0]}`).toBeDefined();
+        }
+      }
+    }
+  });
+
+  it("saves the splat and the mesh through SaveGLB's one input, `mesh`", () => {
+    // ComfyUI 0.37's SaveGLB takes any 3D file on `mesh`; a `model_3d` key is
+    // refused at queue time (the splat save was wired that way first).
+    const g = graphOf('idol-image-to-3d');
+    const saves = Object.values(g).filter((n) => n.class_type === 'SaveGLB');
+    expect(saves).toHaveLength(2);
+    for (const s of saves) {
+      expect(Object.keys(s.inputs).sort()).toEqual(['filename_prefix', 'mesh']);
+    }
+    expect(saves.map((s) => s.inputs.mesh)).toEqual(
+      expect.arrayContaining([
+        ['92', 0],
+        ['76', 0],
+      ]),
+    );
+  });
+
+  it("frames the picture with ComfyUI's own input names: a 1-pixel erode, a 1024² square", () => {
+    // MEASURED 2026-11-17: `margin`/`resolution` were refused ("Required input
+    // is missing: size, erode_radius") and nothing ran.
+    for (const id of ['idol-image-to-3d', 'idol-image-to-3d-full']) {
+      const pre = graphOf(id)['4'];
+      expect(pre?.class_type).toBe('TripoSplatPreprocessImage');
+      expect(pre?.inputs).toEqual({ image: ['1', 0], mask: ['3', 0], erode_radius: 1, size: 1024 });
+    }
+  });
+
+  it('meshes the splat at the measured setting: level 0.2, 20 smoothing passes, a 256 grid', () => {
+    expect(graphOf('idol-image-to-3d')['76']?.inputs).toMatchObject({
+      level: 0.2,
+      smooth: 20,
+      resolution: 256,
+    });
+  });
+
+  it('Turbo samples 5 steps with its LoRA and no guidance; the full model 20 at cfg 3', () => {
+    const turbo = graphOf('idol-image-to-3d');
+    expect(turbo['30']?.class_type).toBe('LoraLoaderModelOnly');
+    expect(turbo['6']?.inputs).toMatchObject({ steps: 5, cfg: 1.0, model: ['30', 0] });
+    const full = graphOf('idol-image-to-3d-full');
+    expect(full['30']).toBeUndefined();
+    expect(full['6']?.inputs).toMatchObject({ steps: 20, cfg: 3.0, model: ['16', 0] });
+  });
+});

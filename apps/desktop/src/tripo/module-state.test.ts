@@ -119,6 +119,8 @@ describe('the ComfyUI path — image → 3D with nothing to build', () => {
     approxGB: ready ? 0 : 15.5,
     pixal3dWeightsReady: false,
     pixal3dGB: 6.8,
+    idolWeightsReady: false,
+    idolGB: 3.8,
   });
 
   it('makes a studio with no engine usable when ComfyUI and the weights are there', () => {

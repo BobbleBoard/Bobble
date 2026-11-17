@@ -71,6 +71,10 @@ function glbMaterialMaps(file) {
     metallicRoughness: has((m) => m.pbrMetallicRoughness?.metallicRoughnessTexture),
     normal: has((m) => m.normalTexture),
     occlusion: has((m) => m.occlusionTexture),
+    // A mesh made from a splat (Idol) is coloured per vertex, not by a texture.
+    vertexColours: (json.meshes ?? []).some((m) =>
+      (m.primitives ?? []).some((p) => p.attributes?.COLOR_0 !== undefined),
+    ),
   };
 }
 
@@ -105,7 +109,14 @@ try {
     'catalog:',
     JSON.stringify({ engineReady: catalog.engineReady, comfy: catalog.comfy }),
   );
-  check(catalog.comfy?.ready === true, 'the ComfyUI 3D path reports ready (runtime + weights)');
+  if (process.env.MODEL === 'idol') {
+    check(
+      catalog.comfy?.runtimeReady === true && catalog.comfy?.idolWeightsReady === true,
+      "ComfyUI and Idol's weights report ready",
+    );
+  } else {
+    check(catalog.comfy?.ready === true, 'the ComfyUI 3D path reports ready (runtime + weights)');
+  }
   await shot('01-studio');
 
   // Ask for the model on the ComfyUI engine and watch the job stream.
@@ -174,7 +185,11 @@ try {
     // The material the file actually carries, read from its JSON chunk.
     const maps = glbMaterialMaps(glb);
     console.log(`material maps: ${JSON.stringify(maps)}`);
-    if (FINISH === 'grey') {
+    if (MODEL === 'idol') {
+      // Idol has one finish: SplatToMesh's vertex colours, no texture at all.
+      check(maps.vertexColours, 'idol: the mesh carries vertex colours (COLOR_0)');
+      check(maps.textures === 0, 'idol: no textures');
+    } else if (FINISH === 'grey') {
       check(maps.textures === 0, 'grey: the GLB carries no textures at all');
     } else if (FINISH === 'color') {
       check(maps.baseColor, 'colour: a base colour texture');

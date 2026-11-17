@@ -26,15 +26,18 @@ export function StudioEngineChip(): JSX.Element {
   const genModel = useTripoStore((s) => s.genModel);
   const engineCore =
     engineReady && CORE_MODULE_MODELS.every((id) => models.find((m) => m.id === id)?.installed);
-  // Pixal3D is ComfyUI's model — the chip says so even with the engine installed.
-  const pixal = genModel === 'pixal3d';
+  // Pixal3D and Idol are ComfyUI's models — the chip says so even with the engine installed.
+  const idol = genModel === 'idol';
+  const pixal = genModel === 'pixal3d' || idol;
+  const name = idol ? 'Idol' : 'Pixal3D';
+  const weightsReady = idol ? comfy?.idolWeightsReady : comfy?.pixal3dWeightsReady;
   const engine =
     engineCore && !pixal
       ? 'Bobble 3D engine'
-      : comfy?.runtimeReady === true && (pixal ? comfy.pixal3dWeightsReady : comfy.weightsReady)
-        ? `ComfyUI · ${pixal ? 'Pixal3D' : 'TRELLIS.2'}`
+      : comfy?.runtimeReady === true && (pixal ? weightsReady === true : comfy.weightsReady)
+        ? `ComfyUI · ${pixal ? name : 'TRELLIS.2'}`
         : pixal
-          ? 'Pixal3D · needs its weights'
+          ? `${name} · needs its weights`
           : 'No engine yet';
 
   // Steps a second, from the last two distinct step readings.

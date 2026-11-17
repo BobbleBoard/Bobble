@@ -1011,6 +1011,120 @@ const IMAGE_TO_3D_GREY_PARAM_MAP = {
 } as const;
 
 /**
+ * IDOL: one picture to a 3D Gaussian splat in seconds, then a coloured mesh.
+ *
+ * The user (2026-11-15): "this could be a really good fast 3d option", then "it
+ * seems like it should be very doable to get a mesh and run quad retopo on
+ * idol". Idol (Speri Labs, Apache-2.0) is Comfy-Org's TripoSplat fine-tune, so
+ * ComfyUI 0.37 already has every node: BiRefNet cuts the subject out →
+ * TripoSplatPreprocessImage frames it at 1024² → DINOv3 ViT-H+ and the FLUX.2
+ * VAE encoder condition a 370M DiT → one sampler → the octree + Gaussian
+ * decoders write 262,144 Gaussians → SplatToMesh (density grid, surface nets,
+ * the inner wall dropped, colour sharpened) → a vertex-coloured GLB. The splat
+ * itself is kept beside it as a standard 3DGS .ply.
+ *
+ * The upstream template (`3d_idol_image_to_gaussian_splat.json`) samples 20
+ * steps at cfg 3. TURBO swaps in Idol Turbo's slow-phase LoRA (speridlabs/
+ * idol-turbo, 60 MB): 5 steps, no guidance pass — its own card's "simple" path.
+ *
+ * The mesh is the studio's like any other: Retopologize gives it quads, and the
+ * bake reads its vertex colours (_texbake), so the colour survives.
+ */
+function idolImageTo3dGraph(turbo: boolean): ComfyGraph {
+  return {
+    '1': { class_type: 'LoadImage', inputs: { image: '' } },
+    '2': {
+      class_type: 'LoadBackgroundRemovalModel',
+      inputs: { bg_removal_name: 'birefnet.safetensors' },
+    },
+    '3': {
+      class_type: 'RemoveBackground',
+      inputs: { bg_removal_model: ['2', 0], image: ['1', 0] },
+    },
+    '4': {
+      class_type: 'TripoSplatPreprocessImage',
+      // ComfyUI 0.37's names: the matte eroded by a pixel, a 1024² square (the
+      // size Idol was trained at). `margin`/`resolution` are refused at queue time.
+      inputs: { image: ['1', 0], mask: ['3', 0], erode_radius: 1, size: 1024 },
+    },
+    '16': {
+      class_type: 'UNETLoader',
+      inputs: { unet_name: 'idol_fp16.safetensors', weight_dtype: 'default' },
+    },
+    ...(turbo
+      ? {
+          '30': {
+            class_type: 'LoraLoaderModelOnly',
+            inputs: {
+              model: ['16', 0],
+              lora_name: 'idol_turbo_slow_comfy.safetensors',
+              strength_model: 1.0,
+            },
+          },
+        }
+      : {}),
+    '7': {
+      class_type: 'CLIPVisionLoader',
+      inputs: { clip_name: 'dino_v3_vit_h_bf16.safetensors' },
+    },
+    '8': { class_type: 'VAELoader', inputs: { vae_name: 'flux2-vae.safetensors' } },
+    '11': { class_type: 'VAELoader', inputs: { vae_name: 'idol_decoder_fp16.safetensors' } },
+    '24': {
+      class_type: 'TripoSplatConditioning',
+      inputs: { clip_vision: ['7', 0], vae: ['8', 0], image: ['4', 0] },
+    },
+    '6': {
+      class_type: 'KSampler',
+      inputs: {
+        model: turbo ? ['30', 0] : ['16', 0],
+        positive: ['24', 0],
+        negative: ['24', 1],
+        latent_image: ['24', 2],
+        seed: 46,
+        steps: turbo ? 5 : 20,
+        cfg: turbo ? 1.0 : 3.0,
+        sampler_name: 'dpmpp_2m',
+        scheduler: 'simple',
+        denoise: 1.0,
+      },
+    },
+    '55': {
+      class_type: 'VAEDecodeTripoSplat',
+      inputs: { samples: ['6', 0], vae: ['11', 0], num_gaussians: 262_144, seed: 0 },
+    },
+    '92': { class_type: 'SplatToFile3D', inputs: { splat: ['55', 0], format: 'ply' } },
+    // SaveGLB's one input is named `mesh` but takes any 3D file, a splat .ply too.
+    '51': {
+      class_type: 'SaveGLB',
+      inputs: { mesh: ['92', 0], filename_prefix: 'pi-idol-splat' },
+    },
+    /*
+     * MEASURED 2026-11-17 (a mug and a pear, Turbo): at level 0.6 the surface is
+     * a shell full of holes, 3–5M triangles. Level 0.2, 20 smoothing passes on a
+     * 256 grid closes most of them at about half the triangles (2.3M), and each
+     * variant re-meshes in 6–15 s once the splat is cached. Still rough: quad
+     * retopology keeps the roughness.
+     */
+    '76': {
+      class_type: 'SplatToMesh',
+      inputs: {
+        splat: ['55', 0],
+        resolution: 256,
+        kernel: 5,
+        smooth: 20,
+        level: 0.2,
+        min_component: 500,
+        min_opacity: 0.02,
+        color_sharpen: 2.0,
+      },
+    },
+    '67': { class_type: 'SaveGLB', inputs: { mesh: ['76', 0], filename_prefix: 'pi-idol' } },
+  };
+}
+
+const IDOL_PARAM_MAP = { image: '1.inputs.image', seed: '6.inputs.seed' } as const;
+
+/**
  * The template a 3D catalog entry's `workflowTemplate` becomes for a finish:
  * the entry names the PBR graph; colour and grey are its siblings.
  */
@@ -1212,6 +1326,27 @@ export const WORKFLOW_TEMPLATES: Readonly<Record<string, WorkflowTemplate>> = {
     id: 'pixal3d-image-to-3d-grey',
     graph: trellis2ImageTo3dGraph('pixal3d', 'grey'),
     paramMap: IMAGE_TO_3D_GREY_PARAM_MAP,
+  },
+  // Idol has one finish — a vertex-coloured mesh — so every finish names it.
+  'idol-image-to-3d': {
+    id: 'idol-image-to-3d',
+    graph: idolImageTo3dGraph(true),
+    paramMap: IDOL_PARAM_MAP,
+  },
+  'idol-image-to-3d-color': {
+    id: 'idol-image-to-3d-color',
+    graph: idolImageTo3dGraph(true),
+    paramMap: IDOL_PARAM_MAP,
+  },
+  'idol-image-to-3d-grey': {
+    id: 'idol-image-to-3d-grey',
+    graph: idolImageTo3dGraph(true),
+    paramMap: IDOL_PARAM_MAP,
+  },
+  'idol-image-to-3d-full': {
+    id: 'idol-image-to-3d-full',
+    graph: idolImageTo3dGraph(false),
+    paramMap: IDOL_PARAM_MAP,
   },
 };
 

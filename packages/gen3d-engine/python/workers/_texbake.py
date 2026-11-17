@@ -147,6 +147,42 @@ def sample_source(
     return np.clip(blended, 0, 255).astype(np.uint8)
 
 
+def vertex_colour_source(mesh: trimesh.Trimesh) -> np.ndarray | None:
+    """A source's per-vertex RGB (uint8), when its colour lives on the vertices.
+
+    A mesh made from a Gaussian splat (_splatmesh) has no atlas at all: its
+    colour is COLOR_0, one value per vertex. None when it has none.
+    """
+    visual = getattr(mesh, "visual", None)
+    if getattr(visual, "kind", None) != "vertex":
+        return None
+    vc = np.asarray(visual.vertex_colors)
+    if vc.ndim != 2 or len(vc) != len(mesh.vertices):
+        return None
+    # glTF's COLOR_0 is LINEAR (ComfyUI's SplatToMesh converts its sRGB splat
+    # colours to linear before writing it); a baseColorTexture is sRGB. Baked as
+    # they are, the colours come out dark — the studio's old "sRGB twice" trap
+    # in the other direction.
+    lin = vc[:, :3].astype(np.float32) / 255.0
+    srgb = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.power(lin, 1 / 2.4) - 0.055)
+    return np.clip(np.round(srgb * 255.0), 0, 255).astype(np.uint8)
+
+
+def sample_vertex_colours(source: trimesh.Trimesh, colours: np.ndarray, points: np.ndarray, *, neighbours: int = 8) -> np.ndarray:
+    """Colour at each 3D point from the k nearest source vertices, inverse-distance blended."""
+    from scipy.spatial import cKDTree
+
+    tree = cKDTree(np.asarray(source.vertices, dtype=np.float64))
+    k = min(neighbours, len(source.vertices))
+    dist, idx = tree.query(points, k=k, workers=-1)
+    if k == 1:
+        dist, idx = dist[:, None], idx[:, None]
+    weight = 1.0 / np.maximum(dist, 1e-9) ** 2
+    weight /= weight.sum(axis=1, keepdims=True)
+    blended = (colours[idx].astype(np.float32) * weight[:, :, None]).sum(axis=1)
+    return np.clip(blended, 0, 255).astype(np.uint8)
+
+
 def bake(
     source: trimesh.Trimesh,
     target: trimesh.Trimesh,
@@ -162,7 +198,8 @@ def bake(
     """
     say = log or (lambda _m: None)
     uv_src, image = base_colour(source)
-    if uv_src is None:
+    vcolours = vertex_colour_source(source) if uv_src is None else None
+    if uv_src is None and vcolours is None:
         return None
     try:
         import xatlas
@@ -189,7 +226,10 @@ def bake(
     say(f"Baking {covered:,} texels from the original surface…")
 
     rgb = np.zeros((size, size, 3), dtype=np.uint8)
-    rgb[mask] = sample_source(source, uv_src, image, pos[mask])
+    if vcolours is not None:
+        rgb[mask] = sample_vertex_colours(source, vcolours, pos[mask])
+    else:
+        rgb[mask] = sample_source(source, uv_src, image, pos[mask])
 
     # Flood the gaps between charts outward from the nearest baked texel. A
     # bilinear fetch near a chart edge reaches past it, and unpainted black

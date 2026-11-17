@@ -984,7 +984,16 @@ async function admitSidecarJob(
 const COMFY_3D_MODEL_IDS: Readonly<Record<Gen3dGeometryModel, string>> = {
   trellis2: 'trellis2-comfy',
   pixal3d: 'pixal3d-comfy',
+  idol: 'idol-comfy',
 };
+
+/** GB a catalog entry's weights weigh, one decimal. */
+function weightsGB(id: string): number {
+  const m = getModel(id);
+  return m === undefined
+    ? 0
+    : Math.round(((m.weights ?? []).reduce((n, f) => n + (f.bytes ?? 0), 0) / 1e9) * 10) / 10;
+}
 
 export function comfy3dInfo(): Comfy3dInfo {
   const model = default3dModel();
@@ -992,6 +1001,7 @@ export function comfy3dInfo(): Comfy3dInfo {
   const weightsReady = weightsPresent(model);
   const weightGB = (model.weights ?? []).reduce((n, f) => n + (f.bytes ?? 0), 0) / 1e9;
   const pixal = getModel(COMFY_3D_MODEL_IDS.pixal3d);
+  const idol = getModel(COMFY_3D_MODEL_IDS.idol);
   return {
     runtimeReady,
     weightsReady,
@@ -1005,6 +1015,8 @@ export function comfy3dInfo(): Comfy3dInfo {
         ? 0
         : Math.round(((pixal.weights ?? []).reduce((n, f) => n + (f.bytes ?? 0), 0) / 1e9) * 10) /
           10,
+    idolWeightsReady: idol !== undefined && weightsPresent(idol),
+    idolGB: weightsGB(COMFY_3D_MODEL_IDS.idol),
   };
 }
 
@@ -1026,8 +1038,13 @@ const COMFY_3D_PHASES = [
   { label: 'Shape', steps: 20 },
   { label: 'Texture', steps: 12 },
 ] as const;
-/** A grey model has no texture sampler — two phases, not three. */
-function comfy3dPhases(finish: Gen3dFinish): readonly { label: string; steps: number }[] {
+/** A grey model has no texture sampler — two phases, not three. Idol has one:
+ * its splat (5 steps with the Turbo LoRA), then SplatToMesh. */
+function comfy3dPhases(
+  finish: Gen3dFinish,
+  model: Gen3dGeometryModel = 'trellis2',
+): readonly { label: string; steps: number }[] {
+  if (model === 'idol') return [{ label: 'Splat', steps: 5 }];
   return finish === 'grey' ? COMFY_3D_PHASES.slice(0, 2) : COMFY_3D_PHASES;
 }
 
@@ -1047,7 +1064,7 @@ function runComfy3d(req: Gen3dInvokeMap['gen3d:generate']['request']): {
     };
   }
   const finish: Gen3dFinish = req.finish ?? (req.texture ? 'pbr' : 'grey');
-  const phases = comfy3dPhases(finish);
+  const phases = comfy3dPhases(finish, req.model);
   const samplerSteps = phases.reduce((n, p) => n + p.steps, 0);
   const jobId = `c3d_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const outputDir = path.join(gen3dSandboxDir(homedir()), jobId);
@@ -1120,7 +1137,12 @@ function runComfy3d(req: Gen3dInvokeMap['gen3d:generate']['request']): {
     .then(({ outputs }) => {
       const glb = outputs.find((o) => o.outputPath.toLowerCase().endsWith('.glb'));
       if (glb === undefined) throw new Error('ComfyUI finished without a model file');
-      const label = finish === 'grey' ? 'Untextured geometry' : 'Textured model';
+      const label =
+        req.model === 'idol'
+          ? 'Coloured model'
+          : finish === 'grey'
+            ? 'Untextured geometry'
+            : 'Textured model';
       broadcast('gen3d:job', {
         jobId,
         stage: finish === 'grey' ? 'geometry' : 'texture',
@@ -1309,10 +1331,11 @@ const handlers: IpcHandlers<Gen3dInvokeMap & DictationInvokeMap> = {
      * for by name); ComfyUI otherwise — a fresh Mac's first model comes out of
      * the path that needs nothing built. `engine: 'comfy'` picks it outright.
      */
-    // Pixal3D has no engine port — it is ComfyUI's, whichever engine is installed.
+    // Pixal3D and Idol have no engine port — they are ComfyUI's, whichever engine is installed.
     const useComfy =
       req.engine === 'comfy' ||
       req.model === 'pixal3d' ||
+      req.model === 'idol' ||
       (req.engine === undefined && !sidecarCoreInstalled());
     if (useComfy) return runComfy3d(req);
     // A grey finish is an untextured run; colour/PBR decide what the bake writes.
