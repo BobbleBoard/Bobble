@@ -36,6 +36,19 @@ const WEIGHTS = Object.fromEntries(
     .map(([f, w]) => [f, Number(w)]),
 );
 const BRIEF_MARK = '# Before you start';
+/* The max-effort brief (brief-max.md) is cut the same way. */
+const BRIEF_MARKS = [BRIEF_MARK, '# How to work (max effort)'];
+/*
+ * THE MAC'S COMMAND LIST. The box gym (boxgym/run.mjs) runs where some commands
+ * cannot load (mac, chrome, blender, godot, 3d, media, motion, svg, diagram), so a
+ * sample's list is set to what the app on the Mac shows — the prompt the tuned
+ * model will actually get.
+ */
+const MAC_COMMANDS = process.env.MAC_COMMANDS ??
+  'browser, mac, chrome, web, media, motion, svg, diagram, chart, math, office, 3d, blender, godot, coordinate, machine, see';
+/** design selection: wasted steps first, then measured gains (SELECT=design). */
+const SELECT = process.env.SELECT ?? 'fewest';
+const MAX_IDLE = Number(process.env.MAX_IDLE ?? 3);
 const NAMING = /^Before continuing, respond with ONLY a JSON object naming this conversation/;
 
 const split = new Map(
@@ -122,8 +135,14 @@ function conversation(runDir) {
   const out = [];
   for (const m of messages) {
     if (m.role === 'system') {
-      const full = textOf(m.content).split(`\n\n${BRIEF_MARK}`)[0];
-      out.push({ role: 'system', content: compactPrompt(full) });
+      let full = textOf(m.content);
+      for (const mark of BRIEF_MARKS) full = full.split(`\n\n${mark}`)[0];
+      // Already the short prompt (PROMPT=compact runs): keep it, with the Mac's list.
+      const short = /^Commands \(run with bash\):/m.test(full) ? full : compactPrompt(full);
+      out.push({
+        role: 'system',
+        content: short.replace(/^Commands \(run with bash\): .*$/m, `Commands (run with bash): ${MAC_COMMANDS}.`),
+      });
     } else if (m.role === 'assistant') {
       const a = { role: 'assistant', content: scrub(textOf(m.content)) };
       if (typeof m.reasoning_content === 'string' && m.reasoning_content !== '')
@@ -204,14 +223,68 @@ for (const root of RUNS) {
 const byTask = new Map();
 for (const r of runs) byTask.set(r.task, [...(byTask.get(r.task) ?? []), r]);
 
+/**
+ * A step that neither changes the deliverable nor measures it: the user (2026-11-17)
+ * — "it is actively very bad for it to be working without improving the deliverable
+ * at all for much time". write/edit change it; `see`, `coordinate present` and the
+ * other commands measure or ship it; re-reading a file, grep, wc, echo, ls, a print
+ * from python do neither.
+ */
+export function idleSteps(calls) {
+  let idle = 0;
+  for (const c of calls) {
+    if (c.name === 'write' || c.name === 'edit') continue;
+    if (c.name === 'read') {
+      idle++;
+      continue;
+    }
+    const cmd = (c.command ?? '').trim();
+    if (/^(see|coordinate|chart|math|diagram|office inspect|web|browser)\b/.test(cmd)) continue;
+    if (/^(python3?|node)\b[^\n]*\.(py|js|mjs)\b/.test(cmd) && !/-c\s/.test(cmd)) continue; // running the thing
+    idle++;
+  }
+  return idle;
+}
+
+/** How many times a measurement came back better than the one before it. */
+function gains(runDir) {
+  const f = path.join(runDir, 'session.jsonl');
+  if (!existsSync(f)) return 0;
+  const counts = [];
+  for (const line of readFileSync(f, 'utf8').split('\n')) {
+    if (!line.includes('Problems')) continue;
+    try {
+      const m = JSON.parse(line).message;
+      if (m?.role !== 'toolResult') continue;
+      const t = (m.content ?? []).map((c) => c.text ?? '').join('\n');
+      const k = /Problems \((\d+)\)/.exec(t);
+      if (/Problems/.test(t)) counts.push(k ? Number(k[1]) : 0);
+    } catch {
+      /* partial */
+    }
+  }
+  let g = 0;
+  for (let i = 1; i < counts.length; i++) if (counts[i] < counts[i - 1]) g++;
+  return g;
+}
+
 const lines = [];
 const stats = { tasks: 0, samples: 0, calls: 0, skipped: 0, byFamily: {} };
 for (const [task, rs] of byTask) {
-  rs.sort((a, b) => a.calls.length - b.calls.length || a.secs - b.secs);
+  if (SELECT === 'design') {
+    for (const r of rs) {
+      r.idle = idleSteps(r.calls);
+      r.gains = gains(r.dir);
+    }
+    rs.sort((a, b) => a.idle - b.idle || b.gains - a.gains || a.secs - b.secs);
+  } else {
+    rs.sort((a, b) => a.calls.length - b.calls.length || a.secs - b.secs);
+  }
   const best = rs[0].calls.length;
   let kept = 0;
   for (const r of rs) {
-    if (kept >= PER_TASK || r.calls.length > best + 1) break;
+    if (kept >= PER_TASK) break;
+    if (SELECT === 'design' ? r.idle > MAX_IDLE : r.calls.length > best + 1) break;
     const conv = conversation(r.dir);
     if (conv === null) {
       stats.skipped++;
@@ -224,7 +297,14 @@ for (const [task, rs] of byTask) {
     }
     const line = JSON.stringify({
       ...conv,
-      meta: { task, family: r.family, run: r.id, calls: r.calls.length, secs: r.secs },
+      meta: {
+        task,
+        family: r.family,
+        run: r.id,
+        calls: r.calls.length,
+        secs: r.secs,
+        ...(r.idle !== undefined ? { idle: r.idle, gains: r.gains } : {}),
+      },
     });
     for (let w = 0; w < (WEIGHTS[r.family] ?? 1); w++) lines.push(line);
     kept++;

@@ -107,6 +107,19 @@ export function verifyRun(verify = {}, run) {
   const presented =
     cmds.some((c) => /\bpresent\b/.test(c)) || run.calls.some((c) => /present/.test(c.name));
   if (verify.present === true && !presented) reasons.push('not presented');
+  // The max-effort checks (make_design.py): it measured its own work, test-drove
+  // it, and the gym's last look of the finished file found nothing wrong.
+  const looks = cmds.filter((c) => /^\s*see\b/.test(c) || /(^|[;&|]\s*)see\s/.test(c)).length;
+  if (verify.minLooks !== undefined && looks < verify.minLooks)
+    reasons.push(`looked at it ${looks} time(s), wanted ${verify.minLooks}+`);
+  if (verify.clicks !== undefined) {
+    const clicks = cmds.filter((c) => /\bsee\b[^\n]*--click/.test(c)).length;
+    if (clicks < verify.clicks) reasons.push(`test-drove it with ${clicks} click(s), wanted ${verify.clicks}+`);
+  }
+  if (verify.lookClean === true) {
+    if (run.finalLook == null) reasons.push('no finished page or drawing to look at');
+    else if (run.finalLook.problems > 0) reasons.push(`the last look found ${run.finalLook.problems} problem(s)`);
+  }
   const files = filesUnder(run.workspace);
   for (const want of verify.files ?? []) {
     const cands = files.filter((f) => re(want.match).test(f.rel));
