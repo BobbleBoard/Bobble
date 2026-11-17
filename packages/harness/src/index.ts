@@ -29,7 +29,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { currentAppleToolName } from '@bobble/mac-connectors/tool-names';
-import { isElidedArgument } from '@bobble/provider-llamacpp';
+import { isElidedArgument, serverCanSeeImages } from '@bobble/provider-llamacpp';
 import type {
   ExtensionAPI,
   ExtensionCommandContext,
@@ -1275,6 +1275,17 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     return narrowed;
   }
   const toolCliMode = process.env.BOBBLE_TOOL_CLI === '1';
+  /*
+   * NO TEMPLATES FOR THE TUNED MODEL. The user (2026-11-17): "no template stuff at
+   * all, for anything anymore … for the trained model(s) it doesn't use any
+   * templates for anything, office slides docs etc, motion whatever". The guards
+   * below that answer hand-made work with a template tool (office make, chart,
+   * math, diagram, OmniSVG, godot new) were a crutch for untrained models; with the
+   * short prompt (or BOBBLE_NO_TEMPLATES=1) they stand aside and the model writes
+   * the thing itself. tools/harness-train/MAX-EFFORT.md.
+   */
+  const templatesOff =
+    promptMode(process.env) === 'compact' || process.env.BOBBLE_NO_TEMPLATES === '1';
   /** The call in flight, so a result can tell whether it is a verbatim repeat. */
   let lastCallInput: { tool: string; input: unknown } | null = null;
   /* The user: what the model actually looked at, per session — see ./modality.ts.
@@ -2925,6 +2936,18 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   if (readSubagentDepth(process.env) === 0) {
     registerPresentTool(pi, {
       bridge: presentBridgeFromEnv(),
+      // A model that cannot see the screenshot gets a page or drawing as `look`'s words.
+      canSeeImages: serverCanSeeImages,
+      seeText: async (abs) => {
+        const look = sharedTool('see');
+        if (look === undefined) return null;
+        const r = (await look.execute('present-look', { path: abs })) as {
+          content?: { type: string; text?: string }[];
+          details?: { ok?: boolean };
+        };
+        if (r.details?.ok === false) return null;
+        return (r.content ?? []).map((c) => c.text ?? '').join('\n').trim() || null;
+      },
       // A relative path means the working folder — the one `write` just used.
       resolvePath: (p) => join(liveRoot(), p),
       readText: (p) => readFile(p, 'utf8').catch(() => null),
@@ -4606,7 +4629,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         const lineHead = cmd.trim().split(/\s+/, 2).join(' ');
         const fileLine =
           lineHead === cliCommandForTool?.('write') || lineHead === cliCommandForTool?.('edit');
-        const officeAvailable = pi.getAllTools().some((t) => t.name === OFFICE_MAKE_TOOL);
+        const officeAvailable =
+          !templatesOff && pi.getAllTools().some((t) => t.name === OFFICE_MAKE_TOOL);
         const handmadeOffice = fileLine
           ? null
           : isHandmadeOffice({ content: cmd, officeAvailable });
@@ -4625,7 +4649,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         if (chartScriptRefused === cmd) {
           chartScriptRefused = null;
         } else if (!fileLine) {
-          const chartAvailable = pi.getAllTools().some((t) => t.name === CHART_TOOL);
+          const chartAvailable =
+            !templatesOff && pi.getAllTools().some((t) => t.name === CHART_TOOL);
           const handmadeChart = isHandmadeChart({ content: cmd, chartAvailable });
           if (handmadeChart !== null) {
             chartScriptRefused = cmd;
@@ -4645,7 +4670,11 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
          */
         if (mathSvgRefused === cmd) {
           mathSvgRefused = null;
-        } else if (!fileLine && pi.getAllTools().some((t) => t.name === MATH_TOOL)) {
+        } else if (
+          !fileLine &&
+          !templatesOff &&
+          pi.getAllTools().some((t) => t.name === MATH_TOOL)
+        ) {
           const drawn = bashWrites(cmd).find(
             (w) => /\.svg$/i.test(w.path) && mathFigureMarkup(w.body ?? cmd),
           );
@@ -4776,7 +4805,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         const refused = newGodotProjectRefusal({
           path: p,
           exists: existsSync(isAbsolute(p) ? p : join(root, p)),
-          godotNew: pi.getAllTools().some((t) => t.name === 'godot_new'),
+          godotNew: !templatesOff && pi.getAllTools().some((t) => t.name === 'godot_new'),
           command: cliCommandForTool?.('godot_new') ?? 'godot_new',
         });
         if (refused !== null) {
@@ -4792,12 +4821,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         edits?: { newText?: unknown }[];
       };
       const tools = pi.getAllTools();
-      const svgCommandAvailable = tools.some((t) => t.name === 'generate_svg');
+      const svgCommandAvailable = !templatesOff && tools.some((t) => t.name === 'generate_svg');
       /* The diagram tool draws what used to be refused toward OmniSVG — boxes,
          arrows and labels (handwritten-svg.ts, VQ-10) — so its presence alone
          is reason to look at an SVG write. */
-      const diagramAvailable = tools.some((t) => t.name === DIAGRAM_TOOL);
-      const mathAvailable = tools.some((t) => t.name === MATH_TOOL);
+      const diagramAvailable = !templatesOff && tools.some((t) => t.name === DIAGRAM_TOOL);
+      const mathAvailable = !templatesOff && tools.some((t) => t.name === MATH_TOOL);
       /* Which generators exist RIGHT NOW. With generation off there is nothing
          to redirect a script to, and the script is the only way the model has. */
       const generators = new Set<MediaKind>();
@@ -4816,8 +4845,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
        * this one about whether a generator for THAT modality exists — and the
        * chart one about `chart`, which a `file write` line is left to (above).
        */
-      const officeAvailable = tools.some((t) => t.name === OFFICE_MAKE_TOOL);
-      const chartAvailable = tools.some((t) => t.name === CHART_TOOL);
+      const officeAvailable = !templatesOff && tools.some((t) => t.name === OFFICE_MAKE_TOOL);
+      const chartAvailable = !templatesOff && tools.some((t) => t.name === CHART_TOOL);
       if (
         typeof input.path === 'string' &&
         (svgCommandAvailable ||

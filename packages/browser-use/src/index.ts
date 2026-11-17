@@ -16,11 +16,14 @@
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import { BrowserAgentClient } from './bridge-client.js';
 import { registerCanvasContext } from './canvas-context.js';
+import { lookBackendFromEnv, registerLookTool } from './look/tool.js';
 import { type BrowserUseOptions, registerBrowserUseTools } from './tools.js';
 
 export * from './bridge-client.js';
 export * from './canvas-context.js';
 export * from './format.js';
+export * from './look/report.js';
+export { LOOK_TOOL, lookBackendFromEnv, lookUrl, registerLookTool } from './look/tool.js';
 export * from './perception.js';
 export * from './protocol.js';
 export * from './tools.js';
@@ -34,6 +37,8 @@ export function registerBrowserUse(pi: ExtensionAPI, options: BrowserUseOptions)
 export default function activate(pi: ExtensionAPI): void {
   const bridge = BrowserAgentClient.fromEnv();
   registerBrowserUseTools(pi, { bridge });
+  // `look`: a page or drawing as words — through this bridge, or Playwright where there is no app.
+  registerLookTool(pi, lookBackendFromEnv(bridge));
   // Canvas-awareness: only when running inside Pi Desktop (bridge present) is
   // there a canvas to report. The same token-authed socket serves getCanvasState.
   if (bridge !== null) registerCanvasContext(pi, bridge);

@@ -99,9 +99,29 @@ export const TOOL_CLI_MACHINE_GROUP: CliGroupSpec = {
   tools: ['python_run', 'spotlight_search'],
 };
 
+/**
+ * `see` — A PAGE OR A DRAWING AS WORDS. (Not `look`: that is /usr/bin/look.)
+ *
+ * The user (2026-11-17): the tuned model should "steadily improve by iteration …
+ * test / test drive … always doing something that has measurable use". A model
+ * with no vision can only iterate on a measurement it reads, so every visual
+ * thing it makes needs one command that says what is on it and what is wrong
+ * (browser-use/src/look). Its own group: it is for everything visual, not a
+ * browser errand.
+ */
+export const TOOL_CLI_LOOK_GROUP: CliGroupSpec = {
+  name: 'see',
+  summary:
+    'See a page or drawing you made as words: what is on it, and every problem a person ' +
+    'would notice (cut-off, overlapping or unreadable text, empty stretches, broken links), ' +
+    'or press a control first with --click.',
+  tools: ['see'],
+};
+
 export const TOOL_CLI_EXTRA_GROUPS: readonly CliGroupSpec[] = [
   TOOL_CLI_COORDINATE_GROUP,
   TOOL_CLI_MACHINE_GROUP,
+  TOOL_CLI_LOOK_GROUP,
   /*
    * THE FENCED FILE TOOLS, BY NAME.
    *

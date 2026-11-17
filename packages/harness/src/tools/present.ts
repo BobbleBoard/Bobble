@@ -254,6 +254,13 @@ export interface PresentToolDeps {
   readonly chatText?: () => string;
   /** The names in a folder, for a path given without its extension. */
   readonly listDir?: (dir: string) => Promise<readonly string[]>;
+  /** Whether the model can see the screenshot the preview attaches. */
+  readonly canSeeImages?: () => boolean;
+  /**
+   * A page or drawing as words (the `look` command), for a model that cannot see
+   * the screenshot. Null when there is nothing to render with.
+   */
+  readonly seeText?: (absPath: string) => Promise<string | null>;
 }
 
 /**
@@ -483,7 +490,23 @@ export function registerPresentTool(pi: ExtensionAPI, deps: PresentToolDeps): vo
         `Preview: ${plan.because}.`,
       ].join(' ');
       content.push({ type: 'text', text: head });
-      if (preview.imageBase64 !== undefined) {
+      /*
+       * A BLIND MODEL GETS THE PAGE IN WORDS. The screenshot is the preview for a
+       * model that sees; Spark-X2.6 does not, and what it got instead was "an
+       * image was attached here, but it could not be shown to you". The user
+       * (2026-11-17) wants the tuned model to check and improve what it made; for
+       * a page or a drawing the check is `look`, so that is the preview.
+       */
+      const blindLook =
+        deps.canSeeImages !== undefined &&
+        !deps.canSeeImages() &&
+        deps.seeText !== undefined &&
+        /\.(html?|svg)$/i.test(resolved)
+          ? await deps.seeText(resolved).catch(() => null)
+          : null;
+      if (blindLook !== null) {
+        content.push({ type: 'text', text: `What it shows, measured (\`see\`):\n${blindLook}` });
+      } else if (preview.imageBase64 !== undefined) {
         content.push({
           type: 'image',
           data: preview.imageBase64,

@@ -10,6 +10,7 @@
  * present is unavailable rather than pretending to have shown the user anything.
  */
 
+import { appendFileSync } from 'node:fs';
 import net from 'node:net';
 import type {
   DiagramRenderReply,
@@ -81,6 +82,23 @@ export function presentBridgeFromEnv(
 ): PresentBridge | null {
   const socketPath = env[SOCK_ENV];
   const token = env[TOKEN_ENV];
+  /*
+   * NO APP, BUT A RECORD. The training box's gym (tools/harness-train/boxgym) runs
+   * pi with no window, and `present` — the habit it trains — answered "unavailable
+   * outside the desktop app". With BOBBLE_PRESENT_RECORD set, a show is appended
+   * to that file and the model gets the app's own words back, without the
+   * screenshot a text-only model never sees anyway.
+   */
+  const record = env.BOBBLE_PRESENT_RECORD;
+  if ((socketPath === undefined || token === undefined) && record !== undefined && record !== '') {
+    return {
+      show: async (req) => {
+        appendFileSync(record, `${JSON.stringify({ at: Date.now(), ...req })}\n`);
+        return { ok: true };
+      },
+      preview: async () => ({}),
+    };
+  }
   if (socketPath === undefined || token === undefined) return null;
   if (socketPath.length === 0 || token.length === 0) return null;
   return {
