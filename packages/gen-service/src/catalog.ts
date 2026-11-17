@@ -1334,7 +1334,7 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
       paramMap: { image: '1.inputs.image', seed: '6.inputs.seed' },
     },
     notes:
-      "Idol (Speri Labs, Apache-2.0): one picture to a 3D Gaussian splat — up to a million Gaussians, the unseen sides included — made into a vertex-coloured mesh by ComfyUI's own SplatToMesh. Comfy-Org's ungated repack of its TripoSplat fine-tune; Idol Turbo's phase LoRA (speridlabs/idol-turbo) samples it in 5 steps with no guidance pass. The fast path: a shape in seconds to judge before a slower model, and a mesh the studio's quad retopology and bake take as it is. The DINOv3 encoder in the repack is under Meta's DINOv3 License; the FLUX.2 VAE encoder is Apache-2.0.",
+      "Idol (Speri Labs, Apache-2.0): one picture to a 3D Gaussian splat — up to a million Gaussians, the unseen sides included — made into a closed, vertex-coloured mesh the studio's quad retopology and bake take as it is. Comfy-Org's ungated repack of its TripoSplat fine-tune, sampled in 20 steps (the full model: MEASURED, Turbo's 5 made a round mug boxy and a fox a blob); Idol Turbo's phase LoRA (speridlabs/idol-turbo) stays for a quick draft. The DINOv3 encoder in the repack is under Meta's DINOv3 License; the FLUX.2 VAE encoder is Apache-2.0.",
   },
 
   // ---- 3D (direct MLX/uv workers, NOT ComfyUI on Mac; reserved) ---------

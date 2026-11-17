@@ -290,7 +290,7 @@ describe('Idol: one picture to a splat and a coloured mesh', () => {
   };
 
   it('every edge points at a node of the same graph', () => {
-    for (const id of ['idol-image-to-3d', 'idol-image-to-3d-full']) {
+    for (const id of ['idol-image-to-3d', 'idol-image-to-3d-turbo']) {
       const g = graphOf(id);
       for (const [nodeId, node] of Object.entries(g)) {
         for (const v of Object.values(node.inputs)) {
@@ -320,7 +320,7 @@ describe('Idol: one picture to a splat and a coloured mesh', () => {
   it("frames the picture with ComfyUI's own input names: a 1-pixel erode, a 1024² square", () => {
     // MEASURED 2026-11-17: `margin`/`resolution` were refused ("Required input
     // is missing: size, erode_radius") and nothing ran.
-    for (const id of ['idol-image-to-3d', 'idol-image-to-3d-full']) {
+    for (const id of ['idol-image-to-3d', 'idol-image-to-3d-turbo']) {
       const pre = graphOf(id)['4'];
       expect(pre?.class_type).toBe('TripoSplatPreprocessImage');
       expect(pre?.inputs).toEqual({ image: ['1', 0], mask: ['3', 0], erode_radius: 1, size: 1024 });
@@ -335,8 +335,11 @@ describe('Idol: one picture to a splat and a coloured mesh', () => {
     });
   });
 
-  it('Turbo samples 5 steps with its LoRA and no guidance; the full model 20 at cfg 3', () => {
-    const turbo = graphOf('idol-image-to-3d');
+  it('the full model is the default (20 steps at cfg 3); Turbo, by name, 5 with its LoRA', () => {
+    for (const id of ['idol-image-to-3d', 'idol-image-to-3d-color', 'idol-image-to-3d-grey']) {
+      expect(graphOf(id)['6']?.inputs).toMatchObject({ steps: 20, cfg: 3.0, model: ['16', 0] });
+    }
+    const turbo = graphOf('idol-image-to-3d-turbo');
     expect(turbo['30']?.class_type).toBe('LoraLoaderModelOnly');
     expect(turbo['6']?.inputs).toMatchObject({ steps: 5, cfg: 1.0, model: ['30', 0] });
     const full = graphOf('idol-image-to-3d-full');

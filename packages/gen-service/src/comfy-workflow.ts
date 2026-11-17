@@ -1328,18 +1328,30 @@ export const WORKFLOW_TEMPLATES: Readonly<Record<string, WorkflowTemplate>> = {
     paramMap: IMAGE_TO_3D_GREY_PARAM_MAP,
   },
   // Idol has one finish — a vertex-coloured mesh — so every finish names it.
+  /*
+   * THE FULL MODEL BY DEFAULT. MEASURED 2026-11-17 (training box, the same three
+   * pictures): Turbo made the round mug boxy with a wavy rim and the fox a blob; the
+   * full 20-step model made the mug round with its handle and a fox that reads as a
+   * fox, and its quads kept both. 18 s against 5 s on a 3090 Ti; on this Mac's MPS
+   * about 334 s against 80–98 s. Turbo stays, by name, for a quick draft.
+   */
   'idol-image-to-3d': {
     id: 'idol-image-to-3d',
-    graph: idolImageTo3dGraph(true),
+    graph: idolImageTo3dGraph(false),
     paramMap: IDOL_PARAM_MAP,
   },
   'idol-image-to-3d-color': {
     id: 'idol-image-to-3d-color',
-    graph: idolImageTo3dGraph(true),
+    graph: idolImageTo3dGraph(false),
     paramMap: IDOL_PARAM_MAP,
   },
   'idol-image-to-3d-grey': {
     id: 'idol-image-to-3d-grey',
+    graph: idolImageTo3dGraph(false),
+    paramMap: IDOL_PARAM_MAP,
+  },
+  'idol-image-to-3d-turbo': {
+    id: 'idol-image-to-3d-turbo',
     graph: idolImageTo3dGraph(true),
     paramMap: IDOL_PARAM_MAP,
   },

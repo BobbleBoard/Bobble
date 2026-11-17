@@ -118,10 +118,20 @@ def splat_to_mesh(
     g: Gaussians,
     *,
     resolution: int = 224,
-    max_faces: int = 200_000,
+    max_faces: int = 1_500_000,
+    closing: int = 3,
+    opening: bool = False,
     log: Callable[[str], None] | None = None,
 ):
-    """The coloured, watertight surface of a cleaned splat, as a trimesh.Trimesh."""
+    """The coloured, watertight surface of a cleaned splat, as a trimesh.Trimesh.
+
+    The defaults are MEASURED (2026-11-17, Idol mugs, pears and foxes on the training
+    box). An opening after the fill erased thin walls — a mug's side came out full of
+    holes. A decimation to 200K faces broke the closed surface, so retopology
+    re-voxelised it to 2.2M faces and crumpled the quads; 1.5M is retopology's own input
+    limit, so up to there the surface is left as marching cubes made it. Three closing
+    passes bridge the gaps a splat leaves in a thin wall.
+    """
     import trimesh
     from scipy import ndimage
     from skimage.measure import marching_cubes
@@ -161,9 +171,10 @@ def splat_to_mesh(
     say(f"grid {dims.tolist()} at {voxel:.4g} per cell, blur {sigma:.2f}, shell {int(shell.sum()):,} cells")
 
     # 4. Close the shell's pinholes, then fill what it encloses.
-    shell = ndimage.binary_closing(shell, structure=np.ones((3, 3, 3), bool), iterations=2)
+    shell = ndimage.binary_closing(shell, structure=np.ones((3, 3, 3), bool), iterations=closing)
     solid = _orthographic_fill(shell)
-    solid = ndimage.binary_opening(solid, structure=np.ones((3, 3, 3), bool))
+    if opening:
+        solid = ndimage.binary_opening(solid, structure=np.ones((3, 3, 3), bool))
     labels, n = ndimage.label(solid)
     if n > 1:
         sizes = ndimage.sum(solid, labels, index=np.arange(1, n + 1))
@@ -226,7 +237,7 @@ def ply_to_glb(
     out: str | Path,
     *,
     resolution: int = 224,
-    max_faces: int = 200_000,
+    max_faces: int = 1_500_000,
     log: Callable[[str], None] | None = None,
 ):
     """Read a splat, write a coloured GLB; returns the mesh."""

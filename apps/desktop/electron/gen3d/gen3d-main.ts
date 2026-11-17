@@ -67,6 +67,7 @@ import type {
   Gen3dResolution,
 } from './gen3d-contract';
 import { type ImageJobResult, ImageJobTracker } from './image-jobs';
+import { idolMeshPlan, runIdolMesher } from './idol-mesh';
 import { installRendererHealth, startMemorySampling, stopMemorySampling } from './renderer-health';
 
 const log = createLogger('desktop:gen3d');
@@ -1039,12 +1040,12 @@ const COMFY_3D_PHASES = [
   { label: 'Texture', steps: 12 },
 ] as const;
 /** A grey model has no texture sampler — two phases, not three. Idol has one:
- * its splat (5 steps with the Turbo LoRA), then SplatToMesh. */
+ * its splat (the full model's 20 steps), then the mesh. */
 function comfy3dPhases(
   finish: Gen3dFinish,
   model: Gen3dGeometryModel = 'trellis2',
 ): readonly { label: string; steps: number }[] {
-  if (model === 'idol') return [{ label: 'Splat', steps: 5 }];
+  if (model === 'idol') return [{ label: 'Splat', steps: 20 }];
   return finish === 'grey' ? COMFY_3D_PHASES.slice(0, 2) : COMFY_3D_PHASES;
 }
 
@@ -1134,9 +1135,36 @@ function runComfy3d(req: Gen3dInvokeMap['gen3d:generate']['request']): {
     },
     onEvent,
   )
-    .then(({ outputs }) => {
+    .then(async ({ outputs }) => {
       const glb = outputs.find((o) => o.outputPath.toLowerCase().endsWith('.glb'));
       if (glb === undefined) throw new Error('ComfyUI finished without a model file');
+      /* Idol: the model is made from its splat by our mesher (idol-mesh.ts);
+         ComfyUI's own mesh stays the fallback. */
+      let modelPath = glb.outputPath;
+      if (req.model === 'idol') {
+        const ply = outputs.find((o) => o.outputPath.toLowerCase().endsWith('.ply'));
+        mkdirSync(outputDir, { recursive: true });
+        const plan =
+          ply === undefined
+            ? null
+            : idolMeshPlan({
+                cacheRoot: cacheRoot(),
+                workersDir: path.join(path.dirname(sidecarScriptPath()), 'workers'),
+                ply: ply.outputPath,
+                outDir: outputDir,
+              });
+        if (plan !== null) {
+          broadcast('gen3d:job', {
+            jobId,
+            stage: 'geometry',
+            message: 'Making the mesh from the splat',
+            stagePercent: 0.9,
+            overallPercent: 0.95,
+            done: false,
+          });
+          modelPath = (await runIdolMesher(plan, workerEnv())) ?? modelPath;
+        }
+      }
       const label =
         req.model === 'idol'
           ? 'Coloured model'
@@ -1149,7 +1177,7 @@ function runComfy3d(req: Gen3dInvokeMap['gen3d:generate']['request']): {
         message: finish === 'grey' ? 'Model ready' : 'Textured model ready',
         stagePercent: 1,
         overallPercent: 1,
-        artifact: { kind: 'model-glb', path: glb.outputPath, label },
+        artifact: { kind: 'model-glb', path: modelPath, label },
         done: true,
       });
     })
