@@ -65,8 +65,28 @@ const ACCOUNT = new RegExp(
   `\\b${userInfo().username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`,
   'g',
 );
+/* The box gym's paths, mapped to the Mac's: a run's home (…/w/<slot>-<id>) is
+   ~/ (/Users/user); an older run's workspace (…/ws/<task>/k0-3) is the chat's own
+   folder, ~/Bobble/<chat>, and its working-folder name in the prompt is the chat's. */
+const BOX_HOME = /\/tmp\/bobble-gym[\w-]*\/w\/[^/\s"'`]+/g;
+const BOX_WS = /\/tmp\/bobble-gym[\w-]*\/ws\/[^/\s"'`]+\/k\d+-\d+/g;
+const BOX_FOLDER = /Working folder: `k\d+-\d+`/g;
+function chatSlug(prompt) {
+  const s = String(prompt ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (s.length <= 30) return s;
+  const cut = s.slice(0, 30);
+  return cut.includes('-') ? cut.slice(0, cut.lastIndexOf('-')) : cut;
+}
+let RUN_SLUG = 'chat';
 const scrub = (s) =>
-  typeof s === 'string' ? s.replace(HOME_PATH, '/Users/user').replace(ACCOUNT, 'user') : s;
+  typeof s === 'string'
+    ? s
+        .replace(HOME_PATH, '/Users/user')
+        .replace(BOX_HOME, '/Users/user')
+        .replace(BOX_WS, `/Users/user/Bobble/${RUN_SLUG}`)
+        .replace(BOX_FOLDER, `Working folder: \`${RUN_SLUG}\``)
+        .replace(ACCOUNT, 'user')
+    : s;
 
 function textOf(content) {
   if (typeof content === 'string') return content;
@@ -141,7 +161,9 @@ function conversation(runDir) {
       const short = /^Commands \(run with bash\):/m.test(full) ? full : compactPrompt(full);
       out.push({
         role: 'system',
-        content: short.replace(/^Commands \(run with bash\): .*$/m, `Commands (run with bash): ${MAC_COMMANDS}.`),
+        content: scrub(
+          short.replace(/^Commands \(run with bash\): .*$/m, `Commands (run with bash): ${MAC_COMMANDS}.`),
+        ),
       });
     } else if (m.role === 'assistant') {
       const a = { role: 'assistant', content: scrub(textOf(m.content)) };
@@ -285,6 +307,7 @@ for (const [task, rs] of byTask) {
   for (const r of rs) {
     if (kept >= PER_TASK) break;
     if (SELECT === 'design' ? r.idle > MAX_IDLE : r.calls.length > best + 1) break;
+    RUN_SLUG = chatSlug(r.prompt);
     const conv = conversation(r.dir);
     if (conv === null) {
       stats.skipped++;

@@ -44,6 +44,40 @@ without new information, `--help` again, rewriting a whole file to change one pa
 another look at something already measured. The training data has none of these, and
 the evaluation counts them.
 
+## Block out first, then make each part real (the user, 2026-11-17)
+
+"has it been shown that there's no benefit to be gained by taking the more human
+approach of greyboxing … blocking designs out … and then individually realizing each
+element and iterating". Not shown — the evidence points the other way for structured
+work: UICopilot (layout → components → styling) reports +32% over end-to-end and 87%
+human preference; ScreenCoder and DesignCoder plan the hierarchy before code. And
+refinement only pays with feedback from outside the model (Huang et al. 2023; the
+TACL self-correction survey; CRITIC). So the loop's "whole rough version" becomes a
+BLOCK-OUT: palette, fonts and type scale as variables; every region a named part
+(`data-part`) at its size and place with placeholders; `see` the structure first. Then
+one part made real at a time, each checked, the done parts re-checked so nothing
+tangles. Measured, not assumed: an A/B in the box gym (brief-max.md, rough whole
+first, against brief-greybox.md), judged blind on screenshots and checks.
+
+## Good, period — and a critic that puts words to it
+
+The user: "we really want to go for *GOOD* period, not good for a 4b … one of those
+tools that goes after 'the vibecoded look' and low quality stuff in general … that puts
+words to what's wrong with something so that we can put as a trajectory in the thought
+traces '<this> is what's wrong with <this part>, some fixes are possibly
+<possibilities>, I think I'll go with <one> because <why>'. This design idea can apply
+to much more than just web design."
+
+- Layer 1 (built): `see` names the generated look per part — emoji icons, gradient or
+  glowing text, purple gradients, spaced ALL-CAPS kickers, identical card kits,
+  cream-and-terracotta or black-and-neon palettes, stock copy, round-number stat rows,
+  everything centred, default type — each with two or three ways out.
+- Layer 2 (needs vision): taste a rule cannot see. A local critic model that looks at
+  the render — later Spark with its own vision. UICrit (Google, CC BY 4.0, designer
+  critiques of ~1,000 screens; only the human-written part) is the start of its data.
+- The reasoning pattern is never written for the model: it is the model's own response
+  to a real critique, in its own runs, kept when the checks it never saw agree.
+
 ## No templates
 
 The tuned model makes things by writing them: HTML/CSS/JS, SVG and its animations,

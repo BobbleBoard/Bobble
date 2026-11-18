@@ -44,6 +44,7 @@ export interface PageLook {
     firstScreen: number;
     firstBlock: string;
   };
+  tells?: { kind: string; part: string; what: string }[];
   forms: number;
   canvas: number;
   video: number;
@@ -188,6 +189,32 @@ export function svgProblems(d: SvgLook, errors: readonly string[] = []): string[
   }
   return p;
 }
+
+/**
+ * Ways out of each generated-look tell. Starting points for the model's own
+ * reasoning ("this is wrong with that part; I could … or …; I will … because …"),
+ * not answers: which one fits is the page's question.
+ */
+export const TELL_FIXES: Record<string, string> = {
+  'emoji-icon':
+    'draw a small SVG icon in one line style; or drop the icons and let the words carry it; or one illustration instead of many icons',
+  'gradient-text': 'a solid colour from the palette; or let size and weight carry the emphasis',
+  glow: 'no glow — contrast, size or a solid accent colour instead',
+  'purple-gradient':
+    'a flat colour chosen for this subject; or a picture or illustration area; or a quiet tint of the brand colour',
+  'caps-kicker':
+    'at most one small label on the page; or sentence case; or position and colour instead of capitals',
+  'card-kit':
+    'one item large and the rest as a list; or drop the card chrome for space and dividers; or give each item its own picture',
+  palette:
+    'colours taken from the subject itself (water: blues and steel; wine: plum and stone); one strong accent on a neutral that is not cream or black',
+  'stock-copy': 'say what it actually does, with a specific detail from the request',
+  placeholder: 'replace it with the real content',
+  'stat-row': 'real figures from the request, or no stat row at all',
+  'all-centred': 'left-align body text and lists; keep centring for one hero line at most',
+  'default-type':
+    'pair a heading face with character (a serif or a distinctive sans) with a plain body face',
+};
 
 /** The lines of `after` that were not in `before` — what a fill or click changed. */
 export function changedLines(before: string, after: string): string[] {
@@ -393,6 +420,15 @@ export function formatLook(file: string, d: LookData, extras: LookExtras = {}): 
   lines.push(
     `Colours: text ${d.colours.text.join(' ') || '—'}; backgrounds ${d.colours.backgrounds.join(' ') || '—'}.`,
   );
+  const tells = d.tells ?? [];
+  if (tells.length > 0) {
+    lines.push(`Looks generated (${tells.length}) — what a designer would call machine-made:`);
+    tells.forEach((x, i) => {
+      lines.push(
+        `  ${i + 1}. ${x.part}: ${x.what}. Ways out: ${TELL_FIXES[x.kind] ?? 'change it'}.`,
+      );
+    });
+  }
   const g = d.design;
   if (g !== undefined) {
     const facts: string[] = [];

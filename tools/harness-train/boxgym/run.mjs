@@ -180,14 +180,26 @@ function writeHome(home) {
   );
 }
 
+/**
+ * The chat's folder name, as the app makes it from the first message
+ * (`put-together-a-short-report-as`): the data must look like the Mac's, where the
+ * chat lives in ~/Bobble/<this>.
+ */
+export function chatSlug(prompt) {
+  const s = prompt.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (s.length <= 30) return s;
+  const cut = s.slice(0, 30);
+  return cut.includes('-') ? cut.slice(0, cut.lastIndexOf('-')) : cut;
+}
+
 /** One task, one pi. Resolves with the run's record. */
 async function runOne({ task, k }, slot) {
   const id = `${task.id}-k${k}`;
   const runDir = path.join(OUT, 'runs', id);
-  const home = path.join(SCRATCH, `home-${slot}-${id}`);
-  const work = path.join(SCRATCH, 'ws', task.id.replace(/[^a-z0-9-]/gi, '-'), `k${k}-${slot}`);
+  // A home per run, the chat's folder inside it where the app puts it: ~/Bobble/<chat>.
+  const home = path.join(SCRATCH, 'w', `${slot}-${id}`);
+  const work = path.join(home, 'Bobble', chatSlug(task.prompt));
   rmSync(home, { recursive: true, force: true });
-  rmSync(work, { recursive: true, force: true });
   mkdirSync(work, { recursive: true });
   mkdirSync(runDir, { recursive: true });
   writeHome(home);

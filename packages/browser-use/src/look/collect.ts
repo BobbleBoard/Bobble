@@ -106,6 +106,9 @@ export const COLLECT_LOOK = String.raw`(function () {
   }
   function label(el) {
     var s = el.localName;
+    // A block named while blocking out (data-part="hero") is called by that name.
+    var part = el.getAttribute && el.getAttribute('data-part');
+    if (part) return s + '[' + part + ']';
     if (el.id) s += '#' + el.id;
     else if (el.classList && el.classList.length) s += '.' + Array.prototype.slice.call(el.classList, 0, 2).join('.');
     return s;
@@ -219,6 +222,65 @@ export const COLLECT_LOOK = String.raw`(function () {
   all.forEach(function (el) { if (!visible(el)) return; var c = rgba(win.getComputedStyle(el).backgroundColor); if (!c || c.a < 0.5) return; var r = el.getBoundingClientRect(); bgSeen[hex(c)] = (bgSeen[hex(c)] || 0) + r.width * r.height; });
   function top(o, n) { return Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }).slice(0, n); }
   var anims = 0; try { anims = doc.getAnimations ? doc.getAnimations().length : 0; } catch (e) {}
+  // The generated look: tells a designer spots at once on machine-made pages
+  // (frontend-design, Apache-2.0, and our own 4B's pages). Facts, per part.
+  var tells = [];
+  function partOf(el) {
+    var e = el;
+    while (e && e !== body) { var dp = e.getAttribute && e.getAttribute('data-part'); if (dp) return dp; if (e.parentElement === body || (e.parentElement && e.parentElement.localName === 'main')) return label(e); e = e.parentElement; }
+    return 'page';
+  }
+  function hsl(c) { var r = c.r / 255, g = c.g / 255, b = c.b / 255; var mx = Math.max(r, g, b), mn = Math.min(r, g, b); var l = (mx + mn) / 2, h = 0, sat = 0; if (mx !== mn) { var d = mx - mn; sat = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; } return { h: h, s: sat, l: l }; }
+  function addTell(kind, part, what) { if (tells.filter(function (t) { return t.kind === kind; }).length < 3) tells.push({ kind: kind, part: part, what: what }); }
+  var EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{1F000}-\u{1F2FF}]/u;
+  all.forEach(function (el) {
+    if (!visible(el)) return;
+    var cs = win.getComputedStyle(el);
+    var own = ''; for (var i = 0; i < el.childNodes.length; i++) if (el.childNodes[i].nodeType === 3) own += el.childNodes[i].textContent;
+    own = own.trim();
+    if (own && EMOJI.test(own) && own.replace(/[\s\u{FE0F}]/gu, '').length <= 4) addTell('emoji-icon', partOf(el), 'an emoji used as an icon (' + own + ')');
+    if ((cs.webkitBackgroundClip === 'text' || cs.backgroundClip === 'text') && own) addTell('gradient-text', partOf(el), 'gradient-filled text: ' + JSON.stringify(txt(el.textContent, 30)));
+    if (/^h[1-3]$/.test(el.localName) && cs.textShadow && cs.textShadow !== 'none' && /\s(\d{2,})px/.test(cs.textShadow)) addTell('glow', partOf(el), 'a glowing heading');
+    var bgi = cs.backgroundImage || '';
+    if (/gradient/.test(bgi)) {
+      var r = el.getBoundingClientRect();
+      if (r.width * r.height > vw * vh * 0.15) {
+        var cols = (bgi.match(/rgba?\([^)]+\)/g) || []).map(rgba).filter(Boolean);
+        if (cols.some(function (cc) { var q = hsl(cc); return q.h >= 235 && q.h <= 300 && q.s > 0.3 && q.l > 0.15 && q.l < 0.85; })) addTell('purple-gradient', partOf(el), 'a large purple/indigo gradient');
+      }
+    }
+    if (own && own.length >= 6 && (cs.textTransform === 'uppercase' || (own === own.toUpperCase() && /[A-Z]{4}/.test(own))) && parseFloat(cs.letterSpacing) > 0.5 && own.split(/\s+/).length >= 1) addTell('caps-kicker', partOf(el), 'a spaced ALL-CAPS label: ' + JSON.stringify(txt(own, 30)));
+  });
+  // Uniform card kits: three or more look-alike siblings, rounded and shadowed.
+  all.forEach(function (el) {
+    var kids = Array.prototype.slice.call(el.children).filter(visible);
+    if (kids.length < 3) return;
+    var sig = function (k) { var cs = win.getComputedStyle(k); return k.localName + '|' + (k.className || '') + '|' + cs.borderRadius + '|' + (cs.boxShadow !== 'none') + '|' + k.children.length; };
+    var first = sig(kids[0]);
+    var same = kids.filter(function (k) { return sig(k) === first; }).length;
+    var cs0 = win.getComputedStyle(kids[0]);
+    if (same >= 3 && same >= kids.length * 0.8 && parseFloat(cs0.borderRadius) >= 10 && cs0.boxShadow !== 'none') addTell('card-kit', partOf(el), same + ' identical rounded, shadowed cards in a row');
+  });
+  // Palettes that read as generated.
+  var bgList = Object.keys(bgSeen).sort(function (a, b) { return bgSeen[b] - bgSeen[a]; });
+  function rgbOfHex(h) { return { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16) }; }
+  var accents = Object.keys(fgSeen).concat(bgList).map(rgbOfHex).map(hsl).filter(function (q) { return q.s > 0.35 && q.l > 0.2 && q.l < 0.75; });
+  if (bgList.length) {
+    var g0 = hsl(rgbOfHex(bgList[0]));
+    if (g0.l > 0.88 && g0.h >= 25 && g0.h <= 55 && g0.s > 0.15 && accents.some(function (q) { return q.h >= 5 && q.h <= 28; })) addTell('palette', 'page', 'cream ground with a terracotta accent');
+    if (g0.l < 0.12 && accents.some(function (q) { return q.s > 0.7 && ((q.h >= 70 && q.h <= 200) || (q.h >= 280 && q.h <= 330)); })) addTell('palette', 'page', 'a near-black ground with an acid neon accent');
+  }
+  var bodyText = (body.innerText || '');
+  var stock = bodyText.match(/\b(elevate|unlock|seamless(ly)?|supercharge|revolutioni[sz]e|effortless(ly)?|game[- ]changer|cutting[- ]edge|state[- ]of[- ]the[- ]art|next level|experience the|transform your|empower|unleash|reimagine)\b/gi) || [];
+  if (stock.length) addTell('stock-copy', 'page', 'stock marketing words: ' + Array.from(new Set(stock.map(function (w) { return w.toLowerCase(); }))).slice(0, 5).join(', '));
+  if (/lorem ipsum|example\.com|your name here|image placeholder/i.test(bodyText)) addTell('placeholder', 'page', 'placeholder text left in');
+  var big = texts.filter(function (el) { return parseFloat(win.getComputedStyle(el).fontSize) >= 28 && /^(\d[\d.,]*\s*(k|m|%|\+|★|x)\+?|24\/7|∞)$/i.test((el.textContent || '').trim()); });
+  if (big.length >= 3) addTell('stat-row', partOf(big[0]), 'a row of round-number stats (' + big.slice(0, 3).map(function (e) { return e.textContent.trim(); }).join(', ') + ')');
+  var centred = texts.filter(function (el) { return win.getComputedStyle(el).textAlign === 'center'; }).length;
+  if (texts.length >= 8 && centred / texts.length > 0.7) addTell('all-centred', 'page', Math.round(centred / texts.length * 100) + '% of the text is centred');
+  var fams = Object.keys(fonts);
+  if (fams.length && fams.every(function (f) { return /^(inter|system-ui|-apple-system|blinkmacsystemfont|segoe ui|roboto|arial|helvetica|helvetica neue|sans-serif)$/i.test(f); })) addTell('default-type', 'page', 'only default sans-serif type (' + fams.slice(0, 2).join(', ') + '), no pairing');
+
   // Design facts: what a designer would check first, as numbers.
   var bodyPx = Object.keys(sizes).sort(function (a, b) { return sizes[b] - sizes[a]; })[0];
   var maxPx = Object.keys(sizes).reduce(function (m, k) { return Math.max(m, Number(k)); }, 0);
@@ -235,7 +297,7 @@ export const COLLECT_LOOK = String.raw`(function () {
   var visuals = imgs.length + doc.querySelectorAll('svg, canvas, video, picture').length + all.filter(function (el) { var bi2 = win.getComputedStyle(el).backgroundImage; return bi2 && bi2 !== 'none' && visible(el); }).length;
   var first = blocks[0];
   var design = { bodyPx: Number(bodyPx || 0), maxPx: maxPx, scale: bodyPx ? Math.round(maxPx / Number(bodyPx) * 10) / 10 : 0, sizeCount: Object.keys(sizes).length, paragraphs: paraCount, longLines: longLines, avgLine: cpl.length ? Math.round(cpl.reduce(function (a, b) { return a + b; }, 0) / cpl.length) : 0, sameBgNeighbours: bgRuns, distinctBgs: Object.keys(blocks.reduce(function (o, b) { o[b.bg] = 1; return o; }, {})).length, visuals: visuals, firstScreen: first ? Math.round(Math.min(first.h, vh) / vh * 100) : 0, firstBlock: first ? first.el : '' };
-  return JSON.stringify({ kind: 'page', title: doc.title || '', viewport: { w: vw, h: vh }, page: { w: doc.documentElement.scrollWidth, h: pageH }, sideways: doc.documentElement.scrollWidth > vw + 1, headings: headings, blocks: blocks.slice(0, 16), blockCount: blocks.length, controls: controls, images: { count: imgs.length, broken: broken, noAlt: noAlt, stretched: stretched }, text: { count: texts.length, sizes: sizes, small: small.slice(0, 8), smallCount: small.length, clipped: clipped.slice(0, 8), clippedCount: clipped.length, overlaps: overlaps, lowContrast: lowContrast.slice(0, 8), lowContrastCount: lowContrast.length }, fonts: top(fonts, 4), colours: { text: top(fgSeen, 5), backgrounds: top(bgSeen, 5) }, gaps: gaps.slice(0, 5), animations: anims, design: design, forms: doc.forms.length, canvas: doc.querySelectorAll('canvas').length, video: doc.querySelectorAll('video').length });
+  return JSON.stringify({ kind: 'page', title: doc.title || '', viewport: { w: vw, h: vh }, page: { w: doc.documentElement.scrollWidth, h: pageH }, sideways: doc.documentElement.scrollWidth > vw + 1, headings: headings, blocks: blocks.slice(0, 16), blockCount: blocks.length, controls: controls, images: { count: imgs.length, broken: broken, noAlt: noAlt, stretched: stretched }, text: { count: texts.length, sizes: sizes, small: small.slice(0, 8), smallCount: small.length, clipped: clipped.slice(0, 8), clippedCount: clipped.length, overlaps: overlaps, lowContrast: lowContrast.slice(0, 8), lowContrastCount: lowContrast.length }, fonts: top(fonts, 4), colours: { text: top(fgSeen, 5), backgrounds: top(bgSeen, 5) }, gaps: gaps.slice(0, 5), animations: anims, design: design, tells: tells, forms: doc.forms.length, canvas: doc.querySelectorAll('canvas').length, video: doc.querySelectorAll('video').length });
 })()`;
 
 /**
