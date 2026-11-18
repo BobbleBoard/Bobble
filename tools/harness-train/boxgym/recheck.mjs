@@ -46,7 +46,10 @@ const look = spawn(
   [path.join(HERE, '..', 'synth', 'look-batch.ts')],
   {
     cwd: REPO,
-    env: { ...process.env, BOBBLE_LOOK_PLAYWRIGHT: path.join(pnpm, pw, 'node_modules', 'playwright-core') },
+    env: {
+      ...process.env,
+      BOBBLE_LOOK_PLAYWRIGHT: path.join(pnpm, pw, 'node_modules', 'playwright-core'),
+    },
     stdio: ['pipe', 'pipe', 'inherit'],
   },
 );
@@ -131,16 +134,29 @@ for (const id of readdirSync(dir).sort()) {
   let drive;
   let gutted = false;
   if (shown !== null) {
-    const r = await ask({ path: shown, name: path.basename(shown), shot: path.join(runDir, 'final.png') });
+    const r = await ask({
+      path: shown,
+      name: path.basename(shown),
+      shot: path.join(runDir, 'final.png'),
+    });
     if (r.text) {
       const m = /Problems \((\d+)\)/.exec(r.text);
       finalLook = { problems: m ? Number(m[1]) : 0, text: r.text };
     }
     const d = task.verify?.drive;
     if (d !== undefined) {
-      const dr = await ask({ path: shown, name: path.basename(shown), fill: d.fill, ...(d.click ? { click: d.click } : {}) });
+      const dr = await ask({
+        path: shown,
+        name: path.basename(shown),
+        fill: d.fill,
+        ...(d.click ? { click: d.click } : {}),
+      });
       drive = (dr.text ?? '').split('\n').find((l) => l.startsWith('Now reads')) ?? '';
-      check.drive = { asked: d, read: drive, filled: (dr.text ?? '').split('\n').find((l) => l.startsWith('Filled')) ?? '' };
+      check.drive = {
+        asked: d,
+        read: drive,
+        filled: (dr.text ?? '').split('\n').find((l) => l.startsWith('Filled')) ?? '',
+      };
     }
     // The largest version it wrote, against what it finished with.
     const largest = Math.max(
@@ -185,7 +201,9 @@ for (const id of readdirSync(dir).sort()) {
     summary.reasons[k] = (summary.reasons[k] ?? 0) + 1;
   }
   writeFileSync(path.join(runDir, 'recheck.json'), JSON.stringify(check, null, 2));
-  console.log(`${verdict.pass ? 'KEEP' : 'drop'} ${id}${verdict.pass ? '' : ` — ${verdict.reasons.join('; ').slice(0, 150)}`}`);
+  console.log(
+    `${verdict.pass ? 'KEEP' : 'drop'} ${id}${verdict.pass ? '' : ` — ${verdict.reasons.join('; ').slice(0, 150)}`}`,
+  );
 }
 look.stdin.end();
 writeFileSync(path.join(ROOT, 'recheck-summary.json'), JSON.stringify(summary, null, 2));

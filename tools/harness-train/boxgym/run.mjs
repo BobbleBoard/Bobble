@@ -121,7 +121,10 @@ function finalLook(file, shot) {
 const LOOK_PW = (() => {
   const base = path.join(REPO, 'node_modules', '.pnpm');
   if (!existsSync(base)) return null;
-  const pick = readdirSync(base).filter((d) => d.startsWith('playwright-core@')).sort().at(-1);
+  const pick = readdirSync(base)
+    .filter((d) => d.startsWith('playwright-core@'))
+    .sort()
+    .at(-1);
   return pick === undefined ? null : path.join(base, pick, 'node_modules', 'playwright-core');
 })();
 const log = (...a) => {
@@ -143,7 +146,9 @@ const tasks = readFileSync(TASKS, 'utf8')
   .filter((t) => SPLIT === null || t.split === SPLIT)
   .filter((t) => ONLY === null || ONLY.has(t.id) || ONLY.has(t.family));
 const jobs = tasks.flatMap((task) => Array.from({ length: K }, (_, k) => ({ task, k })));
-log(`${jobs.length} runs (${tasks.length} tasks × K=${K}), ${PARALLEL} at once, ${MODE}, prompt ${process.env.PROMPT ?? 'full'}, ${BASE_URL}`);
+log(
+  `${jobs.length} runs (${tasks.length} tasks × K=${K}), ${PARALLEL} at once, ${MODE}, prompt ${process.env.PROMPT ?? 'full'}, ${BASE_URL}`,
+);
 
 function writeHome(home) {
   mkdirSync(path.join(home, '.pi', 'agent', 'sessions'), { recursive: true });
@@ -186,7 +191,10 @@ function writeHome(home) {
  * chat lives in ~/Bobble/<this>.
  */
 export function chatSlug(prompt) {
-  const s = prompt.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const s = prompt
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
   if (s.length <= 30) return s;
   const cut = s.slice(0, 30);
   return cut.includes('-') ? cut.slice(0, cut.lastIndexOf('-')) : cut;
@@ -320,7 +328,10 @@ async function runOne({ task, k }, slot) {
   }
   const last =
     shownFile !== null && existsSync(shownFile)
-      ? await finalLook(shownFile, process.env.SHOTS === '1' ? path.join(runDir, 'final.png') : undefined)
+      ? await finalLook(
+          shownFile,
+          process.env.SHOTS === '1' ? path.join(runDir, 'final.png') : undefined,
+        )
       : null;
   const verdict = verifyRun(task.verify, { text, calls, workspace: work, finalLook: last });
   if (existsSync(`${promptsLog}.bodies.jsonl`)) {
@@ -381,7 +392,9 @@ writeFileSync(
       runs: results.length,
       pass,
       meanSecs: Math.round(results.reduce((a, r) => a + r.secs, 0) / Math.max(1, results.length)),
-      meanCalls: +(results.reduce((a, r) => a + r.calls.length, 0) / Math.max(1, results.length)).toFixed(2),
+      meanCalls: +(
+        results.reduce((a, r) => a + r.calls.length, 0) / Math.max(1, results.length)
+      ).toFixed(2),
     },
     null,
     2,

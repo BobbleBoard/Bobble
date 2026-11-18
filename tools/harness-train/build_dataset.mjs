@@ -44,7 +44,8 @@ const BRIEF_MARKS = [BRIEF_MARK, '# How to work (max effort)', '# How you work o
  * sample's list is set to what the app on the Mac shows — the prompt the tuned
  * model will actually get.
  */
-const MAC_COMMANDS = process.env.MAC_COMMANDS ??
+const MAC_COMMANDS =
+  process.env.MAC_COMMANDS ??
   'browser, mac, chrome, web, media, motion, svg, diagram, chart, math, office, 3d, blender, godot, coordinate, machine, see';
 /** design selection: wasted steps first, then measured gains (SELECT=design). */
 const SELECT = process.env.SELECT ?? 'fewest';
@@ -72,7 +73,10 @@ const BOX_HOME = /\/tmp\/bobble-gym[\w-]*\/w\/[^/\s"'`]+/g;
 const BOX_WS = /\/tmp\/bobble-gym[\w-]*\/ws\/[^/\s"'`]+\/k\d+-\d+/g;
 const BOX_FOLDER = /Working folder: `k\d+-\d+`/g;
 function chatSlug(prompt) {
-  const s = String(prompt ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const s = String(prompt ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
   if (s.length <= 30) return s;
   const cut = s.slice(0, 30);
   return cut.includes('-') ? cut.slice(0, cut.lastIndexOf('-')) : cut;
@@ -162,7 +166,10 @@ function conversation(runDir) {
       out.push({
         role: 'system',
         content: scrub(
-          short.replace(/^Commands \(run with bash\): .*$/m, `Commands (run with bash): ${MAC_COMMANDS}.`),
+          short.replace(
+            /^Commands \(run with bash\): .*$/m,
+            `Commands (run with bash): ${MAC_COMMANDS}.`,
+          ),
         ),
       });
     } else if (m.role === 'assistant') {
