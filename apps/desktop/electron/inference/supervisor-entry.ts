@@ -1429,6 +1429,15 @@ async function startMlxServer(
       if (event.type === 'metrics') {
         metrics = { lastTps: event.metrics.lastTps, avgTps: event.metrics.avgTps };
         emitStatus();
+      } else if (
+        event.type === 'log' &&
+        /traceback|exception|error|died|out of memory/i.test(event.text)
+      ) {
+        /* THE MLX SERVER'S OWN ACCOUNT, INTO THE APP LOG. Its stderr went nowhere, so
+           when mlx_lm.server's generation thread died mid-turn (2026-11-17, twice) the
+           exception that killed it was lost and only "generation thread died" reached
+           the chat. */
+        console.warn(`[mlx-server] ${event.text.trim().slice(0, 4000)}`);
       } else if (event.type === 'crash' || event.type === 'restart') {
         beginLoading(model);
         phase = 'starting';
