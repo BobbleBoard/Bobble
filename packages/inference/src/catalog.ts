@@ -390,9 +390,20 @@ export interface CatalogModel {
    * `MlxServerKind` in mlx-manager.ts. Set, the model is also DOWNLOADED like a
    * GGUF (into the library, with a progress bar) rather than left for the
    * server to fetch on first launch: 16 GB with no progress is not a "select
-   * it and wait".
+   * it and wait". `mlx-lm` names the default server, for a model that must
+   * still come down through the library (its own model code, a pinned mlx-lm).
    */
-  readonly mlxServer?: 'mlx-vlm';
+  readonly mlxServer?: 'mlx-vlm' | 'mlx-lm';
+  /** The mlx-lm this model needs, when the app-wide pin is too old for its architecture. */
+  readonly mlxLmPin?: string;
+  /** The transformers that goes with {@link mlxLmPin}. */
+  readonly transformersPin?: string;
+  /**
+   * The repo ships its own model code (`model_file` in its config), run with
+   * `--trust-remote-code`. Only for a repo whose code was read and pinned: the
+   * flag runs that file in the server.
+   */
+  readonly trustRemoteCode?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -2310,6 +2321,44 @@ export const DIFFUSIONGEMMA_26B_A4B: CatalogModel = {
   quantRange: 'MLX 4-bit (8-bit where it matters)',
 };
 
+/**
+ * SenseNova-Loop-9B (SenseNova, 2026-11-17, Apache-2.0): Qwen3.5 with layers
+ * 4–27 run twice on shared weights (56 passes a token) and two-stream mHC.
+ * NetProjects' MLX 6-bit port, whose `sensenova_loop.py` was read line by line
+ * (pure MLX maths; `os` only reads SN_NO_COMPILE) and is loaded by mlx-lm 0.32
+ * with `--trust-remote-code`. mlx-lm 0.32's server returns its tool calls as
+ * proper `tool_calls` (checked).
+ *
+ * MEASURED 2026-11-17 on an M5 24 GB (tools/model-scout): 15.5 tok/s, prefill
+ * 500–630 tok/s (a 35K prompt in 65 s), 7.3 GB resident, 11.8 GB at a 40K
+ * prompt; three streams 34.6 tok/s together. The best one-shot page measured
+ * locally (no thinking); with thinking, making tasks can deliberate through the
+ * whole budget. The model reads images, but MLX launches have no vision path
+ * yet, so `input` says text. One loop (26 tok/s) is a different model (56% the
+ * same next token), so the loop count stays the file's.
+ */
+export const SENSENOVA_LOOP_9B: CatalogModel = {
+  id: 'sensenova-loop-9b',
+  displayName: 'SenseNova-Loop 9B',
+  hfRepo: 'netprojects/SenseNova-Loop-9B-MLX-6bit',
+  files: [
+    { name: 'netprojects/SenseNova-Loop-9B-MLX-6bit', bytes: 7_309_079_868, quant: 'MLX-6bit' },
+  ],
+  engine: 'mlx',
+  mlxServer: 'mlx-lm',
+  mlxLmPin: '0.32.2',
+  transformersPin: '5.23.0',
+  trustRemoteCode: true,
+  license: 'Apache-2.0',
+  minRamGB: 24,
+  contextWindow: 65_536,
+  input: ['text'],
+  verified: true,
+  publisher: { handle: 'netprojects', reliable: false },
+  tier: 'balanced',
+  quantRange: 'MLX 6-bit (routers fp32)',
+};
+
 export const CATALOG: readonly CatalogModel[] = [
   OMNISVG_1_1_4B,
   ORQO_HYPE_V1,
@@ -2334,6 +2383,7 @@ export const CATALOG: readonly CatalogModel[] = [
   BOLT_E4B,
   QWEN35_4B_MTP,
   QWEN35_9B_MTP,
+  SENSENOVA_LOOP_9B,
   LING3_TINY,
   K2_HORIZON_0_9B,
   QWEN35_122B_A10B_MTP,

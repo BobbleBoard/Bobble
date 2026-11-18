@@ -1417,9 +1417,13 @@ async function startMlxServer(
       uvPath: uv.uvPath,
       repo,
       ...(model.mlxServer !== undefined
-        ? // First start resolves mlx-vlm's environment, then pages 16 GB in.
+        ? // First start resolves the server's environment, then pages the weights in.
           { server: model.mlxServer, healthTimeoutMs: 900_000 }
         : {}),
+      // A new architecture's own pins and model code (SenseNova-Loop: mlx-lm 0.32).
+      ...(model.mlxLmPin !== undefined ? { mlxLmPin: model.mlxLmPin } : {}),
+      ...(model.transformersPin !== undefined ? { transformersPin: model.transformersPin } : {}),
+      ...(model.trustRemoteCode === true ? { trustRemoteCode: true } : {}),
     });
     supervisor.on((event) => {
       if (event.type === 'metrics') {

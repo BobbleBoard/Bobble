@@ -7,6 +7,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { totalmem } from 'node:os';
 import path from 'node:path';
 import { cacheRoot, getCatalogModel, type LaunchProfile, libraryRoot } from '@bobble/inference';
 import {
@@ -38,6 +39,7 @@ import { readSettings } from '../settings/settings-main';
 import { spaceRefusal } from '../storage/storage-main';
 import { searchDatasets } from './dataset-search-main';
 import { ensureEngines, installEngine, listEngines, uninstallEngine } from './engines-main';
+import { mlxModelFillsGpu } from './gpu-hold';
 import { detectHarnesses } from './harness-main';
 import { fetchModelCard } from './modelcard-main';
 import { cacheRemoteImage, fetchOrgAvatar } from './org-avatar-main';
@@ -123,7 +125,8 @@ export function getInferenceContextWindow(): number | null {
  * a Metal out-of-memory error 25 s after the decision model came up beside it.
  */
 export function chatEngineHoldsGpu(): boolean {
-  return lastStatus?.profile?.engine === 'kapitsa';
+  if (lastStatus?.profile?.engine === 'kapitsa') return true;
+  return mlxModelFillsGpu(lastStatus?.model?.id, totalmem());
 }
 
 const gpuHoldListeners = new Set<() => void>();

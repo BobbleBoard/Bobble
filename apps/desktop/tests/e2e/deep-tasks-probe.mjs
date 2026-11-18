@@ -153,7 +153,8 @@ const TASKS = [
 // More requests from a file: [{ id, prompt, reply?: [source], tools?: [source],
 // files?: source | [source], capS?: seconds this task may take }].
 if (process.env.TASK_FILE !== undefined) {
-  const re = (list) => (list === undefined ? undefined : [list].flat().map((r) => new RegExp(r, 'i')));
+  const re = (list) =>
+    list === undefined ? undefined : [list].flat().map((r) => new RegExp(r, 'i'));
   for (const t of JSON.parse(readFileSync(process.env.TASK_FILE, 'utf8'))) {
     TASKS.push({ ...t, reply: re(t.reply), tools: re(t.tools), files: re(t.files) });
   }
@@ -265,7 +266,9 @@ try {
     },
     { engine, spec },
   );
-  if (ENGINE !== 'llamacpp/none' && !already) {
+  // ENGINE=auto: the engine the model's catalog entry names (an MLX-only model such
+  // as SenseNova-Loop has no profile to switch to).
+  if (ENGINE !== 'llamacpp/none' && ENGINE !== 'auto' && !already) {
     await page.evaluate(
       ({ engine, spec }) => window.__llm_store().getState().switchProfile(engine, spec),
       { engine, spec },
@@ -279,9 +282,15 @@ try {
       { timeout: 300_000 },
     );
   }
-  const want = ENGINE.startsWith('llamacpp') ? MODEL : `${MODEL}@${engine}`;
+  // pi names an MLX model by its folder, not the catalog id: with ENGINE=auto any
+  // model pi has picked up will do (the llm store already said which one is up).
+  const want =
+    ENGINE === 'auto' ? '' : ENGINE.startsWith('llamacpp') ? MODEL : `${MODEL}@${engine}`;
   await page.waitForFunction(
-    (m) => (window.__pi_store().getState().agent.model?.id ?? '').startsWith(m),
+    (m) => {
+      const id = window.__pi_store().getState().agent.model?.id ?? '';
+      return id.length > 0 && id.startsWith(m);
+    },
     want,
     { timeout: 120_000 },
   );

@@ -120,6 +120,8 @@ export interface MlxServerArgsConfig {
   readonly transformersPin?: string;
   /** The server to run (default `mlx-lm`); see {@link MlxServerKind}. */
   readonly server?: MlxServerKind;
+  /** Load the repo's own model code (`--trust-remote-code`); mlx-lm only. */
+  readonly trustRemoteCode?: boolean;
   /** Python version uv provisions for the run (default 3.12). */
   readonly python?: string;
   /**
@@ -183,6 +185,7 @@ export function assembleMlxServerArgs(cfg: MlxServerArgsConfig): string[] {
     '--port',
     String(cfg.port),
   ];
+  if (cfg.trustRemoteCode === true) command.push('--trust-remote-code');
   if (cfg.draftRepo !== undefined && cfg.draftRepo.length > 0) {
     command.push(
       '--draft-model',
@@ -254,6 +257,9 @@ export interface CreateMlxSupervisorOptions {
   readonly port?: number;
   readonly draftRepo?: string;
   readonly mlxLmPin?: string;
+  readonly transformersPin?: string;
+  /** Load the repo's own model code; see {@link MlxServerArgsConfig.trustRemoteCode}. */
+  readonly trustRemoteCode?: boolean;
   /** The server to run (default `mlx-lm`); see {@link MlxServerKind}. */
   readonly server?: MlxServerKind;
   /**
@@ -287,6 +293,7 @@ export function createMlxSupervisor(
   const host = opts.host ?? '127.0.0.1';
   const uvEnv = mlxServerUvEnv({
     mlxLmPin: opts.mlxLmPin,
+    ...(opts.transformersPin !== undefined ? { transformersPin: opts.transformersPin } : {}),
     ...(opts.server !== undefined ? { server: opts.server } : {}),
   });
   let offline = false;
@@ -311,6 +318,8 @@ export function createMlxSupervisor(
         port,
         draftRepo: opts.draftRepo,
         mlxLmPin: opts.mlxLmPin,
+        ...(opts.transformersPin !== undefined ? { transformersPin: opts.transformersPin } : {}),
+        ...(opts.trustRemoteCode === true ? { trustRemoteCode: true } : {}),
         ...(opts.server !== undefined ? { server: opts.server } : {}),
         offline,
       }),

@@ -142,6 +142,22 @@ for (const id of readdirSync(dir).sort()) {
     if (r.text) {
       const m = /Problems \((\d+)\)/.exec(r.text);
       finalLook = { problems: m ? Number(m[1]) : 0, text: r.text };
+    } else if (r.error) {
+      /* A LOOK THAT FAILED IS A TOOLING FAULT, NOT THE RUN'S. MEASURED 2026-11-17:
+         a recheck launched without the gym's PLAYWRIGHT_BROWSERS_PATH found no
+         browser, and every one of 208 runs read "no finished page or drawing to
+         look at", exactly like a model that made nothing. Say it, and stop after
+         three in a row rather than dropping the whole set. */
+      check.lookError = String(r.error).slice(0, 300);
+      summary.lookErrors = (summary.lookErrors ?? 0) + 1;
+      if (
+        summary.lookErrors >= 3 &&
+        summary.recheckPass === 0 &&
+        summary.runs <= summary.lookErrors + 2
+      ) {
+        console.error(`the look itself is failing: ${check.lookError}`);
+        process.exit(2);
+      }
     }
     const d = task.verify?.drive;
     if (d !== undefined) {

@@ -387,13 +387,16 @@ function tierTable(tier: BudgetTier): Record<ModelTier, { modelId: string; quant
     case '24GB':
       return {
         fast: { modelId: 'spark-x2.6-4b', quant: S },
-        balanced: { modelId: 'qwen3.5-9b-mtp', quant: S },
+        /* SenseNova-Loop 9B (the user, 2026-11-17: "wire sensenova 9b as the
+           balanced default"). On MLX, text only until MLX launches get a vision
+           path, so pictures come from the intelligent pick here. */
+        balanced: { modelId: 'sensenova-loop-9b', quant: 'MLX-6bit' },
         intelligent: { modelId: 'qwen3.6-27b-mtp', quant: 'Q4_K_M' },
       };
     case '32GB':
       return {
         fast: { modelId: 'spark-x2.6-4b', quant: S },
-        balanced: { modelId: 'qwen3.5-9b-mtp', quant: S },
+        balanced: { modelId: 'sensenova-loop-9b', quant: 'MLX-6bit' },
         intelligent: { modelId: 'qwen3.6-35b-a3b-mtp', quant: 'UD-Q4_K_M' },
       };
     default:

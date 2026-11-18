@@ -129,6 +129,39 @@ Spark-X2.6 has no vision, so every check answers in words:
   presses a control and reports what changed. Same report shape for every file type.
 - Tests, linters, the program's own output, the file opened in its viewer.
 
+## Train the fix, never the mistake (the user, 2026-11-17)
+
+"Never train mistakes being made, train only error correction … mistakes are only
+trained to be prefilled never decoded, fixing mistakes is always trained to be decoded."
+Every assistant step carries a loss mask (`train: false` in the sample, honoured by
+train_sft.py):
+- a step that MAKES a mistake (a later check shows it broke something, regressed a part
+  that was fine, called a tool wrongly, or claimed done too early) is context only;
+- the step that names and fixes it is trained, and so are honest iteration (a rough
+  first version, a measured improvement), measurements, test-drives and the report;
+- a fix attempt that fails is masked; the one that works is trained;
+- labels come from measurements the model never saw (`see` before/after, tests, the
+  judge), never from its own words.
+Steps stay small (one part each), so a masked step costs little else.
+
+## From prompt + output datasets to trajectories
+
+Most good data is a request and a finished output, with no process. To make it a
+trajectory without reverse-building fake drafts:
+1. **The student's own draft.** The 4B runs the request in the gym. Its first version and
+   its slips are real and on-policy, and they are masked wherever a check shows a mistake.
+2. **A teacher that sees the target.** A stronger model on the 3090 Ti gets the request,
+   the current file, `see`'s report, the critic's words and the dataset's finished output.
+   It writes the next step in the student's voice: what is wrong with one part, two or
+   three fixes, which one and why, and an edit to that part only, toward the target's
+   quality. It never mentions the target (the leak filter drops any step that does).
+3. **Measure every step.** A step that improves the measures is trained; a step that makes
+   them worse is masked and followed by its fix. Stop when the measures and the judge
+   reach the target's level, or when steps stop gaining.
+4. **Checks it never saw, then a person's look** at a sample before any training.
+Targets must be human-made or from open models unless the user decides otherwise
+(~/Desktop/datasets.md lists what is vetted).
+
 ## Data
 
 1. **Artifact-anchored traces** ("interpolation"): a high-quality, permissively licensed

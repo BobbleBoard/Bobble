@@ -47,6 +47,12 @@ def encode(tok, sample, max_len):
     for i, m in enumerate(msgs):
         if m["role"] != "assistant":
             continue
+        # A step that MAKES a mistake is context only, never decoded; the step that fixes
+        # it is trained (the user, 2026-11-17: "mistakes are only trained to be prefilled
+        # never decoded, fixing mistakes is always trained to be decoded"). The labeller
+        # sets train: false from checks the model never saw.
+        if m.get("train") is False:
+            continue
         before = render(tok, msgs[:i], tools, gen=True)
         through = render(tok, msgs[: i + 1], tools)
         if not through.startswith(before):

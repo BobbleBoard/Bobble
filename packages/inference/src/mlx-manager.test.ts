@@ -53,6 +53,28 @@ describe('assembleMlxServerArgs', () => {
     expect(args).toContain('--num-draft-tokens');
     expect(args[args.indexOf('--num-draft-tokens') + 1]).toBe('4');
   });
+
+  it("runs a model's own code only when asked, on its own pins (SenseNova-Loop)", () => {
+    const base = {
+      repo: '/lib/LLM/MLX/netprojects__sensenova-loop-9b-mlx-6bit',
+      host: '127.0.0.1',
+      port: 8000,
+    };
+    expect(assembleMlxServerArgs(base)).not.toContain('--trust-remote-code');
+    const args = assembleMlxServerArgs({
+      ...base,
+      trustRemoteCode: true,
+      mlxLmPin: '0.32.2',
+      transformersPin: '5.23.0',
+    });
+    expect(args).toContain('--trust-remote-code');
+    expect(args).toContain('mlx-lm==0.32.2');
+    expect(args).toContain('transformers==5.23.0');
+    // mlx-vlm's server never gets the flag.
+    expect(
+      assembleMlxServerArgs({ ...base, server: 'mlx-vlm', trustRemoteCode: true }),
+    ).not.toContain('--trust-remote-code');
+  });
 });
 
 describe('isMlxSupported', () => {
