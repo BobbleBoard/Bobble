@@ -888,6 +888,17 @@ export class LlamaServerSupervisor {
    * and safe to call after dispose(); leaves no orphaned llama-server holding the
    * model in RAM/VRAM. The OS reclaims the child's GPU allocation on process death.
    */
+  /**
+   * Stop the child so this supervisor's own crash-restart brings a fresh one: for a
+   * server whose process lives on but can no longer serve (mlx_lm.server after its
+   * generation thread dies — see `watchMlxLiveness`). A no-op while parked, disposed,
+   * starting, or with no child. Returns whether it signalled.
+   */
+  recycle(): boolean {
+    if (this.disposed || this.isParked || this.startingUp || this.child === null) return false;
+    return this.signalChild(this.child, 'SIGTERM');
+  }
+
   killImmediately(): void {
     this.disposed = true;
     if (this.killTimer !== null) {

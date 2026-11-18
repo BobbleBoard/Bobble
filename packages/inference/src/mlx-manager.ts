@@ -262,6 +262,8 @@ export interface CreateMlxSupervisorOptions {
   readonly trustRemoteCode?: boolean;
   /** The server to run (default `mlx-lm`); see {@link MlxServerKind}. */
   readonly server?: MlxServerKind;
+  /** How often `/health` is asked once the server is up (0 = never); see {@link watchMlxLiveness}. */
+  readonly livenessEveryMs?: number;
   /**
    * Health timeout. Longer than llama.cpp's default: first launch resolves uv +
    * `mlx-lm` (and Metal wheels) AND loads multi-GB weights into unified memory
@@ -297,7 +299,7 @@ export function createMlxSupervisor(
     ...(opts.server !== undefined ? { server: opts.server } : {}),
   });
   let offline = false;
-  return new LlamaServerSupervisor({
+  const supervisor = new LlamaServerSupervisor({
     serverPath: opts.uvPath,
     modelPath: opts.repo, // unused by buildArgsFn; kept for logging/parity
     // uv runs the server as its child: signal the group, or a kill orphans it.
@@ -327,4 +329,58 @@ export function createMlxSupervisor(
     fetchImpl: opts.fetchImpl,
     now: opts.now,
   });
+  if (opts.server !== 'mlx-vlm' && opts.livenessEveryMs !== 0) {
+    watchMlxLiveness(supervisor, opts.fetchImpl ?? fetch, opts.livenessEveryMs ?? 15_000);
+  }
+  return supervisor;
+}
+
+/**
+ * A DEAD GENERATION THREAD IS A DEAD SERVER. mlx_lm.server 0.32+ keeps its process and
+ * its `/v1/models` alive after its generation thread dies, and answers every request
+ * "generation thread died". MEASURED 2026-11-17 in the app: SenseNova-Loop 9B after a
+ * 25-minute turn was stopped at its cap; the next chat failed in 22 s, and nothing would
+ * have restarted it, since the supervisor restarts on process exit. Its `/health` says
+ * 503 then: two in a row recycle the child, and the supervisor's own restart brings a
+ * fresh one. A server with no `/health` (older mlx-lm, 404) is never touched.
+ * Returns a stop function; the timer never keeps the process alive.
+ */
+export function watchMlxLiveness(
+  supervisor: Pick<LlamaServerSupervisor, 'running' | 'parked' | 'healthUrl' | 'recycle' | 'on'>,
+  fetchImpl: typeof fetch = fetch,
+  everyMs = 15_000,
+): () => void {
+  let bad = 0;
+  let busy = false;
+  const timer = setInterval(() => {
+    if (busy || !supervisor.running || supervisor.parked) {
+      bad = 0;
+      return;
+    }
+    busy = true;
+    const url = supervisor.healthUrl.replace(/\/v1\/models$/, '/health');
+    fetchImpl(url, { signal: AbortSignal.timeout(5_000) })
+      .then((res) => {
+        bad = res.status === 503 ? bad + 1 : 0;
+        if (bad >= 2) {
+          bad = 0;
+          supervisor.recycle();
+        }
+      })
+      .catch(() => {
+        // Busy, starting or gone: no answer is not a dead thread.
+      })
+      .finally(() => {
+        busy = false;
+      });
+  }, everyMs);
+  timer.unref?.();
+  const off = supervisor.on((event) => {
+    if (event.type === 'exit') stop();
+  });
+  function stop(): void {
+    clearInterval(timer);
+    off();
+  }
+  return stop;
 }

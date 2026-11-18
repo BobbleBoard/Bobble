@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   assembleMlxServerArgs,
   createMlxSupervisor,
@@ -9,6 +9,7 @@ import {
   MLX_VLM_PREFIX_CACHE_ENV,
   mlxServerUvEnv,
   TRANSFORMERS_PIN,
+  watchMlxLiveness,
 } from './mlx-manager.js';
 import type { LlamaChildProcess } from './supervisor.js';
 
@@ -299,5 +300,60 @@ describe('mlx-vlm keeps the conversation’s prefix', () => {
         resolve();
       }, 50);
     });
+  });
+});
+
+describe('watchMlxLiveness', () => {
+  const fakeSupervisor = () => {
+    const calls = { recycled: 0 };
+    const listeners: ((e: { type: string }) => void)[] = [];
+    return {
+      calls,
+      listeners,
+      sup: {
+        running: true,
+        parked: false,
+        healthUrl: 'http://127.0.0.1:9999/v1/models',
+        recycle: () => {
+          calls.recycled++;
+          return true;
+        },
+        on: (l: (e: { type: string }) => void) => {
+          listeners.push(l);
+          return () => {};
+        },
+      },
+    };
+  };
+  const answers = (codes: number[]) => {
+    const asked: string[] = [];
+    const f = (async (url: string) => {
+      asked.push(url);
+      return new Response('{}', { status: codes.shift() ?? 200 });
+    }) as unknown as typeof fetch;
+    return { f, asked };
+  };
+
+  it('recycles the server after two 503s from /health in a row (a dead generation thread)', async () => {
+    vi.useFakeTimers();
+    const { sup, calls } = fakeSupervisor();
+    const { f, asked } = answers([200, 503, 503]);
+    const stop = watchMlxLiveness(sup as never, f, 1000);
+    for (let i = 0; i < 3; i++) await vi.advanceTimersByTimeAsync(1000);
+    expect(asked[0]).toBe('http://127.0.0.1:9999/health');
+    expect(calls.recycled).toBe(1);
+    stop();
+    vi.useRealTimers();
+  });
+
+  it('leaves a server with no /health (404) and a single 503 alone', async () => {
+    vi.useFakeTimers();
+    const { sup, calls } = fakeSupervisor();
+    const { f } = answers([404, 404, 503, 200, 404]);
+    const stop = watchMlxLiveness(sup as never, f, 1000);
+    for (let i = 0; i < 5; i++) await vi.advanceTimersByTimeAsync(1000);
+    expect(calls.recycled).toBe(0);
+    stop();
+    vi.useRealTimers();
   });
 });
