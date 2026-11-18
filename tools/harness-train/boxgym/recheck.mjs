@@ -182,6 +182,8 @@ for (const id of readdirSync(dir).sort()) {
     finalLook,
     ...(drive !== undefined ? { drive } : {}),
     gutted,
+    // judge.py's score (the hard bank's visual bar and honesty checks), when it has run.
+    ...(rec.judge != null ? { judge: rec.judge } : {}),
   });
   /*
    * THE TEACHER'S BRIEF MUST NOT SHOW. The teacher works with a brief beside its

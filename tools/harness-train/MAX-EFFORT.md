@@ -78,6 +78,30 @@ to much more than just web design."
 - The reasoning pattern is never written for the model: it is the model's own response
   to a real critique, in its own runs, kept when the checks it never saw agree.
 
+## The main targets, and what fails them (the user, 2026-11-17)
+
+"A test of iteration should be that any model trained on the set should be able to do
+some technically hard tasks that may require zooming and reconstructing or extracting
+information … or the classic make a pelican on a bicycle svg test … with some spin."
+The hard bank (`make_hard.py` → tasks/hard.jsonl, held out, run headed):
+- **Zoom and extract.** `make_hard_assets.py` draws two lossless sheets natively at full
+  size: 25 dense slides (9600×5400) and an 80-frame street-camera contact sheet
+  (9600×4320). Every tile is checked pixel-exact on reopen. Scaled to a model's view the
+  figures are ~3 px tall, so the answers need a crop. The answers are known by
+  construction. Three tasks: two fact sets, one table rebuilt to CSV. The `zoomed` check
+  fails a run that never cropped.
+- **Pelican, with a spin.** An animated pelican on a pier at dusk (violet sky, turning
+  wheels, feet on the pedals, 4 s loop). A mechanically-right static one. A heron on a
+  unicycle between lighthouses.
+- **What fails.** Any technical error (`see`, exact answers). A judge score under 7
+  (`judge.py`: a local vision model, renders or loop frames, banded 1–10, a few
+  primitives capped at 4). Claiming quality the work did not reach (`honest`):
+  "early submission is failure", and calling primitives "passable" or "high quality as
+  specified" is both a data issue and an early submission.
+- **The judge proposes; the user's look decides.** Calibration
+  (deliverables/sensenova-2026-11-17/judge-calibration) ranks five known pieces the way a
+  person would: 7 / 6 / 6 / 3 / 2. It still reports some tile edges as "cut off".
+
 ## No templates
 
 The tuned model makes things by writing them: HTML/CSS/JS, SVG and its animations,
