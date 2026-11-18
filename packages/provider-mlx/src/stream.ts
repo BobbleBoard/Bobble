@@ -27,6 +27,7 @@ import {
   headersToRecord,
   httpProgressProbe,
   linkAbort,
+  parseContextOverflow,
   parseSSE,
   type RepairRung,
   rapidMlxWorkCounter,
@@ -50,7 +51,6 @@ import {
   type ToolSchemaLike,
   tapRequest,
   tapUsage,
-  parseContextOverflow,
   trimContextForOverflow,
   type UnknownToolResolver,
   validateAgainstSchema,
@@ -68,6 +68,7 @@ import {
   type SimpleStreamOptions,
   type ToolCall,
 } from '@mariozechner/pi-ai';
+import { blindWindowFor, withPatientBody } from './patient-fetch';
 import { fitPicturesToVisionBudget } from './picture-budget.js';
 
 /** The engine closed the stream without finishing it and without a word in it. */
@@ -347,7 +348,10 @@ function engineCapsByDefault(engine: string | undefined): boolean {
  * times TPS on the client (MLX sends no `timings`).
  */
 export function createMlxStream(deps: MlxStreamDeps = {}): MlxStreamFn {
-  const rawFetch = deps.fetchImpl ?? fetch;
+  // No 300 s body timeout on the local server (patient-fetch.ts); a test's fetch is used as given.
+  const rawFetch = deps.fetchImpl ?? withPatientBody(fetch);
+  /** This provider's last measured reply speed (client-side), for the blind window. */
+  let lastReplyTps: number | undefined;
   /*
    * WAIT FOR A SERVER ON ITS WAY BACK, as llama.cpp does. A parked or
    * respawning MLX engine refused the connection and the turn ended at once in
@@ -778,7 +782,16 @@ export function createMlxStream(deps: MlxStreamDeps = {}): MlxStreamFn {
             }
             if (stallPolicy !== null) {
               watch = watchStream({
-                policy: stallPolicy,
+                // A server that cannot report progress may be writing the whole reply
+                // as one held-back tool call: give it the reply's budget at this speed.
+                policy: {
+                  ...stallPolicy,
+                  blindStallMs: blindWindowFor(
+                    typeof body.max_tokens === 'number' ? body.max_tokens : undefined,
+                    lastReplyTps,
+                    stallPolicy.blindStallMs,
+                  ),
+                },
                 probe: progressProbe,
                 // The HTTP request only — never the engine's process.
                 onStall: (info) => attemptAbort.abort(new StreamStalledError(info)),
@@ -957,7 +970,9 @@ export function createMlxStream(deps: MlxStreamDeps = {}): MlxStreamFn {
         // the completion-token count. Guard against a zero/negative window.
         if (firstTokenAt !== undefined && output.usage.output > 0) {
           const ms = Math.max(1, Date.now() - firstTokenAt);
-          deps.onTps?.({ tps: (output.usage.output / ms) * 1000, tokens: output.usage.output, ms });
+          const tps = (output.usage.output / ms) * 1000;
+          if (output.usage.output >= 64) lastReplyTps = tps;
+          deps.onTps?.({ tps, tokens: output.usage.output, ms });
         }
 
         // The final message is what the thread shows and the next prompt

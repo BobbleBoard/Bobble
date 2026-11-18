@@ -207,7 +207,7 @@ describe('mlx stream — a stream that stops', () => {
     expect(stallLines()).toEqual([]);
   });
 
-  it('an engine with no status endpoint: mid-thought → 90 s; after text started → the blind 10 min', async () => {
+  it("an engine with no status endpoint: mid-thought → 90 s; after text started → the reply's budget at the model's speed", async () => {
     const midThought = scriptedServer([
       [role, reasoning('hmm'), ...keepalives(30)],
       [role, content('ok'), data({ choices: [{ delta: {}, finish_reason: 'stop' }] })],
@@ -226,7 +226,9 @@ describe('mlx stream — a stream that stops', () => {
     const b = drain(
       createMlxStream({ fetchImpl: afterText.fetchImpl })(model('/models/qwen'), ctx),
     );
-    await vi.advanceTimersByTimeAsync(599 * S);
+    // max_tokens 4096 at the unmeasured 8 tok/s, plus a quarter: 640 s (patient-fetch.ts),
+    // not the flat 10 min — a slow model may be writing the whole reply as one held-back call.
+    await vi.advanceTimersByTimeAsync(639 * S);
     expect(afterText.state.chats).toBe(1);
     await vi.advanceTimersByTimeAsync(2 * S);
     expect(afterText.state.chats).toBe(2);
