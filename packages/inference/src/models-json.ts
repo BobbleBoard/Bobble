@@ -52,6 +52,8 @@ export interface BuildProviderBlockOptions {
   readonly baseUrl: string;
   /** Model id the llama-server advertises (defaults to the catalog id). */
   readonly servedModelId?: string;
+  /** The server's key, for a server that asks for one (a remote box); default "none". */
+  readonly apiKey?: string;
   /** Cap on output tokens (defaults to contextWindow - 4096, min 1024). */
   readonly maxTokens?: number;
   /**
@@ -97,7 +99,7 @@ export function buildProviderBlock(
   return {
     baseUrl: opts.baseUrl,
     api: 'llamacpp-stream',
-    apiKey: 'none',
+    apiKey: opts.apiKey ?? 'none',
     compat: {
       // llama-server is not OpenAI: it wants "system" not "developer", exposes
       // no reasoning_effort, and (by default) omits usage from stream chunks.

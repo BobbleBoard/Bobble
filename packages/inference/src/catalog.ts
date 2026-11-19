@@ -346,6 +346,13 @@ export interface CatalogModel {
   readonly verified: boolean;
   /** Inference engine (default 'llamacpp' when omitted). */
   readonly engine?: Engine;
+  /**
+   * A model ANOTHER computer serves (a Linux box on the tailnet): nothing is
+   * downloaded or launched here, and pi is pointed at this OpenAI-compatible URL.
+   * Only from ~/.bobble/remote-models.json (apps/desktop remote-models.ts), never
+   * the curated list.
+   */
+  readonly remote?: { readonly baseUrl: string; readonly apiKey?: string };
   /** HF publisher + reliable-allowlist flag. */
   readonly publisher?: ModelPublisher;
   /** Coarse tier hint for grouping/sorting in the model manager. */

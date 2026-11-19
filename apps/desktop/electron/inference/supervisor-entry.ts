@@ -177,6 +177,7 @@ import type {
   ParkReason,
   UtilityParentPort,
 } from './protocol';
+import { loadRemoteModels, probeRemote } from './remote-models';
 import { createServerPacer } from './server-pacer';
 
 const parentPort = (process as unknown as { parentPort: UtilityParentPort }).parentPort;
@@ -364,9 +365,16 @@ function persistHfModels(): void {
   }
 }
 
-/** Resolve a model id against the curated catalog first, then discovered HF adds. */
+/** Models another computer serves (remote-models.ts), re-read whenever a list is built. */
+let remoteModels = new Map<string, CatalogModel>();
+function refreshRemoteModels(): void {
+  remoteModels = new Map(loadRemoteModels().map((m) => [m.id, m]));
+}
+refreshRemoteModels();
+
+/** Resolve a model id against the curated catalog first, then discovered HF adds, then remote ones. */
 function getModel(id: string): CatalogModel | undefined {
-  return getCatalogModel(id) ?? hfModels.get(id);
+  return getCatalogModel(id) ?? hfModels.get(id) ?? remoteModels.get(id);
 }
 
 /** All models the manager knows about: curated + discovered HF (dedup by id). */
@@ -392,6 +400,8 @@ function allModels(): CatalogModel[] {
     byId.set(m.id, m);
   }
   for (const m of hfModels.values()) if (!byId.has(m.id)) byId.set(m.id, m);
+  refreshRemoteModels();
+  for (const m of remoteModels.values()) if (!byId.has(m.id)) byId.set(m.id, m);
   return [...byId.values()];
 }
 
@@ -531,6 +541,8 @@ function modelPathFor(model: CatalogModel, file: CatalogFile): string {
 }
 
 function isDownloaded(model: CatalogModel, file: CatalogFile): boolean {
+  // Served by another computer: there is nothing to have on this one.
+  if (model.remote !== undefined) return true;
   if (model.mlxServer !== undefined) return storedRepoDirSync(model.hfRepo) !== undefined;
   return existsSync(modelPathFor(model, file));
 }
@@ -2870,6 +2882,104 @@ async function applyProfile(profile: LaunchProfile): Promise<{ success: boolean;
  */
 let startInFlight: Promise<{ success: boolean; baseUrl?: string; error?: string }> | null = null;
 
+/**
+ * A MODEL ANOTHER COMPUTER SERVES (remote-models.ts): nothing to launch. The box is
+ * asked whether it answers and under which id, pi's provider block points at it (with
+ * its key), and the status says ready. A watch asks again every 15 s, so a box that
+ * goes away reads as an error in words, and one that comes back reads as ready.
+ */
+let remoteWatch: ReturnType<typeof setInterval> | null = null;
+function remoteSupervisorStub(baseUrl: string): LlamaServerSupervisor {
+  const stub = {
+    running: true,
+    parked: false,
+    pid: undefined,
+    baseUrl,
+    healthUrl: `${baseUrl}/models`,
+    metrics: { lastTps: null, avgTps: null },
+    on: () => () => {},
+    argv: () => [],
+    recordTimings: () => {},
+    park: async () => {},
+    resume: async () => ({ baseUrl, port: 0, pid: 0 }),
+    dispose: async () => {
+      if (remoteWatch !== null) clearInterval(remoteWatch);
+      remoteWatch = null;
+    },
+    killImmediately: () => {},
+  };
+  return stub as unknown as LlamaServerSupervisor;
+}
+
+async function startRemote(
+  model: CatalogModel,
+  file: CatalogFile,
+): Promise<{ success: boolean; baseUrl?: string; error?: string }> {
+  const remote = model.remote;
+  if (remote === undefined) return { success: false, error: 'not a remote model' };
+  if (current !== null) {
+    await current.supervisor.dispose();
+    current = null;
+  }
+  beginLoading(model);
+  phase = 'starting';
+  emitStatus();
+  const probe = await probeRemote(model);
+  if (!probe.ok) {
+    phase = 'error';
+    lastError = probe.error;
+    emitStatus();
+    return { success: false, error: probe.error };
+  }
+  const baseUrl = remote.baseUrl;
+  current = {
+    supervisor: remoteSupervisorStub(baseUrl),
+    model,
+    file,
+    contextWindow: model.contextWindow,
+    baseUrl,
+    launchMode: 'fast-text',
+    visionReady: model.input.includes('image'),
+    profile: { engine: 'llamacpp', spec: 'none' },
+    provider: 'llamacpp',
+    servedModelId: probe.servedModelId,
+    launchCommand: 'remote',
+    launchArgs: [baseUrl],
+    launchConfigFingerprint: `remote ${baseUrl}`,
+  };
+  phase = 'ready';
+  await writeModelsJson(
+    MODELS_JSON,
+    PROVIDER_NAME,
+    buildProviderBlock(model, {
+      baseUrl,
+      servedModelId: probe.servedModelId,
+      launchedContextWindow: model.contextWindow,
+      ...(remote.apiKey !== undefined ? { apiKey: remote.apiKey } : {}),
+    }),
+  );
+  emitStatus();
+  console.log(`[engine] ${model.displayName}: served by another computer at ${baseUrl}`);
+  if (remoteWatch !== null) clearInterval(remoteWatch);
+  remoteWatch = setInterval(() => {
+    if (current?.model.id !== model.id) return;
+    void probeRemote(model).then((p) => {
+      if (current?.model.id !== model.id) return;
+      if (!p.ok && phase === 'ready') {
+        phase = 'error';
+        lastError = p.error;
+        emitStatus();
+      } else if (p.ok && phase === 'error') {
+        phase = 'ready';
+        lastError = undefined;
+        emitStatus();
+      }
+    });
+  }, 15_000);
+  remoteWatch.unref?.();
+  return { success: true, baseUrl };
+}
+
 function startServer(
   modelId: string,
   quant?: string,
@@ -2903,6 +3013,7 @@ async function startServerExclusive(
   if (model === undefined) return { success: false, error: `unknown model: ${modelId}` };
   const file = pickFile(model, quant);
   if (file === undefined) return { success: false, error: `unknown quant for ${modelId}` };
+  if (model.remote !== undefined) return startRemote(model, file);
   /*
    * WHICH ENGINE, WHICH METHOD. An explicit ask (a calibration step, a row the
    * user clicked) wins; otherwise the calibrated verdict for this model on this
@@ -3618,6 +3729,9 @@ async function parkServer(
 ): Promise<{ ok: boolean; reason?: string; bytes?: number }> {
   serverPacer.release();
   if (current === null) return { ok: false, reason: 'no server' };
+  // Its memory is another computer's: parking here would give nothing back.
+  if (current.model.remote !== undefined)
+    return { ok: false, reason: 'served by another computer' };
   if (current.supervisor.parked) {
     // A generation's claim outranks an idle one: it is what decides the resume.
     if (why !== 'idle') parkedReason = why;

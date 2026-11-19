@@ -187,6 +187,11 @@ writeFileSync(
     2,
   )}\n`,
 );
+/* REMOTE_MODELS=<file>: the models another computer serves (remote-models.ts), copied
+   into this throwaway home so MODEL=remote:<id> picks one. */
+if (process.env.REMOTE_MODELS !== undefined) {
+  copyFileSync(process.env.REMOTE_MODELS, path.join(home, '.bobble', 'remote-models.json'));
+}
 const { app, page, shot, check, finish } = await launchApp('deep-tasks', {
   realCache: true,
   env: {
