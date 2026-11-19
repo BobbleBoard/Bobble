@@ -564,6 +564,8 @@ export interface LlmSpecVariant {
 export interface LlmCatalogEntry {
   id: string;
   displayName: string;
+  /** Served by another computer (remote-models.ts): nothing on this Mac. */
+  remote?: boolean;
   quants: Array<{ quant: string; bytes: number }>;
   minRamGB: number;
   contextWindow: number;

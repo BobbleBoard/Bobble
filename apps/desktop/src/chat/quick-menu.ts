@@ -100,6 +100,8 @@ export interface MenuModel {
   /** Publisher handle, for the org icon (`qwen`, `google`, …). */
   readonly org: string;
   readonly downloaded: boolean;
+  /** Served by another computer on the tailnet: its own group, never "On this Mac". */
+  readonly remote?: boolean;
 }
 
 /**

@@ -22,7 +22,14 @@
  * file only draws them. Rows are menu items, so the arrow keys walk them; the
  * search field hands ArrowDown to the first row.
  */
-import { DropdownMenuItem, IconCheck, IconDownload, IconPin, IconSearch } from '@bobble/ui';
+import {
+  DropdownMenuItem,
+  IconCheck,
+  IconDownload,
+  IconMonitor,
+  IconPin,
+  IconSearch,
+} from '@bobble/ui';
 import { type JSX, type KeyboardEvent, type ReactNode, useMemo, useState } from 'react';
 import { compactBytes } from '../models/models-layout';
 import { OrgAvatar } from '../settings/brand-icons';
@@ -130,8 +137,9 @@ export function ModelList({
   const sorted = useMemo(() => bySizeDownloadedFirst(models), [models]);
   const shown = useMemo(() => filterModels(sorted, query), [sorted, query]);
   const searchable = shouldShowSearch(sorted.length);
-  const onDisk = shown.filter((m) => m.downloaded);
-  const notYet = shown.filter((m) => !m.downloaded);
+  const onDisk = shown.filter((m) => m.downloaded && m.remote !== true);
+  const notYet = shown.filter((m) => !m.downloaded && m.remote !== true);
+  const elsewhere = shown.filter((m) => m.remote === true);
 
   const row = (m: MenuModel): JSX.Element => {
     const starred = favourites.includes(m.id);
@@ -165,7 +173,12 @@ export function ModelList({
             onPick(m.id);
           }}
         >
-          <OrgAvatar org={m.org} size={18} />
+          {m.remote === true ? (
+            // Another computer runs it: a computer, not a publisher's mark.
+            <IconMonitor size={18} aria-hidden="true" />
+          ) : (
+            <OrgAvatar org={m.org} size={18} />
+          )}
           <span className="pd-quickmenu-name">{m.displayName}</span>
           <StateChip m={m} downloading={downloading} />
           <span className="pd-quickmenu-tick" aria-hidden="true">
@@ -223,7 +236,13 @@ export function ModelList({
           </p>
         ) : (
           <>
-            {onDisk.length > 0 && notYet.length > 0 ? (
+            {elsewhere.length > 0 ? (
+              <div className="pd-quickmenu-group" data-testid="quick-menu-group-elsewhere">
+                On other computers
+              </div>
+            ) : null}
+            {elsewhere.map(row)}
+            {onDisk.length > 0 && (notYet.length > 0 || elsewhere.length > 0) ? (
               <div className="pd-quickmenu-group">On this Mac</div>
             ) : null}
             {onDisk.map(row)}

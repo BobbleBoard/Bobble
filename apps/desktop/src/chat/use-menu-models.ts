@@ -25,6 +25,7 @@ export function menuModelOf(entry: LlmCatalogEntry): MenuModel {
     bytes: entry.downloaded ? (entry.downloadedBytes ?? 0) : (entry.quants[0]?.bytes ?? 0),
     org: orgOf(entry.id, entry.hfRepo),
     downloaded: entry.downloaded,
+    ...(entry.remote === true ? { remote: true } : {}),
   };
 }
 

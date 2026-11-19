@@ -680,6 +680,7 @@ function catalogEntry(model: CatalogModel, recommendedId: string | null): LlmCat
   return {
     id: model.id,
     displayName: model.displayName,
+    ...(model.remote !== undefined ? { remote: true } : {}),
     quants: model.files.map((f) => ({ quant: f.quant, bytes: f.bytes })),
     minRamGB: model.minRamGB,
     contextWindow: model.contextWindow,
