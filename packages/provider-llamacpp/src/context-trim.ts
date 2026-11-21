@@ -586,7 +586,21 @@ export function cleanProviderError(status: number, overflow: ContextOverflow | u
  * every request. Read as nothing it became an empty reply; it is an error the
  * person should see, with the one thing that helps. Pure.
  */
-export function streamErrorMessage(error: unknown): string {
+/** Who served the reply, in words: this Mac's own server, or the one on another computer. */
+export function serverWords(baseUrl?: string): string {
+  if (baseUrl === undefined) return 'The local model server';
+  try {
+    const host = new URL(baseUrl).hostname;
+    if (host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host === '::1') {
+      return 'The local model server';
+    }
+    return `The model server on ${host}`;
+  } catch {
+    return 'The local model server';
+  }
+}
+
+export function streamErrorMessage(error: unknown, baseUrl?: string): string {
   const raw =
     typeof error === 'string'
       ? error
@@ -602,6 +616,12 @@ export function streamErrorMessage(error: unknown): string {
   if (/compute error/i.test(raw)) {
     return 'The local model could not run ("Compute error.") — it is short of memory. Close other apps or choose a smaller model, then try again.';
   }
+  /* The server's tool grammar refused a tool name the model wrote (MEASURED 2026-11-21:
+     Inkling-2-Mini wrote `coordinate`, a shell command, as a tool's name). */
+  const tool = /empty grammar stack after accepting piece: (\S+)/i.exec(raw);
+  if (tool !== null) {
+    return `The model asked for a tool that does not exist ("${tool[1]}"), and the server stopped the reply. Please try again.`;
+  }
   const said = raw.trim() !== '' ? `: ${raw.trim().slice(0, 200)}` : '';
-  return `The local model server stopped with an error${said}. Please try again.`;
+  return `${serverWords(baseUrl)} stopped with an error${said}. Please try again.`;
 }

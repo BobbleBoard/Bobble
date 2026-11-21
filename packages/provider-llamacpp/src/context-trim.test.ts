@@ -12,7 +12,9 @@ import {
   parseContextOverflow,
   rememberTrimTarget,
   STALE_SHOT_PLACEHOLDER,
+  serverWords,
   stickyTrimTarget,
+  streamErrorMessage,
   TRIM_SLACK_FRACTION,
   trimContextForOverflow,
 } from './context-trim.js';
@@ -471,5 +473,24 @@ describe('sticky trims — the prefix holds while a conversation grows', () => {
     rememberTrimTarget(key, 5_000);
     expect(stickyTrimTarget(key)).toBe(5_000);
     expect(stickyTrimTarget(conversationKey(ctx([user('another task')])))).toBe(0);
+  });
+});
+
+describe('stream error words', () => {
+  it('names the computer when the server is not this Mac', () => {
+    expect(serverWords('http://127.0.0.1:8080/v1')).toBe('The local model server');
+    expect(serverWords('http://100.64.0.7:8101/v1')).toBe('The model server on 100.64.0.7');
+    expect(streamErrorMessage('boom', 'http://box.tail:8101/v1')).toBe(
+      'The model server on box.tail stopped with an error: boom. Please try again.',
+    );
+  });
+  it('says plainly when the model asked for a tool that is not there', () => {
+    expect(
+      streamErrorMessage(
+        'got exception: Unexpected empty grammar stack after accepting piece: coordinate (86912)',
+      ),
+    ).toBe(
+      'The model asked for a tool that does not exist ("coordinate"), and the server stopped the reply. Please try again.',
+    );
   });
 });

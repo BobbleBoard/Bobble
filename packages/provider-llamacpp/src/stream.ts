@@ -807,7 +807,7 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
               console.error(
                 `[pi-ctx] llama-server stream error: ${JSON.stringify(chunk.error).slice(0, 500)}`,
               );
-              throw new Error(streamErrorMessage(chunk.error));
+              throw new Error(streamErrorMessage(chunk.error, model.baseUrl));
             }
             if (chunk.timings !== undefined) {
               lastTimings = chunk.timings;

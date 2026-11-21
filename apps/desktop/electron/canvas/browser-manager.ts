@@ -497,7 +497,16 @@ async function responds(wc: WebContents): Promise<boolean> {
 
 /** Restart a frozen page's renderer, so the next load gets a fresh one. */
 async function unfreeze(tabId: string, wc: WebContents): Promise<boolean> {
-  if (wc.isDestroyed() || (await responds(wc))) return false;
+  if (wc.isDestroyed()) return false;
+  /* A VIEW WITH NO PAGE YET HAS NOTHING TO UNFREEZE. A script into a view that has
+     never loaded can go unanswered simply because there is no document, and that
+     read as "frozen". Force-crashing its renderer then took the WHOLE APP down:
+     MEASURED 2026-11-21, Inkling opened the browser to test its page, the brand-new
+     view (url '') was "restarted" a second later, and the main process wrote nothing
+     after that line. The navigation that follows loads it fresh anyway. */
+  const url = wc.getURL();
+  if (url === '' || url === 'about:blank' || wc.getOSProcessId() === 0) return false;
+  if (await responds(wc)) return false;
   log.warn('browser page frozen; restarting its renderer', { tabId, url: wc.getURL() });
   try {
     wc.forcefullyCrashRenderer();
