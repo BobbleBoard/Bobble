@@ -84,6 +84,17 @@ const SIGNATURES: readonly Signature[] = [
       `Blender raised ${m[1] !== undefined ? m[1].slice(0, 200) : 'an error'}, so that code did not finish`,
   },
   {
+    // MEASURED 2026-11-21 (Inkling-2-Mini, the pelican): it rendered its own SVG and
+    // tried three times to crop the render with PIL to look closer — this Mac's
+    // python3 has no Pillow, so every look failed and it never zoomed. sips ships
+    // with macOS and crops and enlarges.
+    test: /No module named '(PIL|cv2)'/,
+    say: () =>
+      "this Mac's python3 has no image library (Pillow / OpenCV); to crop or enlarge a picture " +
+      'use sips, which macOS has: sips -c <height> <width> --cropOffset <y> <x> in.png --out crop.png, ' +
+      'then sips -Z 1600 crop.png and read crop.png',
+  },
+  {
     test: /Traceback \(most recent call last\):[\s\S]*?\n(\w*(?:Error|Exception)[^\n]*)/,
     say: (m) => `Python stopped with ${(m[1] ?? 'an error').slice(0, 120)}`,
   },

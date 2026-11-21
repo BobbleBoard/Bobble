@@ -196,3 +196,13 @@ describe('backgroundJobNote — a server started with & that still writes here',
     expect(backgroundJobNote('ls 2>&1 | head')).toBeNull();
   });
 });
+
+describe('a missing image library', () => {
+  it('names the crop tool this Mac has (MEASURED: three failed PIL crops, no zoom)', () => {
+    const out =
+      'Traceback (most recent call last):\n  File "<string>", line 2, in <module>\nModuleNotFoundError: No module named \'PIL\'\n\n\nCommand exited with code 1';
+    const note = failureNote(out, "python3 -c 'from PIL import Image'") ?? '';
+    expect(note).toMatch(/sips -c <height> <width> --cropOffset <y> <x>/);
+    expect(note).toMatch(/Python stopped with ModuleNotFoundError/);
+  });
+});

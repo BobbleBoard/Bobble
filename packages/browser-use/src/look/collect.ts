@@ -125,6 +125,15 @@ export const COLLECT_LOOK = String.raw`(function () {
     }
     return { r: 255, g: 255, b: 255, a: 1 };
   }
+  /** Whether el or an ancestor is running an animation (a ticker, a carousel's track). */
+  function moving(el) {
+    for (var a = el; a && a !== body; a = a.parentElement) {
+      var acs = win.getComputedStyle(a);
+      if (acs.animationName && acs.animationName !== 'none') return true;
+      if (a.getAnimations && a.getAnimations().length > 0) return true;
+    }
+    return false;
+  }
   var all = Array.prototype.slice.call(body.querySelectorAll('*'));
   var texts = [];
   all.forEach(function (el) {
@@ -144,9 +153,14 @@ export const COLLECT_LOOK = String.raw`(function () {
     fonts[fam] = (fonts[fam] || 0) + 1;
     var content = txt(el.textContent, 50);
     if (fs < 12) small.push({ text: content, px: Math.round(fs * 10) / 10 });
-    if ((el.scrollWidth > el.clientWidth + 1 && /hidden|clip/.test(cs.overflowX + cs.overflow)) || (el.scrollHeight > el.clientHeight + 1 && /hidden|clip/.test(cs.overflowY + cs.overflow)) || cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1) clipped.push({ el: label(el), text: content });
+    // A screen-reader-only label (the 1 px clipped box) is hidden from sight on purpose.
+    var srOnly = el.offsetWidth <= 2 || el.offsetHeight <= 2;
+    if (!srOnly && ((el.scrollWidth > el.clientWidth + 1 && /hidden|clip/.test(cs.overflowX + cs.overflow)) || (el.scrollHeight > el.clientHeight + 1 && /hidden|clip/.test(cs.overflowY + cs.overflow)) || (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 1))) clipped.push({ el: label(el), text: content });
     var r = el.getBoundingClientRect();
-    if (r.right > vw + 2) clipped.push({ el: label(el), text: content, offRight: Math.round(r.right - vw) });
+    // A ticker's items run past the edge on purpose: they are moving through it. Text
+    // inside an element that is animating is not "cut off" (MEASURED 2026-11-21: a
+    // marquee strip reported as eight cut-off texts, at 1280 px and at 439).
+    if (r.right > vw + 2 && !moving(el)) clipped.push({ el: label(el), text: content, offRight: Math.round(r.right - vw) });
     var fg = rgba(cs.color);
     if (fg) fgSeen[hex(fg)] = (fgSeen[hex(fg)] || 0) + content.length;
     var bg = bgOf(el);
