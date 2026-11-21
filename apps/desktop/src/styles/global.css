@@ -12229,3 +12229,70 @@ body[data-media-expanded="true"] .pd-studio-compose {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* ── THE OUTLINED COMPOSER (settings ComposerStyle 'outlined') ─────────────────
+   The user (2026-11-21), beside Claude's input bar: "the border + shadow is done so
+   well and we need to have that same polish level … try one style copying this input
+   bar styling and layout". MEASURED in their screenshot (2x): a 1px edge of about
+   #dedede on white, a corner of about 14px, and a faint shadow all round — 2–3% at
+   the top and sides, 4% just under the bottom edge, gone about 15px below. The face
+   is flat white; the ledge becomes plain room under the card, where the model is
+   named in quiet words beside the effort. 'tucked' (the default) is untouched: the
+   user found a firm edge "way too prominent" there on 2026-11-14. */
+:root[data-composer-style="outlined"] .pd-composer {
+  --pd-composer-edge: rgba(0, 0, 0, 0.13);
+  border-radius: 16px;
+  background: var(--pd-bg-raised);
+  box-shadow:
+    0 0 0 1px var(--pd-composer-edge),
+    0 1px 3px rgba(0, 0, 0, 0.025),
+    0 4px 20px rgba(0, 0, 0, 0.035);
+}
+:root[data-composer-style="outlined"] .pd-composer:focus-within {
+  --pd-composer-edge: rgba(0, 0, 0, 0.16);
+  box-shadow:
+    0 0 0 1px var(--pd-composer-edge),
+    0 1px 3px rgba(0, 0, 0, 0.03),
+    0 4px 20px rgba(0, 0, 0, 0.07);
+}
+:root[data-composer-style="outlined"][data-mode="dark"] .pd-composer {
+  --pd-composer-edge: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 0 0 1px var(--pd-composer-edge),
+    0 1px 3px rgba(0, 0, 0, 0.3),
+    0 4px 20px rgba(0, 0, 0, 0.35);
+}
+:root[data-composer-style="outlined"][data-mode="dark"] .pd-composer:focus-within {
+  --pd-composer-edge: rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 0 0 1px var(--pd-composer-edge),
+    0 1px 3px rgba(0, 0, 0, 0.35),
+    0 4px 20px rgba(0, 0, 0, 0.45);
+}
+/* No ledge band: the controls sit in the open under the card. */
+:root[data-composer-style="outlined"] .pd-composer-bar,
+:root[data-composer-style="outlined"][data-mode="dark"] .pd-composer-bar {
+  background: transparent;
+  box-shadow: none;
+}
+/* The model, named under the card: the effort's size and colour, a key on hover. */
+:root[data-composer-style="outlined"] .pd-composer-bar .pd-composer-chip.pd-btn {
+  height: 24px;
+  padding: 0 4px 0 7px;
+  gap: 2px;
+  border-radius: var(--pd-composer-corner);
+  color: var(--pd-text-secondary);
+  font-size: var(--pd-font-size-caption);
+  font-weight: var(--pd-font-weight-regular, 400);
+}
+:root[data-composer-style="outlined"]
+  .pd-composer-bar
+  .pd-composer-chip.pd-btn:hover:not(:disabled),
+:root[data-composer-style="outlined"] .pd-composer-bar .pd-composer-chip.pd-btn[data-state="open"] {
+  --pd-btn-bg: var(--pd-composer-hover);
+  color: var(--pd-text-primary);
+}
+:root[data-composer-style="outlined"] .pd-composer-bar .pd-composer-chip .pd-icon {
+  width: 14px;
+  height: 14px;
+}

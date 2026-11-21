@@ -66,6 +66,37 @@ function CodeFontField() {
   );
 }
 
+/** THE COMPOSER'S LOOK (settings-contract ComposerStyle). */
+function ComposerStyleSection() {
+  const style = useSettingsStore((st) => st.settings.composerStyle ?? 'tucked');
+  const update = useSettingsStore((st) => st.update);
+  return (
+    <SettingSection description="How the box you type into looks.">
+      <SettingRow
+        label="Composer"
+        hint={
+          style === 'outlined'
+            ? 'A firm outline and a soft shadow all round; the model is named under the box, beside the effort.'
+            : 'The box with its ledge tucked under it; the model sits inside the box.'
+        }
+      >
+        <SegmentedControl
+          aria-label="Composer"
+          data-testid="settings-composer-style"
+          value={style}
+          onValueChange={(v) =>
+            void update({ composerStyle: v === 'outlined' ? 'outlined' : 'tucked' })
+          }
+          options={[
+            { value: 'tucked', label: 'Tucked' },
+            { value: 'outlined', label: 'Outlined' },
+          ]}
+        />
+      </SettingRow>
+    </SettingSection>
+  );
+}
+
 /**
  * HOW THE INTERFACE MOVES — the snappy trial's switch (settings-contract
  * MotionStyle; packages/ui styles/motion.css).
@@ -127,6 +158,7 @@ export function AppearancePanel() {
       </SettingSection>
 
       <MotionSection />
+      <ComposerStyleSection />
 
       <SettingSection
         title="Code appearance"

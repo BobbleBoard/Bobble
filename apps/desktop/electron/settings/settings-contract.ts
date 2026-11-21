@@ -111,6 +111,17 @@ export const POWER_MODES = ['auto', 'full', 'low'] as const satisfies readonly P
  * the motion as it was.
  */
 export type MotionStyle = 'snappy' | 'standard';
+
+/**
+ * THE COMPOSER'S LOOK. The user (2026-11-21), beside Claude's input bar: "put it
+ * on the map to try one style copying this input bar styling and layout … maybe
+ * even have variable styles". 'tucked' is the card with its ledge tucked under
+ * it, as it was; 'outlined' is a firm hairline and a soft all-round shadow, with
+ * the model named in plain words under the card beside the effort. One attribute
+ * on <html> (global.css keys on <html data-composer-style>).
+ */
+export type ComposerStyle = 'tucked' | 'outlined';
+export const COMPOSER_STYLES = ['tucked', 'outlined'] as const satisfies readonly ComposerStyle[];
 export const MOTION_STYLES = ['snappy', 'standard'] as const satisfies readonly MotionStyle[];
 
 /**
@@ -390,6 +401,8 @@ export interface DesktopSettings extends FeatureSettings {
   powerMode: PowerMode;
   /** How the interface moves (see {@link MotionStyle}). */
   motion: MotionStyle;
+  /** How the chat's composer looks (see {@link ComposerStyle}). */
+  composerStyle: ComposerStyle;
   /**
    * Draw the status pill beside the phantom cursor during computer use.
    *
@@ -567,6 +580,7 @@ export interface DesktopSettingsPatch extends FeatureSettingsPatch {
   workMode?: WorkMode;
   powerMode?: PowerMode;
   motion?: MotionStyle;
+  composerStyle?: ComposerStyle;
   /** Full replacement per engine id; an absent id keeps its current config. */
   engineLaunch?: EngineLaunchSettings;
   portableKnobs?: Record<string, EngineFlagValue>;

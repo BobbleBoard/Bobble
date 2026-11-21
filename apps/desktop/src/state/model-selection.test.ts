@@ -50,6 +50,7 @@ const base: DesktopSettings = {
   workMode: 'chat',
   powerMode: 'auto',
   motion: 'snappy',
+  composerStyle: 'tucked',
   showComputerUseStatusPill: true,
   engineLaunch: {},
   portableKnobs: {},

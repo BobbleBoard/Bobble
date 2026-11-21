@@ -11,6 +11,7 @@ import {
   type AdvancedSettings,
   type ChatOrganization,
   type ChatProject,
+  COMPOSER_STYLES,
   type CodeThemeChoice,
   type ComputerUseApp,
   type ComputerUseSettings,
@@ -140,6 +141,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
      box; a person who wants a run pushed picks 'full' for it. */
   powerMode: 'low',
   motion: 'snappy',
+  composerStyle: 'tucked',
   showComputerUseStatusPill: true,
   // Training is the one capability off by default: nothing shows it until its
   // view ships (TR-5), and then it is something a person turns on.
@@ -417,6 +419,7 @@ export function clampSettings(raw: unknown): DesktopSettings {
     workMode: oneOf(o.workMode, WORK_MODES, d.workMode),
     powerMode: oneOf(o.powerMode, POWER_MODES, d.powerMode),
     motion: oneOf(o.motion, MOTION_STYLES, d.motion),
+    composerStyle: oneOf(o.composerStyle, COMPOSER_STYLES, d.composerStyle),
     showComputerUseStatusPill: bool(o.showComputerUseStatusPill, d.showComputerUseStatusPill),
     // 0 and negatives mean "derive one from the machine", which is what absent
     // means too — so they normalise to the same thing rather than to a promise

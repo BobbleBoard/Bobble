@@ -48,6 +48,7 @@ const DEFAULTS: DesktopSettings = {
   workMode: 'work',
   powerMode: 'low',
   motion: 'snappy',
+  composerStyle: 'tucked',
   showComputerUseStatusPill: true,
   /*
    * ON BY DEFAULT — and they now MEAN something.
@@ -265,6 +266,23 @@ applyMotion(useSettingsStore.getState().settings.motion);
 useSettingsStore.subscribe((s, prev) => {
   if (s.settings.motion !== prev.settings.motion) applyMotion(s.settings.motion);
 });
+
+/** The composer's look, the same way (settings-contract ComposerStyle). */
+function applyComposerStyle(style: DesktopSettings['composerStyle']): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.setAttribute('data-composer-style', style ?? 'tucked');
+}
+applyComposerStyle(useSettingsStore.getState().settings.composerStyle);
+useSettingsStore.subscribe((s, prev) => {
+  if (s.settings.composerStyle !== prev.settings.composerStyle) {
+    applyComposerStyle(s.settings.composerStyle);
+  }
+});
+
+/** The composer's look, for the components that move with it. */
+export function useComposerStyle(): DesktopSettings['composerStyle'] {
+  return useSettingsStore((s) => s.settings.composerStyle ?? 'tucked');
+}
 
 /**
  * userMode API (round-12 #4). The single source of truth for the app's

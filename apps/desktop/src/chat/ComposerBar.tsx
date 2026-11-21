@@ -29,7 +29,7 @@ import {
   PopoverTrigger,
   Tooltip,
 } from '@bobble/ui';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { assignChat, createProject, useChatOrg } from '../state/chat-org';
 import { restartPi } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
@@ -387,7 +387,12 @@ function EffortRegion() {
   );
 }
 
-export function ComposerBar() {
+/**
+ * `modelChip`: in the outlined composer (settings ComposerStyle) the model is
+ * named down here, beside the effort, as Claude's input bar has it — the user's
+ * reference, 2026-11-21.
+ */
+export function ComposerBar({ modelChip }: { modelChip?: ReactNode } = {}) {
   return (
     <div className="pd-composer-bar" data-testid="composer-bar">
       <div className="pd-composer-bar-left">
@@ -402,6 +407,7 @@ export function ComposerBar() {
       {/* Context-fullness ring sits to the LEFT of Effort (round-A #5). */}
       <div className="pd-composer-bar-right">
         <ContextRegion />
+        {modelChip}
         <EffortRegion />
       </div>
     </div>

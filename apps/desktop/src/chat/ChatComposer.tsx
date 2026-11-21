@@ -57,6 +57,7 @@ import { queueReasonForSend, useQueueExplainer } from '../state/running-chats';
 import {
   corpForceEnabled,
   productionHarnessEnabled,
+  useComposerStyle,
   useSettingsStore,
 } from '../state/settings-store';
 import { useThemeStore } from '../store/theme';
@@ -419,6 +420,7 @@ export function ChatComposer({
    * instead of starting a fresh production. */
   onCorpFollowUp?: (question: string) => void;
 }) {
+  const composerStyle = useComposerStyle();
   // Which half of the app is on screen — the ledge below the card follows it.
   /*
    * CAN THE SELECTED MODEL READ A PICTURE? Asked here so the answer arrives
@@ -1889,7 +1891,7 @@ export function ChatComposer({
               <chip.Component key={chip.id} />
             ))}
             <div className="pd-composer-footer-spacer" />
-            <ComposerFooter piModels={piModels} />
+            {composerStyle === 'outlined' ? null : <ComposerFooter piModels={piModels} />}
             {isBusy ? (
               // Streaming: Pause (left) + Stop (right), in the composer's own
               // button language (the user, 2026-10-10: the teal disc with a
@@ -1984,7 +1986,11 @@ export function ChatComposer({
         */}
         <div className="pd-composer-ledge" data-open="true" data-testid="composer-ledge">
           <div>
-            <ComposerBar />
+            <ComposerBar
+              modelChip={
+                composerStyle === 'outlined' ? <ComposerFooter piModels={piModels} /> : undefined
+              }
+            />
           </div>
         </div>
       </div>
