@@ -174,6 +174,23 @@ Automation in place of AT-SPI. A Linux box is also the 3090 Ti, so stage 1 is
 what lets that machine serve models to the Mac (clustering) and run Bobble's
 own harness for training data.
 
+**Started 2026-11-18: models another computer serves** (64ba4343, 8a3da421,
+installed). `~/.bobble/remote-models.json` lists a box's OpenAI-compatible
+server; the model appears under "On other computers" in More models, and
+picking it launches nothing on the Mac. Running on the box now: Spark,
+Inkling-2-Mini, and next Qwen3.8 Flash-Next on Strata.
+
+**Next (the user, 2026-11-18): choose where things run and download.** A
+machine bar at the bottom left of the sidebar — "Run on: this Mac · the Linux
+box · …" — sets where models download and where the chat's model runs. The
+remote-models file is a stopgap; the devices store and pairing (DEV-3) are the
+real source of machines.
+
+**And (same day): model and engine selection cleaned up.** By default no engine
+is shown anywhere. Onboarding asks one question, "power user or not?". Even then,
+Settings → Advanced holds "Show advanced settings in chat", which brings back
+the GPU icon and the engine choices in the chat.
+
 ## 6. Autonomous fine-tuning / specialising models
 
 **Strictly after 5.** It needs the other hardware and the machine-to-machine
