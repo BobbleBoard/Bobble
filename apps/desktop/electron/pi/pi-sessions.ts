@@ -306,6 +306,19 @@ export function createPiSessions<S extends SessionSender>(deps: PiSessionsDeps<S
   ): Promise<SessionEntry> {
     const entry = attach(sender, req);
     await entry.bridge.ready();
+    /*
+     * TORN DOWN ON PURPOSE IS NOT A CRASH. A restart that lands while this start
+     * is still coming up (the model-switch repoint at launch does exactly that)
+     * disposes this bridge and attaches its own, so `ready()` resolves dead here.
+     * MEASURED 2026-11-21: that read as "an extension crashed pi at startup" and
+     * spawned an extension-free pi beside the real one. When the session's entry
+     * is no longer this bridge, the newer one is the session: hand it back.
+     */
+    const current = entries.get(sender.id);
+    if (!entry.bridge.alive && current !== entry) {
+      deps.log.info('pi start superseded by a restart', { wcId: sender.id });
+      return current ?? entry;
+    }
     if (!entry.bridge.alive) {
       /*
        * A TOOL-FREE SESSION IS NOT A WORKING SESSION, whatever the comment above

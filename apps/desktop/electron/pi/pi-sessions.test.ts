@@ -405,6 +405,30 @@ describe('createPiSessions', () => {
     expect(sessions.bridges().some((b) => b.alive)).toBe(true);
   });
 
+  it('a start torn down by a restart is not read as a startup crash', async () => {
+    // MEASURED 2026-11-21: the launch-time model repoint restarted pi while the
+    // first start was still coming up, and the dead first bridge spawned a pi
+    // with no extensions beside the real one.
+    const created: Array<{ bridge: FakeBridge; extensionsDisabled: boolean }> = [];
+    const sessions = createPiSessions<FakeSender>({
+      createBridge: (_req, onEvent, opts) => {
+        const bridge = new FakeBridge(onEvent, 7000 + created.length);
+        bridge.ready = () => new Promise((r) => setTimeout(r, 10));
+        created.push({ bridge, extensionsDisabled: opts?.extensionsDisabled === true });
+        return bridge;
+      },
+      sendEvent: () => {},
+      log: { info: () => {}, warn: () => {} },
+    });
+    const sender = new FakeSender(1);
+    const start = sessions.handlers['pi:start'](sender, { cwd: '/work' });
+    await new Promise((r) => setTimeout(r, 2));
+    const restart = sessions.handlers['pi:restart'](sender, { cwd: '/work' });
+    await Promise.all([start, restart]);
+    expect(created.every((c) => !c.extensionsDisabled)).toBe(true);
+    expect(sessions.bridges().filter((x) => x.alive)).toHaveLength(1);
+  });
+
   it('two restarts in the same tick run one after the other, and neither reads as a startup crash', async () => {
     // A bridge whose readiness takes a tick, so a second attach() can land
     // while the first fresh bridge is still coming up — the shape that used to
