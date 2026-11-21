@@ -740,6 +740,7 @@ export const browserManager = {
   waitForLoad,
   historyAndWait,
   ensureAgentView,
+  ensureLookView,
 };
 
 /**
@@ -753,6 +754,20 @@ function ensureAgentView(tabId: string, owner: WebContents): boolean {
   const entry = ensureView(tabId, owner);
   if (entry === undefined) return false;
   setBounds(tabId, { x: 0, y: 0, width: 1280, height: 800 }, false);
+  return true;
+}
+
+/**
+ * Create (or reuse) the view `see` renders in: hidden, at the width and height it
+ * asked for. MEASURED 2026-11-21: `see` drove the agent's own canvas tab, so every
+ * page was judged at whatever width the canvas pane had (439 px), `--width` did
+ * nothing, and the user's visible browser was navigated away to the file. Its own
+ * view keeps the measurement at the size the tool promises and the user's tab alone.
+ */
+function ensureLookView(tabId: string, owner: WebContents, width: number, height: number): boolean {
+  const entry = ensureView(tabId, owner);
+  if (entry === undefined) return false;
+  setBounds(tabId, { x: 0, y: 0, width, height }, false);
   return true;
 }
 

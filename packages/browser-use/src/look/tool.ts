@@ -54,34 +54,39 @@ const parse = (v: unknown): unknown => (typeof v === 'string' ? JSON.parse(v) : 
 /** The page's visible text, before and after a fill or click: what it changed. */
 const PAGE_TEXT = "document.body ? document.body.innerText : ''";
 
-/** The app's browser. */
+/**
+ * The app's browser — in its own hidden view at the asked size (`view: 'look'`),
+ * never the agent's visible tab: that one is as wide as the canvas pane, and it is
+ * the user's to watch.
+ */
 export function bridgeBackend(bridge: BrowserBridge): LookBackend {
   return {
     async measure(url, opts) {
-      await bridge.request('navigate', { url });
+      const look = { view: 'look' as const };
+      await bridge.request('navigate', { url, ...look, width: opts.width, height: opts.height });
       await new Promise((r) => setTimeout(r, opts.waitMs));
       const acts = opts.fill !== undefined || opts.click !== undefined;
       const textBefore = acts
-        ? String(await bridge.request('evaluate', { script: PAGE_TEXT }))
+        ? String(await bridge.request('evaluate', { ...look, script: PAGE_TEXT }))
         : '';
       let filled: LookExtras['filled'];
       if (opts.fill !== undefined) {
         filled = parse(
-          await bridge.request('evaluate', { script: fillScript(parseFill(opts.fill)) }),
+          await bridge.request('evaluate', { ...look, script: fillScript(parseFill(opts.fill)) }),
         ) as LookExtras['filled'];
         await new Promise((r) => setTimeout(r, 300));
       }
       let click: LookExtras['click'];
       if (opts.click !== undefined) {
         const res = parse(
-          await bridge.request('evaluate', { script: clickScript(opts.click) }),
+          await bridge.request('evaluate', { ...look, script: clickScript(opts.click) }),
         ) as {
           found: boolean;
           text?: string;
           before?: { url: string; y: number; visible: number };
         };
         await new Promise((r) => setTimeout(r, 600));
-        const after = parse(await bridge.request('evaluate', { script: AFTER_CLICK })) as {
+        const after = parse(await bridge.request('evaluate', { ...look, script: AFTER_CLICK })) as {
           url: string;
           y: number;
           visible: number;
@@ -95,9 +100,14 @@ export function bridgeBackend(bridge: BrowserBridge): LookBackend {
           after,
         };
       }
-      const data = parse(await bridge.request('evaluate', { script: COLLECT_LOOK })) as LookData;
+      const data = parse(
+        await bridge.request('evaluate', { ...look, script: COLLECT_LOOK }),
+      ) as LookData;
       const changed = acts
-        ? changedLines(textBefore, String(await bridge.request('evaluate', { script: PAGE_TEXT })))
+        ? changedLines(
+            textBefore,
+            String(await bridge.request('evaluate', { ...look, script: PAGE_TEXT })),
+          )
         : undefined;
       return {
         data,

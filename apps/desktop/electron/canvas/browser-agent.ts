@@ -71,6 +71,24 @@ let getAgentWindow: () => WebContents | null = () => null;
 /** Fixed id for the main-owned HEADLESS agent view (a chat browsing in the
  * background — no visible canvas tab). */
 const HEADLESS_AGENT_TAB_ID = 'pi:agent-headless';
+/** The hidden view `see` renders in, at the size it asks for (browser-manager's ensureLookView). */
+const LOOK_TAB_ID = 'pi:look';
+
+/** The look view, sized for this request; null when there is no window to own it. */
+function lookTab(params: Record<string, unknown>): string | null {
+  const wc = getAgentWindow();
+  if (wc === null || wc.isDestroyed()) return null;
+  const size = (v: unknown, fallback: number): number =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 200 && v <= 4000 ? Math.round(v) : fallback;
+  return browserManager.ensureLookView(
+    LOOK_TAB_ID,
+    wc,
+    size(params.width, 1280),
+    size(params.height, 800),
+  )
+    ? LOOK_TAB_ID
+    : null;
+}
 
 /** The browser tab the model currently drives (renderer-owned id). */
 let agentTabId: string | null = null;
@@ -310,6 +328,11 @@ async function dispatch(
       return browserManager.stateOf(id) ?? { tabId: id, url: '', title: '' };
     }
     case 'navigate': {
+      if (params.view === 'look') {
+        const look = lookTab(params);
+        if (look === null) throw new Error('see has no window to render in');
+        return browserManager.navigateAndWait(look, String(params.url), NAV_TIMEOUT_MS);
+      }
       const id = await ensureAgentTab();
       await cursor({ kind: 'hide' });
       const state = await browserManager.navigateAndWait(id, String(params.url), NAV_TIMEOUT_MS);
@@ -318,6 +341,9 @@ async function dispatch(
       return state;
     }
     case 'evaluate': {
+      if (params.view === 'look') {
+        return browserManager.evaluate(LOOK_TAB_ID, String(params.script));
+      }
       const id = await ensureAgentTab();
       return browserManager.evaluate(id, String(params.script));
     }
