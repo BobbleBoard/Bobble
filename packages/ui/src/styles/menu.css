@@ -243,7 +243,15 @@
   gap: calc(8px * var(--pd-menu-scale, 1));
   min-height: calc((var(--pd-row-height) - 2px) * var(--pd-menu-scale, 1));
   padding: calc(4px * var(--pd-menu-scale, 1)) calc(10px * var(--pd-menu-scale, 1));
-  border-radius: var(--pd-radius-menu-item);
+  /*
+   * CONCENTRIC WITH THE MENU. A row sits one menu-padding in from the menu's
+   * edge, so its corner is the menu's corner less that inset; then the rim of
+   * a highlighted first or last row follows the menu's curve at the same gap
+   * all the way round. The user (2026-11-18): the hover rim "doesn't match the
+   * menu border's curve and isn't even". MEASURED: a 14px menu, 5px padding,
+   * 7px rows — 2px short of concentric, so the gap swelled at every corner.
+   */
+  border-radius: max(2px, calc(var(--pd-radius-popover) - var(--pd-menu-padding)));
   color: var(--pd-text-primary);
   opacity: var(--pd-menu-item-resting-opacity);
   cursor: default;

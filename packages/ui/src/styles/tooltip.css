@@ -109,12 +109,9 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  /* Its share of one gradient over the whole track: teal with room to spare, through
-     the accent, to pink when nearly full (--pd-context-gradient, the app's hues). */
+  /* One plain fill, no gradient (the user, 2026-11-21: "colourful" meant the split
+     of what fills the window, which the context popover shows). */
   background-color: var(--pd-accent-primary);
-  background-image: var(--pd-context-gradient, none);
-  background-size: calc(100% * 100 / var(--pd-fill, 100)) 100%;
-  background-repeat: no-repeat;
   transition: width var(--pd-duration-base) var(--pd-easing-standard);
 }
 

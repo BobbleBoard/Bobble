@@ -210,6 +210,32 @@ export function TierPickerMenu({
   const downloading =
     download === null ? null : { modelId: download.modelId, fraction: downloadFraction(download) };
 
+  /*
+   * QUICK KEYS, as Claude's model menu has them (the user, 2026-11-21): every row
+   * that can be picked right now gets a digit at its end, 1 for Auto then down the
+   * list, and pressing it while the menu is open picks the row (the shared menu's
+   * `shortcut`). The chosen row shows a blue check where its digit would be. Rows
+   * that still need a download get none: there is nothing to pick yet.
+   */
+  const keyed = [
+    'auto',
+    ...pins.filter((r) => r.downloaded).map((r) => r.key),
+    ...(collapsed ? [] : presets.filter((r) => r.downloaded).map((r) => r.key)),
+  ].slice(0, 9);
+  const keyOf = (key: string): string | undefined => {
+    const i = keyed.indexOf(key);
+    return i < 0 || editing ? undefined : String(i + 1);
+  };
+  const tickOrKey = (selected: boolean, key: string | undefined): ReactNode => (
+    <span className="pd-qm-tick" data-on={selected} aria-hidden="true">
+      {selected ? (
+        <IconCheck size={14} />
+      ) : key !== undefined ? (
+        <span className="pd-qm-key">{key}</span>
+      ) : null}
+    </span>
+  );
+
   const isSelected = (row: QuickMenuRow): boolean =>
     row.kind === 'favourite' || row.modelId !== null
       ? selection.mode === 'model' && selection.modelId === row.modelId
@@ -224,9 +250,7 @@ export function TierPickerMenu({
   const stateOf = (row: QuickMenuRow): ReactNode =>
     row.downloaded ? (
       <span className="pd-qm-state" data-testid="model-state" data-state="on-disk">
-        <span className="pd-qm-tick" aria-hidden="true">
-          {isSelected(row) ? <IconCheck size={14} /> : null}
-        </span>
+        {tickOrKey(isSelected(row), keyOf(row.key))}
       </span>
     ) : (
       <span
@@ -311,8 +335,9 @@ export function TierPickerMenu({
       >
         <DropdownMenuItem
           data-testid="footer-auto"
-          description="Picks the best model for each task"
-          hint={isAuto ? <IconCheck size={14} /> : undefined}
+          description="The best model for each task"
+          hint={tickOrKey(isAuto, keyOf('auto'))}
+          shortcut={keyOf('auto')}
           onSelect={() => void selectAuto()}
         >
           Auto
@@ -333,6 +358,7 @@ export function TierPickerMenu({
                   data-downloaded={row.downloaded}
                   className="pd-qm-pin"
                   hint={stateOf(row)}
+                  shortcut={keyOf(row.key)}
                   onSelect={(e) => pickRow(row, e)}
                   onKeyDown={(e) => downloadOnEnter(row, e)}
                 >
@@ -462,6 +488,7 @@ export function TierPickerMenu({
                       errorFor(row) ?? describeRow(row.secondary ?? undefined, row.runsModelId)
                     }
                     hint={stateOf(row)}
+                    shortcut={keyOf(row.key)}
                     onSelect={(e) => pickRow(row, e)}
                     onKeyDown={(e) => downloadOnEnter(row, e)}
                   >

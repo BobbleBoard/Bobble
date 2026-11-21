@@ -8,10 +8,11 @@
  * panel's Context card.
  */
 import { Button } from '@bobble/ui';
-import type { CSSProperties } from 'react';
 import { useState } from 'react';
 import { compactSession } from '../../state/pi-connect';
 import { usePiStore } from '../../state/pi-slice';
+import { ContextBar, useContextBreakdown } from '../overview/ContextCard';
+import { legendRows, windowRoom } from '../overview/context-breakdown';
 import { contextTone } from '../overview/overview-logic';
 import { contextLine, untilAutoCompact } from './context-words';
 
@@ -30,8 +31,16 @@ export function ContextPopoverBody({
   const hasChat = usePiStore((s) => s.messages.some((m) => m.kind === 'user'));
   const [said, setSaid] = useState<string | null>(null);
   const percent = value * 100;
-  const fill = Math.min(100, Math.max(0, percent));
   const tone = contextTone(value);
+  /*
+   * THE SPLIT, NOT A GRADIENT. The user (2026-11-21): "no gradient on the compact in
+   * context, I was saying colorful as in show the split". The bar is the Overview
+   * card's: each part of the request in its own colour, the reply's reserve hatched
+   * at the end; one plain fill only until the first reply has been measured.
+   */
+  const { breakdown, contextWindow, used, reserve } = useContextBreakdown();
+  const rows = breakdown !== null ? legendRows(breakdown.rows) : null;
+  const room = contextWindow > 0 && used > 0 ? windowRoom(contextWindow, used, reserve) : null;
 
   const compact = async (): Promise<void> => {
     setSaid(null);
@@ -49,13 +58,12 @@ export function ContextPopoverBody({
   return (
     <div className="pd-ctx-pop" data-testid="composer-context-panel">
       <p className="pd-ctx-pop-line">{contextLine(usedTokens, window, percent)}</p>
-      <div className="pd-ctx-bar" aria-hidden>
-        <span
-          className="pd-ctx-seg pd-ctx-seg--fill"
-          data-tone={tone === 'ok' ? undefined : tone}
-          style={{ width: `${fill}%`, '--pd-fill': Math.max(1, fill) } as CSSProperties}
-        />
-      </div>
+      <ContextBar
+        rows={rows}
+        value={value}
+        tone={tone}
+        reserveShare={room !== null ? room.reserve / contextWindow : 0}
+      />
       <div className="pd-ctx-pop-foot">
         <Button
           size="sm"

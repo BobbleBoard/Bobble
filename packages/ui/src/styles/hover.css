@@ -34,6 +34,26 @@
   transform: translateY(0);
 }
 
+/*
+ * NOTHING MOVES ON A BUTTON THAT OPENS A MENU. The user (2026-11-21): "remove all
+ * hover animations from dropdowns appearing and going … no movement, pulse or
+ * resizing" on the buttons or the menus. The menus already open still (menu.css);
+ * their triggers lifted on hover, dipped on press and faded their fill in and out
+ * as the menu came and went. Now the fill is simply there or not.
+ */
+.pd-btn[aria-haspopup]:hover:not(:disabled),
+.pd-btn[aria-haspopup]:active:not(:disabled) {
+  transform: none;
+}
+.pd-btn[aria-haspopup],
+.pd-btn[aria-haspopup]::before,
+.pd-btn[aria-haspopup]:active:not(:disabled)::before {
+  transition: none;
+}
+.pd-btn[aria-haspopup]:active:not(:disabled)::before {
+  transform: none;
+}
+
 /* Suggestion chips are button-shaped pills — same lift. */
 button.pd-chip:hover:not(:disabled) {
   transform: translateY(var(--pd-hover-lift, -1px));

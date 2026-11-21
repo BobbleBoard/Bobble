@@ -14,10 +14,13 @@
  */
 
 /* ── the menu as a column ─────────────────────────────────────────────── */
+/* Claude's model menu's width (the user, 2026-11-21: ours was wider). MEASURED in their
+   two screenshots, edge to edge: 538 px against 498 px, so 268 × 498/538 ≈ 248. */
 .pd-menu.pd-qm {
   display: flex;
   flex-direction: column;
-  min-width: 268px;
+  min-width: 248px;
+  max-width: 248px;
 }
 .pd-qm > * {
   flex-shrink: 0;
@@ -27,6 +30,17 @@
    is ~380px. */
 .pd-qm .pd-menu-item--descriptive {
   padding-block: 6px;
+}
+/* One line each at Claude's width: a model name that does not fit ends in an
+   ellipsis instead of wrapping a row to three lines. */
+.pd-qm .pd-menu-item-description,
+.pd-qm .pd-menu-item-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-qm .pd-menu-item-body {
+  min-width: 0;
 }
 .pd-qm > .pd-qm-pinned {
   /* Shrinks first and by far the most (the weight is per pixel of its size):
@@ -90,9 +104,18 @@
   background: transparent;
 }
 .pd-qm-swap {
+  position: relative;
   display: inline-grid;
   align-items: center;
   justify-items: end;
+}
+/* The button lays over the size instead of reserving its width: at Claude's menu
+   width the hidden button's room cut a not-downloaded model's name to "LFM2.5 24B …". */
+.pd-qm-swap > .pd-qm-dl {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  margin-top: -13px;
 }
 .pd-qm-swap > * {
   grid-area: 1 / 1;
@@ -150,6 +173,17 @@
   justify-content: center;
   width: 14px;
   color: var(--pd-text-secondary);
+}
+/* The chosen row's check is a subtle blue, as in Claude's model menu (the user,
+   2026-11-21); the other rows show their quick key, small and quiet. */
+.pd-qm-tick[data-on="true"] {
+  color: var(--pd-status-info-solid);
+}
+.pd-qm-key {
+  font-size: var(--pd-font-size-caption);
+  line-height: 1;
+  color: var(--pd-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── the Presets header: fold and Edit ─────────────────────────────────── */

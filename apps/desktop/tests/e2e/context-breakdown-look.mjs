@@ -459,6 +459,45 @@ try {
   }
   await sleep(900);
 
+  // ── U7 (the user, 2026-11-21): the composer's ring opens the SPLIT, no gradient ──
+  await page.click('[data-testid="context-ring"]');
+  await page.waitForSelector('[data-testid="composer-context-panel"]', { timeout: 5000 });
+  await sleep(400);
+  const pop = await page.evaluate(() => {
+    const panel = document.querySelector('[data-testid="composer-context-panel"]');
+    const segs = [...panel.querySelectorAll('.pd-ctx-bar > *')].map((el) => {
+      const cs = getComputedStyle(el);
+      return {
+        part: el.dataset.part ?? 'fill',
+        w: Math.round(el.getBoundingClientRect().width),
+        bg: cs.backgroundColor,
+        img: cs.backgroundImage.slice(0, 30),
+        title: el.title,
+      };
+    });
+    return { segs };
+  });
+  console.log('popover', JSON.stringify(pop));
+  {
+    const box = await page.evaluate(() => {
+      const r = document
+        .querySelector('[data-testid="composer-context-panel"]')
+        .getBoundingClientRect();
+      return { x: r.left - 12, y: r.top - 12, width: r.width + 24, height: r.height + 24 };
+    });
+    await page.screenshot({ path: path.join(OUT, 'u7-popover-split.png'), clip: box });
+  }
+  check(
+    pop.segs.filter((s) => s.part !== 'fill' && s.part !== 'reserve').length >= 3,
+    'the popover shows the split in parts',
+  );
+  check(
+    pop.segs.every((s) => !s.img.includes('gradient') || s.part === 'reserve'),
+    'no gradient fill',
+  );
+  await page.keyboard.press('Escape');
+  await sleep(300);
+
   // ── 62% ──────────────────────────────────────────────────────────────────
   const c62 = await card();
   console.log('62% collapsed', JSON.stringify({ ...c62, rows: c62.rows.length }));

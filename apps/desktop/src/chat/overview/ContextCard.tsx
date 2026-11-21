@@ -80,14 +80,18 @@ function useRememberedOpen(): [boolean, () => void] {
   return [open, toggle];
 }
 
-export function ContextCard() {
+/**
+ * What fills the window, part by part — measured from the last request. The
+ * Overview card and the composer's context popover read the same split, so the
+ * two bars never disagree.
+ */
+export function useContextBreakdown() {
   const { gauge, contextWindow } = useContextGauge();
   const gt = useGroundTruth();
   const userText = usePiStore((s) => lastUserText(s.messages));
   const promptTokens = usePiStore((s) => promptTokensForCapture(s.messages));
   // A corp run fills the gauge with ITS usage; the capture is this chat's.
   const corpGauge = useCorpStore((s) => s.taskId !== null && s.contextPercent !== null);
-  const [expanded, toggle] = useRememberedOpen();
 
   const chars = useMemo(
     () => (gt !== null && !corpGauge && captureIsForChat(gt, userText) ? measureRequest(gt) : null),
@@ -108,6 +112,12 @@ export function ContextCard() {
         : null,
     [chars, used, contextWindow, reserve, promptTokens],
   );
+  return { gauge, contextWindow, gt, used, reserve, breakdown };
+}
+
+export function ContextCard() {
+  const { gauge, contextWindow, gt, used, reserve, breakdown } = useContextBreakdown();
+  const [expanded, toggle] = useRememberedOpen();
 
   if (gauge === null) {
     return (
@@ -178,7 +188,7 @@ export function ContextCard() {
  * the used part is one fill, amber and red as it fills. Decorative — the
  * headline and the legend say the same in words.
  */
-function ContextBar({
+export function ContextBar({
   rows,
   value,
   tone,
@@ -198,6 +208,7 @@ function ContextBar({
             key={r.id}
             className="pd-ctx-seg"
             data-part={r.id}
+            title={`${PARTS[r.id].label}: ${formatTokens(r.tokens)}`}
             style={{ width: `${r.share * 100}%` }}
           />
         ))

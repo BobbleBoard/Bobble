@@ -9809,13 +9809,6 @@ body[data-media-expanded="true"] .pd-studio-compose {
   --pd-hue-pink-tint: #fde5f1;
   --pd-hue-pink-ink: #b0126a;
   --pd-on-hue: #111113;
-  /* How full the context is, from room to spare to nearly full (the bars and the hover). */
-  --pd-context-gradient: linear-gradient(
-    90deg,
-    var(--pd-hue-teal) 0%,
-    var(--pd-accent-primary) 55%,
-    var(--pd-hue-pink) 100%
-  );
 }
 :root[data-mode="dark"] {
   --pd-hue-teal: #2bd0d0;
@@ -11604,16 +11597,14 @@ body[data-media-expanded="true"] .pd-studio-compose {
   box-shadow: inset 1.5px 0 0 var(--pd-bg-raised);
   transition: width var(--pd-duration-base) var(--pd-easing-standard);
 }
-/* One fill before there is a breakdown. The user (2026-11-14): "make the context bar
-   more colorful". The fill shows its share of one gradient laid over the whole window
-   — teal while there is room, through the accent, to pink as it fills — so the colour
-   at its tip says how far along it is; amber and red still take over near the end. */
+/* One plain fill before there is a breakdown; amber and red near the end. NO
+   GRADIENT: "colourful" meant the split (the user, 2026-11-21: "no gradient on the
+   compact in context, I was saying colorful as in show the split") — each part in its
+   own colour, below, once the first reply has been measured. */
 .pd-ctx-seg--fill {
   min-width: 0;
   box-shadow: none;
-  background-image: var(--pd-context-gradient);
-  background-size: calc(100% * 100 / var(--pd-fill, 100)) 100%;
-  background-repeat: no-repeat;
+  background: var(--pd-accent-primary);
 }
 .pd-ctx-seg--fill[data-tone="warn"] {
   background: var(--pd-status-warning-solid);
@@ -11628,19 +11619,19 @@ body[data-media-expanded="true"] .pd-studio-compose {
 /* The conversation in the accent; Bobble's instructions in sun, the tool
    schemas in pink — the design language's hues; the rarer parts in status
    hues. */
-.pd-overview-context [data-part="messages"] {
+:is(.pd-overview-context, .pd-ctx-pop) [data-part="messages"] {
   --pd-ctx-color: var(--pd-accent-primary);
 }
-.pd-overview-context [data-part="system"] {
+:is(.pd-overview-context, .pd-ctx-pop) [data-part="system"] {
   --pd-ctx-color: var(--pd-hue-sun);
 }
-.pd-overview-context [data-part="tools"] {
+:is(.pd-overview-context, .pd-ctx-pop) [data-part="tools"] {
   --pd-ctx-color: var(--pd-hue-pink);
 }
-.pd-overview-context [data-part="skills"] {
+:is(.pd-overview-context, .pd-ctx-pop) [data-part="skills"] {
   --pd-ctx-color: var(--pd-status-info-solid);
 }
-.pd-overview-context [data-part="notes"] {
+:is(.pd-overview-context, .pd-ctx-pop) [data-part="notes"] {
   --pd-ctx-color: var(--pd-status-success-solid);
 }
 .pd-ctx-seg[data-part],
@@ -12134,10 +12125,13 @@ body[data-media-expanded="true"] .pd-studio-compose {
   border-radius: var(--pd-composer-corner);
   color: var(--pd-text-secondary);
 }
-/* The model chip: the same key height and corner, text inside. */
+/* The model chip: the same corner and grey, but its key hugs the name. The user
+   (2026-11-21): "really oversized hover on the model select" — it was the full 30px
+   key with 10px of padding, a pill far bigger than the words in it. */
 .pd-composer-footer .pd-composer-chip.pd-btn {
-  height: var(--pd-composer-key);
-  padding: 0 8px 0 10px;
+  height: 26px;
+  padding: 0 4px 0 7px;
+  gap: 2px;
   border-radius: var(--pd-composer-corner);
 }
 .pd-composer-footer .pd-composer-tool.pd-icon-btn:hover:not(:disabled),
