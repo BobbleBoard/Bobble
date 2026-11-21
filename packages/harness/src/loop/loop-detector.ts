@@ -269,6 +269,23 @@ export function toolCallSignature(toolName: string, args: unknown): string {
   return `${toolName}#${hashString(stableStringify(args ?? null))}`;
 }
 
+/**
+ * The SHAPE of a call: its text with the digits inside FILE PATHS and FILE NAMES
+ * collapsed. A counter in a temp filename makes each call of a loop "different"
+ * to the exact signature — MEASURED 2026-11-21 on Inkling-2-Mini: 93 rounds of
+ * `coordinate present --help > /tmp/phelpN.log; cat /tmp/phelpN.log` with N
+ * climbing 1→91, 25 minutes, and no guard counted it. Only paths and names: a
+ * model tuning `cx="120"` to `cx="135"` is working, so other numbers stay. The
+ * result joins the shape (see {@link LoopDetector.onToolResult}), so reading
+ * frame_001…frame_120 — one shape, a different picture each time — is still
+ * work, not a loop.
+ */
+export function shapeOf(text: string): string {
+  return text.replace(/[\w.~-]*(?:\/[\w.~-]+)+|\b[\w-]+\.[A-Za-z]\w{0,5}\b/g, (token) =>
+    token.replace(/\d+/g, '#'),
+  );
+}
+
 const STEER_IDENTICAL =
   "You've called the same tool with the same arguments several times in a row without making progress. Stop repeating that call — try a different approach, different arguments, or a different tool. If you're stuck, say so or ask the user.";
 const STEER_ERROR =
@@ -290,7 +307,7 @@ export interface LoopDetector {
    * Record a tool-execution outcome AFTER it runs (hook `tool_execution_end`).
    * Tracks the consecutive-error streak.
    */
-  onToolResult(isError: boolean): LoopSignal;
+  onToolResult(isError: boolean, resultText?: string): LoopSignal;
   /**
    * Record a settled line of ASSISTANT TEXT. Catches the loop no tool-call
    * counter can see — see {@link createLoopDetector}'s textStreak.
@@ -373,7 +390,9 @@ export function createLoopDetector(config: LoopDetectorConfig): LoopDetector {
    * order. Assumes nothing about the task: reading twelve different files is
    * twelve signatures, and never looks like this.
    */
-  const timed: { sig: string; t: number }[] = [];
+  const timed: { sig: string; shape: string; t: number }[] = [];
+  /** The digit-collapsed args of the call awaiting its result (see {@link shapeOf}). */
+  let pendingShapeArgs: string | null = null;
 
   /** Escalate a streak to steer/abort, honoring the one-steer-per-turn rule. */
   function escalate(
@@ -410,7 +429,10 @@ export function createLoopDetector(config: LoopDetectorConfig): LoopDetector {
       lastSignature = sig;
       recent.push(sig);
       if (recent.length > windowSize) recent.shift();
-      timed.push({ sig, t });
+      pendingShapeArgs = `${toolName}#${hashString(shapeOf(stableStringify(args ?? null)))}`;
+      // Until its result arrives, a call's shape is its exact signature: never
+      // more alike than the old check saw.
+      timed.push({ sig, shape: sig, t });
       if (timed.length > 400) timed.shift();
 
       // Productivity tracking: a read-only/exploration call climbs the streak; any
@@ -447,7 +469,10 @@ export function createLoopDetector(config: LoopDetectorConfig): LoopDetector {
         inWindow.length >= CYCLE_MIN_CALLS &&
         t - oldest.t >= repeatWallMs * 0.9
       ) {
-        const distinct = new Set(inWindow.map((x) => x.sig)).size;
+        const distinct = Math.min(
+          new Set(inWindow.map((x) => x.sig)).size,
+          new Set(inWindow.map((x) => x.shape)).size,
+        );
         if (distinct <= CYCLE_DISTINCT) {
           return {
             kind: 'abort',
@@ -494,7 +519,12 @@ export function createLoopDetector(config: LoopDetectorConfig): LoopDetector {
       // than a tool loop is right, because there is no work being done at all.
       return escalate(textStreak, 'repeat-text', REPEAT_TEXT_STEER, 4, 8);
     },
-    onToolResult(isError) {
+    onToolResult(isError, resultText) {
+      const last = timed.at(-1);
+      if (last !== undefined && pendingShapeArgs !== null && resultText !== undefined) {
+        last.shape = `${pendingShapeArgs}=${hashString(shapeOf(resultText.slice(0, 4000)))}`;
+      }
+      pendingShapeArgs = null;
       errorStreak = isError ? errorStreak + 1 : 0;
       if (errorStreak === 0) return NONE;
       return escalate(errorStreak, 'error', STEER_ERROR, config.steerAfter, config.abortAfter);
@@ -511,6 +541,7 @@ export function createLoopDetector(config: LoopDetectorConfig): LoopDetector {
       recent.length = 0;
       textStreak = 0;
       lastText = null;
+      pendingShapeArgs = null;
     },
 
     snapshot() {

@@ -22,6 +22,18 @@ import type { Backend } from './protocol.js';
 export const MFLUX_PIN = '0.18.0';
 
 /**
+ * Every mflux env caps Pillow below 13. mflux imports Pillow's PRIVATE
+ * `PIL._typing`, and Pillow 13.0.0 made that module import
+ * `numbers._IntegralLike`, which no CPython has (it leans on Python 3.15's lazy
+ * imports). On 3.12, every mflux model failed the same way on a fresh install —
+ * "cannot import name '_IntegralLike' from 'numbers'" (MEASURED 2026-11-21, a
+ * probe home whose uv cache pulled Pillow 13: qwen-image-2.1, flux2-klein-4b and
+ * flux1-schnell all exited 1). An existing env only kept working while uv's cache
+ * still picked a 12.x wheel.
+ */
+export const MFLUX_PILLOW_CEILING = 'pillow<13';
+
+/**
  * Pin passed to `uv --with mlx-audio==<pin>` for the TTS worker path. Correction
  * #5: 0.4.5 is the release that actually ships Qwen3-TTS / MOSS / Voxtral (and
  * worker.py's header documents 0.4.5). GitHub release [200]. [measured header]
@@ -109,7 +121,10 @@ export function baseWorkerWith(
     case 'mflux':
       // A model that names its own mflux build (a bundled wheel — the Qwen-Image
       // 2.1 port, see catalog MfluxBackendConfig.wheel) replaces the pin.
-      return [mfluxWith !== undefined && mfluxWith.length > 0 ? mfluxWith : `mflux==${mfluxPin}`];
+      return [
+        mfluxWith !== undefined && mfluxWith.length > 0 ? mfluxWith : `mflux==${mfluxPin}`,
+        MFLUX_PILLOW_CEILING,
+      ];
     case 'mlx-vlm': {
       // The design models (Ming-Image): always the bundled wheel, never PyPI.
       const wheel = given(mlxVlmWith);
@@ -239,6 +254,8 @@ export function mfluxSaveUvEnv(opts: Pick<MfluxSaveOptions, 'mfluxWith' | 'pytho
     opts.python ?? DEFAULT_PYTHON_VERSION,
     '--with',
     given(opts.mfluxWith) ?? 'mflux',
+    '--with',
+    MFLUX_PILLOW_CEILING,
   ];
 }
 

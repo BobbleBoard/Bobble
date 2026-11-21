@@ -10,6 +10,7 @@ import {
   isExplorationTool,
   type LoopDetectorConfig,
   loopDetectorConfig,
+  shapeOf,
   toolCallSignature,
 } from './loop-detector.js';
 
@@ -101,6 +102,67 @@ describe('identical-call streak', () => {
     signal = d.onToolCall('write', { path: 'a.txt', content: 'searching' });
     expect(signal.kind).toBe('abort');
     if (signal.kind === 'abort') expect(signal.reason).toMatch(/cycling between 3 tool calls/);
+  });
+
+  it('sees a loop whose only change is a counter in a temp filename', () => {
+    // MEASURED 2026-11-21 (Inkling-2-Mini): 93 rounds of these two calls, the
+    // counter climbing, 25 minutes — every call a new exact signature.
+    let clock = 1000;
+    const d = createLoopDetector({
+      ...CFG,
+      maxSteps: 1000,
+      repeatSteerAfter: 1000,
+      now: () => clock,
+      repeatWallMs: 180_000,
+    });
+    const help = 'Usage:\n  coordinate present [--key value …]';
+    const kinds: string[] = [];
+    for (let n = 1; n <= 30; n += 1) {
+      clock += 4_000;
+      const cmd = `coordinate present --help > /tmp/phelp${n}.log 2>&1; wc -c /tmp/phelp${n}.log; cat /tmp/phelp${n}.log`;
+      kinds.push(d.onToolCall('bash', { command: cmd }).kind);
+      d.onToolResult(false, `     734 /tmp/phelp${n}.log\n${help}`);
+      clock += 4_000;
+      kinds.push(d.onToolCall('bash', { command: `cat /tmp/phelp${n}.log` }).kind);
+      d.onToolResult(false, help);
+    }
+    expect(kinds).toContain('abort');
+  });
+
+  it('keeps tuning numbers and reading numbered frames as work', () => {
+    let clock = 1000;
+    const d = createLoopDetector({
+      ...CFG,
+      maxSteps: 1000,
+      repeatSteerAfter: 1000,
+      now: () => clock,
+      repeatWallMs: 180_000,
+    });
+    for (let i = 0; i < 60; i += 1) {
+      clock += 4_000;
+      // An edit nudging a coordinate: the numbers are the work.
+      expect(
+        d.onToolCall('edit', {
+          path: 'pelican.svg',
+          oldText: `cx="${100 + i}"`,
+          newText: `cx="${101 + i}"`,
+        }).kind,
+      ).toBe('none');
+      d.onToolResult(false, 'Successfully replaced text in pelican.svg.');
+      clock += 4_000;
+      // A numbered frame, a different picture each time.
+      expect(d.onToolCall('read', { path: `frames/frame_${i}.png` }).kind).toBe('none');
+      d.onToolResult(
+        false,
+        `[image ${String(i * 7919).padStart(8, 'x')}abc${'qwerty'[i % 6]}${i}]`,
+      );
+    }
+  });
+
+  it('collapses digits only inside paths and file names', () => {
+    expect(shapeOf('cat /tmp/phelp91.log')).toBe('cat /tmp/phelp#.log');
+    expect(shapeOf('wrote phelp7.log')).toBe('wrote phelp#.log');
+    expect(shapeOf('cx="120" dur="4s"')).toBe('cx="120" dur="4s"');
   });
 
   it('never mistakes reading many different files for a cycle', () => {
@@ -262,7 +324,9 @@ describe('unproductive-wandering cap (productivity heuristic)', () => {
     expect(bash('cat -n game/scripts/game_script.gd')).toBe(true);
     expect(bash('ls -la game && cat game/main.tscn | head -20')).toBe(true);
     // Corp run 2 of 2026-10-25, verbatim shapes: a write and a run.
-    expect(bash("cat > game/main.tscn <<'EOF'\n[gd_scene format=3]\nEOF\ncat game/main.tscn")).toBe(false);
+    expect(bash("cat > game/main.tscn <<'EOF'\n[gd_scene format=3]\nEOF\ncat game/main.tscn")).toBe(
+      false,
+    );
     expect(bash('ls game; timeout 30 godot --headless --path game --quit 2>&1')).toBe(false);
     expect(bash('echo hi > notes.txt')).toBe(false);
     expect(bash('godot --help')).toBe(true);

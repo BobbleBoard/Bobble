@@ -20,6 +20,7 @@ import {
   MLX_VLM_RESOLVED_BEFORE,
   MLX_VLM_WHEEL,
   mfluxSaveUvEnv,
+  MFLUX_PILLOW_CEILING,
   resolveWorkerScript,
   warmUvEnv,
   workerUvEnv,
@@ -38,6 +39,8 @@ describe('buildWorkerUvArgs', () => {
       DEFAULT_PYTHON_VERSION,
       '--with',
       `mflux==${MFLUX_PIN}`,
+      '--with',
+      MFLUX_PILLOW_CEILING,
       'python',
       '/w/worker.py',
     ]);
@@ -70,6 +73,8 @@ describe('buildWorkerUvArgs', () => {
       DEFAULT_PYTHON_VERSION,
       '--with',
       wheel,
+      '--with',
+      MFLUX_PILLOW_CEILING,
       'python',
       '/w/worker.py',
     ]);
@@ -230,6 +235,8 @@ describe('buildMfluxSaveArgs (a model converted on this Mac)', () => {
       DEFAULT_PYTHON_VERSION,
       '--with',
       QWEN,
+      '--with',
+      MFLUX_PILLOW_CEILING,
       'mflux-save',
       '--model',
       '/store/release',
@@ -268,10 +275,23 @@ describe('buildMfluxSaveArgs (a model converted on this Mac)', () => {
   });
 });
 
+describe('the Pillow ceiling on every mflux env', () => {
+  it('caps Pillow below 13 in the job, the env warm and the conversion (mflux imports PIL._typing)', () => {
+    expect(MFLUX_PILLOW_CEILING).toBe('pillow<13');
+    expect(buildWorkerUvArgs({ workerScript: '/w/worker.py' })).toContain(MFLUX_PILLOW_CEILING);
+    expect(buildEnvWarmArgs({ backend: 'mflux' })).toContain(MFLUX_PILLOW_CEILING);
+    expect(buildMfluxSaveArgs({ model: '/r', bits: 4, dest: '/d' })).toContain(
+      MFLUX_PILLOW_CEILING,
+    );
+    // Only mflux: other backends' envs are untouched.
+    expect(baseWorkerWith('mlx-audio')).not.toContain(MFLUX_PILLOW_CEILING);
+  });
+});
+
 describe('baseWorkerWith', () => {
   it('maps each uv-worker backend to its base package(s)', () => {
-    expect(baseWorkerWith('mflux')).toEqual([`mflux==${MFLUX_PIN}`]);
-    expect(baseWorkerWith('mflux', '9.9.9')).toEqual(['mflux==9.9.9']);
+    expect(baseWorkerWith('mflux')).toEqual([`mflux==${MFLUX_PIN}`, MFLUX_PILLOW_CEILING]);
+    expect(baseWorkerWith('mflux', '9.9.9')).toEqual(['mflux==9.9.9', MFLUX_PILLOW_CEILING]);
     expect(baseWorkerWith('mlx-audio')).toEqual([`mlx-audio==${MLX_AUDIO_PIN}`]);
     expect(baseWorkerWith('triposr')).toContain('torch');
     expect(baseWorkerWith('trellis')).toContain('trellis2-mlx');

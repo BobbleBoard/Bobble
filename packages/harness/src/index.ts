@@ -2946,7 +2946,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
           details?: { ok?: boolean };
         };
         if (r.details?.ok === false) return null;
-        return (r.content ?? []).map((c) => c.text ?? '').join('\n').trim() || null;
+        return (
+          (r.content ?? [])
+            .map((c) => c.text ?? '')
+            .join('\n')
+            .trim() || null
+        );
       },
       // A relative path means the working folder — the one `write` just used.
       resolvePath: (p) => join(liveRoot(), p),
@@ -5196,6 +5201,20 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     lookalikeNotes.delete(event.toolCallId);
     return { content: [...event.content, { type: 'text' as const, text: `\n\n${note}` }] };
   });
+  /** A tool result as text, for the loop detector's call shapes (an image by the tail of its data). */
+  function loopResultText(result: unknown): string | undefined {
+    const content = (result as { content?: unknown } | null | undefined)?.content;
+    if (!Array.isArray(content)) return undefined;
+    return content
+      .map((c: { type?: string; text?: string; data?: string }) =>
+        c?.type === 'text'
+          ? (c.text ?? '')
+          : c?.type === 'image'
+            ? `[image ${(c.data ?? '').slice(-64)}]`
+            : '',
+      )
+      .join('\n');
+  }
   pi.on('tool_execution_end', (event, ctx) => {
     runtime.currentCtx = ctx;
     // A completed tool call clears the transient 'repairing' stage (fix #5).
@@ -5203,7 +5222,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     const detector = runtime.loopDetector;
     if (detector === null) return;
     // Consecutive-error streak → steer once, then abort (can't block post-hoc).
-    handleLoopSignal(detector.onToolResult(event.isError === true));
+    handleLoopSignal(detector.onToolResult(event.isError === true, loopResultText(event.result)));
   });
 
   // Tool-output truncation (the user): cap a runaway tool result (`ls -R`, a huge
