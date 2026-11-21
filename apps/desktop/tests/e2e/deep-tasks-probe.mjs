@@ -152,10 +152,34 @@ const TASKS = [
 ];
 // More requests from a file: [{ id, prompt, reply?: [source], tools?: [source],
 // files?: source | [source], capS?: seconds this task may take }].
+//
+// Or the training gym's own bank (tools/harness-train/tasks/*.jsonl, one task per
+// line: { id, prompt, verify: { reply?, files?: [{ match }], present? }, capS? }),
+// so ONE file feeds the box gym and the headed runs here. {FILES} in a prompt is
+// tools/harness-train/docs/files (the inputs: sheets, CSVs, documents), {PAGES}
+// is docs/pages as a file:// URL — the same substitution the gym makes.
 if (process.env.TASK_FILE !== undefined) {
   const re = (list) =>
     list === undefined ? undefined : [list].flat().map((r) => new RegExp(r, 'i'));
-  for (const t of JSON.parse(readFileSync(process.env.TASK_FILE, 'utf8'))) {
+  const bank = path.resolve(import.meta.dirname, '../../../../tools/harness-train/docs');
+  const fromGym = (t) => ({
+    id: t.id,
+    prompt: t.prompt
+      .replaceAll('{FILES}', path.join(bank, 'files'))
+      .replaceAll('{PAGES}', `file://${path.join(bank, 'pages')}`),
+    reply: t.verify?.reply,
+    files: t.verify?.files?.map((f) => f.match),
+    present: t.verify?.present === true,
+    capS: t.capS ?? 1500,
+  });
+  const raw = readFileSync(process.env.TASK_FILE, 'utf8');
+  const list = process.env.TASK_FILE.endsWith('.jsonl')
+    ? raw
+        .split('\n')
+        .filter((l) => l.trim() !== '')
+        .map((l) => fromGym(JSON.parse(l)))
+    : JSON.parse(raw);
+  for (const t of list) {
     TASKS.push({ ...t, reply: re(t.reply), tools: re(t.tools), files: re(t.files) });
   }
 }
