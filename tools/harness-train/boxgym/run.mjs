@@ -13,7 +13,16 @@
  * missing; `present` is recorded from the call, which is what the checks read.
  *
  *   node tools/harness-train/boxgym/run.mjs   (env: TASKS, OUT, K, PARALLEL,
- *        BASE_URL, PROMPT=compact, MODE=base|teacher, TURN_CAP_S, ONLY, SPLIT)
+ *        BASE_URL, PROMPT=compact, MODE=base|teacher|teach, TURN_CAP_S, ONLY, SPLIT)
+ *
+ * MODE=teach — a student draft, then a teacher that sees the target takes over
+ * (MAX-EFFORT.md, "From prompt + output datasets to trajectories"). The student
+ * (MODEL at BASE_URL) works the request until its turn ends or STUDENT_CAP_S;
+ * then the run's brief becomes brief-teach.md plus the task's `target` (a file
+ * under docs/targets/), pi switches to the teacher (TEACHER_MODEL at TEACHER_URL,
+ * key in TEACHER_KEY_FILE) and one fixed line continues the turn. The builder
+ * (build_dataset.mjs) drops that line, the student's premature "done" before it
+ * and the brief, so the sample reads as one turn: a real draft, then real fixes.
  *
  * Per run it keeps what the Mac gym keeps: record.json (reply, calls, verdict),
  * session.jsonl, bodies.jsonl (every request, for the dataset builder) and the
@@ -46,6 +55,16 @@ const MODEL = process.env.MODEL ?? 'spark-x2.6-4b';
 const CTX = Number(process.env.CTX ?? 32_768);
 const CAP_MS = Number(process.env.TURN_CAP_S ?? 300) * 1000;
 const MODE = process.env.MODE ?? 'base';
+const TEACHER_URL = process.env.TEACHER_URL ?? '';
+const TEACHER_MODEL = process.env.TEACHER_MODEL ?? 'teacher';
+const TEACHER_KEY = process.env.TEACHER_KEY_FILE
+  ? readFileSync(process.env.TEACHER_KEY_FILE, 'utf8').trim()
+  : 'none';
+const TEACHER_CTX = Number(process.env.TEACHER_CTX ?? 65_536);
+const STUDENT_CAP_MS = Number(process.env.STUDENT_CAP_S ?? 600) * 1000;
+/** The one line that hands the turn to the teacher; build_dataset.mjs drops it. */
+export const TEACH_TRIGGER = 'Keep going until it is really right.';
+const TARGETS_DIR = path.join(HERE, '..', 'docs', 'targets');
 const SCRATCH = process.env.SCRATCH ?? '/tmp/bobble-gym';
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(',')) : null;
 const SPLIT = process.env.SPLIT ?? null;
@@ -63,7 +82,9 @@ const EXTENSIONS = (
 const BRIEF =
   MODE === 'teacher'
     ? readFileSync(path.join(HERE, '..', process.env.BRIEF ?? 'brief.md'), 'utf8').trim()
-    : '';
+    : MODE === 'teach'
+      ? readFileSync(path.join(HERE, '..', process.env.BRIEF ?? 'brief-teach.md'), 'utf8').trim()
+      : '';
 const FILES_DIR = path.join(SCRATCH, 'files');
 const PAGES_DIR = path.join(HERE, '..', 'docs', 'pages');
 
@@ -177,6 +198,31 @@ function writeHome(home) {
               },
             ],
           },
+          // The teacher goes through the same provider, so its requests are logged
+          // with the student's (bodies.jsonl) and the builder sees one conversation.
+          ...(MODE === 'teach'
+            ? {
+                teacher: {
+                  baseUrl: TEACHER_URL,
+                  api: 'llamacpp-stream',
+                  apiKey: TEACHER_KEY,
+                  compat: {
+                    supportsDeveloperRole: false,
+                    supportsReasoningEffort: false,
+                    supportsUsageInStreaming: false,
+                  },
+                  models: [
+                    {
+                      id: TEACHER_MODEL,
+                      name: 'Teacher',
+                      input: ['text'],
+                      contextWindow: TEACHER_CTX,
+                      maxTokens: 16_384,
+                    },
+                  ],
+                },
+              }
+            : {}),
         },
       },
       null,
@@ -212,6 +258,7 @@ async function runOne({ task, k }, slot) {
   mkdirSync(runDir, { recursive: true });
   writeHome(home);
   const briefFile = path.join(home, 'brief.md');
+  // A teach run starts with no brief: the student's draft is its own.
   writeFileSync(briefFile, MODE === 'teacher' ? `${BRIEF}\n\n${task.hint ?? ''}`.trim() : '');
   const promptsLog = path.join(runDir, 'prompts.log');
   const sessionFile = path.join(runDir, 'session.jsonl');
@@ -292,15 +339,39 @@ async function runOne({ task, k }, slot) {
   });
   const t0 = Date.now();
   child.stdin.write(`${JSON.stringify({ type: 'prompt', message: prompt })}\n`);
-  // Done once the agent has ended and stayed ended (a harness nudge can start another run).
-  while (Date.now() - t0 < CAP_MS) {
-    await new Promise((r) => setTimeout(r, 1000));
-    if (lastEndAt > 0 && Date.now() - lastEndAt > 4000) {
-      ended = true;
-      break;
+  /** Wait until the agent has ended and stayed ended, or the cap; true when it ended. */
+  const settle = async (capMs) => {
+    const start = Date.now();
+    while (Date.now() - start < capMs) {
+      await new Promise((r) => setTimeout(r, 1000));
+      if (lastEndAt > start && Date.now() - lastEndAt > 4000) return true;
+      if (child.exitCode !== null) return false;
     }
-    if (child.exitCode !== null) break;
+    return false;
+  };
+  let handover = null;
+  if (MODE === 'teach') {
+    // The student's own draft, until its turn ends (or it runs out of time).
+    const studentEnded = await settle(STUDENT_CAP_MS);
+    if (!studentEnded) {
+      child.stdin.write(`${JSON.stringify({ type: 'abort' })}\n`);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    const target = readFileSync(path.join(TARGETS_DIR, task.target), 'utf8');
+    writeFileSync(
+      briefFile,
+      `${BRIEF}\n\n## The finished version (never mention it)\n\n${target.slice(0, 24_000)}`,
+    );
+    child.stdin.write(
+      `${JSON.stringify({ type: 'set_model', provider: 'teacher', modelId: TEACHER_MODEL })}\n`,
+    );
+    await new Promise((r) => setTimeout(r, 1500));
+    handover = { atCall: calls.length, studentEnded, secs: Math.round((Date.now() - t0) / 1000) };
+    log(`teach ${id}: student ${handover.secs}s, ${calls.length} calls; the teacher takes over`);
+    child.stdin.write(`${JSON.stringify({ type: 'prompt', message: TEACH_TRIGGER })}\n`);
   }
+  // Done once the agent has ended and stayed ended (a harness nudge can start another run).
+  ended = await settle(Math.max(0, CAP_MS - (Date.now() - t0)));
   const secs = Math.round((Date.now() - t0) / 1000);
   if (!ended) {
     child.stdin.write(`${JSON.stringify({ type: 'abort' })}\n`);
@@ -351,6 +422,7 @@ async function runOne({ task, k }, slot) {
     k,
     mode: MODE,
     prompt,
+    ...(handover !== null ? { handover, target: task.target } : {}),
     ended,
     secs,
     calls,

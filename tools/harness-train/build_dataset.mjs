@@ -37,7 +37,21 @@ const WEIGHTS = Object.fromEntries(
 );
 const BRIEF_MARK = '# Before you start';
 /* The max-effort brief (brief-max.md) is cut the same way. */
-const BRIEF_MARKS = [BRIEF_MARK, '# How to work (max effort)', '# How you work on things you make'];
+const BRIEF_MARKS = [
+  BRIEF_MARK,
+  '# How to work (max effort)',
+  '# How you work on things you make',
+  '# Taking over (teacher)',
+];
+/* A teach run (boxgym MODE=teach): the line that handed the turn to the teacher. */
+const TEACH_TRIGGER = 'Keep going until it is really right.';
+/*
+ * WORDS THAT GIVE THE TEACHER AWAY. Its brief carries the finished version and
+ * says never to mention it; a step that does anyway would teach the student to
+ * talk about a reference it never has. Such a sample is dropped, not edited.
+ */
+export const LEAK =
+  /\b(?:the target|target (?:design|page|image|svg|version)|the reference|reference (?:design|page|image|version)|the finished version|the example (?:page|design)|this note|the brief)\b/i;
 /*
  * THE MAC'S COMMAND LIST. The box gym (boxgym/run.mjs) runs where some commands
  * cannot load (mac, chrome, blender, godot, 3d, media, motion, svg, diagram), so a
@@ -155,6 +169,27 @@ function conversation(runDir) {
     const final = finalFromSession(path.join(runDir, 'session.jsonl'));
     if (final === null) return null;
     messages.push(final);
+  }
+  /*
+   * A TEACH RUN READS AS ONE TURN: the trigger line goes, and so does the student's
+   * premature "done" just before it (a reply with no tool call — the early submission
+   * the teacher then corrects). What the teacher said after it is checked for leaks.
+   */
+  const trigger = messages.findIndex(
+    (m) => m.role === 'user' && textOf(m.content).trim() === TEACH_TRIGGER,
+  );
+  if (trigger > 0) {
+    const before = messages[trigger - 1];
+    const doneClaim =
+      before.role === 'assistant' &&
+      !(Array.isArray(before.tool_calls) && before.tool_calls.length > 0);
+    const after = messages.slice(trigger + 1);
+    const leaks = after.some(
+      (m) =>
+        m.role === 'assistant' && LEAK.test(`${textOf(m.content)} ${m.reasoning_content ?? ''}`),
+    );
+    if (leaks) return null;
+    messages = [...messages.slice(0, doneClaim ? trigger - 1 : trigger), ...after];
   }
   const out = [];
   for (const m of messages) {

@@ -10,6 +10,7 @@ headed runs in the app (`apps/desktop/tests/e2e/deep-tasks-probe.mjs`, `TASK_FIL
 | `pilot.jsonl` | The broad bank (110 everyday requests) the pilots trained on |
 | `outside.jsonl` | Families the pilots never saw (31) |
 | `smoke.jsonl`, `help-capture.jsonl` | Quick checks |
+| `teach.jsonl` | Teacher takeover (`MODE=teach`): each task names a `target` under `../docs/targets/` that only the teacher sees |
 
 ## Input files
 
