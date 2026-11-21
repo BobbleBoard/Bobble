@@ -81,6 +81,7 @@ import { createLoopDetector, type LoopDetector, loopDetectorConfig } from './loo
 import { newSameCallState, noteRepeatedCall } from './loop/same-call.js';
 import { loopAbortNudge, silentEnd, silentEndNudge } from './loop/silent-end.js';
 import { unfinishedPlan, unfinishedPlanNudge } from './loop/unfinished-plan.js';
+import { unknownToolEnd, unknownToolNudge } from './loop/unknown-tool.js';
 import { MEDICAL_NOTE, MEDICAL_NOTE_KEY, medicalNoteGiven } from './medical-note.js';
 import { emptyTally, noteResult } from './modality';
 import { parseModelParams, smallModelCapabilityWarning } from './model/model-size.js';
@@ -553,6 +554,8 @@ interface HarnessRuntime {
   nudgedAnnounced: boolean;
   /** The one "you ended without a word" steer this session has (loop/silent-end.ts). */
   nudgedSilent: boolean;
+  /** "That tool does not exist" steers this session (loop/unknown-tool.ts); at most two. */
+  unknownToolNudges: number;
   /** The one "you were stopped — answer in words" steer after a loop-guard abort. */
   nudgedLoopAbort: boolean;
   /** Agent runs started this session — a steer waiting for idle is dropped when this moves. */
@@ -1352,6 +1355,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     nudgedUnfinished: false,
     nudgedAnnounced: false,
     nudgedSilent: false,
+    unknownToolNudges: 0,
     nudgedLoopAbort: false,
     runs: 0,
     privateSteers: new Set<string>(),
@@ -4207,7 +4211,24 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * abort is the app's to explain.
      */
     const stopped = lastStopReason(event.messages) === 'aborted';
-    if (!stopped && !runtime.nudgedHandback) {
+    /*
+     * A REPLY CUT OFF FOR CALLING A TOOL THAT DOES NOT EXIST (loop/unknown-tool.ts):
+     * Inkling-2-Mini called `coordinate` as a tool and llama-server stopped the
+     * stream. First, because the nudges below would otherwise answer the same
+     * ending without its cause; twice per session at most, since a model may
+     * make the slip again later in a long task.
+     */
+    let unknownNow = false;
+    if (!stopped && runtime.unknownToolNudges < 2) {
+      const end = unknownToolEnd(event.messages, [...ownCommandNames]);
+      if (end !== null) {
+        runtime.unknownToolNudges += 1;
+        unknownNow = true;
+        pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'steer', cause: 'unknown-tool' });
+        steerWhenIdle(ctx, unknownToolNudge(end));
+      }
+    }
+    if (!stopped && !unknownNow && !runtime.nudgedHandback) {
       const finalText = lastAssistantText(event.messages);
       if (isChoiceHandback(finalText)) {
         runtime.nudgedHandback = true;
@@ -4226,7 +4247,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * Checked AFTER the handback nudge and gated on it not having fired, so a
      * single turn can never send two steers.
      */
-    if (!stopped && !runtime.nudgedHandback && !runtime.nudgedOutputLimit) {
+    if (!stopped && !unknownNow && !runtime.nudgedHandback && !runtime.nudgedOutputLimit) {
       if (endedAtOutputLimit(event.messages)) {
         runtime.nudgedOutputLimit = true;
         pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'steer', cause: 'output-limit' });
@@ -4253,6 +4274,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      */
     if (
       !stopped &&
+      !unknownNow &&
       !runtime.nudgedHandback &&
       !runtime.nudgedOutputLimit &&
       !runtime.nudgedUnfinished
@@ -4277,6 +4299,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     let announcedNow = false;
     if (
       !stopped &&
+      !unknownNow &&
       !steeredNow &&
       !runtime.nudgedAnnounced &&
       !endedAtOutputLimit(event.messages)
@@ -4294,6 +4317,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
        per session; only when no other steer went out this turn. */
     if (
       !stopped &&
+      !unknownNow &&
       !steeredNow &&
       !announcedNow &&
       !runtime.nudgedSilent &&
