@@ -52,16 +52,26 @@ def main() -> None:
     ap.add_argument('--url', required=True)
     ap.add_argument('--out', required=True)
     ap.add_argument('--set', default='all', choices=['easy', 'hard', 'all'])
+    ap.add_argument('--only', default='', help='comma-separated task names; appends to quality.jsonl')
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     tasks = sb.HARD if a.set == 'hard' else sb.TASKS + sb.HARD if a.set == 'all' else sb.TASKS
-    (out / 'quality.jsonl').unlink(missing_ok=True)
+    if a.only:
+        tasks = [t for t in tasks if t[0] in a.only.split(',')]
+    else:
+        (out / 'quality.jsonl').unlink(missing_ok=True)
     for name, prompt, think, check, max_tokens in tasks:
         if name == 'needle':
             prompt = sb.needle_prompt(None)
-        r = ask(a.url, prompt, think, max_tokens, tools=sb.TOOLS if name == 'tool-call' else None,
-                temp=0.6 if think else 0.0)
+        try:
+            r = ask(a.url, prompt, think, max_tokens, tools=sb.TOOLS if name == 'tool-call' else None,
+                    temp=0.6 if think else 0.0)
+        except Exception as e:  # one refused request is that task's failure, not the run's end
+            print(name, 'ERROR', str(e)[:160], flush=True)
+            with open(out / 'quality.jsonl', 'a') as f:
+                f.write(json.dumps({'task': name, 'thinking': think, 'pass': False, 'error': str(e)[:400]}) + '\n')
+            continue
         ans = sb.answer_of(r['text'])
         (out / 'raw').mkdir(exist_ok=True)
         (out / 'raw' / f'{name}.txt').write_text(r['reasoning'] + '\n</think>\n' + r['text'])

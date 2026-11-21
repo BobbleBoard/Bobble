@@ -13,17 +13,27 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-import mlx.core as mx
-from mlx_lm import batch_generate, load, stream_generate
-from mlx_lm.sample_utils import make_sampler
+try:  # only the MLX path needs these; openai_battery.py reuses the tasks on any machine
+    import mlx.core as mx
+    from mlx_lm import batch_generate, load, stream_generate
+    from mlx_lm.sample_utils import make_sampler
+except ImportError:
+    mx = batch_generate = load = stream_generate = make_sampler = None
 
-REPO = Path(__file__).resolve().parents[2]
+# The repo whose markdown is the long prompts' filler. On another machine set
+# BOBBLE_REPO to a checkout: never let it fall back to a folder that is not the repo.
+REPO = Path(os.environ.get('BOBBLE_REPO') or Path(__file__).resolve().parents[2])
+if not (REPO / 'pnpm-workspace.yaml').exists():
+    raise SystemExit(f'{REPO} is not the repo checkout; set BOBBLE_REPO')
+# Words of filler in the needle prompt: 22000 is ~38K tokens; 15000 fits a 32K window.
+NEEDLE_WORDS = int(os.environ.get('NEEDLE_WORDS', '22000'))
 
 
 def filler_words() -> list[str]:
@@ -145,7 +155,7 @@ print("ALL PASS")
 
 def needle_prompt(tok) -> str:
     words = filler_words()
-    words = (words * (1 + 30000 // max(1, len(words))))[:22000]
+    words = (words * (1 + 30000 // max(1, len(words))))[:NEEDLE_WORDS]
     words.insert(len(words) * 2 // 3, 'The pass code for the archive room is MARIGOLD-4471.')
     return ' '.join(words) + '\n\nWhat is the pass code for the archive room? Reply with the code only.'
 
