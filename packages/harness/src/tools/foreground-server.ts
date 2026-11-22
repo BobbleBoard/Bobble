@@ -36,6 +36,8 @@ export interface ServerProbe {
   listeners(): Promise<Listener[]>;
   /** pid → parent pid, for every process. */
   parents(): Promise<Map<number, number>>;
+  /** pid → CPU seconds used so far, for every process (absent: busy is not judged). */
+  cpu?(): Promise<Map<number, number>>;
 }
 
 const run = (file: string, args: readonly string[]): Promise<string> =>
@@ -70,10 +72,37 @@ export function parsePs(out: string): Map<number, number> {
   return parents;
 }
 
+/** `ps -A -o pid=,time=` output → pid → CPU seconds (`[dd-]hh:mm:ss`, or macOS's `m:ss.ss`). */
+export function parseCpu(out: string): Map<number, number> {
+  const cpu = new Map<number, number>();
+  for (const line of out.split('\n')) {
+    const m = /^\s*(\d+)\s+(?:(\d+)-)?([\d:.]+)\s*$/.exec(line);
+    if (m?.[1] === undefined || m[3] === undefined) continue;
+    const parts = m[3].split(':').map(Number);
+    if (parts.some((n) => Number.isNaN(n))) continue;
+    const secs = parts.reduce((acc, n) => acc * 60 + n, 0) + Number(m[2] ?? 0) * 86_400;
+    cpu.set(Number(m[1]), secs);
+  }
+  return cpu;
+}
+
 export const systemProbe: ServerProbe = {
   listeners: async () => parseLsof(await run('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN', '-Fpn'])),
   parents: async () => parsePs(await run('ps', ['-A', '-o', 'pid=,ppid='])),
+  cpu: async () => parseCpu(await run('ps', ['-A', '-o', 'pid=,time='])),
 };
+
+/**
+ * CPU seconds a command is BUSY with between two looks, to count as working.
+ *
+ * MEASURED 2026-11-22: `motion render` was stopped twice as a server. HyperFrames
+ * serves the page to a headless browser on a local port while it renders, and
+ * prints nothing until the MP4 is done: a port and silence, the whole definition.
+ * What a renderer has and a server does not is work: its processes burn CPU, a
+ * server waiting for a request burns none. A quiet command whose processes are
+ * still using a sixth of a core is left to finish.
+ */
+export const BUSY_CPU_SECONDS = 0.3;
 
 /** Is `pid` `root` or one of its descendants? */
 export function descendsFrom(
@@ -156,6 +185,17 @@ export function withForegroundServerStop<T extends { execute: (...a: never[]) =>
       let server: Listener | null = null;
       let finished = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
+      /** CPU seconds the command's own processes had used at the previous look. */
+      let lastCpu: number | null = null;
+      const commandCpu = async (parents: ReadonlyMap<number, number>): Promise<number | null> => {
+        if (probe.cpu === undefined) return null;
+        const cpu = await probe.cpu();
+        let total = 0;
+        for (const [pid, secs] of cpu) {
+          if (!before.has(pid) && descendsFrom(pid, root, parents)) total += secs;
+        }
+        return total;
+      };
       const look = async (): Promise<void> => {
         if (finished) return;
         try {
@@ -163,9 +203,17 @@ export function withForegroundServerStop<T extends { execute: (...a: never[]) =>
             const [open, parents] = await Promise.all([probe.listeners(), probe.parents()]);
             const mine = open.find((l) => !before.has(l.pid) && descendsFrom(l.pid, root, parents));
             if (mine !== undefined && !finished) {
-              server = mine;
-              stop.abort(new Error('foreground server'));
-              return;
+              // Busy is working, not waiting: judge again at the next look.
+              const used = await commandCpu(parents).catch(() => null);
+              const previous = lastCpu;
+              lastCpu = used;
+              const busy =
+                used !== null && (previous === null || used - previous >= BUSY_CPU_SECONDS);
+              if (!busy && !finished) {
+                server = mine;
+                stop.abort(new Error('foreground server'));
+                return;
+              }
             }
           }
         } catch {

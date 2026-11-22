@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   descendsFrom,
   type Listener,
+  parseCpu,
   parseLsof,
   parsePs,
   type ServerProbe,
@@ -155,5 +156,51 @@ describe('reading the system', () => {
     expect(descendsFrom(201, 100, parents)).toBe(true);
     expect(descendsFrom(100, 201, parents)).toBe(false);
     expect(serverStoppedText('', '8080')).toMatch(/^Stopped: this command started a server/);
+  });
+});
+
+describe('a busy command is working, not serving (2026-11-22, `motion render`)', () => {
+  /** The same system, with the command's processes using `step` CPU seconds more at every read. */
+  const withCpu = (base: ServerProbe, step: number): ServerProbe => {
+    let used = 0;
+    return {
+      ...base,
+      cpu: async () => {
+        used += step;
+        return new Map([[201, used]]);
+      },
+    };
+  };
+
+  it('leaves a quiet renderer that holds a port but keeps the CPU busy to finish', async () => {
+    const tool = withForegroundServerStop(fakeBash({ ms: 150 }), {
+      ...fast,
+      probe: withCpu(probe([{ pid: 201, port: '50680' }], { 200: ROOT, 201: 200 }), 1.2),
+    });
+    await expect(
+      tool.execute('1', { command: 'motion render motion/survey' }, new AbortController().signal),
+    ).resolves.toEqual({ content: [{ type: 'text', text: 'ok' }] });
+  });
+
+  it('still stops an idle server once its CPU stays flat', async () => {
+    const tool = withForegroundServerStop(fakeBash(), {
+      ...fast,
+      probe: withCpu(probe([{ pid: 201, port: '8080' }], { 200: ROOT, 201: 200 }), 0),
+    });
+    const err = await (
+      tool.execute(
+        '1',
+        { command: 'python3 -m http.server' },
+        new AbortController().signal,
+      ) as Promise<unknown>
+    ).catch((e: Error) => e);
+    expect((err as Error).message).toContain('listening on port 8080');
+  });
+
+  it('reads ps CPU time on macOS and Linux', () => {
+    const cpu = parseCpu('  201   0:01.50\n  202 01:02:03\n  203 2-00:00:01\n');
+    expect(cpu.get(201)).toBeCloseTo(1.5);
+    expect(cpu.get(202)).toBe(3723);
+    expect(cpu.get(203)).toBe(172_801);
   });
 });

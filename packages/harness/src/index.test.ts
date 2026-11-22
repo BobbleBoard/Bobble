@@ -649,7 +649,9 @@ describe('withBackgroundOption — "this one does not return" is a choice', () =
     const cmd = String(seen[0]?.command ?? '');
     expect(cmd).toContain('nohup');
     expect(cmd).toMatch(/&\s*echo/);
-    expect(cmd).toContain('/tmp/pi-bg-');
+    // A short path in the workspace, named after the command (2026-11-22).
+    expect(cmd).toMatch(/> \.logs\/electron-[a-z0-9]{1,5}\.log 2>&1 &/);
+    expect(cmd).not.toContain('/tmp/');
     expect(seen[0]?.background).toBeUndefined();
   });
 

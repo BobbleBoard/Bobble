@@ -579,57 +579,66 @@ try {
     // Let a follow-up (present, a nudge) land.
     await sleep(6000);
     const secs = Math.round((Date.now() - t0) / 1000);
-    const tail = await page.evaluate((k) => {
-      const s = window.__pi_store().getState();
-      const m = s.messages.slice(k);
-      const results = new Map();
-      for (const x of m) if (x.kind === 'toolResult') results.set(x.toolCallId, x);
-      const calls = [];
-      for (const x of m) {
-        if (x.kind !== 'assistant') continue;
-        for (const b of x.blocks ?? []) {
-          if (b.type !== 'toolCall') continue;
-          const r = results.get(b.id);
-          calls.push({
-            name: b.name,
-            command:
-              typeof b.arguments?.command === 'string'
-                ? b.arguments.command
-                : JSON.stringify(b.arguments ?? {}),
-            error: r?.isError === true,
-            result: String(r?.text ?? '').slice(0, 300),
-            // Media lands in ~/Bobble/generated, not the chat's folder: its
-            // path is only in the result.
-            paths: [...String(r?.text ?? '').matchAll(/\/[^\s'"`()]+\.[a-z0-9]{2,5}\b/gi)].map(
-              (p) => p[0],
-            ),
-          });
+    const tail = await page.evaluate(
+      ({ k, handedOver }) => {
+        const s = window.__pi_store().getState();
+        const m = s.messages.slice(k);
+        const results = new Map();
+        for (const x of m) if (x.kind === 'toolResult') results.set(x.toolCallId, x);
+        const calls = [];
+        for (const x of m) {
+          if (x.kind !== 'assistant') continue;
+          for (const b of x.blocks ?? []) {
+            if (b.type !== 'toolCall') continue;
+            const r = results.get(b.id);
+            calls.push({
+              name: b.name,
+              command:
+                typeof b.arguments?.command === 'string'
+                  ? b.arguments.command
+                  : JSON.stringify(b.arguments ?? {}),
+              error: r?.isError === true,
+              result: String(r?.text ?? '').slice(0, 300),
+              // Media lands in ~/Bobble/generated, not the chat's folder: its
+              // path is only in the result.
+              paths: [...String(r?.text ?? '').matchAll(/\/[^\s'"`()]+\.[a-z0-9]{2,5}\b/gi)].map(
+                (p) => p[0],
+              ),
+            });
+          }
         }
-      }
-      const text = m
-        .filter((x) => x.kind === 'assistant')
-        .flatMap((x) => (x.blocks ?? []).filter((b) => b.type === 'text').map((b) => b.text))
-        .join('\n');
-      const errors = m
-        .filter((x) => x.kind === 'assistant' && x.errorMessage)
-        .map((x) => x.errorMessage);
-      return {
-        calls,
-        text,
-        errors,
-        // A generated picture or animation stays in its pending card's frame
-        // once done (PendingMediaCard data-done).
-        presented: document.querySelectorAll(
-          '[data-testid="presented"], [data-testid="pending-media-card"][data-done="true"]',
-        ).length,
-        // The canvas's own failure text (file-tabs.ts): a tab opened for a
-        // path that could not be read.
-        canvasError: document.body.innerText.includes('Could not read this file')
-          ? 'a canvas tab says "Could not read this file"'
-          : null,
-        workspace: window.__pi_workspace?.() ?? null,
-      };
-    }, n);
+        const text = m
+          .filter((x) => x.kind === 'assistant')
+          .flatMap((x) => (x.blocks ?? []).filter((b) => b.type === 'text').map((b) => b.text))
+          .join('\n');
+        // A takeover stops the student on purpose: that abort is not the run's error.
+        const errors = m
+          .filter(
+            (x) =>
+              x.kind === 'assistant' &&
+              x.errorMessage &&
+              !(handedOver && /operation was aborted/i.test(x.errorMessage)),
+          )
+          .map((x) => x.errorMessage);
+        return {
+          calls,
+          text,
+          errors,
+          // A generated picture or animation stays in its pending card's frame
+          // once done (PendingMediaCard data-done).
+          presented: document.querySelectorAll(
+            '[data-testid="presented"], [data-testid="pending-media-card"][data-done="true"]',
+          ).length,
+          // The canvas's own failure text (file-tabs.ts): a tab opened for a
+          // path that could not be read.
+          canvasError: document.body.innerText.includes('Could not read this file')
+            ? 'a canvas tab says "Could not read this file"'
+            : null,
+          workspace: window.__pi_workspace?.() ?? null,
+        };
+      },
+      { k: n, handedOver: handover !== null },
+    );
     const files = tail.workspace ? filesUnder(tail.workspace) : [];
     for (const p of new Set(tail.calls.flatMap((c) => c.paths))) {
       if (tail.workspace !== null && p.startsWith(tail.workspace)) continue;

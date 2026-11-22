@@ -392,11 +392,16 @@ export function withBackgroundOption<
     async execute(...args: never[]) {
       const p = args[1] as Record<string, unknown> | undefined;
       if (p?.background === true && typeof p.command === 'string') {
-        const log = `/tmp/pi-bg-${Date.now()}.log`;
+        /* A short path in the workspace, not /tmp/pi-bg-1795376372294.log: the model
+           types it to read the log (the user, 2026-11-22: paths "totally clean, 100%
+           of the time"). Named after the command; hidden from a plain `ls`. */
+        const word =
+          /^\s*(?:\S+=\S+\s+)*([\w.-]+)/.exec(p.command)?.[1]?.replace(/^.*\//, '') ?? 'job';
+        const log = `.logs/${word.slice(0, 24)}-${Date.now().toString(36).slice(-5)}.log`;
         const { background: _drop, ...rest } = p;
         (args as unknown[])[1] = {
           ...rest,
-          command: `nohup sh -c ${JSON.stringify(p.command)} > ${log} 2>&1 & echo "started in background (pid $!), output: ${log}"`,
+          command: `mkdir -p .logs; nohup sh -c ${JSON.stringify(p.command)} > ${log} 2>&1 & echo "started in background (pid $!), output: ${log}"`,
         };
       }
       return (base.execute as (...a: never[]) => Promise<unknown>)(...args);
