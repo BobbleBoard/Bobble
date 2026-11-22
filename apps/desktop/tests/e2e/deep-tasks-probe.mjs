@@ -432,7 +432,11 @@ try {
           // Whatever field this card has (a free-text question, or "Reply directly"
           // under options), then its send key; Skip if there is no field at all.
           const answer = 'No preference: pick something sensible and go ahead.';
-          const field = page.locator('[data-testid="ask-slot"] textarea, [data-testid="ask-slot"] input[type="text"]').first();
+          const field = page
+            .locator(
+              '[data-testid="ask-slot"] textarea, [data-testid="ask-slot"] input[type="text"]',
+            )
+            .first();
           if ((await field.count().catch(() => 0)) > 0) {
             await field.fill(answer, { timeout: 4000 }).catch(() => {});
             await field.press('Enter').catch(() => {});
@@ -466,6 +470,7 @@ try {
       return replied && !s.messages.some((x) => x.isStreaming) && s.promptInFlight !== true;
     };
     let handover = null;
+    let endFrom = n;
     if (TEACH && task.target !== undefined) {
       const studentEnded = await page
         .waitForFunction(turnDone, n, { timeout: STUDENT_CAP_MS, polling: 1000 })
@@ -475,7 +480,11 @@ try {
         await page.click('[data-testid="composer-stop"]', { timeout: 5000 }).catch(() => {});
         await page
           .waitForFunction(
-            () => !window.__pi_store().getState().messages.some((x) => x.isStreaming),
+            () =>
+              !window
+                .__pi_store()
+                .getState()
+                .messages.some((x) => x.isStreaming),
             undefined,
             { timeout: 60_000, polling: 1000 },
           )
@@ -493,8 +502,14 @@ try {
         n,
       );
       const target = readFileSync(path.join(TRAIN_DIR, 'docs', 'targets', task.target), 'utf8');
-      const brief = readFileSync(path.join(TRAIN_DIR, process.env.BRIEF ?? 'brief-teach.md'), 'utf8').trim();
-      writeFileSync(BRIEF_FILE, `${brief}\n\n## The finished version (never mention it)\n\n${target.slice(0, 24_000)}`);
+      const brief = readFileSync(
+        path.join(TRAIN_DIR, process.env.BRIEF ?? 'brief-teach.md'),
+        'utf8',
+      ).trim();
+      writeFileSync(
+        BRIEF_FILE,
+        `${brief}\n\n## The finished version (never mention it)\n\n${target.slice(0, 24_000)}`,
+      );
       // The model menu's own switch (auto-router selectModel): server, pi and provider.
       await page.evaluate((id) => window.__select_model?.(id), TEACHER_MODEL);
       await page
@@ -509,7 +524,14 @@ try {
         .catch(() => log('   the teacher model did not report ready; sending anyway'));
       await sleep(4000);
       handover = { studentEnded, studentCalls, secs: Math.round((Date.now() - t0) / 1000) };
-      log(`   teach: student ${handover.secs}s, ${studentCalls} calls${studentEnded ? '' : ' (stopped)'}; the teacher takes over`);
+      log(
+        `   teach: student ${handover.secs}s, ${studentCalls} calls${studentEnded ? '' : ' (stopped)'}; the teacher takes over`,
+      );
+      /* From here the turn that counts is the teacher's: the student's stopped
+         message carries "This operation was aborted", which reads as a reply, so
+         waiting on everything since `n` scored the run while the teacher was
+         still reading the conversation (2026-11-22, the motion run: 10 s). */
+      endFrom = await page.evaluate(() => window.__pi_store().getState().messages.length);
       await page.click('[data-testid="composer-input"]');
       await page.keyboard.type(TEACH_TRIGGER);
       await page.keyboard.press('Enter');
@@ -530,7 +552,7 @@ try {
           );
           return replied && !s.messages.some((x) => x.isStreaming) && s.promptInFlight !== true;
         },
-        n,
+        endFrom,
         { timeout: capMs, polling: 1000 },
       )
       .then(() => true)
@@ -736,14 +758,25 @@ try {
       writeFileSync(
         path.join(runDir, 'record.json'),
         JSON.stringify(
-          { task: task.id, target: task.target, teacher: TEACHER_MODEL, student: MODEL, handover, secs,
+          {
+            task: task.id,
+            target: task.target,
+            teacher: TEACHER_MODEL,
+            student: MODEL,
+            handover,
+            secs,
             calls: tail.calls.map((c) => ({ name: c.name, command: c.command, error: c.error })),
             // The task's own checks decide (its file, its reply, presented): a teach run's
             // stopped student turn and its mid-iteration tool errors are the method, not a fail.
             verdict: (() => {
               const own = verdicts.filter((v) => /^(file|reply|presented)/.test(v.name));
-              return { pass: own.length > 0 && own.every((v) => v.pass), passed, total: verdicts.length };
-            })() },
+              return {
+                pass: own.length > 0 && own.every((v) => v.pass),
+                passed,
+                total: verdicts.length,
+              };
+            })(),
+          },
           null,
           2,
         ),

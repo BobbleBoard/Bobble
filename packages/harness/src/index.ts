@@ -178,6 +178,7 @@ import {
 } from './tools/binary-read.js';
 import { registerCapabilityTool } from './tools/capability-tool.js';
 import { CHART_TOOL, projectChartKit, registerChartTool } from './tools/chart-tool.js';
+import { cleanResultPaths } from './tools/clean-paths.js';
 import {
   coercedEditRefusal,
   coercedSearchRefusal,
@@ -262,6 +263,7 @@ import {
 import { withRepeatNotice } from './tools/repeat-notice.js';
 import {
   allowedWriteRoots,
+  canonicalPath,
   nestsOwnFolder,
   registerSandboxFileTools,
   resolveWorkspaceRoot,
@@ -6086,6 +6088,18 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
           ctx.ui.notify(`Unknown subcommand "${sub}".\n${HELP}`, 'error');
       }
     },
+  });
+
+  /*
+   * LAST, so it sees every note the handlers above added: no tool result hands the
+   * model its workspace's absolute path (tools/clean-paths.ts). Both spellings of
+   * the root, the one the session holds and its realpath.
+   */
+  pi.on('tool_result', (event) => {
+    const root = liveRoot();
+    const roots = [root, canonicalPath(root)];
+    const content = cleanResultPaths(event.toolName, event.content, roots);
+    return content === null ? undefined : { content: content as typeof event.content };
   });
 
   return {
