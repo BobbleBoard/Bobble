@@ -51,6 +51,7 @@ const base: DesktopSettings = {
   powerMode: 'auto',
   motion: 'snappy',
   composerStyle: 'tucked',
+  promptStyle: 'minimal',
   canvasFollowsWork: false,
   showComputerUseStatusPill: true,
   engineLaunch: {},

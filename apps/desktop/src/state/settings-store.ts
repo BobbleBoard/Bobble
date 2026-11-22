@@ -50,6 +50,7 @@ const DEFAULTS: DesktopSettings = {
   powerMode: 'low',
   motion: 'snappy',
   composerStyle: 'tucked',
+  promptStyle: 'minimal',
   canvasFollowsWork: false,
   showComputerUseStatusPill: true,
   /*

@@ -494,20 +494,25 @@ export function buildChatCompletionsRequest(
     maxTokens: options?.maxTokens ?? model.maxTokens,
     promptChars: JSON.stringify(messages).length + JSON.stringify(body.tools ?? []).length,
   });
-  /* Act first: a short think before the first call of a step that answers the
-     user (BOBBLE_FIRST_STEP_THINK=<tokens>, on trial; @bobble/inference actFirstBudget). */
-  const firstStep = process.env.BOBBLE_FIRST_STEP_THINK;
-  if (firstStep !== undefined && firstStep !== '') {
+  /*
+   * ACT FIRST, THINK ON RESULTS — on by default since 2026-11-22. Measured headed
+   * (Spark 4B, eight tasks): today's prompt with these two caps and the turn-end
+   * fixes passed 40/44 in 1,206 s against 39/44 in 1,807 s without, on half the
+   * thinking; no step sat silent for minutes. The step that answers the user
+   * thinks up to FIRST_STEP_THINK tokens, every step up to STEP_THINK (capping
+   * only the first moved the deliberation to step two). The env overrides; `0`
+   * turns a cap off; a reasoning budget the user sets (advanced-hook) still wins.
+   */
+  const firstStep = thinkCap(process.env.BOBBLE_FIRST_STEP_THINK, FIRST_STEP_THINK);
+  if (firstStep > 0) {
     body.thinking_budget_tokens = actFirstBudget(
       body.thinking_budget_tokens as number,
       answersTheUser(messages as Array<{ role?: string; content?: unknown }>) ? 'user' : 'other',
-      Number(firstStep),
+      firstStep,
     );
   }
-  /* ...and every step after it: SEEN 11-22, the capped first step acted at 63 s and the
-     second step, back on the full budget, thought 40K characters (BOBBLE_STEP_THINK, on trial). */
-  const everyStep = Number(process.env.BOBBLE_STEP_THINK);
-  if (Number.isFinite(everyStep) && everyStep > 0) {
+  const everyStep = thinkCap(process.env.BOBBLE_STEP_THINK, STEP_THINK);
+  if (everyStep > 0) {
     body.thinking_budget_tokens = Math.min(
       body.thinking_budget_tokens as number,
       Math.max(256, Math.trunc(everyStep)),
@@ -515,6 +520,17 @@ export function buildChatCompletionsRequest(
   }
   body.reasoning_budget_message = REASONING_BUDGET_MESSAGE;
   return body;
+}
+
+/** The default caps (tokens): the first step's, and every step's. */
+export const FIRST_STEP_THINK = 1024;
+export const STEP_THINK = 3072;
+
+/** A cap from the env: unset or empty keeps the default, `0` turns it off. */
+export function thinkCap(raw: string | undefined, fallback: number): number {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
 /**

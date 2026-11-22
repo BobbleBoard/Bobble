@@ -208,6 +208,9 @@ function buildPiEnv(cwd: string | undefined): Record<string, string | undefined>
      * this is '0' unless the Harness settings panel says otherwise.
      */
     BOBBLE_TOOL_CLI: readSettings().toolInterface === 'bash-cli' ? '1' : '0',
+    /* The chat's system prompt (settings-contract PromptStyle): minimal unless the
+       Harness panel says Full. Read at spawn, so a change applies to the next chat. */
+    BOBBLE_PROMPT: readSettings().promptStyle === 'full' ? 'full' : 'minimal',
     /* Which gen-tools register: the media tools only under the experiment, and
        `svg` only once the OmniSVG connector's model is on disk — a command that
        can only fail costs prompt and invites a dead end. Read at spawn; the
@@ -419,6 +422,9 @@ function createChildBridge(
          * coverage test guarantees every tool it may hold has a command.
          */
         BOBBLE_TOOL_CLI: readSettings().specialistToolInterface === 'bash-cli' ? '1' : '0',
+        /* Subagents and corp roles keep the full prompt they were tuned against; the
+           minimal one is measured on the chat only (settings-contract PromptStyle). */
+        BOBBLE_PROMPT: 'full',
       },
     },
     onEvent,

@@ -121,6 +121,15 @@ export type MotionStyle = 'snappy' | 'standard';
  * on <html> (global.css keys on <html data-composer-style>).
  */
 export type ComposerStyle = 'tucked' | 'outlined';
+/**
+ * The chat's system prompt (2026-11-22). 'minimal': ~2K characters (each command in
+ * a few words, act-and-correct, which command makes what, present), the rest of the
+ * rules one `guide <topic>` away; 'full': the long prompt. Measured headed on Spark 4B
+ * with the same harness fixes: 38/44 in 1,470 s with the first call at 2 s (median),
+ * against 40/44 in 1,206 s at 20 s. Subagents and corp roles keep the full prompt.
+ */
+export type PromptStyle = 'minimal' | 'full';
+export const PROMPT_STYLES = ['minimal', 'full'] as const satisfies readonly PromptStyle[];
 export const COMPOSER_STYLES = ['tucked', 'outlined'] as const satisfies readonly ComposerStyle[];
 export const MOTION_STYLES = ['snappy', 'standard'] as const satisfies readonly MotionStyle[];
 
@@ -403,6 +412,8 @@ export interface DesktopSettings extends FeatureSettings {
   motion: MotionStyle;
   /** How the chat's composer looks (see {@link ComposerStyle}). */
   composerStyle: ComposerStyle;
+  /** The chat's system prompt (see {@link PromptStyle}); read when a chat's pi starts. */
+  promptStyle: PromptStyle;
   /**
    * The canvas slides open by itself when the model's work puts something in it
    * (a file it writes, a page it browses, a command, an app it drives). Off by
@@ -589,6 +600,7 @@ export interface DesktopSettingsPatch extends FeatureSettingsPatch {
   powerMode?: PowerMode;
   motion?: MotionStyle;
   composerStyle?: ComposerStyle;
+  promptStyle?: PromptStyle;
   canvasFollowsWork?: boolean;
   /** Full replacement per engine id; an absent id keeps its current config. */
   engineLaunch?: EngineLaunchSettings;

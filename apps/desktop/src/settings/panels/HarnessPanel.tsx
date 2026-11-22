@@ -220,6 +220,7 @@ export function HarnessPanel() {
 
   return (
     <div className="flex flex-col gap-5" data-testid="harness-panel">
+      <PromptStyleSection />
       <ToolInterfaceSection />
 
       <section className="flex flex-col gap-2">
@@ -268,6 +269,38 @@ export function HarnessPanel() {
  * generation, the browser, all of it. Connectors keep their own mode switch for
  * their own three ways of being exposed.
  */
+/** THE CHAT'S SYSTEM PROMPT (settings-contract PromptStyle). */
+function PromptStyleSection() {
+  const value = useSettingsStore((s) => s.settings.promptStyle ?? 'minimal');
+  const update = useSettingsStore((s) => s.update);
+  return (
+    <SettingSection
+      title="System prompt"
+      description="What the model is told before your first message."
+    >
+      <SettingRow
+        label="Prompt"
+        hint={
+          value === 'minimal'
+            ? 'About 2K characters: each command in a few words, which one makes what, and to act and correct as it goes. The longer advice is one `guide` away. Applies to new chats.'
+            : 'The long prompt with every rule spelled out (about 12K characters). Applies to new chats.'
+        }
+      >
+        <SegmentedControl
+          aria-label="System prompt"
+          data-testid="settings-prompt-style"
+          value={value}
+          onValueChange={(v) => void update({ promptStyle: v === 'full' ? 'full' : 'minimal' })}
+          options={[
+            { value: 'minimal', label: 'Minimal' },
+            { value: 'full', label: 'Full' },
+          ]}
+        />
+      </SettingRow>
+    </SettingSection>
+  );
+}
+
 function ToolInterfaceSection() {
   const value = useSettingsStore((s) => s.settings.toolInterface ?? 'bash-cli');
   const specialists = useSettingsStore((s) => s.settings.specialistToolInterface ?? 'bash-cli');

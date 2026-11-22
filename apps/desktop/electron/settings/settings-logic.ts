@@ -41,6 +41,7 @@ import {
   type ModelSpecChoice,
   type PermissionMode,
   POWER_MODES,
+  PROMPT_STYLES,
   type QuickMenuSettings,
   type QuickSlotSettings,
   type ThemeFlavor,
@@ -142,6 +143,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   powerMode: 'low',
   motion: 'snappy',
   composerStyle: 'tucked',
+  promptStyle: 'minimal',
   canvasFollowsWork: false,
   showComputerUseStatusPill: true,
   // Training is the one capability off by default: nothing shows it until its
@@ -421,6 +423,7 @@ export function clampSettings(raw: unknown): DesktopSettings {
     powerMode: oneOf(o.powerMode, POWER_MODES, d.powerMode),
     motion: oneOf(o.motion, MOTION_STYLES, d.motion),
     composerStyle: oneOf(o.composerStyle, COMPOSER_STYLES, d.composerStyle),
+    promptStyle: oneOf(o.promptStyle, PROMPT_STYLES, d.promptStyle),
     canvasFollowsWork: bool(o.canvasFollowsWork, d.canvasFollowsWork),
     showComputerUseStatusPill: bool(o.showComputerUseStatusPill, d.showComputerUseStatusPill),
     // 0 and negatives mean "derive one from the machine", which is what absent
