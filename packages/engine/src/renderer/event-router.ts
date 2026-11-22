@@ -173,6 +173,7 @@ export function createEventRouter(sink: StoreSink, options: EventRouterOptions =
       ...(assistantId !== undefined && { assistantId }),
       toolName,
       text: extractToolResultText(result),
+      ...firstImage(result),
       isError,
       timestamp,
     };
@@ -720,6 +721,19 @@ export function opFor(rawName: string): 'read' | 'write' | 'edit' | null {
 }
 
 /** Best-effort text extraction from the various tool-result shapes. */
+/** `{ images: [dataUri] }` for a result carrying a picture, else nothing (ToolResultMsg.images). */
+export function firstImage(tr: unknown): { images?: string[] } {
+  const content = (tr as { content?: unknown } | null)?.content;
+  if (!Array.isArray(content)) return {};
+  for (const c of content) {
+    const b = c as { type?: unknown; data?: unknown; mimeType?: unknown };
+    if (b?.type === 'image' && typeof b.data === 'string' && typeof b.mimeType === 'string') {
+      return { images: [`data:${b.mimeType};base64,${b.data}`] };
+    }
+  }
+  return {};
+}
+
 export function extractToolResultText(tr: unknown): string {
   if (tr === undefined || tr === null) return '';
   if (typeof tr === 'string') return tr;

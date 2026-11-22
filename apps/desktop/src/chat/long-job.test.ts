@@ -219,3 +219,15 @@ describe('a shell call running a media command IS the generation (bash-CLI mode)
     expect(jobKindForTool('chart')).toBeNull();
   });
 });
+
+describe('mediaToolOfCommand — a manual is not a generation (2026-11-22)', () => {
+  it('does not start a card for --help, and does for the real call', () => {
+    expect(mediaToolOfCommand('media generate image --help')).toBeNull();
+    expect(mediaToolOfCommand('media generate image -h | head -40')).toBeNull();
+    expect(mediaToolOfCommand('3d generate --help')).toBeNull();
+    expect(mediaToolOfCommand('media generate image --prompt "a fox"')).toBe('generate_image');
+    expect(
+      mediaToolOfCommand('media generate image --help; media generate image --prompt x'),
+    ).toBeNull();
+  });
+});

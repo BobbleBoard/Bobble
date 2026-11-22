@@ -151,8 +151,13 @@ const RECORDED = new Set<string>();
  * tool on a .png, say. Relative paths are left out: the thread has no sure
  * folder to resolve them against here, and a broken preview is worse than none.
  */
-function readPictureOf(b: { name?: string; arguments?: unknown }): string | null {
+function readPictureOf(
+  b: { name?: string; arguments?: unknown },
+  result?: ToolResultMsg,
+): { path: string; src?: string } | null {
   if (b.name !== 'read') return null;
+  // The picture the model was handed, whatever the path (a relative one, /tmp).
+  const src = result?.images?.[0];
   const args = (b.arguments ?? {}) as { path?: unknown; file_path?: unknown };
   const p =
     typeof args.path === 'string'
@@ -161,7 +166,8 @@ function readPictureOf(b: { name?: string; arguments?: unknown }): string | null
         ? args.file_path
         : null;
   if (p === null) return null;
-  return p.startsWith('/') && VISUAL_EXT.test(p) ? p : null;
+  if (src !== undefined) return { path: p, src };
+  return p.startsWith('/') && VISUAL_EXT.test(p) ? { path: p } : null;
 }
 
 export function AssistantGroup({
@@ -601,9 +607,13 @@ export function AssistantGroup({
            */
           const visuals: ChainVisual[] = [];
           const visualPaths = new Set<string>();
-          const addVisual = (path: string): ChainVisual | null => {
-            if (!VISUAL_EXT.test(path)) return null;
-            const v = { path, name: path.split('/').pop() ?? path };
+          const addVisual = (path: string, src?: string): ChainVisual | null => {
+            if (!VISUAL_EXT.test(path) && src === undefined) return null;
+            const v = {
+              path,
+              name: path.split('/').pop() ?? path,
+              ...(src !== undefined ? { src } : {}),
+            };
             if (!visualPaths.has(path)) {
               visualPaths.add(path);
               visuals.push(v);
@@ -616,8 +626,8 @@ export function AssistantGroup({
             const records = recordsByCall?.get(b.id) ?? [];
             for (const item of media) if (item.kind === 'image') addVisual(item.path);
             for (const r of records) addVisual(r.path);
-            const read = readPictureOf(b);
-            const readVisual = read === null ? null : addVisual(read);
+            const read = readPictureOf(b, resultForBlock.get(b.id));
+            const readVisual = read === null ? null : addVisual(read.path, read.src);
             const mediaIn = media.filter((item) => placeOf('m', b.id, item.path) === 'inside');
             const recordsIn = records.filter((r) => placeOf('r', b.id, r.path) === 'inside');
             /*

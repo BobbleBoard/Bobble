@@ -98,7 +98,6 @@ const GLOSS: Readonly<Record<string, string>> = {
   mcp: 'installed MCP connectors',
   coordinate: 'ask the user, plan, delegate, present',
   machine: 'run Python, search this Mac',
-  see: 'check a page or drawing you made',
   guide: 'longer advice',
 };
 
@@ -132,7 +131,7 @@ export function minimalPrompt(full: string): string {
     '- a picture of anything (photo, art, texture, background, icon without words): `media generate image`. Never draw one in code.',
     '- a chart of numbers: `chart`. A flowchart or org chart: `diagram`. A maths or physics visual: `math`.',
     '- a deck, document, spreadsheet or PDF: `office make`. A 3D model: `3d generate`. A video or animation: `media generate video`.',
-    '- a page, app or script: write it yourself, then check it with `see`.',
+    '- a page, app or script: write it yourself and run it. To see a drawing or page, render it to a PNG in the workspace (`qlmanage -t -s 1280 -o . page.svg`; a page whose scripts must run: `browser navigate` it, then `browser snapshot --screenshot`) and `read` the PNG.',
     '',
     'Make and change files with the write and edit tools. Whatever you make, end with `coordinate present <path>`, look at what it shows you, and fix what is wrong before you say you are done.',
   );

@@ -121,7 +121,10 @@ export const TOOL_CLI_LOOK_GROUP: CliGroupSpec = {
 export const TOOL_CLI_EXTRA_GROUPS: readonly CliGroupSpec[] = [
   TOOL_CLI_COORDINATE_GROUP,
   TOOL_CLI_MACHINE_GROUP,
-  TOOL_CLI_LOOK_GROUP,
+  /* `see` is no longer a command (the user, 2026-11-22): a model renders what it made
+     to a PNG in its workspace (`qlmanage -t`, or the browser's screenshot) and `read`s
+     it, like any picture. The look module stays for present's preview to a model that
+     cannot see images. */
   /*
    * THE FENCED FILE TOOLS, BY NAME.
    *

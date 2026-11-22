@@ -36,15 +36,16 @@ describe('resolveProjectDir', () => {
     expect(resolveProjectDir(spaced, 'anything', HOME)).toBe(spaced);
   });
 
-  it('falls back to ~/Bobble/<name> only when there is NO project', () => {
+  /* The model's folder is `workspace` inside the chat's titled folder (2026-11-22). */
+  it('falls back to ~/Bobble/<name>/workspace only when there is NO project', () => {
     expect(resolveProjectDir(null, 'Godot game demo', HOME)).toBe(
-      join(HOME, 'Bobble', 'godot-game-demo'),
+      join(HOME, 'Bobble', 'godot-game-demo', 'workspace'),
     );
     expect(resolveProjectDir('', 'Godot game demo', HOME)).toBe(
-      join(HOME, 'Bobble', 'godot-game-demo'),
+      join(HOME, 'Bobble', 'godot-game-demo', 'workspace'),
     );
     expect(resolveProjectDir('   ', 'Sales Data Tool', HOME)).toBe(
-      join(HOME, 'Bobble', 'sales-data-tool'),
+      join(HOME, 'Bobble', 'sales-data-tool', 'workspace'),
     );
   });
 });
@@ -90,8 +91,8 @@ describe('duplicate chat names get their own folders', () => {
     const a = resolveProjectDir(null, 'Godot game demo', tmp, 'chat-a');
     const b = resolveProjectDir(null, 'Godot game demo', tmp, 'chat-b');
     expect(a).not.toBe(b);
-    expect(a.endsWith('godot-game-demo')).toBe(true);
-    expect(b.endsWith('godot-game-demo-2')).toBe(true);
+    expect(a.endsWith('godot-game-demo/workspace')).toBe(true);
+    expect(b.endsWith('godot-game-demo-2/workspace')).toBe(true);
   });
 
   it('is STABLE — the same chat always lands in the same folder', () => {
@@ -104,7 +105,7 @@ describe('duplicate chat names get their own folders', () => {
     // The projectless base is <home>/Bobble/<slug>.
     mkdirSync(join(tmp, 'Bobble', 'hand-made'), { recursive: true });
     expect(resolveProjectDir(null, 'hand made', tmp, 'chat-h')).toBe(
-      join(tmp, 'Bobble', 'hand-made'),
+      join(tmp, 'Bobble', 'hand-made', 'workspace'),
     );
   });
 
@@ -127,10 +128,10 @@ describe('the placeholder folder is renamed when the title arrives', () => {
 
   it('renames new-chat to the real title while it is still empty', () => {
     const first = resolveProjectDir(null, 'new chat', tmp, 'chat-r');
-    expect(first).toBe(join(tmp, 'Bobble', 'new-chat'));
+    expect(first).toBe(join(tmp, 'Bobble', 'new-chat', 'workspace'));
 
     const renamed = resolveProjectDir(null, 'Todo CLI tool', tmp, 'chat-r');
-    expect(renamed).toBe(join(tmp, 'Bobble', 'todo-cli-tool'));
+    expect(renamed).toBe(join(tmp, 'Bobble', 'todo-cli-tool', 'workspace'));
     expect(existsSync(join(tmp, 'Bobble', 'new-chat'))).toBe(false);
   });
 
@@ -146,7 +147,7 @@ describe('the placeholder folder is renamed when the title arrives', () => {
   it("never steals another chat's placeholder", () => {
     resolveProjectDir(null, 'new chat', tmp, 'chat-owner');
     const other = resolveProjectDir(null, 'Different Title', tmp, 'chat-thief');
-    expect(other).toBe(join(tmp, 'Bobble', 'different-title'));
+    expect(other).toBe(join(tmp, 'Bobble', 'different-title', 'workspace'));
     expect(existsSync(join(tmp, 'Bobble', 'new-chat'))).toBe(true);
   });
 });
@@ -232,7 +233,7 @@ describe('a saved chat keeps its folder across launches', () => {
       resumed: true,
     });
     expect(reopened).toBe(first);
-    expect(first.endsWith('radar-chart')).toBe(true);
+    expect(first.endsWith('radar-chart/workspace')).toBe(true);
   });
 
   it('another chat of the same name still gets its own folder, in the same window', () => {
@@ -246,7 +247,7 @@ describe('a saved chat keeps its folder across launches', () => {
       resumed: false,
     });
     expect(b).not.toBe(a);
-    expect(b.endsWith('radar-chart-2')).toBe(true);
+    expect(b.endsWith('radar-chart-2/workspace')).toBe(true);
     // …and each keeps its own after a restart.
     expect(
       resolveProjectDir(null, 'radar chart', h, 'window-9', {
@@ -275,5 +276,19 @@ describe('a saved chat keeps its folder across launches', () => {
       resumed: false,
     });
     expect(fresh).not.toBe(old);
+  });
+});
+
+describe('workspaceIn', () => {
+  it('makes `workspace` in a new chat folder, and keeps an older chat working where its files are', async () => {
+    const { workspaceIn } = await import('./project-dir');
+    const { mkdtempSync, writeFileSync: wf, existsSync: ex } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const fresh = mkdtempSync(join(tmpdir(), 'ws-new-'));
+    expect(workspaceIn(fresh)).toBe(join(fresh, 'workspace'));
+    expect(ex(join(fresh, 'workspace'))).toBe(true);
+    const old = mkdtempSync(join(tmpdir(), 'ws-old-'));
+    wf(join(old, 'index.html'), '<p>old chat</p>');
+    expect(workspaceIn(old)).toBe(old);
   });
 });

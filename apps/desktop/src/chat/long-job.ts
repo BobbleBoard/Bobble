@@ -208,11 +208,25 @@ export function jobView(kind: JobKind, elapsedMs: number, est: JobEstimate): Job
  * (SEEN: the children's book in CLI mode, eight pictures, nothing to look at
  * but "Ran a command"). The command says what the tool name does not.
  */
+/**
+ * Is the command at `at` only asking for its manual? `media generate image --help`
+ * is reading, not generating: it mounted the generation card and took it away again
+ * a moment later (the user, 2026-11-22: "calling media help tools should not flicker
+ * the generating animation card"). Judged on that command's own segment of the line.
+ */
+function asksForHelp(command: string, at: number): boolean {
+  const rest = command.slice(at);
+  const end = rest.search(/[;&|\n]/);
+  const segment = end === -1 ? rest : rest.slice(0, end);
+  return /\s(?:--help|-h|help)(?:\s|$)/.test(` ${segment} `);
+}
+
 export function mediaToolOfCommand(command: string | undefined): string | null {
   if (typeof command !== 'string' || command.length === 0) return null;
   const gen = /(?:^|[\s;&|(`])media\s+generate\s+(image|video|speech|music|sfx)\b/.exec(command);
-  if (gen !== null) return `generate_${gen[1]}`;
-  if (/(?:^|[\s;&|(`])media\s+edit\s+image\b/.test(command)) return 'edit_image';
+  if (gen !== null) return asksForHelp(command, gen.index) ? null : `generate_${gen[1]}`;
+  const edit = /(?:^|[\s;&|(`])media\s+edit\s+image\b/.exec(command);
+  if (edit !== null) return asksForHelp(command, edit.index) ? null : 'edit_image';
   // The OmniSVG command: `svg --prompt=… [out]` — a drawing, with a live card.
   // Only as THE command (`ls svg` and `cat logo.svg` are not drawings), and
   // not its manual.
@@ -224,7 +238,7 @@ export function mediaToolOfCommand(command: string | undefined): string | null {
   }
   // The Bobble 3D connector's commands: `3d generate …` and `3d refine …`.
   const model = /(?:^|[\s;&|(`])3d\s+(generate|refine)\b/.exec(command);
-  if (model !== null) return `${model[1]}_3d`;
+  if (model !== null) return asksForHelp(command, model.index) ? null : `${model[1]}_3d`;
   return null;
 }
 

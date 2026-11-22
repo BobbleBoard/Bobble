@@ -76,6 +76,7 @@ import {
   withNativeEffort,
 } from './effort/effort.js';
 import { announcedNextStep, announcedStepNudge } from './loop/announced-step.js';
+import { brokenWork, brokenWorkNudge } from './loop/broken-work.js';
 import { HANDBACK_NUDGE, isChoiceHandback } from './loop/handback.js';
 import { createLoopDetector, type LoopDetector, loopDetectorConfig } from './loop/loop-detector.js';
 import { newSameCallState, noteRepeatedCall } from './loop/same-call.js';
@@ -101,7 +102,7 @@ import {
 import { isPlainCommandOf } from './permissions/shell-effects.js';
 import { capabilityForTool } from './presets/capabilities.js';
 import { resolveBaseTools } from './presets/presets.js';
-import { augmentSystemPrompt, SHELL_CWD_TRUTH } from './prompt/capability-prompt.js';
+import { augmentSystemPrompt } from './prompt/capability-prompt.js';
 import { promptMode, sentPrompt } from './prompt/compact-prompt.js';
 import { folderContentsLine } from './prompt/folder-contents.js';
 import { sameWording } from './prompt/same-wording.js';
@@ -561,6 +562,8 @@ interface HarnessRuntime {
   nudgedSilent: boolean;
   /** The one "you made it but never showed it" steer this session has (loop/unshown-work.ts). */
   nudgedUnshown: boolean;
+  /** "What you made is broken" steers this session (loop/broken-work.ts); at most two. */
+  brokenNudges: number;
   /** "That tool does not exist" steers this session (loop/unknown-tool.ts); at most two. */
   unknownToolNudges: number;
   /** The one "you were stopped — answer in words" steer after a loop-guard abort. */
@@ -1363,6 +1366,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     nudgedAnnounced: false,
     nudgedSilent: false,
     nudgedUnshown: false,
+    brokenNudges: 0,
     unknownToolNudges: 0,
     nudgedLoopAbort: false,
     runs: 0,
@@ -4110,12 +4114,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     const own = basename(root);
     // By name, never by its full path (see workingFolderLine): the model says
     // paths the way it hears them.
-    return (
-      `Working folder: \`${own}\` — this is your current directory now. Relative paths ` +
-      `resolve inside it, so never start one with \`${own}/\`, and that is where ` +
-      `files belong unless the user names somewhere else; say paths that way too. ${SHELL_CWD_TRUTH} ` +
-      folderContentsLine(root)
-    );
+    /* ONE SHORT LINE (the user, 2026-11-22: "the model's sandbox should just always be
+       called workspace … it should all be totally clean"). A projectless chat's folder
+       IS named `workspace` now (project-dir.ts); a chosen project keeps its own name. */
+    return own === 'workspace'
+      ? `You work in \`workspace\`, the current directory: use relative paths, and every command starts there. ${folderContentsLine(root)}`
+      : `You work in the project folder \`${own}\`, the current directory: use relative paths (never \`${own}/…\`), and every command starts there. ${folderContentsLine(root)}`;
   }
 
   // Running-task timer.
@@ -4341,12 +4345,28 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     /* A TURN THAT MADE SOMETHING TO LOOK AT AND NEVER SHOWED IT — see
        loop/unshown-work.ts: the house SVG written, read back, and left as a path.
        Once per session; only when no other steer went out this turn. */
+    /* A TURN THAT LEAVES SOMETHING BROKEN (loop/broken-work.ts): a drawing that does
+       not parse, JSON that does not load, a page whose script cannot run. Checked on
+       the files as they are now; first, because presenting a broken thing is worse
+       than not presenting it. Twice per session at most. */
+    let brokenNow = false;
+    if (!stopped && !unknownNow && !steeredNow && !announcedNow && runtime.brokenNudges < 2) {
+      const root = runtime.workspaceRoot ?? runtime.currentCtx?.cwd ?? process.cwd();
+      const broken = brokenWork(event.messages, root);
+      if (broken !== null) {
+        runtime.brokenNudges += 1;
+        brokenNow = true;
+        pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'steer', cause: 'broken-work' });
+        steerWhenIdle(ctx, brokenWorkNudge(broken));
+      }
+    }
     let unshownNow = false;
     if (
       !stopped &&
       !unknownNow &&
       !steeredNow &&
       !announcedNow &&
+      !brokenNow &&
       !runtime.nudgedUnshown &&
       !endedAtOutputLimit(event.messages)
     ) {
@@ -4366,6 +4386,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       !unknownNow &&
       !steeredNow &&
       !announcedNow &&
+      !brokenNow &&
       !unshownNow &&
       !runtime.nudgedSilent &&
       !endedAtOutputLimit(event.messages)

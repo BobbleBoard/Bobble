@@ -788,10 +788,14 @@ button.pd-chain-step-row:hover .pd-chain-step-chevron {
   background: color-mix(in srgb, var(--pd-status-danger-fg) 8%, transparent);
 }
 
-/* The content that would have been written sits a breath under the reason. */
-.pd-chain-error + .pd-diff,
-.pd-chain-error + .pd-terminal {
-  margin-top: 8px;
+/*
+ * A LISTING IN THE CHAIN IS A COMPACT BLOCK that scrolls inside itself, like a
+ * command's output: a 140-line write opened to 3,400px and carried the thread
+ * away with it (the user, 2026-11-22: "scrollable compact code/bash block").
+ */
+.pd-chain .pd-diff-body {
+  max-height: min(42vh, 360px);
+  overflow: auto;
 }
 
 .pd-chain-error-text {
@@ -822,6 +826,37 @@ button.pd-chain-step-row:hover .pd-chain-step-chevron {
 
 .pd-chain-error-copy:hover {
   background: color-mix(in srgb, var(--pd-status-danger-fg) 12%, transparent);
+}
+
+/*
+ * A FAILED CALL: one frame, the attempt on top (shorter still, it is context),
+ * a hairline, the reason under it in red. See FailedCard.
+ */
+.pd-chain .pd-chain-failed-tried .pd-diff-body,
+.pd-chain-failed-cmd {
+  max-height: min(30vh, 220px);
+}
+
+.pd-chain-failed-cmd {
+  /* A command wraps here: the whole of what failed is readable at once. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pd-chain-failed-error {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid
+    color-mix(in srgb, var(--pd-status-danger-fg) 30%, var(--pd-code-block-border));
+  background: color-mix(in srgb, var(--pd-status-danger-fg) 7%, var(--pd-code-block-bg));
+}
+
+.pd-chain-failed-error .pd-chain-error-text {
+  max-height: min(30vh, 220px);
+  overflow: auto;
+  line-height: var(--pd-leading-code);
 }
 
 /*

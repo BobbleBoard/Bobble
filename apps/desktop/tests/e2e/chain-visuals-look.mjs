@@ -220,9 +220,11 @@ try {
     };
   });
   console.log('hover', JSON.stringify(hover));
+  // 60% of the old 520×380 card (the user, 2026-11-22: "hover previews should be 60%
+  // current size"): a 1280×800 picture fits 312 wide.
   check(
-    hover.card !== null && hover.thumb !== null && hover.card.w >= 8 * hover.thumb.w,
-    `hovering opens the picture large (${hover.card?.w}px wide against a ${hover.thumb?.w}px thumbnail)`,
+    hover.card !== null && hover.thumb !== null && Math.abs(hover.card.w - 312) <= 2,
+    `hovering opens the picture larger, at 60% of the old card (${hover.card?.w}px wide against a ${hover.thumb?.w}px thumbnail)`,
   );
   check(
     hover.card !== null &&

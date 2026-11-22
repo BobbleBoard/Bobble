@@ -75,6 +75,14 @@ export interface ToolResultMsg {
   assistantId?: string;
   toolName: string;
   text: string;
+  /**
+   * The pictures the tool handed the model (a `read` of a PNG), as data URIs — what
+   * the model actually saw. The chat draws a read's thumbnail from this, not from the
+   * file: a picture read from /tmp is outside what pd-file:// serves, and a file
+   * re-rendered under the same name would show the newer picture (SEEN 2026-11-22:
+   * half the read thumbnails broken). The first one only.
+   */
+  images?: string[];
   isError: boolean;
   timestamp: number;
 }

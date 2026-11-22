@@ -14,7 +14,7 @@
  */
 import type { AssistantMsg, ChatMsg, ContentBlock } from '../types/chat';
 import type { AgentMessage, SessionEntry, SessionHeader, TextContent } from '../types/rpc';
-import { extractToolResultText } from './event-router';
+import { extractToolResultText, firstImage } from './event-router';
 
 export function rehydrateMessages(raw: AgentMessage[]): ChatMsg[] {
   const out: ChatMsg[] = [];
@@ -75,6 +75,7 @@ export function rehydrateMessages(raw: AgentMessage[]): ChatMsg[] {
           toolCallId: m.toolCallId,
           toolName: m.toolName,
           text: extractToolResultText(m),
+          ...firstImage(m),
           isError: Boolean(m.isError),
           timestamp: ts,
         });

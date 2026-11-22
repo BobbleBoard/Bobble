@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import type { HTMLAttributes } from 'react';
+import type { CSSProperties, HTMLAttributes } from 'react';
 import { forwardRef, useMemo } from 'react';
 import { highlightCode, highlightLanguage, splitHighlightedLines } from '../highlight.ts';
 import { DiffStat } from './activity.tsx';
@@ -120,43 +120,64 @@ function DiffFile({
   const grammar = useMemo(() => grammarFor(file), [file]);
   const html = useMemo(() => rowsHtml(file, grammar), [file, grammar]);
   const newFile = file.lines.length > 0 && file.lines.every((line) => line.kind === 'add');
+  /*
+   * ONE GUTTER WIDTH PER LISTING, from its largest number. Each row is its own
+   * grid, so a `max-content` gutter was as wide as THAT row's number: line 10's
+   * code sat a character right of line 9's, and a squeezed gutter let the thread's
+   * `overflow-wrap: anywhere` break "120" into three stacked digits (the user,
+   * 2026-11-22: "nonsensical line numbering").
+   */
+  const digits = useMemo(() => {
+    let max = 0;
+    for (const line of file.lines) {
+      const n = line.kind === 'del' ? line.oldNumber : (line.newNumber ?? line.oldNumber);
+      if (typeof n === 'number' && n > max) max = n;
+    }
+    return Math.max(2, String(max).length);
+  }, [file]);
   let rowIndex = 0;
   return (
-    <section data-new-file={newFile ? 'true' : undefined}>
+    <section
+      data-new-file={newFile ? 'true' : undefined}
+      style={{ '--pd-diff-digits': digits } as CSSProperties}
+    >
       {showHeader ? (
         <header className="pd-diff-file-header">
           <span>{file.path}</span>
           <DiffStat added={file.added} deleted={file.deleted} />
         </header>
       ) : null}
-      <div className="pd-diff-body">
-        {file.lines.map((line, i) => {
-          rowIndex += 1;
-          const key = `${file.path}#${rowIndex}`;
-          if (line.kind === 'hunk') {
+      <div className="pd-diff-body pd-scroll">
+        <div className="pd-diff-rows">
+          {file.lines.map((line, i) => {
+            rowIndex += 1;
+            const key = `${file.path}#${rowIndex}`;
+            if (line.kind === 'hunk') {
+              return (
+                <div key={key} className="pd-diff-row pd-diff-row--hunk">
+                  {line.text}
+                </div>
+              );
+            }
+            const number =
+              line.kind === 'del' ? line.oldNumber : (line.newNumber ?? line.oldNumber);
             return (
-              <div key={key} className="pd-diff-row pd-diff-row--hunk">
-                {line.text}
+              <div key={key} className={ROW_CLASS[line.kind]}>
+                <span className="pd-diff-gutter" data-line-number={number ?? ''} />
+                {showMarkers ? (
+                  <span className="pd-diff-marker" aria-hidden="true">
+                    {newFile ? ' ' : MARKERS[line.kind]}
+                  </span>
+                ) : null}
+                <span
+                  className="pd-diff-text"
+                  // biome-ignore lint/security/noDangerouslySetInnerHtml: highlight.js output — the source is escaped, the only markup is its class spans and the emphasis span
+                  dangerouslySetInnerHTML={{ __html: html[i] ?? '' }}
+                />
               </div>
             );
-          }
-          const number = line.kind === 'del' ? line.oldNumber : (line.newNumber ?? line.oldNumber);
-          return (
-            <div key={key} className={ROW_CLASS[line.kind]}>
-              <span className="pd-diff-gutter" data-line-number={number ?? ''} />
-              {showMarkers ? (
-                <span className="pd-diff-marker" aria-hidden="true">
-                  {newFile ? ' ' : MARKERS[line.kind]}
-                </span>
-              ) : null}
-              <span
-                className="pd-diff-text"
-                // biome-ignore lint/security/noDangerouslySetInnerHtml: highlight.js output — the source is escaped, the only markup is its class spans and the emphasis span
-                dangerouslySetInnerHTML={{ __html: html[i] ?? '' }}
-              />
-            </div>
-          );
-        })}
+          })}
+        </div>
       </div>
     </section>
   );
@@ -167,7 +188,12 @@ export const DiffView = forwardRef<HTMLDivElement, DiffViewProps>(function DiffV
   ref,
 ) {
   return (
-    <div ref={ref} className={clsx('pd-diff', className)} {...rest}>
+    <div
+      ref={ref}
+      className={clsx('pd-diff', className)}
+      data-markers={showMarkers ? undefined : 'false'}
+      {...rest}
+    >
       {files.map((file) => (
         <DiffFile key={file.path} file={file} showMarkers={showMarkers} showHeader={showHeader} />
       ))}

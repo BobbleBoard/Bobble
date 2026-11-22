@@ -280,7 +280,13 @@ function ownsEmptyDir(dir: string, owner: string): boolean {
     if (!fs.existsSync(dir)) return false;
     const claim = path.join(dir, '.bobble-chat');
     if (!fs.existsSync(claim) || fs.readFileSync(claim, 'utf8').trim() !== owner) return false;
-    return fs.readdirSync(dir).filter((f) => f !== '.bobble-chat').length === 0;
+    // An empty `workspace/` (the model's folder, made at once) still counts as empty.
+    const rest = fs.readdirSync(dir).filter((f) => f !== '.bobble-chat');
+    if (rest.length === 0) return true;
+    if (rest.length === 1 && rest[0] === WORKSPACE_DIR) {
+      return fs.readdirSync(path.join(dir, WORKSPACE_DIR)).length === 0;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -315,6 +321,39 @@ export function resolveProjectDir(
     }
     return dir;
   }
+  return workspaceIn(resolveConversationDir(conversationName, home, conversationId, chat));
+}
+
+/**
+ * THE MODEL WORKS IN `workspace`, ALWAYS (the user, 2026-11-22: "it should maybe keep the
+ * whole conversation in a folder called that [the title], but the model's sandbox should
+ * just always be called workspace"). The chat's folder keeps its title; the model's
+ * current directory is `workspace/` inside it, so the model never hears a sentence-long
+ * folder name and never nests it (`make-a-landing-page/index.html`). A chat from before
+ * this, whose files sit in the folder itself, keeps working there.
+ */
+export const WORKSPACE_DIR = 'workspace';
+
+export function workspaceIn(conversationDir: string): string {
+  if (path.basename(conversationDir) === WORKSPACE_DIR) return conversationDir;
+  const ws = path.join(conversationDir, WORKSPACE_DIR);
+  try {
+    if (fs.existsSync(ws)) return ws;
+    const own = fs.readdirSync(conversationDir).filter((f) => f !== '.bobble-chat');
+    if (own.length > 0) return conversationDir; // an older chat's work is right here
+    fs.mkdirSync(ws, { recursive: true });
+    return ws;
+  } catch {
+    return conversationDir;
+  }
+}
+
+function resolveConversationDir(
+  conversationName: string,
+  home: string,
+  conversationId?: string,
+  chat?: { sessionFile: string; resumed: boolean },
+): string {
   const base = bobbleProjectPath(conversationName, home);
   if (conversationId === undefined || conversationId === '') {
     try {

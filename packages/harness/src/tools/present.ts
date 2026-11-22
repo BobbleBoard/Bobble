@@ -505,7 +505,7 @@ export function registerPresentTool(pi: ExtensionAPI, deps: PresentToolDeps): vo
           ? await deps.seeText(resolved).catch(() => null)
           : null;
       if (blindLook !== null) {
-        content.push({ type: 'text', text: `What it shows, measured (\`see\`):\n${blindLook}` });
+        content.push({ type: 'text', text: `What it shows, measured:\n${blindLook}` });
       } else if (preview.imageBase64 !== undefined) {
         content.push({
           type: 'image',

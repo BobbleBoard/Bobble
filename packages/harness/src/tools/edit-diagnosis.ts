@@ -70,6 +70,18 @@ function similarity(a: string, b: string): number {
    * mid-string, which is exactly where an invisible substitution likes to hide. */
   const bare = (s: string): string => s.replace(/[^A-Za-z0-9]/g, '');
   if (bare(a).length > 0 && bare(a) === bare(b)) return 0.85;
+  /* A fragment of an indented line ("body { … }" inside "  body { … }") shares
+   * no prefix with it; compare the trimmed lines as well and keep the better. */
+  if (a !== a.trim() || b !== b.trim()) {
+    const t = ratio(a.trim(), b.trim());
+    const raw = ratio(a, b);
+    return Math.max(t, raw);
+  }
+  return ratio(a, b);
+}
+
+/** Shared prefix + shared suffix, over the longer length. */
+function ratio(a: string, b: string): number {
   const longest = Math.max(a.length, b.length);
   if (longest === 0) return 1;
   let shared = 0;
@@ -182,6 +194,27 @@ export function nearestMiss(fileText: string, oldText: string, index = 0): EditM
   };
 }
 
+/**
+ * What is wrong with one entry that is not in the file: the closest line, the
+ * first character that differs, and the exact text to send instead.
+ */
+export function missNote(fileText: string, oldText: string, i: number): string {
+  const miss = nearestMiss(fileText, oldText, i);
+  if (miss === null) return `edits[${i}]: this text is not in the file at all.`;
+  const caret = `${' '.repeat(Math.max(0, miss.column - 1))}^`;
+  return [
+    `edits[${i}] — closest match is line ${miss.line}:`,
+    `  file : ${showWhitespace(miss.fileLine)}`,
+    `  yours: ${showWhitespace(miss.modelLine)}`,
+    `         ${caret}`,
+    `  Column ${miss.column}: the file has ${miss.expected}, you wrote ${miss.actual}.`,
+    /* The LAST thing this entry puts in context is the correct string, not
+     * the corrupted one — see EditMiss.correctText. */
+    `  Send edits[${i}].oldText as exactly this:`,
+    miss.correctText.replace(/\n$/, '').replace(/^/gm, '    '),
+  ].join('\n');
+}
+
 /** Would this oldText be found, and found exactly once? Mirrors the tool's rule. */
 function matchState(fileText: string, oldText: string): 'ok' | 'missing' | 'ambiguous' {
   if (oldText.length === 0) return 'missing';
@@ -236,25 +269,7 @@ export function diagnoseEdit(fileText: string, edits: EditEntry[], fileName: str
       ambiguous.push(i);
       continue;
     }
-    const miss = nearestMiss(fileText, oldText, i);
-    if (miss === null) {
-      misses.push(`edits[${i}]: this text is not in the file at all.`);
-      continue;
-    }
-    const caret = `${' '.repeat(Math.max(0, miss.column - 1))}^`;
-    misses.push(
-      [
-        `edits[${i}] — closest match is line ${miss.line}:`,
-        `  file : ${showWhitespace(miss.fileLine)}`,
-        `  yours: ${showWhitespace(miss.modelLine)}`,
-        `         ${caret}`,
-        `  Column ${miss.column}: the file has ${miss.expected}, you wrote ${miss.actual}.`,
-        /* The LAST thing this entry puts in context is the correct string, not
-         * the corrupted one — see EditMiss.correctText. */
-        `  Send edits[${i}].oldText as exactly this:`,
-        miss.correctText.replace(/\n$/, '').replace(/^/gm, '    '),
-      ].join('\n'),
-    );
+    misses.push(missNote(fileText, oldText, i));
   }
 
   if (misses.length === 0 && ambiguous.length === 0 && malformed.length === 0) return '';

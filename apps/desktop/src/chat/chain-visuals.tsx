@@ -43,6 +43,14 @@ export interface ChainVisual {
   readonly path: string;
   /** Its file name, for the caption and the alt text. */
   readonly name: string;
+  /** The picture itself when the tool result carried it (a `read`): drawn from this,
+   * not the file, so it always shows what the model saw (ToolResultMsg.images). */
+  readonly src?: string;
+}
+
+/** Where to draw a visual from: the picture the result carried, else the file. */
+export function visualSrc(v: ChainVisual): string {
+  return v.src ?? pdFileUrl(v.path);
 }
 
 /** Files a chain can show as a picture. */
@@ -143,8 +151,8 @@ function useHoverHandlers(visual: ChainVisual) {
   };
 }
 
-/** The biggest a hover preview gets. */
-const PREVIEW_MAX = { w: 520, h: 380 };
+/** The biggest a hover preview gets: 60% of the old 520×380 (the user, 2026-11-22). */
+const PREVIEW_MAX = { w: 312, h: 228 };
 const EDGE = 12;
 const GAP = 8;
 
@@ -185,7 +193,7 @@ export function HoverPreview(): JSX.Element | null {
       style={{ left, top, width: w, height: h }}
       aria-hidden="true"
     >
-      <img src={pdFileUrl(visual.path)} alt="" draggable={false} />
+      <img src={visualSrc(visual)} alt="" draggable={false} />
     </div>,
     document.body,
   );
@@ -221,7 +229,7 @@ function Thumb({
       }}
     >
       <img
-        src={pdFileUrl(visual.path)}
+        src={visualSrc(visual)}
         alt={visual.name}
         draggable={false}
         {...(onError !== undefined ? { onError } : {})}
@@ -423,7 +431,7 @@ export function ImageLightbox(): JSX.Element | null {
             >
               <img
                 className={slot === 0 ? 'pd-lightbox-img' : undefined}
-                src={pdFileUrl(v.path)}
+                src={visualSrc(v)}
                 alt={slot === 0 ? v.name : ''}
                 data-testid={slot === 0 ? 'lightbox-img' : undefined}
                 draggable={false}

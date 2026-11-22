@@ -681,13 +681,6 @@
    ]
   },
   {
-   "name": "see",
-   "summary": "See a page or drawing you made as words: what is on it, and every problem a person would notice (cut-off, overlapping or unreadable text, empty stretches, broken links), or press a control first with --click.",
-   "tools": [
-    "see"
-   ]
-  },
-  {
    "name": "file",
    "summary": "Read, write, edit and list files — the safe path, and the one that repairs itself.",
    "tools": [

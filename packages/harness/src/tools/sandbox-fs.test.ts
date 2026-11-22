@@ -249,7 +249,7 @@ describe('createSandboxFileTools — fake tool runner', () => {
     const target = path.join(outside, 'evil.txt');
     await expect(
       write.execute('call-3', { path: target, content: 'nope' }, undefined, undefined, ctx(ws)),
-    ).rejects.toThrow(/outside the workspace/);
+    ).rejects.toThrow(/outside your workspace/);
     expect(fs.existsSync(target)).toBe(false);
   });
 
@@ -265,7 +265,7 @@ describe('createSandboxFileTools — fake tool runner', () => {
         undefined,
         ctx(ws),
       ),
-    ).rejects.toThrow(/outside the workspace/);
+    ).rejects.toThrow(/outside your workspace/);
     expect(fs.existsSync(path.join(os.homedir(), 'pi-fence-should-never-write.txt'))).toBe(false);
   });
 
@@ -552,43 +552,36 @@ describe('stripMarkdownEscapes — prose escaping that reached a code file', () 
 describe('outsideWorkspaceRefusal', () => {
   const ROOT = '/Users/user/bobble-testbed/localconvert';
 
-  it('hands back the exact relative path to pass', () => {
+  it('hands back the exact relative path to use', () => {
     const msg = outsideWorkspaceRefusal(
       'write',
       '/localconvert/index.html',
       '/localconvert/index.html',
       ROOT,
     );
-    expect(msg).toContain('pass path: "index.html"');
+    expect(msg).toContain('like "index.html"');
   });
 
-  /* The whole point: name the wrong answer so it cannot be re-derived. */
-  it('names the duplicate-basename trap and what it would create', () => {
-    const msg = outsideWorkspaceRefusal(
-      'write',
-      '/localconvert/index.html',
-      '/localconvert/index.html',
-      ROOT,
-    );
-    expect(msg).toContain('Do NOT pass "localconvert/index.html"');
-    expect(msg).toContain('/Users/user/bobble-testbed/localconvert/localconvert/index.html');
+  /* The user, 2026-11-22: "these paths should never be this convoluted". */
+  it('is short and never repeats the long absolute paths', () => {
+    const raw =
+      '/private/var/folders/4h/xyz/T/pd-home/Bobble/make-a-15-second-motion-graphic/motion/video/index.html';
+    const msg = outsideWorkspaceRefusal('write', raw, raw, ROOT);
+    expect(msg).not.toContain(ROOT);
+    expect(msg).not.toContain('/private/var');
+    expect(msg).toContain('"…/video/index.html"');
+    expect(msg.length).toBeLessThan(260);
   });
 
-  it('still says which tool refused and where the path resolved', () => {
+  it('says which tool refused', () => {
     const msg = outsideWorkspaceRefusal('edit', '~/evil.txt', '/Users/user/evil.txt', ROOT);
-    expect(msg).toMatch(/^Refusing to edit outside the workspace/);
-    expect(msg).toContain('/Users/user/evil.txt');
+    expect(msg).toMatch(/^Not edited: "~\/evil.txt" is outside your workspace/);
   });
 
   /*
-   * AN INSTALL DESTINATION IS NOT A DEAD END.
-   *
-   * MEASURED on the LocalConvert benchmark: the task says "a desktop app in my
-   * Applications folder", the model ran `mkdir -p
-   * /Applications/LocalConvert.app/Contents/MacOS` (which SUCCEEDED — bash is
-   * not fenced), then tried to write main.py into it and was refused. It was
-   * left with an empty bundle in /Applications and a plan at 0/16, and it
-   * stopped. The refusal was correct and gave it nowhere to go.
+   * AN INSTALL DESTINATION IS NOT A DEAD END. MEASURED on the LocalConvert
+   * benchmark: refused a write into /Applications/…/MacOS, the model stopped with
+   * an empty bundle. The refusal names the route: build here, then cp.
    */
   it('tells an /Applications write to build here and install after', () => {
     const msg = outsideWorkspaceRefusal(
@@ -598,32 +591,27 @@ describe('outsideWorkspaceRefusal', () => {
       ROOT,
     );
     expect(msg).toContain('/Applications');
-    expect(msg).toMatch(/BUILD IT HERE AND THEN INSTALL IT/);
-    // The achievable route, named: bash can write there even though these cannot.
+    expect(msg).toMatch(/Build it there/);
     expect(msg).toContain('cp -R');
-    expect(msg).toMatch(/not\s+fenced/);
-    // …and the half-made bundle it may already have created is its problem.
-    expect(msg).toMatch(/half-made bundle/);
   });
 
   it('covers the other places a thing gets installed to', () => {
     for (const dir of ['/usr/local/bin', '/opt', '/Library']) {
       const msg = outsideWorkspaceRefusal('write', `${dir}/thing`, `${dir}/thing`, ROOT);
-      expect(msg, dir).toMatch(/BUILD IT HERE AND THEN INSTALL IT/);
+      expect(msg, dir).toMatch(/install it with a shell command/);
     }
   });
 
-  it('leaves an ordinary outside-the-workspace path on the original message', () => {
-    // The install branch must not swallow the case it was added beside.
+  it('leaves an ordinary outside-the-workspace path on the plain message', () => {
     const msg = outsideWorkspaceRefusal('write', '/tmp/x.txt', '/tmp/x.txt', ROOT);
-    expect(msg).toMatch(/^Refusing to write outside the workspace/);
-    expect(msg).not.toMatch(/BUILD IT HERE/);
+    expect(msg).toMatch(/^Not written: "\/tmp\/x.txt" is outside your workspace/);
+    expect(msg).not.toMatch(/install/);
   });
 
-  /* Kept from the original: a deliberate write elsewhere must be DECLARED. */
-  it('keeps the never-lie-about-the-path instruction', () => {
+  /* Kept: a deliberate write elsewhere must be declared. */
+  it('keeps the say-where-it-went instruction', () => {
     const msg = outsideWorkspaceRefusal('write', '/x/y.txt', '/x/y.txt', ROOT);
-    expect(msg).toMatch(/SAY SO in your reply/);
+    expect(msg).toMatch(/say where it went/);
   });
 });
 
@@ -756,23 +744,26 @@ describe('withReadPathHeader', () => {
   });
 
   /* An image read has no text part; the label still has to land somewhere. */
-  it('gives an image result a text part of its own', () => {
-    const out = withReadPathHeader(ABS, [{ type: 'image', data: 'AAAA' }]) as Array<{
-      type: string;
-      text?: string;
-    }>;
-    expect(out[0]).toEqual({ type: 'text', text: ABS });
+  /* A picture is said to be one: pi's "Read image file [image/png]" read as
+     "1 line, 27 characters, below" under the old header (SEEN 2026-11-22). */
+  it("labels an image read as a picture, without pi's line about it", () => {
+    const out = withReadPathHeader(ABS, [
+      { type: 'text', text: 'Read image file [image/png]' },
+      { type: 'image', data: 'AAAA' },
+    ]) as Array<{ type: string; text?: string }>;
+    expect(out[0]).toEqual({ type: 'text', text: `${ABS} — a picture, below.` });
     expect(out[1]?.type).toBe('image');
+    expect(out).toHaveLength(2);
   });
 
-  it('leaves the other parts untouched', () => {
+  it('keeps any other text beside the picture', () => {
     const parts = [
       { type: 'text', text: 'a' },
       { type: 'image', data: 'B' },
     ];
     const out = withReadPathHeader(ABS, parts) as Array<Record<string, unknown>>;
-    expect(out[1]).toEqual({ type: 'image', data: 'B' });
-    expect(out).toHaveLength(2);
+    expect(out[1]).toEqual({ type: 'text', text: 'a' });
+    expect(out[2]).toEqual({ type: 'image', data: 'B' });
   });
 
   it('does not throw on a result shape it does not recognise', () => {
@@ -884,6 +875,55 @@ describe('an edit that breaks a file is refused and rolled back', () => {
     );
     expect(fs.readFileSync(file, 'utf8')).toContain('unbalanced');
   });
+
+  /* 2026-11-22: one wrong entry used to throw the right ones away (edit-plan.ts). */
+  it('applies what it can: a right entry, one off by indentation, and names only the wrong one', async () => {
+    const file = path.join(ws, 'page.html');
+    fs.writeFileSync(
+      file,
+      '<div>\n          <div class="icon">sun</div>\n          <h3>Panels</h3>\n  <p>keep</p>\n</div>\n',
+    );
+    const result = await tool('edit').execute(
+      'c5',
+      {
+        path: 'page.html',
+        edits: [
+          { oldText: '<p>keep</p>', newText: '<p>kept</p>' },
+          {
+            oldText: '      <div class="icon">sun</div>\n      <h3>Panels</h3>',
+            newText: '      <div class="icon">moon</div>\n      <h3>Panels</h3>',
+          },
+          { oldText: '<h4>Nowhere</h4>', newText: '<h4>x</h4>' },
+        ],
+      },
+      undefined,
+      undefined,
+      ctx(ws),
+    );
+    expect(fs.readFileSync(file, 'utf8')).toBe(
+      '<div>\n          <div class="icon">moon</div>\n          <h3>Panels</h3>\n  <p>kept</p>\n</div>\n',
+    );
+    const text = (result.content[0] as { text: string }).text;
+    expect(text).toContain('Edited page.html (2 changes)');
+    expect(text).toContain(
+      "edits[1] was indented differently from the file; applied at the file's indentation.",
+    );
+    expect(text).toContain('Applied 2 of 3. NOT applied: edits[2]');
+    expect(text).not.toContain(ws);
+  });
+
+  it('names the path the model used, never the absolute one, when nothing can be placed', async () => {
+    fs.writeFileSync(path.join(ws, 'a.md'), 'one\n');
+    await expect(
+      tool('edit').execute(
+        'c6',
+        { path: 'a.md', edits: [{ oldText: 'two', newText: 'three' }] },
+        undefined,
+        undefined,
+        ctx(ws),
+      ),
+    ).rejects.toThrow(/^Could not find the exact text in a\.md\./);
+  });
 });
 
 describe('a path that is not a path', () => {
@@ -933,5 +973,28 @@ describe('nestsOwnFolder — a folder nested inside itself by the shell', () => 
     expect(nestsOwnFolder(`mkdir -p ${root}/src`, root, none)).toBeNull();
     expect(nestsOwnFolder('mkdir -p make-an-as-close-as-possible-2', root, none)).toBeNull();
     expect(nestsOwnFolder('cd make-an-as-close-as-possible', root, () => true)).toBeNull();
+  });
+});
+
+describe('canonicalPath / isInsideRoots', () => {
+  /* MEASURED 2026-11-22: on macOS /var is /private/var; a write inside the working
+     folder, named one way, was refused against the root named the other way. */
+  it('treats /var and /private/var as one place, for paths that do not exist yet', async () => {
+    const { canonicalPath, isInsideRoots } = await import('./sandbox-fs.js');
+    const fsMod = await import('node:fs');
+    const osMod = await import('node:os');
+    const pathMod = await import('node:path');
+    const root = fsMod.mkdtempSync(pathMod.join(osMod.tmpdir(), 'fence-'));
+    const real = fsMod.realpathSync(root);
+    const viaOther = real.startsWith('/private/')
+      ? real.slice('/private'.length)
+      : `/private${real}`;
+    const target = pathMod.join(real, 'motion', 'video', 'index.html');
+    expect(canonicalPath(target)).toBe(target);
+    if (fsMod.existsSync(viaOther)) {
+      expect(isInsideRoots(target, [viaOther])).toBe(true);
+      expect(isInsideRoots(pathMod.join(viaOther, 'a', 'b.txt'), [real])).toBe(true);
+    }
+    expect(isInsideRoots('/somewhere/else.txt', [real])).toBe(false);
   });
 });

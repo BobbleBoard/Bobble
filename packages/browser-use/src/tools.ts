@@ -106,7 +106,14 @@ function sleep(ms: number): Promise<void> {
  * unfindable, unspeakable back to the user, and deleted whenever the OS liked.
  */
 function screenshotFile(pageUrlOrTitle: string): string {
-  const dir = path.join(homedir(), 'Bobble', 'screenshots');
+  /* In the WORKSPACE when there is one (the user, 2026-11-22: models render and read
+     their pictures "on their own within the workspace"), so the PNG is a relative
+     path the model can `read`; ~/Bobble/screenshots otherwise. */
+  const ws = process.env.BOBBLE_WORKSPACE_ROOT;
+  const dir =
+    ws !== undefined && ws !== '' && existsSync(ws)
+      ? path.join(ws, 'screenshots')
+      : path.join(homedir(), 'Bobble', 'screenshots');
   mkdirSync(dir, { recursive: true });
   const base =
     pageUrlOrTitle

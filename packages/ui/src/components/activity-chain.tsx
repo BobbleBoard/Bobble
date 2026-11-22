@@ -907,26 +907,73 @@ function looksLikeParseError(text: string): boolean {
   return /pars|json|schema|unexpected token|malformed|invalid|syntax|decode/i.test(text);
 }
 
-function StepError({ text }: { text: string }) {
+function CopyRaw({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
+  return (
+    <div className="pd-chain-error-actions">
+      <button
+        type="button"
+        className="pd-chain-error-copy pd-focusable"
+        onClick={() => {
+          void writeClipboardText(text);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1200);
+        }}
+      >
+        {copied ? 'Copied' : 'Copy raw'}
+      </button>
+    </div>
+  );
+}
+
+function StepError({ text }: { text: string }) {
   return (
     <div className="pd-chain-error">
       <pre className="pd-chain-error-text">{text}</pre>
-      {looksLikeParseError(text) ? (
-        <div className="pd-chain-error-actions">
-          <button
-            type="button"
-            className="pd-chain-error-copy pd-focusable"
-            onClick={() => {
-              void writeClipboardText(text);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1200);
-            }}
-          >
-            {copied ? 'Copied' : 'Copy raw'}
-          </button>
+      {looksLikeParseError(text) ? <CopyRaw text={text} /> : null}
+    </div>
+  );
+}
+
+/**
+ * A FAILED CALL IS ONE CARD: what was tried on top, why it failed under it.
+ *
+ * The user (2026-11-22), with a failed write open and a reference beside it:
+ * "full file write or command … appearing in the same scroll block and below
+ * error messages rather than error below w/ scrollable compact code/bash block
+ * above". The listing of a refused 140-line write was 3,400px tall and hung
+ * under a separately boxed error, so the reason scrolled away with the file.
+ *
+ * Now the attempt is a compact block that scrolls inside itself (a command
+ * wraps, so all of it is readable), a hairline, and the error in red beneath:
+ * the order it happened, in one frame, the reason always in view at the foot.
+ */
+function FailedCard({ step, error }: { step: ActivityStepData; error: string }) {
+  const command =
+    step.kind === 'bash' || step.kind === 'python'
+      ? (step as { command?: string }).command
+      : undefined;
+  const diff =
+    step.kind === 'edit' && step.diff !== undefined && step.diff.length > 0 ? step.diff : undefined;
+  if (command === undefined && diff === undefined) return <StepError text={error} />;
+  return (
+    <div className="pd-chain-output pd-chain-failed">
+      <div className="pd-chain-output-frame">
+        {diff !== undefined ? (
+          <DiffView files={diff} className="pd-diff--flush pd-chain-failed-tried" />
+        ) : (
+          <pre className="pd-chain-output-body pd-chain-failed-tried pd-chain-failed-cmd pd-scroll">
+            <span className="pd-term-cmd">
+              <span className="pd-term-prompt">{step.kind === 'python' ? '>>>' : '$'} </span>
+              {command}
+            </span>
+          </pre>
+        )}
+        <div className="pd-chain-failed-error">
+          <pre className="pd-chain-error-text pd-scroll">{error}</pre>
+          {looksLikeParseError(error) ? <CopyRaw text={error} /> : null}
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }
@@ -943,23 +990,7 @@ function StepContent({ step, live = false }: { step: ActivityStepData; live?: bo
     step.failed === true
       ? ((step as { output?: string }).output ?? (step as { error?: string }).error ?? '')
       : '';
-  if (errText.trim().length > 0) {
-    return (
-      <>
-        {step.kind === 'bash' || step.kind === 'python' ? (
-          <TerminalBlock
-            command={(step as { command?: string }).command}
-            prompt={step.kind === 'python' ? '>>>' : '$'}
-          />
-        ) : null}
-        <StepError text={errText} />
-        {step.kind === 'edit' && step.diff !== undefined && step.diff.length > 0 ? (
-          // What WOULD have been written, under the reason it was not.
-          <DiffView files={step.diff} />
-        ) : null}
-      </>
-    );
-  }
+  if (errText.trim().length > 0) return <FailedCard step={step} error={errText} />;
   switch (step.kind) {
     case 'thinking':
       return step.thought ? <ChainThought text={step.thought} live={live} /> : null;

@@ -25,7 +25,7 @@ export const GUIDE_TOPICS: Readonly<Record<string, { title: string; text: string
       'Charts of numbers: `chart`. Flowcharts, org charts, sequences: `diagram`. Maths and physics visuals: `math`.',
       'Decks, documents, spreadsheets, PDFs: `office make` with the whole content in the brief.',
       '3D models: `3d generate`. SVG illustrations, or tracing a picture into vectors: `svg`.',
-      'Pages, apps and scripts you write yourself with `write`, then check with `see`.',
+      'Pages, apps and scripts you write yourself with `write`, then render them to a PNG and `read` it (see `guide check`).',
       'Never draw a picture, chart or document by hand in code (matplotlib, hand-written SVG for a photo, python-pptx).',
     ].join('\n'),
   },
@@ -50,7 +50,7 @@ export const GUIDE_TOPICS: Readonly<Record<string, { title: string; text: string
   check: {
     title: 'Checking before you hand it back',
     text: [
-      'Before you say you are done, look at what the user will actually get, as they will: open the preview, run the script, click the button (`see page.html --click`).',
+      'Before you say you are done, look at what the user will actually get, as they will. A drawing or static page: `qlmanage -t -s 1280 -o . file.svg` makes file.svg.png in the workspace; `read` it. A page whose scripts must run: `browser navigate` it, click what a person would click, `browser snapshot --screenshot`. A script or a game: run it and read what it prints.',
       'Fix what is wrong, then check again. "I fixed it" is a claim; a passing check is a result.',
       'For something you built that needs driving, `coordinate delegate` with specialist "tester" runs it as a user would.',
     ].join('\n'),

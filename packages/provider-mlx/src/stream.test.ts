@@ -633,7 +633,9 @@ describe('a request over the window (Kapitsa, 2026-11-07)', () => {
       }
       async function* body(): AsyncGenerator<Uint8Array> {
         const enc = new TextEncoder();
-        yield enc.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: 'done' }, finish_reason: 'stop' }] })}\n\n`);
+        yield enc.encode(
+          `data: ${JSON.stringify({ choices: [{ delta: { content: 'done' }, finish_reason: 'stop' }] })}\n\n`,
+        );
         yield enc.encode('data: [DONE]\n\n');
       }
       return { ok: true, status: 200, body: body(), headers: new Headers() } as unknown as Response;
@@ -650,11 +652,25 @@ describe('a request over the window (Kapitsa, 2026-11-07)', () => {
           api: 'openai-completions',
           provider: 'mlx',
           model: 'm',
-          usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+          usage: {
+            input: 0,
+            output: 0,
+            cacheRead: 0,
+            cacheWrite: 0,
+            totalTokens: 0,
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+          },
           stopReason: 'toolUse',
           timestamp: 0,
         },
-        { role: 'toolResult', toolCallId: 't1', toolName: 'read', content: [{ type: 'text', text: big }], isError: false, timestamp: 0 },
+        {
+          role: 'toolResult',
+          toolCallId: 't1',
+          toolName: 'read',
+          content: [{ type: 'text', text: big }],
+          isError: false,
+          timestamp: 0,
+        },
         { role: 'user', content: 'go on', timestamp: 0 },
       ],
     } as never;

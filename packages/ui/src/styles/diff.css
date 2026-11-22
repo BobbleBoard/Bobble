@@ -17,6 +17,10 @@
   font-size: var(--pd-font-size-code);
   line-height: 1.6;
   font-variant-ligatures: none;
+  /* Code never wraps, numbers never break: the thread's prose rules
+   * (overflow-wrap: anywhere) must not reach in here. */
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 /* The optional file strip (off by default — the row that opened the diff
@@ -41,19 +45,40 @@
   overflow-x: auto;
 }
 
-/* number · marker · code */
+/* The rows share the widest line's width, so a tinted row reaches the end of
+ * the longest line when the listing scrolls sideways. */
+.pd-diff-rows {
+  width: max-content;
+  min-width: 100%;
+}
+
+/* number · marker · code. The gutter is as wide as the listing's largest
+ * number (--pd-diff-digits, set per file), the same on every row. */
 .pd-diff-row {
+  --pd-diff-gutter-w: calc(var(--pd-diff-digits, 3) * 1ch + 16px);
   display: grid;
-  grid-template-columns: minmax(3ch, max-content) 2ch 1fr;
+  grid-template-columns: var(--pd-diff-gutter-w) 2ch 1fr;
   align-items: baseline;
+}
+
+.pd-diff[data-markers="false"] .pd-diff-row {
+  grid-template-columns: var(--pd-diff-gutter-w) 1fr;
 }
 
 /* Copy-safe line numbers (::after + attr()): muted, right-aligned. */
 .pd-diff-gutter {
   padding: 0 4px 0 12px;
   text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, var(--pd-text-primary) 38%, transparent);
   user-select: none;
+}
+
+/* Inside a card that draws the frame (a failed call): no frame of its own. */
+.pd-diff--flush {
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .pd-diff-gutter::after {

@@ -53,6 +53,8 @@ import {
   type ToolDefinition,
 } from '@mariozechner/pi-coding-agent';
 import type { Static, TSchema } from '@sinclair/typebox';
+import { planEdits, planNote } from './edit-plan.js';
+import { pathForModel } from './workspace-relative.js';
 
 /** Env gate: the desktop sets this on every pi spawn (pi-main buildPiEnv). */
 export const FS_FENCE_ENV = 'BOBBLE_FS_FENCE';
@@ -367,6 +369,12 @@ function installDestination(abs: string): string | null {
   return INSTALL_DIRS.find((d) => target === d || target.startsWith(`${d}${path.sep}`)) ?? null;
 }
 
+/** A long absolute path as its last two parts ("…/video/index.html"); a short one as given. */
+function shortPath(raw: string): string {
+  const parts = raw.split('/').filter((x) => x !== '');
+  return raw.length <= 48 || parts.length <= 2 ? `"${raw}"` : `"…/${parts.slice(-2).join('/')}"`;
+}
+
 export function outsideWorkspaceRefusal(
   toolName: string,
   raw: string,
@@ -378,23 +386,21 @@ export function outsideWorkspaceRefusal(
   const install = installDestination(abs);
   if (install !== null) {
     return (
-      `Refusing to ${toolName} into ${install}: "${raw}" resolves to ${abs}, and the file ` +
-      `tools only write inside the working folder (${root}). That is not a dead end — ` +
-      `BUILD IT HERE AND THEN INSTALL IT. Write the whole thing under ${root} first ` +
-      `(pass path: "${suggestion}"), get it working, and then copy it into place with a ` +
-      `shell command — \`cp -R "${root}/<the built thing>" "${install}/"\` — which is not ` +
-      `fenced. Do not leave a half-made bundle in ${install}: if you already created ` +
-      `directories there, either finish the install or remove them, and say in your reply ` +
-      `exactly where the finished thing ended up.`
+      `Not written: the file tools write only inside your workspace. Build it there ` +
+      `(path "${suggestion}"), get it working, then install it with a shell command: ` +
+      `\`cp -R <the built thing> "${install}/"\`. Say where it ended up.`
     );
   }
+  /*
+   * SHORT AND CLEAN (the user, 2026-11-22, on the old text: "a crazy error message,
+   * especially for small models … these paths should never be this convoluted").
+   * It used to repeat three long absolute paths. The model needs the one fix.
+   */
+  void trap;
   return (
-    `Refusing to ${toolName} outside the workspace: "${raw}" resolves to ${abs}. ` +
-    `The working folder IS ${root}, and a relative path resolves against it — so pass ` +
-    `path: "${suggestion}". Do NOT pass "${trap}": that would create ` +
-    `${path.join(root, trap)}, one level too deep. If you genuinely mean to write ` +
-    `somewhere else, SAY SO in your reply and give the real path — never let the user ` +
-    `believe their files are at a location you did not use.`
+    `Not ${toolName === 'write' ? 'written' : toolName === 'edit' ? 'edited' : 'done'}: ${shortPath(raw)} is outside your workspace. ` +
+    `Use a path inside it, like "${suggestion}". To put something elsewhere on purpose, ` +
+    'make it in the workspace, copy it with a shell command, and say where it went.'
   );
 }
 
@@ -414,10 +420,36 @@ export function isNamedDestination(raw: string, abs: string, home: string): bool
   return !first.startsWith('.') && !HOME_DIRS_OFF_LIMITS.has(first);
 }
 
-/** True when `abs` is `root` itself or nested under it. Roots must be normalized. */
+/**
+ * The path with symlinks resolved, for a path that may not exist yet: the longest
+ * existing ancestor is resolved and the rest re-appended. MEASURED 2026-11-22: on
+ * macOS `/var` IS `/private/var`, so a write inside the working folder, named one
+ * way, was refused against the root named the other way.
+ */
+export function canonicalPath(p: string): string {
+  const abs = normalizeRoot(p);
+  let head = abs;
+  const tail: string[] = [];
+  while (true) {
+    try {
+      const real = fs.realpathSync.native(head);
+      return tail.length === 0 ? real : path.join(real, ...tail.reverse());
+    } catch {
+      const parent = path.dirname(head);
+      if (parent === head) return abs;
+      tail.push(path.basename(head));
+      head = parent;
+    }
+  }
+}
+
+/** True when `abs` is `root` itself or nested under it, symlinks resolved on both sides. */
 export function isInsideRoots(abs: string, roots: readonly string[]): boolean {
-  const target = normalizeRoot(abs);
-  return roots.some((root) => target === root || target.startsWith(root + path.sep));
+  const targets = [normalizeRoot(abs), canonicalPath(abs)];
+  return roots.some((r) => {
+    const rs = [r, canonicalPath(r)];
+    return targets.some((t) => rs.some((root) => t === root || t.startsWith(root + path.sep)));
+  });
 }
 
 /**
@@ -717,7 +749,46 @@ function fenceTool<S extends TSchema, D>(
        */
       const checkable = fence && base.name === 'edit' && syntaxCheckFor(abs) !== undefined;
       const before = checkable ? readIfPresent(abs) : null;
-      const result = await base.execute(toolCallId, next, signal, onUpdate as never, ctx);
+      /*
+       * AN EDIT BATCH IS PLACED BEFORE pi SEES IT (see edit-plan.ts): entries off by
+       * indentation alone are put at the file's indentation, the ones that match are
+       * applied, and only the ones that do not come back. pi alone would discard the
+       * whole batch for one wrong entry.
+       */
+      let planNoteText = '';
+      if (base.name === 'edit') {
+        const p = next as Record<string, unknown>;
+        const edits = Array.isArray(p.edits)
+          ? (p.edits as unknown[])
+          : typeof p.oldText === 'string' && typeof p.newText === 'string'
+            ? [{ oldText: p.oldText, newText: p.newText }]
+            : null;
+        const current = edits === null ? null : (before ?? readIfPresent(abs));
+        const plan = edits !== null && current !== null ? planEdits(current, edits) : null;
+        if (
+          plan !== null &&
+          edits !== null &&
+          plan.apply.length > 0 &&
+          (plan.left.length > 0 || plan.reindented.length > 0)
+        ) {
+          p.edits = plan.apply;
+          delete p.oldText;
+          delete p.newText;
+          planNoteText = planNote(plan, edits.length);
+        }
+      }
+      let result: Awaited<ReturnType<typeof base.execute>>;
+      try {
+        result = await base.execute(toolCallId, next, signal, onUpdate as never, ctx);
+      } catch (e) {
+        /* pi's own errors name the absolute path ("Could not find edits[0] in
+         * /var/folders/…/index.html"); the model is told the path it uses. */
+        const said = pathForModel(canonicalPath(abs), canonicalPath(root));
+        if (e instanceof Error && e.message.includes(abs)) {
+          throw new Error(e.message.split(abs).join(said));
+        }
+        throw e;
+      }
       if (checkable) {
         const after = readIfPresent(abs);
         if (after !== null && after !== before) {
@@ -728,18 +799,49 @@ function fenceTool<S extends TSchema, D>(
           }
         }
       }
+      const placedNote = planNoteText.length > 0 ? withResultNote(result, planNoteText) : result;
       const noted = droppedOwn
         ? withResultNote(
-            result,
+            placedNote,
             `(\`${ownName}/\` is the working folder itself — inside it, \`${path.relative(root, abs)}\` is enough.)`,
           )
-        : result;
-      if (base.name !== 'read') return noted;
+        : placedNote;
+      // Paths in the result as the model should say them: relative to the workspace.
+      const said = pathForModel(canonicalPath(abs), canonicalPath(root));
+      if (base.name !== 'read') return withSaidPath(noted, abs, said);
       const r = noted as unknown as Record<string, unknown>;
-      return { ...r, content: withReadPathHeader(abs, r.content) } as typeof result;
+      return { ...r, content: withReadPathHeader(said, r.content) } as typeof result;
     },
   };
   return wrapped;
+}
+
+/**
+ * pi's "Successfully wrote 28387 bytes to /var/…/make-a-landing-page/index.html" as
+ * "Wrote index.html (28387 bytes)": the absolute path the model never needs, gone.
+ */
+function withSaidPath<T>(result: T, abs: string, said: string): T {
+  const r = result as unknown as { content?: unknown };
+  if (!Array.isArray(r.content)) return result;
+  const parts = r.content as Array<Record<string, unknown>>;
+  return {
+    ...(result as object),
+    content: parts.map((p) => {
+      if (p?.type !== 'text' || typeof p.text !== 'string') return p;
+      const t = String(p.text)
+        .replace(
+          /^Successfully wrote (\d+) bytes to (\S+)/,
+          (_m, n) => `Wrote ${said} (${n} bytes)`,
+        )
+        .replace(
+          /^Successfully replaced (\d+) block\(s\) in (\S+?)\.?$/m,
+          (_m, n) => `Edited ${said} (${n} ${n === '1' ? 'change' : 'changes'})`,
+        )
+        .split(abs)
+        .join(said);
+      return { ...p, text: t };
+    }),
+  } as T;
 }
 
 /** Append a line to a tool result's first text part (a structural no-op otherwise). */
@@ -780,6 +882,14 @@ function withResultNote<T>(result: T, note: string): T {
 export function withReadPathHeader(abs: string, content: unknown): unknown {
   if (!Array.isArray(content)) return content;
   const parts = content as Array<Record<string, unknown>>;
+  /* A PICTURE IS A PICTURE: pi's text part for it is "Read image file [image/png]",
+     which the line count turned into "1 line, 27 characters, below" (SEEN 2026-11-22). */
+  if (parts.some((p) => p?.type === 'image')) {
+    return [
+      { type: 'text', text: `${abs} — a picture, below.` },
+      ...parts.filter((p) => p?.type !== 'text' || !/^Read image file/.test(String(p.text))),
+    ];
+  }
   const i = parts.findIndex((p) => p?.type === 'text' && typeof p.text === 'string');
   // An image read has no text part to prefix — give it its own.
   if (i === -1) return [{ type: 'text', text: abs }, ...parts];

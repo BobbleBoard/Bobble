@@ -491,3 +491,48 @@ describe('a collapsed row carries no details (MEASURED: a 183-step turn, 11.7k n
     expect(render(bash, true)).toContain('2 passed in 0.10s');
   });
 });
+
+describe('a failed call is one card: the attempt above, the reason below (2026-11-22)', () => {
+  it('a refused write shows its listing first and the error under it, in one frame', () => {
+    const html = render(
+      {
+        kind: 'edit',
+        label: 'Could not write the file',
+        detail: 'build.ts',
+        failed: true,
+        output: 'Not written: /tmp/x/build.ts is outside your workspace.',
+        diff: [
+          {
+            path: 'build.ts',
+            added: 2,
+            deleted: 0,
+            lines: [
+              { kind: 'add', text: 'a', newNumber: 1 },
+              { kind: 'add', text: 'b', newNumber: 120 },
+            ],
+          },
+        ],
+      } as ActivityStepData,
+      true,
+    );
+    expect(html.match(/pd-chain-output-frame/g)?.length).toBe(1);
+    expect(html.indexOf('pd-diff-gutter')).toBeLessThan(html.indexOf('Not written'));
+    // One gutter width for the listing, from its largest number.
+    expect(html).toContain('--pd-diff-digits:3');
+  });
+
+  it('a failed command shows the command first and the error under it, in one frame', () => {
+    const html = render(
+      {
+        kind: 'bash',
+        label: 'Ran a command',
+        command: 'node build.ts',
+        failed: true,
+        output: 'SyntaxError: missing )',
+      } as ActivityStepData,
+      true,
+    );
+    expect(html.match(/pd-chain-output-frame/g)?.length).toBe(1);
+    expect(html.indexOf('node build.ts')).toBeLessThan(html.indexOf('SyntaxError'));
+  });
+});
