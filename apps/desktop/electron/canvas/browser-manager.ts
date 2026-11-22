@@ -22,6 +22,7 @@
 import { createIpcEventSender, createLogger } from '@bobble/shared';
 import {
   app,
+  BaseWindow,
   BrowserWindow,
   type IpcMainInvokeEvent,
   ipcMain,
@@ -393,10 +394,8 @@ async function capture(tabId: string, opts: { css?: boolean } = {}): Promise<str
    * The comment on ensureAgentView called this a graceful degrade to DOM; it is
    * only graceful if something SAYS so, and nothing did.
    *
-   * Reveal it OFF-SCREEN instead: a view positioned outside the window's own
-   * bounds is composited (so capturePage works) but is never drawn anywhere the
-   * user can see. Restored immediately afterwards, in a finally, so an agent
-   * screenshot can never strand the view visible.
+   * The first fix revealed it OFF-SCREEN, outside the window's bounds; MEASURED
+   * 2026-11-22 that draws nothing either (see captureInHost, which replaced it).
    */
   /*
    * ...AND A HIDDEN WINDOW CAPTURES NOTHING EITHER.
@@ -408,30 +407,71 @@ async function capture(tabId: string, opts: { css?: boolean } = {}): Promise<str
    * second attempt. Found when the `+` menu's freeze-frame came back blank in a
    * probe: the still was never the problem, the capture was.
    *
-   * So the fallback is now about the IMAGE, not about who was hiding: an empty
-   * one gets one off-screen reveal. `wasVisible` rather than a hardcoded false
-   * on the way out — forcing false here would have hidden a view that was on
-   * screen the whole time.
+   * So the fallback is about the IMAGE, not about who was hiding: an empty one is
+   * captured again inside a window nobody sees (captureInHost).
    */
-  if (image.isEmpty()) {
-    const prev = entry.view.getBounds();
-    const wasVisible = entry.visible;
-    const width = prev.width > 0 ? prev.width : 1280;
-    const height = prev.height > 0 ? prev.height : 800;
-    try {
-      entry.view.setBounds({ x: -(width + 64), y: 0, width, height });
-      entry.view.setVisible(true);
-      entry.view.webContents.invalidate();
-      // One frame's grace: the reveal has to actually paint before we grab it,
-      // or we capture the same empty surface we were trying to escape.
-      await new Promise((resolve) => setTimeout(resolve, 120));
-      image = await entry.view.webContents.capturePage();
-    } finally {
-      entry.view.setVisible(wasVisible);
-      entry.view.setBounds(prev);
-    }
-  }
+  if (image.isEmpty()) image = await captureInHost(entry);
   return image.isEmpty() ? null : toCss(image).toDataURL();
+}
+
+/**
+ * A VIEW IS DRAWN ONLY INSIDE A WINDOW'S BOUNDS — SO LEND IT ONE NOBODY SEES.
+ *
+ * MEASURED 2026-11-22 (browser-use-probe, the canvas closed, the app default since
+ * that morning): the agent's view sat just outside the window (x 1441 in a 1440-wide
+ * window) and had never been drawn. Plain capture 0 bytes, `stayHidden` 0, the
+ * DevTools screenshot never returned, and the old off-screen reveal (moved further
+ * out, shown) 0 — so every `browser snapshot --screenshot` and `--visual` came back
+ * "an empty picture" and a model could not look at its own page (Inkling, headed:
+ * eight calls hunting for another renderer). Shown INSIDE a window's bounds it drew
+ * at once — 54,639 bytes — even with that window hidden.
+ *
+ * Inside the person's window that would flash the page over the chat. So the view
+ * is moved, for the capture only, into a window of its own that is never shown,
+ * drawn there, and put back where it was (same parent, same place in the stack,
+ * same bounds and visibility).
+ */
+let captureHost: BaseWindow | null = null;
+
+function hostWindow(width: number, height: number): BaseWindow {
+  if (captureHost === null || captureHost.isDestroyed()) {
+    captureHost = new BaseWindow({
+      show: false,
+      width,
+      height,
+      focusable: false,
+      skipTaskbar: true,
+    });
+  } else {
+    captureHost.setContentSize(width, height);
+  }
+  return captureHost;
+}
+
+async function captureInHost(entry: Entry): Promise<Electron.NativeImage> {
+  const { view } = entry;
+  const prev = view.getBounds();
+  const width = prev.width > 0 ? prev.width : 1280;
+  const height = prev.height > 0 ? prev.height : 800;
+  const home = BrowserWindow.fromWebContents(entry.owner);
+  const at = home === null ? -1 : home.contentView.children.indexOf(view);
+  const host = hostWindow(width, height);
+  try {
+    host.contentView.addChildView(view);
+    view.setBounds({ x: 0, y: 0, width, height });
+    view.setVisible(true);
+    view.webContents.invalidate();
+    // A frame or two to paint before the grab.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    return await view.webContents.capturePage();
+  } finally {
+    view.setVisible(entry.visible);
+    if (home !== null && !home.isDestroyed()) {
+      if (at >= 0) home.contentView.addChildView(view, at);
+      else home.contentView.addChildView(view);
+    }
+    view.setBounds(prev);
+  }
 }
 
 async function snapshotDom(tabId: string): Promise<string | null> {

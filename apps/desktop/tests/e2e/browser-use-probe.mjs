@@ -194,6 +194,56 @@ try {
     `the virtual cursor moved to the click point (left=${cursorLeft})`,
   );
 
+  // (7b) A SCREENSHOT WITH THE CANVAS CLOSED. MEASURED 2026-11-22 (Inkling, headed):
+  // `browser snapshot --screenshot` and `--visual` came back "an empty picture" while
+  // the canvas was closed, so the model could not look at its own page.
+  const decodedSize = (dataUrl) => {
+    if (typeof dataUrl !== 'string' || !dataUrl.includes(',')) return 0;
+    return Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64').length;
+  };
+  const shotFull = await rpc('screenshot', {});
+  const shotCss = await rpc('screenshot', { css: true });
+  console.log(
+    'screenshot bytes (canvas closed):',
+    decodedSize(shotFull?.dataUrl),
+    decodedSize(shotCss?.dataUrl),
+  );
+  if (process.env.SHOT_DIR && typeof shotCss?.dataUrl === 'string') {
+    const { mkdirSync, writeFileSync } = await import('node:fs');
+    mkdirSync(process.env.SHOT_DIR, { recursive: true });
+    writeFileSync(
+      path.join(process.env.SHOT_DIR, 'closed-canvas-screenshot.png'),
+      Buffer.from(shotCss.dataUrl.slice(shotCss.dataUrl.indexOf(',') + 1), 'base64'),
+    );
+  }
+  assert(
+    decodedSize(shotFull?.dataUrl) > 2000,
+    'a screenshot with the canvas closed has a picture in it',
+  );
+  assert(
+    decodedSize(shotCss?.dataUrl) > 2000,
+    'a --visual screenshot with the canvas closed has a picture in it',
+  );
+  // Captured in a window nobody sees, and put back exactly: hidden, in its own window.
+  const after = await app.evaluate(({ BrowserWindow }) => {
+    const wins = BrowserWindow.getAllWindows();
+    const view = wins
+      .flatMap((w) => w.contentView.children)
+      .find((v) => (v.webContents?.getURL?.() ?? '').startsWith('data:'));
+    return {
+      browserWindows: wins.length,
+      allHaveContents: wins.every((w) => w.webContents !== undefined),
+      viewInMainWindow: view !== undefined,
+      viewVisible: view?.getVisible?.() ?? null,
+    };
+  });
+  console.log('after the capture:', JSON.stringify(after));
+  assert(
+    after.viewInMainWindow && after.viewVisible === false,
+    'the view went back hidden, in its window',
+  );
+  assert(after.allHaveContents, 'the capture window is not one of the browser windows');
+
   // (8) the canvas was CLOSED the whole time (the model's work no longer opens it,
   // canvasFollowsWork off): the page lived in a hidden view main made for the tab.
   // When the person opens the canvas, the surface adopts that same view — the
@@ -214,7 +264,10 @@ try {
     ),
   );
   const shown = views.find((v) => v.url.startsWith('data:') && v.bounds.width > 0);
-  assert(shown !== undefined, `opening the canvas shows the model's page (${JSON.stringify(views)})`);
+  assert(
+    shown !== undefined,
+    `opening the canvas shows the model's page (${JSON.stringify(views)})`,
+  );
   assert(shown.visible !== false, 'the adopted view is visible');
   const stillTyped = await rpc('evaluate', {
     script: "(function(){return document.getElementById('out').textContent;})()",
