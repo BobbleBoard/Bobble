@@ -56,3 +56,37 @@ describe('unshownWork', () => {
     ).toBeNull();
   });
 });
+
+describe('unshownWork — a render, and a present that found nothing (2026-11-22)', () => {
+  const said = (id: string, text: string) => ({
+    role: 'toolResult',
+    toolCallId: id,
+    isError: false,
+    content: [{ type: 'text', text }],
+  });
+  it('counts the film `motion render` made, and a present of a wrong path does not show it', () => {
+    const film = 'motion/survey-findings/renders/survey-findings.mp4';
+    const turn = [
+      call('c1', 'bash', { command: 'motion render motion/survey-findings 2>&1 | tail -30' }),
+      said('c1', `Rendered:\n${film}\n`),
+      call('c2', 'bash', {
+        command: 'coordinate present motion/survey-findings/survey-findings.mp4 | tail -15',
+      }),
+      said(
+        'c2',
+        'There is nothing at motion/survey-findings/survey-findings.mp4. Presenting is the last step.',
+      ),
+    ];
+    expect(unshownWork(turn)).toBe(film);
+  });
+  it('is quiet once the film itself was presented', () => {
+    const film = 'motion/s/renders/s.mp4';
+    const turn = [
+      call('c1', 'bash', { command: 'motion render motion/s' }),
+      said('c1', `Rendered:\n${film}`),
+      call('c2', 'bash', { command: `coordinate present ${film}` }),
+      said('c2', 'Shown in the chat.'),
+    ];
+    expect(unshownWork(turn)).toBeNull();
+  });
+});

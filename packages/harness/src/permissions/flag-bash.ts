@@ -98,9 +98,10 @@
  */
 
 import { homedir } from 'node:os';
+import path from 'node:path';
 import type { CallModel } from '../model-call/call-model.js';
 import type { BashFlagger } from './modes.js';
-import { shellEffects, writesStayInside } from './shell-effects.js';
+import { physicalPath, shellEffects, writesStayInside } from './shell-effects.js';
 
 const SYSTEM_PROMPT = [
   "You check ONE shell command that a coding agent is about to run on the user's computer, " +
@@ -143,6 +144,12 @@ export interface ChatFolder {
   readonly roots: readonly string[];
   /** The app's own commands, in a line with others (`cd x && motion make …`). */
   readonly own?: ReadonlySet<string>;
+  /**
+   * Folders where a DELETE needs no opinion either: a projectless chat's own
+   * `workspace/`, its scratch. Not a project folder — that is the person's own
+   * work, and `rm -rf src` there cannot be taken back (see chatScratch).
+   */
+  readonly scratch?: readonly string[];
 }
 
 /**
@@ -172,7 +179,25 @@ export function needsModelReview(
   if (effects === null) return true;
   if (effects.writes.length === 0) return false;
   if (folder === undefined) return true;
+  if (effects.deletes.length > 0) {
+    const scratch = folder.scratch ?? [];
+    if (scratch.length === 0 || !writesStayInside(effects.deletes, scratch, home)) return true;
+  }
   return !writesStayInside(effects.writes, folder.roots, home);
+}
+
+/**
+ * The chat's scratch: its root when that is a projectless chat's own
+ * `~/Bobble/<chat>/workspace`, else nothing. MEASURED 2026-11-22 (the third motion
+ * run): Flash-Next's cleanup of its own scratch frames went to the reviewer, which
+ * called it a delete "outside this chat's folder" and stopped the run on a card.
+ */
+export function chatScratch(cwd: string, home: string = homedir()): string[] {
+  const base = path.join(home, 'Bobble');
+  const real = (p: string) => physicalPath(path.resolve(p));
+  return path.basename(cwd) === 'workspace' && real(path.dirname(path.dirname(cwd))) === real(base)
+    ? [cwd]
+    : [];
 }
 
 /** How many verdicts to remember. An agent repeats itself; a session does not

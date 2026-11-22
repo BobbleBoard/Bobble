@@ -43,6 +43,8 @@ export interface ShellEffects {
    * through symlinks; {@link writesStayInside} does that.
    */
   readonly writes: readonly string[];
+  /** The subset of `writes` that `rm` / `rmdir` remove (a pattern: its folder). */
+  readonly deletes: readonly string[];
 }
 
 export interface ShellEffectsOptions {
@@ -60,6 +62,7 @@ export interface ShellEffectsOptions {
  */
 export function shellEffects(command: string, opts: ShellEffectsOptions): ShellEffects | null {
   const writes: string[] = [];
+  const deletes: string[] = [];
   try {
     readScript(
       command,
@@ -67,6 +70,7 @@ export function shellEffects(command: string, opts: ShellEffectsOptions): ShellE
         cwds: [opts.cwd],
         home: opts.home,
         writes,
+        deletes,
         ...(opts.own !== undefined ? { own: opts.own } : {}),
       },
       0,
@@ -75,7 +79,7 @@ export function shellEffects(command: string, opts: ShellEffectsOptions): ShellE
     if (error instanceof Unreadable) return null;
     throw error;
   }
-  return { writes };
+  return { writes, deletes };
 }
 
 /**
@@ -506,6 +510,7 @@ interface State {
   cwds: string[];
   readonly home: string;
   readonly writes: string[];
+  readonly deletes: string[];
   readonly own?: ReadonlySet<string>;
 }
 
@@ -680,6 +685,10 @@ function runCommand(command: SimpleCommand, state: State, depth: number): void {
       for (const arg of args) if (arg.pattern) unreadable(`${name} ${arg.text}`);
       for (const arg of operands(args)) writeTarget(arg, state);
       return;
+    case 'rm':
+    case 'rmdir':
+      remove(name, args, state);
+      return;
     case 'cp':
       copy(args, state);
       return;
@@ -782,6 +791,39 @@ function fileArguments(name: string, args: readonly Word[], refused: RegExp): Wo
   const files = operands(args);
   if (files.length < 2) unreadable(`${name} without a destination`);
   return files;
+}
+
+/**
+ * `rm` / `rmdir`: every operand is written (removed). MEASURED 2026-11-22: `rm` was
+ * not read at all, so the model's cleanup of its own scratch frames —
+ * `cd motion/survey-findings && rm -rf realframes snapshots top12* …` — went to the
+ * reviewer, which answered "could delete or overwrite files outside this chat's
+ * folder" and stopped the run on a card.
+ *
+ * A pattern removes names inside ONE folder: everything before its last `/` must be
+ * plain text, and that folder is the write. That is sound for rm because it removes
+ * a symlink it matches, never what the link points at; a pattern ending in `/` (which
+ * would follow one) and any option but the plain ones stay unreadable.
+ */
+const REMOVE_OPTIONS = /^-[rRfivdP]+$/;
+
+function remove(name: string, args: readonly Word[], state: State): void {
+  for (const arg of args) {
+    if (arg.text === '--' || !arg.text.startsWith('-') || arg.text === '-') continue;
+    if (arg.pattern || !REMOVE_OPTIONS.test(arg.text)) unreadable(`${name} ${arg.text}`);
+  }
+  for (const arg of operands(args)) {
+    let target = arg;
+    if (arg.pattern) {
+      const cut = arg.text.lastIndexOf('/');
+      const folder = cut === -1 ? '.' : arg.text.slice(0, cut) || '/';
+      if (arg.text.endsWith('/') || /[*?[{]/.test(folder)) unreadable(`${name} ${arg.text}`);
+      target = { ...arg, text: folder, pattern: false };
+    }
+    const before = state.writes.length;
+    writeTarget(target, state);
+    state.deletes.push(...state.writes.slice(before));
+  }
 }
 
 /** `cp … DEST`: the sources are read, the last operand is written. */

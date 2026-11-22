@@ -1,7 +1,11 @@
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { CallModel, CallModelRequest } from '../model-call/call-model.js';
 import {
   type ChatFolder,
+  chatScratch,
   createBashFlagger,
   interpretFlagReply,
   needsModelReview,
@@ -306,5 +310,34 @@ describe("the chat's own folder never goes to the model (2026-10-01 student run)
     cwd = '/Users/user/Bobble/b';
     await flag('python3 draw.py');
     expect(call).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a delete: in the chat’s own workspace, no opinion; in a project, always one (2026-11-22)', () => {
+  const home = mkdtempSync(path.join(tmpdir(), 'home-'));
+  const ws = path.join(home, 'Bobble', 'make-a-motion-graphic', 'workspace');
+  const project = path.join(home, 'Code', 'my-app');
+  mkdirSync(path.join(ws, 'motion', 'survey-findings'), { recursive: true });
+  mkdirSync(path.join(project, 'src'), { recursive: true });
+  const at = (cwd: string): ChatFolder => ({ cwd, roots: [cwd], scratch: chatScratch(cwd, home) });
+
+  it('knows a projectless chat’s workspace from a project', () => {
+    expect(chatScratch(ws, home)).toEqual([ws]);
+    expect(chatScratch(project, home)).toEqual([]);
+    expect(chatScratch(path.join(home, 'Bobble', 'workspace'), home)).toEqual([]);
+  });
+
+  it('lets the measured scratch cleanup through in the workspace', () => {
+    const cmd =
+      'cd ./motion/survey-findings && rm -rf realframes snapshots t.png top12* 2>/dev/null; ls -la';
+    expect(needsModelReview(cmd, at(ws), home)).toBe(false);
+  });
+
+  it('still asks about a delete in a project, and about one that leaves the workspace', () => {
+    expect(needsModelReview('rm -rf src', at(project), home)).toBe(true);
+    expect(needsModelReview('rm -rf ../other-chat', at(ws), home)).toBe(true);
+    expect(needsModelReview('rm -rf ~/Documents', at(ws), home)).toBe(true);
+    // A plain write in the project needs no opinion, as before.
+    expect(needsModelReview('echo hi > src/notes.md', at(project), home)).toBe(false);
   });
 });

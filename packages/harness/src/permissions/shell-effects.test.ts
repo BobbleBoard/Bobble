@@ -142,7 +142,6 @@ describe('shellEffects — writes, landing where bash would put them', () => {
 describe('shellEffects — what it refuses to read (null = ask the model)', () => {
   it.each([
     ['an unknown command', 'python3 make_svg.py'],
-    ['a delete', 'rm -rf build'],
     ['git', 'git status'],
     ['a command substitution', 'echo $(rm -rf ~)'],
     ['a backtick', 'echo `whoami`'],
@@ -429,5 +428,39 @@ describe('our own commands in a line with others', () => {
     expect(shellEffects(line, { cwd: '/w', home: '/h' })).toBeNull();
     expect(shellEffects(line, { cwd: '/w', home: '/h', own })?.writes.length).toBeGreaterThan(0);
     expect(shellEffects('motion --help', { cwd: '/w', home: '/h', own })?.writes).toEqual([]);
+  });
+});
+
+describe('shellEffects — rm and rmdir (2026-11-22, the motion run’s scratch cleanup)', () => {
+  it('reads the measured cleanup: each name removed, a pattern as its folder', () => {
+    const w = writes(
+      'cd ./motion/survey-findings && rm -rf realframes snapshots t.png top12* 2>/dev/null; ls -la',
+    );
+    expect(w).toEqual(
+      expect.arrayContaining([
+        `${CHAT}/motion/survey-findings/realframes`,
+        `${CHAT}/motion/survey-findings/t.png`,
+        `${CHAT}/motion/survey-findings/.`,
+      ]),
+    );
+  });
+
+  it('a pattern deeper in: its folder, written as given', () => {
+    expect(writes('rm -f frames/shot-*.png')).toEqual([`${CHAT}/frames`]);
+    expect(writes('rmdir empty')).toEqual([`${CHAT}/empty`]);
+  });
+
+  it('refuses what it cannot vouch for', () => {
+    expect(writes('rm -rf */')).toBeNull(); // a trailing slash follows symlinked folders
+    expect(writes('rm -rf a*/b')).toBeNull(); // a pattern in the folder part
+    expect(writes('rm -rf {a,../../x}')).toBeNull(); // a brace that leaves the folder
+    expect(writes('rm --no-preserve-root -rf x')).toBeNull();
+    expect(writes('rm -rf $DIR')).toBeNull();
+  });
+
+  it('an rm outside the chat is a write outside, for the reviewer to see', () => {
+    const w = writes('rm -rf ~/Documents/old');
+    expect(w).toEqual([`${HOME}/Documents/old`]);
+    expect(writesStayInside(w ?? [], [CHAT], HOME)).toBe(false);
   });
 });

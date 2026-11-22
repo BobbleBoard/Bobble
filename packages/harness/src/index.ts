@@ -91,7 +91,7 @@ import { type CallModel, callModelFromEnv } from './model-call/call-model.js';
 import { warmSystemPrompt } from './model-call/warmup.js';
 import { createOfflineLatch, NETWORK_TOOLS, OFFLINE_TOOL_NOTE } from './net/offline.js';
 import { createD1Gate, type D1Reply } from './permissions/d1-gate.js';
-import { createBashFlagger } from './permissions/flag-bash.js';
+import { chatScratch, createBashFlagger } from './permissions/flag-bash.js';
 import { forbiddenReason, forbiddenTools } from './permissions/forbidden.js';
 import type { BashFlagger } from './permissions/modes.js';
 import {
@@ -3150,7 +3150,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      */
     const folder = () => {
       const cwd = liveRoot();
-      return { cwd, roots: allowedWriteRoots(cwd), own: ownCommandNames };
+      return {
+        cwd,
+        roots: allowedWriteRoots(cwd),
+        own: ownCommandNames,
+        scratch: chatScratch(cwd),
+      };
     };
     const fallback = callModel !== undefined ? createBashFlagger(callModel, { folder }) : undefined;
     const bridge = GenBridgeClient.fromEnv();
