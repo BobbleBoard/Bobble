@@ -273,6 +273,30 @@ function withoutHelp(messages) {
   return out;
 }
 
+/**
+ * HOW MUCH OF THE TARGET IS IN THE WORK, VERBATIM: the share of the target's 40-character
+ * slices (whitespace collapsed) that appear in the final file. A teacher told to rebuild
+ * a drawing step by step can still paste it: MEASURED 2026-11-21, the Kimi-K3 pilot run
+ * ended 73% similar to its target after ONE whole-file write. Words never named it, so the
+ * LEAK filter could not see it.
+ */
+export function copiedShare(final, target, width = 40) {
+  const norm = (s) => s.replace(/\s+/g, ' ');
+  const f = norm(final);
+  const t = norm(target);
+  if (t.length < width) return 0;
+  let hit = 0;
+  let total = 0;
+  for (let i = 0; i + width <= t.length; i += width) {
+    total++;
+    if (f.includes(t.slice(i, i + width))) hit++;
+  }
+  return total === 0 ? 0 : hit / total;
+}
+/** A teach run whose final work is more of a copy than this is dropped. */
+const COPY_MAX = Number(process.env.COPY_MAX ?? 0.2);
+const TARGETS_DIR = path.join(HERE, 'docs', 'targets');
+
 const runs = [];
 for (const root of RUNS) {
   const dir = path.join(root, 'runs');
@@ -281,6 +305,21 @@ for (const root of RUNS) {
     if (!existsSync(recFile)) continue;
     const r = JSON.parse(readFileSync(recFile, 'utf8'));
     if (!r.verdict?.pass || split.get(r.task) !== SPLIT) continue;
+    if (typeof r.target === 'string') {
+      const target = path.join(TARGETS_DIR, r.target);
+      const filesDir = path.join(dir, id, 'files');
+      const made = existsSync(filesDir)
+        ? readdirSync(filesDir).filter((f) => path.extname(f) === path.extname(r.target))
+        : [];
+      const share = Math.max(
+        0,
+        ...made.map((f) =>
+          copiedShare(readFileSync(path.join(filesDir, f), 'utf8'), readFileSync(target, 'utf8')),
+        ),
+      );
+      console.error(`${id}: ${(share * 100).toFixed(0)}% of the target verbatim`);
+      if (share > COPY_MAX) continue; // the teacher pasted the target: not a rebuild
+    }
     runs.push({ ...r, dir: path.join(dir, id) });
   }
 }
