@@ -1818,3 +1818,39 @@ describe('withCwd — a tool context with the shell folder swapped in (FLIP run 
     expect(withCwd(undefined, '/x')).toBeUndefined();
   });
 });
+
+describe('a whole-file rewrite through a bash heredoc gets the edit note (2026-11-22)', () => {
+  it('names the near-copy, as a write would', async () => {
+    process.env.BOBBLE_FS_FENCE = '1';
+    delete process.env.BOBBLE_WORKSPACE_ROOT;
+    const cwd = mkdtempSync(path.join(tmpdir(), 'pd-heredoc-'));
+    const rig = makeRig({ cwd });
+    await startSession(rig);
+    const lines = Array.from({ length: 20 }, (_, i) => `x${i} = ${i}`);
+    const file = path.join(cwd, 'make_svg.py');
+    writeFileSync(file, `${lines.join('\n')}\n`);
+    const command = `cat > make_svg.py << 'PYEOF'\n${lines.join('\n')}\nPYEOF`;
+    await rig.fire('tool_call', {
+      type: 'tool_call',
+      toolName: 'bash',
+      toolCallId: 'hd1',
+      input: { command },
+    });
+    // What bash did: the same file with one line changed.
+    writeFileSync(file, `${lines.map((l, i) => (i === 4 ? 'x4 = 40' : l)).join('\n')}\n`);
+    const results = await rig.fire('tool_result', {
+      type: 'tool_result',
+      toolName: 'bash',
+      toolCallId: 'hd1',
+      input: { command },
+      content: [{ type: 'text', text: '' }],
+      isError: false,
+    });
+    const said = results
+      .flatMap((r) => (r as { content?: { text?: string }[] } | undefined)?.content ?? [])
+      .map((c) => c.text ?? '')
+      .join('\n');
+    expect(said).toContain('19 of these 20 lines were already in the file');
+    rmSync(cwd, { recursive: true, force: true });
+  });
+});

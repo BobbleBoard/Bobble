@@ -58,3 +58,25 @@ export function lookNote(said: string): string | null {
     : `\`qlmanage -t -s 1280 -o ${path.dirname(said) || '.'} ${said}\` makes \`${said}.png\` (scripts do not run there: for that, \`browser navigate\` it and \`browser snapshot --screenshot\`); \`read\` it`;
   return `(Look at this first version now, before changing anything: ${how}. Then fix what you see with \`edit\`.)`;
 }
+
+/**
+ * The files a bash line rewrites whole through a heredoc: `cat > f << EOF`,
+ * `cat <<'EOF' > f`, `cat >f <<-EOF`. MEASURED 2026-11-22 (Inkling on maya, headed):
+ * zero write or edit calls in 85; its 15 KB generator was rewritten whole through
+ * `cat > make_svg.py << 'PYEOF'` again and again, where the write tool's note never
+ * saw it. Appending (`>>`) is not a rewrite and is not listed.
+ */
+export function heredocTargets(command: string): string[] {
+  const out: string[] = [];
+  const forms = [
+    /(?:^|[\n;&|]\s*)cat\s*>(?!>)\s*(['"]?)([^\s'"<>|;&]+)\1\s*<<-?\s*['"]?\w+['"]?/g,
+    /(?:^|[\n;&|]\s*)cat\s*<<-?\s*['"]?\w+['"]?\s*>(?!>)\s*(['"]?)([^\s'"<>|;&]+)\1/g,
+  ];
+  for (const re of forms) {
+    for (const m of command.matchAll(re)) {
+      const target = m[2];
+      if (target !== undefined && target !== '/dev/null' && !out.includes(target)) out.push(target);
+    }
+  }
+  return out;
+}

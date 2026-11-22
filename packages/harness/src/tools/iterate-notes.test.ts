@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lookNote, rewriteNote } from './iterate-notes.js';
+import { heredocTargets, lookNote, rewriteNote } from './iterate-notes.js';
 
 const page = Array.from({ length: 20 }, (_, i) => `<rect id="r${i}" x="${i * 10}" />`).join('\n');
 
@@ -26,5 +26,17 @@ describe('iterate on the file, not in the head (2026-11-22)', () => {
     expect(lookNote('site/index.html')).toContain('-o site site/index.html');
     expect(lookNote('site/index.html')).toContain('browser snapshot --screenshot');
     expect(lookNote('build.py')).toBeNull();
+  });
+});
+
+describe('heredocTargets — a whole-file rewrite through bash (2026-11-22, Inkling)', () => {
+  it('finds the measured shape and its mirror, not an append', () => {
+    expect(
+      heredocTargets("cat > make_svg.py << 'PYEOF'\nimport math\nPYEOF\npython3 make_svg.py"),
+    ).toEqual(['make_svg.py']);
+    expect(heredocTargets('cat <<EOF > out/page.html\n<p>x</p>\nEOF')).toEqual(['out/page.html']);
+    expect(heredocTargets('cd a && cat >"b c.txt" <<-EOF\nx\nEOF')).toEqual([]);
+    expect(heredocTargets("cat >> log.txt << 'EOF'\nx\nEOF")).toEqual([]);
+    expect(heredocTargets('python3 make_svg.py > out.svg')).toEqual([]);
   });
 });

@@ -226,6 +226,7 @@ import {
 import { wouldHang } from './tools/hang-guard.js';
 import { registerImageTools } from './tools/image-tools.js';
 import { applyBias, lastAssistantThought, planBias } from './tools/intent-bias.js';
+import { heredocTargets, rewriteNote } from './tools/iterate-notes.js';
 import {
   absoluteOf,
   fixCommandPaths,
@@ -6098,6 +6099,50 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
           ctx.ui.notify(`Unknown subcommand "${sub}".\n${HELP}`, 'error');
       }
     },
+  });
+
+  /*
+   * A WHOLE-FILE REWRITE THROUGH BASH gets the same note as one through `write`
+   * (tools/iterate-notes.ts heredocTargets): the file as it was is kept at the call,
+   * compared at the result. A line that `cd`s first is left alone — its paths are
+   * relative to somewhere this cannot see.
+   */
+  const heredocPriors = new Map<string, Array<{ path: string; before: string }>>();
+  pi.on('tool_call', (event) => {
+    if (event.toolName !== 'bash') return;
+    const command = (event.input as { command?: unknown } | undefined)?.command;
+    if (typeof command !== 'string' || /(?:^|[\s;&|(])cd\s/.test(command)) return;
+    const priors: Array<{ path: string; before: string }> = [];
+    for (const target of heredocTargets(command)) {
+      const abs = isAbsolute(target) ? target : join(liveRoot(), target);
+      try {
+        if (statSync(abs).size > 2_000_000) continue;
+        priors.push({ path: abs, before: readFileSync(abs, 'utf8') });
+      } catch {
+        /* a new file: nothing to compare */
+      }
+    }
+    if (priors.length > 0) heredocPriors.set(event.toolCallId, priors);
+  });
+  pi.on('tool_result', (event) => {
+    const priors = heredocPriors.get(event.toolCallId);
+    if (priors === undefined) return;
+    heredocPriors.delete(event.toolCallId);
+    const notes: string[] = [];
+    for (const { path: abs, before } of priors) {
+      let after: string;
+      try {
+        after = readFileSync(abs, 'utf8');
+      } catch {
+        continue;
+      }
+      const note = rewriteNote(before, after);
+      if (note !== null) notes.push(note);
+    }
+    if (notes.length === 0) return;
+    return {
+      content: [...event.content, { type: 'text' as const, text: `\n\n${notes.join('\n')}` }],
+    };
   });
 
   /*
