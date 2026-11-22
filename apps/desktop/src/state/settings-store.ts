@@ -26,6 +26,7 @@ import {
 import { DEFAULT_QUICK_MENU, type QuickMenuConfig } from '../chat/quick-menu';
 import { applyCodeFont, applyCodeTheme } from '../store/code-theme';
 import { type ThemeFlavor, useThemeStore } from '../store/theme';
+import { setCanvasFollowsWorkSource } from './canvas-store';
 import { applyHarnessConfig } from './pi-connect';
 
 const ICON_STROKE_DEFAULT = 1;
@@ -49,6 +50,7 @@ const DEFAULTS: DesktopSettings = {
   powerMode: 'low',
   motion: 'snappy',
   composerStyle: 'tucked',
+  canvasFollowsWork: false,
   showComputerUseStatusPill: true,
   /*
    * ON BY DEFAULT — and they now MEAN something.
@@ -273,6 +275,7 @@ function applyComposerStyle(style: DesktopSettings['composerStyle']): void {
   document.documentElement.setAttribute('data-composer-style', style ?? 'tucked');
 }
 applyComposerStyle(useSettingsStore.getState().settings.composerStyle);
+setCanvasFollowsWorkSource(() => useSettingsStore.getState().settings.canvasFollowsWork === true);
 useSettingsStore.subscribe((s, prev) => {
   if (s.settings.composerStyle !== prev.settings.composerStyle) {
     applyComposerStyle(s.settings.composerStyle);

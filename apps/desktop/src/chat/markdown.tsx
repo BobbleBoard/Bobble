@@ -108,7 +108,11 @@ function LocalImage({
   );
   const onCanvas = () => {
     void Promise.all([import('../state/canvas-store'), import('./canvas/file-tabs')]).then(
-      ([canvas, tabs]) => tabs.openFileInCanvas(canvas.getCanvasController() as never, local, cwd),
+      ([canvas, tabs]) => {
+        // A click is the person asking to look: the rail opens for it.
+        canvas.openCanvasFor('user');
+        return tabs.openFileInCanvas(canvas.getCanvasController() as never, local, cwd);
+      },
     );
   };
   const inViewer = RASTER.test(local);

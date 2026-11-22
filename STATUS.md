@@ -1,6 +1,6 @@
 # Bobble — status
 
-Updated: 2026-11-18 · remote models (use the Linux box from the Mac) · SenseNova the balanced default; four MLX engine faults fixed; train-the-fix rule; datasets vetted · SenseNova-Loop-9B measured (speed, tasks, vision judge); the hard eval bank (zoom sheets, pelican SVGs, early-submission checks) · 2026-10-25 · the model menu cleaned up; one Search for chats, projects, routines and commands; scrolling right after a click no longer pulled back; each reply shows its own tok/s; the chain clock and "Worked for" agree; vision reads off under a model without it · corp run 6 finished by itself (73 min) with every run-5 fix holding, and five more harness bugs fixed after it; live rows say Thinking / Working with no ellipsis and no past tense until done; role and subagent clocks count the work from the first view; the subchat tree is one piece with a subtle band · "Getting this ready" no longer sits over a corp run; a role's chat keeps a real clock and never takes its Done back; the corp chat shows Orchestrating with a role pinned (it was blank in the real app); corp run 5 reported, five more harness bugs fixed; corp runs 1–5 on Spark (Godot scenes now checked at the write); Bolt E4B's bake-off; the canvas-close snap; the corp chat never blank, the mark and clock on every live row, subchats on a tree, the Subagents panel restyled; HeyGen's HyperFrames as the sealed `motion` commands; Bolt E4B measured; vision-for-Spark and Linux-port plans · 2026-10-24 · canvas and overview no longer fight (the page follows the canvas; chat | overview | canvas); the bell in grey sections; the dark accent a true blue; Dory 1.0 4B running and compared · earlier, 2026-10-14 · an Overview panel beside the canvas (environment, context, outputs, changes, background); the FLIP Fluids night: 22 commits from 16 runs, FLIP now installs on the 27B and LFM2.5; LFM2.5-24B-A2B measured (~6× faster per step, sloppier); 60 GB of redundant image weights freed; a memory-guard park between a task's steps no longer ends the task (the FLIP Fluids blocker); LFM2.5-24B-A2B checked as a candidate; the Google guide: one ring per page, no arrows, both Continue buttons the same pill; its marks centred by geometry and its flow said in words; the quick panel at the bottom of the screen (answers grow up); "What is this?" beside every permission, answered by the local model; Google's pages annotated in Bobble; Google's setup no longer opens behind Settings
+Updated: 2026-11-21 · Inkling-2-Mini vs Qwen3.8-27B; five harness fixes from it; the UI queue (menus, an Outlined composer, the context split); Flash-Next on Strata set up; teacher takeover built · 2026-11-18 · remote models (use the Linux box from the Mac) · SenseNova the balanced default; four MLX engine faults fixed; train-the-fix rule; datasets vetted · SenseNova-Loop-9B measured (speed, tasks, vision judge); the hard eval bank (zoom sheets, pelican SVGs, early-submission checks) · 2026-10-25 · the model menu cleaned up; one Search for chats, projects, routines and commands; scrolling right after a click no longer pulled back; each reply shows its own tok/s; the chain clock and "Worked for" agree; vision reads off under a model without it · corp run 6 finished by itself (73 min) with every run-5 fix holding, and five more harness bugs fixed after it; live rows say Thinking / Working with no ellipsis and no past tense until done; role and subagent clocks count the work from the first view; the subchat tree is one piece with a subtle band · "Getting this ready" no longer sits over a corp run; a role's chat keeps a real clock and never takes its Done back; the corp chat shows Orchestrating with a role pinned (it was blank in the real app); corp run 5 reported, five more harness bugs fixed; corp runs 1–5 on Spark (Godot scenes now checked at the write); Bolt E4B's bake-off; the canvas-close snap; the corp chat never blank, the mark and clock on every live row, subchats on a tree, the Subagents panel restyled; HeyGen's HyperFrames as the sealed `motion` commands; Bolt E4B measured; vision-for-Spark and Linux-port plans · 2026-10-24 · canvas and overview no longer fight (the page follows the canvas; chat | overview | canvas); the bell in grey sections; the dark accent a true blue; Dory 1.0 4B running and compared · earlier, 2026-10-14 · an Overview panel beside the canvas (environment, context, outputs, changes, background); the FLIP Fluids night: 22 commits from 16 runs, FLIP now installs on the 27B and LFM2.5; LFM2.5-24B-A2B measured (~6× faster per step, sloppier); 60 GB of redundant image weights freed; a memory-guard park between a task's steps no longer ends the task (the FLIP Fluids blocker); LFM2.5-24B-A2B checked as a candidate; the Google guide: one ring per page, no arrows, both Continue buttons the same pill; its marks centred by geometry and its flow said in words; the quick panel at the bottom of the screen (answers grow up); "What is this?" beside every permission, answered by the local model; Google's pages annotated in Bobble; Google's setup no longer opens behind Settings
 
 ## Where we are (refreshed at the end of every task)
 
@@ -62,7 +62,32 @@ The living page has this in full (source `deliverables/status/where-we-are.html`
 - Design language: mostly wired. The Made card and the toolbar are left. The five design prototypes are redrawn in it.
 - Big-push tracks: mostly prototypes or plans.
 
-**Latest (2026-11-18).**
+**Latest (2026-11-21).**
+- **Inkling-2-Mini measured against Qwen3.8-27B** on the box (`deliverables/session-2026-11-21/inkling-vs-qwen.md`).
+  - It decodes 1.4× faster (64 vs 47 tok/s), but its prefill halves by 16K.
+  - It passed hard code where Qwen ran past its budget. The page tasks ran out on both.
+  - Headed in the app: a strong landing page (then a `--help` loop to the cap), and a pelican that met every brief item.
+- **Fixes found by those runs** (committed; the app build ships after the comparison):
+  - Pillow 13 broke every mflux image model on a fresh uv cache, this Mac's included (pillow<13 now).
+  - A loop that only bumps a filename counter is seen (call shapes).
+  - A CLI command called as a tool now continues the turn with the right word.
+  - `see` renders at its promised width in its own hidden view.
+  - A start torn down by a restart is not read as a crash.
+- **The UI queue, all seven** (verified headless):
+  - menu rows concentric with the menu;
+  - an Outlined composer style after Claude's;
+  - quick keys and a blue check in the model menu;
+  - a tighter chip, with no motion on menu triggers;
+  - Claude's menu width;
+  - the context popover shows the split.
+- **Flash-Next is selectable in Bobble**, served by Strata on the box over Tailscale with a key, with vision on (137–211 tok/s; a 14K prompt in ~4–5 s). Headed: chart 8/8. Strata (ours = upstream v0.2.18) beats llamAmpere for it here (~1.3–1.6× decode, ~6× prefill).
+- **Hi3D** measured: it refines surfaces well (pear, fox) and cannot repair a bad shape (mug). 512 in about a minute; 1024 in 3–7 minutes on 24 GB (CPU offload for big meshes). Not wired in.
+- **Teacher takeover** built and piloted: 3 runs, 0 usable (a copy of the target, a target named in the teacher's reasoning, a cap). The copy and leak checks catch both. The next round runs headed in the app with vision on and the teacher's thinking off.
+- **The canvas stays closed while the model works** (2026-11-22). The work still lands in its tabs; the person opens it. Settings → Appearance → "Open the canvas as Bobble works" brings the old behaviour back. A page the model browses with the canvas closed lives in a hidden view and appears, state intact, when the canvas opens (canvas-follow-probe, browser-use-probe).
+- **New rules:** every model run goes headed in the app (training data too); vision is always on when a model has it.
+- **One task bank** feeds the box gym and the headed runs: `tools/harness-train/tasks/README.md`.
+
+**Earlier (2026-11-18).**
 - **Models another computer serves can be picked on this Mac** (64ba4343, 8a3da421, installed).
   - The start of the Linux port: `~/.bobble/remote-models.json` lists a box's OpenAI-compatible server.
   - It shows under "On other computers" in More models. Picking it launches nothing here; pi talks to the box over Tailscale.

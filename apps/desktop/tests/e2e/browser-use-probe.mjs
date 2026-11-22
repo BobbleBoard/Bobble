@@ -26,7 +26,8 @@ import { probeHome } from './harness.mjs';
 
 /* A throwaway $HOME. The app keeps settings, conversations and generated
    media under it, and `--user-data-dir` isolates none of that (harness.mjs). */
-const PROBE_HOME = probeHome('browser-use-probe');
+// The app's own canvas default (closed while the model works): step 8 checks it.
+const PROBE_HOME = probeHome('browser-use-probe', { canvas: 'app-default' });
 
 const require = createRequire(import.meta.url);
 const electronBinary = require('electron');
@@ -192,6 +193,33 @@ try {
     cursorLeft === '220px',
     `the virtual cursor moved to the click point (left=${cursorLeft})`,
   );
+
+  // (8) the canvas was CLOSED the whole time (the model's work no longer opens it,
+  // canvasFollowsWork off): the page lived in a hidden view main made for the tab.
+  // When the person opens the canvas, the surface adopts that same view — the
+  // page the model is on, typed text and all, not a reload or a blank tab.
+  const closedBefore = await page.evaluate(
+    () => document.querySelector('[data-testid="canvas-toggle"]') !== null,
+  );
+  assert(closedBefore, 'the canvas stayed closed while the model browsed');
+  await page.click('[data-testid="canvas-toggle"]');
+  await page.waitForTimeout(1200);
+  const views = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows().flatMap((w) =>
+      w.contentView.children.map((v) => ({
+        url: v.webContents?.getURL?.() ?? '',
+        bounds: v.getBounds(),
+        visible: typeof v.getVisible === 'function' ? v.getVisible() : null,
+      })),
+    ),
+  );
+  const shown = views.find((v) => v.url.startsWith('data:') && v.bounds.width > 0);
+  assert(shown !== undefined, `opening the canvas shows the model's page (${JSON.stringify(views)})`);
+  assert(shown.visible !== false, 'the adopted view is visible');
+  const stillTyped = await rpc('evaluate', {
+    script: "(function(){return document.getElementById('out').textContent;})()",
+  });
+  assert(stillTyped === 'CLICKED:hello', `the page kept its state (got "${stillTyped}")`);
 
   socket.end();
   console.log(

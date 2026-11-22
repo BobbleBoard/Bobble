@@ -66,6 +66,35 @@ function CodeFontField() {
   );
 }
 
+/** WHETHER THE CANVAS FOLLOWS THE MODEL'S WORK (settings-contract canvasFollowsWork). */
+function CanvasFollowSection() {
+  const follows = useSettingsStore((st) => st.settings.canvasFollowsWork === true);
+  const update = useSettingsStore((st) => st.update);
+  return (
+    <SettingSection description="What the canvas does while Bobble works.">
+      <SettingRow
+        label="Open the canvas as Bobble works"
+        hint={
+          follows
+            ? 'The canvas slides open when Bobble writes a file, runs a command or browses, to show it happening.'
+            : 'The canvas stays as you left it. What Bobble does still lands in its tabs; open the canvas to look.'
+        }
+      >
+        <SegmentedControl
+          aria-label="Open the canvas as Bobble works"
+          data-testid="settings-canvas-follows-work"
+          value={follows ? 'on' : 'off'}
+          onValueChange={(v) => void update({ canvasFollowsWork: v === 'on' })}
+          options={[
+            { value: 'off', label: 'Stay closed' },
+            { value: 'on', label: 'Open' },
+          ]}
+        />
+      </SettingRow>
+    </SettingSection>
+  );
+}
+
 /** THE COMPOSER'S LOOK (settings-contract ComposerStyle). */
 function ComposerStyleSection() {
   const style = useSettingsStore((st) => st.settings.composerStyle ?? 'tucked');
@@ -159,6 +188,7 @@ export function AppearancePanel() {
 
       <MotionSection />
       <ComposerStyleSection />
+      <CanvasFollowSection />
 
       <SettingSection
         title="Code appearance"

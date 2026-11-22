@@ -26,7 +26,7 @@
 import type { CanvasController, CanvasTabSpec } from '@bobble/canvas';
 import type { OrgNodeView } from '@bobble/coordination';
 import { useEffect, useRef } from 'react';
-import { useCanvasStore } from '../../state/canvas-store';
+import { openCanvasFor } from '../../state/canvas-store';
 import { useChildAgentStore } from '../../state/child-agent-store';
 import { CORP_CHILD_PREFIX, corpChildId } from '../../state/corp-child-bridge';
 import { type CorpBlock, useCorpStore } from '../../state/corp-store';
@@ -157,12 +157,16 @@ function lastIndex(blocks: readonly CorpBlock[], pred: (b: CorpBlock) => boolean
  * ensure the rail is open. No-op when the tab isn't up yet. Shared by the
  * delegation auto-focus and the subagent-row click (STEP 4).
  */
-export function focusSituationTab(controller: CanvasController, taskId: string | null): boolean {
+export function focusSituationTab(
+  controller: CanvasController,
+  taskId: string | null,
+  reason: 'user' | 'work' = 'user',
+): boolean {
   if (taskId === null) return false;
   const tab = controller.getState().tabs.find((t) => t.key === `situation:${taskId}`);
   if (tab === undefined) return false;
   controller.focusTab(tab.id);
-  useCanvasStore.getState().setCanvasOpen(true);
+  openCanvasFor(reason);
   return true;
 }
 
@@ -282,7 +286,7 @@ export function useCorpCanvasRouting(controller: CanvasController): void {
       if (opened.current) return; // the user closed it — respect that
       opened.current = true;
       controller.upsertTab(AGENT_ACTIVITY_TAB_KEY, spec, { focus: false });
-      useCanvasStore.getState().setCanvasOpen(true);
+      openCanvasFor('work');
       return;
     }
     // Morph in place. Patch only what actually changed so an unchanged tick does
@@ -328,6 +332,6 @@ export function useCorpCanvasRouting(controller: CanvasController): void {
     if (taskId === null) return;
     const prev = prevNodeCount.current;
     prevNodeCount.current = nodeCount;
-    if (nodeCount > prev && nodeCount > 1) focusSituationTab(controller, taskId);
+    if (nodeCount > prev && nodeCount > 1) focusSituationTab(controller, taskId, 'work');
   }, [nodeCount, taskId, controller]);
 }

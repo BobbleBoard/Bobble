@@ -21,7 +21,7 @@ import type {
   WorkerTranscriptView,
 } from '@bobble/coordination';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useCanvasStore } from '../../state/canvas-store';
+import { openCanvasFor } from '../../state/canvas-store';
 import { fetchWorkerTranscript } from '../../state/corp-connect';
 import { type CorpBlock, useCorpStore } from '../../state/corp-store';
 import { type DetectedArtifact, toCanvasArtifact } from '../canvas/artifacts';
@@ -320,7 +320,7 @@ export function CorpChatStream({ taskId, node, historyMode = false }: CorpChatSt
         if (openedArtifacts.current.has(a.id)) continue; // user closed it — leave it
         openedArtifacts.current.add(a.id);
         controller.upsertTab(a.id, spec);
-        useCanvasStore.getState().setCanvasOpen(true);
+        openCanvasFor('work');
       } else if (existing.artifact?.content.text !== a.text) {
         controller.updateTab(existing.id, { artifact: spec.artifact, title: spec.title });
       }

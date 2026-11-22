@@ -25,7 +25,7 @@ import {
 import type { OrgNodeView, ProductPeek } from '@bobble/coordination';
 import { IconButton, IconClose } from '@bobble/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useCanvasStore } from '../../state/canvas-store';
+import { openCanvasFor, useCanvasStore } from '../../state/canvas-store';
 import { useChildAgentStore } from '../../state/child-agent-store';
 import { useCorpStore } from '../../state/corp-store';
 import { usePiStore } from '../../state/pi-slice';
@@ -226,12 +226,13 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
 
   const hasTabs = tabs.length > 0;
 
-  // A newly-opened tab (artifact routed in, a file write, `+`, etc.) opens the
-  // rail even if the user had closed it.
+  // A newly-opened tab (artifact routed in, a file write, etc.) opens the rail
+  // only when the person asked the canvas to follow the work (openCanvasFor);
+  // their own opens (a card's Open, a link, `+`) open it themselves.
   useEffect(() => {
-    if (tabs.length > prevTabCount.current) setCanvasOpen(true);
+    if (tabs.length > prevTabCount.current) openCanvasFor('work');
     prevTabCount.current = tabs.length;
-  }, [tabs.length, setCanvasOpen]);
+  }, [tabs.length]);
 
   /*
    * A FULL-SURFACE ROUTE GETS THE WHOLE WINDOW.

@@ -14,7 +14,7 @@
 import type { CanvasController, SubagentItem } from '@bobble/canvas';
 import type { HarnessSubagentsStatus } from '@bobble/harness';
 import { useEffect, useRef } from 'react';
-import { useCanvasStore } from '../../state/canvas-store';
+import { openCanvasFor } from '../../state/canvas-store';
 import { useCorpStore } from '../../state/corp-store';
 import { usePiStore } from '../../state/pi-slice';
 
@@ -100,8 +100,8 @@ export function useSubagentCanvasRouting(controller: CanvasController): void {
   useEffect(() => {
     if (corpActive || bgStreaming) return;
     prevActive.current = applySubagentStatus(controller, raw, prevActive.current, () =>
-      // Ensure the rail is visible so the surface actually renders.
-      useCanvasStore.getState().setCanvasOpen(true),
+      // The rail follows the work only when the person asked it to.
+      openCanvasFor('work'),
     );
   }, [raw, controller, corpActive, bgStreaming]);
 }

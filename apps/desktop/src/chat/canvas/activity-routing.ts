@@ -50,7 +50,7 @@
 import type { CanvasController, CanvasTabKind, CanvasTabSpec } from '@bobble/canvas';
 import type { ChatMsg, ContentBlock } from '@bobble/engine';
 import { useEffect, useReducer, useRef } from 'react';
-import { useCanvasStore } from '../../state/canvas-store';
+import { openCanvasFor } from '../../state/canvas-store';
 import { useCorpStore } from '../../state/corp-store';
 import { usePiStore } from '../../state/pi-slice';
 import { useProjectStore } from '../../state/project-store';
@@ -753,7 +753,7 @@ export function useActivityCanvasRouting(controller: CanvasController): void {
         if (browsingTurn.current !== turns) {
           browsingTurn.current = turns;
           controller.focusTab(driven);
-          useCanvasStore.getState().setCanvasOpen(true);
+          openCanvasFor('work');
         }
         return;
       }
@@ -774,10 +774,11 @@ export function useActivityCanvasRouting(controller: CanvasController): void {
     const { created, id } = morphActivityTab(controller, spec);
     if (created) {
       opened.current = true;
-      // The rail itself, so the surface actually renders. Only on CREATE — a
-      // running command must never prise the panel back open while the user is
-      // reading something else.
-      useCanvasStore.getState().setCanvasOpen(true);
+      // The rail itself, when the person wants it to follow the work (off by
+      // default: openCanvasFor). Only on CREATE either way — a running command
+      // must never prise the panel back open while the user is reading
+      // something else.
+      openCanvasFor('work');
     }
 
     if (stream.focus?.kind !== 'file') return;

@@ -35,7 +35,7 @@ import type {
 import { IDLE_MAC_MONITOR_SESSION } from '@bobble/canvas';
 import { useEffect, useRef } from 'react';
 import { introduce } from '../../intro/intro-store';
-import { useCanvasStore } from '../../state/canvas-store';
+import { openCanvasFor, useCanvasStore } from '../../state/canvas-store';
 import { useCorpStore } from '../../state/corp-store';
 import { abortPi, pausePi } from '../../state/pi-connect';
 import { usePiStore } from '../../state/pi-slice';
@@ -566,7 +566,7 @@ export function useMacMonitor(controller: CanvasController): void {
       });
       const tab = controller.getState().tabs.find((t) => t.key === MAC_MONITOR_TAB_KEY);
       if (tab !== undefined) controller.focusTab(tab.id);
-      useCanvasStore.getState().setCanvasOpen(true);
+      openCanvasFor('work');
       present.current = true;
       // The first time Bobble uses an app on this Mac, the language's intro says what is happening.
       introduce('computerUse');

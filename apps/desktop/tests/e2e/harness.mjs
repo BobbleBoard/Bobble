@@ -209,8 +209,14 @@ export const REAL_LIBRARY =
  * for a probe whose fixture is expensive enough to be worth keeping — a real
  * generation, say — where a fresh home each time would mean paying for it again
  * on every run. It is still not the user's home, which is the whole point.
+ *
+ * `canvas: 'follows'` (the default here) turns on "Open the canvas as Bobble
+ * works": the canvas probes were written against a rail that opens itself on the
+ * first tool call, and what they measure is the surface, not who opened it.
+ * `canvas: 'app-default'` leaves the app's own default (closed — the user,
+ * 2026-11-22), for a probe of that policy or of what a person actually sees.
  */
-export function probeHome(name, { stable = false, router = 'off' } = {}) {
+export function probeHome(name, { stable = false, router = 'off', canvas = 'follows' } = {}) {
   const home = stable
     ? path.join(tmpdir(), tagged(`pd-home-${name}`))
     : mkdtempSync(path.join(tmpdir(), `pd-home-${name}-`));
@@ -219,7 +225,14 @@ export function probeHome(name, { stable = false, router = 'off' } = {}) {
     mkdirSync(path.join(home, '.bobble'), { recursive: true });
     writeFileSync(
       path.join(home, '.bobble', 'settings.json'),
-      `${JSON.stringify({ modelSelection: { mode: 'tier', tier: 'balanced' } }, null, 2)}\n`,
+      `${JSON.stringify(
+        {
+          modelSelection: { mode: 'tier', tier: 'balanced' },
+          ...(canvas === 'follows' ? { canvasFollowsWork: true } : {}),
+        },
+        null,
+        2,
+      )}\n`,
     );
   }
   return home;
@@ -418,6 +431,8 @@ export async function launchApp(name, options = {}) {
      * that checks how the app's own light/dark reaches embedded pages.
      */
     colorScheme,
+    /** probeHome's `canvas` (see there). */
+    canvas,
   } = options;
 
   const shotDir = process.env.SHOT_DIR ?? path.join(tmpdir(), 'pd-shots', tagged(name));
@@ -431,7 +446,7 @@ export async function launchApp(name, options = {}) {
    * A caller's own `env.HOME` still wins (it is spread last below); this reads
    * it here only so the value handed back is the one the app actually got.
    */
-  const home = env.HOME ?? probeHome(name);
+  const home = env.HOME ?? probeHome(name, canvas === undefined ? {} : { canvas });
   /*
    * Ours to remove at the end: any mkdtemp-shaped `pd-home-<name>-XXXXXX`
    * under the temp dir, whoever made it — a probe that builds its own home

@@ -14,7 +14,12 @@
 
 export type BrowserAgentInvokeMap = {
   /** Renderer → main: report the agent browser tab id (after opening/focusing it). */
-  'browser:agent-register': { request: { tabId: string }; response: { ok: boolean } };
+  'browser:agent-register': {
+    /** `hidden`: the canvas is closed, so no surface will mount the tab's view —
+     * main creates it off screen (see the renderer's openTab). */
+    request: { tabId: string; hidden?: boolean };
+    response: { ok: boolean };
+  };
   /** Renderer → main: the agent browser tab was closed. */
   'browser:agent-release': { request: { tabId: string }; response: { ok: boolean } };
   /** Renderer → main: the chat that's browsing is running in the BACKGROUND, so

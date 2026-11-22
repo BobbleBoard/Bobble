@@ -490,8 +490,14 @@ export function registerBrowserAgentIpc(getWindow: () => WebContents | null): vo
     if (!isTrustedIpcEvent(event))
       throw new Error(`[browser-agent] rejected "${channel}": untrusted`);
   };
-  ipcMain.handle('browser:agent-register', (event, req: { tabId: string }) => {
+  ipcMain.handle('browser:agent-register', (event, req: { tabId: string; hidden?: boolean }) => {
     guard(event, 'browser:agent-register');
+    // The canvas is closed: nothing will mount this tab's view, so make it here,
+    // hidden. The surface adopts it when the person opens the canvas.
+    if (req.hidden === true && !browserManager.has(req.tabId)) {
+      const wc = getAgentWindow();
+      if (wc !== null && !wc.isDestroyed()) browserManager.ensureAgentView(req.tabId, wc);
+    }
     onRegister(req.tabId);
     return { ok: true };
   });

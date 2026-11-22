@@ -61,6 +61,26 @@ export const useCanvasStore = create<CanvasUiState>((set) => ({
   swapEpoch: 0,
 }));
 
+/*
+ * WHO IS ASKING FOR THE CANVAS. The user (2026-11-22): "by default don't open the
+ * canvas when tools are run anymore." The model's work still lands in the canvas's
+ * tabs (the Activity tab morphs, a page loads, a picture is there), but the rail
+ * slides open only for the person (a card's Open, a link, the toggle) unless
+ * Settings > Appearance turns "Open the canvas as Bobble works" on.
+ *
+ * The setting is handed in by settings-store rather than read from it here, so
+ * this module stays a leaf that anything can import.
+ */
+let canvasFollowsWork: () => boolean = () => false;
+export function setCanvasFollowsWorkSource(source: () => boolean): void {
+  canvasFollowsWork = source;
+}
+/** Open the rail: always for the person, for the model's work only when they asked. */
+export function openCanvasFor(reason: 'user' | 'work'): void {
+  if (reason === 'work' && !canvasFollowsWork()) return;
+  useCanvasStore.getState().setCanvasOpen(true);
+}
+
 /** A whole-canvas swap is about to happen (see `swapEpoch`). */
 function noteSwap(): void {
   useCanvasStore.setState((s) => ({ swapEpoch: s.swapEpoch + 1 }));

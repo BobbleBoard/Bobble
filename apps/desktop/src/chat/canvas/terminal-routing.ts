@@ -13,7 +13,7 @@
 import { type CanvasTab, useCanvasTabs } from '@bobble/canvas';
 import type { ChatMsg, ContentBlock } from '@bobble/engine';
 import { useEffect, useRef } from 'react';
-import { useCanvasStore } from '../../state/canvas-store';
+import { openCanvasFor } from '../../state/canvas-store';
 import { usePiStore } from '../../state/pi-slice';
 import { toolStepKind } from '../activity-mapping';
 import { isInteractiveCommand, mirrorCommandText, shortCommandTitle } from './agent-surfaces';
@@ -133,7 +133,7 @@ export function useBashTerminalCanvasRouting(): void {
          * text update, so a running command does not keep prising the panel back
          * open while the user is reading something else.
          */
-        useCanvasStore.getState().setCanvasOpen(true);
+        openCanvasFor('work');
       } else if ((existing.data?.mirrorText as string | undefined) !== data.mirrorText) {
         controller.updateTab(existing.id, { data });
       }

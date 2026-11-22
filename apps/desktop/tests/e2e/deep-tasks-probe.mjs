@@ -206,6 +206,8 @@ writeFileSync(
          run launched on an idle Mac took a 10 GB server, then ran out
          ("Compute error") once another app loaded a model. */
       contextOverrides: { [MODEL]: Number(process.env.CTX ?? 32_768) },
+      // POWER_MODE=full: no low-power pacing, for a run that judges speed or a model's time.
+      ...(process.env.POWER_MODE !== undefined ? { powerMode: process.env.POWER_MODE } : {}),
     },
     null,
     2,

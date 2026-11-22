@@ -404,6 +404,14 @@ export interface DesktopSettings extends FeatureSettings {
   /** How the chat's composer looks (see {@link ComposerStyle}). */
   composerStyle: ComposerStyle;
   /**
+   * The canvas slides open by itself when the model's work puts something in it
+   * (a file it writes, a page it browses, a command, an app it drives). Off by
+   * default — the user (2026-11-22): "by default don't open the canvas when tools
+   * are run anymore". The work still lands in the canvas's tabs; the person opens
+   * the rail when they want to look.
+   */
+  canvasFollowsWork: boolean;
+  /**
    * Draw the status pill beside the phantom cursor during computer use.
    *
    * The user: "remove the pill entirely via a setting 'show computer use status
@@ -581,6 +589,7 @@ export interface DesktopSettingsPatch extends FeatureSettingsPatch {
   powerMode?: PowerMode;
   motion?: MotionStyle;
   composerStyle?: ComposerStyle;
+  canvasFollowsWork?: boolean;
   /** Full replacement per engine id; an absent id keeps its current config. */
   engineLaunch?: EngineLaunchSettings;
   portableKnobs?: Record<string, EngineFlagValue>;

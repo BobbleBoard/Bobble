@@ -13,7 +13,7 @@
  */
 import type { CanvasController } from '@bobble/canvas';
 import { useEffect, useRef } from 'react';
-import { useCanvasStore } from '../../state/canvas-store';
+import { openCanvasFor, useCanvasStore } from '../../state/canvas-store';
 import { usePiStore } from '../../state/pi-slice';
 import { ACTIVITY_TAB_KEY, ACTIVITY_TITLE } from './activity-tab';
 import { setDrivenBrowserTab } from './browser-agent-tab';
@@ -112,9 +112,17 @@ export function useBrowserAgent(controller: CanvasController): void {
       const id = adoptOrOpenBrowserTab(controller);
       agentTabId.current = id;
       setDrivenBrowserTab(id);
-      // Ensure the rail is visible so the WebContentsView actually mounts.
-      useCanvasStore.getState().setCanvasOpen(true);
-      void window.piDesktop.invoke('browser:agent-register', { tabId: id });
+      /*
+       * THE RAIL FOLLOWS THE WORK ONLY WHEN ASKED (openCanvasFor) — and a closed
+       * rail mounts no browser surface, so the view would never exist and the
+       * bridge would time out waiting for it. `hidden` has main create the tab's
+       * view itself, off screen; when the person opens the canvas the surface
+       * adopts that same view (browser:create reports it existed, so the page
+       * the model is on is what they see, not a reload).
+       */
+      openCanvasFor('work');
+      const hidden = !useCanvasStore.getState().canvasOpen;
+      void window.piDesktop.invoke('browser:agent-register', { tabId: id, hidden });
     };
 
     const applyDriving = (payload: { driving: boolean }): void => {

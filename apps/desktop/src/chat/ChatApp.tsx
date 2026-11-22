@@ -37,7 +37,12 @@ import { CHROME_LEFT, TOP_BAR_HEIGHT } from '../../electron/window-chrome';
 import { conversationNameFrom } from '../../electron/workspace/project-dir';
 import { lazyRoute } from '../RouteBoundary';
 import type { SettingsSection } from '../settings/SettingsView';
-import { canvasMaxWidth, registerCanvasController, useCanvasStore } from '../state/canvas-store';
+import {
+  canvasMaxWidth,
+  openCanvasFor,
+  registerCanvasController,
+  useCanvasStore,
+} from '../state/canvas-store';
 import { productionHome } from '../state/chat-jobs';
 import { useChildAgentStore } from '../state/child-agent-store';
 import { resetCorpChildren, syncCorpChildren } from '../state/corp-child-bridge';
@@ -785,7 +790,7 @@ export function ChatApp({
               situationTaskId: handle.taskId,
               situationUserMode: userMode,
             });
-            useCanvasStore.getState().setCanvasOpen(true);
+            openCanvasFor('work');
           }
         }
       }
