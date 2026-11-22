@@ -19,6 +19,7 @@ import { userInfo } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compactPrompt } from '../../packages/harness/src/prompt/compact-prompt.ts';
+import { report as reconstructReport, stripAsides } from './reconstruct.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RUNS = (process.env.RUNS ?? '').split(',').filter(Boolean);
@@ -42,6 +43,7 @@ const BRIEF_MARKS = [
   '# How to work (max effort)',
   '# How you work on things you make',
   '# Taking over (teacher)',
+  '# This request, finished',
 ];
 /* A teach run (boxgym MODE=teach): the line that handed the turn to the teacher. */
 const TEACH_TRIGGER = 'Keep going until it is really right.';
@@ -147,7 +149,7 @@ function finalFromSession(file) {
 }
 
 /** The run's conversation as the chat model saw it, or null when it cannot be rebuilt. */
-function conversation(runDir) {
+function conversation(runDir, mode) {
   const file = path.join(runDir, 'bodies.jsonl');
   if (!existsSync(file)) return null;
   const chat = readFileSync(file, 'utf8')
@@ -195,6 +197,21 @@ function conversation(runDir) {
     if (leaks) return null;
     messages = [...messages.slice(0, doneClaim ? trigger - 1 : trigger), ...after];
   }
+  /*
+   * A RECONSTRUCTION is the teacher's from the first turn (reconstruct.mjs): every reply
+   * is checked for leaks once its asides are cut — the one place it may think about the
+   * finished files — and a run that leaks anywhere else is dropped.
+   */
+  if (
+    mode === 'reconstruct' &&
+    messages.some(
+      (m) =>
+        m.role === 'assistant' &&
+        LEAK.test(`${stripAsides(textOf(m.content))} ${stripAsides(m.reasoning_content ?? '')}`),
+    )
+  ) {
+    return null;
+  }
   const out = [];
   for (const m of messages) {
     if (m.role === 'system') {
@@ -218,9 +235,11 @@ function conversation(runDir) {
         ),
       });
     } else if (m.role === 'assistant') {
-      const a = { role: 'assistant', content: scrub(textOf(m.content)) };
-      if (typeof m.reasoning_content === 'string' && m.reasoning_content !== '')
-        a.reasoning_content = scrub(m.reasoning_content);
+      const a = { role: 'assistant', content: scrub(stripAsides(textOf(m.content))) };
+      // <aside>…</aside>: where a reconstruction's teacher thought about the finished files.
+      const thought =
+        typeof m.reasoning_content === 'string' ? stripAsides(m.reasoning_content) : '';
+      if (thought !== '') a.reasoning_content = scrub(thought);
       if (Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
         a.tool_calls = m.tool_calls.map((c) => ({
           id: c.id,
@@ -309,6 +328,9 @@ export function copiedShare(final, target, width = 40) {
 }
 /** A teach run whose final work is more of a copy than this is dropped. */
 const COPY_MAX = Number(process.env.COPY_MAX ?? 0.2);
+/** A reconstruction must match its reference this well, and no step may add more of it at once. */
+const CONVERGE_MIN = Number(process.env.CONVERGE_MIN ?? 0.9);
+const STEP_MAX = Number(process.env.STEP_MAX ?? 0.5);
 const TARGETS_DIR = path.join(HERE, 'docs', 'targets');
 
 const runs = [];
@@ -319,6 +341,17 @@ for (const root of RUNS) {
     if (!existsSync(recFile)) continue;
     const r = JSON.parse(readFileSync(recFile, 'utf8'));
     if (!r.verdict?.pass || split.get(r.task) !== SPLIT) continue;
+    /* A RECONSTRUCTION must END at its reference, reached in steps (reconstruct.mjs) —
+       the opposite of a teach run's copy rule below. */
+    if (r.mode === 'reconstruct') {
+      const rep = reconstructReport(path.join(dir, id));
+      console.error(
+        `${id}: matches its reference ${(rep.converged.match * 100).toFixed(0)}%, largest step ${(rep.largestStep * 100).toFixed(0)}%, aside ${(rep.asideShare * 100).toFixed(0)}%`,
+      );
+      if (rep.converged.match < CONVERGE_MIN || rep.largestStep > STEP_MAX) continue;
+      runs.push({ ...r, dir: path.join(dir, id), reconstruct: rep });
+      continue;
+    }
     if (typeof r.target === 'string') {
       const target = path.join(TARGETS_DIR, r.target);
       const filesDir = path.join(dir, id, 'files');
@@ -403,7 +436,7 @@ for (const [task, rs] of byTask) {
     if (kept >= PER_TASK) break;
     if (SELECT === 'design' ? r.idle > MAX_IDLE : r.calls.length > best + 1) break;
     RUN_SLUG = chatSlug(r.prompt);
-    const conv = conversation(r.dir);
+    const conv = conversation(r.dir, r.mode);
     if (conv === null) {
       stats.skipped++;
       continue;
@@ -422,6 +455,15 @@ for (const [task, rs] of byTask) {
         calls: r.calls.length,
         secs: r.secs,
         ...(r.idle !== undefined ? { idle: r.idle, gains: r.gains } : {}),
+        ...(r.reconstruct !== undefined
+          ? {
+              reconstruct: {
+                match: r.reconstruct.converged.match,
+                largestStep: r.reconstruct.largestStep,
+                asideShare: r.reconstruct.asideShare,
+              },
+            }
+          : {}),
       },
     });
     for (let w = 0; w < (WEIGHTS[r.family] ?? 1); w++) lines.push(line);

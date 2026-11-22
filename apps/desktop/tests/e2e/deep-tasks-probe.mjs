@@ -66,6 +66,29 @@ if (TEACH) {
 }
 mkdirSync(SHOT_DIR, { recursive: true });
 
+/**
+ * RECONSTRUCTION (TEACH=1 on a task with `reference`): the teacher works from the first
+ * turn, with the finished project in its brief (brief-reconstruct.md, read on every turn
+ * and stripped from the training example). The user, 2026-11-22: generate "plausible CoT
+ * and drafts and iteration that would culminate in it actually getting there" from just a
+ * dataset's request and its output files; "as natural as possible, not micromanaging".
+ */
+function reconstructBrief(reference) {
+  const dir = path.join(TRAIN_DIR, 'docs', 'targets', reference);
+  const files = readdirSync(dir, { recursive: true })
+    .map((f) => String(f))
+    .filter((f) => statSync(path.join(dir, f)).isFile())
+    .sort((a, b) => (a === 'index.html' ? -1 : b === 'index.html' ? 1 : a.localeCompare(b)));
+  const listing = files
+    .map(
+      (f) =>
+        `## ${f}\n\n\`\`\`${path.extname(f).slice(1)}\n${readFileSync(path.join(dir, f), 'utf8').trimEnd()}\n\`\`\``,
+    )
+    .join('\n\n');
+  const brief = readFileSync(path.join(TRAIN_DIR, 'brief-reconstruct.md'), 'utf8').trim();
+  return brief.replace('{FILES}', listing);
+}
+
 /** One task: the request as typed, and what a good outcome looks like. */
 const TASKS = [
   {
@@ -193,6 +216,7 @@ if (process.env.TASK_FILE !== undefined) {
     present: t.verify?.present === true,
     capS: t.capS ?? 1500,
     ...(t.target !== undefined ? { target: t.target } : {}),
+    ...(t.reference !== undefined ? { reference: t.reference } : {}),
   });
   const raw = readFileSync(process.env.TASK_FILE, 'utf8');
   const list = process.env.TASK_FILE.endsWith('.jsonl')
@@ -359,6 +383,28 @@ try {
     await page.click('[data-testid="new-chat"]').catch(() => {});
     await sleep(1500);
     const n = await page.evaluate(() => window.__pi_store().getState().messages.length);
+    const reconstructing = TEACH && task.reference !== undefined;
+    if (reconstructing) {
+      writeFileSync(BRIEF_FILE, reconstructBrief(task.reference));
+      const on = await page.evaluate(() =>
+        String(window.__llm_store().getState().status.model?.id ?? ''),
+      );
+      if (on !== TEACHER_MODEL) {
+        await page.evaluate((id) => window.__select_model?.(id), TEACHER_MODEL);
+        await page
+          .waitForFunction(
+            (id) => {
+              const st = window.__llm_store().getState().status;
+              return st.phase === 'ready' && String(st.model?.id ?? '') === id;
+            },
+            TEACHER_MODEL,
+            { timeout: 180_000, polling: 1000 },
+          )
+          .catch(() => log('   the teacher model did not report ready; sending anyway'));
+        await sleep(4000);
+      }
+      log(`   reconstruct: ${task.reference}, the teacher from the first turn`);
+    }
     await page.click('[data-testid="composer-input"]');
     // A picture the request is about, attached as a person attaches one.
     if (task.attach !== undefined) {
@@ -469,7 +515,7 @@ try {
       );
       return replied && !s.messages.some((x) => x.isStreaming) && s.promptInFlight !== true;
     };
-    let handover = null;
+    let handover = reconstructing ? { mode: 'reconstruct', studentCalls: 0, secs: 0 } : null;
     let endFrom = n;
     if (TEACH && task.target !== undefined) {
       const studentEnded = await page
@@ -648,6 +694,22 @@ try {
     }
     // Keep what it made: the probe's HOME is deleted when the app closes.
     const keep = path.join(SHOT_DIR, `task-${task.id}-files`);
+    /* A reconstruction is judged on the whole tree against its reference
+       (tools/harness-train/reconstruct.mjs): keep every file where it was, but not the
+       vendored libraries, renders' frames or anything large. */
+    if (task.reference !== undefined && tail.workspace !== null) {
+      for (const f of files) {
+        if (
+          f.abs !== undefined ||
+          /(?:^|\/)(?:assets\/vendor|node_modules|snapshots|\.hyperframes)\//.test(f.rel)
+        )
+          continue;
+        if (f.bytes > 20_000_000) continue;
+        const to = path.join(keep, 'tree', f.rel);
+        mkdirSync(path.dirname(to), { recursive: true });
+        copyFileSync(path.join(tail.workspace, f.rel), to);
+      }
+    }
     for (const f of files.filter((f) => (task.files ?? []).some((re) => re.test(f.rel)))) {
       mkdirSync(keep, { recursive: true });
       copyFileSync(
@@ -770,6 +832,9 @@ try {
           {
             task: task.id,
             target: task.target,
+            ...(task.reference !== undefined
+              ? { reference: task.reference, mode: 'reconstruct' }
+              : {}),
             teacher: TEACHER_MODEL,
             student: MODEL,
             handover,
