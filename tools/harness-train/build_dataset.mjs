@@ -51,7 +51,7 @@ const TEACH_TRIGGER = 'Keep going until it is really right.';
  * talk about a reference it never has. Such a sample is dropped, not edited.
  */
 export const LEAK =
-  /\b(?:the target|target (?:design|page|image|svg|version)|the reference|reference (?:design|page|image|version)|the finished version|the example (?:page|design)|this note|the brief)\b/i;
+  /\b(?:the target|target (?:design|page|image|svg|version)|the reference|reference (?:design|page|image|version)|the finished version|the example (?:page|design)|this note|the brief|the instructions)\b/i;
 /*
  * THE MAC'S COMMAND LIST. The box gym (boxgym/run.mjs) runs where some commands
  * cannot load (mac, chrome, blender, godot, 3d, media, motion, svg, diagram), so a
