@@ -17,6 +17,13 @@
  * saying the path relative (it appends its notes on a new line) — or undefined
  * for any other text. */
 export function reportedWritePath(text: string): string | undefined {
+  /* The harness's own wording since 2026-11-22 (sandbox-fs.ts withSaidPath):
+     "Wrote index.html (4855 bytes)", "Edited index.html (1 change)". Missing it
+     left the canvas tab of a rewritten page showing its first version. */
+  const said = /^(?:Wrote (\S.*?) \(\d+ bytes\)|Edited (\S.*?) \(\d+ changes?\))\s*(?:\n|$)/m.exec(
+    text,
+  );
+  if (said !== null) return said[1] ?? said[2];
   const m = /^Successfully (?:wrote \d+ bytes to|replaced .*? in) (\S.*?)\.?\s*(?:\n|$)/m.exec(
     text,
   );

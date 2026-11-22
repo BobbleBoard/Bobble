@@ -22,3 +22,14 @@ describe('reportedWritePath', () => {
     expect(reportedWritePath('Not written: sample.svg is hand-written SVG')).toBeUndefined();
   });
 });
+
+describe('reportedWritePath — the harness’s own wording (2026-11-22)', () => {
+  it('reads "Wrote … (N bytes)" and "Edited … (N changes)"', () => {
+    expect(reportedWritePath('Wrote motion/survey-findings/index.html (4855 bytes)')).toBe(
+      'motion/survey-findings/index.html',
+    );
+    expect(reportedWritePath('Edited index.html (1 change)\n(note)')).toBe('index.html');
+    expect(reportedWritePath('Edited my page.html (3 changes)')).toBe('my page.html');
+    expect(reportedWritePath('Wrote nothing useful')).toBeUndefined();
+  });
+});
