@@ -737,7 +737,13 @@ try {
         path.join(runDir, 'record.json'),
         JSON.stringify(
           { task: task.id, target: task.target, teacher: TEACHER_MODEL, student: MODEL, handover, secs,
-            verdict: { pass: passed === verdicts.length, passed, total: verdicts.length } },
+            calls: tail.calls.map((c) => ({ name: c.name, command: c.command, error: c.error })),
+            // The task's own checks decide (its file, its reply, presented): a teach run's
+            // stopped student turn and its mid-iteration tool errors are the method, not a fail.
+            verdict: (() => {
+              const own = verdicts.filter((v) => /^(file|reply|presented)/.test(v.name));
+              return { pass: own.length > 0 && own.every((v) => v.pass), passed, total: verdicts.length };
+            })() },
           null,
           2,
         ),

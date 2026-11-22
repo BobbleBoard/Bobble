@@ -50,8 +50,11 @@ const TEACH_TRIGGER = 'Keep going until it is really right.';
  * says never to mention it; a step that does anyway would teach the student to
  * talk about a reference it never has. Such a sample is dropped, not edited.
  */
+/* "the brief" only as an instruction source ("the brief says"): no teacher note calls itself
+   the brief, and "meets the brief" is the user's request (2026-11-22, the first headed teach
+   sample was dropped for exactly that). */
 export const LEAK =
-  /\b(?:the target|target (?:design|page|image|svg|version)|the reference|reference (?:design|page|image|version)|the finished version|the example (?:page|design)|this note|the brief|the instructions)\b/i;
+  /\b(?:the target|target (?:design|page|image|svg|version)|the reference|reference (?:design|page|image|version)|the finished version|the example (?:page|design)|this note|the brief (?:says|said|tells|told|asks|mentions|notes|wants)|the instructions)\b/i;
 /*
  * THE MAC'S COMMAND LIST. The box gym (boxgym/run.mjs) runs where some commands
  * cannot load (mac, chrome, blender, godot, 3d, media, motion, svg, diagram), so a
@@ -176,7 +179,8 @@ function conversation(runDir) {
    * the teacher then corrects). What the teacher said after it is checked for leaks.
    */
   const trigger = messages.findIndex(
-    (m) => m.role === 'user' && textOf(m.content).trim() === TEACH_TRIGGER,
+    // startsWith: the app appends its <canvas_state> note to a user message.
+    (m) => m.role === 'user' && textOf(m.content).trim().startsWith(TEACH_TRIGGER),
   );
   if (trigger > 0) {
     const before = messages[trigger - 1];
@@ -196,8 +200,14 @@ function conversation(runDir) {
     if (m.role === 'system') {
       let full = textOf(m.content);
       for (const mark of BRIEF_MARKS) full = full.split(`\n\n${mark}`)[0];
-      // Already the short prompt (PROMPT=compact runs): keep it, with the Mac's list.
-      const short = /^Commands \(run with bash\):/m.test(full) ? full : compactPrompt(full);
+      // Already a short prompt — the compact one (PROMPT=compact runs) or the app's
+      // minimal one (its default since 2026-11-22, "You are Bobble, …"): keep it, with
+      // the Mac's list. compactPrompt of a minimal prompt finds no command lines and
+      // returned an empty system message (the first headed teach sample).
+      const short =
+        /^Commands \(run with bash\):/m.test(full) || /^You are Bobble, /.test(full)
+          ? full
+          : compactPrompt(full);
       out.push({
         role: 'system',
         content: scrub(
@@ -239,7 +249,11 @@ function conversation(runDir) {
       out.push({ role: m.role, content: scrub(textOf(m.content)) });
     }
   }
-  return { messages: STRIP_HELP ? withoutHelp(out) : out, tools: last.tools };
+  /* The tools as the CHAT's own requests sent them. The longest body is often the
+     naming request riding on the finished chat, which (until 2026-11-22) carried
+     the long descriptions while the turn sent the short ones. */
+  const turnTools = [...chat].reverse().find((b) => b !== last && b.messages.length > 2)?.tools;
+  return { messages: STRIP_HELP ? withoutHelp(out) : out, tools: turnTools ?? last.tools };
 }
 
 /**

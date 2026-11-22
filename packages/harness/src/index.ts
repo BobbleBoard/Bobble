@@ -1535,10 +1535,15 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     names: readonly string[],
   ): { name: string; description?: string; parameters?: unknown }[] {
     const byName = new Map(pi.getAllTools().map((t) => [t.name, t] as const));
-    return names
+    const defs = names
       .map((n) => byName.get(n))
       .filter((t): t is NonNullable<typeof t> => t !== undefined)
       .map((t) => ({ name: t.name, description: t.description, parameters: t.parameters }));
+    /* In the WORDS the turn sends them (terse-schemas.ts, minimal prompt): the naming
+       and reviewer requests ride the chat's cached prefix, and MEASURED 2026-11-22 they
+       carried the long descriptions (3,266 characters against the turn's 1,798), so
+       the prefix broke at the tools and a 30K-token chat was read again to be named. */
+    return promptMode(process.env) === 'minimal' ? terseToolDefs(defs) : defs;
   }
 
   /**

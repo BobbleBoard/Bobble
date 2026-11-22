@@ -63,3 +63,22 @@ describe('terseTools', () => {
     expect(after).toBeLessThan(before * 0.6);
   });
 });
+
+describe('terseToolDefs', () => {
+  it('is idempotent, so every caller can apply it', async () => {
+    const { terseToolDefs } = await import('./terse-schemas.js');
+    const defs = [
+      {
+        name: 'bash',
+        description: 'Execute a bash command in the current working directory. Returns stdout …',
+        parameters: {
+          type: 'object',
+          properties: { command: { type: 'string', description: 'Bash command to execute' } },
+        },
+      },
+    ];
+    const once = terseToolDefs(defs);
+    expect(terseToolDefs(once)).toEqual(once);
+    expect(once[0]?.description).toBe('Run a shell command in the working folder.');
+  });
+});
