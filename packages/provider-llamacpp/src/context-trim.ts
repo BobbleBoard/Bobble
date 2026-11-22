@@ -128,7 +128,32 @@ export function replyReserveTokens(window: number): number {
 
 /** The characters of a request that become prompt tokens: its messages and tools. */
 export function requestChars(body: Record<string, unknown>): number {
-  return JSON.stringify({ m: body.messages ?? [], t: body.tools ?? [] }).length;
+  return JSON.stringify({ m: body.messages ?? [], t: body.tools ?? [] }, imagesAtTheirCost).length;
+}
+
+/**
+ * WHAT A PICTURE COSTS IN THE PROMPT: its encoder's tokens, not its base64. A vision
+ * encoder turns an image into a bounded number of tokens (Strata's reader ~1,000 at
+ * most, llama.cpp's Qwen-VL ~1–4K for a 1024² picture); its base64 is ~1.37 bytes per
+ * byte of file. MEASURED 2026-11-21: a 1.2 MB 1024² PNG read by `read` counted as
+ * ~400K "tokens", the 64K window looked overflowing, and the trim replaced the image
+ * with "[earlier tool output trimmed to fit context]" on the very first look — the
+ * model never saw a pixel and described a fox from its file name. The server's own
+ * count still decides a real overflow (the recovery loop reads it).
+ */
+export const IMAGE_TOKEN_ESTIMATE = 1536;
+const IMAGE_STANDIN = 'x'.repeat(IMAGE_TOKEN_ESTIMATE * 4);
+function imagesAtTheirCost(_key: string, value: unknown): unknown {
+  if (typeof value === 'string' && value.startsWith('data:image/')) return IMAGE_STANDIN;
+  if (
+    value !== null &&
+    typeof value === 'object' &&
+    (value as { type?: unknown }).type === 'image' &&
+    typeof (value as { data?: unknown }).data === 'string'
+  ) {
+    return { type: 'image', data: IMAGE_STANDIN };
+  }
+  return value;
 }
 
 /** ~token count of a string (chars / {@link CHARS_PER_TOKEN}, rounded up). Pure. */
@@ -451,7 +476,7 @@ export const STEP_DROP_BLOCK = 8;
 export const DROPPED_STEPS_NOTE = '[Earlier steps trimmed to fit context.';
 
 function messageTokens(m: Message): number {
-  return estimateTokens(JSON.stringify(m.content ?? ''));
+  return estimateTokens(JSON.stringify(m.content ?? '', imagesAtTheirCost));
 }
 
 /**

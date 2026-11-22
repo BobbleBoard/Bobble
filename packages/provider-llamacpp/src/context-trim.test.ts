@@ -6,11 +6,13 @@ import {
   dropStaleScreenshots,
   elidedArgument,
   estimateTokens,
+  IMAGE_TOKEN_ESTIMATE,
   isElidedArgument,
   OVERFLOW_THOUGHT_PLACEHOLDER,
   OVERFLOW_TRIM_PLACEHOLDER,
   parseContextOverflow,
   rememberTrimTarget,
+  requestChars,
   STALE_SHOT_PLACEHOLDER,
   serverWords,
   stickyTrimTarget,
@@ -492,5 +494,44 @@ describe('stream error words', () => {
     ).toBe(
       'The model asked for a tool that does not exist ("coordinate"), and the server stopped the reply. Please try again.',
     );
+  });
+});
+
+describe('a picture is counted at its encoder cost, not its base64', () => {
+  // MEASURED 2026-11-21: a 1.2 MB PNG from `read` counted as ~400K tokens, the window
+  // looked full, and the trim dropped the image before the model ever saw it.
+  const big = `data:image/png;base64,${'A'.repeat(1_600_000)}`;
+  it('in the request estimate', () => {
+    const body = {
+      messages: [
+        { role: 'user', content: 'Look at this picture.' },
+        { role: 'user', content: [{ type: 'image_url', image_url: { url: big } }] },
+      ],
+    };
+    const tokens = requestChars(body) / 4;
+    expect(tokens).toBeGreaterThan(IMAGE_TOKEN_ESTIMATE);
+    expect(tokens).toBeLessThan(IMAGE_TOKEN_ESTIMATE + 200);
+  });
+  it('and a small prompt with one picture never needs trimming', () => {
+    const context = {
+      systemPrompt: 'You are Bobble.',
+      messages: [
+        { role: 'user', content: 'What is in fox.png?', timestamp: 1 },
+        {
+          role: 'toolResult',
+          toolCallId: 'c1',
+          toolName: 'read',
+          content: [
+            { type: 'text', text: 'Read image file [image/png]' },
+            { type: 'image', data: 'A'.repeat(1_600_000), mimeType: 'image/png' },
+          ],
+          isError: false,
+          timestamp: 2,
+        },
+      ],
+    } as unknown as Parameters<typeof trimContextForOverflow>[0];
+    // Asking for no room back trims nothing; the picture stays.
+    const r = trimContextForOverflow(context, 0);
+    expect(r.trimmedCount).toBe(0);
   });
 });
