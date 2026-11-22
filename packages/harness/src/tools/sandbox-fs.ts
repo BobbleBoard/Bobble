@@ -54,6 +54,7 @@ import {
 } from '@mariozechner/pi-coding-agent';
 import type { Static, TSchema } from '@sinclair/typebox';
 import { planEdits, planNote } from './edit-plan.js';
+import { lookNote, rewriteNote } from './iterate-notes.js';
 import { pathForModel } from './workspace-relative.js';
 
 /** Env gate: the desktop sets this on every pi spawn (pi-main buildPiEnv). */
@@ -375,11 +376,61 @@ function shortPath(raw: string): string {
   return raw.length <= 48 || parts.length <= 2 ? `"${raw}"` : `"…/${parts.slice(-2).join('/')}"`;
 }
 
+/**
+ * A REFUSED WRITE KEEPS ITS TEXT.
+ *
+ * The user (2026-11-22): "instead of invalidating a potentially minute long file
+ * write, write it somewhere, maybe a temporary designated folder, and inform an
+ * error and tell it in the error message to move it to where it wants it to be."
+ * A refusal used to throw away everything the model had just generated (a 30 KB
+ * page is minutes on a local model), and the only way on was to generate it all
+ * again. Now the text lands in `.held/` in the workspace, the error names it, and
+ * the fix is a `mv` or an `edit` of the kept copy. `.held/` is scratch: the refusals
+ * below do not apply inside it, so a kept copy can be fixed a piece at a time.
+ */
+export const HELD_DIR = '.held';
+
+/** Is `abs` inside the workspace's holding folder? */
+export function isHeld(abs: string, root: string): boolean {
+  const held = path.join(canonicalPath(root), HELD_DIR);
+  const real = canonicalPath(abs);
+  return real === held || real.startsWith(`${held}${path.sep}`);
+}
+
+/** Keep `content` at `.held/<name>` (never over an earlier one); the path as the model says it, or null. */
+export function holdWrite(root: string, abs: string, content: string): string | null {
+  try {
+    const dir = path.join(root, HELD_DIR);
+    fs.mkdirSync(dir, { recursive: true });
+    const ext = path.extname(abs);
+    const stem = path.basename(abs, ext) || 'file';
+    let name = `${stem}${ext}`;
+    for (let n = 2; fs.existsSync(path.join(dir, name)); n += 1) name = `${stem}-${n}${ext}`;
+    fs.writeFileSync(path.join(dir, name), content);
+    return `${HELD_DIR}/${name}`;
+  } catch {
+    return null;
+  }
+}
+
+/** The line a refusal ends with when the text was kept: where it is, and the one command that finishes the job. */
+export function heldNote(held: string, target: string, why: 'outside' | 'fix' | 'replace'): string {
+  const move = `\`mv ${held} ${target}\``;
+  if (why === 'outside') {
+    return `Your text is kept at \`${held}\`, so nothing is lost: move it into place with ${move}, or to a path of your choosing inside the workspace.`;
+  }
+  if (why === 'replace') {
+    return `Your new version is kept at \`${held}\`, so nothing is lost: if you really mean to replace the file, run ${move}; otherwise \`edit\` only the parts you mean to change.`;
+  }
+  return `Your text is kept at \`${held}\`, so nothing is lost: fix it there with \`edit\` (do not send it all again), then run ${move}.`;
+}
+
 export function outsideWorkspaceRefusal(
   toolName: string,
   raw: string,
   abs: string,
   root: string,
+  held: string | null = null,
 ): string {
   const suggestion = suggestWorkspaceRelative(raw, root);
   const trap = `${path.basename(normalizeRoot(root))}/${suggestion}`;
@@ -388,7 +439,14 @@ export function outsideWorkspaceRefusal(
     return (
       `Not written: the file tools write only inside your workspace. Build it there ` +
       `(path "${suggestion}"), get it working, then install it with a shell command: ` +
-      `\`cp -R <the built thing> "${install}/"\`. Say where it ended up.`
+      `\`cp -R <the built thing> "${install}/"\`. Say where it ended up.` +
+      (held === null ? '' : ` ${heldNote(held, suggestion, 'outside')}`)
+    );
+  }
+  if (held !== null) {
+    return (
+      `Not written: ${shortPath(raw)} is outside your workspace. ${heldNote(held, suggestion, 'outside')} ` +
+      'To put it outside the workspace on purpose, copy it there with a shell command and say where it went.'
     );
   }
   /*
@@ -671,6 +729,8 @@ function fenceTool<S extends TSchema, D>(
   getRoot: (ctx: ExtensionContext) => string,
   home: string = os.homedir(),
 ): AnyToolDef {
+  /** The first drawing or page this session writes gets the "look at it now" line. */
+  let looked = false;
   const wrapped: AnyToolDef = {
     name: base.name,
     label: base.label,
@@ -703,8 +763,16 @@ function fenceTool<S extends TSchema, D>(
         !isInsideRoots(abs, allowedWriteRoots(root, home)) &&
         !isNamedDestination(raw, abs, home)
       ) {
-        throw new Error(outsideWorkspaceRefusal(base.name, raw, abs, root));
+        const text = (params as Record<string, unknown>).content;
+        const held =
+          base.name === 'write' && typeof text === 'string'
+            ? holdWrite(root, abs, stripMarkdownEscapes(stripCodeFence(text, abs), abs))
+            : null;
+        throw new Error(outsideWorkspaceRefusal(base.name, raw, abs, root, held));
       }
+      // A kept copy in `.held/` is scratch: no guard below applies to it.
+      const scratch = fence && isHeld(abs, root);
+      const said0 = (): string => pathForModel(canonicalPath(abs), canonicalPath(root));
       // Hand pi an already-absolute path so its own resolveToCwd is a passthrough
       // and it writes/reads EXACTLY where we fenced.
       const next = { ...(params as Record<string, unknown>), path: abs } as unknown as Static<S>;
@@ -713,11 +781,21 @@ function fenceTool<S extends TSchema, D>(
       if (typeof body === 'string') {
         const cleaned = stripMarkdownEscapes(stripCodeFence(body, abs), abs);
         // ...and never let a rewrite silently gut an existing file.
-        const destructive = guardDestructiveRewrite(abs, cleaned, readIfPresent);
-        if (destructive !== null) throw new Error(destructive);
+        const destructive = scratch ? null : guardDestructiveRewrite(abs, cleaned, readIfPresent);
+        if (destructive !== null) {
+          const held = fence ? holdWrite(root, abs, cleaned) : null;
+          throw new Error(
+            held === null ? destructive : `${destructive}\n${heldNote(held, said0(), 'replace')}`,
+          );
+        }
         // ...and never let a file that does not parse reach disk (see syntaxComplaint).
-        const unparseable = syntaxComplaint(abs, cleaned, runSyntaxCheck);
-        if (unparseable !== null) throw new Error(unparseable);
+        const unparseable = scratch ? null : syntaxComplaint(abs, cleaned, runSyntaxCheck);
+        if (unparseable !== null) {
+          const held = fence ? holdWrite(root, abs, cleaned) : null;
+          throw new Error(
+            held === null ? unparseable : `${unparseable}\n\n${heldNote(held, said0(), 'fix')}`,
+          );
+        }
         (next as Record<string, unknown>).content = cleaned;
       }
       /*
@@ -747,7 +825,8 @@ function fenceTool<S extends TSchema, D>(
        * why — the same contract `write` has, and the same promise the refusal
        * makes ("NOTHING WAS WRITTEN").
        */
-      const checkable = fence && base.name === 'edit' && syntaxCheckFor(abs) !== undefined;
+      const checkable =
+        fence && !scratch && base.name === 'edit' && syntaxCheckFor(abs) !== undefined;
       const before = checkable ? readIfPresent(abs) : null;
       /*
        * AN EDIT BATCH IS PLACED BEFORE pi SEES IT (see edit-plan.ts): entries off by
@@ -777,6 +856,8 @@ function fenceTool<S extends TSchema, D>(
           planNoteText = planNote(plan, edits.length);
         }
       }
+      // What a write replaces, for the near-copy note (iterate-notes.ts).
+      const prior = fence && base.name === 'write' && !scratch ? readIfPresent(abs) : null;
       let result: Awaited<ReturnType<typeof base.execute>>;
       try {
         result = await base.execute(toolCallId, next, signal, onUpdate as never, ctx);
@@ -799,7 +880,20 @@ function fenceTool<S extends TSchema, D>(
           }
         }
       }
-      const placedNote = planNoteText.length > 0 ? withResultNote(result, planNoteText) : result;
+      let iterateNote = planNoteText;
+      if (fence && base.name === 'write' && !scratch) {
+        const written = (next as Record<string, unknown>).content;
+        const copy = typeof written === 'string' ? rewriteNote(prior, written) : null;
+        const look =
+          prior === null && !looked
+            ? lookNote(pathForModel(canonicalPath(abs), canonicalPath(root)))
+            : null;
+        if (look !== null) looked = true;
+        iterateNote = [iterateNote, copy, look]
+          .filter((t): t is string => t !== null && t !== '')
+          .join('\n');
+      }
+      const placedNote = iterateNote.length > 0 ? withResultNote(result, iterateNote) : result;
       const noted = droppedOwn
         ? withResultNote(
             placedNote,

@@ -54,3 +54,18 @@ describe('brokenWork', () => {
     expect(brokenWork([call('1', 'write', { path: 'ok.svg' })], '/w', () => '<svg/>')).toBeNull();
   });
 });
+
+describe('brokenWork — a kept copy is scratch (2026-11-22)', () => {
+  it('does not send the turn back for a broken file in .held/', () => {
+    const turn = [
+      {
+        role: 'assistant',
+        content: [
+          { type: 'toolCall', id: 'w', name: 'edit', arguments: { path: '.held/page.svg' } },
+        ],
+      },
+      { role: 'toolResult', toolCallId: 'w', isError: false },
+    ];
+    expect(brokenWork(turn, '/w', () => '<svg><g></svg>')).toBeNull();
+  });
+});

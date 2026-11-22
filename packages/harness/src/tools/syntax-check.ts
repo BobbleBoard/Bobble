@@ -109,7 +109,7 @@ export function syntaxComplaint(file: string, content: string, run: RunSyntaxChe
     const detail = res.stderr.split(tmp).join(file).trim();
     return (
       `Refusing this write: ${path.basename(file)} does not parse.\n\n${detail}\n\n` +
-      'Nothing was written. Fix the text and send it again — you are the only one who ' +
+      'Nothing was written there. Fix the text — you are the only one who ' +
       'knows what this file was meant to say. Check the END of what you sent: a long ' +
       'file usually breaks where the generation ran out, and tool-call markup landing ' +
       'inside the content is the usual culprit.'

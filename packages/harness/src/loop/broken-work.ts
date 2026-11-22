@@ -48,6 +48,8 @@ export function touchedFiles(messages: readonly unknown[]): string[] {
       if (typeof b.id === 'string' && failed.has(b.id)) continue;
       const p = (b.arguments as { path?: unknown } | undefined)?.path;
       if (typeof p !== 'string' || !CHECKED.test(p)) continue;
+      // A kept copy in .held/ is scratch, not the work (sandbox-fs.ts HELD_DIR).
+      if (/(?:^|\/)\.held\//.test(p)) continue;
       const i = out.indexOf(p);
       if (i !== -1) out.splice(i, 1);
       out.push(p);

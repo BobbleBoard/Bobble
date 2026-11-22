@@ -94,7 +94,10 @@ export function unshownWork(messages: readonly unknown[]): string | null {
       if (block.name !== 'write' && block.name !== 'edit') continue;
       if (typeof block.id === 'string' && failed.has(block.id)) continue;
       const path = (block.arguments as { path?: unknown } | undefined)?.path;
-      if (typeof path === 'string' && VIEWABLE.test(path)) pending = path;
+      // A kept copy in .held/ is scratch, not the work (sandbox-fs.ts HELD_DIR).
+      if (typeof path === 'string' && VIEWABLE.test(path) && !/(?:^|\/)\.held\//.test(path)) {
+        pending = path;
+      }
     }
   }
   return pending;

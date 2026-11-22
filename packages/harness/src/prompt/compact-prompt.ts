@@ -133,7 +133,13 @@ export function minimalPrompt(full: string): string {
     '- a deck, document, spreadsheet or PDF: `office make`. A 3D model: `3d generate`. A video or animation: `media generate video`.',
     '- a page, app or script: write it yourself and run it. To see a drawing or page, render it to a PNG in the workspace (`qlmanage -t -s 1280 -o . page.svg`; a page whose scripts must run: `browser navigate` it, then `browser snapshot --screenshot`) and `read` the PNG.',
     '',
-    'Make and change files with the write and edit tools. Whatever you make, end with `coordinate present <path>`, look at what it shows you, and fix what is wrong before you say you are done.',
+    /* The user (2026-11-22): "write a file initially with the draft and prefer edits
+       rather than rewriting a slightly different version each time … real visual
+       iteration … rather than deliberating and guessing over where coordinates of the
+       pelican's feet are". MEASURED that day: 17 of 18 rewrites of a file were 70–99%
+       the same file, and the thinking before a write ran 1.5–3.5× the file's size. */
+    'Put a first version on disk early, look at it, and improve it with `edit`: a look settles a position or a colour faster than thinking does, and `edit` sends only what changes. Never rewrite a whole file to change part of it.',
+    'Whatever you make, end with `coordinate present <path>`, look at what it shows you, and fix what is wrong before you say you are done.',
   );
   return lines.join('\n');
 }

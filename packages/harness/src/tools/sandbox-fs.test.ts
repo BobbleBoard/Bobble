@@ -876,6 +876,103 @@ describe('an edit that breaks a file is refused and rolled back', () => {
     expect(fs.readFileSync(file, 'utf8')).toContain('unbalanced');
   });
 
+  /* 2026-11-22: iterate on the file, not in the head (iterate-notes.ts). */
+  it('says how to look at the first drawing, and names a near-copy rewrite', async () => {
+    const svg = (x: number) =>
+      `<svg xmlns="http://www.w3.org/2000/svg">\n${Array.from({ length: 14 }, (_, i) => `<rect x="${i === 3 ? x : i}" />`).join('\n')}\n</svg>\n`;
+    const text = (r: unknown) => (r as { content: { text: string }[] }).content[0]?.text ?? '';
+    // One tool for the session, as the app registers it.
+    const write = tool('write');
+    const first = await write.execute(
+      'i1',
+      { path: 'a.svg', content: svg(3) },
+      undefined,
+      undefined,
+      ctx(ws),
+    );
+    expect(text(first)).toContain('Look at this first version now');
+    const again = await write.execute(
+      'i2',
+      { path: 'a.svg', content: svg(99) },
+      undefined,
+      undefined,
+      ctx(ws),
+    );
+    expect(text(again)).toContain('were already in the file');
+    expect(text(again)).not.toContain('Look at this first version');
+    const other = await write.execute(
+      'i3',
+      { path: 'b.svg', content: svg(1) },
+      undefined,
+      undefined,
+      ctx(ws),
+    );
+    expect(text(other)).not.toContain('Look at this first version');
+  });
+
+  /* 2026-11-22: a refused write keeps its text in .held/ (the user's ask). */
+  it('keeps a write outside the workspace in .held/ and says how to move it in', async () => {
+    const err = await (
+      tool('write').execute(
+        'h1',
+        { path: '/tmp/somewhere-else-x9/build.ts', content: 'export const a = 1;\n' },
+        undefined,
+        undefined,
+        ctx(ws),
+      ) as Promise<unknown>
+    ).catch((e: Error) => e);
+    const text = (err as Error).message;
+    expect(text).toContain('is outside your workspace');
+    expect(text).toContain('kept at `.held/build.ts`');
+    expect(text).toContain('`mv .held/build.ts build.ts`');
+    expect(fs.readFileSync(path.join(ws, '.held', 'build.ts'), 'utf8')).toBe(
+      'export const a = 1;\n',
+    );
+  });
+
+  it('keeps a write that does not parse, and the kept copy can be fixed a piece at a time', async () => {
+    const broken = 'function a() {\n  return 1;\n\nfunction b() {\n  return (2;\n}\n';
+    const err = await (
+      tool('write').execute(
+        'h2',
+        { path: 'app.js', content: broken },
+        undefined,
+        undefined,
+        ctx(ws),
+      ) as Promise<unknown>
+    ).catch((e: Error) => e);
+    const text = (err as Error).message;
+    expect(text).toContain('does not parse');
+    expect(text).toContain('kept at `.held/app.js`');
+    expect(text).toContain('fix it there with `edit`');
+    expect(fs.existsSync(path.join(ws, 'app.js'))).toBe(false);
+    // One fix of two: still broken, and the edit is allowed in .held/.
+    await tool('edit').execute(
+      'h3',
+      { path: '.held/app.js', edits: [{ oldText: '  return (2;', newText: '  return 2;' }] },
+      undefined,
+      undefined,
+      ctx(ws),
+    );
+    expect(fs.readFileSync(path.join(ws, '.held', 'app.js'), 'utf8')).toContain('return 2;');
+  });
+
+  it('never writes over an earlier kept copy', async () => {
+    for (const id of ['h4', 'h5']) {
+      await (
+        tool('write').execute(
+          id,
+          { path: 'x.js', content: 'let = ;\n' },
+          undefined,
+          undefined,
+          ctx(ws),
+        ) as Promise<unknown>
+      ).catch(() => null);
+    }
+    expect(fs.existsSync(path.join(ws, '.held', 'x.js'))).toBe(true);
+    expect(fs.existsSync(path.join(ws, '.held', 'x-2.js'))).toBe(true);
+  });
+
   /* 2026-11-22: one wrong entry used to throw the right ones away (edit-plan.ts). */
   it('applies what it can: a right entry, one off by indentation, and names only the wrong one', async () => {
     const file = path.join(ws, 'page.html');
