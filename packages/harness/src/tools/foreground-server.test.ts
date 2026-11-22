@@ -182,6 +182,61 @@ describe('a busy command is working, not serving (2026-11-22, `motion render`)',
     ).resolves.toEqual({ content: [{ type: 'text', text: 'ok' }] });
   });
 
+  it('counts work in processes older than the command (a reused headless browser)', async () => {
+    let used = 0;
+    let reads = 0;
+    const tree = (o: Record<number, number>) =>
+      new Map(Object.entries(o).map(([k, v]) => [Number(k), v] as [number, number]));
+    const tool = withForegroundServerStop(fakeBash({ ms: 150 }), {
+      ...fast,
+      probe: {
+        listeners: async () => [{ pid: 201, port: '50680' }],
+        // The "before" read already has the browser (150); the command adds 200 and 201.
+        parents: async () => {
+          reads += 1;
+          return reads === 1
+            ? tree({ [ROOT]: 1, 150: ROOT })
+            : tree({ [ROOT]: 1, 150: ROOT, 200: ROOT, 201: 200 });
+        },
+        // 150 (the browser) was alive before the command: it is the one working.
+        cpu: async () => {
+          used += 1.2;
+          return new Map([
+            [150, used],
+            [201, 0],
+          ]);
+        },
+      },
+    });
+    await expect(
+      tool.execute('1', { command: 'motion render .' }, new AbortController().signal),
+    ).resolves.toEqual({ content: [{ type: 'text', text: 'ok' }] });
+  });
+
+  it('is not fooled when a busy helper exits and its time leaves the tree', async () => {
+    let reads = 0;
+    const base = probe([{ pid: 201, port: '50680' }], { 200: ROOT, 201: 200, 202: 200 });
+    const tool = withForegroundServerStop(fakeBash({ ms: 150 }), {
+      ...fast,
+      probe: {
+        ...base,
+        // 202 worked hard and then exited; 201 keeps working at 1 s per look.
+        cpu: async () => {
+          reads += 1;
+          return reads === 1
+            ? new Map([
+                [201, 1],
+                [202, 9],
+              ])
+            : new Map([[201, 1 + reads]]);
+        },
+      },
+    });
+    await expect(
+      tool.execute('1', { command: 'motion render' }, new AbortController().signal),
+    ).resolves.toEqual({ content: [{ type: 'text', text: 'ok' }] });
+  });
+
   it('still stops an idle server once its CPU stays flat', async () => {
     const tool = withForegroundServerStop(fakeBash(), {
       ...fast,

@@ -99,8 +99,9 @@ export const systemProbe: ServerProbe = {
  * serves the page to a headless browser on a local port while it renders, and
  * prints nothing until the MP4 is done: a port and silence, the whole definition.
  * What a renderer has and a server does not is work: its processes burn CPU, a
- * server waiting for a request burns none. A quiet command whose processes are
- * still using a sixth of a core is left to finish.
+ * server waiting for a request burns none. A quiet command is left to finish while
+ * pi's process tree is still using a sixth of a core (busy elsewhere in the tree
+ * only delays a real stop to the clock, the old behaviour).
  */
 export const BUSY_CPU_SECONDS = 0.3;
 
@@ -185,16 +186,32 @@ export function withForegroundServerStop<T extends { execute: (...a: never[]) =>
       let server: Listener | null = null;
       let finished = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      /** CPU seconds the command's own processes had used at the previous look. */
-      let lastCpu: number | null = null;
-      const commandCpu = async (parents: ReadonlyMap<number, number>): Promise<number | null> => {
+      /**
+       * CPU seconds each process in this pi's tree had used at the previous look.
+       * The whole tree, not only what the command started, and PER PROCESS:
+       * MEASURED 2026-11-22 on a real `motion render` (2–8 CPU-seconds every 2 s),
+       * a summed total DROPPED by 5 s whenever one of its helper processes exited,
+       * since its time left the sum — and a look landing then read a busy render as
+       * idle and stopped it (the third motion run). So the work between two looks is
+       * what each live process added, plus all of a process that is new since.
+       */
+      let lastCpu: Map<number, number> | null = null;
+      const treeCpu = async (
+        parents: ReadonlyMap<number, number>,
+      ): Promise<Map<number, number> | null> => {
         if (probe.cpu === undefined) return null;
         const cpu = await probe.cpu();
-        let total = 0;
-        for (const [pid, secs] of cpu) {
-          if (!before.has(pid) && descendsFrom(pid, root, parents)) total += secs;
-        }
-        return total;
+        const mine = new Map<number, number>();
+        for (const [pid, secs] of cpu) if (descendsFrom(pid, root, parents)) mine.set(pid, secs);
+        return mine;
+      };
+      const workSince = (
+        prev: ReadonlyMap<number, number>,
+        now: ReadonlyMap<number, number>,
+      ): number => {
+        let work = 0;
+        for (const [pid, secs] of now) work += Math.max(0, secs - (prev.get(pid) ?? 0));
+        return work;
       };
       const look = async (): Promise<void> => {
         if (finished) return;
@@ -204,11 +221,11 @@ export function withForegroundServerStop<T extends { execute: (...a: never[]) =>
             const mine = open.find((l) => !before.has(l.pid) && descendsFrom(l.pid, root, parents));
             if (mine !== undefined && !finished) {
               // Busy is working, not waiting: judge again at the next look.
-              const used = await commandCpu(parents).catch(() => null);
+              const now = await treeCpu(parents).catch(() => null);
               const previous = lastCpu;
-              lastCpu = used;
+              lastCpu = now;
               const busy =
-                used !== null && (previous === null || used - previous >= BUSY_CPU_SECONDS);
+                now !== null && (previous === null || workSince(previous, now) >= BUSY_CPU_SECONDS);
               if (!busy && !finished) {
                 server = mine;
                 stop.abort(new Error('foreground server'));
