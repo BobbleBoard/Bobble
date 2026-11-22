@@ -44,6 +44,7 @@ declare global {
     /** E2E hook: accessor for the inference/llm store (drive download +
      * status). Present only when loaded with ?piE2E=1 (see state/llm-store.ts). */
     __llm_store?: () => typeof useLlmStore;
+    __select_model?: (modelId: string) => Promise<void>;
     /** E2E hook: accessor for the transient model-selection/router store (park a
      * `pendingDownload` to drive the auto-download Dialog). Present only with
      * ?piE2E=1 (see state/model-selection-store.ts). */

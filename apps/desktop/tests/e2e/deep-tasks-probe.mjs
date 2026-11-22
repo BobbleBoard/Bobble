@@ -495,10 +495,8 @@ try {
       const target = readFileSync(path.join(TRAIN_DIR, 'docs', 'targets', task.target), 'utf8');
       const brief = readFileSync(path.join(TRAIN_DIR, process.env.BRIEF ?? 'brief-teach.md'), 'utf8').trim();
       writeFileSync(BRIEF_FILE, `${brief}\n\n## The finished version (never mention it)\n\n${target.slice(0, 24_000)}`);
-      await page.evaluate(
-        (id) => window.__settings_store?.().getState().update({ modelSelection: { mode: 'model', modelId: id } }),
-        TEACHER_MODEL,
-      );
+      // The model menu's own switch (auto-router selectModel): server, pi and provider.
+      await page.evaluate((id) => window.__select_model?.(id), TEACHER_MODEL);
       await page
         .waitForFunction(
           (id) => {
@@ -746,10 +744,7 @@ try {
       );
       // Back to the student, with no brief, for the next task.
       writeFileSync(BRIEF_FILE, '');
-      await page.evaluate(
-        (id) => window.__settings_store?.().getState().update({ modelSelection: { mode: 'model', modelId: id } }),
-        MODEL,
-      );
+      await page.evaluate((id) => window.__select_model?.(id), MODEL);
       await page
         .waitForFunction(
           (id) => {

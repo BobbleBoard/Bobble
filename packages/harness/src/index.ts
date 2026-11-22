@@ -266,6 +266,7 @@ import {
   resolveWorkspaceRoot,
   WORKSPACE_ROOT_ENV,
 } from './tools/sandbox-fs.js';
+import { svgWriteCheck } from './tools/svg-write-check.js';
 import { terseToolDefs, terseTools } from './tools/terse-schemas.js';
 import {
   buildCli,
@@ -5356,6 +5357,15 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       if (typeof p === 'string' && /\.(tscn|gd)$/i.test(p)) {
         const root = runtime.workspaceRoot ?? runtime.currentCtx?.cwd ?? process.cwd();
         const note = await godotWriteCheck(isAbsolute(p) ? p : join(root, p)).catch(() => null);
+        if (note !== null) {
+          return { content: [...event.content, { type: 'text' as const, text: `\n\n${note}` }] };
+        }
+      }
+      /* …and an SVG is parsed as it is written (svg-write-check.ts): a broken one
+         draws only up to its first error, and no browser says why. */
+      if (typeof p === 'string' && /\.svg$/i.test(p)) {
+        const root = runtime.workspaceRoot ?? runtime.currentCtx?.cwd ?? process.cwd();
+        const note = await svgWriteCheck(isAbsolute(p) ? p : join(root, p)).catch(() => null);
         if (note !== null) {
           return { content: [...event.content, { type: 'text' as const, text: `\n\n${note}` }] };
         }

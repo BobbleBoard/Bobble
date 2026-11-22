@@ -865,3 +865,10 @@ export async function downloadPendingTier(): Promise<void> {
   useModelSelectionStore.getState().setPendingDownload(null);
   if (fresh.downloaded) await performSwitch(tier, fresh);
 }
+
+/* E2E hook (the __pi_store opt-in): the model menu's own switch, for a probe that
+   hands a chat to another model mid-conversation (deep-tasks-probe TEACH=1). Setting
+   modelSelection alone records the pin and starts nothing — see selectModel. */
+if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('piE2E')) {
+  window.__select_model = selectModel;
+}

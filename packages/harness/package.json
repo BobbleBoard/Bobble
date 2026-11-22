@@ -35,8 +35,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@mariozechner/pi-ai": "0.68.1",
-    "@mariozechner/pi-coding-agent": "0.68.1",
     "@bobble/browser-use": "workspace:*",
     "@bobble/charts": "workspace:*",
     "@bobble/design-kit": "workspace:*",
@@ -46,7 +44,10 @@
     "@bobble/mac-connectors": "workspace:*",
     "@bobble/mathviz": "workspace:*",
     "@bobble/tool-bus": "workspace:*",
-    "@sinclair/typebox": "^0.34.49"
+    "@mariozechner/pi-ai": "0.68.1",
+    "@mariozechner/pi-coding-agent": "0.68.1",
+    "@sinclair/typebox": "^0.34.49",
+    "saxes": "6.0.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
