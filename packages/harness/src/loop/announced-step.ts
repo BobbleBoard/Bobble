@@ -59,6 +59,10 @@ const ANNOUNCE = new RegExp(
   'i',
 );
 
+/** "If you want…, I'll", "say the word and I'll", "let me know and I'll": an offer, not a plan. */
+const CONDITIONAL_OFFER =
+  /\b(?:if you|if that|say the word|let me know|just (?:say|ask)|whenever you|once you|should you|want me to)\b/i;
+
 /**
  * The announcement a reply ENDS on — "Let me present the SVG file to see what
  * was generated" — or null. Only the last two sentences count, and a reply
@@ -67,8 +71,18 @@ const ANNOUNCE = new RegExp(
 export function announcedNextStep(reply: string): string | null {
   const text = reply.trim();
   if (text === '' || text.endsWith('?')) return null;
+  /*
+   * A REPLY THAT ASKED THE PERSON SOMETHING IS WAITING FOR THEM. MEASURED 2026-11-22
+   * (Spark 4B, "Make me a chart."): it asked "could you give me what to plot?", listed
+   * what it needed, and ended "say the word and I'll make one with demo data". This
+   * nudge read the offer as a promise, told it to "do it now", and the harness itself
+   * forced the invented-data chart the question had rightly avoided. A question mark
+   * anywhere in the reply, or a conditional offer at its end, is not a step left undone.
+   */
+  if (/\?(\s|$)/.test(text)) return null;
   const sentences = text.split(/(?<=[.!:])\s+|\n+/).filter((s) => s.trim() !== '');
   const tail = sentences.slice(-2).join(' ');
+  if (CONDITIONAL_OFFER.test(tail)) return null;
   const m = ANNOUNCE.exec(tail);
   return m === null ? null : m[0].trim();
 }

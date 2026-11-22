@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  actFirstBudget,
   autoThinkingBudget,
   REASONING_BUDGET_MESSAGE,
   THINKING_BUDGET_CEILING,
@@ -49,5 +50,16 @@ describe('autoThinkingBudget', () => {
     expect(autoThinkingBudget({ contextWindow: 8_192, promptChars: 24_000 })).toBe(
       THINKING_BUDGET_FLOOR,
     );
+  });
+});
+
+describe('actFirstBudget', () => {
+  it('caps only a step that answers the user, and only when set', () => {
+    expect(actFirstBudget(8000, 'user', 1024)).toBe(1024);
+    expect(actFirstBudget(8000, 'other', 1024)).toBe(8000);
+    expect(actFirstBudget(8000, 'user', undefined)).toBe(8000);
+    expect(actFirstBudget(8000, 'user', Number.NaN)).toBe(8000);
+    expect(actFirstBudget(500, 'user', 1024)).toBe(500);
+    expect(actFirstBudget(8000, 'user', 10)).toBe(128);
   });
 });

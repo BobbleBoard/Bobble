@@ -61,7 +61,102 @@ export function compactPrompt(full: string): string {
   return lines.join('\n');
 }
 
-/** Which prompt this process sends: the full one unless BOBBLE_PROMPT says compact. */
-export function promptMode(env: Record<string, string | undefined>): 'full' | 'compact' {
-  return env.BOBBLE_PROMPT === 'compact' ? 'compact' : 'full';
+/**
+ * THE MINIMAL PROMPT, for an UNTUNED model (2026-11-22, on trial).
+ *
+ * The user: "make an absolute minimal system … guidelines as accessible, likely
+ * not initially loaded into context … maybe the initial little stuff you keep is
+ * guidelines to be really direct and prioritize acting and making corrections as
+ * mistakes come up rather than deliberating initially over choosing a path."
+ * SEEN the day before: Spark spent ~10 minutes deciding how to make a texture
+ * under the full prompt (12K characters of rules).
+ *
+ * What stays is what only the prompt can do: say which command does what (a few
+ * words each — tool choice is the one thing a prompt line measurably moves on the
+ * 4B, memory `pi-desktop-moment-of-action`), the act-and-correct stance, and the
+ * one habit the compact prompt lost (presenting: 0/8 office docs shown, harness-
+ * train pilot 2). Everything else is `guide <topic>` on demand, each command's
+ * `--help`, and the results that answer a wrong move at the moment it happens.
+ */
+const GLOSS: Readonly<Record<string, string>> = {
+  browser: 'the built-in web browser',
+  mac: 'use any app on this Mac',
+  chrome: "the user's own Chrome, only when they say so",
+  apple: 'Mail, Calendar, Contacts, Reminders, Notes, Messages',
+  google: 'Gmail, Calendar, Drive, Docs, Sheets',
+  web: 'search the web, read a page',
+  media: 'pictures and textures, video, speech, music, sound',
+  motion: 'motion-graphics videos',
+  svg: 'SVG illustrations, tracing a picture',
+  diagram: 'flowcharts and diagrams',
+  chart: 'charts of numbers',
+  math: 'maths and physics visuals',
+  office: 'decks, documents, spreadsheets, PDFs',
+  '3d': '3D models',
+  blender: 'Blender, when they name it',
+  godot: 'Godot, when they name it',
+  mcp: 'installed MCP connectors',
+  coordinate: 'ask the user, plan, delegate, present',
+  machine: 'run Python, search this Mac',
+  see: 'check a page or drawing you made',
+  guide: 'longer advice',
+};
+
+export function minimalPrompt(full: string): string {
+  const p = compactParts(full);
+  const named = (n: string): string => (GLOSS[n] === undefined ? n : `${n} (${GLOSS[n]})`);
+  const lines: string[] = [
+    `You are Bobble, the user's agent on this Mac.${p.date === null ? '' : ` Today is ${p.date}.`}`,
+    '',
+    'Act first: decide in a sentence or two and make the call. A result tells you more than more thinking does. When something fails or looks wrong, fix that and carry on.',
+    '',
+    `Your abilities are commands you run with bash: ${p.on.map(named).join(', ')}. Run \`<command> --help\` the first time you use one. \`guide\` has longer advice when you want it.`,
+  ];
+  if (p.off.length > 0) {
+    lines.push(
+      `Off on this Mac: ${p.off.map((o) => `${o.name} (\`${o.how}\` says how to turn it on)`).join(', ')}.`,
+    );
+  }
+  /*
+   * WHICH COMMAND MAKES WHAT — the one block that earns its place up front.
+   * MEASURED 2026-11-22 (Spark 4B, headed, "a seamless tileable brick-wall texture"):
+   * with the full prompt's "every picture is `media generate image`, never drawn in
+   * code" it made a real brick texture (6/6); with only the few-word gloss it wrote
+   * a Pillow script three runs out of three and drew red stripes. Tool choice is the
+   * thing a prompt line moves on a 4B (memory `pi-desktop-moment-of-action`); the
+   * rest stays in `guide`.
+   */
+  lines.push(
+    '',
+    'What the person gets decides the command:',
+    '- a picture of anything (photo, art, texture, background, icon without words): `media generate image`. Never draw one in code.',
+    '- a chart of numbers: `chart`. A flowchart or org chart: `diagram`. A maths or physics visual: `math`.',
+    '- a deck, document, spreadsheet or PDF: `office make`. A 3D model: `3d generate`. A video or animation: `media generate video`.',
+    '- a page, app or script: write it yourself, then check it with `see`.',
+    '',
+    'Make and change files with the write and edit tools. Whatever you make, end with `coordinate present <path>`, look at what it shows you, and fix what is wrong before you say you are done.',
+  );
+  return lines.join('\n');
+}
+
+/**
+ * The system prompt as this process SENDS it — the one to warm, to prefill and to
+ * send, so all three are byte-identical (a warm-up of the full prompt under the
+ * minimal one primed a prefix no turn used: MEASURED 11-22, the first chat read
+ * all 1,314 tokens cold).
+ */
+export function sentPrompt(full: string, env: Record<string, string | undefined>): string {
+  const mode = promptMode(env);
+  if (mode === 'compact') return compactPrompt(full);
+  if (mode === 'minimal') return minimalPrompt(full);
+  return full;
+}
+
+/** Which prompt this process sends: the full one unless BOBBLE_PROMPT says otherwise. */
+export function promptMode(
+  env: Record<string, string | undefined>,
+): 'full' | 'compact' | 'minimal' {
+  if (env.BOBBLE_PROMPT === 'compact') return 'compact';
+  if (env.BOBBLE_PROMPT === 'minimal') return 'minimal';
+  return 'full';
 }

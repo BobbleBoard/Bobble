@@ -80,6 +80,7 @@ import {
 import { loadProjectKit } from '@bobble/design-kit';
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import { Type } from '@sinclair/typebox';
+import { HELP_EXAMPLE_REFUSAL, isHelpExampleChart } from './chart-example-data.js';
 import type { PresentBridge } from './present.js';
 import { pathForModel } from './workspace-relative.js';
 
@@ -907,6 +908,10 @@ export function registerChartTool(pi: ExtensionAPI, deps: ChartToolDeps): void {
         );
       }
       if (pointCount(spec) === 0) return errorResult('chart needs at least one value.');
+      // The help's own example is not the user's data (chart-example-data.ts).
+      if (isHelpExampleChart(spec) && !(typeof p.note === 'string' && p.note.trim() !== '')) {
+        return errorResult(HELP_EXAMPLE_REFUSAL);
+      }
       const notes: string[] = [];
       let imageNote = '';
       if (typeof p.from_image === 'string' && p.from_image.trim() !== '') {

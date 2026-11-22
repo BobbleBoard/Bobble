@@ -371,6 +371,10 @@ try {
      * verdict, not the run.
      */
     const cards = [];
+    /* Questions the model put to the person on a card (`coordinate ask`). A probe has
+       no person, so it answers the way one with no preference would, and counts the
+       ask: an open card otherwise hides the composer and every later task fails. */
+    const asks = [];
     let watching = true;
     const cardWatch = (async () => {
       while (watching) {
@@ -392,6 +396,38 @@ try {
               { timeout: 5000 },
             )
             .catch(() => {});
+        }
+        const asked = await page
+          .evaluate(() => {
+            const c = document.querySelector('[data-testid="ask-slot"]');
+            return c === null ? null : (c.textContent ?? '').slice(0, 300);
+          })
+          .catch(() => null);
+        if (asked !== null && asked.trim() !== '') {
+          asks.push(asked);
+          log(`   asked: ${asked.slice(0, 160)}`);
+          await shot(`task-${task.id}-ask-${asks.length}`);
+          // Whatever field this card has (a free-text question, or "Reply directly"
+          // under options), then its send key; Skip if there is no field at all.
+          const answer = 'No preference: pick something sensible and go ahead.';
+          const field = page.locator('[data-testid="ask-slot"] textarea, [data-testid="ask-slot"] input[type="text"]').first();
+          if ((await field.count().catch(() => 0)) > 0) {
+            await field.fill(answer, { timeout: 4000 }).catch(() => {});
+            await field.press('Enter').catch(() => {});
+            await page
+              .locator('[data-testid="ask-slot"] button')
+              .filter({ hasText: /^(Submit|Send)$/ })
+              .first()
+              .click({ timeout: 3000 })
+              .catch(() => {});
+          } else {
+            await page
+              .locator('[data-testid="ask-slot"] button')
+              .filter({ hasText: /^Skip$/ })
+              .first()
+              .click({ timeout: 3000 })
+              .catch(() => {});
+          }
         }
         await sleep(700);
       }
@@ -533,7 +569,11 @@ try {
     }
     if (task.present) ok('presented', tail.presented > 0, `${tail.presented} card(s)`);
     if (task.reply) {
-      for (const re of task.reply) ok(`reply has ${re}`, re.test(tail.text), '');
+      for (const re of task.reply) {
+        // A question asked on a card is a question asked (`coordinate ask`).
+        const viaCard = re.source === '\\?' && asks.length > 0;
+        ok(`reply has ${re}`, re.test(tail.text) || viaCard, viaCard ? 'asked on a card' : '');
+      }
     }
     if (task.replyOrFile) {
       const written = files

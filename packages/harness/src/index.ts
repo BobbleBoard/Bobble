@@ -82,6 +82,7 @@ import { newSameCallState, noteRepeatedCall } from './loop/same-call.js';
 import { loopAbortNudge, silentEnd, silentEndNudge } from './loop/silent-end.js';
 import { unfinishedPlan, unfinishedPlanNudge } from './loop/unfinished-plan.js';
 import { unknownToolEnd, unknownToolNudge } from './loop/unknown-tool.js';
+import { unshownWork, unshownWorkNudge } from './loop/unshown-work.js';
 import { MEDICAL_NOTE, MEDICAL_NOTE_KEY, medicalNoteGiven } from './medical-note.js';
 import { emptyTally, noteResult } from './modality';
 import { parseModelParams, smallModelCapabilityWarning } from './model/model-size.js';
@@ -101,7 +102,7 @@ import { isPlainCommandOf } from './permissions/shell-effects.js';
 import { capabilityForTool } from './presets/capabilities.js';
 import { resolveBaseTools } from './presets/presets.js';
 import { augmentSystemPrompt, SHELL_CWD_TRUTH } from './prompt/capability-prompt.js';
-import { compactPrompt, promptMode } from './prompt/compact-prompt.js';
+import { promptMode, sentPrompt } from './prompt/compact-prompt.js';
 import { folderContentsLine } from './prompt/folder-contents.js';
 import { sameWording } from './prompt/same-wording.js';
 import {
@@ -199,6 +200,7 @@ import {
 import { withForegroundServerStop } from './tools/foreground-server.js';
 import { godotWindowRefusal } from './tools/godot-window.js';
 import { godotWriteCheck } from './tools/godot-write-check.js';
+import { registerGuideTool } from './tools/guide-tool.js';
 import { handmadeChartRefusal, isHandmadeChart } from './tools/handmade-chart.js';
 import { newGodotProjectRefusal } from './tools/handmade-godot.js';
 import { mathFigureMarkup } from './tools/handmade-math.js';
@@ -238,6 +240,7 @@ import {
   projectMathKit,
   registerMathTool,
 } from './tools/math-tool.js';
+import { misspeltHereNote } from './tools/misspelt-here.js';
 import { registerModelTools } from './tools/model-tools.js';
 import {
   OFFICE_MAKE_TOOL,
@@ -263,6 +266,7 @@ import {
   resolveWorkspaceRoot,
   WORKSPACE_ROOT_ENV,
 } from './tools/sandbox-fs.js';
+import { terseToolDefs, terseTools } from './tools/terse-schemas.js';
 import {
   buildCli,
   commandLineForCall,
@@ -554,6 +558,8 @@ interface HarnessRuntime {
   nudgedAnnounced: boolean;
   /** The one "you ended without a word" steer this session has (loop/silent-end.ts). */
   nudgedSilent: boolean;
+  /** The one "you made it but never showed it" steer this session has (loop/unshown-work.ts). */
+  nudgedUnshown: boolean;
   /** "That tool does not exist" steers this session (loop/unknown-tool.ts); at most two. */
   unknownToolNudges: number;
   /** The one "you were stopped — answer in words" steer after a loop-guard abort. */
@@ -1355,6 +1361,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     nudgedUnfinished: false,
     nudgedAnnounced: false,
     nudgedSilent: false,
+    nudgedUnshown: false,
     unknownToolNudges: 0,
     nudgedLoopAbort: false,
     runs: 0,
@@ -1548,12 +1555,15 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     tools: { name: string; description?: string; parameters?: unknown }[],
   ): void {
     if (ctx.hasUI !== true) return;
-    const system = runtime.canonicalSystemPrompt ?? '';
+    // What the turn SENDS, so the composer's prefill matches it byte for byte.
+    const system = sentPrompt(runtime.canonicalSystemPrompt ?? '', process.env);
     if (system.length > 0 && system !== publishedPrefillSystem) {
       publishedPrefillSystem = system;
       ctx.ui.setStatus('harness-prefill-system', system);
     }
-    const toolsJson = JSON.stringify(tools);
+    const toolsJson = JSON.stringify(
+      promptMode(process.env) === 'minimal' ? terseToolDefs(tools) : tools,
+    );
     if (toolsJson !== publishedPrefillTools) {
       publishedPrefillTools = toolsJson;
       ctx.ui.setStatus('harness-prefill-tools', toolsJson);
@@ -1889,7 +1899,10 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     }
     const warmStartedAt = Date.now();
     if (ctx.hasUI === true) ctx.ui.setStatus(PREFIX_WARM_STATUS, 'warming');
-    const warming = warmSystemPrompt(warmCall, canonical, { tools: warmTools })
+    // Warm what the turn will SEND (sentPrompt / terse tool words), not the canonical text.
+    const warming = warmSystemPrompt(warmCall, sentPrompt(canonical, process.env), {
+      tools: promptMode(process.env) === 'minimal' ? terseToolDefs(warmTools) : warmTools,
+    })
       .then((ok) => note(`warm result ok=${ok} in ${Date.now() - warmStartedAt}ms`))
       .finally(() => {
         if (residentPrefix.warming === warming) residentPrefix.warming = null;
@@ -2506,6 +2519,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
    * A named group turned on in one call, instead of a free-text query that
    * activated a tool at a time and scored differently depending on wording.
    */
+  // `guide <topic>`: the rules on demand (the minimal prompt's other half).
+  registerGuideTool(pi);
   registerCapabilityTool(pi, {
     /*
      * WHAT EXISTS, from pi — not from our own capture.
@@ -2775,6 +2790,10 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     // The model's own effort for the slider's level (effort.ts withNativeEffort).
     if (runtime.nativeEffort !== null) {
       Object.assign(body, withNativeEffort(body, runtime.nativeEffort, runtime.config.effort));
+    }
+    // The minimal prompt's tools in their short words (tools/terse-schemas.ts).
+    if (promptMode(process.env) === 'minimal' && Array.isArray(body.tools)) {
+      body.tools = terseTools(body.tools as unknown[]);
     }
     // The bytes on the wire, kept for whoever shares this prefix next.
     runtime.lastRequestMessages = body.messages as Record<string, unknown>[];
@@ -3457,7 +3476,11 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
        * edit safety fix hangs off them — so listing `file read` beside them
        * would advertise one capability under two names.
        */
-      ...cli.groups.filter((g) => g.name !== 'file').map((g) => `  ${g.name} — ${g.summary}`),
+      // `guide` is the minimal prompt's door to these very rules (tools/guide-tool.ts);
+      // the full prompt carries them already, so it is not listed twice.
+      ...cli.groups
+        .filter((g) => g.name !== 'file' && g.name !== 'guide')
+        .map((g) => `  ${g.name} — ${g.summary}`),
       /*
        * AND THE CONNECTORS THE PERSON ADDED, one line each, the same shape.
        * MEASURED (Qwen 3.5 4B, connector-call-probe, 2026-10-06): a working
@@ -4025,10 +4048,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * the guidance is in its weights, so only the date, its folder and which
      * commands this Mac has are sent. BOBBLE_PROMPT=compact; unset, the full one.
      */
-    const turnPrompt =
-      promptMode(process.env) === 'compact'
-        ? compactPrompt(augmentedSystemPrompt)
-        : augmentedSystemPrompt;
+    const turnPrompt = sentPrompt(augmentedSystemPrompt, process.env);
     // Replace the turn's system prompt with the capability-affirming version.
     return {
       systemPrompt: trainBrief === null ? turnPrompt : `${turnPrompt}\n\n${trainBrief}`,
@@ -4312,6 +4332,26 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         steerWhenIdle(ctx, announcedStepNudge(said));
       }
     }
+    /* A TURN THAT MADE SOMETHING TO LOOK AT AND NEVER SHOWED IT — see
+       loop/unshown-work.ts: the house SVG written, read back, and left as a path.
+       Once per session; only when no other steer went out this turn. */
+    let unshownNow = false;
+    if (
+      !stopped &&
+      !unknownNow &&
+      !steeredNow &&
+      !announcedNow &&
+      !runtime.nudgedUnshown &&
+      !endedAtOutputLimit(event.messages)
+    ) {
+      const path = unshownWork(event.messages);
+      if (path !== null) {
+        runtime.nudgedUnshown = true;
+        unshownNow = true;
+        pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'steer', cause: 'unshown-work' });
+        steerWhenIdle(ctx, unshownWorkNudge(path));
+      }
+    }
     /* A TURN THAT ENDS WITHOUT A WORD — see loop/silent-end.ts: the 4B's SHM
        turn ended on "1 command failed, thought for 23s" and nothing else. Once
        per session; only when no other steer went out this turn. */
@@ -4320,6 +4360,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       !unknownNow &&
       !steeredNow &&
       !announcedNow &&
+      !unshownNow &&
       !runtime.nudgedSilent &&
       !endedAtOutputLimit(event.messages)
     ) {
@@ -5795,6 +5836,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         const abs = isAbsolute(expanded) ? expanded : join(cwd, expanded);
         const times = (missesThisTurn.get(abs) ?? 0) + 1;
         missesThisTurn.set(abs, times);
+        /* This chat's own folder, mistyped (tools/misspelt-here.ts): said at once. */
+        const here = misspeltHereNote(abs, liveRoot());
+        if (here !== null) {
+          notes.push(here);
+          continue;
+        }
         if (times < 2) continue;
         const folder = dirname(abs.replace(/\/+$/, ''));
         let listing: string[] | null = null;

@@ -696,6 +696,13 @@
     "edit",
     "ls"
    ]
+  },
+  {
+   "name": "guide",
+   "summary": "Longer advice, one topic at a time: make, where, present, check, big, ask, files.",
+   "tools": [
+    "guide"
+   ]
   }
  ]
 }

@@ -399,6 +399,11 @@
    "parameters": "{\"type\":\"object\",\"properties\":{}}"
   },
   {
+   "name": "guide",
+   "description": "Longer advice, one topic at a time: make (which command makes what), where (Mac app, browser or their Chrome), present, check, big (plans, a team, later), ask, files. No topic lists them.",
+   "parameters": "{\"type\":\"object\",\"properties\":{\"topic\":{\"description\":\"make, where, present, check, big, ask, files, or all\",\"type\":\"string\"}}}"
+  },
+  {
    "name": "mac_click",
    "description": "mac_click tool",
    "parameters": "{\"type\":\"object\",\"properties\":{}}"

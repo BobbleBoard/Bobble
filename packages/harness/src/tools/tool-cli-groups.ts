@@ -142,6 +142,12 @@ export const TOOL_CLI_EXTRA_GROUPS: readonly CliGroupSpec[] = [
     summary: 'Read, write, edit and list files — the safe path, and the one that repairs itself.',
     tools: ['read', 'write', 'edit', 'ls'],
   },
+  /* The rules that used to ride every request, one topic at a time (guide-tool.ts). */
+  {
+    name: 'guide',
+    summary: 'Longer advice, one topic at a time: make, where, present, check, big, ask, files.',
+    tools: ['guide'],
+  },
 ];
 /** Every group the CLI offers: the capabilities, plus the extras above. */
 export const toolCliGroups = (): CliGroupSpec[] => [...CAPABILITIES, ...TOOL_CLI_EXTRA_GROUPS];

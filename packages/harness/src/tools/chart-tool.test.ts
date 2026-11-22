@@ -241,6 +241,8 @@ describe('chart — the tool', () => {
       values: '12, 19, 15, 22',
       highlight: '2024',
       unit: 'units',
+      // The help's own example, so it needs its source said (chart-example-data.ts).
+      note: 'Test data',
     });
     expect(r.isError).toBeFalsy();
     const text = r.content[0]?.text ?? '';
@@ -413,6 +415,7 @@ describe('chart_edit — every change a user asks for', () => {
     labels: ['2021', '2022', '2023', '2024'],
     values: [12, 19, 15, 22],
     style: { look: 'clean' },
+    note: 'Test data',
   };
   const made = () => {
     const { pi, tools } = collect();

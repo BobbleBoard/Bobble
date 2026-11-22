@@ -66,6 +66,30 @@ export function autoThinkingBudget(input: ThinkingBudgetInput): number {
 }
 
 /**
+ * ACT FIRST, THINK ON RESULTS (2026-11-22, on trial).
+ *
+ * The user: "prioritize acting and making corrections as mistakes come up
+ * rather than deliberating initially over choosing a path." SEEN: Spark spent
+ * ~10 minutes thinking before its first call on a texture request — the step
+ * whose last message is the user's has nothing to reason ABOUT yet but the
+ * request, and a long think there is choosing a path in the dark. Agentic work
+ * measured the same way: more deliberation before acting, fewer tasks solved,
+ * worst on small models (Cuadron et al. 2025, "The Danger of Overthinking").
+ *
+ * So the step that answers a user message gets a short budget (the budget
+ * message then turns the thought into a decision to act); a step that follows
+ * a tool result — real information — keeps the full one. `cap` unset: no change.
+ */
+export function actFirstBudget(
+  budget: number,
+  lastRole: string | undefined,
+  cap: number | undefined,
+): number {
+  if (cap === undefined || !Number.isFinite(cap) || cap <= 0 || lastRole !== 'user') return budget;
+  return Math.min(budget, Math.max(128, Math.trunc(cap)));
+}
+
+/**
  * The message to send: the user's own wording when they set one, otherwise
  * ours — never nothing, because a budget that runs out with no message cuts
  * the thought mid-sentence and the model has no cue to act.

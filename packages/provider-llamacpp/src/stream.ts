@@ -11,7 +11,11 @@
  * live server.
  */
 import { readFileSync } from 'node:fs';
-import { autoThinkingBudget, REASONING_BUDGET_MESSAGE } from '@bobble/inference/reasoning-budget';
+import {
+  actFirstBudget,
+  autoThinkingBudget,
+  REASONING_BUDGET_MESSAGE,
+} from '@bobble/inference/reasoning-budget';
 import { type BlindReason, blindNote } from '@bobble/inference/vision-launch';
 import { type TurnRoute, takeTurnRoute } from '@bobble/shared';
 import {
@@ -490,8 +494,51 @@ export function buildChatCompletionsRequest(
     maxTokens: options?.maxTokens ?? model.maxTokens,
     promptChars: JSON.stringify(messages).length + JSON.stringify(body.tools ?? []).length,
   });
+  /* Act first: a short think before the first call of a step that answers the
+     user (BOBBLE_FIRST_STEP_THINK=<tokens>, on trial; @bobble/inference actFirstBudget). */
+  const firstStep = process.env.BOBBLE_FIRST_STEP_THINK;
+  if (firstStep !== undefined && firstStep !== '') {
+    body.thinking_budget_tokens = actFirstBudget(
+      body.thinking_budget_tokens as number,
+      answersTheUser(messages as Array<{ role?: string; content?: unknown }>) ? 'user' : 'other',
+      Number(firstStep),
+    );
+  }
+  /* ...and every step after it: SEEN 11-22, the capped first step acted at 63 s and the
+     second step, back on the full budget, thought 40K characters (BOBBLE_STEP_THINK, on trial). */
+  const everyStep = Number(process.env.BOBBLE_STEP_THINK);
+  if (Number.isFinite(everyStep) && everyStep > 0) {
+    body.thinking_budget_tokens = Math.min(
+      body.thinking_budget_tokens as number,
+      Math.max(256, Math.trunc(everyStep)),
+    );
+  }
   body.reasoning_budget_message = REASONING_BUDGET_MESSAGE;
   return body;
+}
+
+/**
+ * Does this step answer the user — nothing but their message (and the harness's
+ * notes, which ride as user turns) since the last tool result? A tool's IMAGE
+ * also rides as a user turn ("[image returned by …]", above): that is a result,
+ * so the step after it is not a first step.
+ */
+export function answersTheUser(
+  messages: ReadonlyArray<{ role?: string; content?: unknown }>,
+): boolean {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const m = messages[i];
+    if (m === undefined) continue;
+    if (m.role === 'tool' || m.role === 'assistant') return false;
+    if (m.role === 'system') return true;
+    if (m.role === 'user') {
+      const c = m.content;
+      const first = Array.isArray(c) ? (c[0] as { text?: unknown } | undefined)?.text : c;
+      if (typeof first === 'string' && first.startsWith('[image returned by ')) return false;
+      return true;
+    }
+  }
+  return false;
 }
 
 // --- streaming -------------------------------------------------------------
