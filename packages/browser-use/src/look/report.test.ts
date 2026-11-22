@@ -181,3 +181,25 @@ describe('look — a drawing as words', () => {
     expect(t).toContain('g#sun: moves, changes size');
   });
 });
+
+describe('formatLook — a file that does not parse', () => {
+  it('says the parser error, not "a page, 0 wide" (the measured pelican)', () => {
+    const out = formatLook('pelican.svg', {
+      kind: 'parse-error',
+      message:
+        'This page contains the following errors: error on line 41 at column 7: Opening and ending tag mismatch: g line 30 and svg Below is a rendering of the page up to the first error.',
+    });
+    expect(out).toContain('pelican.svg does not parse');
+    expect(out).toContain('error on line 41 at column 7');
+    expect(out).not.toContain('Below is a rendering');
+    // Chrome's own text has no spaces between its sentences, and may arrive cut.
+    const tight = formatLook('b.svg', {
+      kind: 'parse-error',
+      message:
+        'This page contains the following errors:error on line 1 at column 103: Unexpected closing tagBelow is a rendering of the page up to th…',
+    });
+    expect(tight).toContain(
+      'b.svg does not parse, so nothing in it can be drawn or measured: error on line 1 at column 103: Unexpected closing tag\n',
+    );
+  });
+});

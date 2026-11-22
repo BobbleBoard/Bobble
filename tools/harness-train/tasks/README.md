@@ -5,6 +5,7 @@ headed runs in the app (`apps/desktop/tests/e2e/deep-tasks-probe.mjs`, `TASK_FIL
 
 | File | What it is |
 |---|---|
+| `suite.jsonl` | **The Bobble suite** (v1 target, `SUITE.md`): one task per merged category from the user's 290-task dump and game references, plus a corp tier and an impossible tier. Saturated on prosumer hardware = 1.0. |
 | `hard.jsonl` | **The hard eval bank**: zoom-and-extract from big contact sheets, rebuilding a table from a picture, animated and static pelican/heron SVGs. Add new hard tasks here. |
 | `design.jsonl` | Pages, drawings and decks, judged by `see` and the critic |
 | `pilot.jsonl` | The broad bank (110 everyday requests) the pilots trained on |

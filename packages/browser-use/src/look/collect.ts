@@ -30,6 +30,13 @@ export const COLLECT_LOOK = String.raw`(function () {
   function lum(c) { function f(v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); } return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); }
   function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
 
+  // A drawing (or XHTML) that does not parse: the browser shows its own error page,
+  // which read as "a page, 0 wide, nothing readable" (MEASURED 2026-11-22). Say why.
+  var perr = doc.getElementsByTagName('parsererror')[0];
+  if (perr) {
+    return JSON.stringify({ kind: 'parse-error', message: txt(perr.textContent, 400) });
+  }
+
   if (isSvg) {
     var svg = doc.documentElement;
     var vb = svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width ? svg.viewBox.baseVal : null;

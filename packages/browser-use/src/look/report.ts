@@ -72,7 +72,13 @@ export interface SvgLook {
   motion: { target: string; at: { x: number; y: number; w: number; h: number; o: number }[] }[];
 }
 
-export type LookData = PageLook | SvgLook;
+/** The file did not parse (an SVG with broken XML): the browser's own message. */
+export interface ParseErrorLook {
+  readonly kind: 'parse-error';
+  readonly message: string;
+}
+
+export type LookData = PageLook | SvgLook | ParseErrorLook;
 
 export interface LookExtras {
   /** Console errors and failed loads the backend saw. */
@@ -250,6 +256,14 @@ export function svgMargins(
 export function formatLook(file: string, d: LookData, extras: LookExtras = {}): string {
   const lines: string[] = [];
   const errors = extras.errors ?? [];
+  if (d.kind === 'parse-error') {
+    // Chrome's words: "This page contains the following errors: error on line 41 at
+    // column 7: … Below is a rendering of the page up to the first error."
+    const message = d.message
+      .replace(/^This page contains the following errors:\s*/i, '')
+      .replace(/\s*Below is a rendering[\s\S]*$/i, '');
+    return `${file} does not parse, so nothing in it can be drawn or measured: ${message}\nFix that line first, then look again.`;
+  }
   if (d.kind === 'svg') {
     const v = d.viewBox;
     const b = d.drawn;

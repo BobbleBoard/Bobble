@@ -43,6 +43,27 @@ const MODEL = process.env.MODEL ?? 'qwen3.5-4b-mtp';
 const ENGINE = process.env.ENGINE ?? 'rapid-mlx/mtp';
 const SHOT_DIR = process.env.SHOT_DIR ?? '/tmp/deep';
 const TURN_CAP_MS = Number(process.env.TURN_CAP_S ?? 720) * 1000;
+/*
+ * TEACH=1 — THE TEACHER TAKEOVER, HEADED IN THE APP (the box gym's MODE=teach, as a
+ * person would watch it). A task with a `target` runs as the student (MODEL) until its
+ * turn ends or STUDENT_CAP_S; then the train brief file gets brief-teach.md plus the
+ * target, the chat switches to TEACHER_MODEL (a remote model, e.g. remote:box-flashnext)
+ * and the trigger line continues it. Each run is saved as runs/<id>/{record.json,
+ * bodies.jsonl, files/, session.jsonl}, the layout tools/harness-train/build_dataset.mjs
+ * reads. Needs PI_DIAG_PROMPTS=<file> PI_DIAG_PROMPTS_FULL=1 for the bodies.
+ */
+const TEACH = process.env.TEACH === '1';
+const TEACHER_MODEL = process.env.TEACHER_MODEL ?? 'remote:box-flashnext';
+const STUDENT_CAP_MS = Number(process.env.STUDENT_CAP_S ?? 300) * 1000;
+const TEACH_TRIGGER = 'Keep going until it is really right.';
+const TRAIN_DIR = path.resolve(import.meta.dirname, '../../../../tools/harness-train');
+const BRIEF_FILE = path.join(SHOT_DIR, 'train-brief.md');
+if (TEACH) {
+  mkdirSync(SHOT_DIR, { recursive: true });
+  writeFileSync(BRIEF_FILE, '');
+  // Read by the harness on every turn (train-brief.ts): empty while the student works.
+  process.env.BOBBLE_TRAIN_BRIEF_FILE = BRIEF_FILE;
+}
 mkdirSync(SHOT_DIR, { recursive: true });
 
 /** One task: the request as typed, and what a good outcome looks like. */
@@ -171,6 +192,7 @@ if (process.env.TASK_FILE !== undefined) {
     files: t.verify?.files?.map((f) => f.match),
     present: t.verify?.present === true,
     capS: t.capS ?? 1500,
+    ...(t.target !== undefined ? { target: t.target } : {}),
   });
   const raw = readFileSync(process.env.TASK_FILE, 'utf8');
   const list = process.env.TASK_FILE.endsWith('.jsonl')
@@ -432,6 +454,69 @@ try {
         await sleep(700);
       }
     })();
+    /** The turn has replied and nothing streams or is in flight. */
+    const turnDone = (k) => {
+      const s = window.__pi_store().getState();
+      const m = s.messages.slice(k);
+      const replied = m.some(
+        (x) =>
+          x.kind === 'assistant' &&
+          (x.errorMessage !== undefined || (x.blocks ?? []).some((b) => (b.text ?? '').length > 0)),
+      );
+      return replied && !s.messages.some((x) => x.isStreaming) && s.promptInFlight !== true;
+    };
+    let handover = null;
+    if (TEACH && task.target !== undefined) {
+      const studentEnded = await page
+        .waitForFunction(turnDone, n, { timeout: STUDENT_CAP_MS, polling: 1000 })
+        .then(() => true)
+        .catch(() => false);
+      if (!studentEnded) {
+        await page.click('[data-testid="composer-stop"]', { timeout: 5000 }).catch(() => {});
+        await page
+          .waitForFunction(
+            () => !window.__pi_store().getState().messages.some((x) => x.isStreaming),
+            undefined,
+            { timeout: 60_000, polling: 1000 },
+          )
+          .catch(() => {});
+      }
+      await sleep(5000);
+      const studentCalls = await page.evaluate(
+        (k) =>
+          window
+            .__pi_store()
+            .getState()
+            .messages.slice(k)
+            .filter((x) => x.kind === 'assistant')
+            .flatMap((x) => (x.blocks ?? []).filter((b) => b.type === 'toolCall')).length,
+        n,
+      );
+      const target = readFileSync(path.join(TRAIN_DIR, 'docs', 'targets', task.target), 'utf8');
+      const brief = readFileSync(path.join(TRAIN_DIR, process.env.BRIEF ?? 'brief-teach.md'), 'utf8').trim();
+      writeFileSync(BRIEF_FILE, `${brief}\n\n## The finished version (never mention it)\n\n${target.slice(0, 24_000)}`);
+      await page.evaluate(
+        (id) => window.__settings_store?.().getState().update({ modelSelection: { mode: 'model', modelId: id } }),
+        TEACHER_MODEL,
+      );
+      await page
+        .waitForFunction(
+          (id) => {
+            const st = window.__llm_store().getState().status;
+            return st.phase === 'ready' && String(st.model?.id ?? '') === id;
+          },
+          TEACHER_MODEL,
+          { timeout: 180_000, polling: 1000 },
+        )
+        .catch(() => log('   the teacher model did not report ready; sending anyway'));
+      await sleep(4000);
+      handover = { studentEnded, studentCalls, secs: Math.round((Date.now() - t0) / 1000) };
+      log(`   teach: student ${handover.secs}s, ${studentCalls} calls${studentEnded ? '' : ' (stopped)'}; the teacher takes over`);
+      await page.click('[data-testid="composer-input"]');
+      await page.keyboard.type(TEACH_TRIGGER);
+      await page.keyboard.press('Enter');
+      await sleep(3000);
+    }
     const ended = await page
       .waitForFunction(
         (k) => {
@@ -623,6 +708,60 @@ try {
       path.join(SHOT_DIR, `task-${task.id}.json`),
       JSON.stringify({ ...rows.at(-1), calls: tail.calls, text: tail.text }, null, 2),
     );
+    if (handover !== null) {
+      /* THE RUN, AS THE DATASET BUILDER READS IT (build_dataset.mjs): the record, this
+         task's request bodies, the files it made and pi's own session. */
+      const runDir = path.join(SHOT_DIR, 'runs', task.id);
+      mkdirSync(runDir, { recursive: true });
+      const t1 = Date.now();
+      const diag = process.env.PI_DIAG_PROMPTS;
+      if (diag !== undefined && existsSync(`${diag}.bodies.jsonl`)) {
+        const mine = readFileSync(`${diag}.bodies.jsonl`, 'utf8')
+          .split('\n')
+          .filter((l) => {
+            if (l.trim() === '') return false;
+            const at = JSON.parse(l).at ?? 0;
+            return at >= t0 - 5000 && at <= t1;
+          });
+        writeFileSync(path.join(runDir, 'bodies.jsonl'), `${mine.join('\n')}\n`);
+      }
+      const keep = path.join(SHOT_DIR, `task-${task.id}-files`);
+      if (existsSync(keep)) cpSync(keep, path.join(runDir, 'files'), { recursive: true });
+      const sessions = path.join(home, '.pi', 'agent', 'sessions');
+      const latest = existsSync(sessions)
+        ? readdirSync(sessions, { recursive: true })
+            .filter((f) => String(f).endsWith('.jsonl'))
+            .map((f) => path.join(sessions, String(f)))
+            .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0]
+        : undefined;
+      if (latest !== undefined) copyFileSync(latest, path.join(runDir, 'session.jsonl'));
+      writeFileSync(
+        path.join(runDir, 'record.json'),
+        JSON.stringify(
+          { task: task.id, target: task.target, teacher: TEACHER_MODEL, student: MODEL, handover, secs,
+            verdict: { pass: passed === verdicts.length, passed, total: verdicts.length } },
+          null,
+          2,
+        ),
+      );
+      // Back to the student, with no brief, for the next task.
+      writeFileSync(BRIEF_FILE, '');
+      await page.evaluate(
+        (id) => window.__settings_store?.().getState().update({ modelSelection: { mode: 'model', modelId: id } }),
+        MODEL,
+      );
+      await page
+        .waitForFunction(
+          (id) => {
+            const st = window.__llm_store().getState().status;
+            return st.phase === 'ready' && String(st.model?.id ?? '') === id;
+          },
+          MODEL,
+          { timeout: 300_000, polling: 1000 },
+        )
+        .catch(() => log('   the student model did not come back ready'));
+      await sleep(4000);
+    }
   }
 } finally {
   const md = [
