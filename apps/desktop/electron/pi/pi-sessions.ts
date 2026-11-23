@@ -24,6 +24,7 @@ import { MANUAL_COMPACTION_FOCUS } from '@bobble/harness/compaction-focus';
 import { chatActivity } from '../activity/chat-activity';
 import { noteReplyTpsLines } from '../inference/reply-tps';
 import { takeVisionWant } from '../inference/vision-want';
+import { inheritChatWorkspace } from '../workspace/project-dir';
 import type { PiInvokeMap } from './contract';
 
 /** Structural slice of PiBridge used by the registry (tests inject fakes).
@@ -486,11 +487,25 @@ export function createPiSessions<S extends SessionSender>(deps: PiSessionsDeps<S
       const bridge = bridgeFor(sender);
       if (bridge === undefined) return { success: false, error: 'pi is not running' };
       try {
+        const fileOf = async (): Promise<string | null> => {
+          try {
+            const st = await bridge.send({ type: 'get_state' }, { timeoutMs: TIMEOUT_READ_MS });
+            return (st.data as { sessionFile?: string } | undefined)?.sessionFile ?? null;
+          } catch {
+            return null;
+          }
+        };
+        const before = await fileOf();
         const res = await bridge.send(
           { type: 'fork', entryId: req.entryId },
           { timeoutMs: TIMEOUT_MUTATE_MS },
         );
         const data = res.data as { text?: string; cancelled?: boolean };
+        // The fork is a new session file: it keeps the chat's folder (inheritChatWorkspace).
+        if (data.cancelled !== true && before !== null) {
+          const after = await fileOf();
+          if (after !== null) inheritChatWorkspace(before, after);
+        }
         return { success: true, text: data.text, cancelled: data.cancelled };
       } catch (error) {
         return { success: false, error: String(error) };

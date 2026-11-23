@@ -431,7 +431,7 @@ export function trimContextForOverflow(context: Context, tokensToRemove: number)
     const msg = out[i];
     if (msg === undefined || msg.role !== 'assistant' || i === lastAssistant) continue;
     let changed = false;
-    const content = msg.content.map((block) => {
+    const mapped = msg.content.map((block) => {
       if (removed >= tokensToRemove) return block;
       if (block.type === 'toolCall') {
         const r = elideArguments(block.arguments);
@@ -441,18 +441,22 @@ export function trimContextForOverflow(context: Context, tokensToRemove: number)
         changed = true;
         return { ...block, arguments: r.value as Record<string, unknown> };
       }
-      if (
-        block.type === 'thinking' &&
-        block.thinking.length > ARG_KEEP_CHARS &&
-        block.thinking !== OVERFLOW_THOUGHT_PLACEHOLDER
-      ) {
-        removed += estimateTokens(block.thinking) - estimateTokens(OVERFLOW_THOUGHT_PLACEHOLDER);
+      /*
+       * AN OLDER THOUGHT GOES WHOLE, WITH NO MARKER IN ITS PLACE. It used to become
+       * "[earlier thinking trimmed to fit context]" inside the model's own earlier
+       * turns, and a model imitates its own transcript: MEASURED 2026-11-22 (the user,
+       * Flash-Next), a turn's whole reply was that line. The same lesson as the elided
+       * argument above; a turn keeps its words and its calls.
+       */
+      if (block.type === 'thinking' && block.thinking.length > ARG_KEEP_CHARS) {
+        removed += estimateTokens(block.thinking);
         trimmedCount += 1;
         changed = true;
-        return { ...block, thinking: OVERFLOW_THOUGHT_PLACEHOLDER };
+        return null;
       }
       return block;
     });
+    const content = mapped.filter((b): b is (typeof msg.content)[number] => b !== null);
     if (changed) out[i] = { ...msg, content };
   }
 

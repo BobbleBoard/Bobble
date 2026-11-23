@@ -492,7 +492,11 @@ export function buildChatCompletionsRequest(
   body.thinking_budget_tokens = autoThinkingBudget({
     contextWindow: model.contextWindow,
     maxTokens: options?.maxTokens ?? model.maxTokens,
-    promptChars: JSON.stringify(messages).length + JSON.stringify(body.tools ?? []).length,
+    /* Pictures at their encoder cost, not their base64 (requestChars). MEASURED
+       2026-11-22 (the user, Flash-Next): after a few screenshots the raw JSON looked
+       like a full window, the budget fell to its floor and every thought was cut
+       almost at once — "I have thought about this long enough" and nothing else. */
+    promptChars: requestChars({ messages, tools: body.tools }),
   });
   /*
    * ACT FIRST, THINK ON RESULTS — on by default since 2026-11-22. Measured headed

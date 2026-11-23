@@ -209,6 +209,29 @@ function writeChatWorkspaces(map: ChatWorkspaceMap, home: string): void {
 }
 
 /**
+ * AN EDIT KEEPS ITS CHAT'S FOLDER.
+ *
+ * Editing a message forks pi's session (pi:fork), and pi writes the fork as a NEW
+ * session file. This map is keyed by session file, so the edited chat looked up a
+ * folder it had never had and got a fresh `<name>-2`, empty: MEASURED 2026-11-22, a
+ * motion-graphic chat edited mid-way showed "everything gone" in its canvas while its
+ * render sat untouched in `<name>/workspace`. The new file inherits the old file's
+ * folder; nothing is moved. Returns whether a mapping was made.
+ */
+export function inheritChatWorkspace(
+  fromFile: string,
+  toFile: string,
+  home: string = os.homedir(),
+): boolean {
+  if (fromFile === toFile || fromFile === '' || toFile === '') return false;
+  const map = readChatWorkspaces(home);
+  const dir = map[fromFile];
+  if (dir === undefined || map[toFile] === dir) return false;
+  writeChatWorkspaces({ ...map, [toFile]: dir }, home);
+  return true;
+}
+
+/**
  * The folder for a SAVED chat: its own, by the map; else the first of `base`,
  * `base-2`, … that no other chat's session is mapped to — and, for a chat that
  * is being REOPENED, an existing folder of its name that nobody is mapped to

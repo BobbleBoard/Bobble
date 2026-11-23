@@ -1407,6 +1407,29 @@ describe('the thinking cap on every reasoning request', () => {
     expect(body.reasoning_budget_message).toBe(REASONING_BUDGET_MESSAGE);
   });
 
+  it('keeps the full step budget in a chat holding big screenshots (2026-11-22)', () => {
+    // Six 1.2 MB pictures in a 64K window: their base64 alone is ~10M characters.
+    const shot = `data:image/png;base64,${'A'.repeat(1_600_000)}`;
+    const withShots = {
+      systemPrompt: 'sys',
+      messages: [
+        { role: 'user' as const, content: 'make the fighters', timestamp: 0 },
+        ...Array.from({ length: 6 }, (_, i) => ({
+          role: 'user' as const,
+          content: [
+            { type: 'text' as const, text: `look ${i}` },
+            { type: 'image' as const, data: shot.slice(22), mimeType: 'image/png' },
+          ],
+          timestamp: i + 1,
+        })),
+      ],
+    };
+    const model = { ...thinking(), contextWindow: 65_536 };
+    const body = buildChatCompletionsRequest(model, withShots) as Record<string, unknown>;
+    // Not the floor (512): the cap for a step answering the user (1,024) is what limits it.
+    expect(body.thinking_budget_tokens as number).toBeGreaterThan(512);
+  });
+
   it('rides on every request — models.json never marks a model as thinking', () => {
     const body = buildChatCompletionsRequest(makeModel(), ctx) as Record<string, unknown>;
     expect(typeof body.thinking_budget_tokens).toBe('number');

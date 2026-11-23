@@ -188,13 +188,13 @@ describe('trimContextForOverflow', () => {
     // The step the model is on stays whole; the person's words are never touched.
     expect(argsAt(5)).toEqual({ path: 'a.svg', content: svg });
     expect(context.messages[0]).toEqual(messages[0]);
-    // The older thoughts went with them (a thought is read before the call it leads to)…
+    // The older thoughts went with them (a thought is read before the call it leads to),
+    // WHOLE, with no marker left for the model to imitate (2026-11-22)…
     const first = context.messages[1];
     expect(
-      first?.role === 'assistant' && first.content[0]?.type === 'thinking'
-        ? first.content[0].thinking
-        : '',
-    ).toBe(OVERFLOW_THOUGHT_PLACEHOLDER);
+      first?.role === 'assistant' ? first.content.some((b) => b.type === 'thinking') : true,
+    ).toBe(false);
+    expect(JSON.stringify(context.messages)).not.toContain(OVERFLOW_THOUGHT_PLACEHOLDER);
     const again = { context };
     // …and when even that is not enough, whole older steps go (FLIP run 18),
     // a note in their place, the task and the step the model is on kept.

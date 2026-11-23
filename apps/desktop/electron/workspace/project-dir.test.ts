@@ -11,8 +11,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   bobbleProjectPath,
+  chatWorkspacesPath,
   conversationNameFrom,
+  inheritChatWorkspace,
   projectSlug,
+  readChatWorkspaces,
   resolveProjectDir,
 } from './project-dir';
 
@@ -290,5 +293,19 @@ describe('workspaceIn', () => {
     const old = mkdtempSync(join(tmpdir(), 'ws-old-'));
     wf(join(old, 'index.html'), '<p>old chat</p>');
     expect(workspaceIn(old)).toBe(old);
+  });
+});
+
+describe('inheritChatWorkspace — an edit keeps its chat’s folder (2026-11-22)', () => {
+  it('maps the fork’s new session file to the folder its base had', () => {
+    const home = mkdtempSync(join(tmpdir(), 'inherit-'));
+    mkdirSync(join(home, '.bobble'), { recursive: true });
+    const dir = join(home, 'Bobble', 'make-a-motion', 'workspace');
+    writeFileSync(chatWorkspacesPath(home), JSON.stringify({ '/s/base.jsonl': dir }));
+    expect(inheritChatWorkspace('/s/base.jsonl', '/s/fork.jsonl', home)).toBe(true);
+    expect(readChatWorkspaces(home)['/s/fork.jsonl']).toBe(dir);
+    // Nothing to inherit, or nothing new: no change.
+    expect(inheritChatWorkspace('/s/none.jsonl', '/s/x.jsonl', home)).toBe(false);
+    expect(inheritChatWorkspace('/s/base.jsonl', '/s/fork.jsonl', home)).toBe(false);
   });
 });
