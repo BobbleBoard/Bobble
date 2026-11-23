@@ -24,6 +24,7 @@ import { MANUAL_COMPACTION_FOCUS } from '@bobble/harness/compaction-focus';
 import { chatActivity } from '../activity/chat-activity';
 import { noteReplyTpsLines } from '../inference/reply-tps';
 import { takeVisionWant } from '../inference/vision-want';
+import { recordChatParent } from '../workspace/chat-parents';
 import { inheritChatWorkspace } from '../workspace/project-dir';
 import type { PiInvokeMap } from './contract';
 
@@ -501,10 +502,15 @@ export function createPiSessions<S extends SessionSender>(deps: PiSessionsDeps<S
           { timeoutMs: TIMEOUT_MUTATE_MS },
         );
         const data = res.data as { text?: string; cancelled?: boolean };
-        // The fork is a new session file: it keeps the chat's folder (inheritChatWorkspace).
+        /* The fork is a new session file: it keeps the chat's folder (inheritChatWorkspace)
+           and its place in the chat's row (recordChatParent — pi's own header link is lost
+           when pi is restarted onto the fork before its file is written). */
         if (data.cancelled !== true && before !== null) {
           const after = await fileOf();
-          if (after !== null) inheritChatWorkspace(before, after);
+          if (after !== null) {
+            inheritChatWorkspace(before, after);
+            recordChatParent(after, before);
+          }
         }
         return { success: true, text: data.text, cancelled: data.cancelled };
       } catch (error) {

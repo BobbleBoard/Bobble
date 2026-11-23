@@ -147,17 +147,28 @@ function callArgsFor(group: readonly AssistantMsg[], callId: string | undefined)
 const RECORDED = new Set<string>();
 
 /**
- * The picture a call READ, when it read one by an absolute path — the `read`
- * tool on a .png, say. Relative paths are left out: the thread has no sure
- * folder to resolve them against here, and a broken preview is worse than none.
+ * The picture a call's result carried, or the picture it READ by an absolute path.
+ *
+ * A `read` of a .png shows its file (relative paths are left out: the thread has no
+ * sure folder to resolve them against here, and a broken preview is worse than none).
+ *
+ * ANY OTHER CALL WHOSE RESULT CARRIED A PICTURE SHOWS IT TOO. The user (2026-11-22):
+ * "why is [screenshot attached below] sometimes written as opposed to rendering the
+ * screenshot". MEASURED in the Wordle chat: every `browser snapshot --visual` and `mac`
+ * screenshot run through bash had its image in the result (the model saw it), but this
+ * looked only at `read`, so the row showed the words and no picture.
  */
-function readPictureOf(
-  b: { name?: string; arguments?: unknown },
+function resultPictureOf(
+  b: { id?: string; name?: string; arguments?: unknown },
   result?: ToolResultMsg,
-): { path: string; src?: string } | null {
-  if (b.name !== 'read') return null;
+): { path: string; src?: string; name?: string } | null {
   // The picture the model was handed, whatever the path (a relative one, /tmp).
   const src = result?.images?.[0];
+  if (b.name !== 'read') {
+    if (src === undefined) return null;
+    // One per call: its own key, so two screenshots are never taken for one.
+    return { path: `result:${b.id ?? 'call'}`, src, name: 'Screenshot' };
+  }
   const args = (b.arguments ?? {}) as { path?: unknown; file_path?: unknown };
   const p =
     typeof args.path === 'string'
@@ -607,11 +618,11 @@ export function AssistantGroup({
            */
           const visuals: ChainVisual[] = [];
           const visualPaths = new Set<string>();
-          const addVisual = (path: string, src?: string): ChainVisual | null => {
+          const addVisual = (path: string, src?: string, name?: string): ChainVisual | null => {
             if (!VISUAL_EXT.test(path) && src === undefined) return null;
             const v = {
               path,
-              name: path.split('/').pop() ?? path,
+              name: name ?? path.split('/').pop() ?? path,
               ...(src !== undefined ? { src } : {}),
             };
             if (!visualPaths.has(path)) {
@@ -626,8 +637,8 @@ export function AssistantGroup({
             const records = recordsByCall?.get(b.id) ?? [];
             for (const item of media) if (item.kind === 'image') addVisual(item.path);
             for (const r of records) addVisual(r.path);
-            const read = readPictureOf(b, resultForBlock.get(b.id));
-            const readVisual = read === null ? null : addVisual(read.path, read.src);
+            const read = resultPictureOf(b, resultForBlock.get(b.id));
+            const readVisual = read === null ? null : addVisual(read.path, read.src, read.name);
             const mediaIn = media.filter((item) => placeOf('m', b.id, item.path) === 'inside');
             const recordsIn = records.filter((r) => placeOf('r', b.id, r.path) === 'inside');
             /*

@@ -167,7 +167,7 @@ const turn = async (label, text) => {
   let idleSince = null;
   while (Date.now() - t0 < 600_000) {
     const busy = await page
-      .locator('[data-testid="composer-stop"], [data-testid="composer-paused"]')
+      .locator('[data-testid="composer-stop"], [data-testid="session-stopped"]')
       .count();
     if (busy > 0) idleSince = null;
     else if (idleSince === null) idleSince = Date.now();

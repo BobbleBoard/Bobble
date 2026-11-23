@@ -222,7 +222,7 @@ try {
       pausedChat: { sessionFile: file, userText: 'Tell me about apples' },
     }));
   }, fileA);
-  await page.waitForSelector('[data-testid="composer-paused"]', { timeout: 8000 });
+  await page.waitForSelector('[data-testid="session-stopped"]', { timeout: 8000 });
   await page.waitForSelector('[data-testid="composer-resume"]', { timeout: 8000 });
   await page.screenshot({ path: path.join(OUT_DIR, '03-paused-resume.png') });
 

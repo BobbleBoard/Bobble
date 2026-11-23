@@ -21,7 +21,6 @@ import {
   IconButton,
   IconClose,
   IconPauseSolid,
-  IconPlaySolid,
   IconPlus,
   IconReturn,
   IconStopSolid,
@@ -47,7 +46,6 @@ import {
   newSession,
   pausePi,
   pendingInstructionsPreamble,
-  resumePausedChat,
   runBash,
   sendPrompt,
   unsendLastSend,
@@ -1609,15 +1607,8 @@ export function ChatComposer({
     setPendingStart(false);
     void pausePi();
   };
-  // A chat whose turn the user paused — drives the paused control cluster (the
-  // Pause button becomes a Resume ▶, an X stays to discard) shown once the chat
-  // has settled idle (nothing is streaming to interrupt).
-  const pausedChat = usePiStore((s) => s.pausedChat);
-  // Discard a paused turn: drop the resume affordance (the turn is already
-  // halted; the frozen partial reply stays in the thread as-is).
-  const discardPaused = (): void => {
-    usePiStore.setState({ pausedChat: null });
-  };
+  /* A paused or stopped turn is resumed from its card above the composer
+     (SessionStoppedCard) — the composer keeps Send, so a new message is one Enter away. */
   // The user #12: the primary placeholder is friendly for a first-timer — no
   // developer jargon in it. A single short line also stops the empty composer
   // from looking oversized (the old 3-line jargon overflowed and faded,
@@ -1919,31 +1910,6 @@ export function ChatComposer({
                   data-testid="composer-stop"
                 >
                   <IconStopSolid size={18} />
-                </IconButton>
-              </div>
-            ) : pausedChat !== null ? (
-              // Paused: the Pause button became a Resume ▶ IN PLACE, with text
-              // asking to resume; the X stays to discard (the user). Plain glyphs,
-              // as above.
-              <div className="flex items-center gap-0.5" data-testid="composer-paused">
-                <span className="mr-1 text-caption text-text-muted">Paused</span>
-                <IconButton
-                  aria-label="Resume this reply"
-                  variant="ghost"
-                  className="pd-composer-tool pd-composer-run-key"
-                  onClick={() => void resumePausedChat()}
-                  data-testid="composer-resume"
-                >
-                  <IconPlaySolid size={18} />
-                </IconButton>
-                <IconButton
-                  aria-label="Discard — don't resume this reply"
-                  variant="ghost"
-                  className="pd-composer-tool"
-                  onClick={() => discardPaused()}
-                  data-testid="composer-discard"
-                >
-                  <IconClose size={18} />
                 </IconButton>
               </div>
             ) : showSend ? (

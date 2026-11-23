@@ -74,6 +74,7 @@ import { WorkspaceLayoutToggle } from '../studio/WorkspaceLayoutToggle';
 import { useLayoutOf } from '../studio/workspace-layout';
 import { AdvancedParamsPanel } from './AdvancedParamsPanel';
 import { AskCard } from './AskCard';
+import { SessionStoppedCard } from './SessionStoppedCard';
 import { preloadFastestModel } from './auto-router';
 import { ChatComposer } from './ChatComposer';
 import { ChatThread } from './ChatThread';
@@ -1150,6 +1151,8 @@ export function ChatApp({
                     {/* Every question to the person — a permission, a yes/no, the
                   model's ask_user — as one card just above the composer. */}
                     <AskCard />
+                    {/* A turn that stopped before it was done: Resume, prominently. */}
+                    <SessionStoppedCard />
                     {/* Round-12 W2: the project (working-folder) chip moved OFF the
                   top of the composer into the sticking-out ComposerBar below the
                   input (mounted inside ChatComposer). */}

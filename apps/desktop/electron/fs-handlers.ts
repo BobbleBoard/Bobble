@@ -20,6 +20,7 @@ import { activeProjectFullAccess } from './project/project-main';
 import { sandboxBaseDir } from './sandbox';
 import { renderSessionMarkdown } from './session-export';
 import { createSessionTombstones } from './session-tombstones';
+import { parentOf, readChatParents } from './workspace/chat-parents';
 
 const HOME = os.homedir();
 
@@ -399,6 +400,8 @@ function listAllSessions(filterCwd?: string, query?: string): SessionSummary[] {
   const out: SessionSummary[] = [];
   // A deleted chat that pi wrote back is removed again before anyone sees it.
   tombstones.sweep();
+  // Forks whose header lost the link back (workspace/chat-parents.ts).
+  const parents = readChatParents(HOME);
   for (const p of listDir(SESSIONS_DIR)) {
     const dir = path.join(SESSIONS_DIR, p);
     if (statSafe(dir)?.isDirectory() !== true) continue;
@@ -407,6 +410,7 @@ function listAllSessions(filterCwd?: string, query?: string): SessionSummary[] {
       if (tombstones.has(path.join(dir, f))) continue;
       const summary = readSessionSummary(path.join(dir, f));
       if (summary === null) continue;
+      summary.parentSession = parentOf(summary.file, summary.parentSession, parents);
       if (!summary.cwd) summary.cwd = decodeCwd(p);
       summary.cwd = normalizeCwd(summary.cwd);
       if (!summary.cwdLabel) summary.cwdLabel = summary.cwd.replace(HOME, '~');

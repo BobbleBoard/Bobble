@@ -40,7 +40,7 @@ import {
 } from '../settings/engine-catalog';
 import { hostGpuOf } from '../settings/host-gpu';
 import { type CalibrationView, useLlmStore } from '../state/llm-store';
-import { pausePi } from '../state/pi-connect';
+import { pausePi, resumeAfterInterruption } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
 import { useSettingsStore } from '../state/settings-store';
 
@@ -549,9 +549,10 @@ export function useVisionSwitch(onNote?: (text: string | null) => void): {
          running yet — so it is relaunched too (the supervisor waits for the
          load to land); saved only, it came up the other way round. */
       if (status.serverRunning || status.phase === 'starting') {
-        if (busyTurn) await pausePi();
+        if (busyTurn) await pausePi('interrupted');
         const r = await relaunch();
         if (!r.success) onNote?.(r.error ?? 'could not relaunch the model');
+        else if (busyTurn) resumeAfterInterruption();
       }
     } finally {
       setSwitching(false);
@@ -724,19 +725,19 @@ export function EngineMenu() {
     setNote(null);
     // The server this turn is streaming from is about to be swapped out: pause
     // the reply first so it stays resumable rather than dying mid-sentence.
-    if (busyTurn) {
-      await pausePi();
-      setNote('Paused your reply — press ▶ in the composer to continue when calibration is done.');
-    }
+    if (busyTurn) await pausePi('interrupted');
     const res = await calibrate();
     if (!res.ok && res.error !== undefined && res.error !== 'cancelled') setNote(res.error);
+    // The reply paused for it carries on (or waits on its card when auto-resume is off).
+    if (busyTurn) resumeAfterInterruption();
   };
 
   const onUse = async (engine: string, spec: string) => {
     setNote(null);
-    if (busyTurn) await pausePi();
+    if (busyTurn) await pausePi('interrupted');
     const res = await switchProfile(engine, spec);
     if (!res.success) setNote(res.error ?? 'could not switch');
+    else if (busyTurn) resumeAfterInterruption();
   };
 
   return (

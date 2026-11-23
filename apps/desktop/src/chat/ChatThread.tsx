@@ -57,6 +57,7 @@ import {
   usePresentStore,
 } from '../state/present-store';
 import { useTurnPrefilling } from '../state/running-chats';
+import { isResumePrompt } from '../state/session-stopped';
 import { AssistantGroup } from './AssistantGroup';
 import { AttachedFileCard, AttachedPathCard } from './AttachedFileCard';
 import { baseName, splitAttachedFiles } from './attached-files';
@@ -1027,6 +1028,20 @@ export function ChatThread() {
               }
               if (item.kind === 'user') {
                 const message = item.message;
+                /* Resume's own message is not something the person said: a quiet
+                   line where the turn picked up again (state/session-stopped.ts). */
+                if (isResumePrompt(message.text)) {
+                  return (
+                    <div
+                      key={message.id}
+                      className="pd-resumed-line"
+                      data-user-turn={message.id}
+                      data-testid="resumed-line"
+                    >
+                      <span>Resumed</span>
+                    </div>
+                  );
+                }
                 const ordinal = userOrdinalById.get(message.id) ?? -1;
                 const group = branches[ordinal];
                 // A message with alternates shows a persistent ‹ n / m › switcher

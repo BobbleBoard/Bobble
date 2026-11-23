@@ -52,6 +52,7 @@ const DEFAULTS: DesktopSettings = {
   composerStyle: 'tucked',
   promptStyle: 'minimal',
   canvasFollowsWork: false,
+  autoResume: true,
   showComputerUseStatusPill: true,
   /*
    * ON BY DEFAULT — and they now MEAN something.

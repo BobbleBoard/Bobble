@@ -202,7 +202,7 @@ const turn = async (label, text) => {
   while (Date.now() - t0 < 900_000) {
     if (ttft === null && (await shape()).chars > before.chars) ttft = Date.now() - t0;
     const busy = await page
-      .locator('[data-testid="composer-stop"], [data-testid="composer-paused"]')
+      .locator('[data-testid="composer-stop"], [data-testid="session-stopped"]')
       .count();
     if (ttft !== null && busy === 0) break;
     await sleep(100);

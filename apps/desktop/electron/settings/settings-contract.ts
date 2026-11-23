@@ -423,6 +423,14 @@ export interface DesktopSettings extends FeatureSettings {
    */
   canvasFollowsWork: boolean;
   /**
+   * A turn cut off by something other than the person (the model server died, the
+   * remote box dropped, the model was switched or relaunched mid-reply) carries on
+   * by itself once it can. On by default — the user (2026-11-22): "Session Stopped
+   * … Auto resume on interruptions". A pause or a Stop the person pressed is never
+   * resumed for them.
+   */
+  autoResume: boolean;
+  /**
    * Draw the status pill beside the phantom cursor during computer use.
    *
    * The user: "remove the pill entirely via a setting 'show computer use status
@@ -602,6 +610,7 @@ export interface DesktopSettingsPatch extends FeatureSettingsPatch {
   composerStyle?: ComposerStyle;
   promptStyle?: PromptStyle;
   canvasFollowsWork?: boolean;
+  autoResume?: boolean;
   /** Full replacement per engine id; an absent id keeps its current config. */
   engineLaunch?: EngineLaunchSettings;
   portableKnobs?: Record<string, EngineFlagValue>;

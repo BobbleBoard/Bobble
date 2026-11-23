@@ -96,6 +96,16 @@ export interface PausedChat {
   sessionFile: string | null;
   /** The last user prompt, replayed by Resume. */
   userText: string;
+  /**
+   * Who stopped it. `user`: the person pressed Pause — it waits for them. `interrupted`:
+   * something else did (a failed reply, a model switch, the app closing mid-turn) —
+   * shown as "Session stopped", and carried on by itself when auto-resume is on.
+   */
+  reason: 'user' | 'interrupted';
+  /** Why, in words for the card (session-stopped.ts `stoppedReason`). */
+  why?: string;
+  /** When an auto-resume is armed, the time it fires (ms epoch) — the card counts down. */
+  autoAt?: number;
 }
 
 /**

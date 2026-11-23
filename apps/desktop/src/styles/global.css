@@ -7752,6 +7752,68 @@ body[data-media-expanded="true"] .pd-studio-compose {
   gap: 8px;
 }
 
+/* Where a stopped turn picked up again: a hairline with a quiet word on it. */
+.pd-resumed-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+}
+
+.pd-resumed-line::before,
+.pd-resumed-line::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--pd-border-subtle);
+}
+
+/*
+ * "Session stopped" (chat/SessionStoppedCard.tsx): the ask card's surface, one row —
+ * what happened on the left, Resume on the right — and the auto-resume switch under it.
+ */
+.pd-stopped-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pd-stopped-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pd-stopped-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.pd-stopped-actions .pd-btn--primary {
+  gap: 6px;
+}
+
+.pd-stopped-dismiss {
+  color: var(--pd-text-muted);
+}
+
+.pd-stopped-auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  color: var(--pd-text-secondary);
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+  cursor: pointer;
+}
+
 /* The question card takes the composer's width here, not its own 30rem. */
 .pd-ask-slot .pd-question {
   max-width: none;

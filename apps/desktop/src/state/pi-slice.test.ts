@@ -510,7 +510,7 @@ describe('queued-send drain across pause → resume', () => {
     usePiStore.setState({
       agent: { ...usePiStore.getState().agent, isStreaming: false },
       promptInFlight: false,
-      pausedChat: { sessionFile: '/s.jsonl', userText: 'summarize the run' },
+      pausedChat: { sessionFile: '/s.jsonl', userText: 'summarize the run', reason: 'user' },
     });
     expect(usePiStore.getState().queuedSends).toHaveLength(1);
 

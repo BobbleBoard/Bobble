@@ -53,6 +53,7 @@ const base: DesktopSettings = {
   composerStyle: 'tucked',
   promptStyle: 'minimal',
   canvasFollowsWork: false,
+  autoResume: true,
   showComputerUseStatusPill: true,
   engineLaunch: {},
   portableKnobs: {},

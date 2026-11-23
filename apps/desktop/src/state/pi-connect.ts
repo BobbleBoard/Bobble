@@ -37,6 +37,13 @@ import {
 } from './pi-slice';
 import { UNSAVED_CHAT, usePresentStore } from './present-store';
 import { useProjectStore } from './project-store';
+import {
+  AUTO_RESUME_DELAYS_MS,
+  isResumePrompt,
+  RESUME_PROMPT,
+  stoppedReason,
+  unfinishedTurn,
+} from './session-stopped';
 import { useSettingsStore } from './settings-store';
 import { appendOrMergeBlock, mutateAssistant } from './transcript-fold';
 
@@ -216,10 +223,13 @@ export function connectPi(): () => void {
     void window.piDesktop.invoke('pi:report-active-session', { sessionFile: file });
   });
 
+  const unsubscribeStopped = watchStoppedTurns();
+
   disconnect = () => {
     unsubscribe();
     unsubscribeQueue();
     unsubscribeSession();
+    unsubscribeStopped();
     disconnect = null;
   };
   return disconnect;
@@ -617,6 +627,12 @@ export async function sendPrompt(
   // show it" (the user). Safe because a server-load restart (restartPi) preserves the
   // local thread and does NOT bump the session epoch, so the echo survives the
   // ensureChatServerReady wait below.
+  /* A new message moves the chat on: a paused or stopped turn is no longer the thing
+     to resume (Resume itself cleared it before sending its own). */
+  if (!isResumePrompt(message) && usePiStore.getState().pausedChat !== null) {
+    cancelAutoResume();
+    usePiStore.setState({ pausedChat: null });
+  }
   usePiStore.getState().appendUser(message, imageDataUris, agentMessage);
   // What ⌘Z would take back, and how far it has got (see unsendLastSend).
   const mine: LastSend = {
@@ -998,6 +1014,7 @@ export async function stopRunningForQueue(): Promise<void> {
   // Lower the dispatch bridge (see {@link pausePi}) — this path exists PURELY to
   // let the queue through, and a stuck `promptInFlight` is exactly what stops the
   // drain from running.
+  cancelAutoResume();
   usePiStore.setState({ pausedChat: null, promptInFlight: false });
   await window.piDesktop.invoke('pi:abort', undefined);
 }
@@ -1014,12 +1031,16 @@ export async function stopRunningForQueue(): Promise<void> {
  * stays resident, which is what lets {@link resumePausedChat} continue the reply
  * TOKEN-EXACT rather than regenerate it.
  */
-export async function pausePi(): Promise<void> {
+export async function pausePi(reason: PausedChat['reason'] = 'user'): Promise<void> {
   const store = usePiStore.getState();
-  const lastUser = [...store.messages].reverse().find((m) => m.kind === 'user');
-  const userText = lastUser !== undefined && lastUser.kind === 'user' ? lastUser.text : '';
+  cancelAutoResume();
   usePiStore.setState({
-    pausedChat: { sessionFile: store.session?.sessionFile ?? null, userText },
+    pausedChat: {
+      sessionFile: store.session?.sessionFile ?? null,
+      userText: lastUserText(store.messages),
+      reason,
+      why: stoppedReason(null, reason),
+    },
     /*
      * RELEASE THE DISPATCH BRIDGE, ALWAYS.
      *
@@ -1112,40 +1133,60 @@ function reconstructMessages(
 
 let resumeCounter = 0;
 
-/** Re-run the last user prompt as a fresh pi turn (the pre-token-exact fallback),
- * dropping the frozen partial so the new reply replaces it under the same user
- * bubble. Used when there is no partial to continue. */
-async function regenerateFromPrompt(text: string): Promise<void> {
-  if (text.length === 0) return;
-  usePiStore.setState((s) => {
-    const messages = [...s.messages];
-    const last = messages[messages.length - 1];
-    if (last !== undefined && last.kind === 'assistant' && last.isStreaming !== true)
-      messages.pop();
-    return { messages, promptInFlight: true };
-  });
-  const epoch = usePiStore.getState().sessionEpoch;
-  await ensureChatServerReady();
-  if (usePiStore.getState().sessionEpoch !== epoch) {
-    usePiStore.setState({ promptInFlight: false });
-    return;
-  }
-  await window.piDesktop.invoke('pi:prompt', { message: text });
+/** The text of the chat's last message from the person ('' when there is none). */
+function lastUserText(messages: readonly ChatMsg[]): string {
+  const lastUser = [...messages]
+    .reverse()
+    .find((m) => m.kind === 'user' && !isResumePrompt(m.text));
+  return lastUser !== undefined && lastUser.kind === 'user' ? lastUser.text : '';
 }
 
 /**
- * Resume a paused chat by CONTINUING its partial reply TOKEN-EXACT. The pause
- * left the reply's KV resident on the llama-server slot; here we render the exact
- * `[system, ...history, user]` prompt and continue the frozen partial over the
- * raw `/completion` endpoint (via the separated llama.cpp adapter in main),
- * streaming the continuation tokens straight into the SAME assistant message —
- * so the reply seamlessly picks up where it stopped, no duplicate echo, no
- * regeneration. Falls back to re-running the prompt when there is no partial to
- * continue. A no-op if nothing is paused.
+ * Whether the frozen reply is a plain answer: the first and only step after the
+ * person's message, with no tool call in it. Only such a reply can be continued
+ * token-exact — the raw `/completion` path has no agent loop to run a tool in.
+ */
+function isPlainReply(messages: readonly ChatMsg[], partial: AssistantMsg): boolean {
+  if (partial.blocks.some((b) => b.type === 'toolCall')) return false;
+  const at = messages.findIndex((m) => m.kind === 'assistant' && m.id === partial.id);
+  for (let i = at - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m === undefined || m.kind === 'notice' || m.kind === 'bashExec') continue;
+    return m.kind === 'user';
+  }
+  return false;
+}
+
+/**
+ * Carry a stopped turn on through the agent: one short message ({@link RESUME_PROMPT}),
+ * drawn as a quiet "Resumed" line. pi leaves the aborted or failed step out of what the
+ * model reads, so the model goes on from the last step it finished — tools and all, on
+ * this Mac or on another computer.
+ */
+async function continueThroughAgent(): Promise<void> {
+  await sendPrompt(RESUME_PROMPT);
+}
+
+/**
+ * Resume a paused or stopped chat.
+ *
+ * A plain reply paused mid-answer on this Mac's own server is CONTINUED token-exact:
+ * the pause left its KV resident on the llama-server slot, so the exact
+ * `[system, ...history, user]` prompt plus the frozen partial goes over the raw
+ * `/completion` endpoint and the tokens stream into the SAME assistant message — the
+ * reply picks up where it stopped, no echo, no regeneration.
+ *
+ * Everything else goes on through the agent ({@link continueThroughAgent}): a turn
+ * with tool steps, a model on another computer, a reply that failed, a chat the app
+ * closed mid-turn — and a token-exact continuation that could not run or that asked
+ * for a tool. MEASURED (2026-11-22, Flash-Next on the Linux box): the token-exact
+ * path answered "no local model server is running", Resume was offered again, and
+ * pressing it did the same thing forever.
  */
 export async function resumePausedChat(): Promise<void> {
   const paused = usePiStore.getState().pausedChat;
   if (paused === null) return;
+  cancelAutoResume();
   usePiStore.setState({ pausedChat: null });
 
   /*
@@ -1156,31 +1197,47 @@ export async function resumePausedChat(): Promise<void> {
    * `pausePi` records the pause and shows Resume SYNCHRONOUSLY, but the abort it
    * fires settles a moment later — and until it does, the assistant row is still
    * `isStreaming`, which `frozenPartialAssistant` (correctly) refuses to
-   * continue. Resuming inside that window therefore fell through to
-   * `regenerateFromPrompt`: the whole turn thrown away and started again from
-   * the prompt, which is the opposite of seamless, and reads as "it didn't start
-   * again" because the token-exact continuation never happened.
-   *
-   * So wait for the row to actually freeze before deciding. Bounded — if the
-   * abort never lands, regenerating is still the right fallback — and it exits
-   * the instant the partial settles, so a normal resume stays immediate.
+   * continue. So wait for the row to actually freeze before deciding. Bounded,
+   * and it exits the instant the partial settles, so a normal resume stays
+   * immediate.
    */
   let partial = frozenPartialAssistant(usePiStore.getState().messages);
   for (let i = 0; i < 40 && partial === null; i++) {
     const msgs = usePiStore.getState().messages;
     const tail = [...msgs].reverse().find((m) => m.kind === 'assistant' || m.kind === 'user');
-    // No partial reply exists at all (paused before the model said anything):
-    // there is nothing to continue token-exact, so stop waiting immediately.
+    // No partial reply exists at all (paused before the model said anything).
     if (tail === undefined || tail.kind === 'user') break;
     await new Promise((r) => setTimeout(r, 25));
     partial = frozenPartialAssistant(usePiStore.getState().messages);
   }
-  if (partial === null) {
-    // Nothing to continue (empty/no assistant row) — regenerate.
-    await regenerateFromPrompt(paused.userText.trim());
-    return;
+  /* Only this Mac's own server holds the paused reply's KV, and only the chat's own
+     model may continue it: a reply from a model on another computer is never handed to
+     whatever local server happens to be up. */
+  const chatBase = (usePiStore.getState().agent.model as { baseUrl?: string } | null | undefined)
+    ?.baseUrl;
+  const onThisMac = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])[:/]/.test(chatBase ?? '');
+  const plain =
+    onThisMac &&
+    partial !== null &&
+    partial.stopReason !== 'error' &&
+    partial.blocks.length > 0 &&
+    isPlainReply(usePiStore.getState().messages, partial);
+  if (partial !== null && plain) {
+    const outcome = await continueTokenExact(partial);
+    if (outcome === 'done' || outcome === 'aborted' || outcome === 'moved') return;
   }
+  await continueThroughAgent();
+}
 
+/**
+ * The token-exact continuation of a frozen plain reply. `failed` (no server on this
+ * Mac, or it went away) and `tool` (the reply asked for a tool the raw path cannot
+ * run) hand over to the agent; `aborted` is a pause or Stop during it, which already
+ * set the right state; `moved` is a chat switch during it.
+ */
+async function continueTokenExact(
+  partial: AssistantMsg,
+): Promise<'done' | 'aborted' | 'failed' | 'tool' | 'moved'> {
   const store = usePiStore.getState();
   const messages = groundTruthMessages() ?? reconstructMessages(store.messages, partial.id);
   const partialBlocks = partialBlocksOf(partial);
@@ -1204,13 +1261,10 @@ export async function resumePausedChat(): Promise<void> {
    *
    * The resume runs over llama.cpp's RAW `/completion` endpoint, so — unlike a
    * normal turn — nothing upstream has separated reasoning from the answer or
-   * lifted tool calls out of their template envelope. Appending every token
-   * straight into a text block (what this used to do) is what made a reply paused
-   * mid-thought appear to close its thinking block on its own and spill the rest
-   * of the reasoning, a bare `</think>`, and any `<tool_call>{…}` markup into the
-   * visible answer. The splitter is seeded from the frozen partial the same way
-   * the partial itself is re-serialized for the server: a trailing thinking block
-   * means the reply was still inside `<think>` when it was paused.
+   * lifted tool calls out of their template envelope. The splitter is seeded from
+   * the frozen partial the same way the partial itself is re-serialized for the
+   * server: a trailing thinking block means the reply was still inside `<think>`
+   * when it was paused.
    */
   const splitter = createResumeSplitter({
     thinkingOpen: partial.blocks[partial.blocks.length - 1]?.type === 'thinking',
@@ -1224,11 +1278,9 @@ export async function resumePausedChat(): Promise<void> {
         }));
         continue;
       }
-      // A tool call in a continuation is shown as the CALL it is rather than as
-      // raw markup. It is not dispatched: this path talks to llama-server
-      // directly, outside pi, so there is no agent loop here to run a tool and
-      // feed the result back — the row is the honest record of what the model
-      // asked for.
+      // A tool call in a continuation is shown as the CALL it is, then the turn
+      // goes on through the agent, which can run it (this path talks to
+      // llama-server directly, outside pi, with no agent loop to run a tool in).
       const id = `resume-tc-${resumeId}-${++resumeToolSeq}`;
       usePiStore.setState((s) => ({
         messages: mutateAssistant(s.messages, partialId, (m) => ({
@@ -1247,6 +1299,7 @@ export async function resumePausedChat(): Promise<void> {
   });
 
   const epoch = store.sessionEpoch;
+  let outcome: 'done' | 'aborted' | 'failed' | 'tool' | 'moved' = 'done';
   try {
     const res = await window.piDesktop.invoke('pi:resume-continue', {
       resumeId,
@@ -1255,16 +1308,11 @@ export async function resumePausedChat(): Promise<void> {
       enableThinking,
       temperature,
     });
-    // A GENUINE failure (server down mid-stream) returns { success:false }: the
-    // partial stays in the thread and — unless the user switched chats — Resume is
-    // re-offered so they can retry, with no error toast. An abort (pause/stop)
-    // resolves { success:true, aborted:true } and already set the right
-    // paused/cleared state, so it is left alone.
-    if (res.success === false && usePiStore.getState().sessionEpoch === epoch) {
-      usePiStore.setState({
-        pausedChat: { sessionFile: paused.sessionFile, userText: paused.userText },
-      });
-    }
+    if (usePiStore.getState().sessionEpoch !== epoch) outcome = 'moved';
+    else if (res.success === false) outcome = 'failed';
+    else if ((res as { aborted?: boolean }).aborted === true) outcome = 'aborted';
+  } catch {
+    outcome = usePiStore.getState().sessionEpoch === epoch ? 'failed' : 'moved';
   } finally {
     off();
     // Release anything the splitter was holding back waiting for a marker the
@@ -1278,6 +1326,139 @@ export async function resumePausedChat(): Promise<void> {
       }));
     }
   }
+  if (outcome === 'done' && resumeToolSeq > 0) outcome = 'tool';
+  return outcome;
+}
+
+/*
+ * ── Session stopped: noticing it, and carrying on by itself ──────────────────
+ *
+ * A reply that FAILED (the model server died, the remote box dropped, a fetch failed
+ * after pi's own retries) is recorded as an interrupted stop the moment the chat
+ * settles: the card says "Session stopped" with Resume, and with auto-resume on
+ * (Settings, on by default) it carries on by itself after a short wait. The tries
+ * are capped per chat until a turn finishes cleanly, so a failure that keeps coming
+ * back waits for the person instead of looping.
+ *
+ * A chat OPENED with an unfinished last turn (the app closed mid-turn, or it failed
+ * while nobody was looking) shows the same card, and waits: the person left in the
+ * middle, so it is theirs to resume.
+ */
+let autoResumeTimer: ReturnType<typeof setTimeout> | null = null;
+const autoTriesBySession = new Map<string, number>();
+
+/** Stop a pending auto-resume (the card's Cancel, a pause, a send, a switch). */
+export function cancelAutoResume(): void {
+  if (autoResumeTimer !== null) clearTimeout(autoResumeTimer);
+  autoResumeTimer = null;
+  const p = usePiStore.getState().pausedChat;
+  if (p !== null && p.autoAt !== undefined) {
+    const { autoAt: _drop, ...rest } = p;
+    usePiStore.setState({ pausedChat: rest });
+  }
+}
+
+/** Arm the auto-resume for the viewed chat's interrupted stop, when allowed. */
+function scheduleAutoResume(): void {
+  const p = usePiStore.getState().pausedChat;
+  if (p === null || p.reason !== 'interrupted' || p.sessionFile === null) return;
+  if (useSettingsStore.getState().settings.autoResume === false) return;
+  const tries = autoTriesBySession.get(p.sessionFile) ?? 0;
+  const delay = AUTO_RESUME_DELAYS_MS[tries];
+  if (delay === undefined) return;
+  if (autoResumeTimer !== null) clearTimeout(autoResumeTimer);
+  autoTriesBySession.set(p.sessionFile, tries + 1);
+  const armed: PausedChat = { ...p, autoAt: Date.now() + delay };
+  usePiStore.setState({ pausedChat: armed });
+  autoResumeTimer = setTimeout(() => {
+    autoResumeTimer = null;
+    const s = usePiStore.getState();
+    // The same stop, still on screen (a switch or a send replaced or cleared it).
+    if (s.pausedChat !== armed) return;
+    if (s.agent.isStreaming || s.promptInFlight || s.resuming) return;
+    void resumePausedChat();
+  }, delay);
+}
+
+/**
+ * After an app-made interruption (a model switch, a relaunch, a calibration) is
+ * over: carry the paused reply on when auto-resume is on. A no-op for a pause the
+ * person made.
+ */
+export function resumeAfterInterruption(): void {
+  scheduleAutoResume();
+}
+
+/** Record the viewed chat's settled turn as stopped when it did not finish. */
+function noteSettledTurn(file: string): void {
+  const s = usePiStore.getState();
+  if (s.session?.sessionFile !== file || s.pausedChat !== null) return;
+  if (s.agent.isStreaming || s.promptInFlight || s.resuming || s.agent.retry != null) return;
+  if (s.bgRun !== null) return;
+  const turn = unfinishedTurn(s.messages);
+  if (turn === null) {
+    autoTriesBySession.delete(file);
+    return;
+  }
+  // A Stop or a pause is the person's (a pause already recorded itself); a send that
+  // never became a turn has its own handling (rejected-send, held-send).
+  if (turn.kind !== 'error') return;
+  usePiStore.setState({
+    pausedChat: {
+      sessionFile: file,
+      userText: lastUserText(s.messages),
+      reason: 'interrupted',
+      why: stoppedReason(turn, 'interrupted'),
+    },
+  });
+  scheduleAutoResume();
+}
+
+/** A chat just opened: an unfinished last turn shows the card (and waits). */
+function noteOpenedChat(file: string): void {
+  const s = usePiStore.getState();
+  if (s.session?.sessionFile !== file || s.pausedChat !== null) return;
+  if (s.agent.isStreaming || s.promptInFlight || s.resuming) return;
+  if (s.bgRun?.sessionFile === file) return;
+  const turn = unfinishedTurn(s.messages);
+  if (turn === null || turn.kind === 'aborted') return;
+  usePiStore.setState({
+    pausedChat: {
+      sessionFile: file,
+      userText: lastUserText(s.messages),
+      reason: 'interrupted',
+      why: stoppedReason(turn, 'interrupted'),
+    },
+  });
+}
+
+/** Watch the viewed chat settle (run ended, retries over) — see noteSettledTurn. */
+function watchStoppedTurns(): () => void {
+  let busyFile: string | null = null;
+  let settleTimer: ReturnType<typeof setTimeout> | null = null;
+  return usePiStore.subscribe((s) => {
+    const file = s.session?.sessionFile ?? null;
+    const busy = s.agent.isStreaming || s.promptInFlight || s.resuming || s.agent.retry != null;
+    if (busy) {
+      busyFile = file;
+      if (settleTimer !== null) clearTimeout(settleTimer);
+      settleTimer = null;
+      return;
+    }
+    if (busyFile === null || busyFile !== file) {
+      busyFile = null;
+      return;
+    }
+    const settled = busyFile;
+    busyFile = null;
+    /* pi says agent_end BEFORE it decides to retry a failed reply (its auto_retry_start
+       comes a moment later), so the decision waits for that to have been said. */
+    if (settleTimer !== null) clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      settleTimer = null;
+      noteSettledTurn(settled);
+    }, 1500);
+  });
 }
 
 export async function setModel(provider: string, modelId: string) {
@@ -1888,6 +2069,7 @@ function captureCurrentSession(): void {
     queuedSends: store.queuedSends,
     pausedChat: store.pausedChat,
   });
+  // (cancelAutoResume ran first, so a stored pause never carries a stale countdown.)
 }
 
 /** Point the store at the session we just switched to. `sessionFile` is set to
@@ -1988,6 +2170,8 @@ export async function switchSession(
 
   const bg = store.bgRun;
   const activeStreaming = store.agent.isStreaming || store.promptInFlight;
+  // An armed auto-resume belongs to the chat on screen; leaving it disarms it.
+  cancelAutoResume();
   instructionsArmed = false;
   // Switching to a real chat abandons any deferred (unsent) new chat.
   pendingNewSession = false;
@@ -2022,6 +2206,7 @@ export async function switchSession(
     // The viewed chat isn't the one streaming; drop its streaming flag for this view
     // (the bg run drives the sidebar spinner instead).
     setViewPointer(sessionPath, false);
+    noteOpenedChat(sessionPath);
     return { ok: true, truncated };
   }
 
@@ -2031,6 +2216,7 @@ export async function switchSession(
     invalidateInFlightSend();
     const { truncated } = await loadViewedThread(sessionPath);
     setViewPointer(sessionPath, false);
+    noteOpenedChat(sessionPath);
     return { ok: true, truncated };
   }
 
@@ -2059,6 +2245,7 @@ export async function switchSession(
   invalidateInFlightSend();
   const { truncated } = await loadViewedThread(sessionPath);
   setViewPointer(sessionPath);
+  noteOpenedChat(sessionPath);
 
   /*
    * The LAST switch wins. Clicking three chats quickly starts three of these,
