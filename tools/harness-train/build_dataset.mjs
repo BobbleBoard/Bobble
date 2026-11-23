@@ -49,6 +49,8 @@ const BRIEF_MARKS = [
 const TEACH_TRIGGER = 'Keep going until it is really right.';
 /* The reconstruction guard's refusal (packages/harness/src/tools/reconstruct-guard.ts). */
 const RECONSTRUCT_TOO_MUCH = 'Not run: that is too much at once.';
+/* The finished copy a reconstruction keeps in its sandbox (deep-tasks-probe reconstructBrief). */
+const REFERENCE_PATH = /(?:~|\$HOME|\/)\/?reference\//;
 /*
  * WORDS THAT GIVE THE TEACHER AWAY. Its brief carries the finished version and
  * says never to mention it; a step that does anyway would teach the student to
@@ -232,11 +234,22 @@ function conversation(runDir, mode) {
      too much of the finished project at once) never happened, as far as the example goes:
      its call and result go, and a reply left with nothing goes with its thinking. */
   if (mode === 'reconstruct') {
-    const refused = new Set(
-      messages
+    /* …and so does every command that opened the finished copy in the sandbox
+       (brief-reconstruct.md: `~/reference/<project>`), with its result. */
+    const argsOf = (c) =>
+      typeof c.function?.arguments === 'string'
+        ? c.function.arguments
+        : JSON.stringify(c.function?.arguments ?? {});
+    const refused = new Set([
+      ...messages
         .filter((m) => m.role === 'tool' && textOf(m.content).startsWith(RECONSTRUCT_TOO_MUCH))
         .map((m) => m.tool_call_id),
-    );
+      ...messages
+        .filter((m) => m.role === 'assistant' && Array.isArray(m.tool_calls))
+        .flatMap((m) => m.tool_calls)
+        .filter((c) => REFERENCE_PATH.test(argsOf(c)))
+        .map((c) => c.id),
+    ]);
     if (refused.size > 0) {
       messages = messages
         .filter((m) => !(m.role === 'tool' && refused.has(m.tool_call_id)))

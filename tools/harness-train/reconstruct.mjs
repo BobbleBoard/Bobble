@@ -106,15 +106,18 @@ export function convergence(madeDir, referenceDir) {
     const want = readFileSync(path.join(referenceDir, ref), 'utf8');
     const same = made.filter((f) => path.basename(f) === path.basename(ref));
     const pool = same.length > 0 ? same : made;
-    let best = { file: null, match: 0 };
+    let best = { file: null, match: 0, exact: false };
     for (const f of pool) {
-      const m = lineMatch(want, readFileSync(path.join(madeDir, f), 'utf8'));
-      if (m > best.match) best = { file: f, match: m };
+      const text = readFileSync(path.join(madeDir, f), 'utf8');
+      const m = lineMatch(want, text);
+      // Byte for byte, a final newline aside: what the brief asks for in the end.
+      const exact = text.replace(/\s+$/, '') === want.replace(/\s+$/, '');
+      if (m > best.match || (exact && !best.exact)) best = { file: f, match: m, exact };
     }
     return { reference: ref, ...best };
   });
   const match = Math.min(...files.map((f) => f.match));
-  return { files, match, exact: files.every((f) => f.match === 1) };
+  return { files, match, exact: files.every((f) => f.exact) };
 }
 
 /**

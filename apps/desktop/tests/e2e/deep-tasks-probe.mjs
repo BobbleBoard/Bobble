@@ -85,8 +85,16 @@ function reconstructBrief(reference) {
         `## ${f}\n\n\`\`\`${path.extname(f).slice(1)}\n${readFileSync(path.join(dir, f), 'utf8').trimEnd()}\n\`\`\``,
     )
     .join('\n\n');
+  /* The finished files on disk too (the user: "give it the entire original source in the
+     sandbox"), for measurements and the final byte-for-byte comparison; the builder cuts
+     every command that touches this folder. */
+  const refDir = `~/reference/${path.basename(reference)}`;
+  cpSync(dir, path.join(home, 'reference', path.basename(reference)), { recursive: true });
   const brief = readFileSync(path.join(TRAIN_DIR, 'brief-reconstruct.md'), 'utf8').trim();
-  return brief.replace('{FILES}', listing);
+  return brief
+    .replaceAll('{REF_DIR}', refDir)
+    .replace('{COUNT}', String(files.length))
+    .replace('{FILES}', listing);
 }
 
 /** One task: the request as typed, and what a good outcome looks like. */
@@ -620,8 +628,11 @@ try {
         const left = capMs - (Date.now() - t0);
         if (ws === null || left < 180_000) break;
         const c = convergence(ws, referenceDir);
-        log(`   reconstruct: ${Math.round(c.match * 100)}% matched after turn ${nudge + 1}`);
-        if (c.match >= Number(process.env.RECON_MATCH ?? 0.97)) break;
+        log(
+          `   reconstruct: ${Math.round(c.match * 100)}% matched${c.exact ? ', byte-exact' : ''} after turn ${nudge + 1}`,
+        );
+        const enough = process.env.RECON_MATCH;
+        if (c.exact || (enough !== undefined && c.match >= Number(enough))) break;
         await sleep(3000);
         const from = await page.evaluate(() => window.__pi_store().getState().messages.length);
         await page.click('[data-testid="composer-input"]');

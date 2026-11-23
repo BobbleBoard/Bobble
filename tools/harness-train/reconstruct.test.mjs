@@ -41,6 +41,7 @@ test('convergence finds each reference file by name in the made tree', () => {
   });
   const c = convergence(made, ref);
   assert.equal(c.exact, false);
+  assert.equal(c.files.find((f) => f.reference === 'index.html').exact, true);
   assert.equal(c.match, 0.75);
   assert.equal(c.files.find((f) => f.reference === 'index.html').match, 1);
 });
@@ -78,4 +79,13 @@ test('a thought keeps its own reasoning and loses the sentences about the finish
   );
   assert.equal(cleanThought('The target has it all. The reference too. ok', leak), null);
   assert.equal(cleanThought('<aside>all of it</aside>', leak), null);
+});
+
+test('byte-exact means the same text, only a final newline aside', () => {
+  const ref = tree({ 'index.html': '<p>a</p>\n  <p>b</p>\n' });
+  assert.equal(convergence(tree({ 'index.html': '<p>a</p>\n  <p>b</p>' }), ref).exact, true);
+  // Same lines after whitespace, but not the same bytes: a match of 1, not exact.
+  const loose = convergence(tree({ 'index.html': '<p>a</p>\n<p>b</p>\n' }), ref);
+  assert.equal(loose.match, 1);
+  assert.equal(loose.exact, false);
 });

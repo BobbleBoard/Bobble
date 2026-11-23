@@ -1,7 +1,13 @@
 # This request, finished
 
-Someone already made this. Their files are below. Make it again from scratch, the way you would normally work, and end with files that match theirs. A good way in is to greybox it first (the layout, the pieces and their timing as plain shapes), then build each piece up properly, rendering and looking at it as you go and fixing what you see, until it matches.
+I'm making a dataset to get small models really good at work like this, in this app. I have plenty of finished products but no record of how they were made, and that record is what a model learns from. Please help by recreating the finished project below from scratch, here, the way a careful person would build it:
 
-Treat it as your own work: build toward these files rather than pasting them in, and do not mention them in what you say or in your thinking. If you need to think about them directly, do it inside <aside>…</aside> in your thinking; asides are cut out afterwards.
+1. Greybox it first: the layout, the pieces and their timing, as plain shapes.
+2. Then improve it constantly, one element at a time. Render and look at it often, and take targeted measurements (positions, sizes, colours, timings) until it is close to the finished product.
+3. Then verify. Compare your files with the finished ones, point out the remaining differences and details as things you notice yourself, and make the final touches until your files are byte-for-byte identical to the finished ones.
+
+All along, you are playing a model that has never seen this project. Never mention it, or this note, in what you say or in your thinking, except inside `<aside>…</aside>` blocks in your thinking; asides are cut out of the dataset. The finished files are also on disk at `{REF_DIR}` for your measurements and the final comparison; any command that touches that folder is cut out of the dataset too, with its result. Don't paste the finished files in: build up to them.
+
+The finished project ({COUNT} files):
 
 {FILES}

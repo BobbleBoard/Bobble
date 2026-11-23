@@ -65,3 +65,24 @@ describe('a reconstruction is built, not pasted (2026-11-22)', () => {
     ).toBeGreaterThan(0.8);
   });
 });
+
+describe('the finished copy in the sandbox is for looking, not copying in', () => {
+  it('refuses cp, mv and a redirect from it, and lets diff and cat through', () => {
+    for (const c of [
+      'cp ~/reference/nyt-graph/compositions/nyt-chart.html compositions/',
+      'cd compositions && mv $HOME/reference/nyt-graph/index.html .',
+      'cat ~/reference/nyt-graph/index.html > index.html',
+    ]) {
+      expect(
+        reconstructRefusal(brief, 'bash', { command: c }, '/w')?.startsWith(RECONSTRUCT_TOO_MUCH),
+      ).toBe(true);
+    }
+    for (const c of [
+      'diff -u ~/reference/nyt-graph/index.html index.html',
+      'diff ~/reference/nyt-graph/index.html index.html > /dev/null 2>&1; echo $?',
+      'cat ~/reference/nyt-graph/compositions/nyt-chart.html | head -40',
+    ]) {
+      expect(reconstructRefusal(brief, 'bash', { command: c }, '/w')).toBeNull();
+    }
+  });
+});

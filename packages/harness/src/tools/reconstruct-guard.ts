@@ -20,6 +20,8 @@ import path from 'node:path';
 export const RECONSTRUCT_HEADING = '# This request, finished';
 /** The refusal's first words, which the dataset builder looks for. */
 export const RECONSTRUCT_TOO_MUCH = 'Not run: that is too much at once.';
+/** The finished copy a reconstruction keeps in its sandbox (`~/reference/<project>`). */
+const REFERENCE_PATH = /(?:~|\$HOME|\/)\/?reference\//;
 /** The most of the finished project one step may add. */
 const STEP_MAX = 0.25;
 /** A reference this small has no pieces to build up. */
@@ -99,6 +101,20 @@ export function reconstructRefusal(
   if (brief === null) return null;
   const ref = referenceLines(brief);
   if (ref === null) return null;
+  /* The finished copy in the sandbox (`~/reference/<project>`) is for looking and
+     measuring. A command that carries it into the work — cp, mv, a redirect — is a paste
+     the line count cannot see, and the dataset builder cuts every command that touches
+     that folder, so the files would appear from nowhere in the example. */
+  const command = (input as { command?: unknown } | null)?.command;
+  if (
+    toolName === 'bash' &&
+    typeof command === 'string' &&
+    REFERENCE_PATH.test(command) &&
+    (/(?:^|[\s;&|(])(?:cp|mv|rsync|ln|tee|install|ditto)\s/.test(command) ||
+      />{1,2}\s*(?!\/dev\/null|&)[^\s]/.test(command))
+  ) {
+    return `${RECONSTRUCT_TOO_MUCH} That folder is for looking and measuring; build the files yourself.`;
+  }
   if (stepShare(ref, toolName, input, root) <= STEP_MAX) return null;
   return `${RECONSTRUCT_TOO_MUCH} Rough it in first, then build it up a part at a time, looking at it as you go.`;
 }
