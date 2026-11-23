@@ -65,3 +65,17 @@ test('the largest step: a paste is one write holding most of the reference', () 
   ];
   assert.equal(largestStep(built, ref), 0.3);
 });
+
+test('a thought keeps its own reasoning and loses the sentences about the finished files', async () => {
+  const { cleanThought } = await import('./reconstruct.mjs');
+  const leak = /\b(?:the reference|the target)\b/i;
+  assert.equal(
+    cleanThought(
+      'Bars first, then the line. The reference uses 80px bars. I will rough in the axis.',
+      leak,
+    ),
+    'Bars first, then the line. I will rough in the axis.',
+  );
+  assert.equal(cleanThought('The target has it all. The reference too. ok', leak), null);
+  assert.equal(cleanThought('<aside>all of it</aside>', leak), null);
+});

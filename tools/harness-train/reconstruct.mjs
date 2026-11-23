@@ -15,6 +15,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+/* The reconstruction guard's refusal (packages/harness/src/tools/reconstruct-guard.ts). */
+export const RECONSTRUCT_TOO_MUCH = 'Not run: that is too much at once.';
 
 /** Thinking with its asides cut out (an unclosed one runs to the end). */
 export function stripAsides(text) {
@@ -22,6 +24,26 @@ export function stripAsides(text) {
     .replace(/<aside>[\s\S]*?(?:<\/aside>|$)/gi, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+/**
+ * A reconstruction's thought with the finished files taken out of it. MEASURED (run 2):
+ * Flash-Next never wrapped anything in <aside>, and named "the reference" or "the
+ * target" 54 times in its thinking. So the cut is made here too: asides first, then each
+ * sentence that names them (`leak`, the builder's LEAK). A thought left with less than
+ * `keep` of itself has lost its thread and is dropped whole (null).
+ */
+export function cleanThought(text, leak, keep = 0.4) {
+  const stripped = stripAsides(text);
+  if (stripped === '') return null;
+  const sentences = stripped.split(/(?<=[.!?])\s+|\n+/);
+  const kept = sentences.filter((s) => !leak.test(s));
+  const out = kept
+    .join(' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  if (out === '' || out.length < keep * stripped.length) return null;
+  return out;
 }
 
 /** How much of the thinking was aside, by characters (0 when there was none). */
@@ -143,13 +165,24 @@ export function report(runDir) {
   const thinkings = [];
   const messages = [];
   if (existsSync(session)) {
-    for (const line of readFileSync(session, 'utf8').split('\n')) {
-      if (line.trim() === '') continue;
-      const m = JSON.parse(line).message;
+    const lines = readFileSync(session, 'utf8')
+      .split('\n')
+      .filter((l) => l.trim() !== '')
+      .map((l) => JSON.parse(l).message);
+    // A step the reconstruction guard refused never reached the disk.
+    const refused = new Set(
+      lines
+        .filter((m) => m?.role === 'toolResult')
+        .filter((m) =>
+          (m.content ?? []).some((c) => String(c.text ?? '').startsWith(RECONSTRUCT_TOO_MUCH)),
+        )
+        .map((m) => m.toolCallId),
+    );
+    for (const m of lines) {
       if (m?.role !== 'assistant') continue;
       for (const b of m.content ?? []) if (b.type === 'thinking') thinkings.push(b.thinking ?? '');
       const calls = (m.content ?? [])
-        .filter((b) => b.type === 'toolCall')
+        .filter((b) => b.type === 'toolCall' && !refused.has(b.id))
         .map((b) => ({ function: { name: b.name, arguments: b.arguments ?? {} } }));
       messages.push({ role: 'assistant', tool_calls: calls });
     }

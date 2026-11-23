@@ -583,26 +583,54 @@ try {
       await page.keyboard.press('Enter');
       await sleep(3000);
     }
-    const ended = await page
-      .waitForFunction(
-        (k) => {
-          const s = window.__pi_store().getState();
-          const m = s.messages.slice(k);
-          /* An error ends a turn too: MEASURED 2026-10-22, a "Compute error"
+    const turnEnd = (from, ms) =>
+      page
+        .waitForFunction(
+          (k) => {
+            const s = window.__pi_store().getState();
+            const m = s.messages.slice(k);
+            /* An error ends a turn too: MEASURED 2026-10-22, a "Compute error"
              turn showed its problem card at once and this waited out the cap. */
-          const replied = m.some(
-            (x) =>
-              x.kind === 'assistant' &&
-              (x.errorMessage !== undefined ||
-                (x.blocks ?? []).some((b) => (b.text ?? '').length > 0)),
-          );
-          return replied && !s.messages.some((x) => x.isStreaming) && s.promptInFlight !== true;
-        },
-        endFrom,
-        { timeout: capMs, polling: 1000 },
-      )
-      .then(() => true)
-      .catch(() => false);
+            const replied = m.some(
+              (x) =>
+                x.kind === 'assistant' &&
+                (x.errorMessage !== undefined ||
+                  (x.blocks ?? []).some((b) => (b.text ?? '').length > 0)),
+            );
+            return replied && !s.messages.some((x) => x.isStreaming) && s.promptInFlight !== true;
+          },
+          from,
+          { timeout: ms, polling: 1000 },
+        )
+        .then(() => true)
+        .catch(() => false);
+    let ended = await turnEnd(endFrom, capMs);
+    /*
+     * A RECONSTRUCTION GOES ON UNTIL IT MATCHES. MEASURED (run 2): the teacher said
+     * "Done" with its chart 73% of the way to the finished file — it stopped when it
+     * looked right. The same neutral line a teach run uses sends it on (the builder cuts
+     * the line and the premature "done" before it), up to RECON_NUDGES times while time
+     * is left.
+     */
+    if (reconstructing) {
+      const { convergence } = await import('../../../../tools/harness-train/reconstruct.mjs');
+      const referenceDir = path.join(TRAIN_DIR, 'docs', 'targets', task.reference);
+      for (let nudge = 0; ended && nudge < Number(process.env.RECON_NUDGES ?? 4); nudge++) {
+        const ws = await page.evaluate(() => window.__pi_workspace?.() ?? null);
+        const left = capMs - (Date.now() - t0);
+        if (ws === null || left < 180_000) break;
+        const c = convergence(ws, referenceDir);
+        log(`   reconstruct: ${Math.round(c.match * 100)}% matched after turn ${nudge + 1}`);
+        if (c.match >= Number(process.env.RECON_MATCH ?? 0.97)) break;
+        await sleep(3000);
+        const from = await page.evaluate(() => window.__pi_store().getState().messages.length);
+        await page.click('[data-testid="composer-input"]');
+        await page.keyboard.type(TEACH_TRIGGER);
+        await page.keyboard.press('Enter');
+        await sleep(3000);
+        ended = await turnEnd(from, left);
+      }
+    }
     watching = false;
     await cardWatch;
     /* A TURN AT THE CAP IS STOPPED, as a person would stop it. Left running, it

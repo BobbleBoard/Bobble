@@ -19,7 +19,7 @@ import { userInfo } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compactPrompt } from '../../packages/harness/src/prompt/compact-prompt.ts';
-import { report as reconstructReport, stripAsides } from './reconstruct.mjs';
+import { cleanThought, report as reconstructReport, stripAsides } from './reconstruct.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RUNS = (process.env.RUNS ?? '').split(',').filter(Boolean);
@@ -182,20 +182,27 @@ function conversation(runDir, mode) {
    * premature "done" just before it (a reply with no tool call — the early submission
    * the teacher then corrects). What the teacher said after it is checked for leaks.
    */
-  const trigger = messages.findIndex(
-    // startsWith: the app appends its <canvas_state> note to a user message.
-    (m) => m.role === 'user' && textOf(m.content).trim().startsWith(TEACH_TRIGGER),
-  );
-  if (trigger > 0) {
+  /* A reconstruction may be sent on more than once ("keep going" until it matches, the
+     probe's loop): every trigger goes, each with the premature "done" before it. */
+  for (let pass = 0; pass < 20; pass++) {
+    const trigger = messages.findIndex(
+      // startsWith: the app appends its <canvas_state> note to a user message.
+      (m) => m.role === 'user' && textOf(m.content).trim().startsWith(TEACH_TRIGGER),
+    );
+    if (trigger <= 0) break;
     const before = messages[trigger - 1];
     const doneClaim =
       before.role === 'assistant' &&
       !(Array.isArray(before.tool_calls) && before.tool_calls.length > 0);
     const after = messages.slice(trigger + 1);
-    const leaks = after.some(
-      (m) =>
-        m.role === 'assistant' && LEAK.test(`${textOf(m.content)} ${m.reasoning_content ?? ''}`),
-    );
+    // A teach run's teacher must not leak after the trigger (a reconstruction's thinking
+    // is cleaned below instead).
+    const leaks =
+      mode !== 'reconstruct' &&
+      after.some(
+        (m) =>
+          m.role === 'assistant' && LEAK.test(`${textOf(m.content)} ${m.reasoning_content ?? ''}`),
+      );
     if (leaks) return null;
     messages = [...messages.slice(0, doneClaim ? trigger - 1 : trigger), ...after];
   }
@@ -204,15 +211,22 @@ function conversation(runDir, mode) {
    * is checked for leaks once its asides are cut — the one place it may think about the
    * finished files — and a run that leaks anywhere else is dropped.
    */
+  /* What it says to the person must never name the finished files: such a run is
+     dropped. Its thinking is cleaned instead (cleanThought), sentence by sentence. */
   if (
     mode === 'reconstruct' &&
-    messages.some(
-      (m) =>
-        m.role === 'assistant' &&
-        LEAK.test(`${stripAsides(textOf(m.content))} ${stripAsides(m.reasoning_content ?? '')}`),
-    )
+    messages.some((m) => m.role === 'assistant' && LEAK.test(stripAsides(textOf(m.content))))
   ) {
     return null;
+  }
+  if (mode === 'reconstruct') {
+    messages = messages.map((m) => {
+      if (m.role !== 'assistant' || typeof m.reasoning_content !== 'string') return m;
+      const thought = cleanThought(m.reasoning_content, LEAK);
+      if (thought === null) stats.thoughtsDropped = (stats.thoughtsDropped ?? 0) + 1;
+      const { reasoning_content: _drop, ...rest } = m;
+      return thought === null ? rest : { ...rest, reasoning_content: thought };
+    });
   }
   /* A step the reconstruction guard refused (packages/harness/src/tools/reconstruct-guard.ts:
      too much of the finished project at once) never happened, as far as the example goes:
