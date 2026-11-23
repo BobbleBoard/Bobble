@@ -3932,7 +3932,6 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     const timing = (process.env.PI_ADV_DEBUG_TIMING ?? '').length > 0;
     /* A new turn deserves the full explanation again — the escalation is about
        one turn's refusal to take an answer, not a grudge. */
-    fencedWhileDriving = 0;
     missesThisTurn.clear();
     coercedRefusals = 0;
     // FIRST, before anything else: give the user the slot. Post-turn naming and
@@ -4553,7 +4552,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   }
 
   function admitToolCall(
-    event: { readonly toolName: string; readonly input: unknown },
+    event: { readonly toolName: string; readonly input: unknown; readonly toolCallId?: string },
     ctx: ExtensionContext | null,
   ): { block: true; reason: string } | undefined {
     /*
@@ -4667,7 +4666,19 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
               )
             : [],
         );
-        if (hang !== null) return { block: true, reason: hang };
+        /*
+         * …RUN IN THE BACKGROUND, NOT REFUSED (the user, 2026-11-22: "not allowed to
+         * run processes that are suspected to hang rather than them just being run as
+         * background commands that it can cancel at any time"). A command that would
+         * not return on its own — a window's main loop, a server — starts detached, as
+         * `background: true` does (withBackgroundOption), and the result says how to
+         * read and stop it.
+         */
+        if (hang !== null) {
+          (event.input as { background?: unknown }).background = true;
+          if (event.toolCallId !== undefined) backgroundedCalls.add(event.toolCallId);
+          pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'background', cause: 'would-hang' });
+        }
         /* A folder nested inside itself (sandbox-fs.ts `nestsOwnFolder`). */
         const ownRoot =
           runtime.workspaceRoot ?? (ctx !== null ? resolveWorkspaceRoot(ctx.cwd) : null);
@@ -5291,6 +5302,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   });
   /** Paths a call named that missed by a space lookalike, said in its result (by call id). */
   const lookalikeNotes = new Map<string, string>();
+  /** Bash calls started in the background because they would not have returned (wouldHang). */
+  const backgroundedCalls = new Set<string>();
   function fixLookalikePaths(
     event: { toolName: string; toolCallId: string; input: unknown },
     cwd: string | undefined,
@@ -5322,6 +5335,22 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       }
     }
   }
+  pi.on('tool_result', (event) => {
+    if (!backgroundedCalls.delete(event.toolCallId)) return;
+    const said = event.content.map((p) => (p.type === 'text' ? p.text : '')).join('');
+    const pid = /pid (\d+)/.exec(said)?.[1];
+    return {
+      content: [
+        ...event.content,
+        {
+          type: 'text' as const,
+          text:
+            '\n\n(That would not have returned on its own, so it runs in the background. Read ' +
+            `its output with \`tail\` on the log above; stop it with \`kill ${pid ?? '<pid>'}\`.)`,
+        },
+      ],
+    };
+  });
   pi.on('tool_result', (event) => {
     const note = lookalikeNotes.get(event.toolCallId);
     if (note === undefined) return;
@@ -5387,10 +5416,6 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     if (cli === null) return chrome ? 'the chrome_snapshot tool' : 'the mac_snapshot tool';
     return chrome ? `\`${cli}\`` : `\`${cli} --app "${app}"\``;
   }
-  /** File-tool refusals in THIS turn while an app was being driven — see the
-   * escalation in the tool_result hook. Reset per turn, not per session: a
-   * later turn deserves the full explanation again. */
-  let fencedWhileDriving = 0;
   /** Missing paths asked for this turn, by absolute path → times (failure-salience.ts). */
   const missesThisTurn = new Map<string, number>();
   /** Coerced write/edit refusals in THIS turn — see coercedWriteEscalation. */
@@ -5451,106 +5476,16 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       if (typeof app === 'string' && event.isError !== true) controlledApp = app;
     }
     /*
-     * A FILE TOOL REFUSED WHILE AN APP IS BEING DRIVEN IS NOT A PATH PROBLEM.
+     * NO "YOU ARE DRIVING AN APP" REWRITE OF FILE RESULTS (removed 2026-11-22).
      *
-     * MEASURED on a 4B asked to add a cone in Blender: it said "I can see
-     * Blender's start screen. I'll click on General", and then called `edit`
-     * with path "/testbed" and oldText "This is the root directory" — training
-     * residue, not a real path. It was refused, and the refusal explains where
-     * the workspace is, so it guessed another path. EIGHT times, without ever
-     * calling click.
-     *
-     * The refusal is right about the sandbox and useless here: the model does
-     * not want a different path, it wants the app. Naming the app it launched,
-     * and the command that acts on it, points at what it already said it meant
-     * to do. The sandbox message is left intact underneath — this is an extra
-     * sentence, not a replacement, because the fence still has to be explained
-     * to a model that really was trying to write a file.
+     * Once any app had launched, every later write or edit had a note appended, and
+     * from the third on its REAL result was replaced with "Nothing written to disk
+     * reaches <app>, and the task is in that window". MEASURED (the user, a fighting
+     * game): Blender made the assets, then every edit to the Godot scripts was told it
+     * could not help and the model never saw what its edits did. A task can use an app
+     * and files both; the redirect was restriction, not help. The narrower refusals of
+     * a write whose content is a tool call typed out (coerced-write.ts) stay.
      */
-    /*
-     * …AND THE SAME REDIRECT WHEN THE WRITE SUCCEEDS.
-     *
-     * This fired only on a sandbox REFUSAL, which meant it depended on where the
-     * workspace happened to be. MEASURED, matrix run 1: the workspace was
-     * writable, so five plan-and-notes files landed on disk and the model was
-     * told "Successfully wrote 136 bytes" each time — the dead end confirmed
-     * rather than corrected, while Chrome sat untouched for the whole run.
-     *
-     * A file written while driving an app is no closer to the task than a file
-     * refused, so the note is owed in both cases. The write still HAPPENS (the
-     * note is appended, nothing is destroyed) — only the blatant tool-call-shaped
-     * ones are blocked outright, up in the call hook.
-     */
-    if (FILE_TOOLS.has(event.toolName) && controlledApp !== null) {
-      const said = event.content.map((p) => (p.type === 'text' ? p.text : '')).join('');
-      const fenced = event.isError === true && /outside the workspace|Refusing to /.test(said);
-      /*
-       * EVERY OUTCOME, not two of the three.
-       *
-       * This gate first read "refused by the sandbox", then "refused, or
-       * succeeded" — and the case it still missed was the ordinary failure,
-       * which turned out to be the big one. MEASURED, matrix run 4 (Maps, 4B):
-       * 73 of 81 calls were `edit`, every one dying on `EISDIR` or `File not
-       * found`, which match neither the fence pattern nor success. So the
-       * redirect said nothing for 73 consecutive dead-end calls.
-       *
-       * Refused, failed, succeeded: none of them reach the window, so the note
-       * is owed in all three. `fenced` survives only to pick the wording.
-       */
-      {
-        const how = toolCliMode
-          ? `\`mac click --x <x> --y <y>\` (screen points, read off the screenshot)`
-          : 'the mac_click tool';
-        fencedWhileDriving += 1;
-        /*
-         * SAYING IT LOUDER IS NOT SAYING IT AGAIN.
-         *
-         * MEASURED on a Maps run: a 9B was refused, read the redirect, said in
-         * its own words "the system is telling me I'm driving the Maps app and
-         * should use mac commands directly" — and then wrote the file again.
-         * Twenty times, until the run was over. Repeating a paragraph that has
-         * demonstrably not worked is the harness talking to itself.
-         *
-         * So after the second one the sandbox explanation goes: it is advice
-         * for a model that genuinely wanted to write a file, and by the third
-         * refusal this is not that model. What is left is one sentence about
-         * the only thing that can make progress.
-         */
-        const note =
-          `\n\nYou are driving "${controlledApp}" right now. Writing or editing a file does ` +
-          `NOT do anything to it — nothing you put on disk reaches that window. Act on the ` +
-          `app itself: ${drivingHowTo()} to read it, then ${how}. If you just ` +
-          `said what you were about to click, click it.`;
-        if (fencedWhileDriving >= 3) {
-          /* Say what actually happened — all three outcomes reach here now, and
-             telling a model its failed edit "was written" (or that its written
-             file was "refused") teaches it something false about the run it is
-             in, which is the opposite of the point. */
-          const nth = `${fencedWhileDriving}${fencedWhileDriving === 3 ? 'rd' : 'th'}`;
-          const what = fenced
-            ? `Refused, for the ${nth} time this turn.`
-            : event.isError === true
-              ? `That failed, and it is the ${nth} file call this turn that could not have helped either way.`
-              : `That file was written, and it is the ${nth} one this turn that changes nothing.`;
-          return {
-            content: [
-              {
-                type: 'text',
-                text:
-                  `${what} Nothing written to disk reaches "${controlledApp}", and the ` +
-                  `task is in that window. Your next call must act on it — ${drivingHowTo()} ` +
-                  `to read it, then ${how} — or say plainly that you cannot.`,
-              },
-            ],
-          };
-        }
-        return {
-          content: event.content.map((part, i) =>
-            i === 0 && part.type === 'text' ? { ...part, text: `${part.text}${note}` } : part,
-          ),
-        };
-      }
-    }
     /* A math spec just written or edited is drawn there and then: the page, its capture and its checks (math-tool.ts drawWrittenSpec). */
     const isSpec = (abs: string) =>
       existsSync(abs) &&

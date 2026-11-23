@@ -1854,3 +1854,42 @@ describe('a whole-file rewrite through a bash heredoc gets the edit note (2026-1
     rmSync(cwd, { recursive: true, force: true });
   });
 });
+
+describe('a command that would not return runs in the background (2026-11-22)', () => {
+  it('is not refused: it is backgrounded, and the result says how to stop it', async () => {
+    const cwd = mkdtempSync(path.join(tmpdir(), 'pd-bg-'));
+    writeFileSync(path.join(cwd, 'app.py'), 'import tkinter\ntkinter.Tk().mainloop()\n');
+    const rig = makeRig({ cwd });
+    await startSession(rig);
+    const input: { command: string; background?: boolean } = {
+      command: `python3 ${path.join(cwd, 'app.py')}`,
+    };
+    const calls = await rig.fire('tool_call', {
+      type: 'tool_call',
+      toolName: 'bash',
+      toolCallId: 'bg1',
+      input,
+    });
+    const blocked = calls.find((r) => (r as { block?: boolean } | undefined)?.block === true) as
+      | { reason?: string }
+      | undefined;
+    expect(blocked?.reason ?? '').toBe('');
+    expect(input.background).toBe(true);
+    const results = await rig.fire('tool_result', {
+      type: 'tool_result',
+      toolName: 'bash',
+      toolCallId: 'bg1',
+      input,
+      content: [
+        { type: 'text', text: 'started in background (pid 4242), output: .logs/godot-ab12c.log' },
+      ],
+      isError: false,
+    });
+    const said = results
+      .flatMap((r) => (r as { content?: { text?: string }[] } | undefined)?.content ?? [])
+      .map((c) => c.text ?? '')
+      .join('\n');
+    expect(said).toContain('runs in the background');
+    expect(said).toContain('`kill 4242`');
+  });
+});
