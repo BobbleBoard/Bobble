@@ -815,5 +815,8 @@ describe('--output is --out where a tool takes `out`', () => {
   it('maps it, and never shadows a tool that really has `output`', () => {
     expect(resolveFlagName('output', { out: {}, brief: {} })).toBe('out');
     expect(resolveFlagName('output', { output: {} })).toBe('output');
+    // `mac key --key "shift+a"`: the model names the combo after what it presses.
+    expect(resolveFlagName('key', { combo: {} })).toBe('combo');
+    expect(resolveFlagName('key', { key: {}, combo: {} })).toBe('key');
   });
 });

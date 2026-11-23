@@ -40,6 +40,9 @@ class FakeBridge implements MacBridge {
   }
 }
 
+/** A picture of the whole 1000x1000 area at the origin: 0–1000 on it equals screen points. */
+const PICTURE = { path: '/tmp/p.png', base64: 'AAAA', rect: { x: 0, y: 0, w: 1000, h: 1000 } };
+
 const SNAP = (elements: unknown[] = [], pid = 4242) => ({
   app: 'TextEdit',
   pid,
@@ -199,32 +202,33 @@ describe('registerMacComputerUseTools', () => {
     expect(r.content[0]).toMatchObject({ type: 'image', data: 'BBBB' });
   });
 
-  it('a click right after a visual look is a point ON the picture; after a plain look it is screen points', async () => {
-    let withRect = true;
+  it('x,y are 0–1000 on the last picture the model was sent; with none, the click is refused', async () => {
     const bridge = new FakeBridge()
       .on('snapshot', () => ({
         ...SNAP([{ index: 1, role: 'AXButton', name: 'OK' }]),
-        screenshot: withRect
-          ? {
-              path: '/tmp/x.png',
-              base64: 'BBBB',
-              rect: { x: 244, y: 45, w: 1024, h: 822 },
-              inlineWidth: 512,
-              inlineHeight: 411,
-            }
-          : undefined,
+        screenshot: {
+          path: '/tmp/x.png',
+          base64: 'BBBB',
+          rect: { x: 244, y: 45, w: 1000, h: 800 },
+          inlineWidth: 512,
+          inlineHeight: 410,
+        },
       }))
       .on('click', () => ({ found: true }));
     const tools = collectTools(bridge);
+    // No picture yet: nothing to read a coordinate against.
+    const refused = await run(tools, 'mac_click', { x: 500, y: 500 });
+    expect((refused.content[0] as { text: string }).text).toContain('0–1000');
+    expect(bridge.lastParams('click')).toBeUndefined();
     await run(tools, 'mac_snapshot', { visual: true });
-    const r = await run(tools, 'mac_click', { x: 100, y: 50 });
-    // Half-size picture: (100, 50) on it is (244 + 200, 45 + 100) on screen.
-    expect(bridge.lastParams('click')).toMatchObject({ x: 444, y: 145 });
-    expect((r.content[0] as { text: string }).text).toContain('(100, 50) on the picture');
-    withRect = false;
+    const r = await run(tools, 'mac_click', { x: 500, y: 250 });
+    // The picture's middle across and a quarter down: rect.x + 0.5·w, rect.y + 0.25·h.
+    expect(bridge.lastParams('click')).toMatchObject({ x: 744, y: 245 });
+    expect((r.content[0] as { text: string }).text).toContain('(500, 250) on the picture');
+    // A plain text look does not take the picture away: it is still what the model saw.
     await run(tools, 'mac_snapshot', {});
-    await run(tools, 'mac_click', { x: 100, y: 50 });
-    expect(bridge.lastParams('click')).toMatchObject({ x: 100, y: 50 });
+    await run(tools, 'mac_click', { x: 0, y: 1000 });
+    expect(bridge.lastParams('click')).toMatchObject({ x: 244, y: 845 });
   });
 
   it('a picture asked for and not taken says why, first — and names the grant', async () => {
@@ -259,11 +263,14 @@ describe('registerMacComputerUseTools', () => {
   });
 
   it('click accepts explicit x,y coordinates', async () => {
-    const bridge = new FakeBridge().on('click', () => ({ ok: true }));
+    const bridge = new FakeBridge()
+      .on('snapshot', () => ({ ...SNAP(), screenshot: PICTURE }))
+      .on('click', () => ({ ok: true }));
     const tools = collectTools(bridge);
+    await run(tools, 'mac_snapshot', { visual: true });
     const r = await run(tools, 'mac_click', { x: 12, y: 34 });
     expect(details(r).ok).toBe(true);
-    expect(bridge.calls[0]).toMatchObject({ method: 'click', params: { x: 12, y: 34 } });
+    expect(bridge.lastParams('click')).toMatchObject({ x: 12, y: 34 });
   });
 
   it('type by index passes index+text; focused type omits index', async () => {
@@ -524,7 +531,7 @@ describe('registerMacComputerUseTools', () => {
   it('after launch, EVERY act stamps the controlled pid (unambiguous routing)', async () => {
     const bridge = new FakeBridge()
       .on('launch', () => LAUNCH_ACK)
-      .on('snapshot', () => SNAP([], 4242))
+      .on('snapshot', () => ({ ...SNAP([], 4242), screenshot: PICTURE }))
       .on('click', () => ({ found: true, mode: 'AXPress', background: true }))
       .on('key', () => ({ ok: true, background: true }))
       .on('scroll', () => ({ ok: true, background: true }));
@@ -763,24 +770,27 @@ describe('registerMacComputerUseTools', () => {
 
   it('aims a coordinate at the dialog UNTOUCHED — no correction toward the window', async () => {
     /* A sheet can extend past its parent window, and a panel can be a window of
-     * its own somewhere else entirely. Any clamping toward the controlled
-     * window's frame would send every click at a dialog into the document
-     * behind it, so the point must reach the helper exactly as given (the pid
-     * stamp is the aiming: the app hit-tests it against its OWN windows). */
+     * its own somewhere else entirely. The picture covers every surface, and a
+     * 0–1000 position on it must come out as exactly the screen point under it —
+     * never pulled toward the controlled window's frame (the pid stamp is the
+     * aiming: the app hit-tests the point against its OWN windows). */
+    const PIC = { x: 100, y: 60, w: 1000, h: 800 };
     const bridge = new FakeBridge()
-      .on('snapshot', () => SHEET_SNAP())
+      .on('snapshot', () => ({
+        ...SHEET_SNAP(),
+        screenshot: { path: '/tmp/s.png', base64: 'SSSS', rect: PIC },
+      }))
       .on('click', () => ({ found: true, mode: 'coordToPid', background: true }));
     const tools = collectTools(bridge);
-    await run(tools, 'mac_snapshot', {});
+    await run(tools, 'mac_snapshot', { visual: true });
 
-    const inSheet = { x: SHEET_RECT.x + 20, y: SHEET_RECT.y + 20 };
-    await run(tools, 'mac_click', inSheet);
-    expect(bridge.lastParams('click')).toMatchObject({ ...inSheet, pid: 4242 });
-
-    // ...and a point OUTSIDE the parent window is not pulled back into it.
-    const faraway = { x: DOC_RECT.x + DOC_RECT.w + 500, y: DOC_RECT.y + DOC_RECT.h + 400 };
-    await run(tools, 'mac_click', faraway);
-    expect(bridge.lastParams('click')).toMatchObject({ ...faraway, pid: 4242 });
+    const screenX = SHEET_RECT.x + 20;
+    const screenY = SHEET_RECT.y + 20;
+    await run(tools, 'mac_click', {
+      x: ((screenX - PIC.x) / PIC.w) * 1000,
+      y: ((screenY - PIC.y) / PIC.h) * 1000,
+    });
+    expect(bridge.lastParams('click')).toMatchObject({ x: screenX, y: screenY, pid: 4242 });
   });
 
   it('degrades silently for a helper that reports no windows/dialog at all', async () => {
@@ -1357,7 +1367,7 @@ describe('Chrome work never takes the app the model chose away from it', () => {
               app: 'Google Chrome',
               screenshot: { path: '/tmp/c.png', base64: 'CCCC' },
             }
-          : SNAP([{ index: 3, role: 'AXTextArea', name: 'body' }], 555),
+          : { ...SNAP([{ index: 3, role: 'AXTextArea', name: 'body' }], 555), screenshot: PICTURE },
       )
       .on('key', () => ({ ok: true, background: true }))
       .on('type', () => ({ found: true }))
@@ -1747,13 +1757,13 @@ describe('Chrome work leaves Chrome under control whichever route did it — and
   });
 });
 
-describe('a --visual click maps the picture the helper actually sent', () => {
-  it('uses the image’s own size when the helper sent no inline copy', async () => {
+describe('a coordinate is on the picture, whatever size that picture was sent at', () => {
+  it('0–1000 maps over the rect the picture covers, with or without an inline copy', async () => {
     const bridge = new FakeBridge()
       .on('snapshot', () => ({
         ...SNAP([OK_BUTTON]),
-        // The composite at native pixels: the inline encoding failed, so the full-size
-        // PNG went instead — 2000×1600 pixels of a 1000×800-point rect.
+        // The composite at native pixels (the inline encoding failed): 2000×1600
+        // pixels of a 1000×800-point rect. The pixel size is irrelevant.
         screenshot: {
           path: '/tmp/x.png',
           base64: 'PPPP',
@@ -1766,7 +1776,7 @@ describe('a --visual click maps the picture the helper actually sent', () => {
       .on('click', () => ({ found: true }));
     const tools = collectTools(bridge);
     await run(tools, 'mac_snapshot', { app: 'TextEdit', visual: true });
-    await run(tools, 'mac_click', { x: 1000, y: 800 });
+    await run(tools, 'mac_click', { x: 500, y: 500 });
     // The middle of the picture is the middle of the rect.
     expect(bridge.lastParams('click')).toMatchObject({ x: 600, y: 500 });
   });

@@ -57,12 +57,11 @@ describe('an app that tells Accessibility nothing', () => {
     expect(text).not.toContain('request a screenshot');
   });
 
-  it('gives the window geometry, so a point read off the image maps to the screen', () => {
+  it('tells the model coordinates are 0–1000 on the picture, never screen points', () => {
     const text = formatMacSnapshot(snap({ windowBounds: { x: 100, y: 60, w: 1200, h: 800 } }));
-    expect(text).toContain('x=100');
-    expect(text).toContain('y=60');
-    expect(text).toContain('w=1200');
-    expect(text).toContain('h=800');
+    expect(text).toContain('0–1000');
+    expect(text).not.toContain('screen points');
+    expect(text).not.toContain('x=100');
   });
 
   it('still lists elements normally when Accessibility DOES answer', () => {
@@ -438,8 +437,9 @@ describe('the rect a coordinate is read against', () => {
       }),
     );
     expect(text).toContain('A DIALOG IS OPEN');
-    expect(text).toContain('Image bounds (screen points): x=100 y=60 w=900 h=720');
-    expect(text).toContain('Dialog bounds (screen points): x=300 y=180 w=560 h=320');
+    // The dialog's frame, on the same 0–1000 scale as the picture's own coordinates.
+    expect(text).toContain('Dialog on the picture (0–1000): x 222–844, y 167–611');
+    expect(text).not.toContain('screen points');
   });
 });
 

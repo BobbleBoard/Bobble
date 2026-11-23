@@ -431,12 +431,8 @@ async function launchApp(name: string, background = true): Promise<MacLaunchAck>
     // toggle instead of hunting for the right binary. Once per session.
     if (!promptedTcc) {
       promptedTcc = true;
-      tccCache = null;
-      try {
-        await getHelper().request('promptGrants');
-      } catch {
-        /* helper unavailable — the check already degraded */
-      }
+      lastAccessibilityPromptAt = Date.now();
+      await askForAccessibility();
     }
     /* Screen Recording alone is enough to FIND the window: the window server
        lists it. Returning here with no pid meant the phantom, the monitor and
@@ -705,6 +701,31 @@ function brakeRefusal(): string | null {
   return `The user pressed Stop, so Mac control is off. Do not retry: say what you had done to ${named} and ask whether to carry on.`;
 }
 
+/**
+ * ASK macOS FOR ACCESSIBILITY, AS THE APP THE PERSON WILL SEE IN THE LIST.
+ *
+ * The installed Bobble never asked: the only request went through the helper,
+ * and a request made by a child process does not put "Bobble" in the Privacy &
+ * Security list or raise the system's own dialog (the app and the helper are
+ * separate TCC clients). `isTrustedAccessibilityClient(true)` is the app asking
+ * for itself — the dialog with its "Open System Settings" button — so the grant
+ * is made to the thing named Bobble. The helper is asked too, so it is
+ * registered if it needs its own entry.
+ */
+async function askForAccessibility(): Promise<void> {
+  try {
+    systemPreferences.isTrustedAccessibilityClient(true);
+  } catch (err) {
+    log.warn('accessibility prompt failed', { error: String(err) });
+  }
+  try {
+    tccCache = null;
+    await getHelper().request('promptGrants');
+  } catch {
+    /* the app's own request above is the one that matters */
+  }
+}
+
 /** The acts macOS drops without a word when Accessibility is not granted. */
 const ACT_METHODS: ReadonlySet<MacAgentMethod> = new Set<MacAgentMethod>([
   'click',
@@ -753,11 +774,7 @@ async function accessibilityRefusal(method: MacAgentMethod): Promise<string | nu
   if (status.accessibility) return null;
   if (Date.now() - lastAccessibilityPromptAt > ACCESSIBILITY_PROMPT_EVERY_MS) {
     lastAccessibilityPromptAt = Date.now();
-    try {
-      await getHelper().request('promptGrants');
-    } catch {
-      /* the sentence below still tells the person where to go */
-    }
+    await askForAccessibility();
   }
   return (
     'Nothing was clicked or typed: Bobble does not have the Accessibility permission, and macOS ' +

@@ -299,6 +299,12 @@ const FLAG_ALIASES: Readonly<Record<string, readonly string[]>> = {
    * was named from its brief, and the model then presented a name it guessed.
    */
   out: ['output', 'outfile', 'out-file', 'output-file'],
+  /*
+   * `mac key --key "shift+a"`: the combo is `--combo`, a model names it after
+   * what it is pressing, and the refusal that listed the real flag cost a turn
+   * the model then spent on osascript. The word it reaches for resolves.
+   */
+  combo: ['key', 'keys', 'shortcut', 'chord', 'keystroke'],
 };
 
 /** Resolve one flag name onto a schema property, or return it unchanged. */

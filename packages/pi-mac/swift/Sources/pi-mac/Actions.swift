@@ -244,20 +244,15 @@ func postClickToPid(_ pid: pid_t, x: Double, y: Double) {
     return ev
   }
   /*
-   * THE REAL POINTER, BORROWED FOR THE LENGTH OF THE CLICK.
-   *
-   * MEASURED in Blender, with the window named on every event: the move arrived
-   * at the target, and the press arrived at the USER'S pointer — Blender, like
-   * GLFW / SDL / Qt shells, asks the system where the cursor is when a button
-   * goes down instead of trusting the event. The click then landed wherever the
-   * person's mouse happened to be, which on a canvas app is the wrong place or
-   * the right one by luck. AppKit hit-tests the event's own location and does
-   * not care, so the borrow is harmless to them: the pointer is parked on the
-   * target for the ~130 ms of the click and put straight back, with the
-   * physical mouse disassociated meanwhile so a hand on it cannot drag the
-   * pointer off the target mid-press. No focus changes hands.
+   * THE REAL POINTER IS NEVER TOUCHED. Background control means the person's
+   * pointer stays theirs: nothing here warps, parks or borrows it, however the
+   * target app reads input. MEASURED in Blender: its move events honour the
+   * event's own location, but its button-down reads the SYSTEM pointer, so a
+   * pointer-free click lands under the person's mouse rather than at the
+   * target. That is a property of such apps (GHOST, like GLFW/SDL shells), and
+   * the answer to it is to say so (the tool's result does), never to take the
+   * mouse. AppKit apps hit-test the event and are unaffected.
    */
-  let borrowed = borrowPointer(to: pt)
   stamp(
     CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: pt, mouseButton: .left),
     pressed: false)?.postToPid(pid)
@@ -269,15 +264,12 @@ func postClickToPid(_ pid: pid_t, x: Double, y: Double) {
   stamp(
     CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: pt, mouseButton: .left),
     pressed: true)?.postToPid(pid)
-  usleep(25_000)
-  returnPointer(borrowed)
 }
 
 /// A drag delivered to `pid`: press at `from`, glide to `to` through eased
 /// intermediate drag events, release. Same discipline as `postClickToPid` — the
 /// events name their window (the one the press lands in, for every event, as
-/// AppKit does), and the real pointer is parked on each point as it moves,
-/// because Blender-style apps read the system cursor, not the event.
+/// AppKit does), and the real pointer is never touched.
 func postDragToPid(
   _ pid: pid_t, from: CGPoint, to: CGPoint, durationMs: Int = 450, button: String = "left"
 ) {
@@ -304,7 +296,6 @@ func postDragToPid(
     if click { ev.setIntegerValueField(.mouseEventClickState, value: 1) }
     return ev
   }
-  let borrowed = borrowPointer(to: from)
   stamp(
     CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: from, mouseButton: mouseButton),
     at: from, click: false)?.postToPid(pid)
@@ -323,7 +314,6 @@ func postDragToPid(
     let t = Double(i) / Double(steps)
     let e = t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2
     let p = CGPoint(x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e)
-    CGWarpMouseCursorPosition(p)
     if let ev = stamp(
       CGEvent(mouseEventSource: src, mouseType: dragType, mouseCursorPosition: p, mouseButton: mouseButton),
       at: p, click: true)
@@ -341,36 +331,6 @@ func postDragToPid(
     CGEvent(mouseEventSource: src, mouseType: upType, mouseCursorPosition: to, mouseButton: mouseButton),
     at: to, click: true)
   up?.postToPid(pid)
-  usleep(25_000)
-  returnPointer(borrowed)
-}
-
-/// Where the user's pointer was, so it can be put back.
-struct BorrowedPointer {
-  let saved: CGPoint
-}
-
-/// Park the real pointer on `pt`. A hand actively moving the mouse is given a
-/// moment to settle first (bounded) rather than being fought for the cursor.
-func borrowPointer(to pt: CGPoint) -> BorrowedPointer? {
-  guard let saved = CGEvent(source: nil)?.location else { return nil }
-  var waited = 0
-  while waited < 400,
-    CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .mouseMoved) < 0.12
-  {
-    usleep(40_000)
-    waited += 40
-  }
-  CGAssociateMouseAndMouseCursorPosition(0)
-  CGWarpMouseCursorPosition(pt)
-  usleep(25_000)
-  return BorrowedPointer(saved: saved)
-}
-
-func returnPointer(_ b: BorrowedPointer?) {
-  guard let b else { return }
-  CGWarpMouseCursorPosition(b.saved)
-  CGAssociateMouseAndMouseCursorPosition(1)
 }
 
 /// The frontmost normal window of `pid` under a screen point — the window a
@@ -552,8 +512,9 @@ func performPress(_ el: AXUIElement, x: Double, y: Double, targetPid: pid_t?) ->
     postClickToPid(pid, x: x, y: y)
     return ("coordToPid", true)
   }
-  withCoordinateLock { postClick(x: x, y: y) }
-  return ("coord", false)
+  // No app to deliver to: the only click left is a HID click, which MOVES THE
+  // PERSON'S POINTER. Background control never does that — refuse instead.
+  return ("noTarget", true)
 }
 
 /// Set an editable element's AX value directly (crisp for text fields, and

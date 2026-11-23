@@ -161,6 +161,9 @@ export interface MacSessionState {
 const WINDOW_FURNITURE = new Set([
   'close button',
   'full screen button',
+  // macOS puts this on a window that is being shared or recorded (our own capture) —
+  // window chrome, not something the app lists about itself.
+  'window sharing',
   'minimize button',
   'zoom button',
 ]);

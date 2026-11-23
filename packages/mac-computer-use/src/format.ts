@@ -166,6 +166,9 @@ export function isAxOpaque(snap: MacSnapshot): boolean {
 const WINDOW_FURNITURE = new Set([
   'close button',
   'full screen button',
+  // macOS puts this on a window that is being shared or recorded (our own capture) —
+  // window chrome, not something the app lists about itself.
+  'window sharing',
   'minimize button',
   'zoom button',
 ]);
@@ -446,9 +449,17 @@ export function snapshotRect(snap: MacSnapshot): MacRect | undefined {
   return snap.screenshot?.rect ?? snap.union ?? snap.windowBounds;
 }
 
-function rectLine(label: string, rect: MacRect | undefined): string {
-  if (rect === undefined) return '';
-  return `${label} (screen points): x=${rect.x} y=${rect.y} w=${rect.w} h=${rect.h}`;
+/** A box in 0–1000 picture coordinates: where something sits on the image the
+ * model was sent. */
+function normalizedBoxLine(label: string, box: MacRect, picture: MacRect): string {
+  if (picture.w <= 0 || picture.h <= 0) return '';
+  const n = (v: number, origin: number, size: number): number =>
+    Math.max(0, Math.min(1000, Math.round(((v - origin) / size) * 1000)));
+  return `${label} (0–1000): x ${n(box.x, picture.x, picture.w)}–${n(
+    box.x + box.w,
+    picture.x,
+    picture.w,
+  )}, y ${n(box.y, picture.y, picture.h)}–${n(box.y + box.h, picture.y, picture.h)}`;
 }
 
 /** Is an image actually going to ride along with this text? */
@@ -680,8 +691,9 @@ export function formatMacSnapshot(snap: MacSnapshot, view: MacSnapshotView = {})
   if (isAxOpaque(snap)) {
     const rect = snapshotRect(snap);
     const bounds = [
-      rectLine('Image bounds', rect),
-      dialog?.frame !== undefined ? rectLine('Dialog bounds', dialog.frame) : '',
+      dialog?.frame !== undefined && rect !== undefined
+        ? normalizedBoxLine('Dialog on the picture', dialog.frame, rect)
+        : '',
     ].filter((l) => l !== '');
     const body = hasImage(snap)
       ? [
@@ -689,18 +701,18 @@ export function formatMacSnapshot(snap: MacSnapshot, view: MacSnapshotView = {})
           'indexes to act on. The screenshot attached below IS your view of it.',
           '',
           'CONTROL THE APPLICATION VIA COORDINATES: read the window in the image and',
-          'pass x,y screen points to mac_click, text to mac_type, and combos to',
-          'mac_key. The image origin and size are given below, so a point you read',
-          'off the image maps directly onto the screen.',
+          "pass x,y to mac_click — each 0–1000, from the picture's left/top edge to its",
+          'right/bottom edge (500,500 is its centre) — text to mac_type, and combos to',
+          'mac_key. Coordinates are always on THIS picture, whatever its pixel size.',
         ]
       : [
           'This app does not expose its controls to Accessibility, and its window could',
           'not be captured either (Screen Recording may not be granted).',
           '',
-          'YOU CAN STILL DRIVE IT: mac_click takes x,y screen points anywhere in the',
-          'bounds below, mac_type types into its focused field, and mac_key sends key',
-          'combos — none of those need the picture. To see it as well, the user grants',
-          'Screen Recording in System Settings → Privacy & Security.',
+          'YOU CAN STILL DRIVE IT BY KEYBOARD: mac_type types into its focused field and',
+          'mac_key sends key combos. A click needs a picture to read x,y against (0–1000',
+          'across and down it), and there is none until the user grants Screen Recording',
+          'in System Settings → Privacy & Security.',
         ];
     /* A screen we RECOGNISE is worth naming: five anonymous rounded rectangles
        in a picture are a puzzle, and "this is the profile chooser" is not. */

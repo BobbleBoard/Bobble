@@ -54,6 +54,7 @@ import {
   type MacLaunchAck,
   type MacMenuAck,
   type MacMenuEntry,
+  type MacRect,
   type MacSnapshot,
   type MacTccStatus,
   type MacWindowInfo,
@@ -529,14 +530,41 @@ export function registerMacComputerUseTools(
    */
   let names = new Map<number, string>();
   /**
-   * The PICTURE the last look was, when it was a `--visual` one — its screen
-   * rect and its pixel size. The user (2026-09-23): the visual snapshot "just
-   * passes an image back", no text, so the offsets a text snapshot prints are
-   * not there to add; a coordinate click right after one is read straight off
-   * the picture and translated here. Any other look clears it.
+   * THE PICTURE THE MODEL WAS LAST SENT — what every x,y it gives is read against.
+   *
+   * The user: "coordinates should be 0–1000 based on exactly the image passed to
+   * the model." So a coordinate is never a screen point, a pixel or a window
+   * offset: it is a position on the picture, 0 at the left/top edge and 1000 at
+   * the right/bottom, whatever scaling or cropping that picture had. `rect` is
+   * the screen area the picture covers (the helper crops it to the app's
+   * windows), which is all the translation needs; `pid` ties it to the app it
+   * showed, so a coordinate is never read against another app's picture.
    */
-  let visualFrame: { x: number; y: number; w: number; h: number; iw: number; ih: number } | null =
+  let pictureFrame: { pid: number | undefined; x: number; y: number; w: number; h: number } | null =
     null;
+
+  function notePicture(pid: number | undefined, rect: MacRect | undefined): void {
+    pictureFrame =
+      rect !== undefined && rect.w > 0 && rect.h > 0
+        ? { pid, x: rect.x, y: rect.y, w: rect.w, h: rect.h }
+        : null;
+  }
+
+  /** A 0–1000 position on the last picture, as the screen point the helper needs.
+   * Null when there is no picture to read it against (the caller says so). */
+  function onPicture(nx: number, ny: number): { x: number; y: number } | null {
+    const f = pictureFrame;
+    if (f === null) return null;
+    const live = session.controlled();
+    if (f.pid !== undefined && live !== null && live.pid !== f.pid) return null;
+    const cx = Math.min(1000, Math.max(0, nx));
+    const cy = Math.min(1000, Math.max(0, ny));
+    return { x: Math.round(f.x + (cx * f.w) / 1000), y: Math.round(f.y + (cy * f.h) / 1000) };
+  }
+
+  const NO_PICTURE =
+    'x and y are positions on the last PICTURE you were sent (0–1000 across and down it), and ' +
+    'there is none for this app yet — take a mac_snapshot --visual first, or act by [index].';
 
   /** What an act should be remembered as: `clicked [7] "Save"`. */
   function actOn(verb: string, index: number): string {
@@ -592,8 +620,6 @@ export function registerMacComputerUseTools(
     page: SnapshotPage = {},
   ): Promise<MacSnapshot> {
     if (bridge === null) throw new Error('bridge unavailable');
-    // Any look replaces the last picture; a --visual look sets it again after.
-    visualFrame = null;
     const params: Record<string, unknown> = {};
     // Explicit app wins; otherwise target the CONTROLLED app (the one the model
     // launched / last snapshotted), falling back to frontmost only before any
@@ -700,6 +726,29 @@ export function registerMacComputerUseTools(
     const named = typeof params.app === 'string' ? params.app.trim().toLowerCase() : '';
     if (named !== '' && named !== session.controlled()?.app.trim().toLowerCase()) return params;
     return Object.assign(params, session.targetParams());
+  }
+
+  /**
+   * THE POINTER STAYS THE PERSON'S — and some apps cannot be clicked without it.
+   *
+   * Clicks and drags are delivered to the app alone and never move the real
+   * pointer. An app that draws its own UI (no Accessibility tree — Blender, game
+   * engines, GLFW/SDL shells) may read the SYSTEM pointer when a button goes
+   * down instead of the event's own position, and then the press lands under the
+   * person's mouse rather than at the target. MEASURED in Blender: moves arrive at
+   * the target, the button-down does not. The model hears it, so a click that
+   * did nothing is not retried forever and a stray one is not mistaken for a hit.
+   */
+  function pointerNote(): string {
+    const c = session.controlled();
+    if (c === null || c.visualOnly !== true) return '';
+    return (
+      `\n\nNote: ${c.app} draws its own interface (no Accessibility tree). Such apps sometimes ` +
+      'read the system pointer, not the click position — the press then lands under the ' +
+      "person's own mouse, or nowhere. Bobble never moves their pointer. LOOK at the result " +
+      '(mac_snapshot --visual): if nothing changed where you aimed, this app cannot be clicked ' +
+      'in the background — say so and use its keyboard shortcuts or ask the person, instead of retrying.'
+    );
   }
 
   /**
@@ -857,8 +906,7 @@ export function registerMacComputerUseTools(
           description:
             'Force a screenshot even when Accessibility answers (heavier). Default false — an ' +
             'app with no AX elements attaches one on its own. The image covers every window the ' +
-            'app has open, sheets and dialogs included, and the text gives the screen rect it ' +
-            'covers so a point read off it maps onto the screen.',
+            'app has open, sheets and dialogs included. Coordinates you then give are 0–1000 on it.',
         }),
       ),
       /* The user (2026-09-15): "add a flag / parameter to the computer use cli tool
@@ -870,9 +918,8 @@ export function registerMacComputerUseTools(
         Type.Boolean({
           description:
             'Return ONLY a picture of the app — no element list, no text. Use it to SEE: ' +
-            'layout, a chart, a canvas, what is drawn. Then click by x,y read straight off ' +
-            'that picture (its top-left is 0,0) — mac_click x/y right after a visual look ' +
-            'are pixels on it. For indexes, take a plain snapshot.',
+            'layout, a chart, a canvas, what is drawn. Then click by x,y read off that picture ' +
+            'as 0–1000 across and down it. For indexes, take a plain snapshot.',
         }),
       ),
     }),
@@ -907,7 +954,6 @@ export function registerMacComputerUseTools(
           const shotV = snapV.screenshot;
           const rect = shotV?.rect;
           if (shotV?.base64 === undefined || shotV.base64 === '' || rect === undefined) {
-            visualFrame = null;
             return textResult(
               snapV.permissions?.screenRecording === false
                 ? 'No picture could be taken: macOS has not granted Bobble Screen Recording (the ' +
@@ -918,29 +964,7 @@ export function registerMacComputerUseTools(
               { action: 'snapshot', ok: false, app: snapV.app, pid: snapV.pid },
             );
           }
-          /*
-           * THE SIZE OF THE PICTURE THAT WAS SENT. The inline copy is at points;
-           * when the helper could not make one it sends the full capture — at
-           * backing pixels, twice the points on a Retina display — with that
-           * size as width/height. Reading it as points put every click twice as
-           * far from the corner as the model aimed.
-           */
-          const sent = shotV as {
-            inlineWidth?: number;
-            inlineHeight?: number;
-            width?: number;
-            height?: number;
-          };
-          const sizeOf = (...sides: (number | undefined)[]): number | undefined =>
-            sides.find((s) => typeof s === 'number' && s > 0);
-          visualFrame = {
-            x: rect.x,
-            y: rect.y,
-            w: rect.w,
-            h: rect.h,
-            iw: sizeOf(sent.inlineWidth, sent.width) ?? rect.w,
-            ih: sizeOf(sent.inlineHeight, sent.height) ?? rect.h,
-          };
+          notePicture(snapV.pid, rect);
           /*
            * …EXCEPT WHEN NOTHING ELSE SAYS WHOSE PICTURE IT IS. A look that named
            * no app and landed on the user's front app — or on one carried over
@@ -969,7 +993,6 @@ export function registerMacComputerUseTools(
             },
           };
         }
-        visualFrame = null;
         const askedForPicture = params.screenshot === true;
         let snap = await snapshot(params.app, askedForPicture, page);
         if (!askedForPicture && isAxOpaque(snap)) {
@@ -1058,6 +1081,7 @@ export function registerMacComputerUseTools(
           { type: 'text', text: `${noPicture}${formatMacSnapshot(snap, view(landed))}${nearMiss}` },
         ];
         if (wantImage && shot?.base64 !== undefined && shot.base64 !== '') {
+          notePicture(snap.pid, shot.rect);
           content.push({
             type: 'image',
             data: shot.base64,
@@ -1113,13 +1137,16 @@ export function registerMacComputerUseTools(
       x: Type.Optional(
         Type.Number({
           description:
-            'x for a raw coordinate click; pass with y. Right after a --visual snapshot: pixels ' +
-            'on that picture (top-left 0,0). Otherwise screen points, read off a snapshot image ' +
-            'using the image bounds the snapshot prints.',
+            'x for a raw coordinate click; pass with y. A position on the LAST PICTURE you were ' +
+            'sent, 0–1000 from its left edge to its right (500 is the middle).',
         }),
       ),
       y: Type.Optional(
-        Type.Number({ description: 'Screen y (points) for a raw coordinate click; pass with x.' }),
+        Type.Number({
+          description:
+            'y for a raw coordinate click; pass with x. 0–1000 on the last picture, from its top ' +
+            'edge (0) to its bottom edge (1000).',
+        }),
       ),
       menu: Type.Optional(
         Type.String({
@@ -1149,17 +1176,15 @@ export function registerMacComputerUseTools(
         }
         if (typeof params.x === 'number' && typeof params.y === 'number') {
           /*
-           * RIGHT AFTER A --visual LOOK, x/y ARE PIXELS ON THAT PICTURE — the
-           * picture came with no text to say where it sits on screen, so the
-           * offset is added here rather than by the model.
+           * x/y ARE 0–1000 ON THE PICTURE THE MODEL WAS SENT (see pictureFrame);
+           * the screen point is worked out here, never by the model.
            */
-          const onPicture = visualFrame;
           const px = params.x;
           const py = params.y;
-          if (onPicture !== null) {
-            params.x = Math.round(onPicture.x + (px * onPicture.w) / onPicture.iw);
-            params.y = Math.round(onPicture.y + (py * onPicture.h) / onPicture.ih);
-          }
+          const at = onPicture(px, py);
+          if (at === null) return errResult('mac_click', NO_PICTURE);
+          params.x = at.x;
+          params.y = at.y;
           /*
            * THE POINT GOES THROUGH UNTOUCHED — no clamping, no nudging toward
            * the controlled window's frame.
@@ -1179,9 +1204,8 @@ export function registerMacComputerUseTools(
           // A point that hit nothing must not read like a point that worked.
           const miss = session.missAt(params.x, params.y);
           return textResult(
-            `Clicked at (${params.x}, ${params.y})${
-              onPicture !== null ? ` — (${px}, ${py}) on the picture` : ''
-            }.${backgroundNote(ack)}` +
+            `Clicked at (${px}, ${py}) on the picture.${backgroundNote(ack)}` +
+              pointerNote() +
               (miss === null ? '' : `\n\n${miss}`) +
               describeOpened(ack.dialog, ack.opened),
             {
@@ -1198,7 +1222,7 @@ export function registerMacComputerUseTools(
             return errResult(
               'mac_click',
               `"${visual.app}" exposes no Accessibility elements, so it has no indexes — pass x ` +
-                'and y (screen points read off the snapshot image) instead.',
+                'and y (0–1000 on the snapshot picture) instead.',
             );
           }
           return errResult('mac_click', 'provide an element index, or x and y');
@@ -1673,8 +1697,8 @@ export function registerMacComputerUseTools(
       'canvas-style apps (a 3D viewport, a node editor). Delivered to the controlled app alone; ' +
       "the app does not come to the front. The user's pointer is borrowed for about a second " +
       'and handed straight back.\n' +
-      'Name each end by its [index] from the last mac_snapshot, or by x,y (the same points a ' +
-      'mac_click takes).',
+      'Name each end by its [index] from the last mac_snapshot, or by x,y — positions on the last ' +
+      'picture you were sent, 0–1000 (the same as mac_click).',
     promptSnippet: 'Drag from one point to another in a Mac app',
     parameters: Type.Object({
       fromIndex: Type.Optional(
@@ -1684,13 +1708,17 @@ export function registerMacComputerUseTools(
         Type.Number({ description: 'End at this element [index] from the latest mac_snapshot.' }),
       ),
       fromX: Type.Optional(
-        Type.Number({ description: 'Start x (screen points); pass with fromY.' }),
+        Type.Number({ description: 'Start x, 0–1000 across the last picture; pass with fromY.' }),
       ),
       fromY: Type.Optional(
-        Type.Number({ description: 'Start y (screen points); pass with fromX.' }),
+        Type.Number({ description: 'Start y, 0–1000 down the last picture; pass with fromX.' }),
       ),
-      toX: Type.Optional(Type.Number({ description: 'End x (screen points); pass with toY.' })),
-      toY: Type.Optional(Type.Number({ description: 'End y (screen points); pass with toX.' })),
+      toX: Type.Optional(
+        Type.Number({ description: 'End x, 0–1000 across the last picture; pass with toY.' }),
+      ),
+      toY: Type.Optional(
+        Type.Number({ description: 'End y, 0–1000 down the last picture; pass with toX.' }),
+      ),
       button: Type.Optional(
         Type.Union([Type.Literal('left'), Type.Literal('right'), Type.Literal('middle')], {
           description:
@@ -1722,25 +1750,24 @@ export function registerMacComputerUseTools(
         );
       }
       try {
-        /* Right after a --visual look, coordinates are pixels on that picture —
-           the same mapping mac_click applies. */
-        const onPicture = visualFrame;
+        /* Coordinates are 0–1000 on the last picture, as for mac_click. */
         const map = (x: number | undefined, y: number | undefined) =>
-          onPicture !== null && typeof x === 'number' && typeof y === 'number'
-            ? {
-                x: Math.round(onPicture.x + (x * onPicture.w) / onPicture.iw),
-                y: Math.round(onPicture.y + (y * onPicture.h) / onPicture.ih),
-              }
-            : { x, y };
+          typeof x === 'number' && typeof y === 'number' ? onPicture(x, y) : null;
         const from = map(params.fromX, params.fromY);
         const to = map(params.toX, params.toY);
+        if (
+          (typeof params.fromX === 'number' && from === null) ||
+          (typeof params.toX === 'number' && to === null)
+        ) {
+          return errResult('mac_drag', NO_PICTURE);
+        }
         const ack = await bridge.request<MacActAck>(
           'drag',
           withTarget({
             ...(typeof params.fromIndex === 'number' ? { fromIndex: params.fromIndex } : {}),
             ...(typeof params.toIndex === 'number' ? { toIndex: params.toIndex } : {}),
-            ...(from.x !== undefined ? { fromX: from.x, fromY: from.y } : {}),
-            ...(to.x !== undefined ? { toX: to.x, toY: to.y } : {}),
+            ...(from !== null ? { fromX: from.x, fromY: from.y } : {}),
+            ...(to !== null ? { toX: to.x, toY: to.y } : {}),
             ...(typeof params.durationMs === 'number' ? { durationMs: params.durationMs } : {}),
             ...(typeof params.button === 'string' ? { button: params.button } : {}),
           }),
@@ -1760,7 +1787,7 @@ export function registerMacComputerUseTools(
             ack.fromY ?? params.fromY ?? '?',
           )}) to (${String(ack.toX ?? params.toX ?? '?')}, ${String(
             ack.toY ?? params.toY ?? '?',
-          )}).${backgroundNote(ack)} Re-snapshot to see the result.`,
+          )}).${backgroundNote(ack)}${pointerNote()} Re-snapshot to see the result.`,
           { action: 'drag', ok: true, background: ack.background, mode: ack.mode },
         );
       } catch (err) {
@@ -1850,6 +1877,7 @@ export function registerMacComputerUseTools(
           },
         ];
         if (hasImage && shot !== undefined) {
+          notePicture(ack.pid, shot.rect);
           content.push({
             type: 'image',
             data: shot.base64 ?? '',

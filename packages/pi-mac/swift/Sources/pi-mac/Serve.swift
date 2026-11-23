@@ -247,8 +247,13 @@ private func doClickInner(_ params: [String: Any]) -> [String: Any] {
         "deliveredTo": Int(pid),
       ]
     }
-    withCoordinateLock { postClick(x: x, y: y) }
-    return ["found": true, "mode": "coord", "background": false, "x": x, "y": y]
+    // A pid-less click would be a HID click, which moves the person's pointer.
+    return [
+      "found": false,
+      "error":
+        "no app to deliver the click to — snapshot or launch one first. (A click with no target "
+        + "would have to move the person's own pointer, which computer use never does.)",
+    ]
   }
   guard let index = intOf(params["index"]) else {
     return ["found": false, "error": "click needs an index or x,y"]
@@ -302,6 +307,12 @@ private func doClickInner(_ params: [String: Any]) -> [String: Any] {
   // never see the event.
   let (mode, background) = performPress(
     el.element, x: Double(el.x), y: Double(el.y), targetPid: el.hostPid)
+  if mode == "noTarget" {
+    return [
+      "found": false,
+      "error": "that control has no Accessibility action and no app to deliver a click to",
+    ]
+  }
   // x,y echo the acted-on point (element centre, screen points) so the app can
   // animate the phantom cursor to where the click actually landed.
   var out: [String: Any] = [
