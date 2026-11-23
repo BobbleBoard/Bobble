@@ -26,6 +26,7 @@ const METHODS: MacAgentMethod[] = [
   'type',
   'key',
   'scroll',
+  'drag',
   'launch',
   'screenshot',
   'bounds',

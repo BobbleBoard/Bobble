@@ -273,6 +273,78 @@ func postClickToPid(_ pid: pid_t, x: Double, y: Double) {
   returnPointer(borrowed)
 }
 
+/// A drag delivered to `pid`: press at `from`, glide to `to` through eased
+/// intermediate drag events, release. Same discipline as `postClickToPid` — the
+/// events name their window (the one the press lands in, for every event, as
+/// AppKit does), and the real pointer is parked on each point as it moves,
+/// because Blender-style apps read the system cursor, not the event.
+func postDragToPid(
+  _ pid: pid_t, from: CGPoint, to: CGPoint, durationMs: Int = 450, button: String = "left"
+) {
+  // left / right / middle: each has its own down, dragged and up event types.
+  let (downType, dragType, upType, mouseButton): (CGEventType, CGEventType, CGEventType, CGMouseButton) =
+    {
+      switch button {
+      case "right": return (.rightMouseDown, .rightMouseDragged, .rightMouseUp, .right)
+      case "middle": return (.otherMouseDown, .otherMouseDragged, .otherMouseUp, .center)
+      default: return (.leftMouseDown, .leftMouseDragged, .leftMouseUp, .left)
+      }
+    }()
+  let src = eventSource()
+  let hit = windowAt(pid: pid, point: from)
+  func stamp(_ ev: CGEvent?, at p: CGPoint, click: Bool) -> CGEvent? {
+    guard let ev else { return nil }
+    if let hit {
+      ev.setIntegerValueField(CGEventField(rawValue: 51)!, value: Int64(hit.id))
+      setEventWindowLocation(ev, CGPoint(x: p.x - hit.frame.minX, y: p.y - hit.frame.minY))
+      ev.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(hit.id))
+      ev.setIntegerValueField(
+        .mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(hit.id))
+    }
+    if click { ev.setIntegerValueField(.mouseEventClickState, value: 1) }
+    return ev
+  }
+  let borrowed = borrowPointer(to: from)
+  stamp(
+    CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: from, mouseButton: mouseButton),
+    at: from, click: false)?.postToPid(pid)
+  usleep(60_000)
+  let down = stamp(
+    CGEvent(mouseEventSource: src, mouseType: downType, mouseCursorPosition: from, mouseButton: mouseButton),
+    at: from, click: true)
+  down?.setDoubleValueField(.mouseEventPressure, value: 1.0)
+  down?.postToPid(pid)
+  usleep(80_000)
+  // Ease in-out so apps that integrate velocity see a human-shaped move.
+  let steps = max(6, min(60, durationMs / 16))
+  let pause = UInt32(max(4_000, durationMs * 1000 / steps))
+  var last = from
+  for i in 1...steps {
+    let t = Double(i) / Double(steps)
+    let e = t < 0.5 ? 2 * t * t : 1 - pow(-2 * t + 2, 2) / 2
+    let p = CGPoint(x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e)
+    CGWarpMouseCursorPosition(p)
+    if let ev = stamp(
+      CGEvent(mouseEventSource: src, mouseType: dragType, mouseCursorPosition: p, mouseButton: mouseButton),
+      at: p, click: true)
+    {
+      ev.setDoubleValueField(.mouseEventDeltaX, value: Double(p.x - last.x))
+      ev.setDoubleValueField(.mouseEventDeltaY, value: Double(p.y - last.y))
+      ev.setDoubleValueField(.mouseEventPressure, value: 1.0)
+      ev.postToPid(pid)
+    }
+    last = p
+    usleep(pause)
+  }
+  usleep(60_000)
+  let up = stamp(
+    CGEvent(mouseEventSource: src, mouseType: upType, mouseCursorPosition: to, mouseButton: mouseButton),
+    at: to, click: true)
+  up?.postToPid(pid)
+  usleep(25_000)
+  returnPointer(borrowed)
+}
+
 /// Where the user's pointer was, so it can be put back.
 struct BorrowedPointer {
   let saved: CGPoint

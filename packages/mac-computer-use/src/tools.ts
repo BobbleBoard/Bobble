@@ -73,6 +73,7 @@ export {
   CHROME_TYPE_TOOL,
   MAC_CLICK_TOOL,
   MAC_COMPUTER_USE_TOOL_NAMES,
+  MAC_DRAG_TOOL,
   MAC_KEY_TOOL,
   MAC_LAUNCH_TOOL,
   MAC_SCROLL_TOOL,
@@ -90,6 +91,7 @@ import {
   CHROME_TABS_TOOL,
   CHROME_TYPE_TOOL,
   MAC_CLICK_TOOL,
+  MAC_DRAG_TOOL,
   MAC_KEY_TOOL,
   MAC_LAUNCH_TOOL,
   MAC_SCROLL_TOOL,
@@ -1654,6 +1656,115 @@ export function registerMacComputerUseTools(
         });
       } catch (err) {
         return errResult('mac_scroll', messageOf(err));
+      }
+    },
+  });
+
+  // --- mac_drag ------------------------------------------------------------
+  /* A press, a path and a release — for what a click cannot do: moving a slider,
+     rearranging a list, dragging a file onto a folder, orbiting a 3D view,
+     selecting a span of text, resizing a panel. */
+  shareTool(pi, {
+    name: MAC_DRAG_TOOL,
+    label: 'Mac: Drag',
+    description:
+      'Press (left by default; right or middle with `button`) at one point, move to another along a smooth path, and release — a drag. Use it ' +
+      'for sliders, reordering, drag-and-drop, selecting a span, resizing and moving things in ' +
+      'canvas-style apps (a 3D viewport, a node editor). Delivered to the controlled app alone; ' +
+      "the app does not come to the front. The user's pointer is borrowed for about a second " +
+      'and handed straight back.\n' +
+      'Name each end by its [index] from the last mac_snapshot, or by x,y (the same points a ' +
+      'mac_click takes).',
+    promptSnippet: 'Drag from one point to another in a Mac app',
+    parameters: Type.Object({
+      fromIndex: Type.Optional(
+        Type.Number({ description: 'Start at this element [index] from the latest mac_snapshot.' }),
+      ),
+      toIndex: Type.Optional(
+        Type.Number({ description: 'End at this element [index] from the latest mac_snapshot.' }),
+      ),
+      fromX: Type.Optional(
+        Type.Number({ description: 'Start x (screen points); pass with fromY.' }),
+      ),
+      fromY: Type.Optional(
+        Type.Number({ description: 'Start y (screen points); pass with fromX.' }),
+      ),
+      toX: Type.Optional(Type.Number({ description: 'End x (screen points); pass with toY.' })),
+      toY: Type.Optional(Type.Number({ description: 'End y (screen points); pass with toX.' })),
+      button: Type.Optional(
+        Type.Union([Type.Literal('left'), Type.Literal('right'), Type.Literal('middle')], {
+          description:
+            'Which mouse button to hold: left (default), right or middle. Middle-drag pans or ' +
+            'orbits in many 3D and design apps; right-drag is a context drag.',
+        }),
+      ),
+      durationMs: Type.Optional(
+        Type.Number({
+          description:
+            'How long the move takes (default 450). Slower for apps that need to see the motion.',
+        }),
+      ),
+    }),
+    async execute(_id, params, _signal, _upd, ctx): Promise<AgentToolResult<MacDetails>> {
+      if (bridge === null) return unavailable('mac_drag');
+      const blocked = await gate('mac_drag', ctx);
+      if (blocked !== null) return blocked;
+      const hasFrom =
+        typeof params.fromIndex === 'number' ||
+        (typeof params.fromX === 'number' && typeof params.fromY === 'number');
+      const hasTo =
+        typeof params.toIndex === 'number' ||
+        (typeof params.toX === 'number' && typeof params.toY === 'number');
+      if (!hasFrom || !hasTo) {
+        return errResult(
+          'mac_drag',
+          'name both ends: fromIndex or fromX+fromY, and toIndex or toX+toY',
+        );
+      }
+      try {
+        /* Right after a --visual look, coordinates are pixels on that picture —
+           the same mapping mac_click applies. */
+        const onPicture = visualFrame;
+        const map = (x: number | undefined, y: number | undefined) =>
+          onPicture !== null && typeof x === 'number' && typeof y === 'number'
+            ? {
+                x: Math.round(onPicture.x + (x * onPicture.w) / onPicture.iw),
+                y: Math.round(onPicture.y + (y * onPicture.h) / onPicture.ih),
+              }
+            : { x, y };
+        const from = map(params.fromX, params.fromY);
+        const to = map(params.toX, params.toY);
+        const ack = await bridge.request<MacActAck>(
+          'drag',
+          withTarget({
+            ...(typeof params.fromIndex === 'number' ? { fromIndex: params.fromIndex } : {}),
+            ...(typeof params.toIndex === 'number' ? { toIndex: params.toIndex } : {}),
+            ...(from.x !== undefined ? { fromX: from.x, fromY: from.y } : {}),
+            ...(to.x !== undefined ? { toX: to.x, toY: to.y } : {}),
+            ...(typeof params.durationMs === 'number' ? { durationMs: params.durationMs } : {}),
+            ...(typeof params.button === 'string' ? { button: params.button } : {}),
+          }),
+        );
+        if (ack.found === false) {
+          return errResult(
+            'mac_drag',
+            typeof ack.error === 'string' && ack.error !== ''
+              ? ack.error
+              : 'an index was not found — call mac_snapshot for current indices',
+          );
+        }
+        await sleep(SETTLE_MS);
+        session.noteAct('dragged');
+        return textResult(
+          `Dragged from (${String(ack.fromX ?? params.fromX ?? '?')}, ${String(
+            ack.fromY ?? params.fromY ?? '?',
+          )}) to (${String(ack.toX ?? params.toX ?? '?')}, ${String(
+            ack.toY ?? params.toY ?? '?',
+          )}).${backgroundNote(ack)} Re-snapshot to see the result.`,
+          { action: 'drag', ok: true, background: ack.background, mode: ack.mode },
+        );
+      } catch (err) {
+        return errResult('mac_drag', messageOf(err));
       }
     },
   });

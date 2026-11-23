@@ -31,6 +31,7 @@ export type MacAgentMethod =
   | 'type'
   | 'key'
   | 'scroll'
+  | 'drag'
   | 'launch'
   | 'screenshot'
   | 'bounds'
@@ -67,6 +68,7 @@ export const MAC_DRIVING_METHODS: readonly MacAgentMethod[] = [
   'type',
   'key',
   'scroll',
+  'drag',
   'launch',
   'menuClick',
   'tabSelect',
@@ -264,6 +266,11 @@ export interface MacActAck {
   readonly submitted?: boolean;
   readonly x?: number;
   readonly y?: number;
+  /** A drag's two ends (screen points) and a refusal's words. */
+  readonly fromX?: number;
+  readonly fromY?: number;
+  readonly toX?: number;
+  readonly toY?: number;
   /** Surfaces that appeared or disappeared as a RESULT of this act, after a
    * short settle. A save sheet arrives a few hundred milliseconds after the
    * key that summoned it, so the act that caused it is the right place to hear

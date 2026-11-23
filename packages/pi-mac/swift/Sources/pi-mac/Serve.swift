@@ -311,6 +311,36 @@ private func doClickInner(_ params: [String: Any]) -> [String: Any] {
   return out
 }
 
+/// A drag: each end is an element index (its centre from the last snapshot) or
+/// explicit screen points. Delivered to the app that owns the START point.
+private func doDrag(_ params: [String: Any]) -> [String: Any] {
+  func end(_ xk: String, _ yk: String, _ ik: String) -> (CGPoint, SnapEl?)? {
+    if let x = doubleOf(params[xk]), let y = doubleOf(params[yk]) { return (CGPoint(x: x, y: y), nil) }
+    if let i = intOf(params[ik]), let (el, _) = resolveElement(params, i) {
+      return (CGPoint(x: Double(el.x), y: Double(el.y)), el)
+    }
+    return nil
+  }
+  guard let (from, _) = end("fromX", "fromY", "fromIndex"),
+    let (to, _) = end("toX", "toY", "toIndex")
+  else {
+    return ["found": false, "error": "drag needs a start and an end: fromIndex or fromX+fromY, toIndex or toX+toY"]
+  }
+  let duration = intOf(params["durationMs"]) ?? 450
+  guard let pid = deliveryPid(params, at: from) else {
+    return ["found": false, "error": "drag needs a controlled app — snapshot or launch one first"]
+  }
+  let button = (stringOf(params["button"]) ?? "left").lowercased()
+  guard ["left", "right", "middle"].contains(button) else {
+    return ["found": false, "error": "button must be left, right or middle"]
+  }
+  postDragToPid(pid, from: from, to: to, durationMs: max(120, min(4000, duration)), button: button)
+  return [
+    "found": true, "mode": "dragToPid", "button": button, "background": true, "deliveredTo": Int(pid),
+    "fromX": from.x, "fromY": from.y, "toX": to.x, "toY": to.y,
+  ]
+}
+
 private func doType(_ params: [String: Any]) -> [String: Any] {
   let pre = surfacesNow(params)
   // Typing almost never puts up a dialog, and it is the act a model does most
@@ -790,7 +820,7 @@ func frontBefore() -> NSRunningApplication? { frontmostApplicationNow() }
 /// focus verbs (`focus`, `focusWindow`) are the user asking for the front and
 /// stay out of it.
 private let FOCUS_GUARDED: Set<String> = [
-  "click", "type", "key", "scroll", "menuClick", "tabNew", "tabSelect", "tabClose",
+  "click", "type", "key", "scroll", "drag", "menuClick", "tabNew", "tabSelect", "tabClose",
 ]
 
 /// After an act on `target`: hand the front back if the act took it. Returns
@@ -846,6 +876,7 @@ private func dispatchInner(method: String, params: [String: Any]) -> [String: An
   case "type": return doType(params)
   case "key": return doKey(params)
   case "scroll": return doScroll(params)
+  case "drag": return doDrag(params)
   case "focus": return doFocus(params)
   case "screenshot": return doScreenshot(params)
   case "bounds": return doBounds(params)

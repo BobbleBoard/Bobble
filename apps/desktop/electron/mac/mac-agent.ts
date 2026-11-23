@@ -627,6 +627,38 @@ async function clickWithOverlay(params: Record<string, unknown>): Promise<MacAct
   return ack;
 }
 
+/** Drag: the phantom glides to the start, the helper presses and moves, and the
+ * phantom follows to the end while the press is held — so the person watching
+ * sees the thing being carried, not two disconnected jumps. */
+async function dragWithOverlay(params: Record<string, unknown>): Promise<MacActAck> {
+  const pid = typeof params.pid === 'number' ? params.pid : null;
+  const centre = (index: unknown): { x: number; y: number } | null =>
+    pid !== null && typeof index === 'number'
+      ? (elementCenters.get(pid)?.get(index) ?? null)
+      : null;
+  const from =
+    typeof params.fromX === 'number' && typeof params.fromY === 'number'
+      ? { x: params.fromX, y: params.fromY }
+      : centre(params.fromIndex);
+  const to =
+    typeof params.toX === 'number' && typeof params.toY === 'number'
+      ? { x: params.toX, y: params.toY }
+      : centre(params.toIndex);
+  if (from !== null) await macOverlay.moveCursor(from.x, from.y);
+  const request = getHelper().request<MacActAck>('drag', params);
+  if (to !== null) {
+    // The helper holds the press for most of the move; start the glide with it.
+    void sleep(120).then(() => macOverlay.moveCursor(to.x, to.y));
+  }
+  const ack = await request;
+  if (ack.found) {
+    const at =
+      typeof ack.toX === 'number' && typeof ack.toY === 'number' ? { x: ack.toX, y: ack.toY } : to;
+    if (at !== null) await macOverlay.clickAt(at.x, at.y, '');
+  }
+  return ack;
+}
+
 async function typeWithOverlay(params: Record<string, unknown>): Promise<MacActAck> {
   const known = centerOf(params);
   if (known !== null) await macOverlay.moveCursor(known.x, known.y);
@@ -679,6 +711,7 @@ const ACT_METHODS: ReadonlySet<MacAgentMethod> = new Set<MacAgentMethod>([
   'type',
   'key',
   'scroll',
+  'drag',
   'menuClick',
   'tabSelect',
   'tabNew',
@@ -775,6 +808,8 @@ async function dispatch(
       await macOverlay.keyPress(String(params.combo ?? params.key ?? ''));
       return getHelper().request('key', params);
     }
+    case 'drag':
+      return dragWithOverlay(params);
     case 'scroll': {
       /*
        * PUT THE POINTER WHERE THE SCROLLING IS HAPPENING, FIRST.
@@ -1194,6 +1229,7 @@ function registerE2eDebugChannel(): void {
           case 'type':
           case 'key':
           case 'scroll':
+          case 'drag':
           case 'launch':
           case 'menuClick':
           case 'tabs':

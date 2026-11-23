@@ -112,6 +112,7 @@ describe('registerMacComputerUseTools', () => {
         'chrome_tab',
         'chrome_tabs',
         'mac_click',
+        'mac_drag',
         'mac_key',
         'mac_launch',
         'mac_scroll',

@@ -418,6 +418,11 @@
    "parameters": "{\"type\":\"object\",\"properties\":{}}"
   },
   {
+   "name": "mac_drag",
+   "description": "mac_drag tool",
+   "parameters": "{\"type\":\"object\",\"properties\":{}}"
+  },
+  {
    "name": "mac_key",
    "description": "mac_key tool",
    "parameters": "{\"type\":\"object\",\"properties\":{}}"

@@ -18,6 +18,7 @@ export const MAC_CLICK_TOOL = 'mac_click';
 export const MAC_TYPE_TOOL = 'mac_type';
 export const MAC_KEY_TOOL = 'mac_key';
 export const MAC_SCROLL_TOOL = 'mac_scroll';
+export const MAC_DRAG_TOOL = 'mac_drag';
 export const MAC_LAUNCH_TOOL = 'mac_launch';
 /**
  * The window AROUND the page.
@@ -46,6 +47,7 @@ export const MAC_COMPUTER_USE_TOOL_NAMES = [
   MAC_TYPE_TOOL,
   MAC_KEY_TOOL,
   MAC_SCROLL_TOOL,
+  MAC_DRAG_TOOL,
   CHROME_SNAPSHOT_TOOL,
   CHROME_CLICK_TOOL,
   CHROME_TYPE_TOOL,
