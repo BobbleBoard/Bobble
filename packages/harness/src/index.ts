@@ -178,6 +178,7 @@ import {
 } from './tools/binary-read.js';
 import { registerCapabilityTool } from './tools/capability-tool.js';
 import { CHART_TOOL, projectChartKit, registerChartTool } from './tools/chart-tool.js';
+import { browserAppRefusal } from './tools/chrome-binary-guard.js';
 import { cleanResultPaths } from './tools/clean-paths.js';
 import {
   coercedEditRefusal,
@@ -4711,6 +4712,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         /* liveRoot, not `runtime.workspaceRoot`: a corp role never gets a
            `/harness workspace`, so that was null there and this guard saw no
            workspace to protect (found 2026-10-25, corp run 5's edit notes). */
+        /* The person's own Chrome is not a renderer (tools/chrome-binary-guard.ts). */
+        const browserApp = browserAppRefusal(cmd, liveRoot());
+        if (browserApp !== null) {
+          pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'block', cause: 'browser-app' });
+          return { block: true, reason: browserApp };
+        }
         const destroy = wouldDestroyWorkspace(cmd, liveRoot());
         if (destroy !== null) {
           pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'block', cause: 'workspace-delete' });
