@@ -375,6 +375,35 @@ func activateApp(_ app: NSRunningApplication) -> Bool {
   return ok
 }
 
+/**
+ * MILLISECONDS SINCE THE PERSON LAST DID SOMETHING THAT CHANGES THE FRONT APP.
+ *
+ * A click (a window, the Dock, the menu bar) or a modifier going down (⌘-Tab,
+ * ⌘-`) — the ways a person brings an app forward by hand. Plain typing and
+ * mouse movement are deliberately not counted: someone typing while an app
+ * grabs the front has not chosen that app.
+ *
+ * Read from the session's own event counters, and events this helper POSTS TO A
+ * PID never reach them (MEASURED: a pid-targeted click leaves the counter
+ * where it was) — so a synthetic act cannot pass for the person. This is what
+ * lets every focus hand-back tell "the app stole the front" (put the person
+ * back) from "the person went there" (leave them alone): the user, on being
+ * thrown out of an app they had just clicked into: "constantly".
+ */
+func msSinceUserSwitchInput() -> Int {
+  let types: [CGEventType] = [.leftMouseDown, .rightMouseDown, .otherMouseDown, .flagsChanged]
+  let secs = types.map {
+    CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0)
+  }.min() ?? 1e6
+  return Int(min(secs, 1e6) * 1000)
+}
+
+/// Did the person take the front themselves at any point since `t`?
+func userSwitchedSince(_ t: Date) -> Bool {
+  // A little slack: the counters are sampled, the act's clock is ours.
+  Double(msSinceUserSwitchInput()) < Date().timeIntervalSince(t) * 1000 + 60
+}
+
 /// Wait (bounded) until `pid` is the app in front. True when it is.
 func waitForFront(_ pid: pid_t, upTo ms: Int) -> Bool {
   var waited = 0
@@ -388,6 +417,7 @@ func waitForFront(_ pid: pid_t, upTo ms: Int) -> Bool {
 
 func withBorrowedFocus<T>(pid: pid_t, _ body: () -> T) -> (value: T, restored: Bool) {
   let previous = frontmostApplicationNow()
+  let startedAt = Date()
   if let target = NSRunningApplication(processIdentifier: pid) { _ = activateApp(target) }
   // Activation is asynchronous; a command sent before it lands validates
   // against the old state and is silently dropped, which is the whole bug.
@@ -401,7 +431,11 @@ func withBorrowedFocus<T>(pid: pid_t, _ body: () -> T) -> (value: T, restored: B
   let value = body()
   usleep(150_000)
   var restored = true
-  if let previous, previous.processIdentifier != pid {
+  // The person went somewhere themselves while the focus was on loan: that is
+  // where they are now, and handing the front "back" would throw them out.
+  if let previous, previous.processIdentifier != pid, !userSwitchedSince(startedAt),
+    frontmostApplicationNow()?.processIdentifier == pid
+  {
     restored = activateApp(previous) && waitForFront(previous.processIdentifier, upTo: 900)
   }
   return (value, restored)

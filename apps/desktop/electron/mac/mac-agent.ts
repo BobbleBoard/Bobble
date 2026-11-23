@@ -288,9 +288,24 @@ async function resolveRunningAppName(asked: string): Promise<string | null> {
 
 /** The app that currently has the screen, or null when we cannot tell. */
 async function frontmostAppName(): Promise<string | null> {
+  return (await frontmostSnapshot())?.app ?? null;
+}
+
+/** The front app, plus how long ago the PERSON last clicked or pressed a
+ * modifier — the ways they bring an app forward by hand (see the helper's
+ * msSinceUserSwitchInput). Our own synthetic input never counts. */
+async function frontmostSnapshot(): Promise<{ app: string; userSwitchMsAgo: number } | null> {
   try {
-    const r = await getHelper().request<{ app?: string }>('frontmost', {});
-    return typeof r.app === 'string' && r.app !== '' ? r.app : null;
+    const r = await getHelper().request<{ app?: string; userSwitchInputMsAgo?: number }>(
+      'frontmost',
+      {},
+    );
+    if (typeof r.app !== 'string' || r.app === '') return null;
+    return {
+      app: r.app,
+      userSwitchMsAgo:
+        typeof r.userSwitchInputMsAgo === 'number' ? r.userSwitchInputMsAgo : Number.MAX_VALUE,
+    };
   } catch {
     return null;
   }
@@ -316,11 +331,19 @@ const LAUNCH_FOCUS_WATCH_MS = 10_000;
 const LAUNCH_FOCUS_POLL_MS = 250;
 
 async function restoreFocusTo(previous: string, launched: string): Promise<void> {
-  const until = Date.now() + LAUNCH_FOCUS_WATCH_MS;
+  const startedAt = Date.now();
+  const until = startedAt + LAUNCH_FOCUS_WATCH_MS;
   while (Date.now() < until) {
     await new Promise((r) => setTimeout(r, LAUNCH_FOCUS_POLL_MS));
-    const now = await frontmostAppName();
-    if (now === null) return;
+    const snap = await frontmostSnapshot();
+    if (snap === null) return;
+    /* THE PERSON BROUGHT IT FORWARD THEMSELVES. A launched app that is in front
+       because they clicked it or ⌘-Tabbed to it is where they chose to be, and
+       handing the front "back" every 250 ms for ten seconds is the "I keep
+       getting thrown out of the app" report. Any such input since the launch
+       ends the watch for good. */
+    if (snap.userSwitchMsAgo < Date.now() - startedAt + 100) return;
+    const now = snap.app;
     const tookIt = sameApp(now, launched);
     // The user went to a third app themselves: not ours to undo.
     if (!tookIt && !sameApp(now, previous)) return;
@@ -394,8 +417,11 @@ async function launchApp(name: string, background = true): Promise<MacLaunchAck>
   if (hadFocus !== null) void restoreFocusTo(hadFocus, appName);
 
   let ax = false;
+  let sees = false;
   try {
-    ax = (await tccStatus()).accessibility;
+    const grants = await tccStatus();
+    ax = grants.accessibility;
+    sees = grants.screenRecording;
   } catch {
     /* helper unavailable → skip the window poll */
   }
@@ -412,8 +438,15 @@ async function launchApp(name: string, background = true): Promise<MacLaunchAck>
         /* helper unavailable — the check already degraded */
       }
     }
-    await sleep(LAUNCH_SETTLE_MS);
-    return { ok: true, app: appName };
+    /* Screen Recording alone is enough to FIND the window: the window server
+       lists it. Returning here with no pid meant the phantom, the monitor and
+       the model's target all waited for the first act — and the person watched
+       an empty canvas while the agent was already "using" the app. The acts
+       themselves are refused, in words, until Accessibility is on. */
+    if (!sees) {
+      await sleep(LAUNCH_SETTLE_MS);
+      return { ok: true, app: appName };
+    }
   }
 
   const deadline = Date.now() + LAUNCH_WINDOW_TIMEOUT_MS;
@@ -640,6 +673,67 @@ function brakeRefusal(): string | null {
   return `The user pressed Stop, so Mac control is off. Do not retry: say what you had done to ${named} and ask whether to carry on.`;
 }
 
+/** The acts macOS drops without a word when Accessibility is not granted. */
+const ACT_METHODS: ReadonlySet<MacAgentMethod> = new Set<MacAgentMethod>([
+  'click',
+  'type',
+  'key',
+  'scroll',
+  'menuClick',
+  'tabSelect',
+  'tabNew',
+  'tabClose',
+]);
+
+/** When the system's own prompt was last put up for a missing Accessibility
+ * grant: once a few minutes, not once per refused click. */
+let lastAccessibilityPromptAt = 0;
+const ACCESSIBILITY_PROMPT_EVERY_MS = 5 * 60_000;
+
+/**
+ * NO ACCESSIBILITY, NO ACT — SAID OUT LOUD.
+ *
+ * Posting a click or a keystroke to another app needs Accessibility, and macOS
+ * does not refuse an app that lacks it: the event is simply dropped. The phantom
+ * cursor glided to the button, the helper answered "clicked", and nothing
+ * happened — reported from a Blender run as "the pointer moves to the right
+ * place but the click never happens". MEASURED: the installed Bobble answers
+ * `accessibility: false` while Screen Recording is on (the grant belonged to the
+ * bundle id the app had before the rename; a grant is per bundle id), so every
+ * act in every run was a no-op that reported success.
+ *
+ * So an act refuses, before the cursor moves, with the sentence the model can
+ * relay and the person can act on. A stale "granted" is never trusted for a
+ * refusal: a denied answer is re-read each time, so granting it takes effect on
+ * the very next act instead of after the status cache expires.
+ */
+async function accessibilityRefusal(method: MacAgentMethod): Promise<string | null> {
+  if (!ACT_METHODS.has(method)) return null;
+  let status: MacTccStatus;
+  try {
+    // A cached "denied" is never trusted: re-read it.
+    if (tccCache !== null && !tccCache.status.accessibility) tccCache = null;
+    status = await tccStatus();
+  } catch {
+    return null; // cannot tell — do not block the act on a failed probe
+  }
+  if (status.accessibility) return null;
+  if (Date.now() - lastAccessibilityPromptAt > ACCESSIBILITY_PROMPT_EVERY_MS) {
+    lastAccessibilityPromptAt = Date.now();
+    try {
+      await getHelper().request('promptGrants');
+    } catch {
+      /* the sentence below still tells the person where to go */
+    }
+  }
+  return (
+    'Nothing was clicked or typed: Bobble does not have the Accessibility permission, and macOS ' +
+    'silently drops every click and keystroke an app without it sends. Do not retry — tell the user ' +
+    'to turn Bobble on under System Settings > Privacy & Security > Accessibility (macOS has just ' +
+    'been asked to show it), then carry on. Looking at the app still works.'
+  );
+}
+
 async function dispatch(
   method: MacAgentMethod,
   requested: Record<string, unknown>,
@@ -648,6 +742,8 @@ async function dispatch(
   if (!isSupportedPlatform()) throw new Error('mac computer-use is macOS-only');
   const refusal = controlRefusal(method);
   if (refusal !== null) throw new Error(refusal);
+  const noAccess = await accessibilityRefusal(method);
+  if (noAccess !== null) throw new Error(noAccess);
   // Before any await: lines on one connection are handled concurrently, and
   // this session's own `driving:false` must not overtake its registration.
   drivers.noteRequest(who, method);

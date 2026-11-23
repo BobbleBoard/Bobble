@@ -208,12 +208,130 @@ func postScroll(dx: Int, dy: Int) {
 func postClickToPid(_ pid: pid_t, x: Double, y: Double) {
   let src = eventSource()
   let pt = CGPoint(x: x, y: y)
-  CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: pt, mouseButton: .left)?
-    .postToPid(pid)
-  CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: pt, mouseButton: .left)?
-    .postToPid(pid)
-  CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: pt, mouseButton: .left)?
-    .postToPid(pid)
+  /*
+   * A SYNTHETIC EVENT POSTED TO A PID CARRIES NO WINDOW.
+   *
+   * AppKit hit-tests a click it is handed, so TextEdit and Notes take one. An
+   * app that reads `[event window]` instead — Blender's GHOST layer drops a
+   * mouse event whose window is nil, and so do most game-engine / GLFW shells —
+   * received every one of these and did nothing: the phantom cursor glided to
+   * the button, the helper reported "clicked", and nothing was pressed. The
+   * event has to name the window it lands in (the three window fields below), a
+   * click count, and a button-pressure, as a real click does. The gap between
+   * the move and the press is the other half: such an app learns where the
+   * pointer is from the move and reads it when the press arrives, and a press
+   * in the same tick lands on wherever the pointer was before.
+   */
+  let hit = windowAt(pid: pid, point: pt)
+  func stamp(_ ev: CGEvent?, pressed: Bool) -> CGEvent? {
+    guard let ev else { return nil }
+    if let hit {
+      let wid = hit.id
+      ev.setIntegerValueField(CGEventField(rawValue: 51)!, value: Int64(wid))
+      /* The window-relative location is what AppKit reads once a window is
+         named; left at zero every click lands in the window's corner. */
+      setEventWindowLocation(ev, CGPoint(x: pt.x - hit.frame.minX, y: pt.y - hit.frame.minY))
+      ev.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(wid))
+      ev.setIntegerValueField(
+        .mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: Int64(wid))
+    }
+    if pressed || ev.type == .leftMouseUp {
+      ev.setIntegerValueField(.mouseEventClickState, value: 1)
+    }
+    if ev.type == .leftMouseDown || ev.type == .leftMouseUp {
+      ev.setDoubleValueField(.mouseEventPressure, value: ev.type == .leftMouseDown ? 1.0 : 0.0)
+    }
+    return ev
+  }
+  /*
+   * THE REAL POINTER, BORROWED FOR THE LENGTH OF THE CLICK.
+   *
+   * MEASURED in Blender, with the window named on every event: the move arrived
+   * at the target, and the press arrived at the USER'S pointer — Blender, like
+   * GLFW / SDL / Qt shells, asks the system where the cursor is when a button
+   * goes down instead of trusting the event. The click then landed wherever the
+   * person's mouse happened to be, which on a canvas app is the wrong place or
+   * the right one by luck. AppKit hit-tests the event's own location and does
+   * not care, so the borrow is harmless to them: the pointer is parked on the
+   * target for the ~130 ms of the click and put straight back, with the
+   * physical mouse disassociated meanwhile so a hand on it cannot drag the
+   * pointer off the target mid-press. No focus changes hands.
+   */
+  let borrowed = borrowPointer(to: pt)
+  stamp(
+    CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: pt, mouseButton: .left),
+    pressed: false)?.postToPid(pid)
+  usleep(60_000)
+  stamp(
+    CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: pt, mouseButton: .left),
+    pressed: true)?.postToPid(pid)
+  usleep(45_000)
+  stamp(
+    CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: pt, mouseButton: .left),
+    pressed: true)?.postToPid(pid)
+  usleep(25_000)
+  returnPointer(borrowed)
+}
+
+/// Where the user's pointer was, so it can be put back.
+struct BorrowedPointer {
+  let saved: CGPoint
+}
+
+/// Park the real pointer on `pt`. A hand actively moving the mouse is given a
+/// moment to settle first (bounded) rather than being fought for the cursor.
+func borrowPointer(to pt: CGPoint) -> BorrowedPointer? {
+  guard let saved = CGEvent(source: nil)?.location else { return nil }
+  var waited = 0
+  while waited < 400,
+    CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .mouseMoved) < 0.12
+  {
+    usleep(40_000)
+    waited += 40
+  }
+  CGAssociateMouseAndMouseCursorPosition(0)
+  CGWarpMouseCursorPosition(pt)
+  usleep(25_000)
+  return BorrowedPointer(saved: saved)
+}
+
+func returnPointer(_ b: BorrowedPointer?) {
+  guard let b else { return }
+  CGWarpMouseCursorPosition(b.saved)
+  CGAssociateMouseAndMouseCursorPosition(1)
+}
+
+/// The frontmost normal window of `pid` under a screen point — the window a
+/// click aimed at that point lands in. nil when the window server does not list
+/// one (then the event goes without, as it always did).
+func windowAt(pid: pid_t, point: CGPoint) -> (id: CGWindowID, frame: CGRect)? {
+  guard
+    let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID)
+      as? [[String: Any]]
+  else { return nil }
+  for w in list {  // front-to-back
+    guard (w[kCGWindowOwnerPID as String] as? Int32) == pid,
+      (w[kCGWindowLayer as String] as? Int) == 0,
+      let b = w[kCGWindowBounds as String] as? [String: Double],
+      let n = w[kCGWindowNumber as String] as? Int
+    else { continue }
+    let r = CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0)
+    if r.contains(point) { return (CGWindowID(n), r) }
+  }
+  return nil
+}
+
+private typealias SetWindowLocationFn = @convention(c) (CGEvent, CGPoint) -> Void
+private let setWindowLocationSymbol: SetWindowLocationFn? = {
+  guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGEventSetWindowLocation")
+  else { return nil }
+  return unsafeBitCast(sym, to: SetWindowLocationFn.self)
+}()
+
+/// CoreGraphics' own setter for the window-relative location of a mouse event
+/// (not in the public headers; resolved at run time, absent = a no-op).
+func setEventWindowLocation(_ ev: CGEvent, _ p: CGPoint) {
+  setWindowLocationSymbol?(ev, p)
 }
 
 /// Type a unicode string into `pid`'s key window without the app being

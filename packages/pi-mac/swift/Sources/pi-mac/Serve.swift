@@ -795,10 +795,15 @@ private let FOCUS_GUARDED: Set<String> = [
 
 /// After an act on `target`: hand the front back if the act took it. Returns
 /// the fields to merge into the act's result (empty when nothing happened).
-func handBackFocus(_ before: NSRunningApplication?, target: pid_t?) -> [String: Any] {
+func handBackFocus(_ before: NSRunningApplication?, target: pid_t?, since: Date? = nil) -> [String: Any] {
   guard let before = before, let target = target, before.processIdentifier != target else {
     return [:]
   }
+  // THE PERSON'S OWN SWITCH IS NOT A THEFT. If they clicked or ⌘-Tabbed since
+  // the act began, wherever they are is where they chose to be — including the
+  // very app being driven. Handing the front "back" then throws them out of the
+  // app they just went to, every act ("constantly").
+  if let since, userSwitchedSince(since) { return [:] }
   // The act's own settle has usually run by now; one short look more, because
   // an activation is dispatched by the app after the event lands.
   guard waitForFront(target, upTo: 300) else { return [:] }
@@ -820,9 +825,10 @@ func handBackFocus(_ before: NSRunningApplication?, target: pid_t?) -> [String: 
 private func dispatch(method: String, params: [String: Any]) -> [String: Any]? {
   guard FOCUS_GUARDED.contains(method) else { return dispatchInner(method: method, params: params) }
   let before = frontBefore()
+  let startedAt = Date()
   guard var result = dispatchInner(method: method, params: params) else { return nil }
   let target = actTargetPid(params) ?? resolveTargetPid(targetFrom(params))?.pid
-  let guardResult = handBackFocus(before, target: target)
+  let guardResult = handBackFocus(before, target: target, since: startedAt)
   if !guardResult.isEmpty {
     // The guard knows what actually happened; an act's own "cannot be undone"
     // note is superseded by it.
@@ -1163,6 +1169,7 @@ private func doFrontmost(_ params: [String: Any]) -> [String: Any] {
 
 private func frontmostDict(_ app: NSRunningApplication) -> [String: Any] {
   [
+    "userSwitchInputMsAgo": msSinceUserSwitchInput(),
     "ok": true,
     "app": app.localizedName ?? "",
     "pid": Int(app.processIdentifier),
