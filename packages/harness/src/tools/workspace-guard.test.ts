@@ -97,3 +97,25 @@ describe('wouldDestroyWorkspace — what it allows', () => {
     expect(guard('git rm --cached foo')).toBeNull();
   });
 });
+
+describe('one command at a time (2026-11-22, the first reconstruction run)', () => {
+  const ws = '/w/chat/workspace';
+  it('does not read a later command’s `.` as something mv moved', () => {
+    expect(
+      wouldDestroyWorkspace(
+        'mv motion/nyt-chart/hyperframes.json ./hyperframes.json 2>/dev/null; ls -la; echo "---"; motion look --project . --at 1,3 2>&1 | head -20',
+        ws,
+        { home: '/w' },
+      ),
+    ).toBeNull();
+  });
+  it('still refuses moving or removing the workspace itself, after a cd too', () => {
+    expect(wouldDestroyWorkspace('ls; mv . ../old', ws, { home: '/w' })).toContain(
+      'the working directory',
+    );
+    expect(wouldDestroyWorkspace('cd .. && rm -rf workspace', ws, { home: '/w' })).toContain(
+      'the working directory',
+    );
+    expect(wouldDestroyWorkspace('cd /tmp/scratch && rm -rf .', ws, { home: '/w' })).toBeNull();
+  });
+});

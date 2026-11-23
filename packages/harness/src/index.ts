@@ -261,6 +261,7 @@ import {
   urlAsReadPath,
   urlReadRefusal,
 } from './tools/raw-page-fetch.js';
+import { reconstructRefusal } from './tools/reconstruct-guard.js';
 import { withRepeatNotice } from './tools/repeat-notice.js';
 import {
   allowedWriteRoots,
@@ -4568,6 +4569,20 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      */
     if (forbidden.has(event.toolName)) {
       return { block: true, reason: forbiddenReason(event.toolName) };
+    }
+    /* A RECONSTRUCTION (data generation, tools/reconstruct-guard.ts) is built up, never
+       pasted: only while the train brief is a reconstruction brief. */
+    {
+      const refusal = reconstructRefusal(
+        readTrainBrief(process.env.BOBBLE_TRAIN_BRIEF_FILE),
+        event.toolName,
+        event.input,
+        liveRoot(),
+      );
+      if (refusal !== null) {
+        pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'block', cause: 'reconstruct-too-much' });
+        return { block: true, reason: refusal };
+      }
     }
     /*
      * A PLACEHOLDER IS NOT AN ARGUMENT.

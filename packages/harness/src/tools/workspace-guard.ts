@@ -92,43 +92,42 @@ export function wouldDestroyWorkspace(
   if (!removing && !moving) return null;
 
   /*
-   * A `mv` names a DESTINATION last, and moving something INTO the workspace is
-   * the opposite of the worry — so only the source arguments are considered.
+   * ONE COMMAND AT A TIME. The whole line used to be read as one argument list, so
+   * `mv a ./b; motion look --project . --at 1,3` was refused: the `.` of a LATER
+   * command (the workspace, as `--project`) was taken for something `mv` moved
+   * (MEASURED 2026-11-22, the first reconstruction run). The line is split into its
+   * commands; only an rm's or mv's own arguments count, and a `cd` earlier on the
+   * line moves what a later relative path means.
    */
-  const parsed = args(c).slice(1);
-  const candidates = moving && !removing ? parsed.slice(0, -1) : parsed;
-
-  /*
-   * A LEADING `cd` MOVES WHAT A RELATIVE PATH MEANS.
-   *
-   * `cd /tmp/scratch && rm -rf .` is not this rule's business — the dot is
-   * /tmp/scratch, not the workspace — and resolving it against the workspace
-   * would refuse a perfectly ordinary command with a message about a directory
-   * the user never mentioned. Only a leading `cd` is honoured: anything more
-   * needs a shell, and guessing further would be worse than the false positive
-   * it is trying to avoid.
-   */
-  const cd = /^\s*cd\s+("([^"]*)"|'([^']*)'|(\S+))/.exec(c);
-  const cdTo = cd === undefined || cd === null ? undefined : (cd[2] ?? cd[3] ?? cd[4]);
-  const base = cdTo === undefined ? workspace : (resolveArg(cdTo, workspace, home) ?? workspace);
-
-  for (const raw of candidates) {
-    const target = resolveArg(raw, base, home);
-    if (target === null) continue;
-    /*
-     * A glob is not resolved here — `rm -rf *` inside the workspace removes its
-     * CONTENTS, not the directory, and that is a judgement call the agent is
-     * allowed to make. What is refused is naming the directory itself.
-     */
-    if (target.includes('*') || target.includes('?')) continue;
-    if (target === '/') {
-      return refusal('/', workspace);
+  let base = workspace;
+  for (const segment of c.split(/\s*(?:&&|\|\||;|\||\n)\s*/)) {
+    const words = args(segment);
+    if (words.length === 0) continue;
+    if (words[0] === 'cd') {
+      base = words[1] === undefined ? home : (resolveArg(words[1], base, home) ?? base);
+      continue;
     }
-    if (target === home) {
-      return refusal('your home directory', workspace);
-    }
-    if (coversWorkspace(target, workspace)) {
-      return refusal(target === workspace ? 'the working directory' : target, workspace);
+    const isRm = RM.test(segment);
+    const isMv = !isRm && MV.test(segment) && words[0] === 'mv';
+    if (!isRm && !isMv) continue;
+    /* A `mv` names a DESTINATION last, and moving something INTO the workspace is
+       the opposite of the worry — so only its sources are considered. */
+    const parsed = words.slice(1).filter((w) => !/^\d?>/.test(w));
+    const candidates = isMv ? parsed.slice(0, -1) : parsed;
+    for (const raw of candidates) {
+      const target = resolveArg(raw, base, home);
+      if (target === null) continue;
+      /*
+       * A glob is not resolved here — `rm -rf *` inside the workspace removes its
+       * CONTENTS, not the directory, and that is a judgement call the agent is
+       * allowed to make. What is refused is naming the directory itself.
+       */
+      if (target.includes('*') || target.includes('?')) continue;
+      if (target === '/') return refusal('/', workspace);
+      if (target === home) return refusal('your home directory', workspace);
+      if (coversWorkspace(target, workspace)) {
+        return refusal(target === workspace ? 'the working directory' : target, workspace);
+      }
     }
   }
   return null;
