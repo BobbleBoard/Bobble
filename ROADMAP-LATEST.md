@@ -346,6 +346,23 @@ experts end up token-level, not domain-level, and an MoE of 4B experts does not 
 switch). Specialists fit best as subagent or critic roles with fresh contexts. A
 generalist first, then merge tests.
 
+### Reconstruction trajectories (the user, 2026-11-22; started)
+
+From a dataset's request and its finished output files, Flash-Next in the Bobble harness makes
+the request again from scratch: greybox, improve one element at a time while rendering and
+measuring, then verify until the files are byte-for-byte the finished ones. It plays a model
+that has never seen the project; its asides and every command that touches the sandboxed copy
+are cut from the example. Any dataset of outputs (sites, apps, decks, documents, motion) becomes
+end-to-end harness SFT data. Built: `tools/harness-train/brief-reconstruct.md`, `reconstruct.mjs`,
+the probe's reconstruct mode, the reconstruction guard. First target: HyperFrames' NYT Graph.
+
+### Deterministic design checks (the user, 2026-11-22; to figure out later)
+
+An evaluation tool or set that locates and points out, deterministically, things like
+overlapping elements across many kinds of projects (pages, decks, SVG, motion frames), and the
+tells of generic or low-quality, LLM-looking work. Powerful, cheap checks that steer toward good
+art and design direction, usable by the harness at the moment of action and by evals.
+
 ### Data and RL for the behaviour we want (the user, 2026-11-07)
 
 Ideas to turn into data and rewards, each checkable rather than judged by feel:

@@ -200,6 +200,11 @@ try {
     row.thumbsMid !== null && Math.abs(row.thumbsMid - row.summaryMid) <= 3,
     `level with its summary (${row.thumbsMid} vs ${row.summaryMid})`,
   );
+  // A magnifier over a thumbnail: it opens the picture large (the user, 2026-11-22).
+  const cursor = await page.evaluate(
+    () => getComputedStyle(document.querySelector('[data-testid="chain-thumb"]')).cursor,
+  );
+  check(cursor === 'zoom-in', `a thumbnail shows the magnifier cursor (${cursor})`);
   await shot('1-collapsed');
 
   // Hover: the picture large in a card under its thumbnail, right edges lined up.
@@ -323,6 +328,16 @@ try {
   const nextLeft0 = p1.next.left;
   await page.click('[data-testid="lightbox-peek-next"]', { position: { x: 20, y: 100 } });
   await sleep(120);
+  // A STEP IS A SLIDE: mid-way, the arriving picture is at full size and opacity.
+  const midLook = await page.evaluate(() => {
+    const el = document.querySelector('[data-testid="lightbox-current"]');
+    const cs = el ? getComputedStyle(el) : null;
+    return cs ? { opacity: Number(cs.opacity), animation: cs.animationName } : null;
+  });
+  check(
+    midLook !== null && midLook.animation === 'none' && midLook.opacity > 0.6,
+    `mid-step the picture only slides, no fade or scale (${JSON.stringify(midLook)})`,
+  );
   const mid = await page.evaluate(() => {
     const cur = document.querySelector('[data-testid="lightbox-current"]')?.getBoundingClientRect();
     return cur ? Math.round(cur.left) : null;
