@@ -21,6 +21,7 @@ import type { AgentToolResult, ExtensionAPI } from '@mariozechner/pi-coding-agen
 import { Type } from '@sinclair/typebox';
 import type { BrowserBridge } from './bridge-client.js';
 import { formatFind, formatSnapshot } from './format.js';
+import { localAddress } from './local-address.js';
 import {
   type FindResult,
   findScript,
@@ -160,8 +161,11 @@ export function registerBrowserUseTools(pi: ExtensionAPI, options: BrowserUseOpt
     }),
     async execute(_id, params): Promise<AgentToolResult<BrowserDetails>> {
       if (bridge === null) return unavailable('browser_navigate');
+      // A file in the workspace opens as a file, never as a web search (local-address.ts).
+      const address = localAddress(params.url, process.env.BOBBLE_WORKSPACE_ROOT);
+      if ('error' in address) return errResult('browser_navigate', address.error);
       try {
-        const state = await bridge.request<TabState>('navigate', { url: params.url });
+        const state = await bridge.request<TabState>('navigate', { url: address.url });
         /*
          * A NAVIGATION THAT DID NOT HAPPEN IS SAID SO. SEEN 2026-09-21: a page
          * refusing to unload made `navigate` report "Navigated to" the page it
