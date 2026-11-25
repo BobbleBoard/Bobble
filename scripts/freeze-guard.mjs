@@ -36,6 +36,8 @@ const LOG = process.env.LOG ?? 'freeze-guard.log';
 const SWAP_PAUSE = Number(process.env.SWAP_PAUSE ?? 2500);
 const SWAP_KILL = Number(process.env.SWAP_KILL ?? 12000);
 const FREE_PAUSE = Number(process.env.FREE_PAUSE ?? 15);
+/** Above this much free memory, swapping is recovery and stops nothing. */
+const SWAP_FREE_MAX = Number(process.env.SWAP_FREE_MAX ?? 60);
 const FREE_RESUME = Number(process.env.FREE_RESUME ?? 25);
 const FREE_KILL = Number(process.env.FREE_KILL ?? 8);
 const LAG_MS = Number(process.env.LAG_MS ?? 900);
@@ -209,8 +211,12 @@ for (;;) {
 
   const r = await reading(prev);
   prev = r;
-  swapHigh = r.swapRate > SWAP_PAUSE ? swapHigh + 1 : 0;
-  swapVeryHigh = r.swapRate > SWAP_KILL ? swapVeryHigh + 1 : 0;
+  /* Swap counts only while memory is short. With most of it free, swapping is the Mac
+     paging things back IN after a job let go: recovery. MEASURED 2026-11-25: 6.8k pages/s
+     at 80% free, right after a picture job ended, paused the test app for 12 s. */
+  const short = r.freePct < SWAP_FREE_MAX;
+  swapHigh = short && r.swapRate > SWAP_PAUSE ? swapHigh + 1 : 0;
+  swapVeryHigh = short && r.swapRate > SWAP_KILL ? swapVeryHigh + 1 : 0;
   warnFor = r.level >= 2 ? warnFor + 1 : 0;
   critFor = r.level >= 4 ? critFor + 1 : 0;
   gpuPinned = r.gpu >= 98 ? gpuPinned + 1 : 0;
