@@ -281,7 +281,7 @@ describe('wireHarness', () => {
     idle = true;
     await vi.advanceTimersByTimeAsync(30);
     expect(f.sendUserMessage).toHaveBeenCalledTimes(1);
-    expect(String(f.sendUserMessage.mock.calls[0]?.[0])).toMatch(/Answer them now\.$/);
+    expect(String(f.sendUserMessage.mock.calls[0]?.[0])).toMatch(/^<harness>\n[\s\S]*Answer them now\.\n<\/harness>$/);
   });
 
   it("the harness's own words go to the model hidden, never as the person's message", async () => {
@@ -303,7 +303,7 @@ describe('wireHarness', () => {
     expect(sendMessage).toHaveBeenCalledTimes(1);
     const [msg, opts] = sendMessage.mock.calls[0] ?? [];
     expect(msg).toMatchObject({ customType: 'harness-steer', display: false });
-    expect(String((msg as { content: string }).content)).toMatch(/Answer them now\.$/);
+    expect(String((msg as { content: string }).content)).toMatch(/^<harness>\n[\s\S]*Answer them now\.\n<\/harness>$/);
     expect(opts).toMatchObject({ triggerTurn: true });
   });
 

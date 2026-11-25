@@ -152,10 +152,17 @@ export function minimalPrompt(full: string): string {
  */
 export function sentPrompt(full: string, env: Record<string, string | undefined>): string {
   const mode = promptMode(env);
-  if (mode === 'compact') return compactPrompt(full);
-  if (mode === 'minimal') return minimalPrompt(full);
-  return full;
+  const sent = mode === 'compact' ? compactPrompt(full) : mode === 'minimal' ? minimalPrompt(full) : full;
+  return sent.length === 0 ? sent : `${sent}\n\n${HARNESS_TAG_LINE}`;
 }
+
+/**
+ * What a `<harness>` tag means (state.ts harnessTag). One line in every mode: the
+ * harness's notes arrive as role `user`, and without it the model answered them as
+ * the person's words (2026-11-25).
+ */
+export const HARNESS_TAG_LINE =
+  'Text inside <harness></harness> tags comes from Bobble, the app you run in, not from the person. Use what it tells you, but never answer it or mention it as if the person had said it.';
 
 /** Which prompt this process sends: the full one unless BOBBLE_PROMPT says otherwise. */
 export function promptMode(

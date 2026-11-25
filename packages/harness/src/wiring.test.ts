@@ -401,7 +401,8 @@ describe('effort-gated reviewer pass', () => {
     expect(steer).toContain('internal');
     // …with NONE of the harness-internal vocabulary the model was parroting.
     expect(steer).not.toContain('reviewer');
-    expect(steer).not.toContain('harness');
+    // (the <harness> tag around it is the one exception: it says who is speaking)
+    expect(steer.replace(/<\/?harness>/g, '')).not.toContain('harness');
     const review = rig.entries.find((e) => e.customType === HARNESS_REVIEW_ENTRY);
     expect(review?.data).toMatchObject({ flagged: true });
   });
@@ -550,7 +551,7 @@ describe('loop detector — live wiring through tool_call / tool_execution_end',
     });
     // The person still gets an answer (MEASURED: Ling 3.0 Tiny, "Done" over nothing).
     expect(rig.sentUserMessages.at(-1)).toMatch(
-      /^You were stopped: .+Answer what the user asked now/s,
+      /^<harness>\nYou were stopped: .+Answer what the user asked now/s,
     );
   });
 

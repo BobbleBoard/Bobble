@@ -144,6 +144,7 @@ import {
   HARNESS_REPAIR_ENTRY,
   HARNESS_REVIEW_ENTRY,
   HARNESS_STEER_TYPE,
+  harnessTag,
   HARNESS_TITLE_ENTRY,
   HARNESS_VERIFY_ENTRY,
   type HarnessConfig,
@@ -1442,12 +1443,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   const sendSteer = (text: string, deliverAs?: 'steer' | 'followUp'): void => {
     if (typeof pi.sendMessage === 'function') {
       pi.sendMessage(
-        { customType: HARNESS_STEER_TYPE, content: text, display: false },
+        { customType: HARNESS_STEER_TYPE, content: harnessTag(text), display: false },
         { triggerTurn: true, ...(deliverAs !== undefined ? { deliverAs } : {}) },
       );
       return;
     }
-    pi.sendUserMessage?.(text, deliverAs !== undefined ? { deliverAs } : undefined);
+    pi.sendUserMessage?.(harnessTag(text), deliverAs !== undefined ? { deliverAs } : undefined);
   };
 
   /*
@@ -4207,7 +4208,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
             message: {
               // One hidden note per turn: the folder's, the skill's, or both.
               customType: workspaceNote !== null ? HARNESS_WORKSPACE_NOTE : HARNESS_SKILL_NOTE,
-              content: [workspaceNote, teach, medical].filter((n) => n !== null).join('\n\n'),
+              content: harnessTag([workspaceNote, teach, medical].filter((n) => n !== null).join('\n\n')),
               display: false,
               details: {
                 // Which folder it announced — read back off a branch (session_start, fork).

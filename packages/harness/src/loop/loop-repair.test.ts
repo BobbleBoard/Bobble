@@ -166,6 +166,6 @@ describe('LoopRewinder', () => {
     ];
     const third = g.apply(msgs);
     expect(third.action).toBe('repair');
-    expect(JSON.stringify(third.messages.at(-1))).toContain('Harness:');
+    expect(JSON.stringify(third.messages.at(-1))).toContain('<harness>');
   });
 });

@@ -22,6 +22,8 @@
  * Pure and structural (message shapes, no pi imports) so it unit-tests in Node.
  */
 
+import { harnessTag } from '../state.js';
+
 /** A message as pi's `context` hook hands it over (structural). */
 export interface LoopMessage {
   readonly role?: string;
@@ -235,7 +237,7 @@ export function loopNote(finding: LoopFinding): string {
   const said = announcedNotRun(finding.echo, finding.calls);
   const stop = total >= STOP_AFTER_CALLS;
   return [
-    `[Harness: this turn you have run the same ${groups.size} command${groups.size === 1 ? '' : 's'} ${total} times in all, and they keep giving the same answers:`,
+    `This turn you have run the same ${groups.size} command${groups.size === 1 ? '' : 's'} ${total} times in all, and they keep giving the same answers:`,
     ...lines,
     'These results are real and current, and the tools are working. Running them again will not change them, so the repeats have been taken out of this conversation.',
     ...(said.length > 0
@@ -244,8 +246,8 @@ export function loopNote(finding: LoopFinding): string {
         ]
       : []),
     stop
-      ? 'Stop running commands now. Write your final answer: say plainly what is done, where it is, and what is not done.]'
-      : 'Take the next step that uses these results, a different one; or, if the work is done, give your final answer.]',
+      ? 'Stop running commands now. Write your final answer: say plainly what is done, where it is, and what is not done.'
+      : 'Take the next step that uses these results, a different one; or, if the work is done, give your final answer.',
   ].join('\n');
 }
 
@@ -284,7 +286,7 @@ export function repairLoop(messages: readonly LoopMessage[]): LoopRepair | null 
   const at = messages.at(-1)?.timestamp;
   out.push({
     role: 'user',
-    content: [{ type: 'text', text: loopNote(finding) }],
+    content: [{ type: 'text', text: harnessTag(loopNote(finding)) }],
     timestamp: at ?? 0,
   });
   return { messages: out, finding };

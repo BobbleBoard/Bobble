@@ -19,6 +19,18 @@ export const HARNESS_LOOP_ENTRY = 'harness/loop';
 export const HARNESS_VERIFY_ENTRY = 'harness/verify';
 /** The custom-message type of the harness's own words to the model (a check, a nudge). */
 export const HARNESS_STEER_TYPE = 'harness-steer';
+
+/**
+ * Every message the harness itself writes to the model (a nudge, the loop note, the
+ * folder note) goes in a `<harness>` tag. pi sends them as role `user`, and untagged
+ * the model took them for the person: the user, 2026-11-25, "say it says later
+ * something acknowledging this at the user, they would be confused because they
+ * didn't do this". The system prompt says what the tag means (HARNESS_TAG_LINE).
+ */
+export function harnessTag(text: string): string {
+  const t = text.trim();
+  return t.startsWith('<harness>') ? t : `<harness>\n${t}\n</harness>`;
+}
 /** The conversation title produced by the classify+title piggyback (turn 1). */
 export const HARNESS_TITLE_ENTRY = 'harness/title';
 
