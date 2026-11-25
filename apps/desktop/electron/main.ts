@@ -49,6 +49,7 @@ import {
 import { registerConnectorsIpc } from './connectors/connectors-main';
 import { registerCorpIpc } from './corp/corp-main';
 import { registerDevicesIpc } from './devices/devices-main';
+import { createStallLog } from './diagnostics/stall-log';
 import { registerEditorIpc } from './editor/editor-main';
 import { registerExplainIpc } from './explain/explain-main';
 import { fsHandlers } from './fs-handlers';
@@ -336,6 +337,7 @@ function attachRendererRecovery(contents: WebContents, label: string): void {
   // A hung (not dead) renderer is a different failure — don't reload it out from
   // under the user, but do surface it so a freeze is never silent.
   contents.on('unresponsive', () => log.warn('renderer unresponsive', { window: label }));
+  stallLog.watch(contents, label);
   contents.on('responsive', () => log.info('renderer responsive again', { window: label }));
 }
 
@@ -345,6 +347,10 @@ function attachRendererRecovery(contents: WebContents, label: string): void {
  * was a pipe to the probe that died with it. So with BOBBLE_E2E_LIFE_LOG set, every way this
  * process or window can end is written straight to a file of its own.
  */
+/* A freeze leaves a record (diagnostics/stall-log.ts); a probe's home keeps its own. */
+const stallLog = createStallLog();
+app.whenReady().then(() => stallLog.start());
+
 const lifeLogFile = process.env.BOBBLE_E2E_LIFE_LOG;
 function lifeLog(line: string): void {
   if (lifeLogFile !== undefined) {
@@ -756,6 +762,14 @@ function registerAppIpc(): void {
   registerIpcHandlers<CoreInvokeMap>(
     ipcMain,
     {
+      'app:note-stall': (req) => {
+        stallLog.write('window-long-task', {
+          ms: Math.round(req.ms),
+          visible: req.visible,
+          route: String(req.route).slice(0, 80),
+        });
+        return { ok: true };
+      },
       'app:get-info': () => ({
         appVersion: app.getVersion(),
         electronVersion: process.versions.electron ?? 'unknown',

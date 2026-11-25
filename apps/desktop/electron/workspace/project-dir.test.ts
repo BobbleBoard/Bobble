@@ -309,3 +309,31 @@ describe('inheritChatWorkspace — an edit keeps its chat’s folder (2026-11-22
     expect(inheritChatWorkspace('/s/base.jsonl', '/s/fork.jsonl', home)).toBe(false);
   });
 });
+
+describe('a chat file that continues another keeps its folder (2026-11-23)', () => {
+  it('follows the header’s parentSession, and the link the app wrote at a fork', () => {
+    const home = mkdtempSync(join(tmpdir(), 'lineage-'));
+    mkdirSync(join(home, '.bobble'), { recursive: true });
+    const sessions = join(home, 'sessions');
+    mkdirSync(sessions, { recursive: true });
+    const base = join(sessions, 'base.jsonl');
+    const resumed = join(sessions, 'resumed.jsonl');
+    const forked = join(sessions, 'forked.jsonl');
+    writeFileSync(base, `${JSON.stringify({ type: 'session', id: 'b' })}\n`);
+    writeFileSync(resumed, `${JSON.stringify({ type: 'session', id: 'r', parentSession: base })}\n`);
+    // A fork whose header lost the link (pi reopened it before it was written).
+    writeFileSync(forked, `${JSON.stringify({ type: 'session', id: 'f' })}\n`);
+    writeFileSync(join(home, '.bobble', 'chat-parents.json'), JSON.stringify({ [forked]: resumed }));
+    const first = resolveProjectDir(null, 'find the maths round', home, 'win-1', {
+      sessionFile: base,
+      resumed: false,
+    });
+    writeFileSync(join(first, 'notes.md'), 'x');
+    const again = resolveProjectDir(null, 'find the maths round', home, 'win-2', {
+      sessionFile: forked,
+      resumed: true,
+    });
+    expect(again).toBe(first);
+    expect(readChatWorkspaces(home)[forked]).toBe(readChatWorkspaces(home)[base]);
+  });
+});

@@ -228,6 +228,17 @@ The process, in order:
    llama.cpp and dflash-mlx. Our prompts are mostly a long, fixed tool preamble
    and tool-call JSON, which a specialised drafter should predict very well.
 
+6. **Each person's drafter, tuned on their own chats** (the user, 2026-11-25):
+   "tune per model on user's own chats the whatever drafter is being used commonly
+   so that it's ideal for them and they get faster speeds and better acceptance
+   tailored to what they use the stuff for most." On the Mac, in the background
+   and only on idle (the memory guard's rules), for the drafter of the model they
+   use most: their own session files, rendered through the target's template, are
+   the training text, and nothing leaves the Mac. A tune replaces the shipped
+   drafter only when it beats it on their recent chats (acceptance rate and
+   tokens/s, measured as in step 5), and can be reset. Same seam as step 5, per
+   person rather than per harness.
+
 Steps 1–3 need no new hardware and are worth doing before stage 5; the
 "strictly after 5" line above applies to training across connected machines.
 
@@ -645,6 +656,7 @@ and move an item out when it is tested or dropped.
 
 | Item | What it is | State |
 |---|---|---|
+| **Nemotron-Labs-Image-30B-A3B** (NVIDIA, 2026-11) | Text-to-image, AUTOREGRESSIVE: a NemotronH (`NemotronHForCausalLM`) 30B total / 3B active, from Nemotron 3 Nano, writing visual tokens in raster order that a bundled ~642M tokenizer decodes. Any size in multiples of 16 (1024², 1184×880 recommended). Card's table: GenEval 92.86 vs GPT Image 2 89.00, BizGenEval 86.0 vs 83.2, OneIG 54.63 vs 51.60, but GenEval2 65.43 vs 81.00. vLLM 0.21 + Transformers, CUDA, 4×H100 in the example; no Mac engine. **License: NVIDIA One-Way Non-Commercial (research and evaluation only)** | **Watching (the user, 2026-11-25: "100% the best thing we will have likely for a long time on image generation").** Why it matters here: autoregressive and 3B active, so it is bandwidth-bound like a chat model: speculative decoding (a drafter over visual tokens) and the engine work we already do apply, and the picture can be shown AS IT IS WRITTEN (rows of tokens decoded progressively). Path to the Mac: NemotronH runs in llama.cpp (Nemotron 3 Nano), so the language part may convert to GGUF (Q4 ~18 GB, tight on 24 GB; the box first) with the 642M decoder on MPS beside it. The licence decides how it ships: not a default, an opt-in download the person chooses for non-commercial use |
 | **Nemotron Dory 1.0 4B** (NVIDIA) | Looped nGPT: 20 shared layers run 1–4 times; 256K context. Card: SWE-bench Verified 59.5 at 2 loops (Qwen3.5 4B 54.7). Q5_K_M 3.67 GB. llama.cpp support is the open PR ggml-org/llama.cpp#30306; MLX ports need dory-mlx or mlx-lm PR 1988 | **Testing (2026-10-23).** In the catalog on NVIDIA's llama.cpp (the `dory` variant, built here at the PR head 3834b4a). 10-16 at 98a74c9: tools 7/10, 16.6 / 10.6 / 6.2 tok/s at 1 / 2 / 4 loops |
 | **Nemotron-3.5 Bolt E4B 4GB** (NVIDIA, 2026-10-23) | Gemma-4-E4B post-trained by NVIDIA: better multi-turn tool use and instruction following; 8B total, 4B effective; 64K context; thinking budget; Q4_K_M GGUF 6.18 GB; a companion DFlash drafter | **Tested 2026-10-25** (`deliverables/bolt-2026-10-25/REPORT.md`): in the catalog on upstream-b11756; 62.5 tok/s, 91.9 with its DFlash drafter, the fastest small model measured here; the four-task bake-off in under 3 minutes. Text only: its vision needs the 15.9 GB BF16 release and the disk room to convert it |
 | **Orqo Hype v1** (cristianoaredes, 2026-07) | A Qwen2.5-Coder-7B LoRA that writes HyperFrames compositions only: design → storyboard → scene HTML with a GSAP timeline. Q4_K_M GGUF 4.68 GB; also MLX 4-bit | **Tested 2026-10-25** (`deliverables/orqo-2026-10-25/REPORT.md`): 52–58 tok/s. The brief alone gives no composition (0/6). Prompted in stages, 12/12 rendered through the sealed renderer, and half of the guided ones are presentable. A candidate `motion compose` path beside the blocks, with a lint → fix loop and the font pack; not a default. In the library, not in the catalog |

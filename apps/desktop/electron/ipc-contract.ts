@@ -139,6 +139,11 @@ export interface AppInfo {
  * bridge); both groups compose into the maps below for preload/renderer. */
 export type CoreInvokeMap = {
   'app:get-info': { request: undefined; response: AppInfo };
+  /** The window's own long task, written to the stall log (diagnostics/stall-log.ts). */
+  'app:note-stall': {
+    request: { ms: number; visible: boolean; route: string };
+    response: { ok: boolean };
+  };
   /**
    * Tell the user a background chat finished or needs them — an OS notification
    * plus a dock badge.
@@ -1362,6 +1367,7 @@ export type AppInvokeMap = CoreInvokeMap &
  * the map without listing it here is a compile error. */
 export const APP_INVOKE_CHANNELS = [
   'app:get-info',
+  'app:note-stall',
   'app:notify',
   'app:set-badge',
   'app:reload-window',

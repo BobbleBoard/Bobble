@@ -25,6 +25,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { readChatParents } from './chat-parents';
 
 /** The visible home for projectless work. Chosen over the old hidden
  * `~/.bobble/sandbox/<uuid>` because a user has to be able to FIND their own
@@ -371,6 +372,36 @@ export function workspaceIn(conversationDir: string): string {
   }
 }
 
+/** The session files `file` continues, nearest first (header link, else the app's). */
+export function lineageOf(file: string, home: string = os.homedir()): string[] {
+  const parents = readChatParents(home);
+  const out: string[] = [];
+  const seen = new Set<string>([path.resolve(file)]);
+  let at = file;
+  for (let i = 0; i < 32; i += 1) {
+    let parent: string | null = null;
+    try {
+      const fd = fs.openSync(at, 'r');
+      const buf = Buffer.alloc(4096);
+      const n = fs.readSync(fd, buf, 0, buf.length, 0);
+      fs.closeSync(fd);
+      const first = buf.subarray(0, n).toString('utf8').split('\n')[0] ?? '';
+      const header = JSON.parse(first) as { type?: string; parentSession?: unknown };
+      if (header.type === 'session' && typeof header.parentSession === 'string') {
+        parent = header.parentSession;
+      }
+    } catch {
+      /* no file yet, or no header: the app's own link below */
+    }
+    parent = parent ?? parents[path.resolve(at)] ?? null;
+    if (parent === null || seen.has(path.resolve(parent))) break;
+    seen.add(path.resolve(parent));
+    out.push(parent);
+    at = parent;
+  }
+  return out;
+}
+
 function resolveConversationDir(
   conversationName: string,
   home: string,
@@ -412,6 +443,23 @@ function resolveConversationDir(
     }
     return dir;
   };
+  /*
+   * …THEN THE FOLDER OF THE CHAT THIS FILE CONTINUES.
+   *
+   * The user (2026-11-23): "workspace is sometimes empty but gets repopulated after some
+   * time randomly per chat". MEASURED: the maths chat's files sat in
+   * `find-the-mmaths-…-round`, and a second session file of the same chat (pi writes a
+   * new file when it is restarted onto a chat, and an edit forks one) was not in the
+   * map, so it was handed `…-round-2`, empty — the Files tab showed that until the
+   * view came back to a file that was mapped. A file that continues another (its
+   * header's `parentSession`, or the link the app wrote at a fork) shares its folder.
+   */
+  if (chat !== undefined && map !== null) {
+    for (const ancestor of lineageOf(chat.sessionFile, home)) {
+      const dir = map[ancestor];
+      if (dir !== undefined && fs.existsSync(dir)) return remember(dir);
+    }
+  }
   if (base !== placeholder && ownsEmptyDir(placeholder, conversationId)) {
     try {
       fs.renameSync(placeholder, base);

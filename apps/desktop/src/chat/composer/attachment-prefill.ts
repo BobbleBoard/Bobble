@@ -31,7 +31,7 @@
  * turn streams; aborted the instant a turn is dispatched.
  */
 import type { ContentBlock } from '@bobble/engine';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLlmStore } from '../../state/llm-store';
 import { usePiStore } from '../../state/pi-slice';
 import { prefillSeconds, recordPrefillRate } from '../prefill-speed';
@@ -171,19 +171,25 @@ export function historyAsMessages(
  * assistant reply (a chat switch, or a turn that ended without a request,
  * would otherwise prime another conversation's bytes). Null → render locally.
  */
-export function residentHistory(
-  json: string | undefined,
-  messages: ReturnType<typeof usePiStore.getState>['messages'],
-): Array<Record<string, unknown>> | null {
+/** The resident conversation the harness published, parsed (null when absent or bad). */
+export function parseResident(json: string | undefined): Array<Record<string, unknown>> | null {
   if (json === undefined || json.length === 0) return null;
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(json);
+    const parsed = JSON.parse(json) as unknown;
+    return Array.isArray(parsed) && parsed.length > 0
+      ? (parsed as Array<Record<string, unknown>>)
+      : null;
   } catch {
     return null;
   }
-  if (!Array.isArray(parsed) || parsed.length === 0) return null;
-  const wire = parsed as Array<Record<string, unknown>>;
+}
+
+export function residentHistory(
+  json: string | Array<Record<string, unknown>> | null | undefined,
+  messages: ReturnType<typeof usePiStore.getState>['messages'],
+): Array<Record<string, unknown>> | null {
+  const wire = typeof json === 'string' || json === undefined ? parseResident(json) : json;
+  if (wire === null) return null;
   if (wire[0]?.role !== 'system') return null;
   const lastWire = [...wire].reverse().find((m) => m.role === 'assistant');
   const lastLocal = [...messages].reverse().find((m) => m.kind === 'assistant');
@@ -284,6 +290,8 @@ export function useAttachmentPrefill(
    * MEASURED 2026-09-13, the second message of every chat re-read the reply.
    */
   const residentJson = usePiStore((s) => s.extensionStatus['harness-prefill-history']);
+  // Parsed once per publication, not on every render (it can be megabytes).
+  const residentWire = useMemo(() => parseResident(residentJson), [residentJson]);
   /*
    * SOMEONE ELSE TOUCHED THE SLOT.
    *
@@ -376,8 +384,30 @@ export function useAttachmentPrefill(
   }, []);
 
   useEffect(() => {
+    /*
+     * THE CHEAP NO'S FIRST. The user (2026-11-23): "significant lag … unresponsiveness
+     * … after swapping back between different apps". This effect re-runs on every
+     * change to the thread — every streamed token — and parsed the whole resident
+     * conversation (its screenshots as base64: megabytes in a computer-use or browser
+     * chat) and rebuilt the history BEFORE asking whether a prime could happen at all;
+     * coming back to the window ran it again. A turn in flight, no server, an unloaded
+     * model or a send to the team: none can be primed, so none pays for the history.
+     */
+    if (busy || !serverRunning || parked || elsewhere) {
+      note({
+        what: 'skipped',
+        because: busy
+          ? 'a turn is using the slot'
+          : !serverRunning
+            ? 'no model server'
+            : parked
+              ? 'the model is unloaded'
+              : 'the next message goes to the team, not this chat',
+      });
+      return;
+    }
     const prefix = attachmentPrefix.trim();
-    const resident = residentHistory(residentJson, messages);
+    const resident = residentHistory(residentWire, messages);
     const history = resident ?? historyAsMessages(messages);
     turnsNow.current = history.length;
     /*
@@ -503,7 +533,7 @@ export function useAttachmentPrefill(
     attachmentPrefix,
     system,
     toolsJson,
-    residentJson,
+    residentWire,
     serverRunning,
     parked,
     busy,

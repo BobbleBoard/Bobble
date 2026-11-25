@@ -5,6 +5,7 @@ import { App } from './App';
 import { AppErrorBoundary } from './AppErrorBoundary';
 import { completeSoftReload, onSoftReload, reloadGeneration, softReload } from './app-reload';
 import { CrashSeam } from './crash-seam';
+import { watchLongTasks } from './diagnostics/long-tasks';
 import { registerFeatures } from './features';
 import { connectQuickMainActions } from './quick/main-actions';
 import { connectChatJobs } from './state/chat-jobs';
@@ -60,6 +61,7 @@ if (!IS_QUICK_PANEL && !new URLSearchParams(window.location.search).has('canvasP
   connectLlm();
   // A model back from an idle unload gets its prompt warm again (state/idle-return.ts).
   startIdleReturnWatch();
+  watchLongTasks();
   // How long each model took to load here — the tray's Loading bar walks at it.
   connectLoadTimer();
   // The default engines for this machine, in the background (see llm-store).
