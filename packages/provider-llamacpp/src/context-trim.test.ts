@@ -107,18 +107,45 @@ describe('trimContextForOverflow', () => {
   });
 
   it('keeps shedding across multiple passes until the target is met (idempotent)', () => {
-    const messages = [toolResult('t1', 8_000), toolResult('t2', 8_000), toolResult('t3', 8_000)];
-    // Target > one result → two get trimmed in a single pass.
+    const messages = [
+      toolResult('t1', 8_000),
+      toolResult('t2', 8_000),
+      toolResult('t3', 8_000),
+      toolResult('t4', 8_000),
+    ];
+    // Target > one result → two get trimmed in a single pass, oldest first.
     const pass1 = trimContextForOverflow(ctx(messages), 3_000);
     expect(pass1.trimmedCount).toBe(2);
-    // A second pass over the already-trimmed context skips placeholders and trims
-    // only the still-full one.
-    const pass2 = trimContextForOverflow(pass1.context, 3_000);
+    // A second pass skips placeholders and trims the next still-full one.
+    const pass2 = trimContextForOverflow(pass1.context, 1_000);
     expect(pass2.trimmedCount).toBe(1);
-    // Everything is now a placeholder → a third pass is a no-op (never loops forever).
+    // Only the NEWEST is left full, and it is never trimmed: a third pass is a
+    // no-op (never loops forever) and the model can still read what it just ran.
     const pass3 = trimContextForOverflow(pass2.context, 3_000);
     expect(pass3.trimmedCount).toBe(0);
     expect(pass3.context).toBe(pass2.context);
+  });
+
+  it('never blanks the newest result, and sheds older thoughts before results', () => {
+    /* Inkling (2026-11-25): 215K characters of thinking filled the window and the old
+       order trimmed results first, down to the newest; every command it ran then came
+       back as the placeholder and it cycled three commands 20-30 times. */
+    const think = {
+      role: 'assistant',
+      content: [
+        { type: 'thinking', thinking: 'x'.repeat(40_000) },
+        { type: 'toolCall', id: 'c', name: 'bash', arguments: { command: 'ls' } },
+      ],
+    } as unknown as Message;
+    const last = {
+      role: 'assistant',
+      content: [{ type: 'text', text: 'now' }],
+    } as unknown as Message;
+    const r = trimContextForOverflow(ctx([think, toolResult('a', 8_000), last]), 5_000);
+    const kept = r.context.messages[1] as { content: { text?: string }[] };
+    expect(kept.content[0]?.text).not.toBe(OVERFLOW_TRIM_PLACEHOLDER);
+    const first = r.context.messages[0] as { content: { type: string }[] };
+    expect(first.content.some((b) => b.type === 'thinking')).toBe(false);
   });
 
   it('is a no-op (returns the same context) when there is nothing to trim', () => {

@@ -423,21 +423,6 @@ export function trimContextForOverflow(context: Context, tokensToRemove: number)
   let removed = 0;
   let trimmedCount = 0;
 
-  // Oldest-first: index 0 is the start of the conversation. Preserving recent
-  // turns means we shed from the front and stop the moment we've freed enough.
-  for (let i = 0; i < out.length && removed < tokensToRemove; i++) {
-    const msg = out[i];
-    if (msg === undefined || msg.role !== 'toolResult') continue;
-    const text = toolResultText(msg);
-    if (text === OVERFLOW_TRIM_PLACEHOLDER) continue; // already trimmed on a prior pass
-    const cost = estimateTokens(text);
-    if (cost <= placeholderTokens) continue; // nothing meaningful to reclaim
-    out[i] = replaceToolResultText(msg, OVERFLOW_TRIM_PLACEHOLDER);
-    removed += cost - placeholderTokens;
-    trimmedCount++;
-  }
-
-  // Then what the model itself carried: older calls' long arguments, older thoughts.
   let lastAssistant = -1;
   for (let i = out.length - 1; i >= 0; i--) {
     if (out[i]?.role === 'assistant') {
@@ -445,40 +430,75 @@ export function trimContextForOverflow(context: Context, tokensToRemove: number)
       break;
     }
   }
+
+  /*
+   * 1. OLDER THOUGHTS FIRST. A finished step's reasoning is the least useful thing in
+   * the window: its conclusions are in its calls and their results. MEASURED
+   * (Inkling-2-Mini, a motion graphic, 2026-11-25): 215K characters of thinking in
+   * one turn filled a 65K window, and the old order spent the trim on tool RESULTS
+   * first, down to the newest one, because thoughts came second. Every command it ran
+   * after that came back as the trim placeholder, `echo test` included; it decided the
+   * harness was swallowing output and cycled three commands 20-30 times each.
+   * A thought goes whole, with no marker in its place (a model imitates its own
+   * transcript: MEASURED 2026-11-22, a turn's whole reply was such a marker).
+   */
+  for (let i = 0; i < out.length && removed < tokensToRemove; i++) {
+    const msg = out[i];
+    if (msg === undefined || msg.role !== 'assistant' || i === lastAssistant) continue;
+    if (!msg.content.some((b) => b.type === 'thinking' && b.thinking.length > ARG_KEEP_CHARS))
+      continue;
+    let freed = 0;
+    const content = msg.content.filter((b) => {
+      if (b.type !== 'thinking' || b.thinking.length <= ARG_KEEP_CHARS) return true;
+      freed += estimateTokens(b.thinking);
+      return false;
+    });
+    removed += freed;
+    trimmedCount += 1;
+    out[i] = { ...msg, content };
+  }
+
+  /*
+   * 2. Then the OLDEST tool results, but never the newest few: what the model just
+   * ran is what it is deciding the next step from. A result it cannot see is a
+   * command it will run again.
+   */
+  const results = out.flatMap((m, i) => (m.role === 'toolResult' ? [i] : []));
+  const newest = results.at(-1) ?? out.length;
+  const protectedFrom = results[Math.max(0, results.length - KEEP_RECENT_RESULTS)] ?? out.length;
+  // The newest few only when nothing older is left; the very newest, never.
+  for (const limit of [protectedFrom, newest]) {
+    for (let i = 0; i < limit && removed < tokensToRemove; i++) {
+      const msg = out[i];
+      if (msg === undefined || msg.role !== 'toolResult') continue;
+      const text = toolResultText(msg);
+      if (text === OVERFLOW_TRIM_PLACEHOLDER) continue; // already trimmed on a prior pass
+      const cost = estimateTokens(text);
+      if (cost <= placeholderTokens) continue; // nothing meaningful to reclaim
+      out[i] = replaceToolResultText(msg, OVERFLOW_TRIM_PLACEHOLDER);
+      removed += cost - placeholderTokens;
+      trimmedCount++;
+    }
+  }
+
+  // 3. Then older calls' long arguments (their size kept, so the model knows what it wrote).
   for (let i = 0; i < out.length && removed < tokensToRemove; i++) {
     const msg = out[i];
     if (msg === undefined || msg.role !== 'assistant' || i === lastAssistant) continue;
     let changed = false;
-    const mapped = msg.content.map((block) => {
-      if (removed >= tokensToRemove) return block;
-      if (block.type === 'toolCall') {
-        const r = elideArguments(block.arguments);
-        if (r === null) return block;
-        removed += r.freed;
-        trimmedCount += r.count;
-        changed = true;
-        return { ...block, arguments: r.value as Record<string, unknown> };
-      }
-      /*
-       * AN OLDER THOUGHT GOES WHOLE, WITH NO MARKER IN ITS PLACE. It used to become
-       * "[earlier thinking trimmed to fit context]" inside the model's own earlier
-       * turns, and a model imitates its own transcript: MEASURED 2026-11-22 (the user,
-       * Flash-Next), a turn's whole reply was that line. The same lesson as the elided
-       * argument above; a turn keeps its words and its calls.
-       */
-      if (block.type === 'thinking' && block.thinking.length > ARG_KEEP_CHARS) {
-        removed += estimateTokens(block.thinking);
-        trimmedCount += 1;
-        changed = true;
-        return null;
-      }
-      return block;
+    const content = msg.content.map((block) => {
+      if (removed >= tokensToRemove || block.type !== 'toolCall') return block;
+      const r = elideArguments(block.arguments);
+      if (r === null) return block;
+      removed += r.freed;
+      trimmedCount += r.count;
+      changed = true;
+      return { ...block, arguments: r.value as Record<string, unknown> };
     });
-    const content = mapped.filter((b): b is (typeof msg.content)[number] => b !== null);
     if (changed) out[i] = { ...msg, content };
   }
 
-  // Last: whole older steps, when the model's own carried text is the bulk.
+  // 4. Last: whole older steps, when the model's own carried text is the bulk.
   if (removed < tokensToRemove) {
     const dropped = dropOldestSteps(out, tokensToRemove - removed);
     if (dropped !== null) {
@@ -491,6 +511,9 @@ export function trimContextForOverflow(context: Context, tokensToRemove: number)
   if (trimmedCount === 0) return { context, removedTokens: 0, trimmedCount: 0 };
   return { context: { ...context, messages: out }, removedTokens: removed, trimmedCount };
 }
+
+/** The newest tool results the overflow trim never replaces. */
+export const KEEP_RECENT_RESULTS = 4;
 
 /** Steps are dropped this many at a time, so the cut stays put across requests. */
 export const STEP_DROP_BLOCK = 8;
