@@ -85,6 +85,17 @@ describe('prepared weights on the shelf', () => {
     expect(meta).toMatchObject({ ask: 'Install image generation?', action: 'Install' });
   });
 
+  it('music and sound effects ask about what the person gets, with the files listed (D2, 2026-11-25)', () => {
+    const sfx = getModel('stable-audio-3-sfx') as ModalityModel;
+    const music = getModel('stable-audio-3-music') as ModalityModel;
+    expect(sfx.weights?.map((f) => f.path)).toEqual([
+      'checkpoints/stable_audio_3_small_sfx.safetensors',
+      'text_encoders/t5gemma_b_b_ul2.safetensors',
+    ]);
+    expect(weightsMeta(sfx)).toMatchObject({ ask: 'Install sound effect generation?', action: 'Install' });
+    expect(weightsMeta(music)).toMatchObject({ ask: 'Install music generation?', action: 'Install' });
+  });
+
   it('a model that prepares nothing throws rather than inventing a folder', () => {
     const klein = getModel('flux2-klein-4b') as ModalityModel;
     expect(() => preparedDir(klein)).toThrow(/prepares no weights/);

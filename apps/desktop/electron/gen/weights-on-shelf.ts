@@ -152,13 +152,21 @@ export function weightsMeta(model: ModalityModel): GenModuleMeta {
 }
 
 /**
- * An IMAGE model's card asks one question, about image generation rather
- * than a model's files: "Install image generation?", or "Repair image
- * generation?" when part of it is there (the user, 2026-11-25).
+ * The card asks one question, about what the person gets rather than a model's
+ * files: "Install image generation?", or "Repair image generation?" when part of it
+ * is there (the user, 2026-11-25). Music and sound effects say so the same way.
  */
 function askFor(model: ModalityModel, repair: boolean): Pick<GenModuleMeta, 'ask' | 'action'> {
-  if (model.modality !== 'image') return {};
+  const what =
+    model.modality === 'image'
+      ? 'image generation'
+      : model.modality === 'audio'
+        ? /sfx|open-small/.test(model.id)
+          ? 'sound effect generation'
+          : 'music generation'
+        : null;
+  if (what === null) return {};
   return repair
-    ? { ask: 'Repair image generation?', action: 'Repair' }
-    : { ask: 'Install image generation?', action: 'Install' };
+    ? { ask: `Repair ${what}?`, action: 'Repair' }
+    : { ask: `Install ${what}?`, action: 'Install' };
 }

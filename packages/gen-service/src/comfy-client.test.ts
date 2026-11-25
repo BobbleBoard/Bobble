@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GenAbortError } from './client.ts';
-import { ComfyClient, type ComfyWebSocket, type ComfyWsFactory } from './comfy-client.ts';
+import {
+  ComfyClient,
+  type ComfyWebSocket,
+  type ComfyWsFactory,
+  missingFilesSentence,
+  missingModelFiles,
+} from './comfy-client.ts';
 import type { GenEvent, GenJob } from './protocol.ts';
 
 /** A fake `/ws` socket: multi-listener, with test drivers. */
@@ -341,5 +347,40 @@ describe('ComfyClient.run — ws → GenEvent translation', () => {
     await flush();
     server.ws.emitError(new Error('ECONNRESET'));
     await expect(p).rejects.toThrow(/ECONNRESET/);
+  });
+});
+
+describe('a graph refused for a missing model file', () => {
+  // The user's screenshot, 2026-11-25 (media generate sfx), as ComfyUI sent it.
+  const body = {
+    error: { type: 'prompt_outputs_failed_validation', message: 'Prompt outputs failed validation', details: '', extra_info: {} },
+    node_errors: {
+      '1': {
+        errors: [
+          {
+            type: 'value_not_in_list',
+            message: 'Value not in list',
+            details: "ckpt_name: 'stable_audio_3_small_sfx.safetensors' not in []",
+            extra_info: { input_name: 'ckpt_name', received_value: 'stable_audio_3_small_sfx.safetensors' },
+          },
+        ],
+        dependent_outputs: ['9'],
+        class_type: 'CheckpointLoaderSimple',
+      },
+    },
+  };
+
+  it('names the missing file in one sentence instead of the JSON', () => {
+    expect(missingModelFiles(body)).toEqual(['stable_audio_3_small_sfx.safetensors']);
+    const said = missingFilesSentence(missingModelFiles(body));
+    expect(said).toBe(
+      'This model is not installed: its file stable_audio_3_small_sfx.safetensors is not on this Mac. Install it from Models (or the card in the chat), then try again.',
+    );
+    expect(said).not.toContain('{');
+  });
+
+  it('leaves any other refusal alone', () => {
+    expect(missingModelFiles({ node_errors: { '3': { errors: [{ type: 'required_input_missing', extra_info: { input_name: 'seed' } }] } } })).toEqual([]);
+    expect(missingModelFiles(null)).toEqual([]);
   });
 });

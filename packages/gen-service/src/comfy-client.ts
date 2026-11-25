@@ -368,11 +368,15 @@ export class ComfyClient {
     });
     if (!res.ok) {
       let detail = '';
+      let parsed: unknown;
       try {
-        detail = JSON.stringify(await res.json());
+        parsed = await res.json();
+        detail = JSON.stringify(parsed);
       } catch {
         detail = await res.text().catch(() => '');
       }
+      const missing = missingModelFiles(parsed);
+      if (missing.length > 0) throw new Error(missingFilesSentence(missing));
       throw new Error(`ComfyUI /prompt failed (${res.status}): ${detail.slice(0, 500)}`);
     }
     const body = (await res.json()) as {
@@ -468,4 +472,33 @@ export class ComfyClient {
     }
     return results;
   }
+}
+
+/**
+ * The model files a refused graph names that ComfyUI does not have: every
+ * `value_not_in_list` on a `*_name` input (ckpt_name, clip_name, vae_name, unet_name …).
+ * SEEN (the user, 2026-11-25): "ckpt_name: 'stable_audio_3_small_sfx.safetensors' not
+ * in []" reached the chat as 500 characters of JSON. Pure.
+ */
+export function missingModelFiles(body: unknown): string[] {
+  const nodes = (body as { node_errors?: Record<string, { errors?: unknown }> } | null)?.node_errors;
+  if (nodes === undefined || nodes === null || typeof nodes !== 'object') return [];
+  const out = new Set<string>();
+  for (const node of Object.values(nodes)) {
+    const errors = Array.isArray(node?.errors) ? node.errors : [];
+    for (const e of errors as { type?: unknown; extra_info?: { input_name?: unknown; received_value?: unknown } }[]) {
+      const input = e?.extra_info?.input_name;
+      const value = e?.extra_info?.received_value;
+      if (e?.type === 'value_not_in_list' && typeof input === 'string' && /_name$/.test(input) && typeof value === 'string') {
+        out.add(value);
+      }
+    }
+  }
+  return [...out];
+}
+
+/** The refusal in one sentence: which files are missing, and that nothing else is wrong. */
+export function missingFilesSentence(files: readonly string[]): string {
+  const list = files.join(', ');
+  return `This model is not installed: ${files.length === 1 ? 'its file' : 'its files'} ${list} ${files.length === 1 ? 'is' : 'are'} not on this Mac. Install it from Models (or the card in the chat), then try again.`;
 }

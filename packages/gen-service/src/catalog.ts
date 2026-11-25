@@ -851,6 +851,21 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     runsLocally: true,
     heavy: false,
     recommended: true,
+    // The two files its graph names (hub tree read 2026-11-25). Listed, the gate asks
+    // "Install music generation?" before the job; unlisted, ComfyUI refused the graph
+    // with "ckpt_name … not in []" (the user, 2026-11-25).
+    weights: [
+      {
+        repo: 'Comfy-Org/stable-audio-3',
+        path: 'checkpoints/stable_audio_3_small_music.safetensors',
+        bytes: 2_270_384_940,
+      },
+      {
+        repo: 'Comfy-Org/stable-audio-3',
+        path: 'text_encoders/t5gemma_b_b_ul2.safetensors',
+        bytes: 1_187_264_003,
+      },
+    ],
     comfy: {
       kind: 'comfyui',
       workflowTemplate: 'stable-audio-3-music',
@@ -880,6 +895,18 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     runsLocally: true,
     heavy: false,
     recommended: true,
+    weights: [
+      {
+        repo: 'Comfy-Org/stable-audio-3',
+        path: 'checkpoints/stable_audio_3_small_sfx.safetensors',
+        bytes: 2_270_384_940,
+      },
+      {
+        repo: 'Comfy-Org/stable-audio-3',
+        path: 'text_encoders/t5gemma_b_b_ul2.safetensors',
+        bytes: 1_187_264_003,
+      },
+    ],
     comfy: {
       kind: 'comfyui',
       workflowTemplate: 'stable-audio-3-sfx',
