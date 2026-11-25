@@ -810,6 +810,9 @@ private func doFocus(_ params: [String: Any]) -> [String: Any] {
     let ln = (app.localizedName ?? "").lowercased()
     let bid = (app.bundleIdentifier ?? "").lowercased()
     if ln == q || bid == q || ln.contains(q) {
+      // The person asked to see it: an app working on the agent display comes
+      // to their screen first, or activating it would show them nothing.
+      bringToPersonsScreen(app.processIdentifier)
       let ok = activateApp(app) && waitForFront(app.processIdentifier, upTo: 900)
       return ["ok": ok, "app": app.localizedName ?? name]
     }
@@ -903,6 +906,7 @@ private func dispatchInner(method: String, params: [String: Any]) -> [String: An
   case "scroll": return doScroll(params)
   case "drag": return doDrag(params)
   case "focus": return doFocus(params)
+  case "launchHidden": return doLaunchHidden(params)
   case "screenshot": return doScreenshot(params)
   case "bounds": return doBounds(params)
   case "frontmost": return doFrontmost(params)

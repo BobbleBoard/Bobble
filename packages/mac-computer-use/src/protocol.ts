@@ -357,6 +357,9 @@ export interface MacLaunchAck {
   readonly pid?: number;
   readonly bounds?: MacWindowBounds;
   readonly error?: string;
+  /** Opened on Bobble's own (virtual) display: nothing of it is on the
+   * person's screen. Absent when it opened on their screen in the background. */
+  readonly agentDisplay?: boolean;
 }
 
 /** TCC status returned by the `check` method. */

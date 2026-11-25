@@ -2210,9 +2210,12 @@ export function registerMacComputerUseTools(
           snapText = `(snapshot after launch failed: ${messageOf(err)} — call mac_snapshot)`;
         }
 
-        const where = background
-          ? 'in the background — it did NOT take focus; the user keeps their current app'
-          : 'to the front';
+        const where = !background
+          ? 'to the front'
+          : ack.agentDisplay === true
+            ? "on Bobble's own display, out of the user's sight — nothing of it is on their " +
+              'screen and their focus is untouched; they can watch it in Bobble'
+            : 'in the background — it did NOT take focus; the user keeps their current app';
         const control = session.describe();
         const hasImage = shot?.base64 !== undefined && shot.base64 !== '';
         const shotNote = hasImage

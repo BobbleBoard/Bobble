@@ -396,10 +396,35 @@ async function launchApp(name: string, background = true): Promise<MacLaunchAck>
    */
   const resolved = await resolveRunningAppName(appName);
   const nameToOpen = resolved ?? appName;
+  /*
+   * AN APP THAT IS NOT OPEN YET OPENS WHERE THE PERSON CANNOT SEE IT.
+   *
+   * `open -g` keeps the focus, but the new window is still put above every
+   * window on the person's screen (the user: Blender "opened in a small window
+   * directly in front … total background control is a priority"). The helper's
+   * `launchHidden` opens it hidden, moves its windows onto Bobble's own agent
+   * display and unhides it there (AgentDisplay.swift). An app that is already
+   * running is the person's and is left where it is; a macOS without virtual
+   * displays falls back to `open -g`.
+   */
+  let openedHidden = false;
+  if (background && resolved === null) {
+    try {
+      const hidden = await getHelper().request<{ ok?: boolean; running?: boolean }>(
+        'launchHidden',
+        { app: appName },
+      );
+      openedHidden = hidden.ok === true;
+    } catch {
+      openedHidden = false;
+    }
+  }
   try {
-    await execFileAsync('open', background ? ['-g', '-a', nameToOpen] : ['-a', nameToOpen], {
-      env: userLaunchEnv(),
-    });
+    if (!openedHidden) {
+      await execFileAsync('open', background ? ['-g', '-a', nameToOpen] : ['-a', nameToOpen], {
+        env: userLaunchEnv(),
+      });
+    }
   } catch (err) {
     if (!background) {
       // Foreground ask for an already-running app `open` couldn't match: a
@@ -463,7 +488,13 @@ async function launchApp(name: string, background = true): Promise<MacLaunchAck>
   // Let first-paint settle so the snapshot-after-open screenshot shows content.
   await sleep(LAUNCH_SETTLE_MS);
   bounds = (await nudgeOnScreen(bounds)) ?? bounds;
-  return { ok: true, app: bounds.app ?? appName, pid: bounds.pid, bounds };
+  return {
+    ok: true,
+    app: bounds.app ?? appName,
+    pid: bounds.pid,
+    bounds,
+    ...(openedHidden ? { agentDisplay: true } : {}),
+  };
 }
 
 /**
