@@ -391,8 +391,9 @@ export function registerGenTools(pi: ExtensionAPI, options: GenToolsOptions): vo
       'generate_image. It follows the instruction and keeps the rest of the picture. The result ' +
       'is a NEW file and the original is left untouched; you see it in the result. An edit is ' +
       'not always right the first time: look at what came back, and edit THAT file again for ' +
-      'whatever is still wrong. Each edit takes about 2-3 minutes. Say what to change and what ' +
-      'must stay the same.',
+      'whatever is still wrong. Make the first edit early: its result shows what is left to fix ' +
+      'faster than studying the original does. Each edit takes about 2-3 minutes. Say what to ' +
+      'change and what must stay the same.',
     promptSnippet: 'Edit an existing picture from an instruction (on-device)',
     parameters: Type.Object({
       image_path: Type.String({

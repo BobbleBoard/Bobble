@@ -63,7 +63,9 @@ async function sh(cmd, args) {
 /** The agents' workloads, in the order they are stopped and ended. */
 const TARGETS = [
   ['model servers', /llama-server|rapid-mlx|dflash|mlx_lm\.server|mlx-dspark|vllm-mlx|omlx|kapitsa/i],
-  ['generation workers', /\.cache\/bobble\/.*python|gen-worker|mflux|ComfyUI\/main\.py|hyperframes|chrome-headless-shell/],
+  // pd-home-: anything under a probe's throwaway HOME (its uv builds Python there, and that
+  // job read as "nothing of ours" while it swapped the Mac, 2026-11-25).
+  ['generation workers', /\.cache\/bobble\/.*python|gen-worker|mflux|gen-service\/python\/(worker|qwen21_export)\.py|\/pd-home-[\w-]+\/|ComfyUI\/main\.py|hyperframes|chrome-headless-shell/],
   ['builds', /swift-frontend|swift-build|swiftc|xcodebuild|vite(\.js)? build|esbuild|electron-builder|tsc( |$)|biome|vitest/],
   ['test apps', /OSS-harness\/node_modules\/\.pnpm\/electron@[^/]+\/node_modules\/electron\/dist/],
   ['agent CLIs', /\/codex( |$)|codex app-server|claude -p/],
