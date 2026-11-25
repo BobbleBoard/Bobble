@@ -7,7 +7,7 @@
  * have passed happily the whole time it was unreachable. These assertions fail
  * if the catalogue entry loses the field the worker needs.
  */
-import { getModel, MODALITY_CATALOG } from '@bobble/gen-service';
+import { fillWorkflow, getModel, MODALITY_CATALOG } from '@bobble/gen-service';
 import { describe, expect, it } from 'vitest';
 import {
   audioWorkflowTemplate,
@@ -89,6 +89,21 @@ describe('music and SFX jobs (the ComfyUI arm)', () => {
     expect(job.backend).toBe('comfyui');
     expect(job.comfy?.workflowTemplate).toBe('ace-step-music');
     expect(job.audio).toBeUndefined();
+  });
+
+  it('every audio graph fills with exactly the inputs it has places for (ACE-Step has no negative prompt)', () => {
+    for (const id of ['ace-step', 'stable-audio-open', 'stable-audio-open-small']) {
+      const model = getModel(id);
+      if (model === undefined) continue;
+      const job = buildAudioJob(model, { prompt: 'lo-fi piano', kind: 'music', seeds }, 'j', '/out');
+      const comfy = job.comfy;
+      if (comfy === undefined) throw new Error(`${id} built no ComfyUI job`);
+      expect(() => fillWorkflow(comfy, 1)).not.toThrow();
+    }
+    const ace = getModel('ace-step');
+    if (ace === undefined) throw new Error('ace-step is missing from the catalogue');
+    const job = buildAudioJob(ace, { prompt: 'lo-fi piano', kind: 'music', seeds }, 'j', '/out');
+    expect(job.comfy?.inputs).not.toHaveProperty('negativePrompt');
   });
 
   it('routes the small Stable Audio build to the SFX graph', () => {

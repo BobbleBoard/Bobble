@@ -26,7 +26,7 @@
  * music model at a line of dialogue and gets thirty seconds of singing.
  */
 import path from 'node:path';
-import type { AudioJobSpec, GenJob, ModalityModel } from '@bobble/gen-service';
+import { type AudioJobSpec, type GenJob, getWorkflowTemplate, type ModalityModel } from '@bobble/gen-service';
 
 /** What the caller is asking for — see the file docstring for why this is explicit. */
 export type AudioKind = 'speech' | 'music' | 'sfx';
@@ -145,6 +145,11 @@ export function buildAudioJob(
       throw new Error(`audio model "${model.id}" has no ComfyUI workflow graph`);
     }
     const seconds = params.seconds ?? defaultSeconds(params.kind);
+    /* Only the inputs the graph has a place for. SEEN (the user, 2026-11-25): every
+       ACE-Step music job failed with 'template "ace-step-music" has no paramMap
+       binding for input "negativePrompt"': ACE-Step takes no negative prompt, and the
+       empty one sent to every audio graph made the fill throw. */
+    const bound = getWorkflowTemplate(template)?.paramMap ?? {};
     return {
       id: jobId,
       modality: 'audio',
@@ -156,7 +161,7 @@ export function buildAudioJob(
         workflowTemplate: template,
         inputs: {
           prompt: params.prompt,
-          negativePrompt: '',
+          ...('negativePrompt' in bound ? { negativePrompt: '' } : {}),
           seconds,
           steps: params.steps ?? model.defaultSteps ?? 8,
         },
