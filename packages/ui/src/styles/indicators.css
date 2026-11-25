@@ -75,6 +75,12 @@
   mask: radial-gradient(farthest-side, transparent 80%, black 80%);
   animation: pd-spin 1.1s linear infinite;
   animation-delay: var(--pd-loader-delay, 0ms);
+  /* ITS OWN LAYER (MEASURED 2026-11-25, gpu-load-probe.mjs): a working reply kept the
+     Mac's GPU at ~67% (17% with no window) because each animation frame repainted a
+     large layer; this one alone held it at ~70%. Promoted and contained, the frame
+     repaints only this. */
+  will-change: transform;
+  contain: paint;
 }
 
 /* The rounded tip: diameter = ring thickness (10% of the box), centred on the

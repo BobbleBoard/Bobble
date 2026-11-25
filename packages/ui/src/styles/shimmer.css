@@ -32,6 +32,12 @@
     -100% 0,
     0 0;
   background-repeat: no-repeat;
+  /* ITS OWN LAYER (MEASURED 2026-11-25, gpu-load-probe.mjs): a working reply kept the
+     Mac's GPU at ~67% (17% with no window) because each animation frame repainted a
+     large layer; this one alone held it at ~63%. Promoted and contained, the frame
+     repaints only this. */
+  will-change: transform;
+  contain: paint;
   -webkit-background-clip: text;
   background-clip: text;
   animation: pd-shimmer-floor-sweep var(--pd-shimmer-duration) var(--pd-shimmer-easing) infinite;

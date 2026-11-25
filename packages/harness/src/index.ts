@@ -79,6 +79,7 @@ import { announcedNextStep, announcedStepNudge } from './loop/announced-step.js'
 import { brokenWork, brokenWorkNudge } from './loop/broken-work.js';
 import { HANDBACK_NUDGE, isChoiceHandback } from './loop/handback.js';
 import { createLoopDetector, type LoopDetector, loopDetectorConfig } from './loop/loop-detector.js';
+import { missingClaim, missingClaimNudge } from './loop/missing-claim.js';
 import { newSameCallState, noteRepeatedCall } from './loop/same-call.js';
 import { loopAbortNudge, silentEnd, silentEndNudge } from './loop/silent-end.js';
 import { unfinishedPlan, unfinishedPlanNudge } from './loop/unfinished-plan.js';
@@ -575,6 +576,8 @@ interface HarnessRuntime {
   nudgedUnshown: boolean;
   /** "What you made is broken" steers this session (loop/broken-work.ts); at most two. */
   brokenNudges: number;
+  /** "The file you hand over is not there" steers this session (loop/missing-claim.ts); at most two. */
+  missingClaimNudges: number;
   /** "That tool does not exist" steers this session (loop/unknown-tool.ts); at most two. */
   unknownToolNudges: number;
   /** The one "you were stopped — answer in words" steer after a loop-guard abort. */
@@ -1380,6 +1383,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     nudgedSilent: false,
     nudgedUnshown: false,
     brokenNudges: 0,
+    missingClaimNudges: 0,
     unknownToolNudges: 0,
     nudgedLoopAbort: false,
     runs: 0,
@@ -4416,6 +4420,26 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         brokenNow = true;
         pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'steer', cause: 'broken-work' });
         steerWhenIdle(ctx, brokenWorkNudge(broken));
+      }
+    }
+    /* A REPLY THAT HANDS OVER A FILE THAT IS NOT THERE (loop/missing-claim.ts): the
+       fight-game sheet "Done … Final image: fightgame_generic.png" after the commands
+       that would have made it failed. Twice per session at most. */
+    if (
+      !stopped &&
+      !unknownNow &&
+      !steeredNow &&
+      !announcedNow &&
+      !brokenNow &&
+      runtime.missingClaimNudges < 2
+    ) {
+      const root = runtime.workspaceRoot ?? runtime.currentCtx?.cwd ?? process.cwd();
+      const missing = missingClaim(event.messages, root);
+      if (missing !== null) {
+        runtime.missingClaimNudges += 1;
+        brokenNow = true;
+        pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'steer', cause: 'missing-claim' });
+        steerWhenIdle(ctx, missingClaimNudge(missing));
       }
     }
     let unshownNow = false;
