@@ -90,7 +90,11 @@ async function workloads(re) {
     }
     return null;
   };
-  const host = nearestApp(byPid.get(process.pid));
+  /* Detached (nohup, reparented to launchd), the guard has no app above it, and every
+     agent workload under the host app read as another app's: "nothing of ours" while a
+     probe's picture job swapped the Mac (2026-11-25). The host is then named. */
+  const host =
+    nearestApp(byPid.get(process.pid)) ?? process.env.GUARD_HOST_APP ?? '/Applications/Claude.app';
   return procs.filter((p) => {
     if (p.pid === process.pid || /freeze-guard|oom-watchdog/.test(p.cmd)) return false;
     // The agent sessions themselves (and the app hosting them) are never stopped.
