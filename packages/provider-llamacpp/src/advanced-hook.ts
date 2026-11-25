@@ -102,7 +102,7 @@ export function applySamplingOverride(
  * Only a field still at the app default is replaced — a value the person set
  * is theirs.
  */
-const APP_DEFAULT_SAMPLING = { temperature: 0.8, min_p: 0, repeat_penalty: 1 } as const;
+const APP_DEFAULT_SAMPLING = { temperature: 0.8, top_p: 0.9, min_p: 0, repeat_penalty: 1 } as const;
 const FAMILY_SAMPLING: ReadonlyArray<{
   readonly match: RegExp;
   readonly set: Partial<Record<keyof typeof APP_DEFAULT_SAMPLING, number>>;
@@ -110,6 +110,9 @@ const FAMILY_SAMPLING: ReadonlyArray<{
   { match: /lfm2/i, set: { temperature: 0.3, min_p: 0.15, repeat_penalty: 1.05 } },
   // LFM3's card, for chat, tools and agents (2026-10-27).
   { match: /lfm3/i, set: { temperature: 0.1, repeat_penalty: 1.1 } },
+  /* Thinking Machines' generation_config for Inkling 2: sample at temperature 1.0,
+     nothing truncated (2026-11-25). It ran at the app's Qwen-tuned 0.8 / 0.9 before. */
+  { match: /inkling/i, set: { temperature: 1.0, top_p: 1.0 } },
 ];
 
 export function applyFamilySampling(body: Record<string, unknown>): Record<string, unknown> {

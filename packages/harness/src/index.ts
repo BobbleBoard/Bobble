@@ -79,7 +79,7 @@ import { announcedNextStep, announcedStepNudge } from './loop/announced-step.js'
 import { brokenWork, brokenWorkNudge } from './loop/broken-work.js';
 import { HANDBACK_NUDGE, isChoiceHandback } from './loop/handback.js';
 import { createLoopDetector, type LoopDetector, loopDetectorConfig } from './loop/loop-detector.js';
-import { type LoopMessage, repairLoop } from './loop/loop-repair.js';
+import { type LoopMessage, LoopRewinder, REWIND_TEMPERATURE } from './loop/loop-repair.js';
 import { missingClaim, missingClaimNudge } from './loop/missing-claim.js';
 import { newSameCallState, noteRepeatedCall } from './loop/same-call.js';
 import { loopAbortNudge, silentEnd, silentEndNudge } from './loop/silent-end.js';
@@ -2483,26 +2483,37 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   registerSkillInstructions(pi);
 
   /*
-   * LOOP REPAIR (loop/loop-repair.ts): a model going round the same few commands
-   * reads, on its next request, one copy of each with its real result and a note
-   * saying what they returned, instead of thirty copies of the loop. Only the
-   * outgoing context changes; the session and the chat keep every step. Logged once
-   * per loop it finds, not once per request.
+   * LOOP REWIND (loop/loop-repair.ts): a model going round the same few commands
+   * is cut back to just before the loop and its next request runs hotter; after two
+   * rewinds in a turn the loop is collapsed with a note instead. Only the outgoing
+   * context changes; the session and the chat keep every step. Logged once per loop.
    */
+  const loopRewinder = new LoopRewinder();
   let lastLoopLogged = '';
   pi.on('context', (event) => {
-    const repaired = repairLoop(event.messages as unknown as LoopMessage[]);
-    if (repaired === null) return undefined;
-    const key = `${repaired.finding.from}:${repaired.finding.calls.length >= 36}`;
-    if (key !== lastLoopLogged) {
-      lastLoopLogged = key;
-      pi.appendEntry(HARNESS_LOOP_ENTRY, {
-        action: 'repair',
-        cause: 'loop',
-        calls: repaired.finding.calls.length,
-      });
+    const r = loopRewinder.apply(event.messages as unknown as LoopMessage[]);
+    if (r.action === 'none') return undefined;
+    if (r.finding !== undefined && r.action !== 'filtered') {
+      const key = `${r.action}:${r.finding.from}`;
+      if (key !== lastLoopLogged) {
+        lastLoopLogged = key;
+        pi.appendEntry(HARNESS_LOOP_ENTRY, {
+          action: r.action,
+          cause: 'loop',
+          calls: r.finding.calls.length,
+        });
+      }
     }
-    return { messages: repaired.messages as unknown as typeof event.messages };
+    return { messages: r.messages as unknown as typeof event.messages };
+  });
+  /* The one request after a rewind runs hotter, then sampling goes back to normal. */
+  pi.on('before_provider_request', (e) => {
+    if (!loopRewinder.bump) return undefined;
+    loopRewinder.bump = false;
+    const body = e.payload as Record<string, unknown> | null;
+    if (body === null || typeof body !== 'object') return undefined;
+    body.temperature = REWIND_TEMPERATURE;
+    return body;
   });
 
   // File-spill containment (blind-test round-2 #2): override pi's built-in

@@ -286,3 +286,67 @@ export function repairLoop(messages: readonly LoopMessage[]): LoopRepair | null 
   });
   return { messages: out, finding };
 }
+
+/** Rewinds a turn gets before the loop is collapsed with a note instead. */
+export const MAX_REWINDS = 2;
+/** The temperature of the one request after a rewind. */
+export const REWIND_TEMPERATURE = 1.3;
+
+/**
+ * THE FIRST ANSWER TO A LOOP IS TO REWIND (the user, 2026-11-25: "cut back to the
+ * start of the loop, run a few tokens on higher temp and then let it go"). The model
+ * reads the conversation as it was just before the loop began, its next request runs
+ * once at {@link REWIND_TEMPERATURE}, and the looped steps stay out of what it reads
+ * from then on. The prefix up to the loop is unchanged, so the server's cache of it
+ * is reused. Only when a turn has rewound {@link MAX_REWINDS} times does the loop get
+ * collapsed with a note instead ({@link repairLoop}), which past
+ * {@link STOP_AFTER_CALLS} tells it to stop and answer. The session and the chat
+ * keep every step; only what the model reads changes.
+ *
+ * Stateful (the steps it cut, the turn's rewinds), so one per conversation.
+ */
+export class LoopRewinder {
+  #excluded = new Set<number>();
+  #turn: number | undefined;
+  #rewinds = 0;
+  /** Set by a rewind; the next request takes it (and clears it). */
+  bump = false;
+
+  apply(messages: readonly LoopMessage[]): {
+    readonly messages: LoopMessage[];
+    readonly action: 'none' | 'filtered' | 'rewind' | 'repair';
+    readonly finding?: LoopFinding;
+  } {
+    let lastUser: number | undefined;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i]?.role === 'user') {
+        lastUser =
+          typeof messages[i]?.timestamp === 'number' ? (messages[i]?.timestamp as number) : i;
+        break;
+      }
+    }
+    if (lastUser !== this.#turn) {
+      this.#turn = lastUser;
+      this.#rewinds = 0;
+    }
+    const kept = messages.filter(
+      (m) => !(typeof m.timestamp === 'number' && this.#excluded.has(m.timestamp)),
+    );
+    const finding = findLoop(kept);
+    if (finding === null) {
+      return { messages: kept, action: kept.length === messages.length ? 'none' : 'filtered' };
+    }
+    if (this.#rewinds < MAX_REWINDS) {
+      for (const m of kept.slice(finding.from)) {
+        if (typeof m.timestamp === 'number') this.#excluded.add(m.timestamp);
+      }
+      this.#rewinds += 1;
+      this.bump = true;
+      return { messages: kept.slice(0, finding.from), action: 'rewind', finding };
+    }
+    const repaired = repairLoop(kept);
+    return repaired === null
+      ? { messages: kept, action: 'filtered' }
+      : { messages: repaired.messages, action: 'repair', finding };
+  }
+}

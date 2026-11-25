@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { findLoop, type LoopMessage, repairLoop, STOP_AFTER_CALLS } from './loop-repair';
+import {
+  findLoop,
+  type LoopMessage,
+  LoopRewinder,
+  repairLoop,
+  STOP_AFTER_CALLS,
+} from './loop-repair';
 
 let n = 0;
 const step = (command: string, result: string, said = ''): LoopMessage[] => {
@@ -114,5 +120,52 @@ describe('loop repair', () => {
     const a = repairLoop(motionLoop(5))?.messages;
     const b = repairLoop(motionLoop(5))?.messages;
     expect(JSON.stringify(a?.at(-1))).toBe(JSON.stringify(b?.at(-1)));
+  });
+});
+
+describe('LoopRewinder', () => {
+  const stamped = (msgs: LoopMessage[]) => msgs.map((m, i) => ({ ...m, timestamp: 1000 + i }));
+
+  it('first answer to a loop is a rewind to just before it, with one hotter request', () => {
+    const msgs = stamped(motionLoop(5));
+    const g = new LoopRewinder();
+    const r = g.apply(msgs);
+    expect(r.action).toBe('rewind');
+    expect(r.messages).toEqual(msgs.slice(0, r.finding?.from));
+    expect(g.bump).toBe(true);
+    // The cut steps stay out of what it reads; new steps after them are kept.
+    const next = [
+      ...msgs,
+      ...step('coordinate present motion/x.mp4', 'Presented').map((m, i) => ({
+        ...m,
+        timestamp: 5000 + i,
+      })),
+    ];
+    const r2 = g.apply(next);
+    expect(r2.action).toBe('filtered');
+    expect(r2.messages.length).toBe((r.finding?.from ?? 0) + 2);
+  });
+
+  it('after two rewinds in a turn the loop is collapsed with the note', () => {
+    const g = new LoopRewinder();
+    let msgs = stamped(motionLoop(5));
+    expect(g.apply(msgs).action).toBe('rewind');
+    // it loops again after the rewind (new steps, new times)
+    msgs = [
+      ...msgs,
+      ...motionLoop(5)
+        .slice(5)
+        .map((m, i) => ({ ...m, timestamp: 9000 + i })),
+    ];
+    expect(g.apply(msgs).action).toBe('rewind');
+    msgs = [
+      ...msgs,
+      ...motionLoop(5)
+        .slice(5)
+        .map((m, i) => ({ ...m, timestamp: 20000 + i })),
+    ];
+    const third = g.apply(msgs);
+    expect(third.action).toBe('repair');
+    expect(JSON.stringify(third.messages.at(-1))).toContain('Harness:');
   });
 });
