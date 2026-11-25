@@ -42,6 +42,31 @@ above.
   point-blank with no tools in play, big builds answer SOLO 4/6, small tasks
   answer SOLO 8/8). Revisit only if a structural lever appears.
 
+### A `memory` command (the user, 2026-11-25)
+
+A small CLI the model uses itself:
+- `memory write <name> --category <standing-instruction | guideline | lesson | preference | other>`, with the content;
+- `memory search <query> [--category …]`;
+- `memory read <name …>`.
+
+It replaces most of what rides in the prompt by default today. That set is likely too
+much, and some of it matters less than what a memory would hold.
+
+The question the user raised is what stays in context by default. The proposal:
+- **Always in context:** standing instructions and the user's preferences, short and
+  capped (a few hundred tokens), plus the NAMES of everything else.
+- **Fetched when needed:** guidelines and lessons, through `search` and `read`.
+
+Small models fetch when the moment calls for it, not on a general instruction
+(moment-of-action). So a name list in view is what makes `search` get used.
+
+Store: one file per memory with frontmatter, keyword search over name and content,
+no embeddings to start. A lesson is written when the user corrects the model, which
+is the case that matters.
+
+Measure: tokens per request and prefill before and after, and whether a planted
+preference is followed in a headed run.
+
 ### Compaction, at the highest quality (the user, 2026-11-25)
 
 What a long run does when it reaches the window, without the two costs it has today:
