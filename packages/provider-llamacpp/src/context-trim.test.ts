@@ -235,6 +235,33 @@ describe('cleanProviderError', () => {
 });
 
 describe('dropStaleScreenshots', () => {
+  it('a picture of a file stays: read crops and generated pictures never go stale', () => {
+    /* Inkling (2026-11-25) read crops of one sheet; each was replaced as a "screenshot"
+       when it read the next, and it re-cropped the same panel five times. */
+    const pic = (id: string, text: string) =>
+      ({
+        role: 'toolResult' as const,
+        toolCallId: id,
+        toolName: 'read',
+        output: '',
+        isError: false,
+        content: [
+          { type: 'text' as const, text },
+          { type: 'image' as const, data: 'AAAA', mimeType: 'image/png' },
+        ],
+      }) as unknown as Message;
+    const c = {
+      messages: [
+        pic('a', '/w/crop1.png — a picture, below.'),
+        pic('b', 'Edited 1 image from /w/a.png (unchanged), shown in the chat:\n  1. /o/b.png'),
+        pic('c', '/w/crop2.png — a picture, below.'),
+      ],
+    } as unknown as Context;
+    const r = dropStaleScreenshots(c);
+    expect(r.trimmedCount).toBe(0);
+    expect(r.context).toBe(c);
+  });
+
   const shot = (id: string, text: string) =>
     ({
       role: 'toolResult' as const,

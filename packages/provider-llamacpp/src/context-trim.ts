@@ -250,6 +250,23 @@ export const STALE_SHOT_PLACEHOLDER =
 export const KEEP_RECENT_SHOTS = 1;
 
 /**
+ * A PICTURE OF A FILE IS NOT A SCREENSHOT. A `read` of an image file, or a
+ * picture `media generate|edit image` made, shows a file that has not changed
+ * since: nothing about it went stale. MEASURED (Inkling editing a game sheet,
+ * 2026-11-25): every crop it read was replaced by "[screenshot removed — it
+ * showed the screen as it was several actions ago…]" the moment it read the
+ * next, so it could never hold two views at once and re-cropped the same panel
+ * five times; and each removal rewrote the prompt where the last picture sat,
+ * a 2-4K-token re-read per look. Told by the result's own words: `read` says
+ * "<path> — a picture, below.", the picture tools "Generated|Edited N image".
+ */
+export function isPictureOfAFile(msg: Message): boolean {
+  if (msg.role !== 'toolResult') return false;
+  const text = msg.content.map((c) => (c.type === 'text' ? c.text : '')).join('\n');
+  return /— a picture, below\./.test(text) || /^(Generated|Edited) \d+ images?\b/m.test(text);
+}
+
+/**
  * DROP SCREENSHOTS THAT HAVE STOPPED BEING TRUE.
  *
  * Not an overflow measure — this runs on every request, because an old
@@ -280,6 +297,7 @@ export function dropStaleScreenshots(context: Context, keep = KEEP_RECENT_SHOTS)
   const withImages: number[] = [];
   context.messages.forEach((msg, i) => {
     if (msg.role !== 'toolResult') return;
+    if (isPictureOfAFile(msg)) return;
     if (msg.content.some((c) => c.type === 'image')) withImages.push(i);
   });
   // The newest `keep` stay exactly as they are.

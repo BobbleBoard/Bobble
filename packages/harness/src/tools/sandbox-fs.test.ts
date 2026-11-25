@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   allowedWriteRoots,
   createSandboxFileTools,
+  dropOwnFolderCd,
   FS_FENCE_ENV,
   guardDestructiveRewrite,
   isInsideRoots,
@@ -1093,5 +1094,26 @@ describe('canonicalPath / isInsideRoots', () => {
       expect(isInsideRoots(pathMod.join(viaOther, 'a', 'b.txt'), [real])).toBe(true);
     }
     expect(isInsideRoots('/somewhere/else.txt', [real])).toBe(false);
+  });
+});
+
+describe('dropOwnFolderCd — `cd` into the folder it is already in runs, not refused', () => {
+  const root = '/x/Bobble/chat/workspace';
+  const none = () => false;
+  it('`cd workspace && cmd` runs cmd from here, with a note', () => {
+    const r = dropOwnFolderCd("cd workspace && python3 -c 'print(1)'", root, none);
+    expect(r?.command).toBe("cd . && python3 -c 'print(1)'");
+    expect(r?.note).toContain('`cd workspace` was skipped');
+  });
+  it('`cd workspace/src` goes to src', () => {
+    expect(dropOwnFolderCd('cd workspace/src && ls', root, none)?.command).toBe('cd src && ls');
+  });
+  it('leaves other commands and a real nested folder alone', () => {
+    expect(dropOwnFolderCd('cd src && ls', root, none)).toBeNull();
+    expect(dropOwnFolderCd('ls workspace-notes', root, none)).toBeNull();
+    expect(dropOwnFolderCd('cd workspace && ls', root, () => true)).toBeNull();
+  });
+  it('the mkdir half is still refused', () => {
+    expect(nestsOwnFolder('mkdir -p workspace/src', root, none)).toMatch(/Not run/);
   });
 });

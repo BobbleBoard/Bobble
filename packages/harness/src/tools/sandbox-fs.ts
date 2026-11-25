@@ -215,6 +215,44 @@ export function nestsOwnFolder(
 }
 
 /**
+ * `cd hi-8 && …` inside the working folder `…/hi-8`: the folder it is already
+ * in. REWRITTEN, not refused. MEASURED (Inkling, the fight-game sheet,
+ * 2026-11-25): it put `cd workspace &&` in front of every command, the whole
+ * command was refused each time ("Not run: you are already inside"), and it
+ * read the refusals as broken output: a dozen identical tries at one picture
+ * size before the run was stopped. `cd hi-8` becomes `cd .` and `cd hi-8/src`
+ * becomes `cd src`, so the rest of the line runs exactly as written. Returns
+ * the command and the note for the result, or null when there is no such cd
+ * (or a real `hi-8/hi-8` exists, where the cd means what it says).
+ */
+export function dropOwnFolderCd(
+  command: string,
+  root: string,
+  isDir: (p: string) => boolean = isDirectory,
+): { command: string; note: string } | null {
+  const own = path.basename(normalizeRoot(root));
+  if (own.length < 3 || isDir(path.join(root, own))) return null;
+  const esc = own.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(
+    `(^|[;&|(]\\s*)cd\\s+(['"]?)(?:\\./)?${esc}(?:/([^\\s'";&|)]*))?\\2(?=[\\s;&|)]|$)`,
+    'g',
+  );
+  let hit = false;
+  const out = command.replace(re, (_m, lead: string, _q: string, sub: string | undefined) => {
+    hit = true;
+    const rest = (sub ?? '').replace(/\/+$/, '');
+    return `${lead}cd ${rest === '' ? '.' : rest}`;
+  });
+  if (!hit) return null;
+  return {
+    command: out,
+    note:
+      `(\`cd ${own}\` was skipped: you are already inside \`${own}\`, so the rest of ` +
+      'the command ran from here. Leave the folder name off next time.)',
+  };
+}
+
+/**
  * Top-level directories that only ever exist AT the filesystem root.
  *
  * Nobody keeps a relative folder called `Users/` or `Applications/` inside their

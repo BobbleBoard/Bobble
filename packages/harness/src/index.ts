@@ -269,6 +269,7 @@ import { withRepeatNotice } from './tools/repeat-notice.js';
 import {
   allowedWriteRoots,
   canonicalPath,
+  dropOwnFolderCd,
   nestsOwnFolder,
   registerSandboxFileTools,
   resolveWorkspaceRoot,
@@ -4750,7 +4751,14 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         /* A folder nested inside itself (sandbox-fs.ts `nestsOwnFolder`). */
         const ownRoot =
           runtime.workspaceRoot ?? (ctx !== null ? resolveWorkspaceRoot(ctx.cwd) : null);
-        const nested = ownRoot === null ? null : nestsOwnFolder(cmd, ownRoot);
+        /* `cd <own folder>` first: rewritten to run, not refused (dropOwnFolderCd). */
+        const cdFixed = ownRoot === null ? null : dropOwnFolderCd(cmd, ownRoot);
+        if (cdFixed !== null) {
+          (event.input as { command: string }).command = cdFixed.command;
+          if (event.toolCallId !== undefined) lookalikeNotes.set(event.toolCallId, cdFixed.note);
+          pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'rewrite', cause: 'cd-own-folder' });
+        }
+        const nested = ownRoot === null ? null : nestsOwnFolder(cdFixed?.command ?? cmd, ownRoot);
         if (nested !== null) {
           pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'block', cause: 'nested-own-folder' });
           return { block: true, reason: nested };
