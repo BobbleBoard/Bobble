@@ -30,7 +30,21 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { ExtensionUiAnswer, ImageContent, PiBridgeEvent } from '@bobble/engine';
 import type { SessionBridge } from '../pi/pi-sessions';
-import { createClaudeCodeTranslator, type PiMessage } from './claude-code-events';
+import {
+  AskBroker,
+  checklistStatus,
+  permissionDecision,
+  permissionRequest,
+  questionAnswers,
+  questionRequest,
+  stepStatus,
+} from './agent-asks';
+import {
+  createClaudeCodeTranslator,
+  type PiMessage,
+  toolArgs,
+  toolName,
+} from './claude-code-events';
 
 /** Where the chat's model answers, as Claude Code needs it. */
 export interface ChatEndpoint {
@@ -59,6 +73,8 @@ export interface ClaudeCodeBridgeOptions {
   readonly idsFile: string;
   /** Extra environment (PATH under Finder, the app's own). */
   readonly env?: NodeJS.ProcessEnv;
+  /** Bobble's permission mode (Settings), read when the bridge starts. */
+  readonly permissionMode?: () => string;
   readonly spawnFn?: typeof spawn;
 }
 
@@ -143,13 +159,18 @@ export class ClaudeCodeBridge implements SessionBridge {
   #file: string;
   #lastId: string | null = null;
   #selection: { provider: string; modelId: string } | null = null;
-  #permission: 'bypass' | 'ask' = 'bypass';
+  #permission: 'bypass' | 'ask' | 'review' = 'bypass';
+  readonly #asks = new AskBroker((e) => this.#emit(e));
   #name: string | undefined;
   readonly #opts: ClaudeCodeBridgeOptions;
   readonly #onEvent: (event: PiBridgeEvent) => void;
 
   constructor(opts: ClaudeCodeBridgeOptions, onEvent: (event: PiBridgeEvent) => void) {
     this.#opts = opts;
+    /* The mode the person chose, from the start: the app's `/harness set-mode` is sent
+       when a chat opens, not again when one click restarts the chat on this agent. */
+    const mode = opts.permissionMode?.() ?? 'bypass';
+    this.#permission = mode === 'bypass' ? 'bypass' : mode === 'review-all' ? 'review' : 'ask';
     this.#onEvent = onEvent;
     this.#cwd = opts.cwd;
     this.#file = opts.sessionPath ?? this.#newFile();
@@ -297,7 +318,10 @@ export class ClaudeCodeBridge implements SessionBridge {
     const m = message.trim().match(/^\/harness\s+(\S+)\s*(.*)$/s);
     if (m === null) return false;
     const [, verb, rest] = m;
-    if (verb === 'set-mode') this.#permission = rest?.trim() === 'bypass' ? 'bypass' : 'ask';
+    if (verb === 'set-mode') {
+      const v = rest?.trim() ?? '';
+      this.#permission = v === 'bypass' ? 'bypass' : v === 'review-all' ? 'review' : 'ask';
+    }
     if (verb === 'workspace' && rest !== undefined && rest.trim() !== '') {
       const dir = rest.trim();
       if (fs.existsSync(dir)) this.#cwd = dir;
@@ -394,9 +418,13 @@ export class ClaudeCodeBridge implements SessionBridge {
       // A search that would go to Anthropic's servers is not on offer.
       '--disallowedTools',
       'WebSearch',
+      /* Its questions — may I run this, which of these do you mean, is this plan right —
+         come over stdio as control requests and are answered from Bobble's cards. */
+      '--permission-prompt-tool',
+      'stdio',
       ...(this.#permission === 'bypass'
         ? ['--dangerously-skip-permissions']
-        : ['--permission-mode', 'acceptEdits']),
+        : ['--permission-mode', this.#permission === 'review' ? 'default' : 'acceptEdits']),
       ...(resume !== null ? ['--resume', resume] : []),
     ];
     fs.mkdirSync(this.#cwd, { recursive: true });
@@ -426,6 +454,11 @@ export class ClaudeCodeBridge implements SessionBridge {
         } catch {
           continue;
         }
+        if (parsed.type === 'control_request') {
+          void this.#control(child, parsed);
+          continue;
+        }
+        this.#todos(parsed);
         translator.push(parsed);
         if (translator.sessionId !== null) this.#saveClaudeId(translator.sessionId);
         /* MEASURED 2026-11-23 (Flash-Next, 64k window): Claude Code's third compaction came
@@ -475,13 +508,112 @@ export class ClaudeCodeBridge implements SessionBridge {
 
   abort(): Promise<unknown> {
     const child = this.#child;
+    this.#asks.cancelAll();
     if (child === null) return Promise.resolve({ success: true });
     this.#aborting = true;
-    this.#signal(child, 'SIGINT');
+    // Its own Stop first (Esc in its terminal), then the process if it does not end.
+    child.stdin?.write(
+      `${JSON.stringify({ type: 'control_request', request_id: `bobble-int-${Date.now()}`, request: { subtype: 'interrupt' } })}\n`,
+    );
+    setTimeout(() => {
+      if (this.#child === child) this.#signal(child, 'SIGINT');
+    }, 1500);
     setTimeout(() => {
       if (this.#child === child) this.#signal(child, 'SIGKILL');
-    }, 3000);
+    }, 4500);
     return Promise.resolve({ success: true });
+  }
+
+  /** Answer one of Claude Code's control requests (`--permission-prompt-tool stdio`). */
+  async #control(child: ChildProcess, msg: Record<string, unknown>): Promise<void> {
+    const req = (msg.request ?? {}) as Record<string, unknown>;
+    const reply = (response: Record<string, unknown>) =>
+      child.stdin?.write(
+        `${JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: msg.request_id, response } })}\n`,
+      );
+    if (req.subtype !== 'can_use_tool') {
+      child.stdin?.write(
+        `${JSON.stringify({ type: 'control_response', response: { subtype: 'error', request_id: msg.request_id, error: `Bobble does not handle ${String(req.subtype)}` } })}\n`,
+      );
+      return;
+    }
+    const tool = String(req.tool_name ?? '');
+    const input = (req.input ?? {}) as Record<string, unknown>;
+    // AskUserQuestion: each question on Bobble's question card; the answers go back in.
+    if (tool === 'AskUserQuestion') {
+      const answers: Record<string, string> = {};
+      for (const q of (Array.isArray(input.questions) ? input.questions : []) as Array<
+        Record<string, unknown>
+      >) {
+        const options = (
+          (Array.isArray(q.options) ? q.options : []) as Array<Record<string, unknown>>
+        ).map((o) => ({
+          label: String(o.label ?? ''),
+          ...(typeof o.description === 'string' ? { description: o.description } : {}),
+        }));
+        const picked = questionAnswers(
+          await this.#asks.ask(
+            questionRequest(
+              this.#asks.nextId('cc-ask'),
+              String(q.question ?? q.header ?? ''),
+              options,
+              q.multiSelect === true,
+            ),
+          ),
+        );
+        answers[String(q.question ?? '')] = picked.join(', ');
+      }
+      reply({ behavior: 'allow', updatedInput: { ...input, answers } });
+      return;
+    }
+    // ExitPlanMode: the plan, for the person to approve before the work starts.
+    const reason =
+      tool === 'ExitPlanMode'
+        ? `Claude Code's plan:\n\n${String(input.plan ?? '')}`
+        : `Claude Code wants to use ${tool}.`;
+    const d = permissionDecision(
+      await this.#asks.ask(
+        permissionRequest(
+          this.#asks.nextId('cc-perm'),
+          tool === 'ExitPlanMode' ? 'plan' : toolName(tool),
+          reason,
+          toolArgs(tool, input),
+        ),
+      ),
+    );
+    if (d === 'deny') {
+      reply({ behavior: 'deny', message: 'The person did not allow this.' });
+      return;
+    }
+    const suggestions = Array.isArray(req.permission_suggestions) ? req.permission_suggestions : [];
+    reply({
+      behavior: 'allow',
+      updatedInput: input,
+      ...(d === 'session' && suggestions.length > 0 ? { updatedPermissions: suggestions } : {}),
+    });
+  }
+
+  /** TodoWrite → the chat's checklist (agent-asks checklistStatus). */
+  #todos(line: Record<string, unknown>): void {
+    if (line.type !== 'assistant') return;
+    const content = ((line.message as { content?: unknown[] } | undefined)?.content ?? []) as Array<
+      Record<string, unknown>
+    >;
+    for (const c of content) {
+      if (c.type !== 'tool_use' || c.name !== 'TodoWrite') continue;
+      const todos = ((c.input as { todos?: unknown[] } | undefined)?.todos ?? []) as Array<
+        Record<string, unknown>
+      >;
+      this.#emit(
+        checklistStatus(
+          todos.map((t) => ({
+            text: String(t.content ?? t.activeForm ?? ''),
+            status: stepStatus(t.status),
+          })),
+          { working: true, cwd: this.#cwd },
+        ),
+      );
+    }
   }
 
   #signal(child: ChildProcess, sig: NodeJS.Signals): void {
@@ -519,8 +651,8 @@ export class ClaudeCodeBridge implements SessionBridge {
     });
   }
 
-  respondUi(_id: string, _answer: ExtensionUiAnswer): boolean {
-    return false;
+  respondUi(id: string, answer: ExtensionUiAnswer): boolean {
+    return this.#asks.respond(id, answer);
   }
 
   async send(
@@ -608,6 +740,7 @@ export class ClaudeCodeBridge implements SessionBridge {
   }
 
   dispose(): void {
+    this.#asks.cancelAll();
     if (this.#child !== null) {
       this.#aborting = true;
       this.#signal(this.#child, 'SIGTERM');

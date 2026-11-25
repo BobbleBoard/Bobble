@@ -30,7 +30,7 @@ describe('which harnesses can drive the chat', () => {
     // the chat (the user, 2026-11-22: "one click"). The rest are their own clients:
     // Bobble serves them a model; it cannot render their turns.
     expect(canDriveChat(byId('claude-code'))).toBe(true);
-    expect(canDriveChat(byId('codex'))).toBe(false);
+    expect(canDriveChat(byId('codex'))).toBe(true);
     expect(canDriveChat(byId('opencode'))).toBe(false);
     expect(canDriveChat(byId('hermes'))).toBe(false);
   });
@@ -116,10 +116,10 @@ describe('display order', () => {
 
   it('surfaces installed agents above ones the user would have to install', () => {
     const states: Record<string, HarnessState> = {
-      codex: { id: 'codex', installed: true },
+      opencode: { id: 'opencode', installed: true },
     };
     const external = orderHarnessesForDisplay(states).filter((h) => !canDriveChat(h));
-    expect(external[0]?.id).toBe('codex');
+    expect(external[0]?.id).toBe('opencode');
   });
 
   it('never drops or duplicates a harness', () => {

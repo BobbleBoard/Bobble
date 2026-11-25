@@ -32,6 +32,7 @@ import { registerGen3dBridge } from '../gen3d/gen3d-bridge';
 import { model3dReady, run3dJob, runImageJob, runStage3dJob } from '../gen3d/gen3d-main';
 import { readChatEndpoint } from '../harness/chat-endpoint';
 import { ClaudeCodeBridge, claudeCodeConfigDir } from '../harness/claude-code-bridge';
+import { CodexBridge, codexHomeDir } from '../harness/codex-bridge';
 import { findBinary } from '../inference/harness-main';
 import {
   engineStateFilePath,
@@ -269,12 +270,35 @@ function externalChatBridge(
   cwd: string | undefined,
   env: NodeJS.ProcessEnv,
   onEvent: (event: PiBridgeEvent) => void,
-): ClaudeCodeBridge | null {
+): ClaudeCodeBridge | CodexBridge | null {
   let id: string;
   try {
     id = readSettings().harnessId;
   } catch {
     return null;
+  }
+  if (id === 'codex') {
+    const codex = findBinary('codex');
+    if (codex === undefined) {
+      log.warn('Codex is the chosen agent but was not found; using pi');
+      return null;
+    }
+    const h = homedir();
+    const dir = join(h, '.pi', 'agent');
+    return new CodexBridge(
+      {
+        cwd: cwd ?? join(h, 'Bobble'),
+        ...(req.sessionPath !== undefined ? { sessionPath: req.sessionPath } : {}),
+        sessionsDir: join(dir, 'sessions'),
+        bin: codex,
+        home: codexHomeDir(h),
+        idsFile: join(h, '.bobble', 'codex-threads.json'),
+        endpoint: (sel) => readChatEndpoint(join(dir, 'models.json'), sel),
+        env,
+        permissionMode: () => readSettings().permissionMode,
+      },
+      onEvent,
+    );
   }
   if (id !== 'claude-code') return null;
   const bin = findBinary('claude');
@@ -295,6 +319,7 @@ function externalChatBridge(
       idsFile: join(home, '.bobble', 'claude-code-sessions.json'),
       endpoint: (sel) => readChatEndpoint(join(agentDir, 'models.json'), sel),
       env,
+      permissionMode: () => readSettings().permissionMode,
     },
     onEvent,
   );

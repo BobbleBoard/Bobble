@@ -102,11 +102,13 @@ export const HARNESSES: readonly HarnessSpec[] = [
   {
     id: 'codex',
     name: 'OpenAI Codex',
-    blurb: "OpenAI's terminal agent. Needs an OpenAI-compatible server, which Bobble serves.",
+    blurb: "OpenAI's agent, run in Bobble's chat on your own model. Nothing goes to OpenAI.",
     attach: 'external',
     bin: 'codex',
     env: openaiEnv('OPENAI_BASE_URL', 'OPENAI_API_KEY', 'OPENAI_MODEL'),
     launch: 'codex',
+    inChat: true,
+    npmPackage: '@openai/codex',
   },
   {
     id: 'opencode',

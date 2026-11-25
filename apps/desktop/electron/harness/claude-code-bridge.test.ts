@@ -152,3 +152,72 @@ describe('ClaudeCodeBridge', () => {
     ).toBe('User: a\n\nAssistant: b');
   });
 });
+
+describe('ClaudeCodeBridge controls (its TUI prompts on Bobble cards)', () => {
+  it('a tool approval waits for the card, and the answer goes back over stdio', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'cc-ctl-'));
+    let stdinText = '';
+    const spawnFn = ((_bin: string, _args: string[]) => {
+      const child = new EventEmitter() as EventEmitter & {
+        stdin: PassThrough;
+        stdout: PassThrough;
+        stderr: PassThrough;
+        pid: number;
+        kill: () => void;
+      };
+      child.stdin = new PassThrough();
+      child.stdout = new PassThrough();
+      child.stderr = new PassThrough();
+      child.pid = 999_997;
+      child.kill = () => undefined;
+      child.stdin.on('data', (d: Buffer) => {
+        stdinText += d.toString();
+        if (stdinText.includes('"control_response"') && !stdinText.includes('__done')) {
+          stdinText += '__done';
+          for (const l of ANSWER) child.stdout.write(`${JSON.stringify(l)}\n`);
+          child.stdout.end();
+          setTimeout(() => child.emit('close', 0), 5);
+        }
+      });
+      setTimeout(() => {
+        child.stdout.write(
+          `${JSON.stringify({ type: 'control_request', request_id: 'r1', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'rm -rf build' } } })}\n`,
+        );
+      }, 5);
+      return child;
+    }) as unknown as typeof import('node:child_process').spawn;
+    const events: Array<Record<string, unknown>> = [];
+    let bridge: ClaudeCodeBridge | null = null;
+    bridge = new ClaudeCodeBridge(
+      {
+        cwd: join(home, 'work'),
+        sessionsDir: join(home, 'sessions'),
+        bin: '/usr/bin/false',
+        configDir: join(home, 'cc'),
+        idsFile: join(home, 'ids.json'),
+        endpoint: () => ({
+          baseUrl: 'http://127.0.0.1:9',
+          model: 'm',
+          apiKey: 'k',
+          contextWindow: 65536,
+          maxTokens: 8192,
+        }),
+        spawnFn,
+      },
+      (e) => {
+        const ev = e as unknown as Record<string, unknown>;
+        events.push(ev);
+        if (ev.type === 'extension_ui_request' && ev.method === 'input') {
+          setTimeout(() => bridge?.respondUi(String(ev.id), { value: 'deny' }), 5);
+        }
+      },
+    );
+    await bridge.prompt('/harness set-mode ask');
+    await bridge.prompt('clean the build');
+    const card = events.find((e) => e.type === 'extension_ui_request' && e.method === 'input');
+    expect(String(card?.placeholder)).toContain('"toolName":"bash"');
+    expect(String(card?.placeholder)).toContain('rm -rf build');
+    expect(stdinText).toContain('"behavior":"deny"');
+    expect(stdinText).toContain('"request_id":"r1"');
+  });
+});
