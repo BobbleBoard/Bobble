@@ -79,6 +79,7 @@ import { announcedNextStep, announcedStepNudge } from './loop/announced-step.js'
 import { brokenWork, brokenWorkNudge } from './loop/broken-work.js';
 import { HANDBACK_NUDGE, isChoiceHandback } from './loop/handback.js';
 import { createLoopDetector, type LoopDetector, loopDetectorConfig } from './loop/loop-detector.js';
+import { type LoopMessage, repairLoop } from './loop/loop-repair.js';
 import { missingClaim, missingClaimNudge } from './loop/missing-claim.js';
 import { newSameCallState, noteRepeatedCall } from './loop/same-call.js';
 import { loopAbortNudge, silentEnd, silentEndNudge } from './loop/silent-end.js';
@@ -2480,6 +2481,29 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   // context, so it reaches the model as instructions — not as a user turn (the
   // provider folds tool results into a user-role turn for Gemma-class templates).
   registerSkillInstructions(pi);
+
+  /*
+   * LOOP REPAIR (loop/loop-repair.ts): a model going round the same few commands
+   * reads, on its next request, one copy of each with its real result and a note
+   * saying what they returned, instead of thirty copies of the loop. Only the
+   * outgoing context changes; the session and the chat keep every step. Logged once
+   * per loop it finds, not once per request.
+   */
+  let lastLoopLogged = '';
+  pi.on('context', (event) => {
+    const repaired = repairLoop(event.messages as unknown as LoopMessage[]);
+    if (repaired === null) return undefined;
+    const key = `${repaired.finding.from}:${repaired.finding.calls.length >= 36}`;
+    if (key !== lastLoopLogged) {
+      lastLoopLogged = key;
+      pi.appendEntry(HARNESS_LOOP_ENTRY, {
+        action: 'repair',
+        cause: 'loop',
+        calls: repaired.finding.calls.length,
+      });
+    }
+    return { messages: repaired.messages as unknown as typeof event.messages };
+  });
 
   // File-spill containment (blind-test round-2 #2): override pi's built-in
   // write/edit/read/ls so a RELATIVE path resolves against the resolved
