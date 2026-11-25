@@ -637,6 +637,28 @@ describe('svg — a group whose one tool IS the command', () => {
     expect(note).not.toContain('It takes');
     expect(note).toContain('redirect it: `web fetch … > file`');
   });
+
+  it('a command that saves files points an output flag at its own place, not a redirect', () => {
+    /* Inkling (2026-11-25): `media edit image … --out edited_v1.png` was told to
+       redirect stdout, which keeps the result's text, not the picture. */
+    const editTool: CliTool = {
+      name: 'edit_image',
+      description: 'Change a picture.',
+      parameters: {
+        type: 'object',
+        properties: { image_path: { type: 'string' }, save_to: { type: 'string' } },
+        required: ['image_path'],
+      },
+    };
+    const media = buildCli(
+      [{ name: 'generation', summary: 'm', tools: ['edit_image'] }],
+      [editTool],
+    );
+    const res = resolveCli(media, ['media', 'edit', 'image', 'a.png', '--out', 'b.png']);
+    const note = res.kind === 'call' ? unreadFlagsNote(media, res.tool, res.unread ?? []) : '';
+    expect(note).toContain('use --save_to <path>');
+    expect(note).not.toContain('redirect');
+  });
 });
 
 describe('a one-command group named by its group word', () => {

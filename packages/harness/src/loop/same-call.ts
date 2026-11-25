@@ -93,6 +93,15 @@ export function noteRepeatedCall(
       'a different tool, or a different question.]'
     );
   }
+  if (state.answerCount === SAME_CALL_LIMIT && isHelp(args, result)) {
+    /* A command's help read again through head, tail, sed and wc is not a
+       broken tool. MEASURED (Inkling, 2026-11-25): told "this answer is about
+       the tool", it decided the 12-line help was "empty or very short". */
+    return (
+      '\n\n[That is the whole help for this command, every time: it does not change. ' +
+      'Run the command with the arguments it lists.]'
+    );
+  }
   if (state.answerCount === SAME_CALL_LIMIT) {
     return (
       `\n\n[\`${tool}\` has now answered this the same way ${SAME_CALL_LIMIT} times running, ` +
@@ -102,4 +111,9 @@ export function noteRepeatedCall(
     );
   }
   return null;
+}
+
+/** A `--help` read: the call asked for it, or the answer is a usage text. */
+function isHelp(args: unknown, result: string): boolean {
+  return /(^|\s)--help\b/.test(JSON.stringify(args ?? '')) || /^Usage:/m.test(result);
 }

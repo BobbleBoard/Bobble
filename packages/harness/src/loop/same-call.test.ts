@@ -81,4 +81,20 @@ describe('the same call, made again', () => {
     noteRepeatedCall(s, 'bash', { command: 'ls' }, 'b');
     expect(noteRepeatedCall(s, 'bash', { command: 'ls' }, 'a')).toBeNull();
   });
+
+  it('a help read again through head, tail and sed is told it has the whole help', () => {
+    const state = newSameCallState();
+    const help =
+      'Usage:\n  media edit image [--key value …]\n\nArguments:\n  --image_path <string>';
+    let note: string | null = null;
+    const cmds = [
+      'media edit image --help | head -40',
+      'media edit image --help | tail -40',
+      "media edit image --help | sed -n '1,80p'",
+    ];
+    for (const command of cmds.slice(0, SAME_CALL_LIMIT))
+      note = noteRepeatedCall(state, 'bash', { command }, help);
+    expect(note).toContain('whole help');
+    expect(note).not.toContain('about the tool');
+  });
 });

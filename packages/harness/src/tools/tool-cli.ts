@@ -714,10 +714,21 @@ export function unreadFlagsNote(cli: CliModel, tool: string, unread: readonly st
    * command does not have has an answer in the shell itself: a redirect.
    */
   const wantedFile = unread.find((k) => OUTPUT_FLAG_WORDS.has(k));
+  /*
+   * …UNLESS THE COMMAND HAS ITS OWN. MEASURED (Inkling, the fight-game edit,
+   * 2026-11-25): `media edit image … --out edited_v1.png` was told to redirect
+   * stdout, which saves the result's TEXT, not the picture; it then looked for
+   * edited_v1.png and found nothing. A command that saves files says where.
+   */
+  const ownPlace = ['save_to', 'out_path', 'output_path', 'dest'].find((k) =>
+    takes.includes(`--${k}`),
+  );
   const redirect =
     wantedFile === undefined
       ? ''
-      : ` To keep the output in a file, redirect it: \`${commandLine(cmd)} … > file\`.`;
+      : ownPlace !== undefined
+        ? ` To choose where the result is saved, use --${ownPlace} <path>.`
+        : ` To keep the output in a file, redirect it: \`${commandLine(cmd)} … > file\`.`;
   return (
     `\n\nNote: ${flags} ${verb} of \`${commandLine(cmd)}\`, so ${it} did nothing — the ` +
     `rest of the command ran as written. Its arguments are ${takes.join(', ')} ` +
