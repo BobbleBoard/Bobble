@@ -521,7 +521,12 @@ try {
           x.kind === 'assistant' &&
           (x.errorMessage !== undefined || (x.blocks ?? []).some((b) => (b.text ?? '').length > 0)),
       );
-      return replied && !s.messages.some((x) => x.isStreaming) && s.promptInFlight !== true;
+      return (
+        replied &&
+        !s.messages.some((x) => x.isStreaming) &&
+        s.promptInFlight !== true &&
+        s.agent?.isStreaming !== true
+      );
     };
     let handover = reconstructing ? { mode: 'reconstruct', studentCalls: 0, secs: 0 } : null;
     let endFrom = n;
@@ -591,7 +596,7 @@ try {
       await page.keyboard.press('Enter');
       await sleep(3000);
     }
-    const turnEnd = (from, ms) =>
+    const turnEndOnce = (from, ms) =>
       page
         .waitForFunction(
           (k) => {
@@ -605,13 +610,36 @@ try {
                 (x.errorMessage !== undefined ||
                   (x.blocks ?? []).some((b) => (b.text ?? '').length > 0)),
             );
-            return replied && !s.messages.some((x) => x.isStreaming) && s.promptInFlight !== true;
+            /* AND THE AGENT IS DONE, not between two steps. MEASURED 2026-11-25: Inkling
+               writes a line of text beside its tool calls, so "a reply with text and
+               nothing streaming" was true in the gap after a tool result, and the
+               probe ended base's motion run at 955 s, mid-iteration, with the
+               model about to fix what it had just seen. `agent.isStreaming` spans
+               the whole turn. */
+            return (
+              replied &&
+              !s.messages.some((x) => x.isStreaming) &&
+              s.promptInFlight !== true &&
+              s.agent?.isStreaming !== true
+            );
           },
           from,
           { timeout: ms, polling: 1000 },
         )
         .then(() => true)
         .catch(() => false);
+    /* …and it STAYS done for a few seconds: a turn-end nudge or a follow-up can
+       start a new step right after an end, which is still the same task. */
+    const turnEnd = async (from, ms) => {
+      const until = Date.now() + ms;
+      for (;;) {
+        const left = until - Date.now();
+        if (left <= 0) return false;
+        if (!(await turnEndOnce(from, left))) return false;
+        await sleep(5000);
+        if (await turnEndOnce(from, 1500)) return true;
+      }
+    };
     let ended = await turnEnd(endFrom, capMs);
     /*
      * A RECONSTRUCTION GOES ON UNTIL IT MATCHES. MEASURED (run 2): the teacher said
