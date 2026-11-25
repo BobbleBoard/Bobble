@@ -432,21 +432,35 @@ export function trimContextForOverflow(context: Context, tokensToRemove: number)
   }
 
   /*
-   * 1. OLDER THOUGHTS FIRST. A finished step's reasoning is the least useful thing in
-   * the window: its conclusions are in its calls and their results. MEASURED
-   * (Inkling-2-Mini, a motion graphic, 2026-11-25): 215K characters of thinking in
-   * one turn filled a 65K window, and the old order spent the trim on tool RESULTS
-   * first, down to the newest one, because thoughts came second. Every command it ran
-   * after that came back as the trim placeholder, `echo test` included; it decided the
-   * harness was swallowing output and cycled three commands 20-30 times each.
+   * 1. OLDEST FIRST, ONE MESSAGE AT A TIME: a finished step's thought, then an old tool
+   * result, in the order they were written, until the target is met.
+   *
+   * Thoughts are the least useful thing in the window (a step's conclusions are in
+   * its calls and results). MEASURED (Inkling-2-Mini, a motion graphic, 2026-11-25):
+   * 215K characters of thinking filled a 65K window, and an order that spent the trim
+   * on RESULTS down to the newest one left it blind; it decided the harness was
+   * swallowing output and cycled three commands 20-30 times. So a step's thought goes
+   * before its result, and the newest few results are kept (below).
+   *
+   * BUT ONE PASS, IN MESSAGE ORDER. MEASURED (Qwen3.8 Flash-Next, the same task,
+   * 2026-11-25): an order of "every older thought, then results" moved with each new
+   * step (one more thought became older, so the same target needed one result fewer)
+   * and a result trimmed on the last request came back on this one; the prompt
+   * changed a third of the way in and the engine re-read 47K tokens a step, three
+   * steps running. In message order, a step added at the end cannot change what is
+   * trimmed before it, and the sticky trim keeps the prefix byte-identical.
+   *
    * A thought goes whole, with no marker in its place (a model imitates its own
    * transcript: MEASURED 2026-11-22, a turn's whole reply was such a marker).
    */
-  for (let i = 0; i < out.length && removed < tokensToRemove; i++) {
+  const results = out.flatMap((m, i) => (m.role === 'toolResult' ? [i] : []));
+  const newest = results.at(-1) ?? out.length;
+  const protectedFrom = results[Math.max(0, results.length - KEEP_RECENT_RESULTS)] ?? out.length;
+  const shedThought = (i: number): void => {
     const msg = out[i];
-    if (msg === undefined || msg.role !== 'assistant' || i === lastAssistant) continue;
+    if (msg === undefined || msg.role !== 'assistant' || i === lastAssistant) return;
     if (!msg.content.some((b) => b.type === 'thinking' && b.thinking.length > ARG_KEEP_CHARS))
-      continue;
+      return;
     let freed = 0;
     const content = msg.content.filter((b) => {
       if (b.type !== 'thinking' || b.thinking.length <= ARG_KEEP_CHARS) return true;
@@ -456,30 +470,28 @@ export function trimContextForOverflow(context: Context, tokensToRemove: number)
     removed += freed;
     trimmedCount += 1;
     out[i] = { ...msg, content };
+  };
+  const shedResult = (i: number): void => {
+    const msg = out[i];
+    if (msg === undefined || msg.role !== 'toolResult') return;
+    const text = toolResultText(msg);
+    if (text === OVERFLOW_TRIM_PLACEHOLDER) return; // already trimmed on a prior pass
+    const cost = estimateTokens(text);
+    if (cost <= placeholderTokens) return; // nothing meaningful to reclaim
+    out[i] = replaceToolResultText(msg, OVERFLOW_TRIM_PLACEHOLDER);
+    removed += cost - placeholderTokens;
+    trimmedCount++;
+  };
+  for (let i = 0; i < out.length && removed < tokensToRemove; i++) {
+    shedThought(i);
+    if (removed < tokensToRemove && i < protectedFrom) shedResult(i);
   }
-
   /*
-   * 2. Then the OLDEST tool results, but never the newest few: what the model just
-   * ran is what it is deciding the next step from. A result it cannot see is a
-   * command it will run again.
+   * 2. The newest few results only when nothing older is left; the very newest, never:
+   * what the model just ran is what it is deciding the next step from. A result it
+   * cannot see is a command it will run again.
    */
-  const results = out.flatMap((m, i) => (m.role === 'toolResult' ? [i] : []));
-  const newest = results.at(-1) ?? out.length;
-  const protectedFrom = results[Math.max(0, results.length - KEEP_RECENT_RESULTS)] ?? out.length;
-  // The newest few only when nothing older is left; the very newest, never.
-  for (const limit of [protectedFrom, newest]) {
-    for (let i = 0; i < limit && removed < tokensToRemove; i++) {
-      const msg = out[i];
-      if (msg === undefined || msg.role !== 'toolResult') continue;
-      const text = toolResultText(msg);
-      if (text === OVERFLOW_TRIM_PLACEHOLDER) continue; // already trimmed on a prior pass
-      const cost = estimateTokens(text);
-      if (cost <= placeholderTokens) continue; // nothing meaningful to reclaim
-      out[i] = replaceToolResultText(msg, OVERFLOW_TRIM_PLACEHOLDER);
-      removed += cost - placeholderTokens;
-      trimmedCount++;
-    }
-  }
+  for (let i = protectedFrom; i < newest && removed < tokensToRemove; i++) shedResult(i);
 
   // 3. Then older calls' long arguments (their size kept, so the model knows what it wrote).
   for (let i = 0; i < out.length && removed < tokensToRemove; i++) {

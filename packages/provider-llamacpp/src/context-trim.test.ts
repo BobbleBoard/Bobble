@@ -148,6 +148,36 @@ describe('trimContextForOverflow', () => {
     expect(first.content.some((b) => b.type === 'thinking')).toBe(false);
   });
 
+  it('a step added at the end never changes what the same target trims before it (prefix-stable)', () => {
+    /* Flash-Next (2026-11-25): "every older thought, then results" moved with each new
+       step — one more thought became older, the same target needed one result fewer,
+       and a result trimmed last request came back; the engine re-read 47K tokens a
+       step. In message order the earlier trims cannot move. */
+    const step = (n: number): Message[] => [
+      {
+        role: 'assistant',
+        content: [
+          { type: 'thinking', thinking: `step ${n} `.repeat(300) },
+          { type: 'toolCall', id: `c${n}`, name: 'bash', arguments: { command: `run ${n}` } },
+        ],
+      } as unknown as Message,
+      toolResult(`c${n}`, 6_000),
+    ];
+    const history = (steps: number): Message[] => [
+      user('make a motion graphic'),
+      ...Array.from({ length: steps }, (_, n) => step(n)).flat(),
+    ];
+    const target = 9_000;
+    for (let steps = 12; steps < 20; steps++) {
+      const before = trimContextForOverflow(ctx(history(steps)), target).context.messages;
+      const after = trimContextForOverflow(ctx(history(steps + 1)), target).context.messages;
+      // Everything the first trim reached is the same in the second.
+      const reached = before.findIndex((m, i) => JSON.stringify(m) === JSON.stringify(history(steps)[i]) && i > 8);
+      const upTo = reached === -1 ? before.length - 2 : reached;
+      expect(JSON.stringify(after.slice(0, upTo))).toBe(JSON.stringify(before.slice(0, upTo)));
+    }
+  });
+
   it('is a no-op (returns the same context) when there is nothing to trim', () => {
     const messages = [user('hi'), toolResult('t', 4)]; // tiny result — not worth trimming
     const input = ctx(messages);
