@@ -80,6 +80,10 @@ export interface GenModuleMeta {
   readonly blurb: string;
   readonly approxGB: number;
   readonly noun: string;
+  /** The card's question, when the module has one ("Install image generation?"). */
+  readonly ask?: string;
+  /** Its button's verb: "Install", or "Repair" when part of it is on disk. */
+  readonly action?: 'Install' | 'Repair';
 }
 
 /** What the renderer shows for one module. */
@@ -101,6 +105,9 @@ export interface GenModuleState {
   readonly error?: string;
   /** A generation is WAITING on this module (the gate is holding a job). */
   readonly wanted: boolean;
+  /** The card's question and button verb, from the module's meta. */
+  readonly ask?: string;
+  readonly action?: 'Install' | 'Repair';
 }
 
 export const GEN_MODULE_META: Record<GenRuntimeModuleId, GenModuleMeta> = {
@@ -331,6 +338,8 @@ export class GenModulesManager {
       ...(live?.percent !== undefined ? { percent: live.percent } : {}),
       ...(error !== undefined ? { error } : {}),
       wanted: (this.#waiters.get(id)?.length ?? 0) > 0,
+      ...(meta.ask !== undefined ? { ask: meta.ask } : {}),
+      ...(meta.action !== undefined ? { action: meta.action } : {}),
     };
   }
 

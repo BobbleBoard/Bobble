@@ -127,6 +127,12 @@ export interface ImageJobSpec {
    * reads the way a person would guess.
    */
   readonly imageStrength?: number;
+  /**
+   * An edit nobody gave a size to: the result keeps the picture's own shape
+   * (a reference-editing command derives it; width/height are not sent).
+   * Without it a 3:2 sheet came back square.
+   */
+  readonly sizeFromImage?: boolean;
 }
 
 /**

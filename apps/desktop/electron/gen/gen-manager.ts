@@ -83,6 +83,7 @@ import {
 } from './asset-gate';
 import { audioOutputName, buildAudioJob, defaultAudioModel } from './audio-dispatch';
 import { type ComfyInstallManager, GPL_CONSENT_DISCLOSURE } from './comfy-install';
+import { askDecisionModel, stopDecisionServer, warmDecisionModel } from './decision-model';
 import { surfaceModalityCatalog } from './gen-catalog-dto';
 import type {
   GenCatalogInvokeMap,
@@ -92,13 +93,12 @@ import type {
 } from './gen-ipc-contract';
 import { type GenModulesManager, moduleForBackend, weightsModuleFor } from './gen-modules';
 import { guardRun } from './guardian-main';
+import { prepareHealthAnswer, stopHealthServer } from './health-answer';
 import { createStillRenderer } from './hyperframes-still';
 import { openStillWindow } from './hyperframes-window';
 import { buildComfyImageJob, isComfyImageModel } from './image-dispatch';
 import { createRoomKeeper, type RoomKeeper } from './make-room';
 import { composeMotion } from './motion-compose';
-import { askDecisionModel, stopDecisionServer, warmDecisionModel } from './decision-model';
-import { prepareHealthAnswer, stopHealthServer } from './health-answer';
 import { generateSvg, omniSvgFiles } from './omnisvg';
 import { omniSvgPictureBase64, vfigFigureBase64 } from './omnisvg-picture';
 import { PendingJobs, unlessStopped } from './pending-jobs';
@@ -740,7 +740,10 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
               ...(guidance !== undefined ? { guidance } : {}),
               // An edit rather than a fresh generation — see ImageJobSpec.imagePath.
               ...(raw.inputImage !== undefined && raw.inputImage.length > 0
-                ? { imagePath: raw.inputImage }
+                ? {
+                    imagePath: raw.inputImage,
+                    ...(raw.size === undefined ? { sizeFromImage: true } : {}),
+                  }
                 : {}),
               ...(raw.strength !== undefined ? { imageStrength: raw.strength } : {}),
               quantize: model.defaultQuantize,

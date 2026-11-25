@@ -211,24 +211,17 @@ describe('generation ownership', () => {
     editImage: async () => ({ ok: true as const, images: [] }),
   } as unknown as ImageBridge;
 
-  it('stands aside from generate_image — and ONLY that — when gen-tools is present', () => {
+  it('stands aside entirely when gen-tools is present (it owns both names now)', () => {
     /*
-     * This asserted `names` was EMPTY, which is what the code did and not what
-     * it should have done. gen-tools owns `generate_image`; it has no image-EDIT
-     * tool at all. Registering neither meant the experimental generation flag
-     * silently deleted the only way to edit an image in the app, while
-     * `edit_image` stayed listed in the `generation` capability as something the
-     * model could ask for.
-     *
-     * The rule that mattered is one owner per NAME — a duplicate registration
-     * made pi exit at startup and respawn with no extensions at all. Nothing
-     * else owns `edit_image`.
+     * gen-tools used to own only `generate_image`, so this kept `edit_image` on
+     * the 3D studio's Mage-Flow model. Every chat edit ran there, on a model
+     * most Macs do not have. Since 2026-11-25 gen-tools edits with the model it
+     * draws with, so with it present this registers nothing: one owner per name.
      */
     const names: string[] = [];
     const pi = { registerTool: (d: { name: string }) => names.push(d.name) } as never;
     registerImageTools(pi, bridge, { PI_GEN_SOCK: '/tmp/gen.sock' });
-    expect(names).not.toContain('generate_image');
-    expect(names).toContain('edit_image');
+    expect(names).toEqual([]);
   });
 
   it('registers normally when gen-tools is absent', () => {

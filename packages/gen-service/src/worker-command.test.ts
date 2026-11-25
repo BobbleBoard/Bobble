@@ -291,7 +291,13 @@ describe('the Pillow ceiling on every mflux env', () => {
 describe('baseWorkerWith', () => {
   it('maps each uv-worker backend to its base package(s)', () => {
     expect(baseWorkerWith('mflux')).toEqual([`mflux==${MFLUX_PIN}`, MFLUX_PILLOW_CEILING]);
-    expect(baseWorkerWith('mflux', '9.9.9')).toEqual(['mflux==9.9.9', MFLUX_PILLOW_CEILING]);
+    expect(baseWorkerWith('mflux', '0.19.9')).toEqual(['mflux==0.19.9', MFLUX_PILLOW_CEILING]);
+    // 0.24 requires Pillow 13 itself (it stopped importing PIL._typing): no cap.
+    expect(baseWorkerWith('mflux', MFLUX_PIN, 'mflux==0.24.0')).toEqual(['mflux==0.24.0']);
+    expect(baseWorkerWith('mflux', MFLUX_PIN, 'mflux==0.23.0')).toEqual([
+      'mflux==0.23.0',
+      MFLUX_PILLOW_CEILING,
+    ]);
     expect(baseWorkerWith('mlx-audio')).toEqual([`mlx-audio==${MLX_AUDIO_PIN}`]);
     expect(baseWorkerWith('triposr')).toContain('torch');
     expect(baseWorkerWith('trellis')).toContain('trellis2-mlx');

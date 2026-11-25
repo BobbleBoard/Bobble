@@ -33,7 +33,9 @@ import path from 'node:path';
 import {
   buildEnvWarmArgs,
   buildMfluxSaveArgs,
+  buildPreparedScriptArgs,
   bundledWheelPath,
+  defaultImageModel,
   type EnvWarmOptions,
   getModel,
   type MfluxSaveOptions,
@@ -65,7 +67,9 @@ import {
 import { installEngine } from '../inference/engines-main';
 import { comfyEngineInstalled } from '../studio/studio-main';
 import {
+  GEN_MODULE_META,
   type GenModuleId,
+  type GenModuleMeta,
   type GenModulePorts,
   type GenModuleState,
   GenModulesManager,
@@ -156,23 +160,38 @@ async function installPrepared(
   const uv = await ensureUv({});
   const workerScript = resolveWorkerScript(deps.workerScript);
   const dest = preparedDir(model);
-  // A half-written folder from an interrupted save is redone, not trusted.
-  if (existsSync(dest) && !preparedPresent(model)) rmSync(dest, { recursive: true, force: true });
+  // A half-written folder from an interrupted save is redone, not trusted. A
+  // model's own script writes beside the folder and swaps it in at the end, so
+  // the old one stays usable until the new one is whole.
+  if (prepared.script === undefined && existsSync(dest) && !preparedPresent(model))
+    rmSync(dest, { recursive: true, force: true });
   mkdirSync(path.dirname(dest), { recursive: true });
   report(`Converting to ${prepared.bits}-bit for MLX — a minute or two, once…`, 0.95);
+  // The mflux the conversion runs under is the one the model runs on: its
+  // bundled wheel, or the PyPI release it names (Qwen-Image 2.1: 0.24.0).
+  const mfluxWith =
+    mflux.wheel !== undefined
+      ? bundledWheelPath(workerScript, mflux.wheel)
+      : mfluxRequirement(mflux);
   const save: MfluxSaveOptions = {
-    ...(mflux.wheel !== undefined
-      ? { mfluxWith: bundledWheelPath(workerScript, mflux.wheel) }
-      : {}),
+    ...(mfluxWith !== undefined ? { mfluxWith } : {}),
     model: release.dir,
     ...(mflux.baseModel !== undefined ? { baseModel: mflux.baseModel } : {}),
     bits: prepared.bits,
     dest,
   };
   const offline = await uvCached(uv.uvPath, mfluxSaveUvEnv(save));
-  await runUv(uv.uvPath, buildMfluxSaveArgs({ ...save, offline }), (line) => report(line, 0.97));
+  const args =
+    prepared.script !== undefined
+      ? buildPreparedScriptArgs({
+          ...save,
+          offline,
+          script: path.join(path.dirname(workerScript), prepared.script),
+        })
+      : buildMfluxSaveArgs({ ...save, offline });
+  await runUv(uv.uvPath, args, (line) => report(line, 0.97));
   if (!preparedPresent(model)) {
-    throw new Error(`mflux-save finished but ${dest} is not a complete model`);
+    throw new Error(`the conversion finished but ${dest} is not a complete model`);
   }
 
   // What Model management shows for the folder: a conversion, with its bytes.
@@ -198,7 +217,7 @@ async function preparedManifest(model: ModalityModel, dir: string): Promise<Stor
     name: `${model.label} (MLX ${prepared.bits}-bit, 8-bit encoder)`,
     org: prepared.from.split('/')[0] ?? '',
     kind: storeKind(model),
-    tasks: ['text-to-image'],
+    tasks: prepared.script !== undefined ? ['text-to-image', 'image-to-image'] : ['text-to-image'],
     backend: 'mflux',
     dir,
     files,
@@ -206,7 +225,7 @@ async function preparedManifest(model: ModalityModel, dir: string): Promise<Stor
     installedAt: new Date().toISOString(),
     source: 'store',
     quant: `${prepared.bits}-bit MLX, 8-bit encoder`,
-    notes: `Converted on this Mac from ${prepared.from} by mflux-save; the bf16 release is not kept.`,
+    notes: `Converted on this Mac from ${prepared.from} by ${prepared.script ?? 'mflux-save'}; the bf16 release is not kept.`,
   };
 }
 
@@ -480,6 +499,35 @@ async function installDictation(report: (detail: string, percent?: number) => vo
   if (!dictationReady()) throw new Error('the speech model did not land where dictation reads it');
 }
 
+/** The default image model, when its weights are not on this Mac yet. */
+function defaultImageWeights(): ModalityModel | undefined {
+  const model = defaultImageModel();
+  const listed = model.weights !== undefined && model.weights.length > 0;
+  if (!listed && model.mflux?.prepared === undefined) return undefined;
+  return weightsPresent(model) ? undefined : model;
+}
+
+/**
+ * THE IMAGE MODULE, AS THE PERSON SEES IT: the engine and the default model
+ * together, asked as one question. The user (2026-11-25): the only prompt is
+ * "install image generation module?", or "Repair" when part of it was
+ * deleted.
+ */
+function imageMeta(): GenModuleMeta {
+  const base = GEN_MODULE_META.image;
+  const missing = defaultImageWeights();
+  if (missing === undefined)
+    return { ...base, ask: 'Install image generation?', action: 'Install' };
+  const weights = weightsMeta(missing);
+  return {
+    ...base,
+    blurb: `${base.blurb} ${weights.blurb}`,
+    approxGB: Math.round((base.approxGB + weights.approxGB) * 10) / 10,
+    ask: weights.ask ?? 'Install image generation?',
+    action: weights.action ?? 'Install',
+  };
+}
+
 export function createGenModulePorts(
   emit: (states: readonly GenModuleState[]) => void,
   deps: GenModulePortsDeps = {},
@@ -504,6 +552,7 @@ export function createGenModulePorts(
       }
     },
     meta: (id) => {
+      if (id === 'image') return imageMeta();
       const weighted = weightsModel(id);
       return weighted === undefined ? undefined : weightsMeta(weighted);
     },
@@ -531,6 +580,14 @@ export function createGenModulePorts(
             await runUv(uv.uvPath, buildEnvWarmArgs({ ...warm, offline }), report);
           }
           writeMarker(id, 'installed');
+          /* ONE PROMPT. Image generation is the engine AND its default model;
+             a fresh Mac pressing Install should not meet a second card for
+             the weights the moment the first is done. */
+          const model = id === 'image' ? defaultImageWeights() : undefined;
+          if (model !== undefined) {
+            if (model.mflux?.prepared !== undefined) await installPrepared(model, deps, report);
+            else await installWeights(model, report);
+          }
           return;
         }
         case 'comfy': {

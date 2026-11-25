@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   PREPARED_COMPONENTS,
   preparedDir,
+  preparedPartial,
   preparedPresent,
   weightsMeta,
   weightsPresent,
@@ -58,7 +59,16 @@ describe('prepared weights on the shelf', () => {
     expect(preparedPresent(qwen)).toBe(false);
     mkdirSync(path.join(dir, 'processor'), { recursive: true });
     writeFileSync(path.join(dir, 'processor', 'tokenizer.json'), '{}');
+    /* Everything mflux-save wrote, and still not this model: the text-only
+       save of 2026-09-20 had no vision tower and no component configs, and the
+       edit loader checks those first. Part of it is there, so it is a Repair. */
+    expect(preparedPresent(qwen)).toBe(false);
+    expect(preparedPartial(qwen)).toBe(true);
+    expect(weightsMeta(qwen)).toMatchObject({ ask: 'Repair image generation?', action: 'Repair' });
+    for (const c of PREPARED_COMPONENTS) writeFileSync(path.join(dir, c, 'config.json'), '{}');
+    writeFileSync(path.join(dir, 'processor', 'preprocessor_config.json'), '{}');
     expect(preparedPresent(qwen)).toBe(true);
+    expect(preparedPartial(qwen)).toBe(false);
     // The weights gate reads the conversion for such a model, not a file list.
     expect(weightsPresent(qwen)).toBe(true);
   });
@@ -66,11 +76,13 @@ describe('prepared weights on the shelf', () => {
   it('says what the button fetches and what stays', () => {
     const meta = weightsMeta(qwen);
     expect(meta.label).toBe('Qwen-Image 2.1 weights');
-    expect(meta.approxGB).toBe(31);
-    expect(meta.blurb).toContain('31 GB');
-    expect(meta.blurb).toContain('13 GB');
+    expect(meta.approxGB).toBe(33);
+    expect(meta.blurb).toContain('33 GB');
+    expect(meta.blurb).toContain('15 GB');
     expect(meta.blurb).toContain('4-bit');
     expect(meta.noun).toBe('Qwen-Image 2.1');
+    // An image model asks about image generation, not about a model's files.
+    expect(meta).toMatchObject({ ask: 'Install image generation?', action: 'Install' });
   });
 
   it('a model that prepares nothing throws rather than inventing a folder', () => {

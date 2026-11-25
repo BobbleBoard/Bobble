@@ -59,10 +59,12 @@ export function ModuleCard({ id, place, why }: ModuleCardProps) {
       <div className="pd-module-card-main">
         <p className="pd-module-card-title">
           {mod.installing
-            ? `Downloading the ${noun}…`
+            ? mod.action === 'Repair'
+              ? `Repairing the ${noun}…`
+              : `Downloading the ${noun}…`
             : mod.error !== undefined
               ? `The ${noun} did not install`
-              : `${mod.label} not installed`}
+              : (mod.ask ?? `${mod.label} not installed`)}
         </p>
         <p className="pd-module-card-sub">
           {mod.installing
@@ -97,9 +99,11 @@ export function ModuleCard({ id, place, why }: ModuleCardProps) {
           >
             {mod.error !== undefined
               ? 'Try again'
-              : weights
-                ? `Download weights (${gb})`
-                : `Download ${noun}`}
+              : mod.action !== undefined
+                ? `${mod.action} (${gb})`
+                : weights
+                  ? `Download weights (${gb})`
+                  : `Download ${noun}`}
           </button>
         )}
         {place === 'chat' && !mod.installing ? (

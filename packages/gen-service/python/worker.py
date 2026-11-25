@@ -92,6 +92,19 @@ def latest_step(step_dir, total):
     return (preview, min(best + 1, total))
 
 
+def reference_side(image_path, lo=512, hi=1280):
+    """The square side with the picture's pixel area, a multiple of 32 in [lo, hi]."""
+    try:
+        from PIL import Image
+
+        with Image.open(image_path) as im:
+            w, h = im.size
+    except Exception:
+        return None
+    side = int(round((w * h) ** 0.5 / 32.0)) * 32
+    return max(lo, min(hi, side))
+
+
 def build_mflux_cmd(spec, seed, out_path, step_dir):
     """Build the mflux console argv for one seed. `mfluxCommand` is the DEDICATED
     console script (z-image / flux2 / qwen each need their own — the unified
@@ -106,9 +119,14 @@ def build_mflux_cmd(spec, seed, out_path, step_dir):
     cmd += ["--prompt", str(spec["prompt"])]
     if spec.get("negativePrompt"):
         cmd += ["--negative-prompt", str(spec["negativePrompt"])]
-    if spec.get("width"):
+    # Qwen-Image 2.1's reference editing (mflux 0.24 `...-edit`): the picture is
+    # context for the model, not a starting canvas, and an edit with no size
+    # asked for comes out in the picture's own shape (the command derives it).
+    reference_edit = str(spec["mfluxCommand"]).endswith("-edit") and bool(spec.get("imagePath"))
+    keep_shape = reference_edit and bool(spec.get("sizeFromImage"))
+    if spec.get("width") and not keep_shape:
         cmd += ["--width", str(spec["width"])]
-    if spec.get("height"):
+    if spec.get("height") and not keep_shape:
         cmd += ["--height", str(spec["height"])]
     if spec.get("steps"):
         cmd += ["--steps", str(spec["steps"])]
@@ -128,7 +146,25 @@ def build_mflux_cmd(spec, seed, out_path, step_dir):
     # how far to travel FROM the picture. So `imageStrength` on our wire carries
     # the ordinary meaning (1 = redraw it, 0 = leave it alone) and the one
     # inversion in the whole app happens here, against the engine that needs it.
-    if spec.get("imagePath"):
+    if reference_edit:
+        # The edit command's `--strength` already means how far to travel from
+        # the picture (1, its default, starts from noise with the picture as
+        # reference), so our wire value passes straight through.
+        cmd += ["--image-paths", str(spec["imagePath"])]
+        if keep_shape:
+            # The picture's OWN pixel area, not the command's 1024² default.
+            # MEASURED 2026-11-25 (a 1536x1024 game sheet, 24 steps): at 1024²
+            # it came back 1248x832 and every small label re-rendered garbled
+            # ("Rifle Cmbat", "Versrtile"); at its own size the labels held
+            # (197 s against 109 s). Capped at 1280² so a big photo stays minutes,
+            # floored at 512²; the command wants a multiple of 32.
+            side = reference_side(str(spec["imagePath"]))
+            if side is not None:
+                cmd += ["--output-resolution", str(side)]
+        change = spec.get("imageStrength")
+        if change is not None:
+            cmd += ["--strength", str(round(max(0.05, min(1.0, float(change))), 3))]
+    elif spec.get("imagePath"):
         cmd += ["--image-path", str(spec["imagePath"])]
         change = spec.get("imageStrength")
         if change is not None:

@@ -34,6 +34,19 @@ export const MFLUX_PIN = '0.18.0';
 export const MFLUX_PILLOW_CEILING = 'pillow<13';
 
 /**
+ * The Pillow cap an mflux requirement needs, or none. mflux 0.24.0 stopped
+ * importing `PIL._typing` and itself REQUIRES `pillow>=13` (its exif_orientation
+ * module says why), so the cap would make that env unresolvable; every release
+ * before it — the pin, 0.23 for Turbo, a bundled wheel — keeps it. Pure.
+ */
+export function mfluxPillowCeiling(requirement: string): string | undefined {
+  const m = /^mflux==(\d+)\.(\d+)\./.exec(requirement);
+  if (m === null) return MFLUX_PILLOW_CEILING;
+  const [major, minor] = [Number(m[1]), Number(m[2])];
+  return major > 0 || minor >= 24 ? undefined : MFLUX_PILLOW_CEILING;
+}
+
+/**
  * Pin passed to `uv --with mlx-audio==<pin>` for the TTS worker path. Correction
  * #5: 0.4.5 is the release that actually ships Qwen3-TTS / MOSS / Voxtral (and
  * worker.py's header documents 0.4.5). GitHub release [200]. [measured header]
@@ -118,13 +131,14 @@ export function baseWorkerWith(
   mlxVlmWith?: string,
 ): readonly string[] {
   switch (backend) {
-    case 'mflux':
-      // A model that names its own mflux build (a bundled wheel — the Qwen-Image
-      // 2.1 port, see catalog MfluxBackendConfig.wheel) replaces the pin.
-      return [
-        mfluxWith !== undefined && mfluxWith.length > 0 ? mfluxWith : `mflux==${mfluxPin}`,
-        MFLUX_PILLOW_CEILING,
-      ];
+    case 'mflux': {
+      // A model that names its own mflux build (a newer release, or a bundled
+      // wheel — see catalog MfluxBackendConfig) replaces the pin.
+      const requirement =
+        mfluxWith !== undefined && mfluxWith.length > 0 ? mfluxWith : `mflux==${mfluxPin}`;
+      const ceiling = mfluxPillowCeiling(requirement);
+      return ceiling !== undefined ? [requirement, ceiling] : [requirement];
+    }
     case 'mlx-vlm': {
       // The design models (Ming-Image): always the bundled wheel, never PyPI.
       const wheel = given(mlxVlmWith);
@@ -254,9 +268,14 @@ export function mfluxSaveUvEnv(opts: Pick<MfluxSaveOptions, 'mfluxWith' | 'pytho
     opts.python ?? DEFAULT_PYTHON_VERSION,
     '--with',
     given(opts.mfluxWith) ?? 'mflux',
-    '--with',
-    MFLUX_PILLOW_CEILING,
+    ...pillowWith(given(opts.mfluxWith) ?? 'mflux'),
   ];
+}
+
+/** `--with <cap>` when the mflux requirement needs Pillow capped, else nothing. */
+function pillowWith(requirement: string): string[] {
+  const ceiling = mfluxPillowCeiling(requirement);
+  return ceiling !== undefined ? ['--with', ceiling] : [];
 }
 
 /**
@@ -269,6 +288,25 @@ export function buildMfluxSaveArgs(opts: MfluxSaveOptions): string[] {
   if (opts.baseModel !== undefined) command.push('--base-model', opts.baseModel);
   command.push('-q', String(opts.bits), '--path', opts.dest);
   return uvRunArgs(mfluxSaveUvEnv(opts), command, { offline: opts.offline });
+}
+
+/**
+ * The argv of a model's OWN conversion script (catalog `prepared.script`, a file
+ * beside worker.py) in place of `mflux-save`, under the same env: Qwen-Image
+ * 2.1's `qwen21_export.py`, which keeps the vision tower editing needs and saves
+ * one shard at a time. Pure.
+ */
+export function buildPreparedScriptArgs(
+  opts: Pick<MfluxSaveOptions, 'mfluxWith' | 'python' | 'offline' | 'model' | 'dest'> & {
+    /** The script's absolute path. */
+    readonly script: string;
+  },
+): string[] {
+  return uvRunArgs(
+    mfluxSaveUvEnv(opts),
+    ['python', opts.script, '--source', opts.model, '--dest', opts.dest],
+    { offline: opts.offline },
+  );
 }
 
 /** Env var an embedder can set to point at an explicit worker.py (packaged app). */

@@ -72,6 +72,16 @@ turns on its MCP surface. The same for Unity. The same for whatever else.
 
 Nobody should read a setup guide.
 
+**A defaults extension (the user, 2026-11-25).** A CLI tool that lets the
+model install models and engines and change the defaults of the other
+extensions and tools. For example, "make Turbo the image default", "install the
+3D module", or "use Kapitsa for the 27B", done in the chat and asking before
+anything downloads. It is the same seam as Settings, not a second one: it writes
+through the settings store and the module installs the cards already run, so
+what the model changes is what the person sees in Settings. It follows the CLI
+pattern of the other tools (`defaults --help`, `defaults set image.model …`,
+`defaults install 3d`).
+
 **Built (2026-10-22): Blender in one click.** The card's Connect Blender puts
 Bobble's own bridge into each Blender version's `scripts/startup` (loaded on
 every start, nothing to enable, localhost only); Disconnect removes it
@@ -499,6 +509,29 @@ chat-like layout) or **Editor** (its new editor layout).
 The image brief's full list: generation, inpainting, editing, click-to-comment
 (a numbered pin on the picture plus a "Describe changes" chip), remove
 background, character sheets, UI, mockups and presets.
+
+**One model for drawing and editing (2026-11-25).** Qwen-Image 2.1 is the
+default for every image generation AND edit. On mflux 0.24 the picture goes to
+the model as a reference: its Qwen3-VL encoder reads it, and it is laid into the
+sequence as reference latents. Until then, every chat edit ran on the 3D
+studio's Mage-Flow model. The only prompts are "Install image generation?" or
+"Repair image generation?". A non-default model is a Settings choice, never
+offered by a tool.
+
+**The 3D default (the user asked, 2026-11-25): TRELLIS.2 → watertight → Hi3D →
+TRELLIS texture is NOT the default, yet.** On 11-22 it made the best fox and pear
+of anything measured (`deliverables/session-2026-11-22/trellis/`), but:
+- Hi3D needs CUDA (flash-attn, spconv). It has no Mac path, so it runs only on
+  the box.
+- The app's 3D runs TRELLIS.2 on the Mac, and nothing routes a 3D job to another
+  computer. The remote route exists only for chat models.
+- The whole chain is about 11 minutes for the fox, against TRELLIS's 1–4 alone.
+
+To make it the default: a **remote 3D route** to the box like remote chat
+models (the box serves the three stages behind one endpoint, the app sends the
+picture and gets the textured mesh), used when a box is set up. The Mac keeps
+TRELLIS.2 as the default when there is no box. A Mac-native Hi3D (sparse
+convolution and attention on MPS) is the other path, and the much bigger one.
 
 ### The working row: better words, and a loader that changes (the user, 2026-10-25)
 

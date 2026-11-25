@@ -8,6 +8,7 @@ import type { GenBridge } from './gen-bridge-client.ts';
 import type { GenBridgeMethod } from './gen-contract.ts';
 import {
   dataChartPrompt,
+  EDIT_IMAGE_TOOL,
   GENERATE_IMAGE_TOOL,
   GENERATE_SVG_TOOL,
   GENERATE_VIDEO_TOOL,
@@ -89,14 +90,18 @@ describe('parseSize', () => {
 });
 
 describe('generate_image tool', () => {
-  it('registers the tool and advertises the catalog models it can actually run', () => {
+  it('registers the tool with no model menu: the user sets the model, the model never picks one', () => {
+    /* The user (2026-11-25): a non-default model "should be configured by the
+       user never prompted". A menu let the 4B pick a model the person never
+       chose, and a missing pick put its download card in front of them. */
     const tools = collectTools(new FakeBridge());
     const tool = tools.get(GENERATE_IMAGE_TOOL);
     expect(tool?.label).toBe('Generate: Image');
-    expect(tool?.description).toContain('z-image-turbo');
-    // A ComfyUI-backed image model is not one the mflux path can run — SEEN
-    // offered and then refused in the same turn.
-    expect(tool?.description).not.toContain('flux1-dev-gguf');
+    expect(tool?.description).toContain('Qwen-Image 2.1');
+    expect(tool?.description).not.toContain('z-image-turbo');
+    expect(tool?.description).not.toContain('flux2-klein-4b');
+    // biome-ignore lint/suspicious/noExplicitAny: the TypeBox schema's properties.
+    expect(Object.keys((tool?.parameters as any).properties)).not.toContain('model');
   });
 
   it('reports unavailable when no bridge (loaded outside Pi Desktop)', async () => {
@@ -106,11 +111,16 @@ describe('generate_image tool', () => {
     expect(details(res).error).toContain('bridge unavailable');
   });
 
-  it('rejects an unknown model against the catalog', async () => {
-    const tools = collectTools(new FakeBridge());
+  it('ignores a model the model names anyway, and runs the default', async () => {
+    const bridge = new FakeBridge().on('generate', () => ({
+      jobId: 'j',
+      outputs: [{ outputPath: '/out/c.png', modality: 'image', seed: 1 }],
+    }));
+    const tools = collectTools(bridge, async () => Buffer.from('x'));
     const res = await run(tools, { prompt: 'a cat', model: 'stable-diffusion-xl' });
-    expect(details(res).ok).toBe(false);
-    expect(details(res).error).toContain('unknown image model');
+    expect(details(res).ok).toBe(true);
+    expect(details(res).model).toBe('qwen-image-2.1');
+    expect(bridge.calls[0]?.params?.model).toBeUndefined();
   });
 
   it('enqueues via the bridge and returns paths + the model footnote + image blocks', async () => {
@@ -144,18 +154,18 @@ describe('generate_image tool', () => {
 
     const res = await run(tools, {
       prompt: 'a fox',
-      model: 'z-image-turbo',
       size: '512x512',
       n: 2,
     });
 
-    // The generate RPC carried the normalised params.
+    // The generate RPC carried the normalised params, and no model: the app
+    // runs the user's.
     expect(bridge.calls[0]?.method).toBe('generate');
     expect(bridge.calls[0]?.params).toMatchObject({
       prompt: 'a fox',
-      model: 'z-image-turbo',
       n: 2,
     });
+    expect(bridge.calls[0]?.params?.model).toBeUndefined();
 
     expect(details(res).ok).toBe(true);
     expect(details(res).jobId).toBe('job-9');
@@ -163,7 +173,7 @@ describe('generate_image tool', () => {
     const text = (res.content.find((c) => c.type === 'text') as { text: string }).text;
     expect(text).toContain('/out/a.png');
     expect(text).toContain('/out/b.png');
-    expect(text).toContain('Model: Z-Image Turbo (z-image-turbo, apache-2.0)');
+    expect(text).toContain('Model: Qwen-Image 2.1 (qwen-image-2.1, research-nc)');
     /* Where the person sees them — the chat. "On the canvas" was untrue since
        generation moved into the thread, and a 12B read it as "shown already,
        elsewhere" (the visual-learner student, 2026-10-01). */
@@ -197,14 +207,14 @@ describe('generate_image tool', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('defaults to the catalog default model when none is given', async () => {
-    const bridge = new FakeBridge().on('generate', (params) => ({
+  it('footnotes the default model, the one the app runs', async () => {
+    const bridge = new FakeBridge().on('generate', () => ({
       jobId: 'job-1',
-      outputs: [{ outputPath: '/out/x.png', modality: 'image', model: params?.model, seed: 1 }],
+      outputs: [{ outputPath: '/out/x.png', modality: 'image', seed: 1 }],
     }));
     const tools = collectTools(bridge, async () => Buffer.from('x'));
-    await run(tools, { prompt: 'a tree' });
-    expect(bridge.calls[0]?.params?.model).toBe('qwen-image-2.1');
+    const res = await run(tools, { prompt: 'a tree' });
+    expect(details(res).model).toBe('qwen-image-2.1');
   });
 
   it('surfaces a generator error as a structured (never-thrown) result', async () => {
@@ -708,5 +718,71 @@ describe('dataChartPrompt — a chart of numbers is not a picture', () => {
     expect(dataChartPrompt('a red fox in a forest, watercolour')).toBeNull();
     // Two numbers is a size, not a dataset.
     expect(dataChartPrompt('bar chart aesthetic wallpaper 1920x1080')).toBeNull();
+  });
+});
+
+describe('edit_image tool', () => {
+  const edit = async (tools: Map<string, ToolDefinition>, params: Record<string, unknown>) => {
+    const tool = tools.get(EDIT_IMAGE_TOOL);
+    if (tool === undefined) throw new Error('missing edit_image tool');
+    // biome-ignore lint/suspicious/noExplicitAny: minimal ctx stub for tests.
+    return tool.execute('call-1', params as any, undefined, undefined, {} as any);
+  };
+
+  it('edits through the same model as generate_image: the picture goes as inputImage', async () => {
+    /* Until 2026-11-25 edit_image lived in the harness and ran the 3D studio's
+       Mage-Flow-Edit-Turbo, which most Macs do not have: "not downloaded yet.
+       Open Bobble 3D → Image", and no card. */
+    const dir = mkdtempSync(path.join(tmpdir(), 'edit-'));
+    const src = path.join(dir, 'sheet.png');
+    writeFileSync(src, 'png');
+    const bridge = new FakeBridge().on('generate', () => ({
+      jobId: 'job-e',
+      outputs: [{ outputPath: '/out/edited.png', modality: 'image', seed: 3 }],
+    }));
+    const tools = collectTools(bridge, async () => Buffer.from('x'));
+    const res = await edit(tools, { image_path: src, instruction: 'make the suit green' });
+    expect(bridge.calls[0]?.method).toBe('generate');
+    expect(bridge.calls[0]?.params).toMatchObject({
+      prompt: 'make the suit green',
+      inputImage: src,
+    });
+    expect(bridge.calls[0]?.params?.model).toBeUndefined();
+    expect(details(res).ok).toBe(true);
+    const text = (res.content.find((c) => c.type === 'text') as { text: string }).text;
+    expect(text.split('\n')[0]).toBe(`Edited 1 image from ${src} (unchanged), shown in the chat:`);
+    expect(text).toContain('/out/edited.png');
+    // The model sees what came back, so it can look and edit again.
+    expect(res.content.some((c) => c.type === 'image')).toBe(true);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('a relative path is the working folder', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'edit-'));
+    writeFileSync(path.join(dir, 'a.png'), 'png');
+    const before = process.env.BOBBLE_WORKSPACE_ROOT;
+    process.env.BOBBLE_WORKSPACE_ROOT = dir;
+    try {
+      const bridge = new FakeBridge().on('generate', () => ({
+        jobId: 'j',
+        outputs: [{ outputPath: '/out/b.png', modality: 'image', seed: 1 }],
+      }));
+      const tools = collectTools(bridge, async () => Buffer.from('x'));
+      await edit(tools, { image_path: 'a.png', instruction: 'brighter' });
+      expect(bridge.calls[0]?.params?.inputImage).toBe(path.join(dir, 'a.png'));
+    } finally {
+      if (before === undefined) delete process.env.BOBBLE_WORKSPACE_ROOT;
+      else process.env.BOBBLE_WORKSPACE_ROOT = before;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('says plainly when there is no picture at the path, without starting a job', async () => {
+    const bridge = new FakeBridge();
+    const tools = collectTools(bridge, async () => Buffer.from('x'));
+    const res = await edit(tools, { image_path: '/nope/missing.png', instruction: 'x' });
+    expect(details(res).ok).toBe(false);
+    expect(details(res).error).toContain('there is no picture at /nope/missing.png');
+    expect(bridge.calls).toHaveLength(0);
   });
 });

@@ -30,6 +30,7 @@ import type {
 } from './gen-contract.js';
 
 export const GENERATE_IMAGE_TOOL = 'generate_image';
+export const EDIT_IMAGE_TOOL = 'edit_image';
 export const GENERATE_VIDEO_TOOL = 'generate_video';
 export const GENERATE_SPEECH_TOOL = 'generate_speech';
 export const GENERATE_MUSIC_TOOL = 'generate_music';
@@ -165,16 +166,8 @@ export function parseSize(
   return { width: clamp(Number(m[1])), height: clamp(Number(m[2])) };
 }
 
-/*
- * ONLY THE MODELS THE IMAGE PATH CAN RUN. The catalog also lists a ComfyUI-
- * backed image model, and the manager's image path is mflux-only — so a list
- * taken from the modality alone advertised `flux1-dev-gguf`, the 4B chose it
- * for "high-quality", and was told "unknown or non-image model" by the very
- * tool that had offered it (SEEN). An offer has to be one the tool can keep.
- */
-const IMAGE_MODEL_IDS = modelsForModality('image')
-  .filter((m) => m.mflux !== undefined)
-  .map((m) => m.id);
+/* No image-model list: the picture tools run the user's model and offer no
+   menu (see generate_image). */
 const VIDEO_MODEL_IDS = modelsForModality('video').map((m) => m.id);
 const AUDIO_MODELS = modelsForModality('audio');
 /* Speech runs on the uv worker; music and SFX run ComfyUI graphs. The split is
@@ -208,6 +201,81 @@ function resolveVideoModelId(explicit: string | undefined, prompt: string): stri
   return defaultVideoModel().id;
 }
 
+/**
+ * A finished picture job as the tool's result: the paths (and where they were
+ * saved, when the user named a place), the model's footnote, and the pixels,
+ * so a model that can see looks at what it made. Shared by generate_image and
+ * edit_image.
+ */
+async function imageResult(
+  result: GenerateImageResult,
+  model: { readonly id: string; readonly label: string; readonly license: string },
+  saveTo: string | undefined,
+  prompt: string,
+  readImage: (path: string) => Promise<Buffer>,
+  verb: 'Generated' | 'Edited' = 'Generated',
+  from?: string,
+  tool: string = GENERATE_IMAGE_TOOL,
+): Promise<AgentToolResult<GenerateDetails>> {
+  const outputs = result.outputs;
+  if (outputs.length === 0) return errResult('the generator produced no images', tool);
+
+  const footnote = `Model: ${model.label} (${model.id}, ${model.license})`;
+  const lines = outputs.map(
+    (o, i) => `  ${i + 1}. ${o.outputPath}${o.seed !== undefined ? ` (seed ${o.seed})` : ''}`,
+  );
+  /*
+   * WHERE THE USER SAID. SEEN (children's book, 4B): eight pictures made
+   * cleanly, then 38 failed `cp`s of a long generated-folder path, typed
+   * from memory, to get them where the brief said. The destination is
+   * part of the request; the tool carries it to the end.
+   */
+  const saved = await saveOutputs(
+    outputs.map((o) => o.outputPath),
+    saveTo,
+    prompt,
+  );
+  const savedLines =
+    saved.paths.length > 0
+      ? `\nSaved to:\n${saved.paths.map((p, i) => `  ${i + 1}. ${p}`).join('\n')}`
+      : '';
+  const saveNote = saved.error !== undefined ? `\nCould not save to ${saveTo}: ${saved.error}` : '';
+  /*
+   * WHERE THE PERSON SEES IT: in the chat. This said "on the canvas",
+   * which stopped being true when generation moved into the thread
+   * (round 21, apps/desktop gen-stream.ts). MEASURED (the visual-learner
+   * student, Gemma 4 12B, 2026-10-01): it read "Generated 1 image on the
+   * canvas", wrote about "the image of the thin slices", and the student
+   * answered "theres no picture in the chat".
+   */
+  const source = from !== undefined ? ` from ${from} (unchanged)` : '';
+  const text =
+    `${verb} ${outputs.length} image${outputs.length === 1 ? '' : 's'}${source}, shown in the chat:\n` +
+    `${lines.join('\n')}${savedLines}${saveNote}\n${footnote}`;
+
+  const content: AgentToolResult<GenerateDetails>['content'] = [{ type: 'text', text }];
+  // Attach the pixels so a vision-capable model can see its output.
+  for (const output of outputs.slice(0, MAX_ATTACHED_IMAGES)) {
+    try {
+      const bytes = await readImage(output.outputPath);
+      if (bytes.length <= MAX_ATTACH_BYTES) {
+        content.push({
+          type: 'image',
+          data: bytes.toString('base64'),
+          mimeType: 'image/png',
+        });
+      }
+    } catch {
+      // Best-effort: the path is already in the text if the read fails.
+    }
+  }
+
+  return {
+    content,
+    details: { ok: true, jobId: result.jobId, model: model.id, outputs },
+  };
+}
+
 /** Register the generation tool set onto `pi`. */
 export function registerGenTools(pi: ExtensionAPI, options: GenToolsOptions): void {
   const bridge = options.bridge;
@@ -224,11 +292,10 @@ export function registerGenTools(pi: ExtensionAPI, options: GenToolsOptions): vo
     description:
       'Generate an image from a text prompt, locally on-device (Apple-Silicon MLX). Returns the ' +
       'image(s) and shows them in the chat, live as they generate. Every result is footnoted ' +
-      `with the model that made it. Available models: ${IMAGE_MODEL_IDS.join(', ')} ` +
-      '(default: qwen-image-2.1 — the best pictures and exact text, about a minute and a half at ' +
-      '1024x1024; flux2-klein-4b is the fast Apache-licensed pick, seconds). Use size like ' +
-      '"768x768" or "1024x1024"; higher sizes and step counts are slower. When the user names a ' +
-      'folder or file for the picture, ' +
+      'with the model that made it: the one the user set, Qwen-Image 2.1 unless they changed it ' +
+      '(about a minute and a half at 1024x1024, words in pictures exact). To change a picture you ' +
+      'already have, use edit_image. Use size like "768x768" or "1024x1024"; higher sizes and step ' +
+      'counts are slower. When the user names a folder or file for the picture, ' +
       'pass it as save_to — the finished image is saved there for you; no copying afterwards.',
     promptSnippet: 'Generate an image from a text prompt (on-device)',
     /*
@@ -252,11 +319,6 @@ export function registerGenTools(pi: ExtensionAPI, options: GenToolsOptions): vo
           description:
             'Where the user wants the picture: a folder (the file gets a descriptive name) or a ' +
             'full path ending in .png. Created if missing. Omit to keep it in the generated folder.',
-        }),
-      ),
-      model: Type.Optional(
-        Type.String({
-          description: `Model id. One of: ${IMAGE_MODEL_IDS.join(', ')}. Default: qwen-image-2.1.`,
         }),
       ),
       size: Type.Optional(
@@ -284,14 +346,14 @@ export function registerGenTools(pi: ExtensionAPI, options: GenToolsOptions): vo
       /* A maths or physics figure is answered before this runs, by the harness
          (math-figure-image.ts), which knows what the person asked as well as
          what the model wrote — the student's circle had no notation to find. */
-      // Resolve + validate the model against the catalog.
-      const modelId = params.model ?? defaultImageModel().id;
-      const model = getModel(modelId);
-      if (model === undefined || model.modality !== 'image') {
-        return errResult(
-          `unknown image model "${modelId}". Choose one of: ${IMAGE_MODEL_IDS.join(', ')}`,
-        );
-      }
+      /*
+       * THE USER'S MODEL, NEVER THE MODEL'S PICK. The user (2026-11-25): a
+       * non-default model "should be configured by the user never prompted".
+       * The tool offered a menu; the 4B picked flux2-klein for "high quality",
+       * and a missing pick put a download card in front of the person for a
+       * model they never chose. The app runs its default.
+       */
+      const model = defaultImageModel();
 
       try {
         /*
@@ -304,7 +366,6 @@ export function registerGenTools(pi: ExtensionAPI, options: GenToolsOptions): vo
           'generate',
           {
             prompt: params.prompt,
-            model: modelId,
             size: params.size,
             n: params.n,
             steps: params.steps,
@@ -314,65 +375,98 @@ export function registerGenTools(pi: ExtensionAPI, options: GenToolsOptions): vo
           signal,
         );
 
-        const outputs = result.outputs;
-        if (outputs.length === 0) return errResult('the generator produced no images');
-
-        const footnote = `Model: ${model.label} (${model.id}, ${model.license})`;
-        const lines = outputs.map(
-          (o, i) => `  ${i + 1}. ${o.outputPath}${o.seed !== undefined ? ` (seed ${o.seed})` : ''}`,
-        );
-        /*
-         * WHERE THE USER SAID. SEEN (children's book, 4B): eight pictures made
-         * cleanly, then 38 failed `cp`s of a long generated-folder path, typed
-         * from memory, to get them where the brief said. The destination is
-         * part of the request; the tool carries it to the end.
-         */
-        const saved = await saveOutputs(
-          outputs.map((o) => o.outputPath),
-          params.save_to,
-          params.prompt,
-        );
-        const savedLines =
-          saved.paths.length > 0
-            ? `\nSaved to:\n${saved.paths.map((p, i) => `  ${i + 1}. ${p}`).join('\n')}`
-            : '';
-        const saveNote =
-          saved.error !== undefined ? `\nCould not save to ${params.save_to}: ${saved.error}` : '';
-        /*
-         * WHERE THE PERSON SEES IT: in the chat. This said "on the canvas",
-         * which stopped being true when generation moved into the thread
-         * (round 21, apps/desktop gen-stream.ts). MEASURED (the visual-learner
-         * student, Gemma 4 12B, 2026-10-01): it read "Generated 1 image on the
-         * canvas", wrote about "the image of the thin slices", and the student
-         * answered "theres no picture in the chat".
-         */
-        const text =
-          `Generated ${outputs.length} image${outputs.length === 1 ? '' : 's'}, shown in the chat:\n` +
-          `${lines.join('\n')}${savedLines}${saveNote}\n${footnote}`;
-
-        const content: AgentToolResult<GenerateDetails>['content'] = [{ type: 'text', text }];
-        // Attach the pixels so a vision-capable model can see its output.
-        for (const output of outputs.slice(0, MAX_ATTACHED_IMAGES)) {
-          try {
-            const bytes = await readImage(output.outputPath);
-            if (bytes.length <= MAX_ATTACH_BYTES) {
-              content.push({
-                type: 'image',
-                data: bytes.toString('base64'),
-                mimeType: 'image/png',
-              });
-            }
-          } catch {
-            // Best-effort: the path is already in the text if the read fails.
-          }
-        }
-
-        return {
-          content,
-          details: { ok: true, jobId: result.jobId, model: model.id, outputs },
-        };
+        return await imageResult(result, model, params.save_to, params.prompt, readImage);
       } catch (err) {
         return errResult(messageOf(err));
+      }
+    },
+  });
+
+  shareTool(pi, {
+    name: EDIT_IMAGE_TOOL,
+    label: 'Edit: Image',
+    description:
+      'Change a picture you already have (one generate_image made, one the user gave you, any ' +
+      'image file) from a plain-language instruction, locally on-device, with the same model as ' +
+      'generate_image. It follows the instruction and keeps the rest of the picture. The result ' +
+      'is a NEW file and the original is left untouched; you see it in the result. An edit is ' +
+      'not always right the first time: look at what came back, and edit THAT file again for ' +
+      'whatever is still wrong. Each edit takes about 2-3 minutes. Say what to change and what ' +
+      'must stay the same.',
+    promptSnippet: 'Edit an existing picture from an instruction (on-device)',
+    parameters: Type.Object({
+      image_path: Type.String({
+        description:
+          'The picture to change: a path generate_image or edit_image returned, or any image ' +
+          'file (a relative path is in the working folder).',
+      }),
+      instruction: Type.String({
+        description:
+          'What to change, and what must stay: "make the jacket dark green; keep his face, the ' +
+          'background and the text exactly as they are".',
+      }),
+      save_to: Type.Optional(
+        Type.String({
+          description:
+            'Where the user wants the result: a folder, or a full path ending in .png. Omit it to ' +
+            'keep the result in the generated folder.',
+        }),
+      ),
+      strength: Type.Optional(
+        Type.Number({
+          description:
+            'How far the result may move from the picture, 0.05-1. The default, 1, treats the ' +
+            'picture as a reference rather than a starting canvas, which is what most edits ' +
+            'want. Lower keeps more of the original pixels, for small touch-ups.',
+        }),
+      ),
+      seed: Type.Optional(Type.Number({ description: 'RNG seed, to retry an edit differently.' })),
+    }),
+    async execute(_id, params, signal): Promise<AgentToolResult<GenerateDetails>> {
+      if (bridge === null) {
+        return errResult(
+          'generation bridge unavailable (the gen-tools extension must run inside Bobble)',
+          EDIT_IMAGE_TOOL,
+        );
+      }
+      const raw = params.image_path.trim();
+      const instruction = params.instruction.trim();
+      if (raw === '') return errResult('image_path is empty', EDIT_IMAGE_TOOL);
+      if (instruction === '') return errResult('instruction is empty', EDIT_IMAGE_TOOL);
+      // A relative path is in the working folder, as for every other file tool.
+      const expanded = raw.startsWith('~/') ? path.join(homedir(), raw.slice(2)) : raw;
+      const imagePath = path.isAbsolute(expanded)
+        ? expanded
+        : path.resolve(process.env.BOBBLE_WORKSPACE_ROOT ?? process.cwd(), expanded);
+      try {
+        await stat(imagePath);
+      } catch {
+        return errResult(`there is no picture at ${imagePath}`, EDIT_IMAGE_TOOL);
+      }
+      const model = defaultImageModel();
+      try {
+        const result = await bridge.request<GenerateImageResult>(
+          'generate',
+          {
+            prompt: instruction,
+            inputImage: imagePath,
+            ...(params.strength !== undefined ? { strength: params.strength } : {}),
+            ...(params.seed !== undefined ? { seed: params.seed } : {}),
+          },
+          signal,
+        );
+        return await imageResult(
+          result,
+          model,
+          params.save_to,
+          instruction,
+          readImage,
+          'Edited',
+          imagePath,
+          EDIT_IMAGE_TOOL,
+        );
+      } catch (err) {
+        return errResult(messageOf(err), EDIT_IMAGE_TOOL);
       }
     },
   });

@@ -50,11 +50,11 @@ export interface MfluxBackendConfig {
    * the file name of a wheel in `python/wheels/` (packages/gen-service, shipped
    * beside worker.py), handed to `uv run --with` in place of `mflux==<pin>`.
    *
-   * Qwen-Image 2.1 runs on the port that is still a pull request
-   * (mflux-community/mflux#736) plus the one patch that lets its text encoder
-   * be quantized — `python/mflux-qwen21/` holds the patch and the build script.
-   * A wheel and not a git URL, so a picture never depends on GitHub, a fork
-   * or a build backend being reachable, and the bytes are the tested ones.
+   * Qwen-Image 2.1 ran on one (the then-unmerged mflux#736 plus a quantized-
+   * encoder patch, `python/mflux-qwen21/`) until mflux 0.24.0 released it
+   * with editing; no model names a wheel now. A wheel and not a git URL, so a
+   * picture never depends on GitHub, a fork or a build backend being
+   * reachable, and the bytes are the tested ones.
    */
   readonly wheel?: string;
   /**
@@ -95,6 +95,14 @@ export interface PreparedWeights {
   readonly folder: string;
   /** mflux `-q` for the save. */
   readonly bits: 4 | 8;
+  /**
+   * The model's OWN conversion, a script beside worker.py run under the
+   * model's mflux release, in place of `mflux-save` (which drops what the model
+   * needs). Its folder also carries each component's `config.json` and the
+   * processor's `preprocessor_config.json`, which is how a complete one is told
+   * from an older save of the same name.
+   */
+  readonly script?: string;
   /** What is fetched, GB — gone again once the conversion has landed. */
   readonly downloadGB: number;
   /** What stays, GB. */
@@ -293,12 +301,18 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
      * Mac, the bf16 files removed after. Publishing our folder turns that
      * into a 13 GB download (`mflux.model` = the repo, `prepared` dropped).
      *
-     * THE BUILD. The port is mflux-community/mflux#736, an open pull request,
-     * and it keeps the encoder in bf16 (17.5 GB — the author measured on a
-     * 64 GB machine). The wheel in python/wheels/ is that commit plus the
-     * patch that lets the encoder quantize with the DiT and applies the
-     * recipe; see python/mflux-qwen21/. Every other mflux model stays on the
-     * pinned release.
+     * THE BUILD (2026-11-25). mflux 0.24.0 released the port with the
+     * model's own EDITING (`mflux-generate-qwen-2.1-edit`): the picture goes
+     * through the Qwen3-VL encoder's vision tower as context and into the
+     * sequence as reference latents, as the release's pipeline does —
+     * validated upstream against diffusers. Without `--image-paths` the same
+     * command draws from text, so one command and one folder do both. The
+     * old 0.19 wheel's `mflux-save` dropped the vision tower; the folder is
+     * now made by `python/qwen21_export.py` under 0.24.0 with the same recipe,
+     * one shard at a time (mflux's own save held every shard in memory and
+     * swapped a 24 GB Mac at 30k pages/s). Until 2026-11-25 every edit in the
+     * chat went to the 3D studio's Mage-Flow model instead, which most Macs
+     * do not have. Every other mflux model stays on the pinned release.
      *
      * LICENSE: the Qwen Research License is NON-COMMERCIAL (research and
      * evaluation); a commercial licence is a separate request to Qwen. The
@@ -325,9 +339,10 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     recommended: true,
     mflux: {
       kind: 'mflux',
-      command: 'mflux-generate-qwen-2.1',
+      // Draws, and with --image-paths edits (see THE BUILD above).
+      command: 'mflux-generate-qwen-2.1-edit',
       baseModel: 'qwen-image-2.1',
-      wheel: 'mflux-0.19.2+bobble.qwen21.te8-py3-none-any.whl',
+      version: '0.24.0',
       prepared: {
         from: 'Qwen/Qwen-Image-2.1',
         // mflux's own download patterns for the family, plus the tokenizer.
@@ -339,12 +354,14 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
           'model_index.json',
           'scheduler/*',
         ],
-        // The folder names the recipe (te8 = the 8-bit text encoder): a
-        // plain `-4bit` save from before (2026-09-20) is not this model.
+        // The folder names the recipe (te8 = the 8-bit text encoder). A save
+        // of the same name from before 2026-11-25 has no vision tower and no
+        // component configs: it reads as a part missing, and Repair remakes it.
         folder: 'qwen-image-2.1-mflux-4bit-te8',
         bits: 4,
-        downloadGB: 31,
-        sizeGB: 13,
+        script: 'qwen21_export.py',
+        downloadGB: 33,
+        sizeGB: 15,
       },
     },
     defaultSteps: 24,

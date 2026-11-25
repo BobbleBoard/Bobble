@@ -76,19 +76,21 @@ describe('image models are phase-1 wired', () => {
     expect(q.runsLocally).toBe(true);
     // 12 steps come out garbled on the port, 20 slightly broken, 24 clean.
     expect(q.defaultSteps).toBe(24);
-    // The port's dedicated command, the family named for a local folder, the
-    // bundled build with the quantized-encoder patch, and the conversion that
-    // makes the folder: the 31 GB bf16 release → 13 GB (4-bit DiT, 8-bit encoder).
-    expect(q.mflux?.command).toBe('mflux-generate-qwen-2.1');
+    // One command that draws AND edits (mflux 0.24's reference editing), on
+    // that release, and the model's own conversion that keeps the vision
+    // tower: the 33 GB release → 15 GB (4-bit DiT, 8-bit Qwen3-VL encoder).
+    expect(q.mflux?.command).toBe('mflux-generate-qwen-2.1-edit');
     expect(q.mflux?.baseModel).toBe('qwen-image-2.1');
-    expect(q.mflux?.wheel).toBe('mflux-0.19.2+bobble.qwen21.te8-py3-none-any.whl');
+    expect(q.mflux?.version).toBe('0.24.0');
+    expect(q.mflux?.wheel).toBeUndefined();
     expect(q.mflux?.model).toBeUndefined();
     expect(q.mflux?.prepared).toMatchObject({
       from: 'Qwen/Qwen-Image-2.1',
       folder: 'qwen-image-2.1-mflux-4bit-te8',
       bits: 4,
-      downloadGB: 31,
-      sizeGB: 13,
+      script: 'qwen21_export.py',
+      downloadGB: 33,
+      sizeGB: 15,
     });
     expect(q.mflux?.prepared?.patterns).toContain('transformer/*');
     expect(q.mflux?.prepared?.patterns).toContain('processor/*');
@@ -587,7 +589,8 @@ describe('Qwen-Image 2.1 Turbo, on the mflux release it needs', () => {
 
   it('leaves every other mflux model on the pin', () => {
     for (const m of modelsForModality('image')) {
-      if (m.mflux !== undefined && m.id !== 'qwen-image-2.1-turbo') {
+      // Turbo needs 0.23; the default needs 0.24 for its editing.
+      if (m.mflux !== undefined && m.id !== 'qwen-image-2.1-turbo' && m.id !== 'qwen-image-2.1') {
         expect(mfluxRequirement(m.mflux)).toBeUndefined();
       }
     }

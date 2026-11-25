@@ -74,16 +74,43 @@ export function preparedDir(model: ModalityModel): string {
  * of them is an interrupted save, which the next install redoes.
  */
 export const PREPARED_COMPONENTS = ['transformer', 'text_encoder', 'vae'] as const;
+
+/** Every file a complete conversion has, relative to its folder. */
+function preparedFiles(model: ModalityModel): string[] {
+  const files = PREPARED_COMPONENTS.flatMap((c) => [
+    `${c}/model.safetensors.index.json`,
+    `${c}/0.safetensors`,
+  ]);
+  files.push('processor/tokenizer.json');
+  // A model's own conversion (qwen21_export.py) also writes what its loader
+  // checks first: each component's config and the vision processor's.
+  if (model.mflux?.prepared?.script !== undefined) {
+    files.push(...PREPARED_COMPONENTS.map((c) => `${c}/config.json`));
+    files.push('processor/preprocessor_config.json');
+  }
+  return files;
+}
+
 export function preparedPresent(model: ModalityModel): boolean {
   if (model.mflux?.prepared === undefined) return false;
   const dir = preparedDir(model);
-  return (
-    PREPARED_COMPONENTS.every(
-      (c) =>
-        existsSync(path.join(dir, c, 'model.safetensors.index.json')) &&
-        existsSync(path.join(dir, c, '0.safetensors')),
-    ) && existsSync(path.join(dir, 'processor', 'tokenizer.json'))
-  );
+  return preparedFiles(model).every((f) => existsSync(path.join(dir, f)));
+}
+
+/**
+ * PART OF IT IS THERE: the folder exists with some of a conversion in it but
+ * not all — a component deleted by hand, an interrupted save, or a save from
+ * before the model's own conversion (Qwen-Image 2.1's text-only folder of
+ * 2026-09-20, which has no vision tower). The card offers Repair for this,
+ * not a first install.
+ */
+export function preparedPartial(model: ModalityModel): boolean {
+  if (model.mflux?.prepared === undefined) return false;
+  const dir = preparedDir(model);
+  if (!existsSync(dir)) return false;
+  const files = preparedFiles(model);
+  const have = files.filter((f) => existsSync(path.join(dir, f))).length;
+  return have > 0 && have < files.length;
 }
 
 /** Every listed file present — or, for a model made here, the conversion. */
@@ -98,11 +125,13 @@ export function weightsMeta(model: ModalityModel): GenModuleMeta {
   if (prepared !== undefined) {
     // What the button costs is the fetch; what stays is smaller, and the
     // card says both so nobody is surprised by either number.
+    const repair = preparedPartial(model);
     return {
       label: `${model.label} weights`,
-      blurb: `Fetches the ${prepared.downloadGB} GB release from Hugging Face and converts it to a ${prepared.sizeGB} GB ${prepared.bits}-bit MLX model on this Mac, once; the original is removed after. No account needed.`,
+      blurb: `${repair ? `Part of ${model.label} is missing. ` : ''}Fetches the ${prepared.downloadGB} GB release from Hugging Face and converts it to a ${prepared.sizeGB} GB ${prepared.bits}-bit MLX model on this Mac, once; the original is removed after. No account needed.`,
       approxGB: prepared.downloadGB,
       noun: model.label,
+      ...askFor(model, repair),
     };
   }
   const files = model.weights ?? [];
@@ -115,5 +144,21 @@ export function weightsMeta(model: ModalityModel): GenModuleMeta {
     } — no account needed.`,
     approxGB: Math.round((bytes / 1e9) * 10) / 10,
     noun: model.label,
+    ...askFor(
+      model,
+      files.some((f) => weightPresent(model, f)),
+    ),
   };
+}
+
+/**
+ * An IMAGE model's card asks one question, about image generation rather
+ * than a model's files: "Install image generation?", or "Repair image
+ * generation?" when part of it is there (the user, 2026-11-25).
+ */
+function askFor(model: ModalityModel, repair: boolean): Pick<GenModuleMeta, 'ask' | 'action'> {
+  if (model.modality !== 'image') return {};
+  return repair
+    ? { ask: 'Repair image generation?', action: 'Repair' }
+    : { ask: 'Install image generation?', action: 'Install' };
 }

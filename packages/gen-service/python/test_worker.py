@@ -246,6 +246,55 @@ class BuildMfluxImg2ImgTest(unittest.TestCase):
         self.assertNotIn("--image-strength", self.cmd(imageStrength=0.5))
 
 
+class BuildMfluxReferenceEditTest(unittest.TestCase):
+    """Qwen-Image 2.1's own editing (mflux 0.24 `...-edit`): the picture goes
+    in as a reference, its `--strength` already reads the ordinary way, and an
+    edit nobody sized keeps the picture's own area. MEASURED 2026-11-25: at the
+    1024² default a 1536x1024 sheet's small labels came back garbled."""
+
+    BASE = {"mfluxCommand": "mflux-generate-qwen-2.1-edit", "prompt": "p", "width": 1024, "height": 1024}
+
+    def cmd(self, **extra):
+        return worker.build_mflux_cmd({**self.BASE, **extra}, 7, "/out.png", "/steps")
+
+    def test_a_text_prompt_is_plain_generation(self):
+        cmd = self.cmd()
+        self.assertNotIn("--image-paths", cmd)
+        self.assertEqual(cmd[cmd.index("--width") + 1], "1024")
+
+    def test_the_picture_is_a_reference_not_an_img2img_start(self):
+        cmd = self.cmd(imagePath="/in.png")
+        self.assertEqual(cmd[cmd.index("--image-paths") + 1], "/in.png")
+        self.assertNotIn("--image-path", cmd)
+        self.assertNotIn("--image-strength", cmd)
+
+    def test_strength_passes_straight_through(self):
+        cmd = self.cmd(imagePath="/in.png", imageStrength=0.6)
+        self.assertEqual(float(cmd[cmd.index("--strength") + 1]), 0.6)
+        cmd = self.cmd(imagePath="/in.png", imageStrength=0.0)
+        self.assertEqual(float(cmd[cmd.index("--strength") + 1]), 0.05)
+
+    def test_an_unsized_edit_keeps_the_pictures_own_area(self):
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "sheet.png")
+            Image.new("RGB", (1536, 1024)).save(src)
+            cmd = self.cmd(imagePath=src, sizeFromImage=True)
+            self.assertNotIn("--width", cmd)
+            self.assertNotIn("--height", cmd)
+            self.assertEqual(cmd[cmd.index("--output-resolution") + 1], "1248")
+            big = os.path.join(d, "big.png")
+            Image.new("RGB", (4000, 3000)).save(big)
+            cmd = self.cmd(imagePath=big, sizeFromImage=True)
+            self.assertEqual(cmd[cmd.index("--output-resolution") + 1], "1280")
+
+    def test_a_sized_edit_keeps_the_asked_size(self):
+        cmd = self.cmd(imagePath="/in.png")
+        self.assertEqual(cmd[cmd.index("--width") + 1], "1024")
+        self.assertNotIn("--output-resolution", cmd)
+
+
 class BuildAudioCmdTest(unittest.TestCase):
     def test_builds_expected_argv(self):
         spec = {
