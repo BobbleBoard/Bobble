@@ -10,6 +10,7 @@ import {
   CAPABILITY_PROMPT_MARKER,
   cleanChildEnv,
   DEFAULT_BASH_TIMEOUT_S,
+  fullNudges,
   HARNESS_CONFIG_ENTRY,
   hasAttachedFileBlock,
   MEDIA_BASH_TIMEOUT_S,
@@ -608,12 +609,16 @@ describe('withDefaultTimeout — every command comes back', () => {
     await t.execute('c', { command: 'npm run build' });
     await t.execute('c', { command: 'echo media' });
     await t.execute('c', { command: 'media generate video x', timeout: 60 });
+    await t.execute('c', { command: 'npm run build', timeout: 30 });
     expect(seen).toEqual([
       MEDIA_BASH_TIMEOUT_S,
       MEDIA_BASH_TIMEOUT_S,
       DEFAULT_BASH_TIMEOUT_S,
       DEFAULT_BASH_TIMEOUT_S,
-      60,
+      // A model's shorter clock on one of the app's long commands is raised: a picture
+      // cut at 240 s was cancelled and wasted (Inkling, 2026-11-25).
+      MEDIA_BASH_TIMEOUT_S,
+      30, // an ordinary command keeps the clock the model asked for
     ]);
     expect(MEDIA_BASH_TIMEOUT_S).toBeGreaterThan(521);
   });
@@ -682,5 +687,13 @@ describe('withBackgroundOption — "this one does not return" is a choice', () =
     const { tool, seen } = spy();
     await tool.execute('c', { command: 'npm run build' });
     expect(seen[0]?.command).toBe('npm run build');
+  });
+});
+
+describe('fullNudges — the minimal default', () => {
+  it('coaching nudges are off unless BOBBLE_NUDGES=full', () => {
+    expect(fullNudges({})).toBe(false);
+    expect(fullNudges({ BOBBLE_NUDGES: 'minimal' })).toBe(false);
+    expect(fullNudges({ BOBBLE_NUDGES: 'full' })).toBe(true);
   });
 });

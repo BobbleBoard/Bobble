@@ -38,7 +38,7 @@ interface CallInfo {
   readonly args: unknown;
   /** The command, collapsed: digits folded, so `--at 24.5` and `--at 26.5` match. */
   readonly sig: string;
-  /** The result, collapsed the same way, with the harness's repeat notice removed. */
+  /** The result as it is (whitespace collapsed), with the harness's repeat notice removed. */
   readonly res: string;
   /** The result as the model read it, notice removed. */
   readonly resultText: string;
@@ -133,7 +133,10 @@ function turnCalls(messages: readonly LoopMessage[]): { calls: CallInfo[]; turnS
         name,
         args: c.arguments,
         sig: `${name}: ${fold(commandOf(name, c.arguments))}`,
-        res: fold(resultText),
+        // Results compared as they are: reading frame 4 and then frame 5 folds to the
+        // same command but not the same answer (MEASURED: folded results read a model
+        // checking its own frames as a loop and rewound it, 2026-11-25).
+        res: resultText.replace(/\s+/g, ' ').trim(),
         resultText,
       });
     }

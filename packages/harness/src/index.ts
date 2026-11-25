@@ -425,8 +425,19 @@ export function withDefaultTimeout<T extends { execute: (...a: never[]) => unkno
     async execute(...args: never[]) {
       const params = args[1] as Record<string, unknown> | undefined;
       const command = typeof params?.command === 'string' ? params.command : '';
-      const seconds = typeof clock === 'number' ? clock : clock(command);
-      if (params !== undefined && params.timeout === undefined) {
+      const clockFor = typeof clock === 'number' ? clock : clock(command);
+      /* The model's own timeout stands, except below the clock of one of the app's
+         long commands (a picture, a render). MEASURED 2026-11-25: Inkling passed
+         `timeout: 240` to `media generate image`; the picture needed a little over
+         four minutes, the job was cancelled, and the message said 1800 s. */
+      const asked = typeof params?.timeout === 'number' ? params.timeout : undefined;
+      const seconds =
+        asked === undefined
+          ? clockFor
+          : clockFor > DEFAULT_BASH_TIMEOUT_S
+            ? Math.max(asked, clockFor)
+            : asked;
+      if (params !== undefined && params.timeout !== seconds) {
         (args as unknown[])[1] = { ...params, timeout: seconds };
       }
       try {
@@ -458,6 +469,27 @@ export function withDefaultTimeout<T extends { execute: (...a: never[]) => unkno
 }
 
 export const packageName = '@bobble/harness';
+
+/**
+ * LESS MICROMANAGING (the user, 2026-11-25): "the harness is doing a bunch too much
+ * micromanaging … the extra cli lines like 'What this output says' that repeat the
+ * error message are unhelpful and context-wasting 90% of the time; we cut out and add
+ * things as they are helpful, keep more minimal". SEEN the same day: the read-only
+ * streak steer told Inkling "you haven't taken any concrete action" while it was
+ * checking frames of a video it had written, and it read that as the user speaking.
+ *
+ * Minimal (the default) keeps what is factual or protective: the loop rewind, a
+ * hanging command backgrounded, the workspace guards, an unknown tool or flag named,
+ * a file claimed but missing or not parsing, a reply cut at the limit, and the
+ * situational redirects to the right tool. It drops the coaching: the "What this
+ * output says" lines, the read-only streak steer, the per-command repeat notices,
+ * and the announced-step, unfinished-plan, unshown-work and handback nudges.
+ * `BOBBLE_NUDGES=full` brings them all back; each returns on its own once measured
+ * to help.
+ */
+export function fullNudges(env: Record<string, string | undefined> = process.env): boolean {
+  return env.BOBBLE_NUDGES === 'full';
+}
 
 /**
  * Extension-status key carrying whether the system-prompt prefix is RESIDENT:
@@ -2587,7 +2619,9 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       ? MEDIA_BASH_TIMEOUT_S
       : DEFAULT_BASH_TIMEOUT_S;
   pi.registerTool(
-    withRepeatNotice(
+    /* The per-command "you have now run this exact command N times" lead-in is
+       coaching (fullNudges); a real loop is the rewind's. */
+    (fullNudges() ? withRepeatNotice : <T>(d: T, _name?: string): T => d)(
       withDefaultTimeout(
         /* A command that turns out to be a server is stopped once that is
            certain (its own process listening, the command quiet), not when the
@@ -4052,9 +4086,17 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     // empty touched-file set. Reset per turn (fix #3). NOTE: the verify fix budget
     // is deliberately NOT reset here — a self-triggered fix revision is also a new
     // before_agent_start, and verifyTurn manages that budget via `verifyActive`.
-    runtime.loopDetector = createLoopDetector(
-      loopDetectorConfig(effortKnobs(runtime.config.effort)),
-    );
+    runtime.loopDetector = createLoopDetector({
+      ...loopDetectorConfig(effortKnobs(runtime.config.effort)),
+      // The read-only streak steer and abort coach a model out of looking at its own
+      // work; a real loop is the rewind's (loop/loop-repair.ts).
+      ...(fullNudges()
+        ? {}
+        : {
+            wanderSteerAfter: Number.POSITIVE_INFINITY,
+            wanderAbortAfter: Number.POSITIVE_INFINITY,
+          }),
+    });
     runtime.touchedFiles = [];
     /* A fresh turn's checkpoints. The ones on DISK survive (that is the point —
        you notice a bad change a few turns later), pruned to KEEP_TURNS below. */
@@ -4356,7 +4398,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         steerWhenIdle(ctx, unknownToolNudge(end));
       }
     }
-    if (!stopped && !unknownNow && !runtime.nudgedHandback) {
+    if (fullNudges() && !stopped && !unknownNow && !runtime.nudgedHandback) {
       const finalText = lastAssistantText(event.messages);
       if (isChoiceHandback(finalText)) {
         runtime.nudgedHandback = true;
@@ -4401,6 +4443,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * steers, and once per session like its neighbours.
      */
     if (
+      fullNudges() &&
       !stopped &&
       !unknownNow &&
       !runtime.nudgedHandback &&
@@ -4426,6 +4469,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       steeredBefore;
     let announcedNow = false;
     if (
+      fullNudges() &&
       !stopped &&
       !unknownNow &&
       !steeredNow &&
@@ -4480,6 +4524,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     }
     let unshownNow = false;
     if (
+      fullNudges() &&
       !stopped &&
       !unknownNow &&
       !steeredNow &&
@@ -5770,7 +5815,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * file over and over. See ./loop/same-call.ts.
      */
     const sameNote =
-      lastCallInput !== null && lastCallInput.tool === event.toolName
+      fullNudges() && lastCallInput !== null && lastCallInput.tool === event.toolName
         ? noteRepeatedCall(
             sameCall,
             event.toolName,
@@ -5915,7 +5960,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     }
     if (event.toolName === 'read' && event.isError === true) {
       const said = event.content.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
-      const note = failureNote(said);
+      const note = fullNudges() ? failureNote(said) : null;
       if (note !== null) {
         return { content: [...event.content, { type: 'text' as const, text: `\n\n${note}` }] };
       }
@@ -5938,7 +5983,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         | { command?: unknown }
         | undefined;
       const cmd = typeof input?.command === 'string' ? input.command : '';
-      const note = failureNote(said, cmd);
+      const note = fullNudges() ? failureNote(said, cmd) : null;
       if (note !== null) notes.push(note);
       const loose = backgroundJobNote(cmd);
       if (loose !== null) notes.push(loose);

@@ -20,7 +20,7 @@ import type {
   ToolDefinition,
   ToolInfo,
 } from '@mariozechner/pi-coding-agent';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   forgetResidentPrefix,
   HARNESS_CONFIG_ENTRY,
@@ -196,6 +196,17 @@ async function startTurn(rig: ReturnType<typeof makeRig>, prompt = 'do a thing')
 async function startSession(rig: ReturnType<typeof makeRig>) {
   await rig.fire('session_start', { type: 'session_start', reason: 'startup' });
 }
+
+/* These wiring tests exercise every nudge, the coaching ones included, which the
+   minimal default (fullNudges in index.ts) turns off; they run with all of them on. */
+const nudgesBefore = process.env.BOBBLE_NUDGES;
+beforeAll(() => {
+  process.env.BOBBLE_NUDGES = 'full';
+});
+afterAll(() => {
+  if (nudgesBefore === undefined) delete process.env.BOBBLE_NUDGES;
+  else process.env.BOBBLE_NUDGES = nudgesBefore;
+});
 
 describe('repair ladder — live wiring through the provider', () => {
   it('rung 2 fixer runs (via callModel) on a schema-valid-but-wrong tool call', async () => {
