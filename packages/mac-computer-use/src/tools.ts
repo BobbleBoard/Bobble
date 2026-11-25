@@ -80,9 +80,13 @@ export {
   MAC_SCROLL_TOOL,
   MAC_SNAPSHOT_TOOL,
   MAC_TYPE_TOOL,
+  MAC_WINDOWS_TOOL,
 } from './tool-names.js';
 
-import { shareTool } from '@bobble/tool-bus';
+import { shareTool as shareToolBase } from '@bobble/tool-bus';
+
+const shareTool = shareToolBase;
+
 import { type Embedder, nearMissNote, type PageLine, searchPageBoth } from './page-search.js';
 import {
   CHROME_CLICK_TOOL,
@@ -98,6 +102,7 @@ import {
   MAC_SCROLL_TOOL,
   MAC_SNAPSHOT_TOOL,
   MAC_TYPE_TOOL,
+  MAC_WINDOWS_TOOL,
 } from './tool-names.js';
 
 const DEFAULT_ELEMENT_CAP = 60;
@@ -375,6 +380,46 @@ export function registerMacComputerUseTools(
   const session = options.session ?? createMacSessionState();
   const bridge = noticed(options.bridge, session);
 
+  /**
+   * WINDOWS, NOT JUST "THE WINDOW".
+   *
+   * An app is a set of windows, and popups, palettes and a second document
+   * arrive and leave while the model is working. Four pieces keep it from being
+   * thrown off by them:
+   *   - `mac_windows` lists them;
+   *   - a snapshot can be limited to one window (`window`) or return a picture
+   *     of each (`allWindows`);
+   *   - a click or drag can name the window its x,y are read on (`window`);
+   *   - every look and act says when the app's window set CHANGED, so a popup
+   *     that appeared by itself is heard about on the next tool call, not never.
+   */
+  /** Each window's picture frame (screen points), as the model last saw it. */
+  const windowFrames = new Map<number, MacRect>();
+  /** The windows named for the call in flight; cleared when it ends. */
+  let windowSel: number[] | null = null;
+  let actWindow: number | null = null;
+  /** The window ids last reported per app, so a CHANGE can be announced. */
+  const knownWindows = new Map<number, Map<number, string>>();
+
+  const WINDOW_AWARE = new Set<string>([
+    MAC_SNAPSHOT_TOOL,
+    MAC_CLICK_TOOL,
+    MAC_DRAG_TOOL,
+    MAC_TYPE_TOOL,
+    MAC_KEY_TOOL,
+    MAC_SCROLL_TOOL,
+    MAC_LAUNCH_TOOL,
+  ]);
+  /** Every tool that looks at or acts on the app reports a changed window set.
+   * Published on the tool bus WRAPPED, because the CLI reaches the tools there. */
+  const shareTool: typeof shareToolBase = (reg, def) =>
+    shareToolBase(
+      reg,
+      WINDOW_AWARE.has(def.name)
+        ? ({ ...def, execute: windowAware(def.name, def.execute as never) } as typeof def)
+        : def,
+    );
+
   /*
    * THE CONTROLLED APP IS REMEMBERED ACROSS TURNS AND RESTARTS.
    *
@@ -529,6 +574,216 @@ export function registerMacComputerUseTools(
    * time and costs one map, so there is no reason to make the model do the join.
    */
   let names = new Map<number, string>();
+  const targetFor = (app?: unknown): Record<string, unknown> => {
+    const named = typeof app === 'string' && app.trim() !== '' ? { app: app.trim() } : {};
+    return Object.keys(named).length > 0 ? named : session.targetParams();
+  };
+
+  interface WindowRow {
+    id: number;
+    title: string;
+    kind: 'window' | 'sheet' | 'dialog' | 'popover';
+    main: boolean;
+    focused: boolean;
+    frame?: MacRect;
+  }
+
+  function rowsOf(info: { windows?: readonly MacWindowInfo[] } | undefined): WindowRow[] {
+    const out: WindowRow[] = [];
+    for (const w of info?.windows ?? []) {
+      if (typeof w.windowId !== 'number') continue;
+      const kind =
+        w.sheet === true
+          ? 'sheet'
+          : w.modal === true
+            ? 'dialog'
+            : w.role === 'AXPopover'
+              ? 'popover'
+              : 'window';
+      out.push({
+        id: w.windowId,
+        title: w.title ?? '',
+        kind,
+        main: w.main === true,
+        focused: w.focused === true,
+        ...(w.frame !== undefined ? { frame: w.frame } : {}),
+      });
+    }
+    return out;
+  }
+
+  const labelOf = (w: WindowRow): string =>
+    `[${w.id}] ${w.title === '' ? 'untitled' : `"${w.title}"`}${w.kind === 'window' ? '' : ` (${w.kind})`}`;
+
+  async function listWindows(
+    target: Record<string, unknown>,
+    all = false,
+  ): Promise<{ app: string; pid: number | undefined; rows: WindowRow[] } | null> {
+    if (bridge === null) return null;
+    try {
+      const info = await bridge.request<{
+        ok?: boolean;
+        app?: string;
+        pid?: number;
+        windows?: MacWindowInfo[];
+      }>('windows', { ...target, ...(all ? { all: true } : {}) });
+      if (info.ok === false) return null;
+      return { app: info.app ?? '', pid: info.pid, rows: rowsOf(info) };
+    } catch {
+      return null;
+    }
+  }
+
+  /** A window the model named — an id, or part of a title — as ids. */
+  async function resolveWindows(named: unknown, app?: unknown): Promise<number[] | string> {
+    const text = String(named).trim();
+    if (/^\d+$/.test(text)) return [Number(text)];
+    const found = await listWindows(targetFor(app), true);
+    if (found === null) return 'could not list the windows — take a mac_snapshot first';
+    const lower = text.toLowerCase();
+    const hits = found.rows.filter((w) => w.title.toLowerCase().includes(lower));
+    if (hits.length === 0) {
+      return `no window of ${found.app || 'that app'} has "${text}" in its title — mac_windows lists them`;
+    }
+    return hits.map((w) => w.id);
+  }
+
+  /**
+   * THE LINE THAT SAYS THE WINDOWS CHANGED (or that there is more than one).
+   * Appended to a look or act's result so a popup that arrived on its own is
+   * heard about on the next tool call.
+   */
+  async function windowNotice(name: string): Promise<string> {
+    const pid = session.controlled()?.pid;
+    if (pid === undefined) return '';
+    const now = await listWindows({ pid });
+    if (now === null) return '';
+    const label = new Map(now.rows.map((w) => [w.id, labelOf(w)]));
+    const prev = knownWindows.get(pid);
+    knownWindows.set(pid, label);
+    const opened = prev === undefined ? [] : [...label].filter(([id]) => !prev.has(id));
+    const closed = prev === undefined ? [] : [...prev].filter(([id]) => !label.has(id));
+    const changed = opened.length > 0 || closed.length > 0;
+    const lookOrLaunch = name === MAC_SNAPSHOT_TOOL || name === MAC_LAUNCH_TOOL;
+    if (!changed && !(lookOrLaunch && now.rows.length > 1)) return '';
+    const app = now.app || session.controlled()?.app || 'The app';
+    const list = now.rows.map(labelOf).join(', ');
+    const head =
+      now.rows.length === 1
+        ? `${app} is back to one window: ${list}.`
+        : `${app} now has ${now.rows.length} windows: ${list}.`;
+    const what = [
+      opened.length > 0 ? `Opened: ${opened.map(([, l]) => l).join(', ')}.` : '',
+      closed.length > 0 ? `Closed: ${closed.map(([, l]) => l).join(', ')}.` : '',
+    ]
+      .filter((l) => l !== '')
+      .join(' ');
+    return (
+      `\n\n${head}${what === '' ? '' : ` ${what}`} mac_windows lists them; mac_snapshot ` +
+      'window:<id> looks at one, allWindows:true at each; pass window:<id> on a click or drag ' +
+      'to act on that window.'
+    );
+  }
+
+  /** One picture per window, each labelled — for `allWindows`. */
+  async function windowPictures(app?: unknown): Promise<AgentToolResult<MacDetails>['content']> {
+    const out: AgentToolResult<MacDetails>['content'] = [];
+    if (bridge === null) return out;
+    const target = targetFor(app);
+    const found = await listWindows(target);
+    if (found === null) return out;
+    const MAX = 6;
+    for (const w of found.rows.slice(0, MAX)) {
+      try {
+        const shot = await bridge.request<{
+          base64?: string;
+          mimeType?: string;
+          rect?: MacRect;
+        }>('screenshot', { ...target, windowIds: [w.id] });
+        if (shot.base64 === undefined || shot.base64 === '' || shot.rect === undefined) continue;
+        windowFrames.set(w.id, { ...shot.rect });
+        out.push({
+          type: 'text',
+          text: `Window ${labelOf(w)} — x,y on this picture are 0–1000; pass window:${w.id} to click or drag in it.`,
+        });
+        out.push({ type: 'image', data: shot.base64, mimeType: shot.mimeType ?? 'image/jpeg' });
+      } catch {
+        /* a window that cannot be captured is skipped, not fatal */
+      }
+    }
+    if (found.rows.length > MAX) {
+      out.push({
+        type: 'text',
+        text: `(${found.rows.length - MAX} more windows not pictured — mac_snapshot window:<id>.)`,
+      });
+    }
+    // Several pictures: a bare x,y is ambiguous, so it must name its window.
+    pictureFrame = null;
+    return out;
+  }
+
+  /** The window-aware wrapper around a tool's own execute. */
+  function windowAware(
+    name: string,
+    execute: (...args: never[]) => Promise<AgentToolResult<MacDetails>>,
+  ) {
+    return async (
+      id: string,
+      params: Record<string, unknown>,
+      signal: AbortSignal | undefined,
+      upd: unknown,
+      ctx: ExtensionContext,
+    ): Promise<AgentToolResult<MacDetails>> => {
+      const p: Record<string, unknown> = { ...params };
+      const run = execute as unknown as (...a: unknown[]) => Promise<AgentToolResult<MacDetails>>;
+      let selected: number[] | null = null;
+      const all = p.allWindows === true;
+      const named = p.window;
+      delete p.window;
+      delete p.allWindows;
+      if (
+        named !== undefined &&
+        named !== '' &&
+        (name === MAC_SNAPSHOT_TOOL || name === MAC_CLICK_TOOL || name === MAC_DRAG_TOOL)
+      ) {
+        const ids = await resolveWindows(named, p.app);
+        if (typeof ids === 'string') return errResult(name, ids);
+        selected = ids;
+      }
+      try {
+        if (name === MAC_SNAPSHOT_TOOL && selected !== null) {
+          windowSel = selected;
+          if (p.visual !== true) p.screenshot = true;
+        } else if (selected !== null) {
+          actWindow = selected[0] ?? null;
+        }
+        const result = await run(id, p, signal, upd, ctx);
+        if (name === MAC_SNAPSHOT_TOOL && selected !== null && selected.length === 1) {
+          const f = pictureFrame;
+          const only = selected[0];
+          if (f !== null && only !== undefined) {
+            windowFrames.set(only, { x: f.x, y: f.y, w: f.w, h: f.h });
+          }
+        }
+        if (name === MAC_SNAPSHOT_TOOL && all) {
+          result.content.push(...(await windowPictures(p.app)));
+        }
+        if ((result.details as { ok?: boolean } | undefined)?.ok !== false) {
+          try {
+            const note = await windowNotice(name);
+            if (note !== '') result.content.push({ type: 'text', text: note.trimStart() });
+          } catch {
+            /* a notice is never worth failing the act */
+          }
+        }
+        return result;
+      } finally {
+        windowSel = null;
+        actWindow = null;
+      }
+    };
+  }
+
   /**
    * THE PICTURE THE MODEL WAS LAST SENT — what every x,y it gives is read against.
    *
@@ -553,18 +808,30 @@ export function registerMacComputerUseTools(
   /** A 0–1000 position on the last picture, as the screen point the helper needs.
    * Null when there is no picture to read it against (the caller says so). */
   function onPicture(nx: number, ny: number): { x: number; y: number } | null {
-    const f = pictureFrame;
+    const f = actWindow !== null ? (windowFrames.get(actWindow) ?? null) : pictureFrame;
     if (f === null) return null;
     const live = session.controlled();
-    if (f.pid !== undefined && live !== null && live.pid !== f.pid) return null;
+    if (
+      actWindow === null &&
+      'pid' in f &&
+      f.pid !== undefined &&
+      live !== null &&
+      live.pid !== f.pid
+    ) {
+      return null;
+    }
     const cx = Math.min(1000, Math.max(0, nx));
     const cy = Math.min(1000, Math.max(0, ny));
     return { x: Math.round(f.x + (cx * f.w) / 1000), y: Math.round(f.y + (cy * f.h) / 1000) };
   }
 
-  const NO_PICTURE =
-    'x and y are positions on the last PICTURE you were sent (0–1000 across and down it), and ' +
-    'there is none for this app yet — take a mac_snapshot --visual first, or act by [index].';
+  const noPicture = (): string =>
+    actWindow !== null
+      ? `You have not been sent a picture of window ${actWindow}, so there is nothing to read x,y ` +
+        `against — take mac_snapshot window:${actWindow} first.`
+      : 'x and y are positions on the last PICTURE you were sent (0–1000 across and down it), ' +
+        'and there is none for this app yet (or you were sent several — name the window with ' +
+        'window:<id>). Take a mac_snapshot --visual first, or act by [index].';
 
   /** What an act should be remembered as: `clicked [7] "Save"`. */
   function actOn(verb: string, index: number): string {
@@ -630,6 +897,10 @@ export function registerMacComputerUseTools(
     if (typeof page.find === 'string' && page.find.trim() !== '') params.find = page.find.trim();
     if (typeof page.from === 'number' && page.from > 0) params.from = Math.floor(page.from);
     params.cap = cap;
+    if (windowSel !== null) {
+      params.windowIds = windowSel;
+      params.screenshot = true;
+    }
     const snap = await bridge.request<MacSnapshot>('snapshot', params);
     /* Remember WHICH KIND of app this is. An app with no Accessibility tree can
      * only be driven by coordinates and keystrokes, and the typing rule below
@@ -723,6 +994,7 @@ export function registerMacComputerUseTools(
    * before a name, so `chrome tabs --app Safari` while driving TextEdit read
    * TextEdit. The pid rides along only when the name IS the controlled app. */
   function withTarget(params: Record<string, unknown>): Record<string, unknown> {
+    if (actWindow !== null) params.windowId = actWindow;
     const named = typeof params.app === 'string' ? params.app.trim().toLowerCase() : '';
     if (named !== '' && named !== session.controlled()?.app.trim().toLowerCase()) return params;
     return Object.assign(params, session.targetParams());
@@ -920,6 +1192,20 @@ export function registerMacComputerUseTools(
             'Return ONLY a picture of the app — no element list, no text. Use it to SEE: ' +
             'layout, a chart, a canvas, what is drawn. Then click by x,y read off that picture ' +
             'as 0–1000 across and down it. For indexes, take a plain snapshot.',
+        }),
+      ),
+      window: Type.Optional(
+        Type.Union([Type.Number(), Type.String()], {
+          description:
+            'Look at only this window: its [id] from mac_windows, or part of its title. The ' +
+            'picture is of that window alone, with x,y 0–1000 on it.',
+        }),
+      ),
+      allWindows: Type.Optional(
+        Type.Boolean({
+          description:
+            'Also return one labelled picture per window the app has open (up to 6), so you can ' +
+            'see a popup or second window on its own. Then pass window:<id> to click or drag in one.',
         }),
       ),
     }),
@@ -1165,6 +1451,14 @@ export function registerMacComputerUseTools(
             "the frontmost app. Prefer the app's own on-screen controls when it has them.",
         }),
       ),
+      window: Type.Optional(
+        Type.Union([Type.Number(), Type.String()], {
+          description:
+            'For x,y: the [id] from mac_windows (or part of the title) of the window whose ' +
+            'picture x,y are read on — needed after allWindows, and to click a window that ' +
+            'another one covers. Take mac_snapshot window:<id> first.',
+        }),
+      ),
     }),
     async execute(_id, params, _signal, _upd, ctx): Promise<AgentToolResult<MacDetails>> {
       if (bridge === null) return unavailable('mac_click');
@@ -1182,7 +1476,7 @@ export function registerMacComputerUseTools(
           const px = params.x;
           const py = params.y;
           const at = onPicture(px, py);
-          if (at === null) return errResult('mac_click', NO_PICTURE);
+          if (at === null) return errResult('mac_click', noPicture());
           params.x = at.x;
           params.y = at.y;
           /*
@@ -1684,6 +1978,62 @@ export function registerMacComputerUseTools(
     },
   });
 
+  // --- mac_windows ---------------------------------------------------------
+  shareTool(pi, {
+    name: MAC_WINDOWS_TOOL,
+    label: 'Mac: Windows',
+    description:
+      'List every window the app has open: its [id], title, kind (window, sheet, dialog, popover), ' +
+      'which is main, and its size and place. A popup, a palette or a second document is a ' +
+      'window of its own — look at one with mac_snapshot window:<id>, at all of them with ' +
+      'allWindows:true, and click or drag in one by passing window:<id>.',
+    promptSnippet: "List a Mac app's windows (popups, dialogs, second windows)",
+    parameters: Type.Object({
+      app: Type.Optional(Type.String({ description: 'The app. Default: the one you control.' })),
+    }),
+    async execute(_id, params, _signal, _upd, ctx): Promise<AgentToolResult<MacDetails>> {
+      if (bridge === null) return unavailable('mac_windows');
+      const blocked = await gate('mac_windows', ctx, params.app);
+      if (blocked !== null) return blocked;
+      try {
+        const found = await listWindows(targetFor(params.app), true);
+        if (found === null) {
+          return errResult(
+            'mac_windows',
+            'could not list the windows — mac_snapshot the app first',
+          );
+        }
+        const app = found.app === '' ? 'The app' : found.app;
+        if (found.rows.length === 0) {
+          return textResult(`${app} has no window on screen right now.`, {
+            action: 'windows',
+            ok: true,
+          });
+        }
+        if (found.pid !== undefined) {
+          knownWindows.set(found.pid, new Map(found.rows.map((w) => [w.id, labelOf(w)])));
+        }
+        const lines = found.rows.map((w) => {
+          const bits = [
+            w.main ? 'main' : '',
+            w.focused ? 'focused' : '',
+            w.frame !== undefined
+              ? `${Math.round(w.frame.w)}×${Math.round(w.frame.h)} at (${Math.round(w.frame.x)}, ${Math.round(w.frame.y)})`
+              : '',
+          ].filter((b) => b !== '');
+          return `${labelOf(w)}${bits.length > 0 ? ` — ${bits.join(', ')}` : ''}`;
+        });
+        return textResult(
+          `${app} has ${found.rows.length} window${found.rows.length === 1 ? '' : 's'}:\n${lines.join('\n')}\n` +
+            'mac_snapshot window:<id> looks at one; allWindows:true returns a picture of each.',
+          { action: 'windows', ok: true, windowCount: found.rows.length },
+        );
+      } catch (err) {
+        return errResult('mac_windows', messageOf(err));
+      }
+    },
+  });
+
   // --- mac_drag ------------------------------------------------------------
   /* A press, a path and a release — for what a click cannot do: moving a slider,
      rearranging a list, dragging a file onto a folder, orbiting a 3D view,
@@ -1718,6 +2068,13 @@ export function registerMacComputerUseTools(
       ),
       toY: Type.Optional(
         Type.Number({ description: 'End y, 0–1000 down the last picture; pass with toX.' }),
+      ),
+      window: Type.Optional(
+        Type.Union([Type.Number(), Type.String()], {
+          description:
+            'The [id] from mac_windows (or part of the title) of the window the x,y values are ' +
+            'read on; take mac_snapshot window:<id> first. Default: the last picture.',
+        }),
       ),
       button: Type.Optional(
         Type.Union([Type.Literal('left'), Type.Literal('right'), Type.Literal('middle')], {
@@ -1759,7 +2116,7 @@ export function registerMacComputerUseTools(
           (typeof params.fromX === 'number' && from === null) ||
           (typeof params.toX === 'number' && to === null)
         ) {
-          return errResult('mac_drag', NO_PICTURE);
+          return errResult('mac_drag', noPicture());
         }
         const ack = await bridge.request<MacActAck>(
           'drag',

@@ -205,7 +205,7 @@ func postScroll(dx: Int, dy: Int) {
 
 /// Synthetic left click delivered to `pid` only. Coordinates stay GLOBAL screen
 /// points — the receiving app hit-tests them against its own windows.
-func postClickToPid(_ pid: pid_t, x: Double, y: Double) {
+func postClickToPid(_ pid: pid_t, x: Double, y: Double, windowId: CGWindowID? = nil) {
   let src = eventSource()
   let pt = CGPoint(x: x, y: y)
   /*
@@ -222,7 +222,7 @@ func postClickToPid(_ pid: pid_t, x: Double, y: Double) {
    * pointer is from the move and reads it when the press arrives, and a press
    * in the same tick lands on wherever the pointer was before.
    */
-  let hit = windowAt(pid: pid, point: pt)
+  let hit = windowId.flatMap { windowNamed($0) } ?? windowAt(pid: pid, point: pt)
   func stamp(_ ev: CGEvent?, pressed: Bool) -> CGEvent? {
     guard let ev else { return nil }
     if let hit {
@@ -271,7 +271,8 @@ func postClickToPid(_ pid: pid_t, x: Double, y: Double) {
 /// events name their window (the one the press lands in, for every event, as
 /// AppKit does), and the real pointer is never touched.
 func postDragToPid(
-  _ pid: pid_t, from: CGPoint, to: CGPoint, durationMs: Int = 450, button: String = "left"
+  _ pid: pid_t, from: CGPoint, to: CGPoint, durationMs: Int = 450, button: String = "left",
+  windowId: CGWindowID? = nil
 ) {
   // left / right / middle: each has its own down, dragged and up event types.
   let (downType, dragType, upType, mouseButton): (CGEventType, CGEventType, CGEventType, CGMouseButton) =
@@ -283,7 +284,7 @@ func postDragToPid(
       }
     }()
   let src = eventSource()
-  let hit = windowAt(pid: pid, point: from)
+  let hit = windowId.flatMap { windowNamed($0) } ?? windowAt(pid: pid, point: from)
   func stamp(_ ev: CGEvent?, at p: CGPoint, click: Bool) -> CGEvent? {
     guard let ev else { return nil }
     if let hit {
@@ -351,6 +352,17 @@ func windowAt(pid: pid_t, point: CGPoint) -> (id: CGWindowID, frame: CGRect)? {
     if r.contains(point) { return (CGWindowID(n), r) }
   }
   return nil
+}
+
+/// A window by its number, wherever it is stacked — for an act the model aimed
+/// at ONE window (a covered one included), instead of whichever is on top at
+/// that point.
+func windowNamed(_ id: CGWindowID) -> (id: CGWindowID, frame: CGRect)? {
+  guard
+    let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]],
+    let w = list.first, let b = w[kCGWindowBounds as String] as? [String: Double]
+  else { return nil }
+  return (id, CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0))
 }
 
 private typealias SetWindowLocationFn = @convention(c) (CGEvent, CGPoint) -> Void

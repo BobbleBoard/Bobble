@@ -190,7 +190,9 @@ func writePNG(_ image: CGImage, prefix: String) -> String? {
 /// presenting, composited, cropped to their union. Falls back to the legacy
 /// single-window `screencapture -l` (and then to the whole screen) so a machine
 /// without the Screen Recording grant still gets a usable, non-throwing result.
-func captureAppSurfaces(pid: pid_t, withBase64: Bool, maxWidth: Int? = nil) -> [String: Any]? {
+func captureAppSurfaces(
+  pid: pid_t, withBase64: Bool, maxWidth: Int? = nil, only: Set<CGWindowID>? = nil
+) -> [String: Any]? {
   // Without the grant every capture path below returns either nothing or a
   // desktop-coloured rectangle, which looks like a working screenshot of an
   // empty app. Refusing with a reason is far more useful than a blank picture.
@@ -202,7 +204,11 @@ func captureAppSurfaces(pid: pid_t, withBase64: Bool, maxWidth: Int? = nil) -> [
         + "Enable it in System Settings > Privacy & Security > Screen Recording.",
     ]
   }
-  let windows = appWindows(pid: pid)
+  var windows = appWindows(pid: pid)
+  // A picture of just the windows asked for: the model chose which surface to
+  // look at, and the rect it comes back with is THAT window's — so a 0–1000
+  // position on the picture maps onto exactly that window.
+  if let only { windows = windows.filter { $0.windowId.map { only.contains($0) } ?? false } }
   let ids = windows.compactMap { $0.windowId }
   guard let rect = unionFrame(windows), !ids.isEmpty else { return nil }
   let target = CaptureTarget(windowIds: ids, rect: rect)

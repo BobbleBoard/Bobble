@@ -33,6 +33,17 @@ private func doubleOf(_ v: Any?) -> Double? {
   return nil
 }
 private func stringOf(_ v: Any?) -> String? { v as? String }
+
+/// The windows a look was asked to be limited to: `windowIds: [n…]` or one
+/// `windowId: n`. nil = every surface the app presents (the default).
+private func windowIdSet(_ params: [String: Any]) -> Set<CGWindowID>? {
+  var ids = Set<CGWindowID>()
+  if let list = params["windowIds"] as? [Any] {
+    for v in list { if let n = intOf(v) { ids.insert(CGWindowID(n)) } }
+  }
+  if let n = intOf(params["windowId"]) { ids.insert(CGWindowID(n)) }
+  return ids.isEmpty ? nil : ids
+}
 private func boolOf(_ v: Any?) -> Bool {
   if let b = v as? Bool { return b }
   if let n = v as? NSNumber { return n.boolValue }
@@ -82,11 +93,12 @@ private func doSnapshot(_ params: [String: Any]) -> [String: Any]? {
   // could act on.
   var shot: [String: Any]?
   if boolOf(params["screenshot"]) {
-    shot = captureAppSurfaces(pid: snap.pid, withBase64: true)
-    if shot == nil, let wid = snap.windowId {
+    let only = windowIdSet(params)
+    shot = captureAppSurfaces(pid: snap.pid, withBase64: true, only: only)
+    if shot == nil, only == nil, let wid = snap.windowId {
       shot = captureWindow(windowID: wid, withBase64: true)
     }
-    if shot == nil { shot = captureScreenshot(withBase64: true) }
+    if shot == nil, only == nil { shot = captureScreenshot(withBase64: true) }
   }
   var result = snapshotResultDict(snap, screenshot: shot)
   // Say WHY a snapshot is empty. A missing grant produces a perfectly
@@ -241,7 +253,7 @@ private func doClickInner(_ params: [String: Any]) -> [String: Any] {
   // no pid it falls back to the legacy shared-cursor foreground click.
   if let x = doubleOf(params["x"]), let y = doubleOf(params["y"]) {
     if let pid = deliveryPid(params, at: CGPoint(x: x, y: y)) {
-      postClickToPid(pid, x: x, y: y)
+      postClickToPid(pid, x: x, y: y, windowId: intOf(params["windowId"]).map { CGWindowID($0) })
       return [
         "found": true, "mode": "coordToPid", "background": true, "x": x, "y": y,
         "deliveredTo": Int(pid),
@@ -345,7 +357,9 @@ private func doDrag(_ params: [String: Any]) -> [String: Any] {
   guard ["left", "right", "middle"].contains(button) else {
     return ["found": false, "error": "button must be left, right or middle"]
   }
-  postDragToPid(pid, from: from, to: to, durationMs: max(120, min(4000, duration)), button: button)
+  postDragToPid(
+    pid, from: from, to: to, durationMs: max(120, min(4000, duration)), button: button,
+    windowId: intOf(params["windowId"]).map { CGWindowID($0) })
   return [
     "found": true, "mode": "dragToPid", "button": button, "background": true, "deliveredTo": Int(pid),
     "fromX": from.x, "fromY": from.y, "toX": to.x, "toY": to.y,
@@ -1224,6 +1238,13 @@ private func frontmostDict(_ app: NSRunningApplication) -> [String: Any] {
 /// whole screen. Never nil — a failure returns a structured error.
 private func doScreenshot(_ params: [String: Any]) -> [String: Any] {
   var windowId = intOf(params["windowId"]).map { CGWindowID($0) }
+  if let only = windowIdSet(params), params["app"] != nil || params["pid"] != nil,
+    let resolved = resolveTargetPid(targetFrom(params)),
+    let shot = captureAppSurfaces(
+      pid: resolved.pid, withBase64: true, maxWidth: intOf(params["maxWidth"]), only: only)
+  {
+    return shot
+  }
   // No explicit window id → composite EVERY surface the app is presenting.
   if windowId == nil, params["app"] != nil || params["pid"] != nil {
     if let resolved = resolveTargetPid(targetFrom(params)),

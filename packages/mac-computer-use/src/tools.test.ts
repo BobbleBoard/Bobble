@@ -121,6 +121,7 @@ describe('registerMacComputerUseTools', () => {
         'mac_scroll',
         'mac_snapshot',
         'mac_type',
+        'mac_windows',
         'chrome_click',
         'chrome_go',
         'chrome_snapshot',
@@ -541,7 +542,9 @@ describe('registerMacComputerUseTools', () => {
     await run(tools, 'mac_click', { x: 100, y: 200 }); // coordinate click too
     await run(tools, 'mac_key', { combo: 'cmd+s' });
     await run(tools, 'mac_scroll', { direction: 'down' });
-    const acts = bridge.calls.filter((c) => c.method !== 'launch' && c.method !== 'snapshot');
+    const acts = bridge.calls.filter(
+      (c) => c.method !== 'launch' && c.method !== 'snapshot' && c.method !== 'windows',
+    );
     expect(acts).toHaveLength(4);
     for (const act of acts) expect(act.params).toMatchObject({ pid: 4242 });
   });
@@ -2004,5 +2007,98 @@ describe('a look aimed past Bobble says where it landed', () => {
     expect(r.content.find((c) => c.type === 'image')).toBeDefined();
     expect(textOf(r)).toContain('the app in front behind Bobble');
     expect(textOf(r)).not.toContain('the app the USER has in front');
+  });
+});
+
+describe('windows: list, look at one or all, act on one, hear about changes', () => {
+  const MAIN = {
+    windowId: 10,
+    role: 'AXWindow',
+    title: 'Untitled',
+    main: true,
+    focused: true,
+    frame: { x: 0, y: 33, w: 1000, h: 800 },
+  };
+  const PREFS = {
+    windowId: 20,
+    role: 'AXWindow',
+    title: 'Preferences',
+    main: false,
+    focused: false,
+    frame: { x: 300, y: 200, w: 400, h: 300 },
+  };
+
+  function rig(windowsNow: () => unknown[]) {
+    const bridge = new FakeBridge()
+      .on('windows', () => ({ ok: true, app: 'TextEdit', pid: 4242, windows: windowsNow() }))
+      .on('snapshot', (p) => ({
+        ...SNAP([{ index: 1, role: 'AXButton', name: 'OK' }]),
+        screenshot: {
+          path: '/tmp/w.png',
+          base64: 'WWWW',
+          rect: Array.isArray(p?.windowIds) && p.windowIds[0] === 20 ? PREFS.frame : MAIN.frame,
+        },
+      }))
+      .on('screenshot', (p) => ({
+        base64: 'IMG',
+        mimeType: 'image/jpeg',
+        rect: Array.isArray(p?.windowIds) && p.windowIds[0] === 20 ? PREFS.frame : MAIN.frame,
+      }))
+      .on('key', () => ({ ok: true, background: true }))
+      .on('click', () => ({ found: true, mode: 'coordToPid', background: true }));
+    return { bridge, tools: collectTools(bridge) };
+  }
+
+  it('mac_windows lists every window with its id, kind and place', async () => {
+    const { tools } = rig(() => [MAIN, PREFS]);
+    await run(tools, 'mac_snapshot', {});
+    const r = await run(tools, 'mac_windows', {});
+    const text = (r.content[0] as { text: string }).text;
+    expect(text).toContain('TextEdit has 2 windows');
+    expect(text).toContain('[10] "Untitled" — main, focused, 1000×800 at (0, 33)');
+    expect(text).toContain('[20] "Preferences"');
+  });
+
+  it('says so when a window appears on its own, on the very next tool call', async () => {
+    let open = [MAIN];
+    const { tools } = rig(() => open);
+    await run(tools, 'mac_snapshot', {}); // establishes the set: one window, nothing to say
+    open = [MAIN, PREFS];
+    const r = await run(tools, 'mac_key', { combo: 'a' });
+    const text = r.content.map((c) => (c as { text?: string }).text ?? '').join('\n');
+    expect(text).toContain('TextEdit now has 2 windows');
+    expect(text).toContain('Opened: [20] "Preferences"');
+    expect(text).toContain('mac_windows lists them');
+    open = [MAIN];
+    const back = await run(tools, 'mac_key', { combo: 'a' });
+    expect(back.content.map((c) => (c as { text?: string }).text ?? '').join('\n')).toContain(
+      'back to one window',
+    );
+  });
+
+  it('a snapshot of one window is limited to it, and a click names the window its x,y are on', async () => {
+    const { bridge, tools } = rig(() => [MAIN, PREFS]);
+    await run(tools, 'mac_snapshot', { window: 'prefer' }); // part of a title
+    expect(bridge.lastParams('snapshot')).toMatchObject({ windowIds: [20], screenshot: true });
+    await run(tools, 'mac_snapshot', {}); // the main window's own picture now
+    await run(tools, 'mac_click', { x: 500, y: 500, window: 20 });
+    // The middle of the Preferences window, not of the last picture.
+    expect(bridge.lastParams('click')).toMatchObject({ x: 500, y: 350, windowId: 20 });
+  });
+
+  it('allWindows returns a labelled picture per window and then wants the window named', async () => {
+    const { bridge, tools } = rig(() => [MAIN, PREFS]);
+    const r = await run(tools, 'mac_snapshot', { allWindows: true });
+    expect(r.content.filter((c) => c.type === 'image').length).toBeGreaterThanOrEqual(2);
+    expect(r.content.map((c) => (c as { text?: string }).text ?? '').join('\n')).toContain(
+      'Window [20] "Preferences"',
+    );
+    // Several pictures: a bare x,y no longer has one to be read against...
+    const bare = await run(tools, 'mac_click', { x: 10, y: 10 });
+    expect((bare.content[0] as { text: string }).text).toContain('window:<id>');
+    expect(bridge.lastParams('click')).toBeUndefined();
+    // ...but naming the window works, with that window's own picture.
+    await run(tools, 'mac_click', { x: 0, y: 0, window: 10 });
+    expect(bridge.lastParams('click')).toMatchObject({ x: 0, y: 33, windowId: 10 });
   });
 });
