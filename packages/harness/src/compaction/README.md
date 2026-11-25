@@ -67,8 +67,29 @@ would not fit the window).
 - every masked output once masked (masks are sticky by tool-call id and deterministic);
 - the checkpoint once written (rendered deterministically; it changes only at the next
   fold);
-- the tail: the last `keepRecentSteps` steps word for word, with a user message just
-  before them kept with the step that answers it.
+- the tail: as much of the end as fits, word for word (next section).
+
+## The verbatim tail
+
+The user (2026-11-25): "the last <as much as possible up to some reasonable cap, case
+dependent, maybe excluding images after some cap and going to the nearest turn end from
+somewhere> is kept verbatim, that helps keep things clean a lot." `plan.ts verbatimTail`:
+
+- **How much:** the room a fold would leave under the low-water mark (window × low-water,
+  less the fixed prompt, the pinned head and the checkpoint's budget), capped at
+  `tailTokens` = 30% of the window, never over 48K. On 32K the room binds (~6K kept); on
+  184K the cap does (48K kept). Never less than the last `keepRecentSteps` steps, whatever
+  they cost. Nothing in the tail is masked or summarised.
+- **Pictures:** only the newest `tailPictures` (4) stay; an older picture in the tail
+  becomes one line, "[picture not kept in context; read frames/f3.png again to see it]",
+  and its text stays. Sticky by tool-call id, like masks.
+- **Where it is cut:** at the furthest-back step boundary that fits, then moved forward
+  to the nearest turn end (the start of the person's next message), so the tail is whole
+  turns. Not when that would give up more than half of what fits: a long agent turn, one
+  message and a hundred steps, has its start far back, and the step cut stands. A
+  `<harness>` note or a checkpoint is never taken for the person's message.
+
+Tests: `tail.test.ts`.
 
 After a fold the prompt is `system, tools, task, checkpoint, last steps`, and every
 request after it appends.

@@ -13,15 +13,17 @@
  *           beside it — is never touched (the system prompt and tool definitions are
  *           not in the message list at all). Those are the prompt's first tokens;
  *           kept byte-identical, every compaction still re-uses them from the cache.
- *   TAIL    the last `keepRecentSteps` steps stay word for word, and a user message
- *           just before them stays with the step that answers it.
+ *   TAIL    as much of the end as fits under the low-water mark, up to `tailTokens`,
+ *           stays word for word, cut at the nearest turn end (`verbatimTail`); never
+ *           less than the last `keepRecentSteps` steps. Only its newest `tailPictures`
+ *           pictures stay; older ones in it become a one-line note.
  *   MASK    stage 1: tool OUTPUTS between the two, oldest first, become placeholders
  *           (mask.ts) until the estimate reaches the low-water mark. The calls stay.
  *           Pinned tools (the user's answers, the live plan) are skipped.
  *   FOLD    stage 2, only when masking cannot reach the mark: everything between the
  *           head and the tail, the old checkpoint included, is folded into one new
- *           checkpoint (summary.ts, merge.ts). If even that misses the mark, the tail
- *           shrinks a step at a time down to the step in hand.
+ *           checkpoint (summary.ts, merge.ts). The tail was sized to fit with the
+ *           checkpoint, so only a floor bigger than the room can miss the mark.
  *
  * A plan that frees less than `minFreeFraction` of the window is not run: it would
  * break the cache for nothing. The provider's overflow trim (context-trim.ts) stays
@@ -30,7 +32,7 @@
 
 import type { Message } from '@mariozechner/pi-ai';
 import { messageTokens, sum } from './estimate.js';
-import { callsById, isMaskedResult, MIN_MASK_SAVING, maskedTokens } from './mask.js';
+import { callsById, isMaskedResult, MIN_MASK_SAVING, maskedTokens, pictureSaving } from './mask.js';
 import { isCheckpointMessage } from './render.js';
 import type { CompactionPlan, CompactionPolicy, PlanInput } from './types.js';
 
@@ -65,6 +67,104 @@ export function tailStartFor(
   return start;
 }
 
+/** Whether a message starts a turn: the person's own words, not a checkpoint or the harness's (`<harness>`). */
+export function startsTurn(m: Message | undefined): boolean {
+  if (m === undefined || m.role !== 'user' || isCheckpointMessage(m)) return false;
+  const text =
+    typeof m.content === 'string'
+      ? m.content
+      : m.content.map((c) => (c.type === 'text' ? c.text : '')).join('');
+  return !text.trimStart().startsWith('<harness>');
+}
+
+/** The verbatim tail a compaction keeps. */
+export interface VerbatimTail {
+  /** Its first message. */
+  readonly start: number;
+  /** Results in it whose pictures become a note (older than the newest `tailPictures`). */
+  readonly dropPictures: readonly string[];
+  /** About what it costs with those pictures as notes. */
+  readonly tokens: number;
+}
+
+/**
+ * THE VERBATIM TAIL: as much of the end of the conversation as fits `budget`, word
+ * for word. The user (2026-11-25): "the last <as much as possible up to some
+ * reasonable cap, case dependent, maybe excluding images after some cap and going to
+ * the nearest turn end from somewhere> is kept verbatim, that helps keep things clean
+ * a lot".
+ *
+ *   1. Pictures: walking back from the end, the newest `tailPictures` are kept; an
+ *      older result's pictures are costed as their note, and listed to drop.
+ *   2. The furthest-back STEP boundary whose tail fits the budget (a user message
+ *      right before a step goes with it), never later than the `keepRecentSteps`
+ *      floor, which is kept whatever it costs.
+ *   3. Then the nearest TURN end at or after it: the start of the person's next
+ *      message, so the tail is whole turns. Not when that would give up more than
+ *      half of what fits: one long agent turn (the usual shape here, one message
+ *      and a hundred steps) has its turn start far back, and the step cut stands.
+ *
+ * Pure.
+ */
+export function verbatimTail(
+  messages: readonly Message[],
+  from: number,
+  tokens: readonly number[],
+  budget: number,
+  policy: Pick<CompactionPolicy, 'keepRecentSteps' | 'tailPictures'>,
+): VerbatimTail {
+  const n = messages.length;
+  const calls = callsById(messages);
+  const suffix = new Array<number>(n + 1).fill(0);
+  const drop = new Array<string | null>(n).fill(null);
+  let pictures = 0;
+  for (let i = n - 1; i >= from; i--) {
+    const m = messages[i];
+    let cost = tokens[i] ?? 0;
+    if (m?.role === 'toolResult') {
+      const k = m.content.filter((c) => c.type === 'image').length;
+      if (k > 0) {
+        if (pictures >= policy.tailPictures) {
+          cost -= pictureSaving(m, calls.get(m.toolCallId));
+          drop[i] = m.toolCallId;
+        }
+        pictures += k;
+      }
+    }
+    suffix[i] = (suffix[i + 1] ?? 0) + cost;
+  }
+  const cutBefore = (i: number): number => {
+    let s = i;
+    while (s > from && messages[s - 1]?.role === 'user') s -= 1;
+    return s;
+  };
+  const stepCuts: number[] = [];
+  for (let i = from; i < n; i++) {
+    if (messages[i]?.role !== 'assistant') continue;
+    const c = cutBefore(i);
+    if (stepCuts.at(-1) !== c) stepCuts.push(c);
+  }
+  if (stepCuts.length === 0) return { start: n, dropPictures: [], tokens: 0 };
+  const floor = stepCuts[Math.max(0, stepCuts.length - Math.max(1, policy.keepRecentSteps))] ?? n;
+  let atStep = floor;
+  for (const c of stepCuts) {
+    if (c > floor) break;
+    if ((suffix[c] ?? 0) <= budget) {
+      atStep = c;
+      break;
+    }
+  }
+  let start = atStep;
+  for (let c = atStep; c <= floor; c++) {
+    if (!startsTurn(messages[c])) continue;
+    const t = cutBefore(c);
+    if ((suffix[t] ?? 0) * 2 >= (suffix[atStep] ?? 0)) start = t;
+    break;
+  }
+  const dropPictures = drop.slice(start).filter((id): id is string => id !== null);
+  return { start, dropPictures, tokens: suffix[start] ?? 0 };
+}
+
 /** Decide whether to compact, and how. Pure: reads the input, returns a plan. */
 export function planCompaction(input: PlanInput, policy: CompactionPolicy): CompactionPlan {
   const { messages } = input;
@@ -77,13 +177,34 @@ export function planCompaction(input: PlanInput, policy: CompactionPolicy): Comp
   const minFree = Math.ceil(policy.window * policy.minFreeFraction);
   const { headEnd, checkpointIndex } = headOf(messages);
   const bodyStart = checkpointIndex >= 0 ? checkpointIndex + 1 : headEnd;
-  const tailStart = tailStartFor(messages, bodyStart, policy.keepRecentSteps);
   const pinned = Array.from({ length: headEnd }, (_, i) => i);
+  const checkpointCost = policy.summaryTokens + policy.userWordsTokens;
+  const headTokens = sum(tokens, 0, headEnd);
+  // The verbatim tail gets the room a fold would leave under the low-water mark, up to the cap.
+  const room = target - fixed - headTokens - checkpointCost;
+  const tail = verbatimTail(
+    messages,
+    bodyStart,
+    tokens,
+    Math.max(0, Math.min(policy.tailTokens, room)),
+    policy,
+  );
+  const tailStart = tail.start;
+  const pictureFreed = sum(tokens, tailStart) - tail.tokens;
 
   const plan = (
     rest: Pick<CompactionPlan, 'stage' | 'why' | 'after' | 'mask' | 'fold' | 'reachesTarget'> &
-      Partial<Pick<CompactionPlan, 'tailStart'>>,
-  ): CompactionPlan => ({ before, trigger, target, pinned, checkpointIndex, tailStart, ...rest });
+      Partial<Pick<CompactionPlan, 'tailStart' | 'dropPictures'>>,
+  ): CompactionPlan => ({
+    before,
+    trigger,
+    target,
+    pinned,
+    checkpointIndex,
+    tailStart,
+    dropPictures: tail.dropPictures,
+    ...rest,
+  });
   const none = (why: string): CompactionPlan =>
     plan({
       stage: 'none',
@@ -92,6 +213,7 @@ export function planCompaction(input: PlanInput, policy: CompactionPolicy): Comp
       mask: [],
       fold: null,
       reachesTarget: before <= target,
+      dropPictures: [],
     });
 
   if (before < trigger) {
@@ -103,7 +225,7 @@ export function planCompaction(input: PlanInput, policy: CompactionPolicy): Comp
   const masked = input.maskedCallIds ?? new Set<string>();
   const calls = callsById(messages);
   const mask: string[] = [];
-  let freed = 0;
+  let freed = pictureFreed;
   for (let i = bodyStart; i < tailStart && freed < need; i++) {
     const m = messages[i];
     if (m === undefined || m.role !== 'toolResult') continue;
@@ -118,7 +240,7 @@ export function planCompaction(input: PlanInput, policy: CompactionPolicy): Comp
   const masking = (reaches: boolean): CompactionPlan =>
     plan({
       stage: 'mask',
-      why: `${before} of ${policy.window} tokens: masks ${mask.length} old tool outputs, frees ~${freed}`,
+      why: `${before} of ${policy.window} tokens: masks ${mask.length} old tool outputs${tail.dropPictures.length > 0 ? ` and ${tail.dropPictures.length} older pictures` : ''}, frees ~${freed}`,
       after: before - freed,
       mask,
       fold: null,
@@ -131,30 +253,19 @@ export function planCompaction(input: PlanInput, policy: CompactionPolicy): Comp
 
   // Stage 2: fold head..tail (the old checkpoint included) into one checkpoint.
   const foldStart = checkpointIndex >= 0 ? checkpointIndex : headEnd;
-  const checkpointCost = policy.summaryTokens + policy.userWordsTokens;
-  const headTokens = sum(tokens, 0, headEnd);
-  let keep = policy.keepRecentSteps;
-  let tail = tailStart;
-  const afterFold = (t: number): number => fixed + headTokens + checkpointCost + sum(tokens, t);
-  let after = afterFold(tail);
-  while (after > target && keep > 1) {
-    keep -= 1;
-    tail = tailStartFor(messages, bodyStart, keep);
-    after = afterFold(tail);
-  }
+  const after = fixed + headTokens + checkpointCost + tail.tokens;
   const frees = estimated - after;
-  if (tail <= bodyStart || frees < minFree) {
+  if (tailStart <= bodyStart || frees < minFree) {
     return freed >= minFree
       ? masking(false)
       : none(`nothing worth folding: a fold would free ~${Math.max(0, frees)}, under ${minFree}`);
   }
   return plan({
     stage: 'summarise',
-    why: `${before} of ${policy.window} tokens: folds messages ${foldStart}..${tail - 1} into checkpoint, frees ~${frees}`,
+    why: `${before} of ${policy.window} tokens: folds messages ${foldStart}..${tailStart - 1} into checkpoint, keeps ${messages.length - tailStart} verbatim (~${tail.tokens}), frees ~${frees}`,
     after,
     mask: [],
-    fold: { start: foldStart, end: tail },
-    tailStart: tail,
+    fold: { start: foldStart, end: tailStart },
     reachesTarget: after <= target,
   });
 }

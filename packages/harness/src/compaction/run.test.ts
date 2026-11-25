@@ -16,6 +16,8 @@ const policy: CompactionPolicy = {
   allowSummary: true,
   summaryTokens: 800,
   userWordsTokens: 400,
+  tailTokens: 0,
+  tailPictures: 99,
 };
 
 /** A conversation whose bulk is the model's own words, so only a fold can shrink it. */

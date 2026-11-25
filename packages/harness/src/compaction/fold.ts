@@ -10,7 +10,7 @@
  * and every request after it appends to that until the next compaction.
  */
 import type { Context, Message } from '@mariozechner/pi-ai';
-import { applyMasks } from './mask.js';
+import { applyMasks, applyPictureDrops } from './mask.js';
 import { checkpointMessage } from './render.js';
 import type { CompactionPlan, SummaryRecord } from './types.js';
 
@@ -36,12 +36,17 @@ export function applyFold(
 export function compactContext(
   context: Context,
   plan: CompactionPlan,
-  state: { readonly maskedCallIds: ReadonlySet<string>; readonly record?: SummaryRecord | null },
+  state: {
+    readonly maskedCallIds: ReadonlySet<string>;
+    readonly droppedPictureIds?: ReadonlySet<string>;
+    readonly record?: SummaryRecord | null;
+  },
 ): Context {
   const ids = new Set([...state.maskedCallIds, ...plan.mask]);
+  const pictures = new Set([...(state.droppedPictureIds ?? []), ...plan.dropPictures]);
   const folded =
     plan.stage === 'summarise' && plan.fold !== null && state.record
       ? applyFold(context.messages, plan, state.record)
       : context.messages;
-  return { ...context, messages: applyMasks(folded, ids) };
+  return { ...context, messages: applyPictureDrops(applyMasks(folded, ids), pictures) };
 }

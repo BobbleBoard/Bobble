@@ -26,8 +26,22 @@ export interface CompactionPolicy {
   readonly highWater: number;
   /** Fraction of the window a compaction brings the prompt down to (the low-water mark). */
   readonly lowWater: number;
-  /** The most recent steps (an assistant message and the results that answer it) kept word for word. */
+  /**
+   * The fewest recent steps (an assistant message and the results that answer it) kept
+   * word for word, whatever they cost: the floor under the verbatim tail. At least 1,
+   * the step in hand.
+   */
   readonly keepRecentSteps: number;
+  /**
+   * THE VERBATIM TAIL'S CAP, in tokens. A compaction keeps word for word as much of the
+   * end of the conversation as fits under the low-water mark, up to this cap, cut at the
+   * nearest turn end (plan.ts `verbatimTail`). The user (2026-11-25): "the last <as much
+   * as possible up to some reasonable cap> is kept verbatim, that helps keep things clean
+   * a lot". 0 keeps only the `keepRecentSteps` floor.
+   */
+  readonly tailTokens: number;
+  /** Pictures the verbatim tail keeps, newest first; an older one in it becomes a one-line note. */
+  readonly tailPictures: number;
   /**
    * A compaction that frees less than this fraction of the window is not worth breaking
    * the cache for (the same rule as Anthropic's `clear_at_least`, and the chat's
@@ -72,6 +86,11 @@ export interface CompactionPlan {
   readonly checkpointIndex: number;
   /** First index of the verbatim tail (the last steps, and any user message just before them). */
   readonly tailStart: number;
+  /**
+   * Tool-call ids in the tail whose pictures this plan replaces with a note (older than
+   * the newest `tailPictures`); their text stays. Sticky like masks.
+   */
+  readonly dropPictures: readonly string[];
   /** Tool-call ids whose outputs this plan masks. Earlier masks live in the state and stay. */
   readonly mask: readonly string[];
   /** The range handed to the summariser and replaced by one checkpoint; null unless the stage is 'summarise'. */
@@ -135,10 +154,12 @@ export interface SummaryRecord {
 /** What a conversation carries from one compaction to the next. */
 export interface CompactionState {
   readonly maskedCallIds: ReadonlySet<string>;
+  /** Results whose pictures earlier compactions turned into a note (sticky, like masks). */
+  readonly droppedPictureIds: ReadonlySet<string>;
   readonly checkpoint: SummaryRecord | null;
   readonly compactions: number;
 }
 
 export function newCompactionState(): CompactionState {
-  return { maskedCallIds: new Set(), checkpoint: null, compactions: 0 };
+  return { maskedCallIds: new Set(), droppedPictureIds: new Set(), checkpoint: null, compactions: 0 };
 }

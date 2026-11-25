@@ -61,7 +61,12 @@ export function policyFor(
     window,
     highWater: Math.min(0.95, trigger / window),
     lowWater: Math.max(0.05, target / window),
-    keepRecentSteps: 4,
+    keepRecentSteps: 1,
+    /* As much as fits under the low-water mark, up to three tenths of the window and
+       never over 48K: on 32K that is ~9.8K (the room under the mark usually binds
+       first), on 184K it is 48K. */
+    tailTokens: Math.min(48_000, Math.round(window * 0.3)),
+    tailPictures: 4,
     minFreeFraction,
     pinnedTools: DEFAULT_PINNED_TOOLS,
     allowSummary: true,
@@ -90,5 +95,6 @@ export function checkPolicy(p: CompactionPolicy): string[] {
     );
   }
   if (p.keepRecentSteps < 1) problems.push('keepRecentSteps must keep at least the step in hand');
+  if (p.tailTokens < 0 || p.tailPictures < 0) problems.push('the tail budget cannot be negative');
   return problems;
 }

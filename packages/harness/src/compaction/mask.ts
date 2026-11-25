@@ -21,7 +21,7 @@
  * keep their object identity, so a caller can see at a glance what moved.
  */
 import type { Message, ToolCall, ToolResultMessage } from '@mariozechner/pi-ai';
-import { MESSAGE_OVERHEAD_TOKENS, textTokens } from './estimate.js';
+import { IMAGE_TOKENS, MESSAGE_OVERHEAD_TOKENS, textTokens } from './estimate.js';
 
 /** The phrase every placeholder carries; how an already-masked output is recognised. */
 export const MASK_MARKER = 'not kept in context';
@@ -107,5 +107,32 @@ export function applyMasks(messages: readonly Message[], ids: ReadonlySet<string
   return messages.map((m) => {
     if (m.role !== 'toolResult' || !ids.has(m.toolCallId) || isMaskedResult(m)) return m;
     return maskResult(m, calls.get(m.toolCallId));
+  });
+}
+
+/** The note an older picture in the verbatim tail becomes. Deterministic. */
+export function pictureNote(result: ToolResultMessage, call?: ToolCall): string {
+  const n = result.content.filter((c) => c.type === 'image').length;
+  return `[${n === 1 ? 'picture' : `${n} pictures`} ${MASK_MARKER}; ${howToGetBack(result.toolName, call?.arguments)}]`;
+}
+
+/** About what dropping a result's pictures saves (for the planner). */
+export function pictureSaving(result: ToolResultMessage, call?: ToolCall): number {
+  const n = result.content.filter((c) => c.type === 'image').length;
+  return n === 0 ? 0 : n * IMAGE_TOKENS - textTokens(pictureNote(result, call));
+}
+
+/**
+ * Replace the pictures of the results in `ids` with one note each; their text stays.
+ * Idempotent; unchanged messages keep their identity. Pure.
+ */
+export function applyPictureDrops(messages: readonly Message[], ids: ReadonlySet<string>): Message[] {
+  if (ids.size === 0) return messages.slice();
+  const calls = callsById(messages);
+  return messages.map((m) => {
+    if (m.role !== 'toolResult' || !ids.has(m.toolCallId)) return m;
+    if (!m.content.some((c) => c.type === 'image')) return m;
+    const text = m.content.filter((c) => c.type !== 'image');
+    return { ...m, content: [...text, { type: 'text', text: pictureNote(m, calls.get(m.toolCallId)) }] };
   });
 }

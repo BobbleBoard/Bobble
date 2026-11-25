@@ -44,6 +44,9 @@ above.
 
 ### A `memory` command (the user, 2026-11-25)
 
+The full plan: `docs/memory-command.md` (command, store, what rides by default, when the
+model writes one, build steps, measures).
+
 A small CLI the model uses itself:
 - `memory write <name> --category <standing-instruction | guideline | lesson | preference | other>`, with the content;
 - `memory search <query> [--category …]`;
@@ -78,8 +81,11 @@ outputs (calls kept, placeholder says how to get the output back); stage 2, only
 masking cannot reach the mark, folds the middle into a checkpoint written by the chat's
 own model as the cached prompt plus one appended instruction (a cache hit), asked only for
 what is new and merged by rule, with the user's words and the files written copied by
-code. The task message and system prompt never change. Scaffold, tests and sources:
-`packages/harness/src/compaction/` (README.md); not wired.
+code. The task message and system prompt never change. The end of the conversation is
+kept verbatim: as much as fits under the low-water mark, up to 30% of the window (48K at
+most), cut at the nearest turn end, with only the newest 4 pictures (older ones become a
+one-line note); the user's rule, 2026-11-25. Plan, scaffold, tests and sources:
+`packages/harness/src/compaction/README.md`; not wired.
 
 Left: wire masks into pi's `context` event and the fold into `session_before_compact`
 (re-pinning the task message pi drops); run the retention probes headed in the app on a

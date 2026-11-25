@@ -8,9 +8,24 @@
 export { messageTokens } from './estimate.js';
 export { type ConversationFacts, extractFacts } from './facts.js';
 export { applyFold, compactContext } from './fold.js';
-export { applyMasks, howToGetBack, isMaskedResult, maskedOutputText } from './mask.js';
+export {
+  applyMasks,
+  applyPictureDrops,
+  howToGetBack,
+  isMaskedResult,
+  maskedOutputText,
+  pictureNote,
+} from './mask.js';
 export { budgetUserWords, mergeSections, recordFromSummary } from './merge.js';
-export { headOf, maskEverything, planCompaction, tailStartFor } from './plan.js';
+export {
+  headOf,
+  maskEverything,
+  planCompaction,
+  startsTurn,
+  tailStartFor,
+  type VerbatimTail,
+  verbatimTail,
+} from './plan.js';
 export { checkPolicy, policyFor, providerReplyReserve } from './policy.js';
 export {
   buildRetentionProbes,

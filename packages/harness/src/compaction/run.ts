@@ -18,7 +18,7 @@ import type { Context, Message } from '@mariozechner/pi-ai';
 import { messageTokens, sum } from './estimate.js';
 import { extractFacts } from './facts.js';
 import { compactContext } from './fold.js';
-import { applyMasks } from './mask.js';
+import { applyMasks, applyPictureDrops } from './mask.js';
 import { recordFromSummary } from './merge.js';
 import { maskEverything, planCompaction } from './plan.js';
 import {
@@ -76,7 +76,10 @@ export async function runCompaction(
   opts: RunOptions,
 ): Promise<CompactionOutcome> {
   const log: string[] = [];
-  const messages = applyMasks(context.messages, state.maskedCallIds);
+  const messages = applyPictureDrops(
+    applyMasks(context.messages, state.maskedCallIds),
+    state.droppedPictureIds,
+  );
   const input = {
     messages,
     fixedTokens: opts.fixedTokens,
@@ -92,6 +95,7 @@ export async function runCompaction(
   const withMasks = (ids: readonly string[]): CompactionState => ({
     ...state,
     maskedCallIds: new Set([...state.maskedCallIds, ...ids]),
+    droppedPictureIds: new Set([...state.droppedPictureIds, ...plan.dropPictures]),
     compactions: state.compactions + 1,
   });
   const fallback = (why: string): CompactionOutcome => {
@@ -110,7 +114,10 @@ export async function runCompaction(
   if (plan.stage === 'mask') {
     const next = withMasks(plan.mask);
     return {
-      context: compactContext(current, plan, { maskedCallIds: state.maskedCallIds }),
+      context: compactContext(current, plan, {
+        maskedCallIds: state.maskedCallIds,
+        droppedPictureIds: state.droppedPictureIds,
+      }),
       state: next,
       plan,
       applied: 'mask',
@@ -146,8 +153,17 @@ export async function runCompaction(
     policy.userWordsTokens,
   );
   return {
-    context: compactContext(current, plan, { maskedCallIds: state.maskedCallIds, record }),
-    state: { ...state, checkpoint: record, compactions: state.compactions + 1 },
+    context: compactContext(current, plan, {
+      maskedCallIds: state.maskedCallIds,
+      droppedPictureIds: state.droppedPictureIds,
+      record,
+    }),
+    state: {
+      ...state,
+      droppedPictureIds: new Set([...state.droppedPictureIds, ...plan.dropPictures]),
+      checkpoint: record,
+      compactions: state.compactions + 1,
+    },
     plan,
     applied: 'summarise',
     log,

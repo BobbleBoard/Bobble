@@ -19,6 +19,8 @@ const policy: CompactionPolicy = {
   allowSummary: false,
   summaryTokens: 800,
   userWordsTokens: 400,
+  tailTokens: 0,
+  tailPictures: 99,
 };
 const estimate = (ms: readonly Message[]) => FIXED + sum(ms.map(messageTokens));
 
