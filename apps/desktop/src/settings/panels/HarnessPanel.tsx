@@ -19,6 +19,8 @@ import type { HarnessDetected } from '../../../electron/ipc-contract';
 import type { ToolInterface } from '../../../electron/settings/settings-contract';
 import { cx } from '../../onboarding/cx';
 import { useLlmStore } from '../../state/llm-store';
+import { restartPi } from '../../state/pi-connect';
+import { usePiStore } from '../../state/pi-slice';
 import {
   setHarnessChoice,
   useHarnessConfigPath,
@@ -71,6 +73,35 @@ export function HarnessPanel() {
   const savedConfigPath = useHarnessConfigPath();
   const [customPath, setCustomPath] = useState(savedConfigPath);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [installing, setInstalling] = useState<string | null>(null);
+  const [installError, setInstallError] = useState<Record<string, string>>({});
+
+  /*
+   * ONE CLICK, AND IT APPLIES NOW. The user (2026-11-22): connecting an agent "should be
+   * one click". The choice is saved, and when the chat is not mid-reply the agent is
+   * started on the chat that is open, so the next message goes to it. Mid-reply it
+   * waits for the next chat rather than cutting the reply off.
+   */
+  const choose = async (id: string, configPath?: string): Promise<void> => {
+    await setHarnessChoice(id, configPath);
+    const s = usePiStore.getState();
+    if (s.agent.isStreaming || s.promptInFlight) return;
+    const file = s.session?.sessionFile ?? undefined;
+    await restartPi(file !== undefined && file !== '' ? { sessionPath: file } : undefined);
+  };
+
+  const install = async (spec: HarnessSpec): Promise<void> => {
+    if (spec.npmPackage === undefined) return;
+    setInstalling(spec.id);
+    setInstallError((e) => ({ ...e, [spec.id]: '' }));
+    const res = await window.piDesktop
+      .invoke('harness:install', { npmPackage: spec.npmPackage })
+      .catch(() => ({ ok: false, error: 'The install did not finish.' }));
+    setInstalling(null);
+    if (!res.ok)
+      setInstallError((e) => ({ ...e, [spec.id]: res.error ?? 'The install did not finish.' }));
+    await detect();
+  };
 
   const status = useLlmStore((s) => s.status);
   const baseUrl = status?.baseUrl ?? 'http://127.0.0.1:8080/v1';
@@ -108,10 +139,10 @@ export function HarnessPanel() {
         data-selectable={selectable ? 'yes' : 'no'}
         className={cx(
           'rounded-xl border px-4 py-3',
-          isSelected && spec.attach === 'embedded'
+          isSelected && canDriveChat(spec)
             ? 'border-accent-primary bg-bg-raised'
             : 'border-border-default bg-bg-raised',
-          !selectable && spec.attach === 'embedded' ? 'opacity-60' : '',
+          !selectable && canDriveChat(spec) && spec.npmPackage === undefined ? 'opacity-60' : '',
         )}
       >
         <div className="flex items-start gap-3">
@@ -136,21 +167,45 @@ export function HarnessPanel() {
             {state?.path !== undefined ? (
               <p className="mt-1 truncate text-footnote text-text-muted">{state.path}</p>
             ) : null}
-            {spec.bin !== undefined && state?.installed !== true ? (
+            {spec.bin !== undefined &&
+            state?.installed !== true &&
+            spec.npmPackage === undefined ? (
               <p className="mt-1 text-footnote text-text-muted">
                 Not found. Install {spec.bin} to use it.
               </p>
             ) : null}
+            {installError[spec.id] ? (
+              <p
+                className="mt-1 text-footnote text-text-secondary"
+                data-testid={`harness-install-error-${spec.id}`}
+              >
+                {installError[spec.id]}
+              </p>
+            ) : null}
           </div>
 
-          {spec.attach === 'embedded' ? (
+          {canDriveChat(spec) && !selectable && spec.npmPackage !== undefined ? (
+            <button
+              type="button"
+              data-testid={`harness-install-${spec.id}`}
+              disabled={installing !== null}
+              onClick={() => void install(spec)}
+              className="shrink-0 rounded-lg border border-border-default px-3 py-1.5 text-footnote text-text-secondary transition-colors hover:bg-bg-hover hover:text-text-primary pd-focusable"
+            >
+              {installing === spec.id ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Spinner size={12} /> Installing…
+                </span>
+              ) : (
+                'Install'
+              )}
+            </button>
+          ) : canDriveChat(spec) ? (
             <button
               type="button"
               data-testid={`harness-select-${spec.id}`}
               disabled={!selectable}
-              onClick={() =>
-                void setHarnessChoice(spec.id, spec.id === 'pi-custom' ? customPath : undefined)
-              }
+              onClick={() => void choose(spec.id, spec.id === 'pi-custom' ? customPath : undefined)}
               className={cx(
                 'shrink-0 rounded-lg border px-3 py-1.5 text-footnote transition-colors pd-focusable',
                 isSelected
@@ -225,15 +280,15 @@ export function HarnessPanel() {
 
       <section className="flex flex-col gap-2">
         <div>
-          <h3 className="text-body text-text-primary">Bobble’s own agent</h3>
+          <h3 className="text-body text-text-primary">The agent in your chat</h3>
           <p className="text-footnote text-text-secondary">
-            Drives the chat, its tools and its subagents. Only pi can do this: Bobble speaks its
-            protocol directly.
+            Runs your messages on the model you picked. pi is Bobble’s own, with its tools and
+            subagents; Claude Code runs in the same chat with its own tools.
           </p>
         </div>
         {embedded.map(renderRow)}
         <p className="text-footnote text-text-muted">
-          Applies to your next chat. An open conversation keeps the pi it started with.
+          Takes over the open chat right away, or your next chat if a reply is running.
         </p>
       </section>
 

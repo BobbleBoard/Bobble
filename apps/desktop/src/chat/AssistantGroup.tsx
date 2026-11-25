@@ -25,6 +25,7 @@ import {
 import { createPortal } from 'react-dom';
 import { type PendingKind, PendingMediaCard } from '../media/PendingMediaCard';
 import { abortPi } from '../state/pi-connect';
+import { usePiStore } from '../state/pi-slice';
 import type { PresentedRecord } from '../state/present-store';
 import { segmentGroup } from './activity-mapping';
 import { InlineArtifact } from './canvas/InlineArtifacts';
@@ -502,9 +503,23 @@ export function AssistantGroup({
     );
   // Only an error that ENDED the turn — never one it went on past (turn-problem.ts).
   const rawError = turnEndingError(group, streaming);
+  /*
+   * ONE CARD, NOT TWO. When the chat's last turn stopped and the "Session stopped"
+   * card stands for it (SessionStoppedCard — Resume starts the model and goes on, by
+   * itself with auto-resume), this turn's own problem card would say the same thing
+   * with another button. The user (2026-11-23): "instead of showing that current
+   * message it should just auto retry on its own".
+   */
+  const lastId = group[group.length - 1]?.id;
+  const stopCovers = usePiStore(
+    (s) =>
+      s.pausedChat?.reason === 'interrupted' &&
+      lastId !== undefined &&
+      s.messages.findLast((m) => m.kind === 'assistant')?.id === lastId,
+  );
   // What went wrong and its fix — or null for no error and for a turn the
   // person stopped themselves (a pause/stop is a clean end, never a problem).
-  const problem = describeTurnProblem(rawError);
+  const problem = stopCovers ? null : describeTurnProblem(rawError);
   let textN = 0;
   let activityN = 0;
   /*

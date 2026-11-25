@@ -29,6 +29,7 @@ interface MessageLike {
   readonly stopReason?: unknown;
   readonly isError?: unknown;
   readonly toolName?: unknown;
+  readonly customType?: unknown;
 }
 
 function textOf(content: unknown): string {
@@ -65,7 +66,8 @@ export function silentEnd(
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const m = messages[i] as MessageLike;
     if (m?.role === 'assistant' && lastAssistant === undefined) lastAssistant = m;
-    if (m?.role === 'user') {
+    // The harness's own words to the model arrive as a hidden custom message.
+    if (m?.role === 'user' || (m?.role === 'custom' && m.customType === 'harness-steer')) {
       asked = m;
       break;
     }

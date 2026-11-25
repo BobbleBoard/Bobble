@@ -882,10 +882,20 @@ export type HarnessInvokeMap = {
     request: { probes: Array<{ id: string; bin: string }> };
     response: { found: HarnessDetected[] };
   };
+  /**
+   * Install an agent from npm (the panel's one-click Install). Runs only on the
+   * person's click; the package name comes from the renderer's catalog and is
+   * checked against the ones main allows.
+   */
+  'harness:install': {
+    request: { npmPackage: string };
+    response: { ok: boolean; error?: string };
+  };
 };
 
 export const HARNESS_INVOKE_CHANNELS = [
   'harness:detect',
+  'harness:install',
 ] as const satisfies readonly (keyof HarnessInvokeMap)[];
 
 /**

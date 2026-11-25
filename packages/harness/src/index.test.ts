@@ -283,6 +283,29 @@ describe('wireHarness', () => {
     expect(String(f.sendUserMessage.mock.calls[0]?.[0])).toMatch(/Answer them now\.$/);
   });
 
+  it("the harness's own words go to the model hidden, never as the person's message", async () => {
+    // The user (2026-11-23): "why is a message being automated sent on user's behalf"
+    // — a failed-check steer showed in the reopened chat as their own bubble.
+    const f = makeFakePi(['read']);
+    const sendMessage = vi.fn();
+    (f.pi as unknown as { sendMessage: typeof sendMessage }).sendMessage = sendMessage;
+    wireHarness(f.pi, { postTurnDelayMs: 60_000 });
+    const { ctx } = makeCtx(f.entries);
+    (ctx as unknown as { isIdle: () => boolean }).isIdle = () => true;
+    await f.fire('session_start', { type: 'session_start', reason: 'startup' }, ctx);
+    await f.fire('agent_start', { type: 'agent_start' }, ctx);
+    const asked = { role: 'user', content: [{ type: 'text', text: 'why only half?' }] };
+    const empty = { role: 'assistant', stopReason: 'stop', content: [] };
+    await f.fire('agent_end', { type: 'agent_end', messages: [asked, empty] }, ctx);
+    await vi.advanceTimersByTimeAsync(30);
+    expect(f.sendUserMessage).not.toHaveBeenCalled();
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    const [msg, opts] = sendMessage.mock.calls[0] ?? [];
+    expect(msg).toMatchObject({ customType: 'harness-steer', display: false });
+    expect(String((msg as { content: string }).content)).toMatch(/Answer them now\.$/);
+    expect(opts).toMatchObject({ triggerTurn: true });
+  });
+
   it('a nudge waiting for idle is dropped when the person starts a run of their own', async () => {
     const f = makeFakePi(['read']);
     wireHarness(f.pi, { postTurnDelayMs: 60_000 });

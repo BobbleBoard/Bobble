@@ -8,7 +8,8 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { homedir } from 'node:os';
+import { basename, join } from 'node:path';
 import type { PiBridgeEvent } from '@bobble/engine';
 import { PiBridge } from '@bobble/engine/main';
 // The NAME-ONLY subpath, not the barrel. Importing `@bobble/harness` here
@@ -29,6 +30,8 @@ import { omniSvgFiles } from '../gen/omnisvg';
 import { vfigFiles } from '../gen/vfig';
 import { registerGen3dBridge } from '../gen3d/gen3d-bridge';
 import { model3dReady, run3dJob, runImageJob, runStage3dJob } from '../gen3d/gen3d-main';
+import { readChatEndpoint } from '../harness/chat-endpoint';
+import { ClaudeCodeBridge, claudeCodeConfigDir } from '../harness/claude-code-bridge';
 import { findBinary } from '../inference/harness-main';
 import {
   engineStateFilePath,
@@ -256,6 +259,47 @@ function buildPiEnv(cwd: string | undefined): Record<string, string | undefined>
   };
 }
 
+/**
+ * CLAUDE CODE IN THE CHAT (Settings → Harness). When it is the chosen agent and
+ * installed, the chat runs it instead of pi, through a bridge that speaks pi's
+ * commands and events (harness/claude-code-bridge.ts). Not installed → pi, as before.
+ */
+function externalChatBridge(
+  req: { sessionPath?: string },
+  cwd: string | undefined,
+  env: NodeJS.ProcessEnv,
+  onEvent: (event: PiBridgeEvent) => void,
+): ClaudeCodeBridge | null {
+  let id: string;
+  try {
+    id = readSettings().harnessId;
+  } catch {
+    return null;
+  }
+  if (id !== 'claude-code') return null;
+  const bin = findBinary('claude');
+  if (bin === undefined) {
+    log.warn('Claude Code is the chosen agent but was not found; using pi');
+    return null;
+  }
+  const home = homedir();
+  const agentDir = join(home, '.pi', 'agent');
+  return new ClaudeCodeBridge(
+    {
+      // A resumed chat runs where its file says (the bridge reads its header).
+      cwd: cwd ?? join(home, 'Bobble'),
+      ...(req.sessionPath !== undefined ? { sessionPath: req.sessionPath } : {}),
+      sessionsDir: join(agentDir, 'sessions'),
+      bin,
+      configDir: claudeCodeConfigDir(home),
+      idsFile: join(home, '.bobble', 'claude-code-sessions.json'),
+      endpoint: (sel) => readChatEndpoint(join(agentDir, 'models.json'), sel),
+      env,
+    },
+    onEvent,
+  );
+}
+
 const sessions = createPiSessions<WebContents>({
   createBridge: (req, onEvent, opts) => {
     // No project/working-folder + no session to resume → root this conversation
@@ -270,6 +314,8 @@ const sessions = createPiSessions<WebContents>({
     // project. An explicit request cwd (a fresh start already carrying the project)
     // still takes precedence.
     const cwd = resolveSessionCwd({ ...req, cwd: req.cwd ?? activeProjectPath() ?? undefined });
+    const external = externalChatBridge(req, cwd, buildPiEnv(cwd), onEvent);
+    if (external !== null) return external;
     const bridge = new PiBridge(
       {
         cwd,

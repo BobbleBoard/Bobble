@@ -97,3 +97,38 @@ export async function detectHarnesses(
     }),
   );
 }
+
+/** The agents Bobble will install from npm, and nothing else. */
+const INSTALLABLE = new Set(['@anthropic-ai/claude-code', '@openai/codex']);
+
+/**
+ * ONE CLICK TO INSTALL AN AGENT (Settings → Harness).
+ *
+ * `npm install -g <package>`, with npm found the way the binaries are (a GUI app has
+ * launchd's PATH). The words of a failure are kept short and say what to do.
+ */
+export async function installHarness(npmPackage: string): Promise<{ ok: boolean; error?: string }> {
+  if (!INSTALLABLE.has(npmPackage)) return { ok: false, error: 'Bobble does not install that.' };
+  const npm = findBinary('npm');
+  if (npm === undefined) {
+    return { ok: false, error: 'Installing needs Node.js (npm). Install Node.js, then try again.' };
+  }
+  const dirs = searchDirs().join(path.delimiter);
+  try {
+    await execFileAsync(npm, ['install', '-g', npmPackage], {
+      encoding: 'utf8',
+      timeout: 10 * 60_000,
+      env: { ...process.env, PATH: dirs },
+    });
+    return { ok: true };
+  } catch (e) {
+    const text = String((e as { stderr?: string }).stderr ?? e);
+    if (/EACCES|permission denied/i.test(text)) {
+      return {
+        ok: false,
+        error: 'npm could not write its global folder. Fix npm permissions, then try again.',
+      };
+    }
+    return { ok: false, error: 'The install did not finish. Check your connection, then try again.' };
+  }
+}

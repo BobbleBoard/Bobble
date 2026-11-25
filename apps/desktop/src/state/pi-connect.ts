@@ -20,6 +20,7 @@ import {
   lastServerProblem,
   maybeRouteAuto,
 } from '../chat/auto-router';
+import { describeTurnProblem } from '../chat/turn-problem';
 import { ADVANCED_GROUNDTRUTH_KEY } from './advanced-store';
 import { resetCanvasForNewSession, restoreCanvas, snapshotCanvas } from './canvas-store';
 import { ownerOfJob } from './chat-jobs';
@@ -1389,6 +1390,19 @@ export function resumeAfterInterruption(): void {
   scheduleAutoResume();
 }
 
+/**
+ * Whether going on again is the fix. The user (2026-11-23), on "The model engine was
+ * not running when this was sent": "it should just auto retry on its own and start the
+ * selected model or the default" — Resume sends through the normal path, which starts
+ * the chat's model when it is not running. Running out of memory or out of context is
+ * not fixed by that: those keep their own card (turn-problem.ts) and its fix.
+ */
+function resumeFixes(turn: { kind: string; error?: string }): boolean {
+  if (turn.kind !== 'error') return true;
+  const kind = describeTurnProblem(turn.error)?.kind;
+  return kind !== 'memory' && kind !== 'memory-held' && kind !== 'too-long';
+}
+
 /** Record the viewed chat's settled turn as stopped when it did not finish. */
 function noteSettledTurn(file: string): void {
   const s = usePiStore.getState();
@@ -1403,6 +1417,8 @@ function noteSettledTurn(file: string): void {
   // A Stop or a pause is the person's (a pause already recorded itself); a send that
   // never became a turn has its own handling (rejected-send, held-send).
   if (turn.kind !== 'error') return;
+  // Memory and a too-long chat are not fixed by going again: their card has the fix.
+  if (!resumeFixes(turn)) return;
   usePiStore.setState({
     pausedChat: {
       sessionFile: file,
@@ -1421,7 +1437,7 @@ function noteOpenedChat(file: string): void {
   if (s.agent.isStreaming || s.promptInFlight || s.resuming) return;
   if (s.bgRun?.sessionFile === file) return;
   const turn = unfinishedTurn(s.messages);
-  if (turn === null || turn.kind === 'aborted') return;
+  if (turn === null || turn.kind === 'aborted' || !resumeFixes(turn)) return;
   usePiStore.setState({
     pausedChat: {
       sessionFile: file,

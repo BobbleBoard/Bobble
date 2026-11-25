@@ -47,6 +47,16 @@ export interface HarnessSpec {
   readonly launch?: string;
   /** Where to read more, when the agent needs its own setup step. */
   readonly docs?: string;
+  /**
+   * An external agent Bobble can run IN ITS OWN CHAT: the app starts it in the
+   * background and speaks its stream as pi's events (electron/harness), so its
+   * turns, tools and results render like pi's. The user (2026-11-22): "it should be
+   * one click … running a terminal session in the background and rendering
+   * outputs/tools" in Bobble's UI.
+   */
+  readonly inChat?: true;
+  /** The npm package that installs it, for the one-click Install. */
+  readonly npmPackage?: string;
 }
 
 /** OpenAI-compatible agents differ only in which env var names they read. */
@@ -81,11 +91,13 @@ export const HARNESSES: readonly HarnessSpec[] = [
   {
     id: 'claude-code',
     name: 'Claude Code',
-    blurb: "Anthropic's terminal agent, pointed at your local model instead of the API.",
+    blurb: "Anthropic's agent, run in Bobble's chat on your own model. Nothing goes to Anthropic.",
     attach: 'external',
     bin: 'claude',
     env: openaiEnv('ANTHROPIC_BASE_URL', 'ANTHROPIC_API_KEY', 'ANTHROPIC_MODEL'),
     launch: 'claude',
+    inChat: true,
+    npmPackage: '@anthropic-ai/claude-code',
   },
   {
     id: 'codex',
@@ -134,7 +146,7 @@ export interface HarnessState {
  * render inside our chat.
  */
 export function canDriveChat(spec: HarnessSpec): boolean {
-  return spec.attach === 'embedded';
+  return spec.attach === 'embedded' || spec.inChat === true;
 }
 
 /**
@@ -191,7 +203,7 @@ export function orderHarnessesForDisplay(
 ): HarnessSpec[] {
   const rank = (s: HarnessSpec): number => {
     const installed = s.id === 'pi-bundled' || states[s.id]?.installed === true;
-    return (s.attach === 'embedded' ? 0 : 2) + (installed ? 0 : 1);
+    return (canDriveChat(s) ? 0 : 2) + (installed ? 0 : 1);
   };
   return [...harnesses].sort((a, b) => rank(a) - rank(b));
 }

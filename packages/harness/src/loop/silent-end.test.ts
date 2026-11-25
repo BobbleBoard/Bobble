@@ -70,6 +70,14 @@ describe('a turn that ends without a word', () => {
     expect(silentEnd(turn, (t) => t === steer)).toBeNull();
     expect(silentEnd(turn)).toEqual({ failed: '', ran: false });
   });
+
+  it('reads the hidden steer (a custom message) as what the turn answered', () => {
+    const steer = 'A check failed after your last change: … fix it silently.';
+    const person = { role: 'user', content: 'make the script' };
+    const hidden = { role: 'custom', customType: 'harness-steer', content: steer };
+    const turn = [person, hidden, thought];
+    expect(silentEnd(turn, (t) => t === steer)).toBeNull();
+  });
 });
 
 describe('after the loop guard stops a turn', () => {

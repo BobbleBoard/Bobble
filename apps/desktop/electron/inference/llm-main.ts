@@ -40,7 +40,7 @@ import { spaceRefusal } from '../storage/storage-main';
 import { searchDatasets } from './dataset-search-main';
 import { ensureEngines, installEngine, listEngines, uninstallEngine } from './engines-main';
 import { mlxModelFillsGpu } from './gpu-hold';
-import { detectHarnesses } from './harness-main';
+import { detectHarnesses, installHarness } from './harness-main';
 import { fetchModelCard } from './modelcard-main';
 import { cacheRemoteImage, fetchOrgAvatar } from './org-avatar-main';
 import type {
@@ -881,6 +881,7 @@ const hfHandlers: IpcHandlers<HfInvokeMap> = {
  */
 const harnessHandlers: IpcHandlers<HarnessInvokeMap> = {
   'harness:detect': async (req) => ({ found: await detectHarnesses(req.probes) }),
+  'harness:install': (req) => installHarness(req.npmPackage),
 };
 
 const modelCardHandlers: IpcHandlers<ModelCardInvokeMap> = {

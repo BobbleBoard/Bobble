@@ -17,6 +17,8 @@ export const HARNESS_REVIEW_ENTRY = 'harness/review';
 export const HARNESS_LOOP_ENTRY = 'harness/loop';
 /** Effort-gated REAL verify outcome (project checks at high/max). */
 export const HARNESS_VERIFY_ENTRY = 'harness/verify';
+/** The custom-message type of the harness's own words to the model (a check, a nudge). */
+export const HARNESS_STEER_TYPE = 'harness-steer';
 /** The conversation title produced by the classify+title piggyback (turn 1). */
 export const HARNESS_TITLE_ENTRY = 'harness/title';
 

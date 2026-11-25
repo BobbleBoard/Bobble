@@ -27,7 +27,7 @@ import {
 } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
 import { currentAppleToolName } from '@bobble/mac-connectors/tool-names';
 import { isElidedArgument, serverCanSeeImages } from '@bobble/provider-llamacpp';
 import type {
@@ -141,6 +141,7 @@ import {
   HARNESS_LOOP_ENTRY,
   HARNESS_REPAIR_ENTRY,
   HARNESS_REVIEW_ENTRY,
+  HARNESS_STEER_TYPE,
   HARNESS_TITLE_ENTRY,
   HARNESS_VERIFY_ENTRY,
   type HarnessConfig,
@@ -606,6 +607,8 @@ export interface WireHarnessOptions {
     readonly runBash?: VerifyBashRunner;
     /** Detect the project check for a cwd. Default: {@link detectProjectCheck}. */
     readonly detectCheck?: (cwd: string) => ProjectCheck | null;
+    /** Whether a touched file is still on disk. Default: `existsSync`. */
+    readonly exists?: (abs: string) => boolean;
   };
   /**
    * How long to wait after a reply before post-turn work (naming, the reviewer)
@@ -1383,6 +1386,30 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     privateSteers: new Set<string>(),
     verifyFixesRemaining: 0,
     verifyActive: false,
+  };
+
+  /*
+   * THE HARNESS'S OWN WORDS TO THE MODEL ARE NOT THE PERSON'S.
+   *
+   * The user (2026-11-23), on a bubble reading "A check failed after your last change: …
+   * This is an internal check — fix it silently": "why is a message being automated
+   * sent on user's behalf". Every steer here (a failed check, tighten, exercise, the
+   * loop and turn-end nudges) went out as `sendUserMessage`, so the session file held it
+   * as a user message and the reopened chat drew it as something the person typed.
+   *
+   * They go out as a hidden custom message instead: pi gives it to the model as user
+   * text (convertToLlm), and the session keeps it as a `custom_message` entry, which the
+   * thread does not draw. Nothing about what the model reads changes.
+   */
+  const sendSteer = (text: string, deliverAs?: 'steer' | 'followUp'): void => {
+    if (typeof pi.sendMessage === 'function') {
+      pi.sendMessage(
+        { customType: HARNESS_STEER_TYPE, content: text, display: false },
+        { triggerTurn: true, ...(deliverAs !== undefined ? { deliverAs } : {}) },
+      );
+      return;
+    }
+    pi.sendUserMessage?.(text, deliverAs !== undefined ? { deliverAs } : undefined);
   };
 
   /*
@@ -2192,7 +2219,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     // the improved result.
     const tighten = `Before you finish, tighten your last result — fix these points:\n- ${issues.join('\n- ')}\n\nApply the fixes and deliver the improved result directly. This note is internal: do not mention it, a "revision", or these points in your reply.`;
     runtime.privateSteers.add(tighten.trim());
-    pi.sendUserMessage?.(tighten, { deliverAs: 'followUp' });
+    sendSteer(tighten, 'followUp');
     return true;
   }
 
@@ -2226,6 +2253,23 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       runtime.verifyActive = false;
       return false;
     }
+    /*
+     * WHERE THE FILES ARE, AND ONLY THE ONES STILL THERE. MEASURED 2026-11-23 (the
+     * user's maths chat): "A check failed … py_compile 'mmaths2026/final2.py' …
+     * FileNotFoundError". The model had written the file and since removed it, and the
+     * check ran from pi's cwd while relative paths resolve against the chat's folder.
+     * A file that is gone is not a failing check, and the check runs where the file
+     * tools put them.
+     */
+    const verifyRoot = runtime.workspaceRoot ?? ctx.cwd;
+    const stillThere = runtime.touchedFiles.filter((f) => {
+      const abs = f.startsWith('~/') ? join(homedir(), f.slice(2)) : resolvePath(verifyRoot, f);
+      return (options.verify?.exists ?? existsSync)(abs);
+    });
+    if (stillThere.length === 0) {
+      runtime.verifyActive = false;
+      return false;
+    }
     // A fresh verify sequence (not a self-triggered fix revision) resets the budget.
     if (!runtime.verifyActive) runtime.verifyFixesRemaining = knobs.verifyFixAttempts;
 
@@ -2233,10 +2277,10 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     let pass: Awaited<ReturnType<typeof runVerifyPass>>;
     try {
       pass = await runVerifyPass({
-        cwd: ctx.cwd,
+        cwd: verifyRoot,
         runBash: verifyBash,
         detectCheck: verifyDetectCheck,
-        touchedFiles: runtime.touchedFiles,
+        touchedFiles: stillThere,
         ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
       });
     } catch {
@@ -2320,7 +2364,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         // steer never surfaces as meta narration in the user-facing reply.
         const exercise = `${unexercised}\n\nDo that now, then stop. This is an internal check — act on it silently and don't mention it in your reply.`;
         runtime.privateSteers.add(exercise.trim());
-        pi.sendUserMessage?.(exercise, { deliverAs: 'followUp' });
+        sendSteer(exercise, 'followUp');
         return true;
       }
       runtime.verifyActive = false;
@@ -2347,7 +2391,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       // meta narration in the user-facing reply.
       const fix = `A check failed after your last change:\n\n$ ${pass.outcome.command}\n${pass.outcome.output}\n\nFix the code so this check passes, then stop. This is an internal check — fix it silently and don't mention it in your reply.`;
       runtime.privateSteers.add(fix.trim());
-      pi.sendUserMessage?.(fix, { deliverAs: 'followUp' });
+      sendSteer(fix, 'followUp');
       return true;
     }
 
@@ -2399,7 +2443,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
        * interpret is worse than a nudge they never see. The entry is still
        * appended, so a run can be traced afterwards.
        */
-      pi.sendUserMessage?.(signal.message, { deliverAs: 'steer' });
+      sendSteer(signal.message, 'steer');
       return false;
     }
     // abort
@@ -4176,7 +4220,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         return;
       }
       if (typeof ctx.isIdle !== 'function' || ctx.isIdle()) {
-        pi.sendUserMessage?.(text);
+        sendSteer(text);
         return;
       }
       tries += 1;

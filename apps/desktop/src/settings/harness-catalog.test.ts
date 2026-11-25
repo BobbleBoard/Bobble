@@ -22,13 +22,14 @@ const byId = (id: string): HarnessSpec => {
 };
 
 describe('which harnesses can drive the chat', () => {
-  it('only embedded ones can — the app has to speak their protocol', () => {
+  it('pi, and the agents Bobble bridges into its chat — the app has to speak their protocol', () => {
     expect(canDriveChat(byId('pi-bundled'))).toBe(true);
     expect(canDriveChat(byId('pi-system'))).toBe(true);
     expect(canDriveChat(byId('pi-custom'))).toBe(true);
-    // Claude Code / Codex / OpenCode / Hermes are their own clients. Bobble
-    // serves them a model; it cannot render their turns.
-    expect(canDriveChat(byId('claude-code'))).toBe(false);
+    // Claude Code's stream is spoken as pi's events (electron/harness), so it runs in
+    // the chat (the user, 2026-11-22: "one click"). The rest are their own clients:
+    // Bobble serves them a model; it cannot render their turns.
+    expect(canDriveChat(byId('claude-code'))).toBe(true);
     expect(canDriveChat(byId('codex'))).toBe(false);
     expect(canDriveChat(byId('opencode'))).toBe(false);
     expect(canDriveChat(byId('hermes'))).toBe(false);
@@ -117,7 +118,7 @@ describe('display order', () => {
     const states: Record<string, HarnessState> = {
       codex: { id: 'codex', installed: true },
     };
-    const external = orderHarnessesForDisplay(states).filter((h) => h.attach === 'external');
+    const external = orderHarnessesForDisplay(states).filter((h) => !canDriveChat(h));
     expect(external[0]?.id).toBe('codex');
   });
 

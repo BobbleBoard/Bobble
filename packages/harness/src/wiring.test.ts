@@ -61,6 +61,7 @@ function makeRig(
     verify?: {
       runBash?: VerifyBashRunner;
       detectCheck?: (cwd: string) => ProjectCheck | null;
+      exists?: (abs: string) => boolean;
     };
     cwd?: string;
     /** What `getAllTools` reports — the guards and the CLI both read it. */
@@ -601,7 +602,10 @@ const passingBash = (): VerifyBashRunner =>
 describe('effort-gated REAL verify (bounded fix loop)', () => {
   it('high effort + coding: steers ONE fix on a failing check, then stops (budget 1)', async () => {
     const runBash = failingBash();
-    const rig = makeRig({ effort: 'high', verify: { runBash, detectCheck: () => TEST_CHECK } });
+    const rig = makeRig({
+      effort: 'high',
+      verify: { exists: () => true, runBash, detectCheck: () => TEST_CHECK },
+    });
     await startSession(rig);
     rig.handle.applyPreset(rig.ctx);
     // The gate keys off files the turn actually WROTE (it used to key off a
@@ -635,7 +639,10 @@ describe('effort-gated REAL verify (bounded fix loop)', () => {
 
   it('max effort raises the fix budget to 2', async () => {
     const runBash = failingBash();
-    const rig = makeRig({ effort: 'max', verify: { runBash, detectCheck: () => TEST_CHECK } });
+    const rig = makeRig({
+      effort: 'max',
+      verify: { exists: () => true, runBash, detectCheck: () => TEST_CHECK },
+    });
     await startSession(rig);
     rig.handle.applyPreset(rig.ctx);
     // The gate keys off files the turn actually WROTE (it used to key off a
@@ -662,7 +669,10 @@ describe('effort-gated REAL verify (bounded fix loop)', () => {
 
   it('a passing check triggers no fix', async () => {
     const runBash = passingBash();
-    const rig = makeRig({ effort: 'high', verify: { runBash, detectCheck: () => TEST_CHECK } });
+    const rig = makeRig({
+      effort: 'high',
+      verify: { exists: () => true, runBash, detectCheck: () => TEST_CHECK },
+    });
     await startSession(rig);
     rig.handle.applyPreset(rig.ctx);
     // The gate keys off files the turn actually WROTE (it used to key off a
@@ -689,7 +699,10 @@ describe('effort-gated REAL verify (bounded fix loop)', () => {
 
   it('does NOT run below high effort', async () => {
     const runBash = failingBash();
-    const rig = makeRig({ effort: 'medium', verify: { runBash, detectCheck: () => TEST_CHECK } });
+    const rig = makeRig({
+      effort: 'medium',
+      verify: { exists: () => true, runBash, detectCheck: () => TEST_CHECK },
+    });
     await startSession(rig);
     rig.handle.applyPreset(rig.ctx);
     // The gate keys off files the turn actually WROTE (it used to key off a
@@ -714,7 +727,10 @@ describe('effort-gated REAL verify (bounded fix loop)', () => {
 
   it('does NOT run when the turn wrote nothing', async () => {
     const runBash = failingBash();
-    const rig = makeRig({ effort: 'high', verify: { runBash, detectCheck: () => TEST_CHECK } });
+    const rig = makeRig({
+      effort: 'high',
+      verify: { exists: () => true, runBash, detectCheck: () => TEST_CHECK },
+    });
     await startSession(rig);
     rig.handle.applyPreset(rig.ctx);
     expect(await rig.handle.verifyTurn(rig.ctx)).toBe(false);
@@ -726,7 +742,7 @@ describe('effort-gated REAL verify (bounded fix loop)', () => {
     const rig = makeRig({
       effort: 'high',
       mode: 'review-all',
-      verify: { runBash, detectCheck: () => TEST_CHECK },
+      verify: { exists: () => true, runBash, detectCheck: () => TEST_CHECK },
     });
     await startSession(rig);
     rig.handle.applyPreset(rig.ctx);
@@ -750,9 +766,37 @@ describe('effort-gated REAL verify (bounded fix loop)', () => {
     expect(runBash).not.toHaveBeenCalled();
   });
 
+  it('never checks a file that is gone (MEASURED: py_compile on a removed file, 2026-11-23)', async () => {
+    const runBash = failingBash();
+    const rig = makeRig({
+      effort: 'high',
+      verify: { exists: () => false, runBash, detectCheck: () => null },
+    });
+    await startSession(rig);
+    await startTurn(rig);
+    rig.handle.applyPreset(rig.ctx);
+    await rig.fire('tool_call', {
+      type: 'tool_call',
+      toolName: 'write',
+      toolCallId: 'w0',
+      input: { path: 'final2.py', content: 'x=1' },
+    });
+    await rig.fire('tool_call', {
+      type: 'tool_call',
+      toolName: 'bash',
+      toolCallId: 'b0',
+      input: { command: 'python3 final2.py && rm final2.py' },
+    });
+    expect(await rig.handle.verifyTurn(rig.ctx)).toBe(false);
+    expect(runBash).not.toHaveBeenCalled();
+  });
+
   it('falls back to a syntax check over touched files when no infra is detected', async () => {
     const runBash = failingBash();
-    const rig = makeRig({ effort: 'high', verify: { runBash, detectCheck: () => null } });
+    const rig = makeRig({
+      effort: 'high',
+      verify: { exists: () => true, runBash, detectCheck: () => null },
+    });
     await startSession(rig);
     await startTurn(rig);
     rig.handle.applyPreset(rig.ctx);
@@ -822,7 +866,7 @@ describe('HarnessStatus.stage transitions publish at the seams', () => {
   it("the real verify publishes 'verifying'", async () => {
     const rig = makeRig({
       effort: 'high',
-      verify: { runBash: passingBash(), detectCheck: () => TEST_CHECK },
+      verify: { exists: () => true, runBash: passingBash(), detectCheck: () => TEST_CHECK },
     });
     await startSession(rig);
     rig.handle.applyPreset(rig.ctx);
@@ -927,7 +971,7 @@ describe("the README's promises reach the model (reachability, not logic)", () =
       cwd,
       // No project check in this workspace → the pass-branch, where the
       // unexercised/undemonstrated chain lives.
-      verify: { runBash: passingBash(), detectCheck: () => null },
+      verify: { exists: () => true, runBash: passingBash(), detectCheck: () => null },
     });
     await startSession(rig);
     rig.handle.applyPreset(rig.ctx);
@@ -946,7 +990,7 @@ describe("the README's promises reach the model (reachability, not logic)", () =
     const rig = makeRig({
       effort: 'max',
       cwd,
-      verify: { runBash: passingBash(), detectCheck: () => null },
+      verify: { exists: () => true, runBash: passingBash(), detectCheck: () => null },
     });
     await startSession(rig);
     rig.handle.applyPreset(rig.ctx);
@@ -962,7 +1006,7 @@ describe("the README's promises reach the model (reachability, not logic)", () =
     const rig = makeRig({
       effort: 'max',
       cwd,
-      verify: { runBash: passingBash(), detectCheck: () => null },
+      verify: { exists: () => true, runBash: passingBash(), detectCheck: () => null },
     });
     await startSession(rig);
     rig.handle.applyPreset(rig.ctx);

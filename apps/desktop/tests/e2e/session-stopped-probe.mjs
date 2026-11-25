@@ -121,6 +121,10 @@ check(
 check(c1?.counting === false, 'an opened chat waits for the person — no countdown');
 check(c1?.toggle === true, 'the auto-resume switch is on the card');
 check(c1?.above === true, 'above the composer, never over it');
+check(
+  (await page.$('[data-testid="turn-problem"]')) === null,
+  'one card, not two: no "engine was not running" card under the reply',
+);
 check(c1?.widthMatch === true, "the composer's width");
 await page.click('.pd-composer-editor');
 await page.keyboard.type('x');
