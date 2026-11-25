@@ -59,6 +59,7 @@ import {
   registerGenCatalogIpc,
   registerGenIpc,
 } from './gen/gen-manager';
+import { stopDecisionServer } from './gen/decision-model';
 import type { GenModulesManager } from './gen/gen-modules';
 import { createGenModules } from './gen/gen-modules-main';
 import { pausables, startGuardian } from './gen/guardian-main';
@@ -1146,7 +1147,19 @@ function registerAppIpc(): void {
         resume: () => resumeChatModel(),
         refresh: () => guardian.refresh(),
       },
-      freshReading: () => guardian.refresh(),
+      /*
+       * MAKE ROOM FIRST, THEN READ. The decision model (d1-2B, ~2.5 GB of GPU)
+       * idles beside a heavy picture and comes back on its next question in
+       * seconds. MEASURED 2026-11-25: a Qwen-Image 2.1 edit (~8 GB at its peak)
+       * admitted at 68% free with it resident took the Mac to 35% and real
+       * swap (66k pages/s), and the guardian stopped it four times running;
+       * alone, the same edit bottomed at 49% with no swap. make-room.ts parks
+       * the CHAT model, which was remote here, so nothing else made room.
+       */
+      freshReading: async () => {
+        await stopDecisionServer().catch(() => undefined);
+        return guardian.refresh();
+      },
       getWindow: () => (mainWindow !== null ? mainWindow.webContents : null),
       ...(genWorker !== undefined ? { workerScript: genWorker } : {}),
       comfyResolveOrigin: comfyOrigin,

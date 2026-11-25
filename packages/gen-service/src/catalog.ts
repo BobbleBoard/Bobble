@@ -325,15 +325,18 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     repo: 'Qwen/Qwen-Image-2.1',
     license: 'research-nc',
     commercialUse: false,
-    // What stays on disk after the conversion; the 31 GB fetched is transient.
-    approxSizeGB: 13,
+    // What stays on disk after the conversion; the 33 GB fetched is transient.
+    approxSizeGB: 14,
     minUnifiedMemoryGB: 16,
-    // THE NUMBERS ADMISSION READS — the OS's own free-memory drop across a
-    // 1024² run (above), not the MLX figure: a floor under the weights, the
-    // encoder pass and the runtime, and the 1024² peak a little above the
-    // measured 7.4 GB so a noisy sample does not admit a swap.
+    // THE NUMBERS ADMISSION READS — the OS's own free-memory drop, not the MLX
+    // figure. MEASURED 2026-11-25 (M5 Pro 24 GB, mflux 0.24, --low-ram, idle Mac):
+    // an edit of a 1536x1024 sheet at its own size went 81% → 49% free (≈7.7 GB,
+    // RSS 9.1 GB: the 8-bit Qwen3-VL encoder with its vision tower is the peak),
+    // 206 s at 24 steps; at 1024² 109 s. The 1024² text-to-image figure before
+    // this was 7.4 GB. The peak sits above both so a noisy sample does not
+    // admit a swap.
     residentFloorGB: 5,
-    peakResidentGB: 7.5,
+    peakResidentGB: 8.5,
     runsLocally: true,
     heavy: true, // serial — see the klein entry
     recommended: true,

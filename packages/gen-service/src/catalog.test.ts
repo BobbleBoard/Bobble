@@ -111,9 +111,9 @@ describe('image models are phase-1 wired', () => {
     expect(requiresLicenseGate(q)).toBe(true);
     // Measured on MLX: ~7.4 GB of the machine across a 1024² run; a 16 GB Mac.
     expect(q.residentFloorGB).toBe(5);
-    expect(q.peakResidentGB).toBe(7.5);
+    expect(q.peakResidentGB).toBe(8.5);
     expect(q.minUnifiedMemoryGB).toBe(16);
-    expect(q.approxSizeGB).toBe(13);
+    expect(q.approxSizeGB).toBe(14);
   });
 
   it('FLUX.2 klein stays the fast, commercial-use pick, second in the list', () => {
