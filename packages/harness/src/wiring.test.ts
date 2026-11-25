@@ -572,12 +572,10 @@ describe('loop detector — live wiring through tool_call / tool_execution_end',
     expect(rig.abort).not.toHaveBeenCalled();
   });
 
-  it('steers ONCE on unproductive wandering but NEVER aborts — different reads are not a loop (the user)', async () => {
-    const rig = makeRig({ effort: 'medium' }); // wander steer 6
+  it('never steers on reading many different files — only the loop guard answers repeats (the user)', async () => {
+    const rig = makeRig({ effort: 'medium' });
     await startSession(rig);
     await startTurn(rig);
-    // Read a DIFFERENT file each call: distinct signatures, so the identical
-    // streak stays inert. Wandering gets one nudge but must never terminate.
     const read = (n: number) =>
       rig.fire('tool_call', {
         type: 'tool_call' as const,
@@ -585,20 +583,8 @@ describe('loop detector — live wiring through tool_call / tool_execution_end',
         toolCallId: `tc${n}`,
         input: { path: `/f${n}.txt` },
       });
-
-    for (let i = 1; i <= 5; i++) await read(i);
+    for (let i = 1; i <= 30; i++) await read(i);
     expect(rig.steerMessages).toHaveLength(0);
-    await read(6); // 6th exploration call → the single steer
-    expect(rig.steerMessages).toHaveLength(1);
-    expect(loopEntries(rig)).toContainEqual({
-      action: 'steer',
-      cause: 'wander',
-      reason: expect.any(String),
-    });
-    expect(rig.abort).not.toHaveBeenCalled();
-
-    // Read 20 MORE different files — never aborts (productive exploration).
-    for (let i = 7; i <= 26; i++) await read(i);
     expect(rig.abort).not.toHaveBeenCalled();
   });
 });

@@ -25,8 +25,6 @@ describe('effortKnobs', () => {
       expect(cur.repairAttempts).toBeGreaterThanOrEqual(prev.repairAttempts);
       expect(cur.abortThreshold).toBeGreaterThanOrEqual(prev.abortThreshold);
       expect(cur.reviewPasses).toBeGreaterThanOrEqual(prev.reviewPasses);
-      expect(cur.wanderSteerAfter).toBeGreaterThanOrEqual(prev.wanderSteerAfter);
-      expect(cur.wanderAbortAfter).toBeGreaterThanOrEqual(prev.wanderAbortAfter);
       expect(cur.verifyFixAttempts).toBeGreaterThanOrEqual(prev.verifyFixAttempts);
       expect(cur.imageRefinePasses).toBeGreaterThanOrEqual(prev.imageRefinePasses);
     }
@@ -65,18 +63,6 @@ describe('effortKnobs', () => {
     for (const level of EFFORT_LEVELS) {
       expect(effortKnobs(level)).not.toHaveProperty('maxTurnSteps');
     }
-  });
-
-  it('scales the unproductive-wandering thresholds with effort, abort always above steer', () => {
-    for (const level of EFFORT_LEVELS) {
-      const k = effortKnobs(level);
-      // The abort threshold must sit strictly above the steer nudge so the model
-      // always gets ONE "act now" nudge before the turn is aborted.
-      expect(k.wanderAbortAfter).toBeGreaterThan(k.wanderSteerAfter);
-    }
-    expect(effortKnobs('max').wanderSteerAfter).toBeGreaterThan(
-      effortKnobs('low').wanderSteerAfter,
-    );
   });
 
   it('isEffortLevel guards unknown strings', () => {

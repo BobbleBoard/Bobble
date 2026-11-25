@@ -12,11 +12,9 @@
  *     the yellow "nudging" bar firing that early was noise on real work.
  *   - consecutive-error streak: N consecutive tool executions that ERROR → same
  *     escalation (steer once, then abort).
- *   - unproductive-wandering cap: N consecutive READ-ONLY / exploration calls
- *     (read/ls/find/grep/tool_search/update_plan) with NO concrete action in
- *     between — the failure the signature streak MISSES, because reading ten
- *     DIFFERENT files is ten different signatures. One "you've explored enough,
- *     act now" steer, then abort past a higher, effort-scaled threshold.
+ *   - (REMOVED 2026-11-25: the read-only streak steer. Reading many different
+ *     files is work; a model going round the same reads is loop/loop-repair.ts's.
+ *     `isExplorationTool` and the streak count stay, as telemetry.)
  * There is NO per-turn tool-call cap. The user: "remove the tool call cap." A cap
  * cannot tell a long job from a stuck one — it only ever fires on the long job,
  * because a genuinely stuck turn trips the repeat guard or its wall clock first.
@@ -33,7 +31,7 @@ import type { EffortKnobs } from '../effort/effort.js';
 import { bashWrites } from '../tools/bash-writes.js';
 
 /** Why the detector escalated. */
-export type LoopCause = 'identical' | 'error' | 'cap' | 'wander' | 'repeat-text';
+export type LoopCause = 'identical' | 'error' | 'cap' | 'repeat-text';
 
 /** The action the wiring should take after feeding an event. */
 export type LoopSignal =
@@ -82,16 +80,6 @@ export interface LoopDetectorConfig {
    * no cap at all, per the user. Left in the type so a test can still build one.
    */
   readonly maxSteps?: number;
-  /**
-   * Consecutive read-only/exploration calls (no concrete action between them)
-   * that fire the single "act now" steer. Omitted → {@link DEFAULT_WANDER_STEER_AFTER}.
-   */
-  readonly wanderSteerAfter?: number;
-  /**
-   * Consecutive read-only/exploration calls that abort the turn. Must be >
-   * `wanderSteerAfter`. Omitted → {@link DEFAULT_WANDER_ABORT_AFTER}.
-   */
-  readonly wanderAbortAfter?: number;
   /** Rolling recent-signature window kept for telemetry/introspection. Default 8. */
   readonly windowSize?: number;
 }
@@ -122,14 +110,6 @@ export const DEFAULT_REPEAT_WALL_MS = 3 * 60 * 1000;
 export const CYCLE_MIN_CALLS = 12;
 /** …made up of no more than this many distinct calls. */
 export const CYCLE_DISTINCT = 3;
-
-/**
- * Default unproductive-wandering thresholds, used when a {@link LoopDetectorConfig}
- * omits them. The live harness always supplies effort-scaled values via
- * {@link loopDetectorConfig}; these are the fallback for hand-built configs/tests.
- */
-export const DEFAULT_WANDER_STEER_AFTER = 6;
-export const DEFAULT_WANDER_ABORT_AFTER = 10;
 
 /**
  * Read-only / exploration tools that, on their own, make NO durable progress:
@@ -217,10 +197,9 @@ export function isExplorationTool(toolName: string, args?: unknown): boolean {
 }
 
 /**
- * Build a detector config from the effort knobs: the identical/error streak
- * thresholds are fixed (a 3-in-a-row repeat is a loop regardless of effort),
- * while the hard step cap AND the unproductive-wandering thresholds scale with
- * effort (a "max" run may gather more context / grind far longer than a "low" one).
+ * Build a detector config. The identical/error streak thresholds are fixed (a
+ * loop is a loop regardless of effort); the knobs are kept in the signature for
+ * callers, nothing in the detector scales with effort any more.
  */
 export function loopDetectorConfig(knobs: EffortKnobs): LoopDetectorConfig {
   return {
@@ -228,8 +207,6 @@ export function loopDetectorConfig(knobs: EffortKnobs): LoopDetectorConfig {
     abortAfter: DEFAULT_LOOP_ABORT_AFTER,
     repeatSteerAfter: DEFAULT_REPEAT_STEER_AFTER,
     // No `maxSteps`: there is no per-turn tool-call cap (the user).
-    wanderSteerAfter: knobs.wanderSteerAfter,
-    wanderAbortAfter: knobs.wanderAbortAfter,
   };
 }
 
@@ -290,8 +267,6 @@ const STEER_IDENTICAL =
   "You've called the same tool with the same arguments several times in a row without making progress. Stop repeating that call — try a different approach, different arguments, or a different tool. If you're stuck, say so or ask the user.";
 const STEER_ERROR =
   'Your last several tool calls all failed with errors. Stop and reconsider before trying again — a different approach or a different tool is likely needed, or you may need to ask the user for help.';
-const STEER_WANDER =
-  "You've spent several tool calls only reading, listing, and searching — you haven't taken any concrete action yet. You've explored enough. Do the task NOW: if it asks you to write or create something, write the file with your write tool; if it needs a specific capability (calendar, mail, etc.), call that tool directly. Stop reading more files and act.";
 
 /**
  * The per-turn loop detector. Create one per user turn (or call {@link reset}).
@@ -334,10 +309,6 @@ function reasonFor(cause: LoopCause, streak: number, aborting: boolean): string 
       return aborting
         ? `${streak} consecutive tool executions failed`
         : `${streak} consecutive tool errors`;
-    case 'wander':
-      return aborting
-        ? `explored ${streak} read-only calls in a row without taking a concrete action`
-        : `${streak} read-only/exploration calls with no concrete action yet`;
     case 'cap':
       return `exceeded the per-turn tool-call cap`;
   }
@@ -345,7 +316,6 @@ function reasonFor(cause: LoopCause, streak: number, aborting: boolean): string 
 
 export function createLoopDetector(config: LoopDetectorConfig): LoopDetector {
   const windowSize = Math.max(1, config.windowSize ?? 8);
-  const wanderSteerAfter = config.wanderSteerAfter ?? DEFAULT_WANDER_STEER_AFTER;
   const repeatSteerAfter = config.repeatSteerAfter ?? DEFAULT_REPEAT_STEER_AFTER;
   // Absent → no cap. `Infinity` makes the comparison below a no-op rather than
   // a branch we have to remember to guard at every call site.
@@ -490,16 +460,12 @@ export function createLoopDetector(config: LoopDetectorConfig): LoopDetector {
           message: STEER_IDENTICAL,
         };
       }
-      // Unproductive wandering: many DIFFERENT exploration calls with no action.
-      // The user: reading different files must NOT abort — so this only ever STEERS
-      // (one gentle nudge), never aborts (Infinity abort threshold).
-      return escalate(
-        unproductiveStreak,
-        'wander',
-        STEER_WANDER,
-        wanderSteerAfter,
-        Number.POSITIVE_INFINITY,
-      );
+      /* NO READ-STREAK STEER. Many different reads are work, not a loop (the user,
+         2026-11-25: "a million cases have legitimate reading many files"); it told
+         Inkling "you haven't taken any concrete action" mid-task, and the model took
+         it for the person. Reading the same thing over and over is the loop guard's
+         (loop/loop-repair.ts). `unproductiveStreak` stays as telemetry. */
+      return NONE;
     },
 
     onText(line) {

@@ -4087,17 +4087,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     // empty touched-file set. Reset per turn (fix #3). NOTE: the verify fix budget
     // is deliberately NOT reset here — a self-triggered fix revision is also a new
     // before_agent_start, and verifyTurn manages that budget via `verifyActive`.
-    runtime.loopDetector = createLoopDetector({
-      ...loopDetectorConfig(effortKnobs(runtime.config.effort)),
-      // The read-only streak steer and abort coach a model out of looking at its own
-      // work; a real loop is the rewind's (loop/loop-repair.ts).
-      ...(fullNudges()
-        ? {}
-        : {
-            wanderSteerAfter: Number.POSITIVE_INFINITY,
-            wanderAbortAfter: Number.POSITIVE_INFINITY,
-          }),
-    });
+    runtime.loopDetector = createLoopDetector(loopDetectorConfig(effortKnobs(runtime.config.effort)));
     runtime.touchedFiles = [];
     /* A fresh turn's checkpoints. The ones on DISK survive (that is the point —
        you notice a bad change a few turns later), pruned to KEEP_TURNS below. */
@@ -6310,8 +6300,6 @@ export {
   createLoopDetector,
   DEFAULT_LOOP_ABORT_AFTER,
   DEFAULT_LOOP_STEER_AFTER,
-  DEFAULT_WANDER_ABORT_AFTER,
-  DEFAULT_WANDER_STEER_AFTER,
   EXPLORATION_TOOLS,
   isExplorationTool,
   type LoopCause,

@@ -5,8 +5,6 @@ import {
   DEFAULT_LOOP_ABORT_AFTER,
   DEFAULT_LOOP_STEER_AFTER,
   DEFAULT_REPEAT_STEER_AFTER,
-  DEFAULT_WANDER_ABORT_AFTER,
-  DEFAULT_WANDER_STEER_AFTER,
   isExplorationTool,
   type LoopDetectorConfig,
   loopDetectorConfig,
@@ -258,14 +256,11 @@ describe('hard step cap', () => {
   });
 });
 
-describe('unproductive-wandering cap (productivity heuristic)', () => {
-  // A generous hard cap so the wander thresholds — not the step cap — do the work.
+describe('reading many different files (no read-streak steer)', () => {
   const WCFG: LoopDetectorConfig = {
     steerAfter: 3,
     abortAfter: 5,
     maxSteps: 50,
-    wanderSteerAfter: 4,
-    wanderAbortAfter: 7,
   };
 
   it('classifies read-only exploration vs concrete-action tools', () => {
@@ -299,24 +294,11 @@ describe('unproductive-wandering cap (productivity heuristic)', () => {
     }
   });
 
-  it('steers ONCE after N different read-only calls but NEVER aborts (the user: different files aren’t a loop)', () => {
+  it('never steers or aborts on DIFFERENT reads (the user: "a million cases have legitimate reading many files")', () => {
     const d = createLoopDetector(WCFG);
-    // Many DIFFERENT files → distinct signatures, so the identical-call streak
-    // never trips. Wandering gets ONE gentle nudge, but must never terminate the
-    // turn — reading different files is productive exploration, not a loop.
-    const readFile = (n: number) => d.onToolCall('read', { path: `/f${n}.txt` });
-    expect(readFile(1).kind).toBe('none'); // 1
-    expect(readFile(2).kind).toBe('none'); // 2
-    expect(readFile(3).kind).toBe('none'); // 3
-    const fourth = readFile(4); // 4 → wander steer (the single nudge)
-    expect(fourth.kind).toBe('steer');
-    if (fourth.kind === 'steer') {
-      expect(fourth.cause).toBe('wander');
-      expect(fourth.message.length).toBeGreaterThan(0);
-    }
+    for (let n = 1; n < 40; n++) expect(d.onToolCall('read', { path: `/f${n}.txt` }).kind).toBe('none');
     expect(d.snapshot().identicalStreak).toBe(1); // all paths differ
-    // Reading 25 MORE different files never aborts.
-    for (let n = 5; n < 30; n++) expect(readFile(n).kind).toBe('none');
+    expect(d.snapshot().steered).toBe(false);
   });
 
   it('reads a bash line by everything it does, not its first word', () => {
@@ -344,7 +326,7 @@ describe('unproductive-wandering cap (productivity heuristic)', () => {
     expect(d.onToolCall('read', { path: '/b' }).kind).toBe('none');
     expect(d.onToolCall('read', { path: '/c' }).kind).toBe('none');
     expect(d.onToolCall('read', { path: '/d' }).kind).toBe('none');
-    expect(d.onToolCall('read', { path: '/e' }).kind).toBe('steer'); // 4th since reset
+    expect(d.onToolCall('read', { path: '/e' }).kind).toBe('none'); // telemetry only, never a steer
   });
 
   it('interleaving a real action every other call never trips (productive work)', () => {
@@ -357,35 +339,24 @@ describe('unproductive-wandering cap (productivity heuristic)', () => {
     expect(d.snapshot().steered).toBe(false);
   });
 
-  it('shares the single per-turn steer budget with the identical-call cause; wander never aborts', () => {
-    // identical trips the ONE steer first; the wander cause can no longer steer,
-    // and (the user) it must NEVER abort no matter how many different files are read.
+  it('the same read repeated still trips the identical-call steer; different reads after it do nothing', () => {
     const d = createLoopDetector({
       steerAfter: 3,
       repeatSteerAfter: 3,
       abortAfter: 99,
       maxSteps: 50,
-      wanderSteerAfter: 4,
     });
     d.onToolCall('read', { path: '/same' });
     d.onToolCall('read', { path: '/same' });
     expect(d.onToolCall('read', { path: '/same' }).kind).toBe('steer'); // identical steer (budget spent)
-    // Many DIFFERENT reads: wander would steer but budget spent; and never aborts.
     for (let i = 0; i < 20; i++) {
       expect(d.onToolCall('read', { path: `/x${i}` }).kind).toBe('none');
     }
   });
 
-  it('with the default wander thresholds, steers once but never aborts (different reads)', () => {
+  it('with the default config, different reads never steer', () => {
     const d = createLoopDetector({ steerAfter: 3, abortAfter: 5, maxSteps: 200 });
-    for (let i = 0; i < DEFAULT_WANDER_STEER_AFTER - 1; i++) {
-      expect(d.onToolCall('read', { path: `/f${i}` }).kind).toBe('none');
-    }
-    expect(d.onToolCall('read', { path: '/final' }).kind).toBe('steer');
-    // Far PAST the old count-abort threshold — still no abort (they're all different).
-    for (let i = DEFAULT_WANDER_STEER_AFTER; i < DEFAULT_WANDER_ABORT_AFTER + 30; i++) {
-      expect(d.onToolCall('read', { path: `/g${i}` }).kind).toBe('none');
-    }
+    for (let i = 0; i < 60; i++) expect(d.onToolCall('read', { path: `/g${i}` }).kind).toBe('none');
   });
 });
 
