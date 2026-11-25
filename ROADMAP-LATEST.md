@@ -42,6 +42,24 @@ above.
   point-blank with no tools in play, big builds answer SOLO 4/6, small tasks
   answer SOLO 8/8). Revisit only if a structural lever appears.
 
+### Compaction, at the highest quality (the user, 2026-11-25)
+
+What a long run does when it reaches the window, without the two costs it has today:
+pi's summary is a foreign prompt on the one slot (a full prefill for the summary, another
+for the next turn), and the provider's trim breaks the prefix near the start. Design:
+fire at a high-water mark under the provider's trim line, compact in ONE step to a
+low-water mark, and stay append-only until the next crossing. Stage 1 masks old tool
+outputs (calls kept, placeholder says how to get the output back); stage 2, only when
+masking cannot reach the mark, folds the middle into a checkpoint written by the chat's
+own model as the cached prompt plus one appended instruction (a cache hit), asked only for
+what is new and merged by rule, with the user's words and the files written copied by
+code. The task message and system prompt never change. Scaffold, tests and sources:
+`packages/harness/src/compaction/` (README.md); not wired.
+
+Left: wire masks into pi's `context` event and the fold into `session_before_compact`
+(re-pinning the task message pi drops); run the retention probes headed in the app on a
+real long task; measure prefill (re-read vs cached tokens) before and after.
+
 ## 2. Lemonade — evaluate
 
 AMD's open-source local inference server (Ryzen AI NPU + Radeon), OpenAI-compatible.
