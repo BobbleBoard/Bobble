@@ -13,7 +13,7 @@
  */
 
 const TOOL_TEXT: Readonly<Record<string, string>> = {
-  read: 'Read a file: text, or a picture you will see. offset and limit for a long file.',
+  read: 'Read a file: text, or a picture you will see. offset and limit for a long file. Several files: paths.',
   write: 'Write a whole file (folders are made for it).',
   edit: 'Replace exact text in a file. Several changes to one file go in one call; each oldText must appear once.',
   bash: 'Run a shell command in the working folder.',
@@ -21,6 +21,7 @@ const TOOL_TEXT: Readonly<Record<string, string>> = {
 
 const PARAM_TEXT: Readonly<Record<string, string>> = {
   path: 'File path',
+  paths: 'Several file paths, instead of path',
   offset: 'First line, from 1',
   limit: 'How many lines',
   content: 'The whole file',

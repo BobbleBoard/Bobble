@@ -170,13 +170,17 @@ function resultPictureOf(
     // One per call: its own key, so two screenshots are never taken for one.
     return { path: `result:${b.id ?? 'call'}`, src, name: 'Screenshot' };
   }
-  const args = (b.arguments ?? {}) as { path?: unknown; file_path?: unknown };
+  const args = (b.arguments ?? {}) as { path?: unknown; file_path?: unknown; paths?: unknown };
+  // A batch read shows its first file's picture.
+  const first = Array.isArray(args.paths) ? args.paths.find((x) => typeof x === 'string') : undefined;
   const p =
     typeof args.path === 'string'
       ? args.path
       : typeof args.file_path === 'string'
         ? args.file_path
-        : null;
+        : typeof first === 'string'
+          ? first
+          : null;
   if (p === null) return null;
   if (src !== undefined) return { path: p, src };
   return p.startsWith('/') && VISUAL_EXT.test(p) ? { path: p } : null;

@@ -177,9 +177,18 @@ function str(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }
 
+/** A batch `read`'s label: its first file, and how many more ("f0.png +3"). */
+function pathsLabel(value: unknown): string | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const paths = value.filter((v): v is string => typeof v === 'string' && v.length > 0);
+  if (paths.length === 0) return undefined;
+  return paths.length === 1 ? paths[0] : `${paths[0]} +${paths.length - 1}`;
+}
+
 function pickPath(args: Record<string, unknown>): string | undefined {
   return (
     str(args.path) ??
+    pathsLabel(args.paths) ??
     str(args.file_path) ??
     str(args.filename) ??
     str(args.file) ??

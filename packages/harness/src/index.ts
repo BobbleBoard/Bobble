@@ -277,6 +277,7 @@ import {
   resolveWorkspaceRoot,
   WORKSPACE_ROOT_ENV,
 } from './tools/sandbox-fs.js';
+import { withBatchRead } from './tools/batch-read.js';
 import { svgWriteCheck } from './tools/svg-write-check.js';
 import { terseToolDefs, terseTools } from './tools/terse-schemas.js';
 import {
@@ -2568,15 +2569,20 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * deck.pptx` is its outline — see withOfficeFormats for the twelve `edit`
      * calls that made this necessary.
      */
-    ...(officeGenDir() !== null
-      ? {
-          wrap: (tool) =>
-            withOfficeFormats(tool as never, {
+    wrap: (tool) => {
+      const office =
+        officeGenDir() !== null
+          ? (withOfficeFormats(tool as never, {
               bridge: readSubagentDepth(process.env) === 0 ? presentBridgeFromEnv() : null,
               root: (ctxCwd) => runtime.workspaceRoot ?? resolveWorkspaceRoot(ctxCwd),
-            }) as never,
-        }
-      : {}),
+            }) as never)
+          : tool;
+      /* …AND `read` TAKES SEVERAL AT ONCE, each file checked and shaped as one read is. */
+      return withBatchRead(office, {
+        refuse: (p) => pathRefusal('read', p),
+        shape: (p, content) => shapeOneRead(p, content),
+      });
+    },
   });
 
   /*
@@ -4691,6 +4697,46 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     );
   }
 
+  /**
+   * Why a path handed to a path-taking tool is answered instead of run: a web page
+   * handed to `read` (raw-page-fetch.ts), a command line as a path, a folder handed to
+   * `read` (binary-read.ts). Null to let the tool run. The batch `read` asks it for
+   * each of its paths (tools/batch-read.ts).
+   */
+  function pathRefusal(toolName: string, p: string): string | null {
+    const root = liveRoot();
+    const home = homedir();
+    const resolve = (q: string): string =>
+      q === '~'
+        ? home
+        : q.startsWith('~/')
+          ? join(home, q.slice(2))
+          : isAbsolute(q)
+            ? q
+            : join(root, q);
+    const pageUrl = toolName === 'read' ? urlAsReadPath(p) : null;
+    if (pageUrl !== null && pi.getAllTools().some((t) => t.name === 'web_fetch')) {
+      pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'block', cause: 'url-read' });
+      return urlReadRefusal(pageUrl, { cli: toolCliMode });
+    }
+    const note = commandAsPathNote(p, (q) => existsSync(resolve(q)), toolName);
+    if (note !== null) return note;
+    if (toolName === 'read') {
+      const where = resolve(p);
+      try {
+        if (statSync(where).isDirectory()) {
+          const entries = readdirSync(where, { withFileTypes: true }).map((d) =>
+            d.isDirectory() ? `${d.name}/` : d.name,
+          );
+          return folderReadNote(p, entries.sort());
+        }
+      } catch {
+        // missing or unreadable: the read tool says so itself
+      }
+    }
+    return null;
+  }
+
   function admitToolCall(
     event: { readonly toolName: string; readonly input: unknown; readonly toolCallId?: string },
     ctx: ExtensionContext | null,
@@ -4746,38 +4792,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     ) {
       const p = (event.input as { path?: unknown } | null)?.path;
       if (typeof p === 'string') {
-        const root = liveRoot();
-        const home = homedir();
-        const resolve = (q: string): string =>
-          q === '~'
-            ? home
-            : q.startsWith('~/')
-              ? join(home, q.slice(2))
-              : isAbsolute(q)
-                ? q
-                : join(root, q);
-        /* A web page handed to `read` is pointed at the page reader (raw-page-fetch.ts). */
-        const pageUrl = event.toolName === 'read' ? urlAsReadPath(p) : null;
-        if (pageUrl !== null && pi.getAllTools().some((t) => t.name === 'web_fetch')) {
-          pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'block', cause: 'url-read' });
-          return { block: true, reason: urlReadRefusal(pageUrl, { cli: toolCliMode }) };
-        }
-        const note = commandAsPathNote(p, (q) => existsSync(resolve(q)), event.toolName);
-        if (note !== null) return { block: true, reason: note };
-        /* A folder handed to `read` is answered with what is in it (binary-read.ts). */
-        if (event.toolName === 'read') {
-          const where = resolve(p);
-          try {
-            if (statSync(where).isDirectory()) {
-              const entries = readdirSync(where, { withFileTypes: true }).map((d) =>
-                d.isDirectory() ? `${d.name}/` : d.name,
-              );
-              return { block: true, reason: folderReadNote(p, entries.sort()) };
-            }
-          } catch {
-            // missing or unreadable: the read tool says so itself
-          }
-        }
+        const refusal = pathRefusal(event.toolName, p);
+        if (refusal !== null) return { block: true, reason: refusal };
       }
     }
     if (ctx !== null) warnIfSmallModelForCapability(event.toolName, event.input, ctx);
@@ -5406,6 +5422,23 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       return shapePage(textOf(event.content), home, readingTurn, new Date(), page.url);
     }
     return null;
+  };
+  /**
+   * One file of a batch `read`, shaped as the tool_result hook shapes a single read
+   * (tools/batch-read.ts): a long document as its outline, a binary file as one line.
+   */
+  const shapeOneRead = (
+    path: string,
+    content: { type: string; text?: string; [k: string]: unknown }[],
+  ): { type: string; text?: string; [k: string]: unknown }[] => {
+    const reading = readingFor({ toolName: 'read', content, input: { path } });
+    if (reading !== null) {
+      console.error(readingLogLine(reading));
+      return [{ type: 'text', text: reading.text }];
+    }
+    if (content.some((p) => p.type === 'image')) return content;
+    const said = content.map((p) => (p.type === 'text' ? (p.text ?? '') : '')).join('');
+    return looksBinary(said) ? [{ type: 'text', text: binaryReadNote(path, said.length) }] : content;
   };
   pi.on('tool_call', (event, ctx) => {
     runtime.currentCtx = ctx;
