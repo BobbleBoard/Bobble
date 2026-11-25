@@ -106,7 +106,9 @@ describe('ClaudeCodeBridge', () => {
     expect(JSON.parse(readFileSync(join(r.home, 'ids.json'), 'utf8'))[state.sessionFile]).toBe(
       'cc-1',
     );
-    expect(r.events[0]?.type).toBe('agent_start');
+    // The chat file is announced first (the sidebar's pointer), then the turn starts.
+    expect(r.events[0]).toMatchObject({ type: 'response', command: 'get_state' });
+    expect(r.events[1]?.type).toBe('agent_start');
     expect(r.events.at(-1)?.type).toBe('agent_end');
     // Pointed at the chat's model, apart from the person's own Claude Code, and quiet.
     const env = r.calls[0]?.env ?? {};

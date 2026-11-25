@@ -372,6 +372,10 @@ export class ClaudeCodeBridge implements SessionBridge {
       record: (m) => this.#record(m),
       model: ep?.model ?? 'claude-code',
     });
+    /* Say which chat file this is before the turn starts, the way pi's get_state does: a
+       chat started on this agent otherwise kept pointing at the file it had before the
+       one-click restart, and the sidebar showed the chat twice until the turn ended. */
+    this.#emit({ type: 'response', command: 'get_state', success: true, data: this.#state() });
     translator.begin();
     if (ep === null) {
       translator.end({
