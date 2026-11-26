@@ -68,6 +68,41 @@ try {
     if (done || i > 400) break;
   }
   console.log(`saved ${i} screens to ${path.resolve(out)}`);
+  // The canvas, where a presented render plays: what the owner sees beside the chat.
+  const toggle = page.locator('[data-testid="canvas-toggle"]').first();
+  if ((await toggle.count()) > 0) {
+    await toggle.click().catch(() => {});
+    await sleep(3000);
+    await shot('canvas');
+    check(true, 'opened the canvas');
+  }
+  /* OPEN_FILE='<name>': opened from the chat's overview (its files), the way its owner
+     would after reopening it — the canvas's own tabs are the app's state, not the session's. */
+  const want2 = process.env.OPEN_FILE;
+  if (want2) {
+    const ov = page.locator('[data-testid="overview-toggle"]').first();
+    if ((await ov.count()) > 0) {
+      await ov.click().catch(() => {});
+      await sleep(2500);
+      await shot('overview');
+    }
+    // A presented clip or picture is a media card (ThreadMedia) in [data-testid="presented"].
+    const card = page.locator('[data-testid="presented"]').last();
+    const item = (await card.count()) > 0 ? card : page.getByText(want2, { exact: false }).last();
+    if ((await card.count()) > 0) {
+      await card.scrollIntoViewIfNeeded().catch(() => {});
+      await shot('present-card');
+    }
+    if ((await item.count()) > 0) {
+      await item.scrollIntoViewIfNeeded().catch(() => {});
+      await item.click().catch(() => {});
+      await sleep(4000);
+      await shot('canvas-file');
+      check(true, `opened ${want2}`);
+    } else {
+      check(false, `${want2} listed in the overview`);
+    }
+  }
 } finally {
   await finish();
 }
