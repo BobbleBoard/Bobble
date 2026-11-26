@@ -54,6 +54,8 @@ export function seekForKey(key: string): number | 'toggle' | null {
 export function VideoSurface({ src, large = false, testid }: VideoSurfaceProps): JSX.Element {
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
+  /** Played once: the centre button has gone, Play/Pause sits bottom left (D26). */
+  const [started, setStarted] = useState(false);
   const [at, setAt] = useState(0);
   const [total, setTotal] = useState(0);
 
@@ -97,6 +99,7 @@ export function VideoSurface({ src, large = false, testid }: VideoSurfaceProps):
     if (v === null) return;
     const sync = (): void => {
       setPlaying(!v.paused);
+      if (!v.paused) setStarted(true);
       setAt(v.currentTime);
       if (Number.isFinite(v.duration)) setTotal(v.duration);
     };
@@ -129,6 +132,8 @@ export function VideoSurface({ src, large = false, testid }: VideoSurfaceProps):
     <div
       className="pd-media-video"
       data-large={large ? 'true' : undefined}
+      data-started={started ? 'true' : undefined}
+      data-paused={playing ? undefined : 'true'}
       data-testid={testid}
       /*
        * The handler is HERE and the tab stop is on the <video> below.
@@ -160,16 +165,24 @@ export function VideoSurface({ src, large = false, testid }: VideoSurfaceProps):
         this one moves. Once it is running it gets out of the way and comes back
         as Pause when you go near it.
       */}
-      <button
-        type="button"
-        className="pd-media-bigplay pd-focusable"
-        data-playing={playing ? 'true' : undefined}
-        data-testid="media-play"
-        aria-label={playing ? 'Pause' : 'Play'}
-        onClick={toggle}
-      >
-        {playing ? <GlyphPause /> : <GlyphPlay />}
-      </button>
+      {/*
+        AFTER THE FIRST PLAY IT MOVES (D26, the user 2026-11-26: "after clicking play on
+        a video the first time, center button is removed and the bottom left houses the
+        pause/play button"). The centre is the clip's from then on; Play/Pause leads
+        the timeline row, which stays up while the clip is paused.
+      */}
+      {started ? null : (
+        <button
+          type="button"
+          className="pd-media-bigplay pd-focusable"
+          data-playing={playing ? 'true' : undefined}
+          data-testid="media-play"
+          aria-label={playing ? 'Pause' : 'Play'}
+          onClick={toggle}
+        >
+          {playing ? <GlyphPause /> : <GlyphPlay />}
+        </button>
+      )}
 
       {/*
         A SINGLE FLOATING TIMELINE — no transport bar under the picture. The user
@@ -183,6 +196,18 @@ export function VideoSurface({ src, large = false, testid }: VideoSurfaceProps):
         three to look 4px different is not worth what it costs.
       */}
       <div className="pd-media-timeline">
+        {started ? (
+          <button
+            type="button"
+            className="pd-media-miniplay pd-focusable"
+            data-playing={playing ? 'true' : undefined}
+            data-testid="media-play"
+            aria-label={playing ? 'Pause' : 'Play'}
+            onClick={toggle}
+          >
+            {playing ? <GlyphPause /> : <GlyphPlay />}
+          </button>
+        ) : null}
         <input
           className="pd-media-scrub pd-focusable"
           data-testid="media-scrub"

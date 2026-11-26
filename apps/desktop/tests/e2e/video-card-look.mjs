@@ -150,7 +150,48 @@ try {
   await sleep(300);
   await page.screenshot({ path: path.join(OUT, `${LABEL}-2-menu-dark.png`), clip: menuClip });
   await page.evaluate(() => document.documentElement.setAttribute('data-mode', 'light'));
+  // D26: the first Play moves Play/Pause to the bottom left.
+  await page.keyboard.press('Escape');
+  await sleep(300);
+  const playKey = () =>
+    page
+      .locator('[data-testid="media-card"][data-kind="video"] [data-testid="media-play"]')
+      .first();
+  await playKey().click();
+  await sleep(1500);
+  const played = await page.evaluate(() => {
+    const c = document.querySelector('[data-testid="media-card"][data-kind="video"]');
+    return {
+      big: c?.querySelector('.pd-media-bigplay') !== null,
+      mini: c?.querySelector('.pd-media-timeline [data-testid="media-play"]') !== null,
+      time: c?.querySelector('video')?.currentTime ?? 0,
+    };
+  });
+  console.log('after the first play', JSON.stringify(played));
+  await playKey().click();
+  await sleep(500);
+  await page.mouse.move(5, 5);
+  await sleep(500);
+  await page.screenshot({ path: path.join(OUT, `${LABEL}-3-paused.png`), clip });
+  const paused = await page.evaluate(() => {
+    const c = document.querySelector('[data-testid="media-card"][data-kind="video"]');
+    const t = c?.querySelector('.pd-media-timeline');
+    return {
+      paused: c?.querySelector('video')?.paused ?? null,
+      timelineShown: t ? getComputedStyle(t).opacity : null,
+      big: c?.querySelector('.pd-media-bigplay') !== null,
+    };
+  });
+  console.log('paused again, pointer away', JSON.stringify(paused));
   if (LABEL === 'after') {
+    check(
+      !played.big && played.mini && played.time > 0,
+      'after Play the centre button is gone and Play/Pause is bottom left',
+    );
+    check(
+      paused.paused === true && paused.timelineShown === '1' && !paused.big,
+      'paused, the bottom-left control stays in view',
+    );
     check(
       !seen.studioButton && !seen.copyButton,
       'the video card has no studio pill or Copy corner',

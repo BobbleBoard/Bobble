@@ -4629,6 +4629,35 @@ button.pd-tray-head:hover,
   outline-offset: 4px;
 }
 
+/* After the first play (D26): Play/Pause leads the timeline, bottom left, and the row
+   stays up while the clip is paused so a paused clip still shows its control. */
+.pd-media-miniplay {
+  display: inline-grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-left: -6px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+.pd-media-miniplay > svg {
+  width: 18px;
+  height: 18px;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 70%));
+}
+.pd-media-miniplay:hover,
+.pd-media-miniplay:focus-visible {
+  background: rgb(0 0 0 / 38%);
+}
+.pd-media-video[data-started][data-paused] .pd-media-timeline {
+  opacity: 1;
+  transform: none;
+}
 .pd-media-time {
   flex: none;
   font-size: 0.6875rem;
