@@ -1,0 +1,1712 @@
+{
+ "id": "main",
+ "width": "1920",
+ "height": "1080",
+ "duration": "11",
+ "tree": [
+  "div#main",
+  "  div#title-card",
+  "    div.card-title [text]",
+  "    div.card-sub [text]",
+  "  div#scene1.scene",
+  "    div#s1.scene-inner",
+  "      div.scene-num [text]",
+  "      div.scene-label [text]",
+  "  div#scene2.scene",
+  "    div#s2.scene-inner",
+  "      div.scene-num [text]",
+  "      div.scene-label [text]",
+  "  div#grid-container",
+  "    div#cell-0",
+  "    div#cell-1",
+  "    div#cell-2",
+  "    div#cell-3",
+  "    div#cell-4",
+  "    div#cell-5",
+  "    div#cell-6",
+  "    div#cell-7",
+  "    div#cell-8",
+  "    div#cell-9",
+  "    div#cell-10",
+  "    div#cell-11",
+  "  div#info1.info-bar",
+  "    div.info-name [text]",
+  "    div.info-cat [text]",
+  "  div#outro-card",
+  "    div.card-title [text]",
+  "    div.card-sub [text]"
+ ],
+ "rules": [
+  {
+   "selector": "*",
+   "decl": [
+    {
+     "p": "margin-top",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "margin-right",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "margin-bottom",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "margin-left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-top",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-right",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-bottom",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "box-sizing",
+     "v": "border-box",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": "body",
+   "decl": [
+    {
+     "p": "background-image",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "rgb(0, 0, 0)",
+     "layer": "visual"
+    },
+    {
+     "p": "overflow-x",
+     "v": "hidden",
+     "layer": "layout"
+    },
+    {
+     "p": "overflow-y",
+     "v": "hidden",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": ".scene",
+   "decl": [
+    {
+     "p": "position",
+     "v": "absolute",
+     "layer": "layout"
+    },
+    {
+     "p": "top",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "right",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "bottom",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "align-items",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "justify-content",
+     "v": "center",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": ".scene-inner",
+   "decl": [
+    {
+     "p": "width",
+     "v": "100%",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "100%",
+     "layer": "layout"
+    },
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "align-items",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "justify-content",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-direction",
+     "v": "column",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": "#scene1 .scene-inner",
+   "decl": [
+    {
+     "p": "background-image",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "rgb(27, 38, 59)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#scene2 .scene-inner",
+   "decl": [
+    {
+     "p": "background-image",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "rgb(224, 122, 95)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".scene-num",
+   "decl": [
+    {
+     "p": "font-family",
+     "v": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Helvetica, Arial, sans-serif",
+     "layer": "visual"
+    },
+    {
+     "p": "font-size",
+     "v": "200px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "900",
+     "layer": "visual"
+    },
+    {
+     "p": "color",
+     "v": "rgba(255, 255, 255, 0.08)",
+     "layer": "visual"
+    },
+    {
+     "p": "line-height",
+     "v": "1",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".scene-label",
+   "decl": [
+    {
+     "p": "font-family",
+     "v": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Helvetica, Arial, sans-serif",
+     "layer": "visual"
+    },
+    {
+     "p": "font-size",
+     "v": "48px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "600",
+     "layer": "visual"
+    },
+    {
+     "p": "color",
+     "v": "rgba(255, 255, 255, 0.25)",
+     "layer": "visual"
+    },
+    {
+     "p": "letter-spacing",
+     "v": "12px",
+     "layer": "polish"
+    },
+    {
+     "p": "text-transform",
+     "v": "uppercase",
+     "layer": "visual"
+    },
+    {
+     "p": "margin-top",
+     "v": "10px",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": ".info-bar",
+   "decl": [
+    {
+     "p": "position",
+     "v": "absolute",
+     "layer": "layout"
+    },
+    {
+     "p": "bottom",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "right",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "z-index",
+     "v": "100",
+     "layer": "layout"
+    },
+    {
+     "p": "background-image",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "rgba(0, 0, 0, 0.88)",
+     "layer": "visual"
+    },
+    {
+     "p": "padding-top",
+     "v": "28px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-right",
+     "v": "60px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-bottom",
+     "v": "28px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-left",
+     "v": "60px",
+     "layer": "layout"
+    },
+    {
+     "p": "opacity",
+     "v": "0",
+     "layer": "visual"
+    },
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "align-items",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "justify-content",
+     "v": "space-between",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": ".info-bar .info-name",
+   "decl": [
+    {
+     "p": "font-family",
+     "v": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Helvetica, Arial, sans-serif",
+     "layer": "visual"
+    },
+    {
+     "p": "font-size",
+     "v": "32px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "700",
+     "layer": "visual"
+    },
+    {
+     "p": "color",
+     "v": "rgb(255, 255, 255)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".info-bar .info-cat",
+   "decl": [
+    {
+     "p": "font-family",
+     "v": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Helvetica, Arial, sans-serif",
+     "layer": "visual"
+    },
+    {
+     "p": "font-size",
+     "v": "18px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "500",
+     "layer": "visual"
+    },
+    {
+     "p": "color",
+     "v": "rgba(255, 255, 255, 0.4)",
+     "layer": "visual"
+    },
+    {
+     "p": "letter-spacing",
+     "v": "4px",
+     "layer": "polish"
+    },
+    {
+     "p": "text-transform",
+     "v": "uppercase",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#title-card, #outro-card",
+   "decl": [
+    {
+     "p": "position",
+     "v": "absolute",
+     "layer": "layout"
+    },
+    {
+     "p": "top",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "right",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "bottom",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "z-index",
+     "v": "200",
+     "layer": "layout"
+    },
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "align-items",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "justify-content",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-direction",
+     "v": "column",
+     "layer": "layout"
+    },
+    {
+     "p": "background-image",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "rgb(13, 17, 23)",
+     "layer": "visual"
+    },
+    {
+     "p": "opacity",
+     "v": "0",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".card-title",
+   "decl": [
+    {
+     "p": "font-family",
+     "v": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Helvetica, Arial, sans-serif",
+     "layer": "visual"
+    },
+    {
+     "p": "font-size",
+     "v": "72px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "800",
+     "layer": "visual"
+    },
+    {
+     "p": "color",
+     "v": "rgb(255, 255, 255)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".card-sub",
+   "decl": [
+    {
+     "p": "font-family",
+     "v": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Helvetica, Arial, sans-serif",
+     "layer": "visual"
+    },
+    {
+     "p": "font-size",
+     "v": "28px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "400",
+     "layer": "visual"
+    },
+    {
+     "p": "color",
+     "v": "rgba(255, 255, 255, 0.4)",
+     "layer": "visual"
+    },
+    {
+     "p": "margin-top",
+     "v": "16px",
+     "layer": "layout"
+    },
+    {
+     "p": "letter-spacing",
+     "v": "6px",
+     "layer": "polish"
+    },
+    {
+     "p": "text-transform",
+     "v": "uppercase",
+     "layer": "visual"
+    }
+   ]
+  }
+ ],
+ "texts": [
+  {
+   "el": "div.card-title",
+   "text": "Grid Transitions"
+  },
+  {
+   "el": "div.card-sub",
+   "text": "Grid Dissolve"
+  },
+  {
+   "el": "div.scene-num",
+   "text": "ONE"
+  },
+  {
+   "el": "div.scene-label",
+   "text": "Scene A"
+  },
+  {
+   "el": "div.scene-num",
+   "text": "TWO"
+  },
+  {
+   "el": "div.scene-label",
+   "text": "Scene B"
+  },
+  {
+   "el": "div.info-name",
+   "text": "Grid Dissolve"
+  },
+  {
+   "el": "div.info-cat",
+   "text": "Grid"
+  },
+  {
+   "el": "div.card-title",
+   "text": "Grid Transitions"
+  },
+  {
+   "el": "div.card-sub",
+   "text": "End"
+  }
+ ],
+ "shapes": [],
+ "tweens": [
+  {
+   "timeline": "main",
+   "targets": [
+    "div#title-card"
+   ],
+   "start": 0,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div.card-title"
+   ],
+   "start": 0.4,
+   "duration": 0.6,
+   "ease": "power2.out",
+   "props": [
+    "y",
+    "opacity"
+   ],
+   "to": {
+    "y": 0,
+    "opacity": 1
+   },
+   "from": {
+    "y": 30,
+    "opacity": 0
+   }
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div.card-sub"
+   ],
+   "start": 0.8,
+   "duration": 0.5,
+   "ease": "power2.out",
+   "props": [
+    "y",
+    "opacity"
+   ],
+   "to": {
+    "y": 0,
+    "opacity": 1
+   },
+   "from": {
+    "y": 20,
+    "opacity": 0
+   }
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#title-card"
+   ],
+   "start": 2.6,
+   "duration": 0.4,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "function () {}"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "lazy",
+    "onReverseComplete",
+    "onCompleteParams",
+    "onReverseCompleteParams"
+   ],
+   "to": {
+    "lazy": false,
+    "onCompleteParams": "[]",
+    "onReverseCompleteParams": "[]"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene1.scene"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene2.scene"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#s1.scene-inner"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "x",
+    "y",
+    "scale",
+    "filter",
+    "opacity"
+   ],
+   "to": {
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "filter": "blur(0px)",
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#s2.scene-inner"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "x",
+    "y",
+    "scale",
+    "filter",
+    "opacity"
+   ],
+   "to": {
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "filter": "blur(0px)",
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-0"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-1"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-2"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-3"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-4"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-5"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-6"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-7"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-8"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-9"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-10"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-11"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#info1.info-bar"
+   ],
+   "start": 3,
+   "duration": 0.3,
+   "ease": "power2.out",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-5"
+   ],
+   "start": 4.5,
+   "duration": 0.15,
+   "ease": "power2.out",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-6"
+   ],
+   "start": 4.54,
+   "duration": 0.15,
+   "ease": "power2.out",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-1"
+   ],
+   "start": 4.58,
+   "duration": 0.15,
+   "ease": "power2.out",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-2"
+   ],
+   "start": 4.62,
+   "duration": 0.15,
+   "ease": "power2.out",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-9"
+   ],
+   "start": 4.66,
+   "duration": 0.15,
+   "ease": "power2.out",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-10"
+   ],
+   "start": 4.7,
+   "duration": 0.15,
+   "ease": "power2.out",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-4"
+   ],
+   "start": 4.74,
+   "duration": 0.15,
+   "ease": "power2.out",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-7"
+   ],
+   "start": 4.78,
+   "duration": 0.15,
+   "ease": "power2.out",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-0"
+   ],
+   "start": 4.82,
+   "duration": 0.15,
+   "ease": "power2.out",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene1.scene"
+   ],
+   "start": 4.85,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene2.scene"
+   ],
+   "start": 4.85,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-3"
+   ],
+   "start": 4.86,
+   "duration": 0.15,
+   "ease": "power2.out",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-8"
+   ],
+   "start": 4.9,
+   "duration": 0.15,
+   "ease": "power2.out",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-11"
+   ],
+   "start": 4.94,
+   "duration": 0.15,
+   "ease": "power2.out",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-5"
+   ],
+   "start": 5,
+   "duration": 0.15,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-6"
+   ],
+   "start": 5.04,
+   "duration": 0.15,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-1"
+   ],
+   "start": 5.08,
+   "duration": 0.15,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-2"
+   ],
+   "start": 5.12,
+   "duration": 0.15,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-9"
+   ],
+   "start": 5.16,
+   "duration": 0.15,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-10"
+   ],
+   "start": 5.2,
+   "duration": 0.15,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-4"
+   ],
+   "start": 5.24,
+   "duration": 0.15,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-7"
+   ],
+   "start": 5.28,
+   "duration": 0.15,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-0"
+   ],
+   "start": 5.32,
+   "duration": 0.15,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-3"
+   ],
+   "start": 5.36,
+   "duration": 0.15,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-8"
+   ],
+   "start": 5.4,
+   "duration": 0.15,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#cell-11"
+   ],
+   "start": 5.44,
+   "duration": 0.15,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#info1.info-bar"
+   ],
+   "start": 7,
+   "duration": 0.3,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene1.scene"
+   ],
+   "start": 8,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene2.scene"
+   ],
+   "start": 8,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#outro-card"
+   ],
+   "start": 8,
+   "duration": 0,
+   "ease": "none",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div.card-title"
+   ],
+   "start": 8.3,
+   "duration": 0.6,
+   "ease": "power2.out",
+   "props": [
+    "y",
+    "opacity"
+   ],
+   "to": {
+    "y": 0,
+    "opacity": 1
+   },
+   "from": {
+    "y": 30,
+    "opacity": 0
+   }
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div.card-sub"
+   ],
+   "start": 8.7,
+   "duration": 0.5,
+   "ease": "power2.out",
+   "props": [
+    "y",
+    "opacity"
+   ],
+   "to": {
+    "y": 0,
+    "opacity": 1
+   },
+   "from": {
+    "y": 20,
+    "opacity": 0
+   }
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#outro-card"
+   ],
+   "start": 10.5,
+   "duration": 0.4,
+   "ease": "power2.in",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  }
+ ]
+}
