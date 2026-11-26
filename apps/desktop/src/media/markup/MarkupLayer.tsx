@@ -363,7 +363,7 @@ export function MarkupLayer({
             aria-label={['Red', 'Yellow', 'Blue'][i]}
             aria-pressed={color === i}
             data-testid={`markup-color-${i}`}
-            style={{ '--pd-swatch': c } as CSSProperties}
+            style={{ '--mk-swatch': c } as CSSProperties}
             onClick={() => setColor(i)}
           />
         ))}
