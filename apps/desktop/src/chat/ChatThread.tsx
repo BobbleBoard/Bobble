@@ -34,6 +34,7 @@ import {
   writeClipboardText,
 } from '@bobble/ui';
 import {
+  type ClipboardEvent,
   Fragment,
   type ReactNode,
   useCallback,
@@ -59,15 +60,16 @@ import {
 import { useTurnPrefilling } from '../state/running-chats';
 import { isResumePrompt } from '../state/session-stopped';
 import { AssistantGroup } from './AssistantGroup';
-import { AttachedFileCard, AttachedPathCard } from './AttachedFileCard';
+import { AttachedFileCard } from './AttachedFileCard';
 import { baseName, splitAttachedFiles } from './attached-files';
 import { ClampedText } from './ClampedText';
 import { reportOpen } from './canvas/open-outcome';
 import { AttachmentCard } from './composer/AttachmentCard';
 import { attachmentLine, buildAgentMessage } from './composer/agent-message';
 import { useDropStore } from './composer/drop-store';
-import { pathOfFile } from './composer/file-paths';
-import { attachPlan } from './composer/incoming-files';
+import { draftAttachmentsOf } from './composer/drop-to-draft';
+import { isImageFile } from './composer/incoming-files';
+import { PASTE_AS_FILE_MIN_CHARS, pastedFiles } from './composer/paste-files';
 import { QuoteCard } from './composer/QuoteCard';
 import { corpChatView, corpWorkingLabel } from './corp/corp-thread-view';
 import { ThreadStatusIndicator } from './HarnessStatus';
@@ -348,40 +350,61 @@ export function ChatThread() {
   };
 
   /**
-   * Files dropped or picked while editing: the composer's rules
-   * (composer/incoming-files.ts), minus pixels — an edit re-sends text only, so
-   * a picture joins as its file, by path.
+   * Files dropped, pasted or picked while editing: the composer's rules
+   * (composer/incoming-files.ts, read the way a draft keeps them — drop-to-draft),
+   * minus pixels — an edit re-sends text only, so a picture joins as its file,
+   * by path (pasted pixels are saved to one first, D33).
    */
   const addEditFiles = async (files: readonly File[]): Promise<void> => {
-    const incoming = files.map((file) => ({ file, path: pathOfFile(file) }));
-    const paths = incoming.map((i) => i.path).filter((p) => p !== '');
-    const found =
-      paths.length === 0
-        ? []
-        : await window.piDesktop
-            .invoke('attachments:inspect', { paths })
-            .then((r) => r.items)
-            .catch(() => []);
-    const onDisk = new Map(found.map((item) => [item.path, item]));
+    const made = await draftAttachmentsOf(files);
     const kept: EditAttachment[] = [];
-    for (const { file, path } of incoming) {
-      const disk = path === '' ? null : (onDisk.get(path) ?? null);
-      const plan = attachPlan(file, path, disk);
-      const id = crypto.randomUUID();
-      if (plan.as === 'text') {
-        const text = await file.text().catch(() => null);
+    for (const a of made) {
+      if (a.kind === 'text' && a.text !== undefined) {
         // A NUL byte is the same binary test the read channel uses; a binary
         // pasted into a prompt is noise, not content.
-        if (text !== null && !text.includes('\u0000')) {
-          kept.push({ id, kind: 'text', name: file.name, text, ...(path !== '' ? { path } : {}) });
-        }
-      } else if (plan.as === 'folder') {
-        kept.push({ id, kind: 'folder', name: file.name, path });
-      } else if (path !== '' && plan.as !== 'skip') {
-        kept.push({ id, kind: 'file', name: file.name, path, bytes: disk?.bytes ?? file.size });
+        if (a.text.includes('\u0000')) continue;
+        kept.push({
+          id: a.id,
+          kind: 'text',
+          name: a.name,
+          text: a.text,
+          ...(a.path !== undefined ? { path: a.path } : {}),
+        });
+      } else if (a.kind !== 'quote' && a.kind !== 'text' && a.path !== undefined) {
+        kept.push({
+          id: a.id,
+          kind: a.kind === 'folder' ? 'folder' : 'file',
+          name: a.name,
+          path: a.path,
+          ...(a.bytes !== undefined ? { bytes: a.bytes } : {}),
+        });
       }
     }
     if (kept.length > 0) setEditFiles((prev) => [...prev, ...kept]);
+  };
+
+  /*
+   * A PASTE INTO THE EDIT IS A PASTE INTO THE COMPOSER (D33). Files and pictures
+   * from the clipboard join as cards, and a large block of text as a "pasted
+   * content" card, by the composer's own rules (paste-files.ts); a short paste
+   * lands in the text like anywhere else.
+   */
+  const onEditPaste = (event: ClipboardEvent<HTMLTextAreaElement>): void => {
+    const data = event.clipboardData;
+    const text = data.getData('text/plain');
+    const files = pastedFiles(Array.from(data.files), text, data.getData('text/html'));
+    if (files.length > 0) {
+      event.preventDefault();
+      void addEditFiles([...files]);
+      return;
+    }
+    if (text.length >= PASTE_AS_FILE_MIN_CHARS) {
+      event.preventDefault();
+      setEditFiles((prev) => [
+        ...prev,
+        { id: crypto.randomUUID(), kind: 'text', name: 'pasted content', text },
+      ]);
+    }
   };
 
   /*
@@ -1060,27 +1083,50 @@ export function ChatThread() {
                           setEditFiles([]);
                         }}
                         onAddFiles={() => editFileInput.current?.click()}
+                        onPaste={onEditPaste}
                         attachments={
                           editFiles.length > 0
                             ? editFiles.map((f) => {
                                 const remove = () =>
                                   setEditFiles((prev) => prev.filter((x) => x.id !== f.id));
+                                /* The composer's own cards (D33: "pastes, files and
+                                   such appear all the same as the regular composer
+                                   in there"): a paste as its paste card, a text
+                                   file, a file, a folder and a picture as the
+                                   composer's chips. */
                                 return f.kind === 'quote' ? (
                                   <QuoteCard key={f.id} text={f.text} onRemove={remove} />
-                                ) : f.kind === 'text' ? (
+                                ) : f.kind === 'text' && f.path === undefined ? (
                                   <AttachedFileCard
                                     key={f.id}
                                     name={f.name}
                                     text={f.text}
                                     onRemove={remove}
                                   />
-                                ) : (
-                                  <AttachedPathCard
+                                ) : f.kind === 'text' ? (
+                                  <AttachmentCard
                                     key={f.id}
-                                    kind={f.kind}
                                     name={f.name}
+                                    kind="text"
+                                    text={f.text}
+                                    {...(f.path !== undefined ? { path: f.path } : {})}
+                                    onRemove={remove}
+                                  />
+                                ) : (
+                                  <AttachmentCard
+                                    key={f.id}
+                                    name={f.name}
+                                    kind={
+                                      f.kind === 'folder'
+                                        ? 'folder'
+                                        : isImageFile({ name: f.name, type: '', size: 0 })
+                                          ? 'image'
+                                          : 'file'
+                                    }
                                     path={f.path}
-                                    detail={editDetail(f)}
+                                    {...(f.bytes !== undefined
+                                      ? { bytes: f.bytes }
+                                      : { detail: editDetail(f) })}
                                     onRemove={remove}
                                   />
                                 );

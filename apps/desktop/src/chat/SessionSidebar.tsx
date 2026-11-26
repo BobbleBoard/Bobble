@@ -1066,6 +1066,8 @@ export function SessionSidebar({
             }
             selected={isFocused}
             data-testid={`chat-row-${title}`}
+            // A file dropped here goes into this chat's composer (WindowDropOverlay, D33).
+            data-drop-chat={s.file}
             onClick={() => {
               if (isFocused && hasKids) {
                 toggleParent(s.file);

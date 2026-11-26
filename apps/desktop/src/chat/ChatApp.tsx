@@ -1132,6 +1132,8 @@ export function ChatApp({
                   className={`flex min-h-0 flex-1 flex-col ${
                     empty ? 'pd-home items-center px-6' : ''
                   }`}
+                  // Where a dropped file lands for the composer (WindowDropOverlay, D33).
+                  data-drop-zone="chat"
                 >
                   {/*
                     THE EMPTY SCREEN SITS HIGH, NOT CENTRED. The user (2026-09-17):

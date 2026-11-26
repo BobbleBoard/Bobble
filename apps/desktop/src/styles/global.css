@@ -769,6 +769,14 @@ body {
    * at its edge rather than a box drawn on top of it. */
   box-shadow: inset 0 0 24px -4px var(--pd-accent-primary);
   animation: pd-drop-glow-in 140ms var(--pd-easing-standard);
+  /* From one place a file can land to the next, the edge moves rather than
+     blinking out and back (D33). */
+  transition:
+    top 120ms var(--pd-easing-standard),
+    left 120ms var(--pd-easing-standard),
+    width 120ms var(--pd-easing-standard),
+    height 120ms var(--pd-easing-standard),
+    border-radius 120ms var(--pd-easing-standard);
 }
 
 @keyframes pd-drop-glow-in {
@@ -781,16 +789,44 @@ body {
 }
 
 /* A sidebar row a file is hovering over: it is about to open, so it looks the
- * way it looks when you are about to click it, and then some. */
+ * way it looks when you are about to click it. Its edge is the drop glow's own,
+ * drawn round it (WindowDropOverlay, D33), the same as every place a file lands. */
 .pd-sidebar [data-drag-over] {
   background: var(--pd-accent-subtle);
-  box-shadow: inset 0 0 0 1px var(--pd-accent-primary);
+}
+
+/* A chat row that just took a drop into its composer: the glow lets go slowly,
+ * so the eye sees where the files went (WindowDropOverlay, D33). */
+.pd-sidebar [data-drop-landed] {
+  animation: pd-drop-landed 900ms var(--pd-easing-standard) both;
+}
+
+@keyframes pd-drop-landed {
+  from {
+    background: var(--pd-accent-subtle);
+    box-shadow:
+      inset 0 0 0 2px var(--pd-accent-primary),
+      inset 0 0 12px -4px var(--pd-accent-primary);
+  }
+  to {
+    background: transparent;
+    box-shadow:
+      inset 0 0 0 2px transparent,
+      inset 0 0 12px -4px transparent;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pd-drop-glow {
     animation: none;
+    transition: none;
   }
+}
+
+/* Round a small target (a chat row, the edit box) the 24 px glow would swamp it:
+ * the same edge, a tighter glow. */
+.pd-drop-glow:is([data-zone="row"], [data-zone="edit"]) {
+  box-shadow: inset 0 0 12px -4px var(--pd-accent-primary);
 }
 
 /* #A6 stub: a centered "coming soon" panel for not-yet-built nav destinations. */

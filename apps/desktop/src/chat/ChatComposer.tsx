@@ -78,6 +78,7 @@ import { clipboardEpoch } from './composer/clipboard-epoch';
 import { useDropStore } from './composer/drop-store';
 import { pathOfFile } from './composer/file-paths';
 import { attachPlan, TEXT_MAX_BYTES } from './composer/incoming-files';
+import { PASTE_AS_FILE_MIN_CHARS } from './composer/paste-files';
 import type { PillData } from './composer/pill-node';
 import { QuoteCard, QuoteReply } from './composer/QuoteCard';
 import { useQuoteStore } from './composer/quote-store';
@@ -175,14 +176,6 @@ interface Attachment {
    */
   mention?: string;
 }
-
-/**
- * A pasted plain-text block at/above this many characters becomes a "pasted
- * content" attachment instead of flooding the editor (the user) — and, being an
- * attachment, it feeds attachment prefill. Below it, paste behaves normally so a
- * sentence or short snippet still lands inline where you'd expect.
- */
-const PASTE_AS_FILE_MIN_CHARS = 1000;
 
 /**
  * Focus is in a text field that is NOT this composer — a dialog's input, the

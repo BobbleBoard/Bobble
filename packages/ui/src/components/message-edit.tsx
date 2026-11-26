@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import type { HTMLAttributes, KeyboardEvent, ReactNode } from 'react';
+import type { ClipboardEvent, HTMLAttributes, KeyboardEvent, ReactNode } from 'react';
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import { Button } from './button.tsx';
 import { IconChevronLeft, IconChevronRight } from './icons.tsx';
@@ -13,7 +13,7 @@ import { TextArea } from './input.tsx';
  */
 
 export interface EditableMessageProps
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'onSubmit' | 'children'> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'onSubmit' | 'children' | 'onPaste'> {
   /** The message text (shown in the bubble, and prefilled into the editor). */
   value: string;
   /** When true the bubble is replaced by the textarea editor. */
@@ -36,6 +36,12 @@ export interface EditableMessageProps
   /** "Add files" in the editor's action row. Omitted ⇒ no button. */
   onAddFiles?: () => void;
   addFilesLabel?: ReactNode;
+  /**
+   * A paste into the field, before it lands: the app takes files and a large
+   * paste as cards, as its composer does (call `preventDefault` to keep them out
+   * of the text).
+   */
+  onPaste?: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
 }
 
 /**
@@ -55,6 +61,7 @@ export const EditableMessage = forwardRef<HTMLDivElement, EditableMessageProps>(
       attachments,
       onAddFiles,
       addFilesLabel = 'Add files',
+      onPaste,
       className,
       ...rest
     },
@@ -90,7 +97,9 @@ export const EditableMessage = forwardRef<HTMLDivElement, EditableMessageProps>(
         {...rest}
       >
         {editing ? (
-          <div className="pd-editable-box">
+          // Its own drop area: a file let go on it joins this message (the app's
+          // drop handler reads the attribute).
+          <div className="pd-editable-box" data-drop-zone="edit">
             {attachments !== undefined ? (
               <div className="pd-editable-attachments" data-testid="editing-attachments">
                 {attachments}
@@ -104,12 +113,13 @@ export const EditableMessage = forwardRef<HTMLDivElement, EditableMessageProps>(
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={handleKeyDown}
+              onPaste={onPaste}
               aria-label="Edit message"
             />
             <div className="pd-editable-actions">
               {onAddFiles !== undefined ? (
                 <Button
-                  size="sm"
+                  size="md"
                   variant="ghost"
                   className="pd-editable-add"
                   data-testid="editing-add-files"
@@ -118,10 +128,24 @@ export const EditableMessage = forwardRef<HTMLDivElement, EditableMessageProps>(
                   {addFilesLabel}
                 </Button>
               ) : null}
-              <Button size="sm" variant="ghost" onClick={() => onCancel?.()}>
+              <Button
+                size="md"
+                variant="ghost"
+                data-testid="editing-cancel"
+                onClick={() => onCancel?.()}
+              >
                 {cancelLabel}
               </Button>
-              <Button size="sm" variant="primary" onClick={() => onSave?.(draft)}>
+              {/* The one action that sends: the accent, at the composer's key
+                  height (the user, 2026-11-26, D33: "a blue save button, taller
+                  and larger"). */}
+              <Button
+                size="md"
+                variant="accent"
+                className="pd-editable-save"
+                data-testid="editing-save"
+                onClick={() => onSave?.(draft)}
+              >
                 {saveLabel}
               </Button>
             </div>

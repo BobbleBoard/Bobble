@@ -130,6 +130,13 @@
   margin-right: auto;
 }
 
+/* Save is the send of an edit: the accent key, a size up from the row's other
+   words (the user, 2026-11-26, D33: "a blue save button, taller and larger"). */
+.pd-editable-save {
+  min-width: 5rem;
+  padding: 0 16px;
+}
+
 /*
  * Branch switcher `‹ n / m ›` (round-3 #P3) — sits inline with copy/edit under a
  * message that has alternates.

@@ -49,6 +49,15 @@
  * becomes is incoming-files.ts.
  */
 
+/**
+ * A pasted plain-text block at/above this many characters becomes a "pasted
+ * content" attachment instead of flooding the editor (the user) — and, being an
+ * attachment, it feeds attachment prefill. The composer and a message being
+ * edited (D33) share it. Below it, paste behaves normally so a
+ * sentence or short snippet still lands inline where you'd expect.
+ */
+export const PASTE_AS_FILE_MIN_CHARS = 1000;
+
 /** The part of a `File` this decides on — so it can be tested without a DOM. */
 export interface NamedFile {
   readonly name: string;
