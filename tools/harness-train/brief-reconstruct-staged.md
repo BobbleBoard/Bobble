@@ -12,6 +12,14 @@ I'm making a dataset to get small models really good at work like this, in this 
 - when you compare your render with the pictures, do the comparing inside an aside, and outside it say what you see in your own render and what you change;
 - never write anything you were given to disk (no copies, no diff files, no files named after a reference or a target).
 
+**How the work should read**, because that is what the model learns:
+- every few steps, tell the person in a sentence or two what you just did and what is next;
+- one thing at a time: one piece, render, look, fix, then the next;
+- look at your renders and say what you see; fix what is off before moving on;
+- use the app's own commands (`motion`, `media`, the `read` tool on frames) rather than writing your own preview servers, runners or helper scripts;
+- when something fails, say so plainly, fix it, and carry on;
+- end by presenting the finished piece with `coordinate present` and a short account of what you made.
+
 If you are not sure whether a thought gives the setup away, put it in an aside. The pictures are on disk at `{FRAMES}`; that folder is cut out of the dataset, with any command that touches it, so look at it as often as you like. Build toward what you are given rather than pasting it in.
 
 ## Now: stage {N} of {TOTAL}

@@ -96,6 +96,74 @@ export function analyse(entries) {
   return { userPrompt, steps, cut: [...cut], cutCalls: [...cutCalls], leaks };
 }
 
+/**
+ * HOW THE TRACE READS (the user's definition of a good trajectory, 2026-11-25): a
+ * line to the person every few calls, one thing at a time, few mistakes and quick
+ * fixes, looking at the work, the app's tools rather than home-made ones, a clear
+ * presentation at the end. Measured on the kept steps; pure.
+ */
+export function quality(entries, a) {
+  const kept = new Set(a.steps.map((s) => s.id));
+  const results = new Map();
+  for (const e of entries) {
+    const m = e.message;
+    if (m?.role === 'toolResult') results.set(m.toolCallId, m);
+  }
+  let sinceMessage = 0;
+  let longestSilence = 0;
+  let messages = 0;
+  let calls = 0;
+  let errors = 0;
+  const fixLatency = [];
+  let openError = null;
+  let looks = 0;
+  let renders = 0;
+  const homemade = [];
+  let presented = false;
+  for (const s of a.steps) {
+    if (s.text.trim().length > 0) {
+      messages += 1;
+      sinceMessage = 0;
+    }
+    for (const c of s.calls) {
+      calls += 1;
+      sinceMessage += 1;
+      longestSilence = Math.max(longestSilence, sinceMessage);
+      const args = JSON.stringify(c.arguments ?? {});
+      const r = results.get(c.id);
+      const failed = r?.isError === true || /Command exited with code [1-9]|Error:|not found|No such file/i.test(textOf(r?.content ?? ''));
+      if (failed) {
+        errors += 1;
+        if (openError === null) openError = calls;
+      } else if (openError !== null) {
+        fixLatency.push(calls - openError);
+        openError = null;
+      }
+      if (c.name === 'read' && /\.(png|jpe?g|webp)/i.test(args)) looks += 1;
+      if (/motion (render|look)|snapshot|qlmanage|browser snapshot/.test(args)) renders += 1;
+      if (/(preview|runner|server|harness)[\w-]*\.(html|js|py|mjs)|http\.server|npx (serve|http-server)|python3? -m http/.test(args)) homemade.push(args.slice(0, 120));
+      if (/coordinate present/.test(args)) presented = true;
+    }
+  }
+  const last = [...a.steps].reverse().find((s) => s.text.trim().length > 0);
+  return {
+    steps: a.steps.length,
+    calls,
+    messages,
+    callsPerMessage: messages ? +(calls / messages).toFixed(1) : null,
+    longestSilence,
+    errors,
+    meanFixLatency: fixLatency.length ? +(fixLatency.reduce((x, y) => x + y, 0) / fixLatency.length).toFixed(1) : null,
+    unfixedError: openError !== null,
+    looks,
+    renders,
+    homemadeTools: homemade.length,
+    homemadeExamples: homemade.slice(0, 5),
+    presented,
+    finalMessageChars: last ? last.text.length : 0,
+  };
+}
+
 if (cmd === 'scan') {
   const [, sessionFile, out] = args;
   const entries = readSession(sessionFile);
@@ -110,6 +178,9 @@ if (cmd === 'scan') {
   writeFileSync(path.join(out, 'steps.json'), JSON.stringify(a.steps.map((s) => s.id)));
   writeFileSync(path.join(out, 'cuts.json'), JSON.stringify({ entries: a.cut, calls: a.cutCalls }, null, 1));
   writeFileSync(path.join(out, 'leaks.json'), JSON.stringify(a.leaks, null, 1));
+  const q = quality(entries, a);
+  writeFileSync(path.join(out, 'quality.json'), JSON.stringify(q, null, 1));
+  console.log(JSON.stringify(q));
   const parts = a.leaks.reduce((n, l) => ({ ...n, [l.part]: (n[l.part] ?? 0) + 1 }), {});
   console.log(
     JSON.stringify({ steps: a.steps.length, cutEntries: a.cut.length, cutCalls: a.cutCalls.length, leakyParts: a.leaks.length, byPart: parts }),
