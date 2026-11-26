@@ -74,7 +74,6 @@ import { WorkspaceLayoutToggle } from '../studio/WorkspaceLayoutToggle';
 import { useLayoutOf } from '../studio/workspace-layout';
 import { AdvancedParamsPanel } from './AdvancedParamsPanel';
 import { AskCard } from './AskCard';
-import { SessionStoppedCard } from './SessionStoppedCard';
 import { preloadFastestModel } from './auto-router';
 import { ChatComposer } from './ChatComposer';
 import { ChatThread } from './ChatThread';
@@ -93,7 +92,9 @@ import { InputNeededBanner } from './InputNeededBanner';
 import { ModuleNotice } from './ModuleNotice';
 import { OverviewPanel } from './overview/OverviewPanel';
 import { OVERVIEW_WIDTH } from './overview/overview-logic';
+import { useStepsReadout } from './overview/StepsCard';
 import { SessionSidebar } from './SessionSidebar';
+import { SessionStoppedCard } from './SessionStoppedCard';
 import { StageAnnouncer } from './StageAnnouncer';
 import { useSiteIcon } from './site-icons';
 import { TaskTray } from './TaskTray';
@@ -287,6 +288,28 @@ function CanvasTopBarControls() {
 function OverviewToggle() {
   const open = useOverviewStore((s) => s.open);
   const toggle = useOverviewStore((s) => s.toggle);
+  const setOpen = useOverviewStore((s) => s.setOpen);
+  /* The checklist moved to the overview (StepsCard): where the plan stands, in the
+     corner, one click from the list. */
+  const steps = useStepsReadout();
+  return (
+    <>
+      {steps !== null && !open ? (
+        <button
+          type="button"
+          className="pd-steps-readout pd-focusable"
+          data-testid="steps-readout"
+          onClick={() => setOpen(true)}
+        >
+          {steps}
+        </button>
+      ) : null}
+      <OverviewToggleButton open={open} toggle={toggle} />
+    </>
+  );
+}
+
+function OverviewToggleButton({ open, toggle }: { open: boolean; toggle: () => void }) {
   return (
     <Tooltip label={open ? 'Hide overview' : 'Show overview'}>
       <IconButton

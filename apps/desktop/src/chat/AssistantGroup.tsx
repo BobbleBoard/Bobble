@@ -33,6 +33,7 @@ import { withViewTransition } from './canvas/view-transition';
 import { ChainRowThumbs, type ChainVisual, VISUAL_EXT, visualKey } from './chain-visuals';
 import { liveSource, pendingDiagramArgs } from './diagram-stream';
 import { useGeneratingJob, useModel3dLive } from './GeneratingMedia';
+import { InlineChecklist } from './InlineChecklist';
 import { jobSamples, recordJobDuration } from './job-history';
 import { LiveSvgCard } from './LiveSvgCard';
 import { LongJobCard } from './LongJobCard';
@@ -172,7 +173,9 @@ function resultPictureOf(
   }
   const args = (b.arguments ?? {}) as { path?: unknown; file_path?: unknown; paths?: unknown };
   // A batch read shows its first file's picture.
-  const first = Array.isArray(args.paths) ? args.paths.find((x) => typeof x === 'string') : undefined;
+  const first = Array.isArray(args.paths)
+    ? args.paths.find((x) => typeof x === 'string')
+    : undefined;
   const p =
     typeof args.path === 'string'
       ? args.path
@@ -198,6 +201,7 @@ export function AssistantGroup({
   renderRecord,
   onRetry,
   loose,
+  checklist,
 }: {
   group: AssistantMsg[];
   resultByCallId: Map<string, ToolResultMsg>;
@@ -238,6 +242,11 @@ export function AssistantGroup({
    * nothing under the live chain.
    */
   loose?: ReactNode;
+  /**
+   * This turn holds the thread's latest working block, so the plan's checklist
+   * stands just above it (InlineChecklist; the user, 2026-11-23).
+   */
+  checklist?: boolean;
   /** Draws one presented card; the thread owns the canvas handlers it needs. */
   renderRecord?: (record: PresentedRecord) => ReactNode;
   /**
@@ -401,6 +410,8 @@ export function AssistantGroup({
    */
   const liveChain =
     streaming && lastSegment?.kind === 'chain' ? segments.length - 1 : (null as number | null);
+  /* The latest working block in this turn: where the checklist stands (just above it). */
+  const lastChain = segments.reduce((at, seg, i) => (seg.kind === 'chain' ? i : at), -1);
   const turnCalls: TurnCall[] = [];
   segments.forEach((seg, index) => {
     if (seg.kind !== 'chain') return;
@@ -915,9 +926,13 @@ export function AssistantGroup({
            * is done they go back under it. Keyed, so the move is a reorder: the
            * generating card is not remounted.
            */
+          const checklistEl =
+            checklist === true && segIndex === lastChain ? (
+              <InlineChecklist key="checklist" />
+            ) : null;
           return (
             <div key={`${groupId}-a${activityN++}`} className="flex min-w-0 flex-col gap-2">
-              {liveHere ? [cardsEl, chainEl] : [chainEl, cardsEl]}
+              {liveHere ? [cardsEl, checklistEl, chainEl] : [checklistEl, chainEl, cardsEl]}
             </div>
           );
         }),

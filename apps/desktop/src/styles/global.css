@@ -12446,3 +12446,95 @@ button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
   width: 14px;
   height: 14px;
 }
+
+/* =========================================================================
+ * THE CHECKLIST ABOVE THE WORKING BLOCK (InlineChecklist; the user, 2026-11-23:
+ * "pin it just above the latest working block with no big header"). A plain list
+ * on a raised sheet, the close button in its corner; the list's own rows carry
+ * their state. Closed, it lives in the overview's Steps card.
+ * ========================================================================= */
+.pd-inline-checklist {
+  position: relative;
+  align-self: stretch;
+}
+.pd-inline-checklist .pd-task-panel {
+  gap: 0;
+  padding: 8px 36px 8px 12px;
+  border: 1px solid var(--pd-border-default);
+  border-radius: var(--pd-radius-md);
+  box-shadow: none;
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+}
+.pd-inline-checklist .pd-task-item {
+  min-height: 22px;
+}
+.pd-inline-checklist-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pd-radius-xs);
+  background: transparent;
+  color: var(--pd-text-muted);
+  cursor: pointer;
+  transition:
+    background var(--pd-duration-fast) var(--pd-easing-standard),
+    color var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-inline-checklist-close:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+/* In the overview: the same list, flat inside the card. */
+.pd-overview-steps-list.pd-task-panel {
+  gap: 0;
+  padding: 0 6px 2px;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+}
+.pd-overview-steps-back {
+  align-self: flex-start;
+  margin: 2px 0 0 6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--pd-radius-xs);
+  background: transparent;
+  color: var(--pd-text-muted);
+  font: inherit;
+  font-size: var(--pd-font-size-caption);
+  cursor: pointer;
+}
+.pd-overview-steps-back:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+/* The top bar's "Step N of M", beside the overview toggle, while the list is there. */
+.pd-steps-readout {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--pd-radius-full);
+  background: transparent;
+  color: var(--pd-text-secondary);
+  font: inherit;
+  font-size: var(--pd-font-size-footnote);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.pd-steps-readout:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}

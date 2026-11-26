@@ -8,17 +8,10 @@
  *    It replaces the old trio — the duplicate thread working-label, the composer
  *    footer HarnessStatusCluster, and the "switching…" pill — with a single
  *    element, so there is exactly one place that shows run status.
- *  - {@link HarnessChecklistPanel} — the live task checklist the model maintains
- *    via the `update_plan` tool, pinned above the thread so the user watches items
- *    flip pending → in_progress → done with the TaskChecklist animation.
+ *  The plan's checklist is InlineChecklist (just above the latest working block)
+ *  and the overview's Steps card once that is closed.
  */
-import {
-  ContextGauge,
-  TaskChecklist,
-  type TaskChecklistItem,
-  type TaskState,
-  ToolIcon,
-} from '@bobble/ui';
+import { ContextGauge, ToolIcon } from '@bobble/ui';
 import { type CSSProperties, type ReactElement, useEffect, useRef, useState } from 'react';
 import { useLlmStore } from '../state/llm-store';
 import { useModelSelectionStore } from '../state/model-selection-store';
@@ -26,7 +19,6 @@ import { usePiStore } from '../state/pi-slice';
 import {
   CAPABILITY_LABEL,
   modelReadyStage,
-  type PlanItem,
   PREFILL_STATUS_KEY,
   PREFIX_WARM_STATUS,
   parsePrefillPercent,
@@ -34,17 +26,6 @@ import {
   showProcessing,
   useHarnessStatus,
 } from './harness-status';
-
-/** A plan longer than this starts collapsed so it doesn't crowd the thread. */
-const LONG_PLAN_THRESHOLD = 6;
-
-/** Map a plan item's status (+ roadmap flag) to a TaskChecklist state. */
-function toTaskState(item: PlanItem): TaskState {
-  if (item.roadmap === true && item.status !== 'done') return 'roadmap';
-  if (item.status === 'in_progress') return 'in-progress';
-  if (item.status === 'done') return 'done';
-  return 'pending';
-}
 
 /**
  * The processing ring (the user): a context-gauge-style circle that FILLS with the
@@ -480,31 +461,5 @@ export function ThreadStatusIndicator(): ReactElement | null {
       fading={fading}
       elapsedMs={elapsedMs}
     />
-  );
-}
-
-/**
- * The live task checklist, pinned above the thread. Renders nothing until the
- * model publishes a plan via `update_plan`.
- */
-export function HarnessChecklistPanel() {
-  const status = useHarnessStatus();
-  const plan = status?.plan;
-  if (plan === undefined || plan === null || plan.length === 0) return null;
-
-  const items: TaskChecklistItem[] = plan.map((p) => ({ label: p.text, state: toTaskState(p) }));
-
-  return (
-    <div className="mx-auto w-full max-w-[700px] px-4 pt-2" data-testid="harness-checklist">
-      <TaskChecklist
-        className="border border-border-subtle bg-surface-raised"
-        title={status?.planTitle ?? 'Plan'}
-        items={items}
-        // Round-14 #6: the pinned panel collapses to just its title header so a
-        // long plan can tuck up out of the way. Long plans start collapsed.
-        collapsible
-        defaultCollapsed={items.length > LONG_PLAN_THRESHOLD}
-      />
-    </div>
   );
 }

@@ -37,6 +37,7 @@ import { EnvironmentCard } from './EnvironmentCard';
 import { OutputsCard } from './OutputsCard';
 import { OVERVIEW_WIDTH, overviewPlacement } from './overview-logic';
 import { SourcesCard } from './SourcesCard';
+import { StepsCard } from './StepsCard';
 
 /** Longer than the width transition, so the cards stay through the slide out. */
 const EXIT_MS = 400;
@@ -189,6 +190,7 @@ export function OverviewPanel({
         <div className="pd-overview-scroll">
           {mounted ? (
             <>
+              <StepsCard />
               <EnvironmentCard />
               <ContextCard />
               <OutputsCard cwd={cwd} />

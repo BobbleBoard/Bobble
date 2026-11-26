@@ -67,7 +67,7 @@ import { useDropStore } from './composer/drop-store';
 import { pathOfFile } from './composer/file-paths';
 import { attachPlan } from './composer/incoming-files';
 import { corpChatView, corpWorkingLabel } from './corp/corp-thread-view';
-import { HarnessChecklistPanel, ThreadStatusIndicator } from './HarnessStatus';
+import { ThreadStatusIndicator } from './HarnessStatus';
 import { HeldSendCard } from './HeldSendCard';
 import { HistoryPole } from './HistoryPole';
 import { effectiveToolName } from './long-job';
@@ -891,6 +891,16 @@ export function ChatThread() {
   /* The row the live turn is writing into: the last one, when it is the
      assistant's (a user row after it means the reply has not begun). */
   const liveItemIndex = turnLive && items.at(-1)?.kind === 'assistant' ? items.length - 1 : -1;
+  /* The row holding the thread's latest working block: the plan's checklist stands
+     just above that block (InlineChecklist). */
+  const checklistItemIndex = items.reduce(
+    (at, item, i) =>
+      item.kind === 'assistant' &&
+      item.group.some((m) => m.blocks.some((b) => b.type === 'toolCall'))
+        ? i
+        : at,
+    -1,
+  );
   /*
    * Presented artefacts, bucketed by the row they were handed over after. A
    * record whose anchor is not in this thread (presented before the first
@@ -959,9 +969,9 @@ export function ChatThread() {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      {/* The live task checklist stays pinned above the scrolling transcript so
-          the user watches items flip pending → in_progress → done during a task. */}
-      <HarnessChecklistPanel />
+      {/* The plan's checklist is not pinned up here any more: it stands just above
+          the latest working block (InlineChecklist, via AssistantGroup), or in the
+          overview once closed (the user, 2026-11-23). */}
       {/* The file picker "Add files" opens while editing a message. Hidden and
           always mounted, so the click that opens it stays a user gesture. */}
       <input
@@ -1285,6 +1295,7 @@ export function ChatThread() {
                         runningToolCalls={runningToolCalls}
                         tps={streaming ? undefined : tps}
                         {...(itemIndex === liveItemIndex ? { live: true } : {})}
+                        {...(itemIndex === checklistItemIndex ? { checklist: true } : {})}
                         {...(turn !== null && turn.byCall.size > 0
                           ? { recordsByCall: turn.byCall }
                           : {})}
