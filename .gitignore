@@ -65,3 +65,6 @@ scratchpad/capture-probe/
 
 # Python bytecode from the office pipeline running in-tree
 __pycache__/
+
+# HyperFrames writes its own state beside a snapshot (absolute paths): never a target file.
+tools/harness-train/docs/targets/**/.hyperframes/
