@@ -65,11 +65,18 @@ const args = process.argv.slice(2);
 const cmd = args[0];
 const opt = (k, d = undefined) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 
+/*
+ * `--until N`: only the session's first N entries. A run stopped at the end of the
+ * turn that matters (the probe would send more "keep going" turns) can carry a
+ * trigger and a partial reply after it; both scan and build drop them the same way.
+ */
 function readSession(file) {
-  return readFileSync(file, 'utf8')
+  const all = readFileSync(file, 'utf8')
     .split('\n')
     .filter((l) => l.trim() !== '')
     .map((l) => JSON.parse(l));
+  const i = args.indexOf('--until');
+  return i >= 0 ? all.slice(0, Number(args[i + 1])) : all;
 }
 const textOf = (content) =>
   typeof content === 'string'
