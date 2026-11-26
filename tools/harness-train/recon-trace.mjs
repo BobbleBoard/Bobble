@@ -83,7 +83,18 @@ export function analyse(entries) {
     if (m.role === 'user') {
       const t = textOf(m.content).trim();
       if (userPrompt === null) userPrompt = t;
-      else if (t === TRIGGER) cut.add(e.id);
+      // startsWith: the app appends its <canvas_state> note to a user message.
+      else if (t.startsWith(TRIGGER)) {
+        cut.add(e.id);
+        /* …with the "done" reply just before it (no tool call: the end of a stage, or a
+           stop short of the finish), so the chat reads as one turn, as the dataset
+           builder does (build_dataset.mjs). */
+        const before = steps.at(-1);
+        if (before !== undefined && before.calls.length === 0 && before.hadNoCalls === true) {
+          steps.pop();
+          cut.add(before.id);
+        }
+      }
     }
     if (m.role === 'assistant') {
       const calls = (m.content ?? []).filter((c) => c.type === 'toolCall');
@@ -100,7 +111,7 @@ export function analyse(entries) {
         cut.add(e.id);
         continue;
       }
-      steps.push({ id: e.id, think, text, calls: kept.map((c) => ({ id: c.id, name: c.name, arguments: c.arguments })) });
+      steps.push({ id: e.id, think, text, calls: kept.map((c) => ({ id: c.id, name: c.name, arguments: c.arguments })), hadNoCalls: calls.length === 0 });
     }
     if (m.role === 'toolResult' && cutCalls.has(m.toolCallId)) cut.add(e.id);
   }
