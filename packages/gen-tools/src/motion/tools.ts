@@ -25,7 +25,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, totalmem } from 'node:os';
 import path from 'node:path';
 import { shareTool } from '@bobble/tool-bus';
 import type { AgentToolResult, ExtensionAPI } from '@mariozechner/pi-coding-agent';
@@ -297,7 +297,7 @@ async function renderProject(
   const out = path.join('renders', `${slugOf(name)}.mp4`);
   mkdirSync(path.join(dir, 'renders'), { recursive: true });
   localize(options, dir);
-  const args = ['render', '--quiet', '-c', entry, '-o', out];
+  const args = ['render', '--quiet', '-c', entry, '-o', out, '--workers', String(renderWorkers())];
   if (Object.keys(variables).length > 0) args.push('--variables', JSON.stringify(variables));
   const run = await runSealed(options.install, args, {
     cwd: dir,
@@ -306,6 +306,23 @@ async function renderProject(
     ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
   });
   return renderOutcome(dir, out, run);
+}
+
+/**
+ * HOW MANY CHROMES A RENDER STARTS. HyperFrames' `auto` sizes by cores and goes to its
+ * low-memory profile only at 8 GB or less. MEASURED 2026-11-26 (a 45-second halftone
+ * film on a 24 GB, 15-core Mac, beside the app, its reviewer model and a music model):
+ * the final render swapped the Mac at 37,882 pages/s, and the freeze guard killed the
+ * run in its 64th minute. One worker per 8 GB of memory, 1 to 6
+ * (BOBBLE_MOTION_WORKERS to choose).
+ */
+export function renderWorkers(
+  env: Record<string, string | undefined> = process.env,
+  memBytes: number = totalmem(),
+): number {
+  const asked = Number(env.BOBBLE_MOTION_WORKERS);
+  if (Number.isInteger(asked) && asked >= 1) return asked;
+  return Math.max(1, Math.min(6, Math.floor(memBytes / 2 ** 30 / 8)));
 }
 
 /**

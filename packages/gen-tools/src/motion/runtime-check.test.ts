@@ -52,3 +52,15 @@ describe('a project named without its motion/ folder (2026-11-26, `--project ins
     );
   });
 });
+
+describe('render workers by memory (2026-11-26, the 45-second film swapped the Mac)', () => {
+  it('starts one Chrome per 8 GB, 1 to 6, unless told', async () => {
+    const { renderWorkers } = await import('./tools.js');
+    const GB = 2 ** 30;
+    expect(renderWorkers({}, 24 * GB)).toBe(3);
+    expect(renderWorkers({}, 8 * GB)).toBe(1);
+    expect(renderWorkers({}, 4 * GB)).toBe(1);
+    expect(renderWorkers({}, 128 * GB)).toBe(6);
+    expect(renderWorkers({ BOBBLE_MOTION_WORKERS: '2' }, 24 * GB)).toBe(2);
+  });
+});
