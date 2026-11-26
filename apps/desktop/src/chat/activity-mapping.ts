@@ -842,6 +842,34 @@ function primaryArg(args: Record<string, unknown>): string | undefined {
  */
 function editDiff(args: Record<string, unknown>): DiffFileData[] | undefined {
   const path = pickPath(args) ?? 'file';
+  /*
+   * PI'S EDIT IS A BATCH: `{ path, edits: [{ oldText, newText }, …] }`. Only the single
+   * pair was read, so every edit pi made showed "+0 −0 · No line-by-line diff was
+   * captured" (SEEN 2026-11-26 in a reopened motion chat: 28 edits, none with a diff,
+   * every one carrying its pairs). Each pair is diffed on its own; a hunk line sits
+   * between them, as between the hunks of any diff.
+   */
+  if (Array.isArray(args.edits)) {
+    const pairs = (args.edits as unknown[]).filter(
+      (e): e is Record<string, unknown> => e !== null && typeof e === 'object',
+    );
+    const parts = pairs
+      .map((e) => [str(e.oldText ?? e.old_string ?? e.old), str(e.newText ?? e.new_string ?? e.new)] as const)
+      .filter(([o, n]) => o !== undefined || n !== undefined)
+      .map(([o, n]) => editDiffFile(path, o, n));
+    if (parts.length === 0) return undefined;
+    const lines = parts.flatMap((f, i) =>
+      i === 0 ? f.lines : [{ kind: 'hunk' as const, text: '…' }, ...f.lines],
+    );
+    return [
+      {
+        path,
+        added: parts.reduce((n, f) => n + (f.added ?? 0), 0),
+        deleted: parts.reduce((n, f) => n + (f.deleted ?? 0), 0),
+        lines,
+      },
+    ];
+  }
   const oldText = str(args.old_string ?? args.oldText ?? args.old ?? args.oldStr);
   const newText = str(
     args.new_string ??

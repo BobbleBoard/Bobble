@@ -1646,3 +1646,24 @@ describe('a chained CLI line is its tool row (the user, 2026-10-20)', () => {
     expect(step).toMatchObject({ kind: 'bash', label: 'Ran a command' });
   });
 });
+
+describe("pi's batch edit shows its diff", () => {
+  it('diffs every pair, counts them all, and marks where one pair ends', () => {
+    const step = mapToolStep(
+      call('e9', 'edit', {
+        path: 'motion/outro/index.html',
+        edits: [
+          { oldText: '  .glow { width: 400px; }', newText: '  .glow { width: 480px; }' },
+          { oldText: 'tl.to(a, { x: 0 }, 1.0);', newText: 'tl.to(a, { x: 0 }, 1.2);\ntl.to(b, { y: 0 }, 1.4);' },
+        ],
+      }),
+      result('e9', 'Edited motion/outro/index.html (2 changes)'),
+      false,
+    ).data as { diff?: { added?: number; deleted?: number; lines: { kind: string }[] }[] };
+    const d = step.diff?.[0];
+    expect(d).toBeDefined();
+    expect(d?.added).toBe(3);
+    expect(d?.deleted).toBe(2);
+    expect(d?.lines.filter((l) => l.kind === 'hunk')).toHaveLength(1);
+  });
+});
