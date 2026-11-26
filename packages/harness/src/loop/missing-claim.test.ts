@@ -46,6 +46,25 @@ describe('missingClaim (MEASURED 2026-11-25: "Done … Final image: fightgame_ge
     );
   });
 
+  it('accepts a path given from inside the folder the turn worked in (MEASURED 2026-11-25)', () => {
+    // Inkling rendered motion/openmind-launch/renders/openmind-launch.mp4 and said
+    // `renders/openmind-launch.mp4`; flagged, it copied the 4 MB render to a second place.
+    const turn = [
+      {
+        role: 'assistant',
+        content: [
+          { type: 'toolCall', id: 'c1', name: 'bash', arguments: { command: 'motion render motion/openmind-launch' } },
+        ],
+      },
+      result('Rendered motion/openmind-launch/renders/openmind-launch.mp4 (20.0 s)', false),
+      reply('Done: `renders/openmind-launch.mp4`, 1080p.'),
+    ];
+    const there = new Set(['/ws/motion/openmind-launch/renders/openmind-launch.mp4']);
+    expect(missingClaim(turn, '/ws', (p) => there.has(p))).toBeNull();
+    // …but not when that longer path is not on disk either.
+    expect(missingClaim(turn, '/ws', () => false)?.file).toBe('renders/openmind-launch.mp4');
+  });
+
   it('leaves a reply alone when its files are there', () => {
     expect(missingClaim([reply('Rendered to `renders/film.mp4`.')], '/ws', () => true)).toBeNull();
   });

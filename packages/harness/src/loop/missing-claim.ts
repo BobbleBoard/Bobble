@@ -74,6 +74,10 @@ export function missingClaim(
         ? file
         : path.join(root, file);
     if (exists(abs)) continue;
+    // A path given from inside the folder the turn worked in: `renders/x.mp4` for
+    // `motion/x/renders/x.mp4`.
+    if (!path.isAbsolute(file) && !file.startsWith('~/') && namedByItsTail(msgs, file, root, exists))
+      continue;
     // A bare name may live in a subfolder the reply did not spell out: only flag it
     // when the turn's own results say it was not made.
     const base = path.basename(file);
@@ -107,4 +111,45 @@ export function missingClaimNudge(m: { file: string; failure: string | null }): 
     `Your reply hands over \`${m.file}\`, but there is no such file in the workspace.${why} ` +
     'Find the step that failed, make the file, look at it, and only then say it is done.'
   );
+}
+
+/**
+ * Whether the turn made or used a file whose path ENDS with `file`, and it is there.
+ * MEASURED 2026-11-25 (Inkling, a motion graphic): the reply said
+ * `renders/openmind-launch.mp4`, short for `motion/openmind-launch/renders/…`, which the
+ * render had just written. Checked only against the workspace, it was flagged as
+ * missing, and the model copied a 4 MB render to a second place to satisfy the check.
+ * Pure but for `exists`.
+ */
+export function namedByItsTail(
+  messages: readonly unknown[],
+  file: string,
+  root: string,
+  exists: (abs: string) => boolean,
+): boolean {
+  const tail = file.replace(/^\.\//, '');
+  const esc = tail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`((?:~/|/)?[\\w.\\-/]*/)${esc}(?![\\w.\\-/])`, 'g');
+  const seen = new Set<string>();
+  for (const m of messages as { content?: unknown }[]) {
+    const parts = Array.isArray(m?.content) ? (m.content as Record<string, unknown>[]) : [];
+    const texts = [
+      textOf(m?.content),
+      ...parts.filter((b) => b?.type === 'toolCall').map((b) => JSON.stringify(b.arguments ?? {})),
+    ];
+    for (const t of texts) {
+      for (const hit of t.matchAll(re)) {
+        const prefix = hit[1] ?? '';
+        if (seen.has(prefix)) continue;
+        seen.add(prefix);
+        const abs = prefix.startsWith('~/')
+          ? path.join(homedir(), prefix.slice(2), tail)
+          : path.isAbsolute(prefix)
+            ? path.join(prefix, tail)
+            : path.join(root, prefix, tail);
+        if (exists(abs)) return true;
+      }
+    }
+  }
+  return false;
 }
