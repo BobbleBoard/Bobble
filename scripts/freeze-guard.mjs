@@ -43,6 +43,8 @@ const FREE_RESUME = Number(process.env.FREE_RESUME ?? 25);
 const FREE_KILL = Number(process.env.FREE_KILL ?? 8);
 const LAG_MS = Number(process.env.LAG_MS ?? 900);
 const PAUSE_MAX_S = Number(process.env.PAUSE_MAX_S ?? 90);
+/** Memory pressure WARNING pauses only under this much free memory (or with swapping or a stall). */
+const WARN_FREE_MAX = Number(process.env.WARN_FREE_MAX ?? 30);
 const TICK_MS = 1000;
 
 const say = (line) => {
@@ -290,7 +292,12 @@ for (;;) {
   let pause = null;
   if (swapHigh >= 3) pause = `swapping ${r.swapRate} pages/s`;
   else if (r.freePct < FREE_PAUSE) pause = `only ${r.freePct}% of memory free`;
-  else if (warnFor >= 5) pause = 'macOS memory pressure WARNING';
+  /* WARNING alone is not lag. MEASURED 2026-11-26: macOS held WARNING at 43% free, no
+     swapping and 1–2 ms stalls (the person's own apps and compressed memory, not our
+     ~3 GB), so pausing ours cleared nothing and the pause limit killed a 49-minute run.
+     The user's rule is "pause at the first lag": WARNING counts with a sign of strain. */
+  else if (warnFor >= 5 && (r.freePct < WARN_FREE_MAX || r.swapRate > 300 || stalls.length > 0))
+    pause = 'macOS memory pressure WARNING';
   else if (stalls.length >= 2) pause = `the Mac stalled twice in 10 s (last ${lag} ms)`;
   else if (gpuPinned >= 20 && close) pause = `GPU at ${r.gpu}% for 20 s with memory tight`;
 
@@ -298,7 +305,8 @@ for (;;) {
   else if (kill !== null) await killAll(`${kill} (${desc})`);
   else if (pause !== null) await stopAll(`${pause} (${desc})`);
 
-  const isCalm = r.freePct > FREE_RESUME && r.swapRate < 300 && lag < LAG_MS && r.level < 2;
+  const isCalm =
+    r.freePct > FREE_RESUME && r.swapRate < 300 && lag < LAG_MS && (r.level < 2 || r.freePct >= WARN_FREE_MAX);
   calm = isCalm ? calm + 1 : 0;
   if (paused.size > 0 && calm >= 10) resumeAll(`calm for 10 s (${desc})`);
 
