@@ -1,16 +1,12 @@
 /**
  * ENVIRONMENT — where this chat works and how: its folder and branch, the
- * model and engine answering, the effort and permission it runs at, and the
- * three switches people reach for mid-chat (vision, computer use, full access).
- *
- * Every switch is the existing setting through its existing action: Vision
- * relaunches the model exactly as the engine menu does, Computer use writes
- * the same setting as Settings, Full access goes through the project store
- * (which restarts pi, because the fence is decided at spawn).
+ * model and engine answering, the effort and permission it runs at, and, in a
+ * project folder, the full-access switch. Full access goes through the project
+ * store (which restarts pi, because the fence is decided at spawn). Vision and
+ * Computer use were here as switches too; the user (2026-11-23) took them out.
  */
 import {
   Glyph,
-  IconEye,
   IconFolder,
   IconGauge,
   IconGitBranch,
@@ -26,7 +22,6 @@ import { usePiStore } from '../../state/pi-slice';
 import { useProjectStore } from '../../state/project-store';
 import { useEffortMode, useSettingsStore } from '../../state/settings-store';
 import { effortSliderView, isSandboxCwd } from '../composer-bar-logic';
-import { useVisionSwitch } from '../EngineMenu';
 import { useHarnessStatus } from '../harness-status';
 import { OverviewCard, OverviewRow } from './OverviewCard';
 import { folderView, permissionWords } from './overview-logic';
@@ -91,9 +86,6 @@ export function EnvironmentCard() {
   const effortMode = useEffortMode();
   const effort = useSettingsStore((s) => s.settings.effort);
   const permissionMode = useSettingsStore((s) => s.settings.permissionMode);
-  const computerUse = useSettingsStore((s) => s.settings.computerUse);
-  const update = useSettingsStore((s) => s.update);
-  const vision = useVisionSwitch();
 
   const modelDetail = [model?.quant, engine !== undefined ? engineName(engine) : undefined]
     .filter((part): part is string => part !== undefined && part !== '')
@@ -143,69 +135,33 @@ export function EnvironmentCard() {
           testid="overview-permission"
         />
       </div>
-      <div className="pd-overview-divider" aria-hidden />
-      <div className="pd-overview-rows">
-        <OverviewRow
-          icon={<IconEye size={16} />}
-          text="Vision"
-          sub={
-            vision.switching
-              ? 'Relaunching the model…'
-              : vision.noVision
-                ? 'This model can’t see pictures'
-                : 'Lets the model see pictures'
-          }
-          control={
-            <Switch
-              size="sm"
-              checked={vision.shownOn}
-              disabled={vision.switching || vision.noVision}
-              aria-label="Vision"
-              data-testid="overview-vision-switch"
-              onCheckedChange={(on) => void vision.setVision(on)}
-            />
-          }
-          disabled={vision.noVision}
-          testid="overview-vision"
-        />
-        <OverviewRow
-          icon={<Glyph name="computerUse" size={16} />}
-          text="Computer use"
-          sub="Clicks and types in your apps"
-          control={
-            <Switch
-              size="sm"
-              checked={computerUse.enabled}
-              aria-label="Computer use"
-              data-testid="overview-computer-use-switch"
-              onCheckedChange={(on) =>
-                void update({ computerUse: { ...computerUse, enabled: on } })
+      {/* Vision and Computer use are not here (the user, 2026-11-23: "they aren't
+          useful" in the overview); both stay in Settings and the engine menu.
+          Full access belongs to a project folder — there is nothing to grant it to
+          in a chat without one, so the row is not offered there. */}
+      {activeProjectId !== null && !sandbox ? (
+        <>
+          <div className="pd-overview-divider" aria-hidden />
+          <div className="pd-overview-rows">
+            <OverviewRow
+              icon={<IconKey size={16} />}
+              text="Full access"
+              sub="Reaches beyond this folder"
+              control={
+                <Switch
+                  size="sm"
+                  className="pd-overview-switch--danger"
+                  checked={fullAccess}
+                  aria-label="Full access"
+                  data-testid="overview-full-access-switch"
+                  onCheckedChange={(on) => void setFullAccess(on)}
+                />
               }
+              testid="overview-full-access"
             />
-          }
-          testid="overview-computer-use"
-        />
-        {/* Full access belongs to a project folder — there is nothing to grant
-            it to in a chat without one, so the row is not offered there. */}
-        {activeProjectId !== null && !sandbox ? (
-          <OverviewRow
-            icon={<IconKey size={16} />}
-            text="Full access"
-            sub="Reaches beyond this folder"
-            control={
-              <Switch
-                size="sm"
-                className="pd-overview-switch--danger"
-                checked={fullAccess}
-                aria-label="Full access"
-                data-testid="overview-full-access-switch"
-                onCheckedChange={(on) => void setFullAccess(on)}
-              />
-            }
-            testid="overview-full-access"
-          />
-        ) : null}
-      </div>
+          </div>
+        </>
+      ) : null}
     </OverviewCard>
   );
 }

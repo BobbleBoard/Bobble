@@ -5,9 +5,9 @@
  *
  * No model: main is made to broadcast the status a running Spark sends
  * (serving, no vision, blind because of the model) over the app's own event
- * channel, so the row is the real one fed the real shape. Shoots the Overview's
- * Vision row and the engine menu's, then the same under a model that sees, and
- * reads the icon's, the words' and the switch's opacity. Hidden window.
+ * channel, so the row is the real one fed the real shape. Shoots the engine
+ * menu's Vision row (the Overview's was removed, 2026-11-25), then the same under
+ * a model that sees, and reads the words' and the switch's opacity. Hidden window.
  *
  *   TAG=before|after THEME=light|dark node tests/e2e/vision-unavailable-look.mjs
  */
@@ -69,51 +69,39 @@ const read = (sel, parts) =>
 
 try {
   await page.evaluate((t) => window.__pi_theme?.().setMode(t), THEME);
-  await page.waitForSelector('[data-testid="overview-toggle"]', { timeout: 20_000 });
+  /* The Overview's Vision row is gone (the user, 2026-11-23: "they aren't useful");
+     the engine menu's row is where the switch lives now, so that is what this checks. */
+  await page.waitForSelector('[data-testid="engine-menu-button"]', { timeout: 20_000 });
   await broadcast(false);
-  if ((await page.$('[data-testid="overview-panel"][data-open="true"]')) === null) {
-    await page.click('[data-testid="overview-toggle"]');
-  }
-  await page.waitForSelector('[data-testid="overview-vision"]', { timeout: 5000 });
-  await sleep(500);
-  const ov = '[data-testid="overview-vision"]';
-  const ovParts = {
-    icon: '.pd-overview-row-icon',
-    main: '.pd-overview-row-main',
-    switch: '.pd-switch',
-  };
-  await shot('overview-blind', ov);
-  const blind = await read(ov, ovParts);
-
-  await page.click('[data-testid="engine-menu-button"]');
-  await page.waitForSelector('[data-testid="engine-vision"]', { timeout: 5000 });
-  await sleep(400);
   const ev = '[data-testid="engine-vision"]';
   const evParts = { words: '.pd-engine-vision-text', switch: '.pd-switch' };
-  await shot('engine-blind', ev);
-  const engineBlind = await read(ev, evParts);
-  await page.keyboard.press('Escape');
-  await sleep(300);
-
+  const readEngine = async (label) => {
+    await page.click('[data-testid="engine-menu-button"]');
+    await page.waitForSelector(ev, { timeout: 5000 });
+    await sleep(400);
+    await shot(label, ev);
+    const r = await read(ev, evParts);
+    await page.keyboard.press('Escape');
+    await sleep(300);
+    return r;
+  };
+  const engineBlind = await readEngine('engine-blind');
   await broadcast(true);
-  await shot('overview-sees', ov);
-  const sees = await read(ov, ovParts);
+  const engineSees = await readEngine('engine-sees');
+  check(
+    (await page.$('[data-testid="overview-vision"]')) === null,
+    'the Overview has no Vision row',
+  );
 
-  console.log(JSON.stringify({ blind, engineBlind, sees }));
+  console.log(JSON.stringify({ engineBlind, engineSees }));
   writeFileSync(
     path.join(OUT, `${THEME}-read.json`),
-    JSON.stringify({ blind, engineBlind, sees }, null, 1),
+    JSON.stringify({ engineBlind, engineSees }, null, 1),
   );
-  check(/can.t see pictures/.test(blind?.text ?? ''), `the blind row says so: ${blind?.text}`);
-  check(blind?.switch === 0.5, `the switch greys: ${blind?.switch}`);
+  check(engineBlind?.words === 0.5, `the engine menu's row greys: ${engineBlind?.words}`);
   check(
-    blind?.icon === 0.5 && blind?.main === 0.5,
-    `the icon and both lines grey with it: icon ${blind?.icon} words ${blind?.main}`,
-  );
-  check(engineBlind?.words === 0.5, `the engine menu's row greys too: ${engineBlind?.words}`);
-  check(
-    sees?.icon === 1 && sees?.main === 1 && sees?.switch === 1,
-    `under a model that sees, nothing is grey: ${JSON.stringify(sees)}`,
+    engineSees?.words === 1 && engineSees?.switch === 1,
+    `under a model that sees, nothing is grey: ${JSON.stringify(engineSees)}`,
   );
 } finally {
   await finish();
