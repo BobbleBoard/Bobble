@@ -68,6 +68,7 @@ export const RENDER_CONTRACT = [
   '- Every timed element has class="clip", data-start and data-duration (seconds), and shows over [start, start + duration).',
   '- One paused GSAP timeline, tweens placed at absolute seconds (tl.fromTo(el, {...}, {...}, 2.4)), registered LAST: window.__timelines["main"] = tl.',
   '- three.js, canvas or p5: draw the frame from the time in an "hf-seek" listener: window.addEventListener("hf-seek", (e) => renderAt(e.detail.time)); call renderAt(0) once. No requestAnimationFrame loop.',
+  '- The renderer seeks the timeline itself: never call tl.render(), tl.seek(), tl.time(t) or tl.progress(p) in the page (in an hf-seek listener that puts every tween back to its start). A listener only draws what is not a tween, such as typed text, from e.detail.time.',
   '- No Date.now(), no unseeded Math.random() (use a seeded PRNG such as mulberry32), no timers, no repeat: -1 (finite repeats only), no network.',
   '- Animate transforms and opacity, not left/top/width/height; never tween display or visibility on a .clip (animate a child).',
   '- Assets by root-relative path (assets/...).',

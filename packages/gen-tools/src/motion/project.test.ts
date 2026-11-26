@@ -83,6 +83,8 @@ describe('a video the model writes itself', () => {
     expect(RENDER_CONTRACT).toContain('hf-seek');
     expect(RENDER_CONTRACT).toContain('window.__timelines["main"] = tl');
     expect(RENDER_CONTRACT).toMatch(/Math\.random/);
+    // 2026-11-26: an hf-seek listener calling tl.render() put every tween back to its start.
+    expect(RENDER_CONTRACT).toContain('never call tl.render()');
   });
 });
 
