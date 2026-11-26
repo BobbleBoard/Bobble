@@ -207,6 +207,16 @@ export type CoreInvokeMap = {
    * new theme (src/chat/theme-cascade.ts).
    */
   'app:capture-window': { request: undefined; response: { dataUrl: string } | null };
+  /**
+   * The window's answer to `app:pause-for-quit` (D22): the chat it paused, or null when
+   * nothing was running. Main writes it down (quit-pause.ts) and lets the quit go on.
+   */
+  'app:quit-paused': { request: { sessionFile: string | null }; response: { ok: boolean } };
+  /** At launch: the chat the last quit paused, once (then it is gone), or null. */
+  'app:take-quit-paused': {
+    request: undefined;
+    response: { sessionFile: string; at: number } | null;
+  };
 };
 
 // ---------------------------------------------------------------------------
@@ -1381,6 +1391,8 @@ export const APP_INVOKE_CHANNELS = [
   'app:set-theme-source',
   'app:cursor-point',
   'app:capture-window',
+  'app:quit-paused',
+  'app:take-quit-paused',
   ...FS_INVOKE_CHANNELS,
   ...ATTACHMENTS_INVOKE_CHANNELS,
   ...LLM_INVOKE_CHANNELS,
@@ -1454,6 +1466,11 @@ export type AppEventMap = {
   'app:accelerator': { action: 'close-tab' | 'soft-reload' };
   /** The user clicked an OS notification — open the chat it was about. */
   'app:notification-click': { sessionFile: string };
+  /**
+   * The app is quitting (D22): pause the reply that is running, the way the pause
+   * button does, and answer with `app:quit-paused`. Main waits a moment for it.
+   */
+  'app:pause-for-quit': { at: number };
   /** Inference supervisor state (server/model/TPS) for the composer footer. */
   'llm:status': LlmStatus;
   /**

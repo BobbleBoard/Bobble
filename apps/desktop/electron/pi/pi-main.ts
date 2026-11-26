@@ -622,6 +622,8 @@ function registerAll(handlers: PiSessionHandlers<WebContents>): void {
 export function registerPiIpc(
   opts: {
     extraTeardown?: () => Promise<void>;
+    /** Before any pi is disposed on quit: the window pauses its running reply (D22). */
+    beforeQuitDispose?: () => Promise<void>;
     /** The app window subagents run under (spawn_subagent → app bridge). When
      * given, the subagent socket bridge stands up + publishes its env before the
      * first pi spawn, so the child's harness routes spawn_subagent to the app. */
@@ -740,5 +742,6 @@ export function registerPiIpc(
     },
     graceMs: KILL_GRACE_MS,
     extraTeardown: opts.extraTeardown,
+    ...(opts.beforeQuitDispose !== undefined ? { beforeDispose: opts.beforeQuitDispose } : {}),
   });
 }

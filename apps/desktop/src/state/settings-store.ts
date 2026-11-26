@@ -54,6 +54,7 @@ const DEFAULTS: DesktopSettings = {
   promptStyle: 'minimal',
   canvasFollowsWork: false,
   autoResume: true,
+  showPauseButton: true,
   showComputerUseStatusPill: true,
   /*
    * ON BY DEFAULT — and they now MEAN something.

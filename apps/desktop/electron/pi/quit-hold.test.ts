@@ -174,3 +174,46 @@ describe('installPiQuitHold', () => {
     expect(app.exits).toBe(1);
   });
 });
+
+/*
+ * D22 (the user, 2026-11-26): quitting mid-reply pauses it first. The pause runs
+ * while pi is still there; nothing is disposed until it is done.
+ */
+describe('installPiQuitHold — the pause before the teardown', () => {
+  it('waits for beforeDispose, then disposes and exits', async () => {
+    const app = new FakeApp();
+    const bridge = new FakeBridge();
+    const disposeAll = vi.fn(() => bridge.exit());
+    let release: () => void = () => undefined;
+    const paused = new Promise<void>((r) => {
+      release = r;
+    });
+    installPiQuitHold(app, {
+      bridges: () => [bridge],
+      disposeAll,
+      graceMs: GRACE_MS,
+      beforeDispose: () => paused,
+    });
+    expect(app.emitBeforeQuit().prevented).toBe(true);
+    await Promise.resolve();
+    expect(disposeAll).not.toHaveBeenCalled();
+    release();
+    await vi.waitFor(() => expect(app.exits).toBe(1));
+    expect(disposeAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('a pause that throws still lets the quit through', async () => {
+    const app = new FakeApp();
+    const bridge = new FakeBridge();
+    const disposeAll = vi.fn(() => bridge.exit());
+    installPiQuitHold(app, {
+      bridges: () => [bridge],
+      disposeAll,
+      graceMs: GRACE_MS,
+      beforeDispose: () => Promise.reject(new Error('window gone')),
+    });
+    app.emitBeforeQuit();
+    await vi.waitFor(() => expect(app.exits).toBe(1));
+    expect(disposeAll).toHaveBeenCalledTimes(1);
+  });
+});

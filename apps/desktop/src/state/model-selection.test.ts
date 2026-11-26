@@ -55,6 +55,7 @@ const base: DesktopSettings = {
   promptStyle: 'minimal',
   canvasFollowsWork: false,
   autoResume: true,
+  showPauseButton: true,
   showComputerUseStatusPill: true,
   engineLaunch: {},
   portableKnobs: {},

@@ -37,6 +37,12 @@ export interface QuitHoldOptions {
    * bridge is alive — because these children outlive the per-window pi bridges.
    */
   extraTeardown?: () => Promise<void>;
+  /**
+   * Runs FIRST, before any pi is disposed: the window pauses the reply it is running
+   * (D22, quit-pause.ts) while pi is still there to stop it cleanly. Must resolve; it
+   * is bounded by its own cap and never takes the quit down.
+   */
+  beforeDispose?: () => Promise<void>;
 }
 
 export function installPiQuitHold(app: QuitHoldApp, opts: QuitHoldOptions): void {
@@ -52,6 +58,21 @@ export function installPiQuitHold(app: QuitHoldApp, opts: QuitHoldOptions): void
     }
     event.preventDefault();
     quitting = true;
+    if (opts.beforeDispose === undefined) {
+      teardown(survivors);
+      return;
+    }
+    let first: Promise<void>;
+    try {
+      first = opts.beforeDispose();
+    } catch {
+      first = Promise.resolve();
+    }
+    // Who is alive is asked again after the pause: a pi may have gone meanwhile.
+    void first.catch(() => undefined).then(() => teardown(opts.bridges().filter((b) => b.alive)));
+  });
+
+  function teardown(survivors: QuitHoldBridge[]): void {
     const exits = survivors.map((b) => b.whenExited());
     opts.disposeAll();
     // `extraTeardown` must never take down the quit: a synchronous throw or a
@@ -71,5 +92,5 @@ export function installPiQuitHold(app: QuitHoldApp, opts: QuitHoldOptions): void
       // exit(), not quit(): quit() would re-enter before-quit.
       app.exit();
     });
-  });
+  }
 }

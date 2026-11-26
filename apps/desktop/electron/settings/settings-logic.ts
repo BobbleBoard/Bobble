@@ -154,6 +154,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   promptStyle: 'minimal',
   canvasFollowsWork: false,
   autoResume: true,
+  showPauseButton: true,
   showComputerUseStatusPill: true,
   // Training is the one capability off by default: nothing shows it until its
   // view ships (TR-5), and then it is something a person turns on.
@@ -436,6 +437,7 @@ export function clampSettings(raw: unknown): DesktopSettings {
     promptStyle: oneOf(o.promptStyle, PROMPT_STYLES, d.promptStyle),
     canvasFollowsWork: bool(o.canvasFollowsWork, d.canvasFollowsWork),
     autoResume: bool(o.autoResume, d.autoResume),
+    showPauseButton: bool(o.showPauseButton, d.showPauseButton),
     showComputerUseStatusPill: bool(o.showComputerUseStatusPill, d.showComputerUseStatusPill),
     // 0 and negatives mean "derive one from the machine", which is what absent
     // means too — so they normalise to the same thing rather than to a promise

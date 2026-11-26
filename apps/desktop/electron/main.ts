@@ -53,13 +53,13 @@ import { createStallLog } from './diagnostics/stall-log';
 import { registerEditorIpc } from './editor/editor-main';
 import { registerExplainIpc } from './explain/explain-main';
 import { fsHandlers } from './fs-handlers';
+import { stopDecisionServer } from './gen/decision-model';
 import {
   disposeGen,
   type GenQueueControl,
   registerGenCatalogIpc,
   registerGenIpc,
 } from './gen/gen-manager';
-import { stopDecisionServer } from './gen/decision-model';
 import type { GenModulesManager } from './gen/gen-modules';
 import { createGenModules } from './gen/gen-modules-main';
 import { pausables, startGuardian } from './gen/guardian-main';
@@ -98,6 +98,7 @@ import { registerOfficeIpc } from './office/office-ipc';
 import { createScheduledRunBridge, registerPiIpc } from './pi/pi-main';
 import { registerProjectIpc } from './project/project-main';
 import { registerQuickPanel } from './quick/quick-main';
+import { createQuitPauser, takeQuitPaused, writeQuitPaused } from './quit-pause';
 import { createRendererRecovery } from './renderer-recovery';
 import { registerScheduledHandlers } from './scheduled/scheduled-main';
 import {
@@ -178,6 +179,8 @@ const HARNESS_DIR = resolveBundledPackageAsset('canvas', 'harness');
 registerCanvasSchemesAsPrivileged();
 
 let mainWindow: BrowserWindow | null = null;
+/** The quit's wait for the window to pause its running reply (D22, quit-pause.ts). */
+const quitPauser = createQuitPauser(2500);
 let canvasPopoutWindow: BrowserWindow | null = null;
 /** The gen modules manager, once the generation block below has made it. */
 let genModulesRef: GenModulesManager | null = null;
@@ -863,6 +866,19 @@ function registerAppIpc(): void {
         else win.webContents.reload();
         return { ok: true };
       },
+      'app:quit-paused': (req) => {
+        const file = req?.sessionFile;
+        if (typeof file === 'string' && file !== '') {
+          try {
+            writeQuitPaused({ sessionFile: file, at: Date.now() });
+          } catch (error) {
+            log.warn('quit-paused write failed', { error: String(error) });
+          }
+        }
+        quitPauser.answer();
+        return { ok: true };
+      },
+      'app:take-quit-paused': () => takeQuitPaused(),
       'app:set-theme-source': (req) => {
         const source = req?.source;
         if (source !== 'system' && source !== 'dark' && source !== 'light') return { ok: false };
@@ -1417,6 +1433,16 @@ if (!hasSingleInstanceLock) {
     });
     registerPiIpc({
       extraTeardown: reapChildProcesses,
+      /* Quitting mid-reply pauses it first (D22, quit-pause.ts): the window pauses
+         what it runs while pi is still there, names the chat, and the next launch
+         carries it on. A window that does not answer holds the quit 2.5 s at most. */
+      beforeQuitDispose: () =>
+        quitPauser.pause(() => {
+          const win = mainWindow;
+          if (win === null || win.isDestroyed()) return false;
+          events.send(win.webContents, 'app:pause-for-quit', { at: Date.now() });
+          return true;
+        }),
       // The window subagents run under: spawn_subagent routes to the app bridge,
       // which spawns each subagent as its own pi + streams it to the dropdown.
       getWindow: () => (mainWindow !== null ? mainWindow.webContents : null),

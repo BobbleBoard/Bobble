@@ -225,12 +225,16 @@ export function connectPi(): () => void {
   });
 
   const unsubscribeStopped = watchStoppedTurns();
+  const unsubscribeQuit = window.piDesktop.onEvent('app:pause-for-quit', () => {
+    void pauseForQuit();
+  });
 
   disconnect = () => {
     unsubscribe();
     unsubscribeQueue();
     unsubscribeSession();
     unsubscribeStopped();
+    unsubscribeQuit();
     disconnect = null;
   };
   return disconnect;
@@ -1428,6 +1432,86 @@ function noteSettledTurn(file: string): void {
     },
   });
   scheduleAutoResume();
+}
+
+/*
+ * ── Quitting mid-reply (D22, the user 2026-11-26) ────────────────────────────
+ *
+ * "Closing an app mid session should gracefully pause it and then resume (same
+ * functionality as the pause/resume button we have) automatically." Main holds the
+ * quit and asks (quit-pause.ts); the reply running here — on screen or in the
+ * background — is paused the way the button pauses it, so what it wrote so far is
+ * kept in the chat, and the chat is named back to main. The next launch opens that
+ * chat with the "Session stopped" card, and it carries on by itself after the usual
+ * short wait unless auto-resume is off (Settings → Agent, or the card's own switch).
+ */
+
+/** How long the quit waits for the stopped reply to land in the chat file. */
+const QUIT_SETTLE_MS = 1500;
+
+function settledWithin(done: () => boolean, ms: number): Promise<void> {
+  if (done()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const finish = (): void => {
+      clearTimeout(timer);
+      off();
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    const off = usePiStore.subscribe(() => {
+      if (done()) finish();
+    });
+  });
+}
+
+async function pauseForQuit(): Promise<void> {
+  const s = usePiStore.getState();
+  const bg = s.bgRun?.streaming === true ? s.bgRun : null;
+  const viewedRunning = s.agent.isStreaming || s.promptInFlight || s.resuming;
+  const file =
+    bg !== null ? bg.sessionFile : viewedRunning ? (s.session?.sessionFile ?? null) : null;
+  if (file !== null && file !== '') {
+    try {
+      // A reply on screen pauses as the button does; a background one is stopped
+      // in pi the same way (pausePi records the pause for the chat on screen).
+      if (bg === null) await pausePi('user');
+      else await window.piDesktop.invoke('pi:abort', undefined);
+    } catch {
+      /* the quit goes on regardless */
+    }
+    await settledWithin(() => {
+      const t = usePiStore.getState();
+      return !t.agent.isStreaming && t.bgRun?.streaming !== true && !t.resuming;
+    }, QUIT_SETTLE_MS);
+  }
+  await window.piDesktop
+    .invoke('app:quit-paused', { sessionFile: file === '' ? null : file })
+    .catch(() => undefined);
+}
+
+/** The chat the last quit paused, opened again: the stopped card, and on by itself. */
+export function noteQuitPaused(file: string): void {
+  const s = usePiStore.getState();
+  if (s.session?.sessionFile !== file) return;
+  if (s.agent.isStreaming || s.promptInFlight || s.resuming) return;
+  usePiStore.setState({
+    pausedChat: {
+      sessionFile: file,
+      userText: lastUserText(s.messages),
+      reason: 'interrupted',
+      why: 'Bobble was closed during this reply.',
+    },
+  });
+  scheduleAutoResume();
+}
+
+/** At launch: open the chat the last quit paused (once), and carry it on. */
+export async function reopenQuitPausedChat(): Promise<void> {
+  const rec = await window.piDesktop.invoke('app:take-quit-paused', undefined).catch(() => null);
+  if (rec === null || rec === undefined) return;
+  const opened = await switchSession(rec.sessionFile);
+  if (!opened.ok) return;
+  noteQuitPaused(rec.sessionFile);
 }
 
 /** A chat just opened: an unfinished last turn shows the card (and waits). */

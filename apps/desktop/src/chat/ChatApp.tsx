@@ -60,6 +60,7 @@ import { useOverviewStore } from '../state/overview-store';
 import {
   getModels,
   newSession,
+  reopenQuitPausedChat,
   setSessionName,
   startPi,
   switchSession,
@@ -626,6 +627,8 @@ export function ChatApp({
         return startPi(cwd !== undefined && cwd !== null ? { cwd } : {});
       })
       .then(() => applySavedHarnessConfig())
+      // A chat the last quit paused mid-reply comes back on screen and carries on (D22).
+      .then(() => reopenQuitPausedChat())
       .then(() => preloadFastestModel());
   }, []);
 

@@ -444,6 +444,11 @@ export interface DesktopSettings extends FeatureSettings {
    */
   autoResume: boolean;
   /**
+   * The composer's Pause beside Stop while a reply is written (D22, the user
+   * 2026-11-26: a setting that hides the pause button). On by default.
+   */
+  showPauseButton: boolean;
+  /**
    * Draw the status pill beside the phantom cursor during computer use.
    *
    * The user: "remove the pill entirely via a setting 'show computer use status
@@ -625,6 +630,7 @@ export interface DesktopSettingsPatch extends FeatureSettingsPatch {
   promptStyle?: PromptStyle;
   canvasFollowsWork?: boolean;
   autoResume?: boolean;
+  showPauseButton?: boolean;
   /** Full replacement per engine id; an absent id keeps its current config. */
   engineLaunch?: EngineLaunchSettings;
   portableKnobs?: Record<string, EngineFlagValue>;
