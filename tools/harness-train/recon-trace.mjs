@@ -50,12 +50,32 @@ const textOf = (content) =>
     : (content ?? []).map((c) => (c.type === 'text' ? c.text : '')).join('');
 const pad = (n) => String(n).padStart(3, '0');
 
+/**
+ * The brief promises the model that text inside <aside>…</aside> in its thinking is
+ * cut, so it can compare with the hidden pictures there. An aside left open runs to
+ * the end of the part. Returns the cleaned text and how many asides went.
+ */
+export function stripAsides(t) {
+  let n = 0;
+  const out = t
+    .replace(/<aside>[\s\S]*?(?:<\/aside>|$)/gi, () => {
+      n += 1;
+      return '';
+    })
+    .replace(/<\/aside>/gi, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return { text: out, asides: n };
+}
+
 /** Steps, cuts and leaks of a run. Pure over the entries. */
 export function analyse(entries) {
   const cut = new Set();
   const cutCalls = new Set();
   const steps = [];
   let userPrompt = null;
+  let asides = 0;
   for (const e of entries) {
     const m = e.message;
     if (e.type === 'custom' && e.customType === 'harness/loop' && e.data?.cause === 'reconstruct-too-much') cut.add(e.id);
@@ -70,8 +90,11 @@ export function analyse(entries) {
       const dropped = calls.filter((c) => TOUCHES_REFERENCE.test(JSON.stringify(c.arguments ?? {})));
       for (const c of dropped) cutCalls.add(c.id);
       const kept = calls.filter((c) => !cutCalls.has(c.id));
-      const think = (m.content ?? []).filter((c) => c.type === 'thinking').map((c) => c.thinking).join('\n\n');
-      const text = (m.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join('\n\n');
+      const th = stripAsides((m.content ?? []).filter((c) => c.type === 'thinking').map((c) => c.thinking).join('\n\n'));
+      const tx = stripAsides((m.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join('\n\n'));
+      asides += th.asides + tx.asides;
+      const think = th.text;
+      const text = tx.text;
       // A step whose every call was cut and that says nothing goes whole, thinking too.
       if (calls.length > 0 && kept.length === 0 && text.trim() === '') {
         cut.add(e.id);
@@ -93,7 +116,7 @@ export function analyse(entries) {
     const hits = [...a.matchAll(new RegExp(LEAK.source, 'gi'))].map((h) => h[0]);
     if (hits.length > 0) leaks.push({ step: i, id: s.id, part: 'calls', hits: [...new Set(hits.map((h) => h.toLowerCase()))] });
   }
-  return { userPrompt, steps, cut: [...cut], cutCalls: [...cutCalls], leaks };
+  return { userPrompt, steps, cut: [...cut], cutCalls: [...cutCalls], leaks, asides };
 }
 
 /**
@@ -141,7 +164,10 @@ export function quality(entries, a) {
       }
       if (c.name === 'read' && /\.(png|jpe?g|webp)/i.test(args)) looks += 1;
       if (/motion (render|look)|snapshot|qlmanage|browser snapshot/.test(args)) renders += 1;
-      if (/(preview|runner|server|harness)[\w-]*\.(html|js|py|mjs)|http\.server|npx (serve|http-server)|python3? -m http/.test(args)) homemade.push(args.slice(0, 120));
+      // Only the file a call writes or the command it runs: a composition's own text
+      // mentioning a "preview" is not a home-made tool.
+      const where = String(c.arguments?.path ?? c.arguments?.file_path ?? c.arguments?.command ?? '');
+      if (/(preview|runner|server|harness)[\w-]*\.(html|js|py|mjs)\b|http\.server|npx (serve|http-server)|python3? -m http/.test(where)) homemade.push(where.split('\n')[0].slice(0, 80));
       if (/coordinate present/.test(args)) presented = true;
     }
   }
@@ -183,7 +209,7 @@ if (cmd === 'scan') {
   console.log(JSON.stringify(q));
   const parts = a.leaks.reduce((n, l) => ({ ...n, [l.part]: (n[l.part] ?? 0) + 1 }), {});
   console.log(
-    JSON.stringify({ steps: a.steps.length, cutEntries: a.cut.length, cutCalls: a.cutCalls.length, leakyParts: a.leaks.length, byPart: parts }),
+    JSON.stringify({ steps: a.steps.length, cutEntries: a.cut.length, cutCalls: a.cutCalls.length, asides: a.asides, leakyParts: a.leaks.length, byPart: parts }),
   );
 }
 
