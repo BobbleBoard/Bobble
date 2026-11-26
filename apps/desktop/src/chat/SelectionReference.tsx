@@ -97,7 +97,7 @@ export function SelectionReference(): JSX.Element | null {
           setPlace(null);
         }}
       >
-        <Glyph name="reference" size={15} />
+        <Glyph name="reference" size={18} />
         Reference
       </button>
     </div>,

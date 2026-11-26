@@ -353,12 +353,11 @@ export const GLYPHS = {
       'M9 6.65032C9 6.65032 15.9383 6.10759 16.9154 7.08463C17.8924 8.06167 17.3496 15 17.3496 15M16.5 7.5L6.5 17.5',
     ),
   ],
-  /** Reference a passage: the curvy up-and-right arrow (Hugeicons arrow-move-up-right). */
+  /** Reference a passage: the hook from top left round to centre right (Hugeicons
+   *  corner-down-right), the send key's ↵ (corner-down-left) mirrored (D25). */
   reference: [
-    P(
-      'M4 21V18.9231C4 16.9221 4 15.9217 4.14533 15.0846C4.94529 10.4765 8.90656 6.86243 13.9574 6.13259C14.8749 6 16.8068 6 19 6',
-    ),
-    P('M17 3C17.6068 3.58984 20 5.15973 20 6C20 6.84027 17.6068 8.41016 17 9'),
+    P('M19 15H12C8.22876 15 6.34315 15 5.17157 13.8284C4 12.6569 4 10.7712 4 7V4'),
+    P('M15 20C15 20 20 16.3176 20 15C20 13.6824 15 10 15 10'),
   ],
   /** Markup's words (Hugeicons text). */
   text: [
