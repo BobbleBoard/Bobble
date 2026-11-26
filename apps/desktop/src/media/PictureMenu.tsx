@@ -11,17 +11,11 @@
  * taken away from other elements. A picture is an <img> whose source is a file the app
  * serves (pd-file://) or pixels (data:image/…); the menu is the app's own dropdown.
  */
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  IconChat,
-  IconCopy,
-} from '@bobble/ui';
+import { DropdownMenuItem, IconChat, IconCopy } from '@bobble/ui';
 import { type JSX, useEffect, useState } from 'react';
 import { pdFilePath } from '../chat/thread-media';
 import { copyFile } from './media-actions';
+import { PointerMenu } from './PointerMenu';
 import { sendToChat } from './send-to-chat';
 
 interface Target {
@@ -68,45 +62,25 @@ export function PictureMenu(): JSX.Element | null {
 
   if (target === null) return null;
   return (
-    <DropdownMenu
-      open
-      modal={false}
-      onOpenChange={(open) => {
-        if (!open) setTarget(null);
-      }}
-    >
-      <DropdownMenuTrigger asChild>
-        <span
-          aria-hidden="true"
-          style={{ position: 'fixed', left: target.x, top: target.y, width: 0, height: 0 }}
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        side="bottom"
-        sideOffset={2}
-        data-testid="picture-menu"
-        className="pd-picture-menu"
+    <PointerMenu at={target} onClose={() => setTarget(null)} testid="picture-menu">
+      <DropdownMenuItem
+        icon={<IconCopy size={15} />}
+        onSelect={() => {
+          void fileFor(target).then((path) => (path !== null ? copyFile(path) : false));
+        }}
       >
-        <DropdownMenuItem
-          icon={<IconCopy size={15} />}
-          onSelect={() => {
-            void fileFor(target).then((path) => (path !== null ? copyFile(path) : false));
-          }}
-        >
-          Copy
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          icon={<IconChat size={15} />}
-          onSelect={() => {
-            void fileFor(target).then((path) => {
-              if (path !== null) void sendToChat({ path, name: target.name, kind: 'image' });
-            });
-          }}
-        >
-          Attach in chat
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        Copy
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        icon={<IconChat size={15} />}
+        onSelect={() => {
+          void fileFor(target).then((path) => {
+            if (path !== null) void sendToChat({ path, name: target.name, kind: 'image' });
+          });
+        }}
+      >
+        Attach in chat
+      </DropdownMenuItem>
+    </PointerMenu>
   );
 }

@@ -4480,6 +4480,16 @@ button.pd-tray-head:hover,
 .pd-media-bigplay:active {
   transform: translate(-50%, -50%) scale(0.97);
 }
+/* On the card a little smaller (D19, the user 2026-11-26): at 54 px the triangle
+   filled the middle of a thread-width clip. The expanded stage keeps the big one. */
+.pd-media-frame .pd-media-bigplay {
+  width: 70px;
+  height: 70px;
+}
+.pd-media-frame .pd-media-bigplay > svg {
+  width: 44px;
+  height: 44px;
+}
 
 /*
  * THE FLOATING TIMELINE. No bar, no slab — it lies on the clip near the bottom

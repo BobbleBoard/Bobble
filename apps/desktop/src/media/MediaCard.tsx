@@ -24,6 +24,8 @@
  * behind it — so it reads as looking closer at something rather than leaving.
  */
 import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   IconCheck,
   IconCopy,
   IconExpand,
@@ -43,7 +45,9 @@ import { ModelSurface } from './ModelSurface';
 import { copyFile, exportFile, startFileDrag } from './media-actions';
 import { shapeOf, wasShown } from './media-shapes';
 import { createModelView, type ModelView } from './model-view';
+import { type PointerAt, PointerMenu } from './PointerMenu';
 import { ImageViewer } from './picture-viewer';
+import { sendToChat } from './send-to-chat';
 import { type MediaLoad, useMediaLoad } from './use-media-load';
 import { VideoSurface } from './VideoSurface';
 
@@ -108,14 +112,15 @@ function Surface({
  * along one diagonal say the thing is about to grow, where a four-corner bracket
  * says "crop". They lie on the picture, so .pd-media-btn draws them heavier.
  */
-/** The corner controls. Same set in the card and in the expanded view. */
-function Controls({
-  item,
-  onExpand,
-}: {
-  item: ThreadMediaItem;
-  onExpand?: (() => void) | undefined;
-}): JSX.Element {
+/**
+ * TAKE IT TO ITS STUDIO, with the prompt and seed riding along. Shared by the corner
+ * button and the video card's right-click menu.
+ */
+function useStudioTrip(item: ThreadMediaItem): {
+  inItsStudio: boolean;
+  label: string;
+  go: () => void;
+} {
   const setModality = useModalityStore((s) => s.setView);
   const view = useModalityStore((s) => s.view);
   const offerToStudio = useStudioHandoff((s) => s.offer);
@@ -130,6 +135,109 @@ function Controls({
    * conversation is offered instead.
    */
   const inItsStudio = view === target;
+  return {
+    inItsStudio,
+    label: inItsStudio ? 'Use as input' : 'Open in studio',
+    go: () => {
+      offerToStudio(target, {
+        path: item.path,
+        name: item.name,
+        kind: item.kind,
+        ...(item.prompt !== undefined ? { prompt: item.prompt } : {}),
+        ...(item.seed !== undefined ? { seed: item.seed } : {}),
+        ...(item.model !== undefined ? { model: item.model } : {}),
+      });
+      if (!inItsStudio) setModality(target === '3d' ? '3d' : target);
+    },
+  };
+}
+
+/*
+ * A VIDEO'S STUDIO AND COPY ARE ON ITS RIGHT-CLICK (D19, the user 2026-11-26: move
+ * "Open in studio" and the top-right Copy into the card's right-click menu). A clip's
+ * frame is its transport: the pill in one corner and the glyph in another sat on the
+ * picture over the play button's ground. Expand and Export stay in their corners.
+ */
+const menuKinds: ReadonlySet<ThreadMediaItem['kind']> = new Set(['video']);
+
+/** The right-click menu of a card whose studio and Copy live there (menuKinds). */
+function MediaMenu({
+  item,
+  at,
+  onClose,
+  onExpand,
+}: {
+  item: ThreadMediaItem;
+  at: PointerAt;
+  onClose: () => void;
+  onExpand?: (() => void) | undefined;
+}): JSX.Element {
+  const studio = useStudioTrip(item);
+  return (
+    <PointerMenu at={at} onClose={onClose} testid="media-menu">
+      <DropdownMenuItem
+        data-testid="media-menu-studio"
+        description={
+          studio.inItsStudio ? 'Start the next one from it' : 'Edit it in the Video studio'
+        }
+        onSelect={studio.go}
+      >
+        {studio.label}
+      </DropdownMenuItem>
+      {onExpand !== undefined ? (
+        <DropdownMenuItem onSelect={onExpand}>Open larger</DropdownMenuItem>
+      ) : null}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        data-testid="media-menu-copy"
+        onSelect={() => {
+          void copyFile(item.path);
+        }}
+      >
+        Copy
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onSelect={() => {
+          void sendToChat({ path: item.path, name: item.name, kind: item.kind });
+        }}
+      >
+        Attach in chat
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => exportFile(item.path, item.name)}>Export</DropdownMenuItem>
+    </PointerMenu>
+  );
+}
+
+/** Open a card's right-click menu where the pointer is (menuKinds only). */
+function useMediaMenu(item: ThreadMediaItem): {
+  at: PointerAt | null;
+  onContextMenu: ((e: MouseEvent<HTMLElement>) => void) | undefined;
+  close: () => void;
+} {
+  const [at, setAt] = useState<PointerAt | null>(null);
+  return {
+    at,
+    onContextMenu: menuKinds.has(item.kind)
+      ? (e) => {
+          e.preventDefault();
+          setAt({ x: e.clientX, y: e.clientY });
+        }
+      : undefined,
+    close: () => setAt(null),
+  };
+}
+
+/** The corner controls. Same set in the card and in the expanded view. */
+function Controls({
+  item,
+  onExpand,
+}: {
+  item: ThreadMediaItem;
+  onExpand?: (() => void) | undefined;
+}): JSX.Element {
+  const studio = useStudioTrip(item);
+  const inItsStudio = studio.inItsStudio;
+  const onMenu = menuKinds.has(item.kind);
   const { copied, copy } = useCopyFeedback();
   return (
     <>
@@ -154,25 +262,17 @@ function Controls({
         editing." The prompt and seed ride along, because the first thing anyone
         does with a generated picture is ask for it again slightly differently.
       */}
-      <button
-        type="button"
-        className="pd-media-btn pd-media-btn--bl pd-media-btn--wide pd-focusable"
-        data-testid="media-open-studio"
-        onClick={() => {
-          offerToStudio(target, {
-            path: item.path,
-            name: item.name,
-            kind: item.kind,
-            ...(item.prompt !== undefined ? { prompt: item.prompt } : {}),
-            ...(item.seed !== undefined ? { seed: item.seed } : {}),
-            ...(item.model !== undefined ? { model: item.model } : {}),
-          });
-          if (!inItsStudio) setModality(target === '3d' ? '3d' : target);
-        }}
-      >
-        {item.kind === 'model' && !inItsStudio ? <IconStudio3d size={14} /> : null}
-        {inItsStudio ? 'Use as input' : 'Open in studio'}
-      </button>
+      {onMenu ? null : (
+        <button
+          type="button"
+          className="pd-media-btn pd-media-btn--bl pd-media-btn--wide pd-focusable"
+          data-testid="media-open-studio"
+          onClick={studio.go}
+        >
+          {item.kind === 'model' && !inItsStudio ? <IconStudio3d size={14} /> : null}
+          {studio.label}
+        </button>
+      )}
       {/*
         COPY. The top-right corner used to send the result to the conversation
         (send-to-chat.ts still does that for the studios' "Use as input" flow);
@@ -180,20 +280,22 @@ function Controls({
         each card should just be replaced with a copy button that instantly
         copies it to clipboard." A picture goes as pixels, the rest as the file.
       */}
-      <button
-        type="button"
-        className="pd-media-btn pd-media-btn--tr pd-focusable"
-        data-testid="media-copy"
-        aria-label={copied ? 'Copied' : `Copy ${item.name}`}
-        title={copied ? 'Copied' : 'Copy'}
-        onClick={() => {
-          void copyFile(item.path).then((ok) => {
-            if (ok) copy();
-          });
-        }}
-      >
-        {copied ? <IconCheck size={18} /> : <IconCopy size={18} />}
-      </button>
+      {onMenu ? null : (
+        <button
+          type="button"
+          className="pd-media-btn pd-media-btn--tr pd-focusable"
+          data-testid="media-copy"
+          aria-label={copied ? 'Copied' : `Copy ${item.name}`}
+          title={copied ? 'Copied' : 'Copy'}
+          onClick={() => {
+            void copyFile(item.path).then((ok) => {
+              if (ok) copy();
+            });
+          }}
+        >
+          {copied ? <IconCheck size={18} /> : <IconCopy size={18} />}
+        </button>
+      )}
       <button
         type="button"
         className="pd-media-btn pd-media-btn--br pd-focusable"
@@ -226,6 +328,7 @@ function Expanded({
   onClose: () => void;
   view?: ModelView;
 }): JSX.Element {
+  const menu = useMediaMenu(item);
   return (
     <ExpandedScrim label={item.name} onClose={onClose} stageKind={item.kind}>
       {/*
@@ -235,8 +338,15 @@ function Expanded({
         card you opened it from says the same thing two inches away. The
         controls float on the media instead.
       */}
-      <Surface item={item} large {...(view ? { view } : {})} />
+      {/* `display: contents`: the stage lays the clip out as before; the right-click
+          bubbles here from it. The menu is the pointer's way to Copy and the studio;
+          the corner Export and the keyboard's own player keys stay. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: a right-click menu; Export is the keyboard route. */}
+      <div style={{ display: 'contents' }} onContextMenu={menu.onContextMenu}>
+        <Surface item={item} large {...(view ? { view } : {})} />
+      </div>
       <Controls item={item} onExpand={undefined} />
+      {menu.at !== null ? <MediaMenu item={item} at={menu.at} onClose={menu.close} /> : null}
     </ExpandedScrim>
   );
 }
@@ -305,6 +415,7 @@ export function MediaCard({ item }: MediaCardProps): JSX.Element | null {
    * same hover.
    */
   const beside = item.kind === 'audio';
+  const menu = useMediaMenu(item);
   /*
    * CLICKING THE PICTURE OPENS IT. The user: "clicking on a card (eg image once
    * finished generating) does not expand/open it." Only the corner button did,
@@ -333,6 +444,7 @@ export function MediaCard({ item }: MediaCardProps): JSX.Element | null {
       draggable
       onDragStart={(e) => startFileDrag(e, item.path)}
       onClick={openOnClick}
+      onContextMenu={menu.onContextMenu}
       data-opens={openOnClick !== undefined ? 'true' : undefined}
       title={
         openOnClick !== undefined
@@ -373,6 +485,9 @@ export function MediaCard({ item }: MediaCardProps): JSX.Element | null {
       {/* The user: "below the card itself show some basic controls" — the strip
           sits under the viewport, as wide as the frame. */}
       {modelView !== undefined ? <ModelControls view={modelView} /> : null}
+      {menu.at !== null ? (
+        <MediaMenu item={item} at={menu.at} onClose={menu.close} onExpand={() => setOpen(true)} />
+      ) : null}
       {open && item.kind === 'image' ? (
         <ImageViewer item={item} onClose={() => setOpen(false)} />
       ) : open ? (
