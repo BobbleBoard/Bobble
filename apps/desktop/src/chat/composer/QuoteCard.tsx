@@ -1,7 +1,7 @@
 /**
  * A REFERRED-TO PASSAGE AS A CARD (D21). In the composer's attachment row beside the
- * files, the same height as the paste card: the Reference mark, then the passage in
- * grey under a quote rule. Clicking it opens the passage above the input to reply to
+ * files, half the paste card's height (D27): the Reference hook beside two lines of the
+ * passage in grey under a quote rule. Clicking it opens the passage above the input to reply to
  * it (QuoteReply); the corner X takes it off. In a sent message it is the same card,
  * read-only, the whole passage in its tooltip.
  */
@@ -17,12 +17,14 @@ export function QuoteCard({
   onOpen?: () => void;
   onRemove?: () => void;
 }): JSX.Element {
+  /* Half the paste card's height (D27, the user 2026-11-26): the hook beside two lines
+     of the passage; the card's name is its label. */
   const body = (
     <>
-      <span className="pd-qcard-head">
-        <Glyph name="reference" size={13} />
-        Reference
+      <span className="pd-qcard-mark" aria-hidden="true">
+        <Glyph name="reference" size={14} />
       </span>
+      <span className="sr-only">Reference: </span>
       <span className="pd-qcard-text">{text}</span>
     </>
   );
