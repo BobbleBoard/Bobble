@@ -31,7 +31,8 @@ const MAX_DRAFTS = 40;
 export interface DraftAttachment {
   readonly id: string;
   readonly name: string;
-  readonly kind: 'image' | 'text' | 'file' | 'folder';
+  /** `quote`: a passage referenced from the thread, kept with the draft. */
+  readonly kind: 'image' | 'text' | 'file' | 'folder' | 'quote';
   readonly bytes?: number;
   readonly text?: string;
   readonly path?: string;

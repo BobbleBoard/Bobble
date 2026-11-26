@@ -12531,6 +12531,143 @@ button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
   left: 5px;
   bottom: 5px;
 }
+/*
+ * A REFERRED-TO PASSAGE (D21). The quote card stands in the attachment row at the
+ * paste card's size: the Reference mark, then the passage in grey under a quote rule.
+ * Opened, the passage sits above the input inside the composer (the reference: a
+ * quote block over "Reply to …"). The selection's own button is a small light pill.
+ */
+.pd-qcard {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 168px;
+  height: 100px;
+  overflow: hidden;
+  border: 1px solid var(--pd-border-default);
+  border-radius: var(--pd-radius-md);
+  background: var(--pd-bg-raised);
+  box-shadow: var(--pd-shadow-hairline);
+}
+.pd-qcard-face {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.pd-qcard-face {
+  cursor: pointer;
+}
+button.pd-qcard-face:hover {
+  background: var(--pd-bg-hover);
+}
+.pd-qcard-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--pd-text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 14px;
+}
+.pd-qcard-text {
+  display: -webkit-box;
+  overflow: hidden;
+  padding-left: 8px;
+  border-left: 2px solid var(--pd-border-strong);
+  color: var(--pd-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  /* Three lines fit the card under its head; a fourth was cut through. */
+  max-height: 48px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.pd-qcard:hover .pd-acard-remove,
+.pd-qcard .pd-acard-remove:focus-visible {
+  opacity: 1;
+}
+.pd-quote-reply {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 12px 2px 14px;
+}
+.pd-quote-reply-text {
+  display: -webkit-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  padding: 1px 0 1px 11px;
+  border-left: 2px solid var(--pd-border-strong);
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-body);
+  line-height: 1.45;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.pd-quote-reply-close {
+  display: inline-grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pd-text-muted);
+  cursor: pointer;
+}
+.pd-quote-reply-close:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.pd-selref {
+  position: fixed;
+  z-index: 60;
+  transform: translate(-50%, -100%);
+}
+.pd-selref[data-below] {
+  transform: translate(-50%, 0);
+}
+.pd-selref-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(var(--pd-bg-overlay), var(--pd-bg-overlay)), var(--pd-bg-raised);
+  box-shadow:
+    0 0 0 0.5px color-mix(in srgb, var(--pd-text-primary) 16%, transparent),
+    0 2px 6px rgb(0 0 0 / 6%),
+    0 10px 24px -8px rgb(0 0 0 / 22%);
+  color: var(--pd-text-primary);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+[data-mode="light"] .pd-selref-btn {
+  background: #fff;
+}
+.pd-selref-btn:hover {
+  background: var(--pd-bg-hover);
+}
+[data-mode="light"] .pd-selref-btn:hover {
+  background: #f3f3f5;
+}
 /* The paste card stands in the same row at the same height (composer and sent message). */
 .pd-composer-attachments .pd-pasted,
 .pd-attach-row .pd-pasted {

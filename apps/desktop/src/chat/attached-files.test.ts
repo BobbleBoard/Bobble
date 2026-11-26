@@ -11,6 +11,7 @@ describe('splitAttachedFiles', () => {
       files: [{ id: '0:pasted content', name: 'pasted content', text: 'line one\nline two' }],
       refs: [],
       images: [],
+      quotes: [],
       text: 'what do you make of this?',
     });
   });
@@ -27,7 +28,13 @@ describe('splitAttachedFiles', () => {
 
   it('leaves an ordinary message — including one with a code fence — alone', () => {
     const body = 'here is some code:\n```\nconst a = 1;\n```';
-    expect(splitAttachedFiles(body)).toEqual({ files: [], refs: [], images: [], text: body });
+    expect(splitAttachedFiles(body)).toEqual({
+      files: [],
+      refs: [],
+      images: [],
+      quotes: [],
+      text: body,
+    });
   });
 
   it('keeps a pasted snippet that itself contains a fence', () => {
@@ -106,7 +113,13 @@ describe('splitAttachedFiles — everything named by path', () => {
       'Attached folder: the usual one',
       'Attached image: no path here (PNG)',
     ]) {
-      expect(splitAttachedFiles(body)).toEqual({ files: [], refs: [], images: [], text: body });
+      expect(splitAttachedFiles(body)).toEqual({
+        files: [],
+        refs: [],
+        images: [],
+        quotes: [],
+        text: body,
+      });
     }
   });
 
@@ -132,6 +145,7 @@ describe('splitAttachedFiles — everything named by path', () => {
       files: [{ id: '0:notes.md', name: 'notes.md', text: '# hi' }],
       refs: [],
       images: [],
+      quotes: [],
       text: 'summarise',
     });
   });
@@ -206,5 +220,42 @@ describe('messageSummary', () => {
     expect(
       messageSummary(buildAgentMessage('', [saved('3f9a0c1b2d4e'), saved('0123456789ab')])),
     ).toBe('2 images');
+  });
+});
+
+/*
+ * D21 (the user, 2026-11-26): highlight a passage, Reference, and it rides in the next
+ * message. It goes to the model as a quote and comes back out as the sent card.
+ */
+describe('a referred-to passage', () => {
+  it('goes out as a quote and comes back out, the typed reply left as the text', () => {
+    const passage = 'Before scaling up, the pipeline needs two things:\n\na check and a rewrite.';
+    const body = buildAgentMessage('Which comes first?', [
+      { kind: 'quote', name: 'Reference', text: passage },
+    ]);
+    expect(body).toBe(
+      'Referring to this passage:\n> Before scaling up, the pipeline needs two things:\n>\n> a check and a rewrite.\n\nWhich comes first?',
+    );
+    const split = splitAttachedFiles(body);
+    expect(split.quotes).toEqual([passage]);
+    expect(split.text).toBe('Which comes first?');
+    expect(messageSummary(body)).toBe('Which comes first?');
+  });
+
+  it('two passages and a file, nothing typed: the title is the first passage', () => {
+    const body = buildAgentMessage('', [
+      { kind: 'quote', name: 'Reference', text: 'one' },
+      { kind: 'quote', name: 'Reference', text: 'two\nlines' },
+    ]);
+    const split = splitAttachedFiles(body);
+    expect(split.quotes).toEqual(['one', 'two\nlines']);
+    expect(split.text).toBe('');
+    expect(messageSummary(body)).toBe('one');
+  });
+
+  it('a quote the person typed themselves is left in their text', () => {
+    const split = splitAttachedFiles('> my own quote\n\nthoughts');
+    expect(split.quotes).toEqual([]);
+    expect(split.text).toBe('> my own quote\n\nthoughts');
   });
 });

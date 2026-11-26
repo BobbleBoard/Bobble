@@ -77,6 +77,8 @@ export interface SplitMessage {
   readonly refs: readonly AttachedRef[];
   /** Pictures named by path, in the order their pixels were sent. */
   readonly images: readonly AttachedRef[];
+  /** Passages of the thread the message refers to (Reference), in order. */
+  readonly quotes: readonly string[];
   /** What the user actually typed (empty when they attached without typing). */
   readonly text: string;
 }
@@ -87,6 +89,9 @@ export interface SplitMessage {
  * pasted snippet containing ``` inside it does not truncate the block.
  */
 const BLOCK = /^Attached file `([^`\n]*)`:\n```\n([\s\S]*?)\n```(?:\n\n|\n?$)/;
+
+/** A referred-to passage (agent-message.ts quoteBlock): its head, then `>` lines. */
+const QUOTE = /^Referring to this passage:\n((?:>(?: [^\n]*)?(?:\n|$))+)\n?/;
 
 /** One path line. What follows the colon is read by {@link readLine}. */
 const LINE = /^Attached (image|file|folder): ([^\n]+)(?:\n|$)/;
@@ -153,7 +158,20 @@ export function splitAttachedFiles(body: string): SplitMessage {
     });
     rest = rest.slice(m[0].length);
   }
-  return { files, refs, images, text: rest };
+  const quotes: string[] = [];
+  for (;;) {
+    const m = QUOTE.exec(rest);
+    if (m === null) break;
+    quotes.push(
+      (m[1] ?? '')
+        .replace(/\n$/, '')
+        .split('\n')
+        .map((l) => l.replace(/^> ?/, ''))
+        .join('\n'),
+    );
+    rest = rest.slice(m[0].length);
+  }
+  return { files, refs, images, quotes, text: rest };
 }
 
 /**
@@ -176,9 +194,13 @@ function isSavedPixels(name: string): boolean {
  * a hash.
  */
 export function messageSummary(body: string): string {
-  const { files, refs, images, text } = splitAttachedFiles(body);
+  const { files, refs, images, quotes, text } = splitAttachedFiles(body);
   const typed = text.trim();
   if (typed.length > 0) return typed;
+  const quoted = quotes[0];
+  if (quoted !== undefined && refs.length + files.length + images.length === 0) {
+    return firstLine(quoted);
+  }
   if (refs.length > 0) {
     return [
       ...refs.map((r) => r.name),

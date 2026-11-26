@@ -94,6 +94,7 @@ import { ModuleNotice } from './ModuleNotice';
 import { OverviewPanel } from './overview/OverviewPanel';
 import { OVERVIEW_WIDTH } from './overview/overview-logic';
 import { useStepsReadout } from './overview/StepsCard';
+import { SelectionReference } from './SelectionReference';
 import { SessionSidebar } from './SessionSidebar';
 import { SessionStoppedCard } from './SessionStoppedCard';
 import { StageAnnouncer } from './StageAnnouncer';
@@ -1333,6 +1334,7 @@ export function ChatApp({
             <WindowDropOverlay />
             {/* Right-click a picture anywhere: Copy, Attach in chat. */}
             <PictureMenu />
+            <SelectionReference />
           </div>
         </OpenUrlProvider>
       </SiteIconProvider>

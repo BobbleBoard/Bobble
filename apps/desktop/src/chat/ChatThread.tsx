@@ -67,6 +67,7 @@ import { attachmentLine, buildAgentMessage } from './composer/agent-message';
 import { useDropStore } from './composer/drop-store';
 import { pathOfFile } from './composer/file-paths';
 import { attachPlan } from './composer/incoming-files';
+import { QuoteCard } from './composer/QuoteCard';
 import { corpChatView, corpWorkingLabel } from './corp/corp-thread-view';
 import { ThreadStatusIndicator } from './HarnessStatus';
 import { HeldSendCard } from './HeldSendCard';
@@ -89,6 +90,13 @@ import { BlindImageNote, UserImage } from './UserImage';
  * folder named by its path (composer/agent-message.ts writes both back).
  */
 type EditAttachment =
+  | {
+      /** A passage the message refers to (Reference, D21). */
+      readonly id: string;
+      readonly kind: 'quote';
+      readonly name: string;
+      readonly text: string;
+    }
   | {
       readonly id: string;
       readonly kind: 'text';
@@ -373,6 +381,9 @@ export function ChatThread() {
           text: f.text,
           ...(f.path !== undefined ? { path: f.path } : {}),
         }),
+      ),
+      ...split.quotes.map(
+        (q, i): EditAttachment => ({ id: `quote:${i}`, kind: 'quote', name: 'Reference', text: q }),
       ),
     ]);
     setEditingId(message.id);
@@ -1096,7 +1107,9 @@ export function ChatThread() {
                             ? editFiles.map((f) => {
                                 const remove = () =>
                                   setEditFiles((prev) => prev.filter((x) => x.id !== f.id));
-                                return f.kind === 'text' ? (
+                                return f.kind === 'quote' ? (
+                                  <QuoteCard key={f.id} text={f.text} onRemove={remove} />
+                                ) : f.kind === 'text' ? (
                                   <AttachedFileCard
                                     key={f.id}
                                     name={f.name}
@@ -1189,11 +1202,15 @@ export function ChatThread() {
                         <BlindImageNote />
                       </div>
                     ) : null}
-                    {attached.files.length + attached.refs.length > 0 ? (
+                    {attached.files.length + attached.refs.length + attached.quotes.length > 0 ? (
                       <div
                         className="pd-attach-row flex flex-wrap justify-end gap-2"
                         data-testid="user-attachments"
                       >
+                        {attached.quotes.map((q, i) => (
+                          // biome-ignore lint/suspicious/noArrayIndexKey: a sent message's quotes never change
+                          <QuoteCard key={`quote:${i}`} text={q} />
+                        ))}
                         {attached.refs.map((r) => (
                           <AttachmentCard
                             key={r.id}

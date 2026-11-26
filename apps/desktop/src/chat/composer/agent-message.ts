@@ -26,7 +26,8 @@ import { formatBytes } from './attachment-view';
  * attached, which is what keeps them inside the prefix predictive prefill primes
  * — nothing here may depend on what is typed after (attachment-prefill.ts).
  */
-export type AttachmentKind = 'image' | 'text' | 'file' | 'folder';
+/** `quote`: a passage of the thread the person is referring to (D21, Reference). */
+export type AttachmentKind = 'image' | 'text' | 'file' | 'folder' | 'quote';
 
 export interface TextFileAttachment {
   /** `text` when absent — the only kind there was before paths. */
@@ -129,7 +130,7 @@ function extensionLabel(p: string): string {
  */
 export function attachmentLine(a: TextFileAttachment): string | null {
   const kind = a.kind ?? 'text';
-  if (kind === 'text' || !lineSafe(a.path)) return null;
+  if (kind === 'text' || kind === 'quote' || !lineSafe(a.path)) return null;
   if (kind === 'folder') return `Attached folder: ${a.path}`;
   if (a.detail !== undefined && a.detail !== '' && !/[()\r\n]/.test(a.detail)) {
     return `Attached ${kind}: ${a.path} (${a.detail})`;
@@ -137,6 +138,18 @@ export function attachmentLine(a: TextFileAttachment): string | null {
   const what = extensionLabel(a.path) || (kind === 'image' ? 'image' : 'file');
   const size = a.bytes !== undefined ? formatBytes(a.bytes) : '';
   return `Attached ${kind}: ${a.path} (${size === '' ? what : `${what}, ${size}`})`;
+}
+
+/**
+ * A PASSAGE THE PERSON IS REFERRING TO (D21, the user 2026-11-26: highlight text in a
+ * message, Reference, and it rides in the next message). Said to the model as a
+ * quote under a line that says what it is; attached-files.ts reads it back out into
+ * the sent message's quote card. Empty lines inside the passage stay quoted (`>`).
+ */
+export const QUOTE_HEAD = 'Referring to this passage:';
+export function quoteBlock(text: string): string {
+  const lines = text.split('\n').map((l) => (l.trim() === '' ? '>' : `> ${l}`));
+  return `${QUOTE_HEAD}\n${lines.join('\n')}`;
 }
 
 export function buildAgentMessage(
@@ -155,7 +168,11 @@ export function buildAgentMessage(
         `Attached file \`${lineSafe(a.path) ? a.path : a.name}\`:\n\`\`\`\n${a.text ?? ''}\n\`\`\``,
     )
     .join('\n\n');
-  const head = [lines, fileBlocks].filter((part) => part.length > 0).join('\n\n');
+  const quotes = attachments
+    .filter((a) => a.kind === 'quote' && (a.text ?? '').trim() !== '')
+    .map((a) => quoteBlock((a.text ?? '').trim()))
+    .join('\n\n');
+  const head = [lines, fileBlocks, quotes].filter((part) => part.length > 0).join('\n\n');
   const activation = connectorActivationLine(activatedConnectors(raw, connectors));
   const body = head.length === 0 ? raw : raw.length > 0 ? `${head}\n\n${raw}` : head;
   return activation === '' ? body : body.length > 0 ? `${body}\n\n${activation}` : activation;

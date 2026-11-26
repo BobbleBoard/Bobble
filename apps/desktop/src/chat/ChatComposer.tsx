@@ -79,6 +79,8 @@ import { useDropStore } from './composer/drop-store';
 import { pathOfFile } from './composer/file-paths';
 import { attachPlan, TEXT_MAX_BYTES } from './composer/incoming-files';
 import type { PillData } from './composer/pill-node';
+import { QuoteCard, QuoteReply } from './composer/QuoteCard';
+import { useQuoteStore } from './composer/quote-store';
 import { type AcToken, EMPTY_TOKEN } from './composer/tokens';
 import { claimsUndoForUnsend, isUndoKey, UNSEND_WINDOW_MS } from './composer/unsend-gesture';
 import { useComposerDraft } from './composer/use-composer-draft';
@@ -145,7 +147,7 @@ interface Attachment {
    * attachments carry their decoded contents (folded into the prompt text); a
    * file or folder is only its path, which the model's own tools open
    * (composer/incoming-files.ts). */
-  kind: 'image' | 'text' | 'file' | 'folder';
+  kind: 'image' | 'text' | 'file' | 'folder' | 'quote';
   dataUri?: string;
   text?: string;
   /**
@@ -822,6 +824,29 @@ export function ChatComposer({
     return true;
   };
 
+  /*
+   * A PASSAGE REFERENCED FROM THE THREAD (D21): it joins the attachments as a quote
+   * card, and the caret comes back here to write about it. `replyTo` is the card
+   * opened above the input to reply to it (QuoteReply).
+   */
+  const pendingQuotes = useQuoteStore((s) => s.pending);
+  const [replyTo, setReplyTo] = useState<string | null>(null);
+  useEffect(() => {
+    if (pendingQuotes.length === 0) return;
+    setAttachments((prev) => [
+      ...prev,
+      ...pendingQuotes.map((text) => ({
+        id: crypto.randomUUID(),
+        name: 'Reference',
+        kind: 'quote' as const,
+        text,
+      })),
+    ]);
+    useQuoteStore.getState().clear();
+    apiRef.current?.focus();
+  }, [pendingQuotes]);
+  const replyQuote = attachments.find((a) => a.id === replyTo && a.kind === 'quote');
+
   // Drain files dropped on the window-level fullscreen overlay (#A8b) into our
   // attachment list, then clear the hand-off store.
   const droppedFiles = useDropStore((s) => s.files);
@@ -1424,7 +1449,9 @@ export function ChatComposer({
       ? 'Send after this reply…'
       : bashMode
         ? 'Run a shell command…'
-        : 'Ask anything…';
+        : replyQuote !== undefined
+          ? 'Reply to this passage…'
+          : 'Ask anything…';
 
   // #19: fade the placeholder's bottom rather than slicing it. We flip the fade
   // ON only when the empty-state placeholder actually overflows the visible
@@ -1493,10 +1520,29 @@ export function ChatComposer({
           onFocusCapture={() => noteInputActivity()}
           onPointerDownCapture={() => noteInputActivity()}
         >
-          {visibleAttachments.length > 0 ? (
+          {replyQuote !== undefined ? (
+            <QuoteReply
+              text={replyQuote.text ?? ''}
+              onClose={() => {
+                setReplyTo(null);
+                apiRef.current?.focus();
+              }}
+            />
+          ) : null}
+          {visibleAttachments.some((a) => a.id !== replyTo) ? (
             <div className="pd-composer-attachments" data-testid="composer-attachments">
               {visibleAttachments.map((a) =>
-                a.pasted === true ? (
+                a.id === replyTo ? null : a.kind === 'quote' ? (
+                  <QuoteCard
+                    key={a.id}
+                    text={a.text ?? ''}
+                    onOpen={() => {
+                      setReplyTo(a.id);
+                      apiRef.current?.focus();
+                    }}
+                    onRemove={() => removeAttachments([a.id])}
+                  />
+                ) : a.pasted === true ? (
                   <AttachedFileCard
                     key={a.id}
                     name={a.name}
