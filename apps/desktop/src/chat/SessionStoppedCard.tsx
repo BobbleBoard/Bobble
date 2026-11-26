@@ -91,7 +91,7 @@ export function SessionStoppedCard(): JSX.Element | null {
               data-testid="composer-resume"
               autoFocus={false}
             >
-              <IconPlaySolid size={14} />
+              <IconPlaySolid size={16} />
               Resume
             </Button>
             <IconButton
@@ -100,7 +100,7 @@ export function SessionStoppedCard(): JSX.Element | null {
               onClick={dismiss}
               data-testid="composer-discard"
             >
-              <IconClose size={14} />
+              <IconClose size={16} />
             </IconButton>
           </div>
         </div>

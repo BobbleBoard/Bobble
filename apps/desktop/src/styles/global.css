@@ -7633,8 +7633,12 @@ body[data-media-expanded="true"] .pd-studio-compose {
   gap: 6px;
 }
 
+/* The × the same key as Resume's height, its glyph big enough for it (D23). */
 .pd-stopped-dismiss {
-  color: var(--pd-text-muted);
+  color: var(--pd-text-secondary);
+}
+.pd-stopped-dismiss:hover {
+  color: var(--pd-text-primary);
 }
 
 .pd-stopped-auto {

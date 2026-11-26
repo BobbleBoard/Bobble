@@ -1444,6 +1444,8 @@ export function ChatComposer({
   // developer jargon in it. A single short line also stops the empty composer
   // from looking oversized (the old 3-line jargon overflowed and faded,
   // inflating the card).
+  /* Settings → Agent can take Pause off the composer (D22); Stop stays. */
+  const showPauseButton = useSettingsStore((s) => s.settings.showPauseButton !== false);
   const placeholder =
     isStreaming && !bgStreaming
       ? 'Send after this reply…'
@@ -1741,15 +1743,18 @@ export function ChatComposer({
               // "the pause/play + stop buttons shouldn't have a container like
               // that, just like the send button redesign". Stop is the dark one.
               <div className="flex items-center gap-0.5">
-                {!corpRunning ? (
+                {!corpRunning && showPauseButton ? (
+                  /* Pause and Stop are one pair: the same dark ink and glyphs that
+                     fill their key (D23, the user 2026-11-26: "too small given their
+                     hover highlight" — an 8 px square in a 30 px key). */
                   <IconButton
                     aria-label="Pause — keep this reply to resume later"
                     variant="ghost"
-                    className="pd-composer-tool"
+                    className="pd-composer-tool pd-composer-run-key"
                     onClick={() => pauseBusy()}
                     data-testid="composer-pause"
                   >
-                    <IconPauseSolid size={18} />
+                    <IconPauseSolid size={23} />
                   </IconButton>
                 ) : null}
                 <IconButton
@@ -1759,7 +1764,7 @@ export function ChatComposer({
                   onClick={() => stopBusy()}
                   data-testid="composer-stop"
                 >
-                  <IconStopSolid size={18} />
+                  <IconStopSolid size={23} />
                 </IconButton>
               </div>
             ) : showSend ? (
