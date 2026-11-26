@@ -128,6 +128,7 @@ import {
 } from './repair/rungs.js';
 import { adversarialCheck, reviewOutput } from './review/review.js';
 import { registerScheduledTaskTool } from './scheduled/schedule-tool.js';
+import { foldTurnNotes } from './session/fold-notes.js';
 import { persistFromFirstMessage } from './session/persist-first-message.js';
 import { registerSkillInstructions } from './skills/skill-instructions.js';
 import {
@@ -144,12 +145,12 @@ import {
   HARNESS_REPAIR_ENTRY,
   HARNESS_REVIEW_ENTRY,
   HARNESS_STEER_TYPE,
-  harnessTag,
   HARNESS_TITLE_ENTRY,
   HARNESS_VERIFY_ENTRY,
   type HarnessConfig,
   type HarnessStage,
   type HarnessStatus,
+  harnessTag,
   type PlanItem,
   restoreConfig,
   type StoredEntryLike,
@@ -167,6 +168,7 @@ import {
   MAX_SUBAGENT_DEPTH,
   readSubagentDepth,
 } from './subagent/types.js';
+import { timeStampsEnabled, wireTimeStamps } from './time/stamps.js';
 import {
   type ConversationTitler,
   createConversationTitler,
@@ -175,6 +177,7 @@ import {
 } from './title/conversation-title.js';
 import { registerAskUser } from './tools/ask-user.js';
 import { bashWrites } from './tools/bash-writes.js';
+import { withBatchRead } from './tools/batch-read.js';
 import {
   binaryReadNote,
   commandAsPathNote,
@@ -185,7 +188,6 @@ import { registerCapabilityTool } from './tools/capability-tool.js';
 import { CHART_TOOL, projectChartKit, registerChartTool } from './tools/chart-tool.js';
 import { browserAppRefusal } from './tools/chrome-binary-guard.js';
 import { cleanResultPaths } from './tools/clean-paths.js';
-import { timeStampsEnabled, wireTimeStamps } from './time/stamps.js';
 import {
   coercedEditRefusal,
   coercedSearchRefusal,
@@ -278,7 +280,6 @@ import {
   resolveWorkspaceRoot,
   WORKSPACE_ROOT_ENV,
 } from './tools/sandbox-fs.js';
-import { withBatchRead } from './tools/batch-read.js';
 import { svgWriteCheck } from './tools/svg-write-check.js';
 import { terseToolDefs, terseTools } from './tools/terse-schemas.js';
 import {
@@ -2514,6 +2515,14 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     return true;
   }
 
+  /* The turn's hidden note joins the person's message in what the model reads, so the
+     turn it answers ends in the request, not in instructions (session/fold-notes.ts). */
+  const turnNotes = new Set([HARNESS_WORKSPACE_NOTE, HARNESS_SKILL_NOTE]);
+  pi.on('context', (event) => {
+    const folded = foldTurnNotes(event.messages, turnNotes);
+    return folded === event.messages ? undefined : { messages: folded };
+  });
+
   // Skill-instructions framing (Wave B #3b): wrap a SKILL/tool-instructions file
   // the model READS in an explicit `<skill_instructions>` marker on the outgoing
   // context, so it reaches the model as instructions — not as a user turn (the
@@ -4098,7 +4107,9 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     // empty touched-file set. Reset per turn (fix #3). NOTE: the verify fix budget
     // is deliberately NOT reset here — a self-triggered fix revision is also a new
     // before_agent_start, and verifyTurn manages that budget via `verifyActive`.
-    runtime.loopDetector = createLoopDetector(loopDetectorConfig(effortKnobs(runtime.config.effort)));
+    runtime.loopDetector = createLoopDetector(
+      loopDetectorConfig(effortKnobs(runtime.config.effort)),
+    );
     runtime.touchedFiles = [];
     /* A fresh turn's checkpoints. The ones on DISK survive (that is the point —
        you notice a bad change a few turns later), pruned to KEEP_TURNS below. */
@@ -4209,7 +4220,9 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
             message: {
               // One hidden note per turn: the folder's, the skill's, or both.
               customType: workspaceNote !== null ? HARNESS_WORKSPACE_NOTE : HARNESS_SKILL_NOTE,
-              content: harnessTag([workspaceNote, teach, medical].filter((n) => n !== null).join('\n\n')),
+              content: harnessTag(
+                [workspaceNote, teach, medical].filter((n) => n !== null).join('\n\n'),
+              ),
               display: false,
               details: {
                 // Which folder it announced — read back off a branch (session_start, fork).
@@ -5431,7 +5444,9 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     }
     if (content.some((p) => p.type === 'image')) return content;
     const said = content.map((p) => (p.type === 'text' ? (p.text ?? '') : '')).join('');
-    return looksBinary(said) ? [{ type: 'text', text: binaryReadNote(path, said.length) }] : content;
+    return looksBinary(said)
+      ? [{ type: 'text', text: binaryReadNote(path, said.length) }]
+      : content;
   };
   pi.on('tool_call', (event, ctx) => {
     runtime.currentCtx = ctx;
