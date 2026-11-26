@@ -1052,6 +1052,11 @@ body {
 .pd-topbar-right-cluster[data-hold="true"] {
   left: var(--pd-hold-x, 296px);
 }
+/* The overview switching between docked and floating: the hold changes at once,
+   because the chat's width changes at once too (ChatApp placementFlipped). */
+.pd-topbar-right-cluster[data-snap="true"] {
+  transition: none;
+}
 /* The "Open canvas" button's slot (ChatApp's CanvasTopBarControls): open while
    the canvas is closed, on the canvas rail's own duration and curve, so the
    buttons beside it slide with the chat column instead of stepping first. The

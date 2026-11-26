@@ -32,7 +32,7 @@ import {
   TopBar,
 } from '@bobble/ui';
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CHROME_LEFT, TOP_BAR_HEIGHT } from '../../electron/window-chrome';
 import { conversationNameFrom } from '../../electron/workspace/project-dir';
 import { lazyRoute } from '../RouteBoundary';
@@ -447,6 +447,18 @@ export function ChatApp({
   const overviewPlacement = useOverviewStore((s) => s.placement);
   const holdRight =
     overviewOpen && overviewPlacement === 'dock' && !inStudio && contentOverride === undefined;
+  /*
+   * …AND WHEN THE PANEL SWITCHES BETWEEN DOCKED AND FLOATING, THE HOLD GOES AT ONCE.
+   * The chat takes the panel's width back (or gives it up) in that same frame, which
+   * already leaves the buttons where they were; sliding the hold away on top of that
+   * flew them a panel's width right and back (the user, 2026-11-25, D12: "extreme
+   * flickering on the session overview button"). Opening and closing still slide.
+   */
+  const lastPlacement = useRef(overviewPlacement);
+  const placementFlipped = overviewOpen && lastPlacement.current !== overviewPlacement;
+  useLayoutEffect(() => {
+    lastPlacement.current = overviewPlacement;
+  });
 
   /*
    * WHETHER THE CHAT IS ON SCREEN, for the task tray. A studio, the model hub,
@@ -1040,6 +1052,7 @@ export function ChatApp({
                   <div
                     className="pd-topbar-right-cluster flex items-center gap-2"
                     data-hold={holdRight ? 'true' : undefined}
+                    data-snap={placementFlipped ? 'true' : undefined}
                     style={{ ['--pd-hold-x' as string]: `${OVERVIEW_WIDTH}px` }}
                   >
                     {/* In a studio the canvas has nothing to show and the chat's

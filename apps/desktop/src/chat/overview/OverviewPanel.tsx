@@ -70,13 +70,19 @@ function usePlacement(
     const decide = (): void => {
       const docked = panel.dataset.placement !== 'overlay';
       const rect = chat.getBoundingClientRect();
-      setPlacement(
-        overviewPlacement({
-          mainWidth: rect.width + railStillToSlide(),
-          panelLayoutWidth: docked ? panel.getBoundingClientRect().width : 0,
-        }),
-      );
-      setRightInset(Math.max(0, Math.round(window.innerWidth - rect.right)));
+      const panelWidth = docked ? panel.getBoundingClientRect().width : 0;
+      const next = overviewPlacement({
+        mainWidth: rect.width + railStillToSlide(),
+        panelLayoutWidth: panelWidth,
+      });
+      setPlacement(next);
+      /* FLOATING, FROM THE CHAT'S EDGE AS IT WILL BE. Measured while still docked, the
+         chat's right edge is the panel's own left edge, so the first floating frame
+         sat a panel's width too far left and jumped back on the next (the user,
+         2026-11-25, D11: the sidebar opening; overview-sidebar-flicker-probe). Once
+         it floats, the chat takes the panel's width back. */
+      const chatRight = docked && next === 'overlay' ? rect.right + panelWidth : rect.right;
+      setRightInset(Math.max(0, Math.round(window.innerWidth - chatRight)));
     };
     decide();
     const ro = new ResizeObserver(decide);
@@ -120,7 +126,9 @@ export function OverviewPanel({
   const panelRef = useRef<HTMLElement | null>(null);
   const { placement, rightInset } = usePlacement(chatRef, panelRef, open);
   const publishPlacement = useOverviewStore((s) => s.setPlacement);
-  useEffect(() => publishPlacement(placement), [placement, publishPlacement]);
+  /* Before paint: the top bar's corner buttons follow the placement (ChatApp's
+     holdRight), and a frame late they stood over a panel that had already gone. */
+  useLayoutEffect(() => publishPlacement(placement), [placement, publishPlacement]);
 
   // The cards stay mounted through the slide out, then go — a closed panel
   // keeps no subscriptions to a streaming chat.
