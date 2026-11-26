@@ -11995,7 +11995,14 @@ button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
    oddly dark / not bright". At 64% a dark wallpaper behind the material pulls the
    light panel to grey; dark mode keeps its 64%. */
 :root[data-vibrant="true"][data-mode="light"] .pd-sidebar {
-  background: color-mix(in srgb, var(--pd-bg-base) 84%, transparent);
+  /* The light palette (2026-11-25): the sidebar's own grey, a step under the page, not
+     the page's grey on glass (the two columns read as one sheet). A faint fall of light
+     down it, centred on #eaeaed; at 92% the material still shows a little. */
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, #ededf0 92%, transparent),
+    color-mix(in srgb, #e8e8eb 92%, transparent)
+  );
 }
 
 /* The safety note under a health question (MedicalNotice). Prominent by colour
@@ -12155,6 +12162,17 @@ button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
     0 1px 2px rgba(0, 0, 0, 0.05),
     0 6px 14px -6px rgba(0, 0, 0, 0.1),
     0 18px 32px -18px rgba(0, 0, 0, 0.14);
+}
+/* Light: the composer is white (the light palette, 2026-11-25). It was 92% white over
+   the page with a foot 3.5% darker, which sampled #fafafa mid-card; now the face is
+   #fff and the fall of light ends at #fbfbfc. */
+:root[data-flavor="bobble"][data-mode="light"] .pd-composer {
+  --pd-composer-foot: #fbfbfc;
+  background: linear-gradient(180deg, var(--pd-bg-raised), var(--pd-composer-foot));
+}
+/* Its ledge sits on the secondary grey, under the white card. */
+:root[data-flavor="bobble"][data-mode="light"] .pd-composer-bar {
+  background: var(--pd-bg-inset);
 }
 :root[data-flavor="bobble"][data-mode="dark"] .pd-composer {
   --pd-composer-edge: rgba(255, 255, 255, 0.06);

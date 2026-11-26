@@ -801,11 +801,11 @@
   --pd-bg-base: #f5f5f7;
   --pd-bg-raised: #ffffff;
   --pd-bg-overlay: #fefefff2;
-  --pd-bg-inset: #ececee;
+  --pd-bg-inset: #f0f0f2;
   --pd-bg-hover: #0000000a;
   --pd-bg-active: #00000014;
   --pd-bg-backdrop: #00000059;
-  --pd-bg-sidebar: #f2f2f7a6;
+  --pd-bg-sidebar: #eaeaed;
   --pd-bg-selected: #7878801f;
   --pd-bg-track: #7878801f;
   --pd-text-primary: #1d1d1f;
@@ -818,7 +818,7 @@
   --pd-text-placeholder: #9d9da3;
   --pd-text-ghost: #1d1d1f4d;
   --pd-border-subtle: #0000000f;
-  --pd-border-default: #0000001a;
+  --pd-border-default: #dedee2;
   --pd-border-strong: #00000038;
   --pd-border-focus: #4152f5;
   --pd-accent-primary: #4152f5;

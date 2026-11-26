@@ -1098,16 +1098,25 @@ const bobbleShadowBase = {
   edge: '0 0 8px rgba(0, 0, 0, 0.05)',
 };
 
+/*
+ * THE LIGHT PALETTE, 2026-11-25 (the user, 2026-11-23: dark "pretty good", light
+ * "doesn't look great"; try workspace #F5F5F7, sidebar #EAEAED, composer #FFFFFF,
+ * secondary surfaces #F0F0F2, borders #DEDEE2 "or thereabouts"). Before, the
+ * sidebar was the page's own grey on glass, so the left column and the chat were
+ * one sheet (sampled #f5f5f7 on both); now the sidebar is a step darker, the
+ * composer and the cards are white on the page, wells and the composer's ledge sit
+ * on the secondary grey, and the edges are one opaque, faintly cool grey.
+ */
 const bobbleLight: ThemeTokens = {
   bg: {
-    base: '#f5f5f7', // Apple's soft platform gray
-    raised: '#ffffff',
+    base: '#f5f5f7', // the workspace: Apple's soft platform gray
+    raised: '#ffffff', // the composer, cards, code blocks
     overlay: '#fefefff2', // white sheet, 95% — still frosts via surface.blurOverlay
-    inset: '#ececee',
+    inset: '#f0f0f2', // secondary surfaces: wells, tracks, the composer's ledge
     hover: '#0000000a',
     active: '#00000014',
     backdrop: '#00000059',
-    sidebar: '#f2f2f7a6', // frosted glass over the window
+    sidebar: '#eaeaed', // a step under the page (on the Mac, over the window's glass)
     selected: '#7878801f', // Apple quaternary fill
     track: '#7878801f',
   },
@@ -1141,8 +1150,8 @@ const bobbleLight: ThemeTokens = {
     ghost: '#1d1d1f4d',
   },
   border: {
-    subtle: '#0000000f', // hairlines everywhere
-    default: '#0000001a',
+    subtle: '#0000000f', // hairlines everywhere (an ink wash, so it shows on the sidebar too)
+    default: '#dedee2', // card and box edges: one opaque, faintly cool grey
     strong: '#00000038',
     focus: '#4152f5',
   },
