@@ -361,6 +361,12 @@ export type FsInvokeMap = {
     request: { path: string };
     response: { branch: string | null; detached: boolean };
   };
+  /** The folder a saved chat's tools worked in (its `workspace/`), from main's map —
+   * what a reopened chat's relative paths are relative to before pi says so. */
+  'fs:chat-folder': {
+    request: { sessionFile: string };
+    response: { folder: string | null };
+  };
   'fs:export-session': {
     request: {
       file: string;
@@ -384,6 +390,7 @@ export const FS_INVOKE_CHANNELS = [
   'fs:export-session',
   'fs:project-instructions',
   'fs:git-branch',
+  'fs:chat-folder',
 ] as const satisfies readonly (keyof FsInvokeMap)[];
 
 // ---------------------------------------------------------------------------

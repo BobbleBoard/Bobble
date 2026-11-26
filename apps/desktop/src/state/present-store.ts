@@ -18,7 +18,7 @@ import { create } from 'zustand';
 import { type DiagramCardPayload, readDiagramCard } from '../../electron/pi/diagram-card';
 import { htmlWidget } from '../../electron/pi/html-widget';
 import { previewKindForExt } from '../chat/canvas/file-preview';
-import { fileTabKey, openFileInCanvas } from '../chat/canvas/file-tabs';
+import { fileTabKey, locateChatFile, openFileInCanvas } from '../chat/canvas/file-tabs';
 import { svgCardPayload } from '../chat/svg-size';
 import { getCanvasController, useCanvasStore } from './canvas-store';
 import { usePiStore } from './pi-slice';
@@ -450,6 +450,12 @@ export function chartsInTranscript(
       /^Presented (\S+\.svg) to the user/.exec(text) ??
       // A presented page: its card is the widget, when it is one (html-widget.ts).
       /^Presented (\S+\.html?) to the user/i.exec(text) ??
+      // Any other presented file — a video, a picture, a document — comes back as the
+      // card it was handed over as. MEASURED (2026-11-26, a reopened motion chat): the
+      // MP4 it presented was nowhere: no card, not in the overview's outputs.
+      /^Presented (\S+\.(?:mp4|mov|webm|m4v|png|jpe?g|gif|webp|pdf|pptx|docx|xlsx))\b to the user/i.exec(
+        text,
+      ) ??
       // The svg tool's own reply: "Made 1 SVG:\n  1. /abs/01.svg — 30 paths".
       /^Made \d+ SVGs?[^\n]*\n\s*1\.\s+(\S+\.svg)\s+—/.exec(text);
     const said = match?.[1];
@@ -524,6 +530,31 @@ export async function rehydratePresented(
       if (html === null) continue;
       if (settle(path, afterMessageId, callId)) continue;
       usePresentStore.getState().add({ path, chat, afterMessageId, callId, html });
+      added += 1;
+      continue;
+    }
+    /* NOT A DRAWING: its card names the file and opens it, as it did live — if the
+       file is still there. */
+    if (!/\.svg$/i.test(path)) {
+      const there = async (p: string): Promise<boolean> => {
+        try {
+          const read = (await bridge.invoke('fs:read-file', { path: p, maxBytes: 1 })) as {
+            reason?: string;
+          };
+          return read?.reason !== 'missing' && read?.reason !== 'folder';
+        } catch {
+          return false;
+        }
+      };
+      /* Said relative to the folder the tools ran in, which the harness may not have
+         published yet for a chat just reopened: looked for by name in the chat's folders. */
+      let at: string | null = path;
+      if (!(await there(at))) {
+        at = await locateChatFile(path, root);
+        if (at !== null && !(await there(at))) at = null;
+      }
+      if (at === null || settle(at, afterMessageId, callId)) continue;
+      usePresentStore.getState().add({ path: at, chat, afterMessageId, callId });
       added += 1;
       continue;
     }
@@ -845,11 +876,23 @@ export function connectPresent(): () => void {
     const key = `${file}|${state.messages.length}|${root ?? ''}`;
     if (!rehydrated.has(key)) {
       rehydrated.add(key);
-      void rehydratePresented(
-        file,
-        state.messages as Parameters<typeof rehydratePresented>[1],
-        root,
-      );
+      const messages = state.messages as Parameters<typeof rehydratePresented>[1];
+      /* No folder from pi yet (a reopened chat publishes one only when a turn runs):
+         main's map knows where the chat worked. */
+      void (async () => {
+        let at = root;
+        if (at === undefined && file !== UNSAVED_CHAT) {
+          try {
+            const res = (await window.piDesktop.invoke('fs:chat-folder', { sessionFile: file })) as {
+              folder?: string | null;
+            };
+            if (typeof res?.folder === 'string' && res.folder !== '') at = res.folder;
+          } catch {
+            /* an older main without the channel: as before */
+          }
+        }
+        await rehydratePresented(file, messages, at);
+      })();
     }
   });
   const unsubShow = window.piDesktop.onEvent('present:show', presentFromMain);

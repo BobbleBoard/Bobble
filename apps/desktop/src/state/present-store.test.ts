@@ -520,6 +520,67 @@ describe('the cards follow the chat', () => {
     expect(await rehydratePresented('/sessions/x.jsonl', messages)).toBe(0);
   });
 
+  it('brings back a presented video (or picture) as its card, if the file is still there', async () => {
+    const invoke = vi.fn(async (channel: string, req: { path: string }) => {
+      if (channel === 'fs:read-file') {
+        return req.path === '/w/chat/motion/outro/renders/outro.mp4'
+          ? { text: null, binary: true, bytes: 1 }
+          : { text: null, reason: 'missing' };
+      }
+      return {};
+    });
+    (window as unknown as { piDesktop: unknown }).piDesktop = { invoke, onEvent: () => () => {} };
+    const messages = [
+      {
+        kind: 'assistant',
+        id: 'a1',
+        blocks: [
+          { type: 'toolCall', id: 'c1', name: 'bash', arguments: { command: 'coordinate present …' } },
+          { type: 'toolCall', id: 'c2', name: 'bash', arguments: { command: 'coordinate present …' } },
+        ],
+      },
+      {
+        kind: 'toolResult',
+        id: 'tr1',
+        toolCallId: 'c1',
+        toolName: 'bash',
+        text: 'Presented motion/outro/renders/outro.mp4 to the user. Preview: …',
+      },
+      {
+        kind: 'toolResult',
+        id: 'tr2',
+        toolCallId: 'c2',
+        toolName: 'bash',
+        text: 'Presented motion/outro/renders/deleted.mp4 to the user.',
+      },
+    ];
+    expect(chartsInTranscript(messages, '/w/chat')).toEqual([
+      { path: '/w/chat/motion/outro/renders/outro.mp4', afterMessageId: 'a1', callId: 'c1' },
+      { path: '/w/chat/motion/outro/renders/deleted.mp4', afterMessageId: 'a1', callId: 'c2' },
+    ]);
+    expect(await rehydratePresented('/sessions/v.jsonl', messages, '/w/chat')).toBe(1);
+    const cards = presentedFor(usePresentStore.getState(), '/sessions/v.jsonl');
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ path: '/w/chat/motion/outro/renders/outro.mp4', kind: 'media', callId: 'c1' });
+    expect(await rehydratePresented('/sessions/v.jsonl', messages, '/w/chat')).toBe(0);
+  });
+
+  it('finds a presented file by name when the folder it was said against is not known yet', async () => {
+    const real = '/home/Bobble/outro/workspace/motion/outro/renders/outro.mp4';
+    const invoke = vi.fn(async (channel: string, req: { path: string }) => {
+      if (channel === 'fs:read-file') return req.path === real ? { text: null, binary: true } : { text: null, reason: 'missing' };
+      if (channel === 'fs:locate') return { found: real };
+      return {};
+    });
+    (window as unknown as { piDesktop: unknown }).piDesktop = { invoke, onEvent: () => () => {} };
+    const messages = [
+      { kind: 'assistant', id: 'a1', blocks: [{ type: 'toolCall', id: 'c1', name: 'bash', arguments: {} }] },
+      { kind: 'toolResult', id: 'tr1', toolCallId: 'c1', toolName: 'bash', text: 'Presented motion/outro/renders/outro.mp4 to the user.' },
+    ];
+    expect(await rehydratePresented('/sessions/w.jsonl', messages, '/home/Bobble')).toBe(1);
+    expect(presentedFor(usePresentStore.getState(), '/sessions/w.jsonl')[0]?.path).toBe(real);
+  });
+
   /*
    * The user (2026-10-08): "I asked for a radar chart, it was made, then I asked
    * about something else, it failed, but then going out and back into the chat,

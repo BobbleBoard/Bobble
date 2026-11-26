@@ -8,7 +8,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { allowedWriteRoots, fsHandlers, writeFileFenced } from './fs-handlers';
+import { allowedWriteRoots, chatFolderOf, fsHandlers, writeFileFenced } from './fs-handlers';
 import { sandboxBaseDir } from './sandbox';
 
 let root: string;
@@ -191,5 +191,23 @@ describe('fs handlers expand ~ (run G: the blank canvas editor)', () => {
     expect(fsHandlers['fs:read-session']({ file: `~/${path.basename(file)}` }).text).toBeNull();
     expect(fsHandlers['fs:delete-session']({ file: `~/${path.basename(file)}` }).ok).toBe(false);
     expect(fs.existsSync(file)).toBe(true);
+  });
+});
+
+describe('chatFolderOf — where a reopened chat worked', () => {
+  it("is the chat's workspace/ from main's map, the folder itself without one, null when unknown", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'cf-'));
+    const withWs = path.join(home, 'Bobble', 'outro');
+    const old = path.join(home, 'Bobble', 'older');
+    fs.mkdirSync(path.join(withWs, 'workspace'), { recursive: true });
+    fs.mkdirSync(old, { recursive: true });
+    fs.mkdirSync(path.join(home, '.bobble'), { recursive: true });
+    fs.writeFileSync(
+      path.join(home, '.bobble', 'chat-workspaces.json'),
+      JSON.stringify({ '/s/a.jsonl': withWs, '/s/b.jsonl': old }),
+    );
+    expect(chatFolderOf('/s/a.jsonl', home)).toBe(path.join(withWs, 'workspace'));
+    expect(chatFolderOf('/s/b.jsonl', home)).toBe(old);
+    expect(chatFolderOf('/s/c.jsonl', home)).toBeNull();
   });
 });

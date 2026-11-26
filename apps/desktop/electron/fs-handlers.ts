@@ -21,6 +21,7 @@ import { sandboxBaseDir } from './sandbox';
 import { renderSessionMarkdown } from './session-export';
 import { createSessionTombstones } from './session-tombstones';
 import { parentOf, readChatParents } from './workspace/chat-parents';
+import { readChatWorkspaces, WORKSPACE_DIR } from './workspace/project-dir';
 
 const HOME = os.homedir();
 
@@ -80,6 +81,24 @@ function isFileAt(p: string): boolean {
  * one whose path ends most like the one asked for. Reads directory listings
  * inside the roots only.
  */
+/**
+ * A SAVED CHAT'S WORKING FOLDER, read-only: its folder from `chat-workspaces.json`, and
+ * `workspace/` inside it when there is one (where its tools ran). Null for a chat the
+ * map does not know. MEASURED 2026-11-26: a reopened chat has no harness status until
+ * a turn runs, so the MP4 it presented as `motion/…/renders/x.mp4` could not be placed
+ * and its card never came back.
+ */
+export function chatFolderOf(sessionFile: string, home: string = os.homedir()): string | null {
+  const folder = readChatWorkspaces(home)[sessionFile];
+  if (folder === undefined) return null;
+  const ws = path.join(folder, WORKSPACE_DIR);
+  try {
+    return fs.statSync(ws).isDirectory() ? ws : folder;
+  } catch {
+    return folder;
+  }
+}
+
 export function locateFile(requested: string, roots: readonly string[]): string | null {
   const asked = requested.trim();
   if (asked === '') return null;
@@ -1075,4 +1094,5 @@ export const fsHandlers: {
   'fs:export-session': (req) => exportSession(req),
   'fs:project-instructions': (req) => projectInstructions(req.cwd),
   'fs:git-branch': (req) => readGitBranch(req.path),
+  'fs:chat-folder': (req) => ({ folder: chatFolderOf(req.sessionFile) }),
 };
