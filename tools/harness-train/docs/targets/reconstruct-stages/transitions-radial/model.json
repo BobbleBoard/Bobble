@@ -1,0 +1,1739 @@
+{
+ "id": "main",
+ "width": "1920",
+ "height": "1080",
+ "duration": "20",
+ "tree": [
+  "div#composition",
+  "  div#title-card",
+  "    div.category [text]",
+  "    div.subtitle [text]",
+  "  div#scene1.scene",
+  "    div#s1.scene-inner",
+  "      div.big-text [text]",
+  "      div.label [text]",
+  "  div#scene2.scene",
+  "    div#s2.scene-inner",
+  "      div.big-text [text]",
+  "      div.label [text]",
+  "  div#info-bar",
+  "    span#info-text [text]",
+  "  div#outro-card",
+  "    div.category [text]"
+ ],
+ "rules": [
+  {
+   "selector": "*",
+   "decl": [
+    {
+     "p": "margin-top",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "margin-right",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "margin-bottom",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "margin-left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-top",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-right",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-bottom",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "box-sizing",
+     "v": "border-box",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": "body",
+   "decl": [
+    {
+     "p": "background-image",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "rgb(0, 0, 0)",
+     "layer": "visual"
+    },
+    {
+     "p": "overflow-x",
+     "v": "hidden",
+     "layer": "layout"
+    },
+    {
+     "p": "overflow-y",
+     "v": "hidden",
+     "layer": "layout"
+    },
+    {
+     "p": "font-family",
+     "v": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Helvetica, Arial, sans-serif",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".scene",
+   "decl": [
+    {
+     "p": "position",
+     "v": "absolute",
+     "layer": "layout"
+    },
+    {
+     "p": "top",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "width",
+     "v": "1920px",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "1080px",
+     "layer": "layout"
+    },
+    {
+     "p": "overflow-x",
+     "v": "hidden",
+     "layer": "layout"
+    },
+    {
+     "p": "overflow-y",
+     "v": "hidden",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": ".scene-inner",
+   "decl": [
+    {
+     "p": "width",
+     "v": "100%",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "100%",
+     "layer": "layout"
+    },
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "align-items",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "justify-content",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-direction",
+     "v": "column",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": "#scene1",
+   "decl": [
+    {
+     "p": "z-index",
+     "v": "1",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": "#scene2",
+   "decl": [
+    {
+     "p": "z-index",
+     "v": "2",
+     "layer": "layout"
+    },
+    {
+     "p": "opacity",
+     "v": "0",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#s1",
+   "decl": [
+    {
+     "p": "background-image",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "rgb(27, 38, 59)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#s2",
+   "decl": [
+    {
+     "p": "background-image",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "rgb(224, 122, 95)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".big-text",
+   "decl": [
+    {
+     "p": "font-size",
+     "v": "200px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "900",
+     "layer": "visual"
+    },
+    {
+     "p": "line-height",
+     "v": "1",
+     "layer": "visual"
+    },
+    {
+     "p": "user-select",
+     "v": "none",
+     "layer": "polish"
+    },
+    {
+     "p": "pointer-events",
+     "v": "none",
+     "layer": "polish"
+    }
+   ]
+  },
+  {
+   "selector": "#s1 .big-text",
+   "decl": [
+    {
+     "p": "color",
+     "v": "rgba(255, 255, 255, 0.08)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#s2 .big-text",
+   "decl": [
+    {
+     "p": "color",
+     "v": "rgba(255, 255, 255, 0.15)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".label",
+   "decl": [
+    {
+     "p": "font-size",
+     "v": "32px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "600",
+     "layer": "visual"
+    },
+    {
+     "p": "letter-spacing",
+     "v": "6px",
+     "layer": "polish"
+    },
+    {
+     "p": "text-transform",
+     "v": "uppercase",
+     "layer": "visual"
+    },
+    {
+     "p": "margin-top",
+     "v": "12px",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": "#s1 .label",
+   "decl": [
+    {
+     "p": "color",
+     "v": "rgb(119, 141, 169)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#s2 .label",
+   "decl": [
+    {
+     "p": "color",
+     "v": "rgb(255, 255, 255)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#info-bar",
+   "decl": [
+    {
+     "p": "position",
+     "v": "absolute",
+     "layer": "layout"
+    },
+    {
+     "p": "bottom",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "width",
+     "v": "1920px",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "80px",
+     "layer": "layout"
+    },
+    {
+     "p": "background-image",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "rgba(0, 0, 0, 0.88)",
+     "layer": "visual"
+    },
+    {
+     "p": "z-index",
+     "v": "100",
+     "layer": "layout"
+    },
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "align-items",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "justify-content",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "opacity",
+     "v": "0",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#info-bar span",
+   "decl": [
+    {
+     "p": "color",
+     "v": "rgb(255, 255, 255)",
+     "layer": "visual"
+    },
+    {
+     "p": "font-size",
+     "v": "22px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "500",
+     "layer": "visual"
+    },
+    {
+     "p": "letter-spacing",
+     "v": "2px",
+     "layer": "polish"
+    }
+   ]
+  },
+  {
+   "selector": "#title-card",
+   "decl": [
+    {
+     "p": "position",
+     "v": "absolute",
+     "layer": "layout"
+    },
+    {
+     "p": "top",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "width",
+     "v": "1920px",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "1080px",
+     "layer": "layout"
+    },
+    {
+     "p": "background-image",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "rgb(13, 27, 42)",
+     "layer": "visual"
+    },
+    {
+     "p": "z-index",
+     "v": "200",
+     "layer": "layout"
+    },
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "align-items",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "justify-content",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-direction",
+     "v": "column",
+     "layer": "layout"
+    },
+    {
+     "p": "opacity",
+     "v": "0",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#title-card .category",
+   "decl": [
+    {
+     "p": "font-size",
+     "v": "64px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "800",
+     "layer": "visual"
+    },
+    {
+     "p": "color",
+     "v": "rgb(255, 255, 255)",
+     "layer": "visual"
+    },
+    {
+     "p": "letter-spacing",
+     "v": "8px",
+     "layer": "polish"
+    },
+    {
+     "p": "text-transform",
+     "v": "uppercase",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#title-card .subtitle",
+   "decl": [
+    {
+     "p": "font-size",
+     "v": "24px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "400",
+     "layer": "visual"
+    },
+    {
+     "p": "color",
+     "v": "rgb(119, 141, 169)",
+     "layer": "visual"
+    },
+    {
+     "p": "margin-top",
+     "v": "16px",
+     "layer": "layout"
+    },
+    {
+     "p": "letter-spacing",
+     "v": "4px",
+     "layer": "polish"
+    }
+   ]
+  },
+  {
+   "selector": "#outro-card",
+   "decl": [
+    {
+     "p": "position",
+     "v": "absolute",
+     "layer": "layout"
+    },
+    {
+     "p": "top",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "width",
+     "v": "1920px",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "1080px",
+     "layer": "layout"
+    },
+    {
+     "p": "background-image",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "rgb(13, 27, 42)",
+     "layer": "visual"
+    },
+    {
+     "p": "z-index",
+     "v": "200",
+     "layer": "layout"
+    },
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "align-items",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "justify-content",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-direction",
+     "v": "column",
+     "layer": "layout"
+    },
+    {
+     "p": "opacity",
+     "v": "0",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#outro-card .category",
+   "decl": [
+    {
+     "p": "font-size",
+     "v": "48px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "700",
+     "layer": "visual"
+    },
+    {
+     "p": "color",
+     "v": "rgb(119, 141, 169)",
+     "layer": "visual"
+    },
+    {
+     "p": "letter-spacing",
+     "v": "6px",
+     "layer": "polish"
+    },
+    {
+     "p": "text-transform",
+     "v": "uppercase",
+     "layer": "visual"
+    }
+   ]
+  }
+ ],
+ "texts": [
+  {
+   "el": "div.category",
+   "text": "Radial Transitions"
+  },
+  {
+   "el": "div.subtitle",
+   "text": "3 Transitions"
+  },
+  {
+   "el": "div.big-text",
+   "text": "ONE"
+  },
+  {
+   "el": "div.label",
+   "text": "Scene A"
+  },
+  {
+   "el": "div.big-text",
+   "text": "TWO"
+  },
+  {
+   "el": "div.label",
+   "text": "Scene B"
+  },
+  {
+   "el": "span#info-text",
+   "text": "Transition Name"
+  },
+  {
+   "el": "div.category",
+   "text": "End of Radial Transitions"
+  }
+ ],
+ "shapes": [],
+ "tweens": [
+  {
+   "timeline": "main",
+   "targets": [
+    "div#title-card"
+   ],
+   "start": 0,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#title-card"
+   ],
+   "start": 2.5,
+   "duration": 0.5,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene1.scene"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "x",
+    "y",
+    "scale",
+    "scaleX",
+    "rotation",
+    "rotationY",
+    "filter",
+    "clipPath",
+    "zIndex",
+    "skewX"
+   ],
+   "to": {
+    "opacity": 1,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "scaleX": 1,
+    "rotation": 0,
+    "rotationY": 0,
+    "filter": "none",
+    "clipPath": "none",
+    "zIndex": 1,
+    "skewX": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene2.scene"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "x",
+    "y",
+    "scale",
+    "scaleX",
+    "rotation",
+    "rotationY",
+    "filter",
+    "clipPath",
+    "zIndex",
+    "skewX"
+   ],
+   "to": {
+    "opacity": 0,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "scaleX": 1,
+    "rotation": 0,
+    "rotationY": 0,
+    "filter": "none",
+    "clipPath": "none",
+    "zIndex": 2,
+    "skewX": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#s1.scene-inner"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "x",
+    "y",
+    "scale",
+    "rotation",
+    "rotationY",
+    "filter",
+    "skewX",
+    "clipPath"
+   ],
+   "to": {
+    "opacity": 1,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "rotation": 0,
+    "rotationY": 0,
+    "filter": "none",
+    "skewX": 0,
+    "clipPath": "none"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#s2.scene-inner"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "x",
+    "y",
+    "scale",
+    "rotation",
+    "rotationY",
+    "filter",
+    "skewX",
+    "clipPath"
+   ],
+   "to": {
+    "opacity": 1,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "rotation": 0,
+    "rotationY": 0,
+    "filter": "none",
+    "skewX": 0,
+    "clipPath": "none"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "span#info-text"
+   ],
+   "start": 3,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "Circle Iris"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#info-bar"
+   ],
+   "start": 3,
+   "duration": 0.3,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene2.scene"
+   ],
+   "start": 4.5,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "clipPath"
+   ],
+   "to": {
+    "opacity": 1,
+    "clipPath": "circle(0% at 50% 50%)"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene2.scene"
+   ],
+   "start": 4.5,
+   "duration": 0.5,
+   "ease": "power2.out",
+   "props": [
+    "clipPath"
+   ],
+   "to": {
+    "clipPath": "circle(75% at 50% 50%)"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene1.scene"
+   ],
+   "start": 5,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene2.scene"
+   ],
+   "start": 5.05,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "clipPath"
+   ],
+   "to": {
+    "clipPath": "none"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#info-bar"
+   ],
+   "start": 6,
+   "duration": 0.3,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene1.scene"
+   ],
+   "start": 6.5,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "x",
+    "y",
+    "scale",
+    "scaleX",
+    "rotation",
+    "rotationY",
+    "filter",
+    "clipPath",
+    "zIndex",
+    "skewX"
+   ],
+   "to": {
+    "opacity": 1,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "scaleX": 1,
+    "rotation": 0,
+    "rotationY": 0,
+    "filter": "none",
+    "clipPath": "none",
+    "zIndex": 1,
+    "skewX": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene2.scene"
+   ],
+   "start": 6.5,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "x",
+    "y",
+    "scale",
+    "scaleX",
+    "rotation",
+    "rotationY",
+    "filter",
+    "clipPath",
+    "zIndex",
+    "skewX"
+   ],
+   "to": {
+    "opacity": 0,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "scaleX": 1,
+    "rotation": 0,
+    "rotationY": 0,
+    "filter": "none",
+    "clipPath": "none",
+    "zIndex": 2,
+    "skewX": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#s1.scene-inner"
+   ],
+   "start": 6.5,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "x",
+    "y",
+    "scale",
+    "rotation",
+    "rotationY",
+    "filter",
+    "skewX",
+    "clipPath"
+   ],
+   "to": {
+    "opacity": 1,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "rotation": 0,
+    "rotationY": 0,
+    "filter": "none",
+    "skewX": 0,
+    "clipPath": "none"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#s2.scene-inner"
+   ],
+   "start": 6.5,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "x",
+    "y",
+    "scale",
+    "rotation",
+    "rotationY",
+    "filter",
+    "skewX",
+    "clipPath"
+   ],
+   "to": {
+    "opacity": 1,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "rotation": 0,
+    "rotationY": 0,
+    "filter": "none",
+    "skewX": 0,
+    "clipPath": "none"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "span#info-text"
+   ],
+   "start": 6.5,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "Diamond Iris"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#info-bar"
+   ],
+   "start": 6.5,
+   "duration": 0.3,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene2.scene"
+   ],
+   "start": 8,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "clipPath"
+   ],
+   "to": {
+    "opacity": 1,
+    "clipPath": "polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%)"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene2.scene"
+   ],
+   "start": 8,
+   "duration": 0.5,
+   "ease": "power2.out",
+   "props": [
+    "clipPath"
+   ],
+   "to": {
+    "clipPath": "polygon(50% -20%, 120% 50%, 50% 120%, -20% 50%)"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene1.scene"
+   ],
+   "start": 8.5,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene2.scene"
+   ],
+   "start": 8.55,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "clipPath"
+   ],
+   "to": {
+    "clipPath": "none"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#info-bar"
+   ],
+   "start": 9.5,
+   "duration": 0.3,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene1.scene"
+   ],
+   "start": 10,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "x",
+    "y",
+    "scale",
+    "scaleX",
+    "rotation",
+    "rotationY",
+    "filter",
+    "clipPath",
+    "zIndex",
+    "skewX"
+   ],
+   "to": {
+    "opacity": 1,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "scaleX": 1,
+    "rotation": 0,
+    "rotationY": 0,
+    "filter": "none",
+    "clipPath": "none",
+    "zIndex": 1,
+    "skewX": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene2.scene"
+   ],
+   "start": 10,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "x",
+    "y",
+    "scale",
+    "scaleX",
+    "rotation",
+    "rotationY",
+    "filter",
+    "clipPath",
+    "zIndex",
+    "skewX"
+   ],
+   "to": {
+    "opacity": 0,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "scaleX": 1,
+    "rotation": 0,
+    "rotationY": 0,
+    "filter": "none",
+    "clipPath": "none",
+    "zIndex": 2,
+    "skewX": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#s1.scene-inner"
+   ],
+   "start": 10,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "x",
+    "y",
+    "scale",
+    "rotation",
+    "rotationY",
+    "filter",
+    "skewX",
+    "clipPath"
+   ],
+   "to": {
+    "opacity": 1,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "rotation": 0,
+    "rotationY": 0,
+    "filter": "none",
+    "skewX": 0,
+    "clipPath": "none"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#s2.scene-inner"
+   ],
+   "start": 10,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "x",
+    "y",
+    "scale",
+    "rotation",
+    "rotationY",
+    "filter",
+    "skewX",
+    "clipPath"
+   ],
+   "to": {
+    "opacity": 1,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "rotation": 0,
+    "rotationY": 0,
+    "filter": "none",
+    "skewX": 0,
+    "clipPath": "none"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "span#info-text"
+   ],
+   "start": 10,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "Diagonal Split"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#info-bar"
+   ],
+   "start": 10,
+   "duration": 0.3,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene2.scene"
+   ],
+   "start": 11.5,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "zIndex"
+   ],
+   "to": {
+    "opacity": 1,
+    "zIndex": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene1.scene"
+   ],
+   "start": 11.5,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "zIndex",
+    "clipPath"
+   ],
+   "to": {
+    "zIndex": 10,
+    "clipPath": "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene1.scene"
+   ],
+   "start": 11.5,
+   "duration": 0.5,
+   "ease": "power3.inOut",
+   "props": [
+    "clipPath"
+   ],
+   "to": {
+    "clipPath": "polygon(60% 0%, 100% 0%, 100% 40%, 60% 0%)"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene1.scene"
+   ],
+   "start": 12.05,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity",
+    "zIndex",
+    "clipPath"
+   ],
+   "to": {
+    "opacity": 0,
+    "zIndex": 1,
+    "clipPath": "none"
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#scene2.scene"
+   ],
+   "start": 12.05,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "zIndex"
+   ],
+   "to": {
+    "zIndex": 2
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#info-bar"
+   ],
+   "start": 13,
+   "duration": 0.3,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#outro-card"
+   ],
+   "start": 13.5,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "main",
+   "targets": [
+    "div#outro-card"
+   ],
+   "start": 16,
+   "duration": 0.5,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 0
+   },
+   "from": null
+  }
+ ]
+}
