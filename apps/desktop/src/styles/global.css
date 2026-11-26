@@ -12620,3 +12620,20 @@ button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The engine was away and is being started: the line says so, with its spinner
+   (TurnProblemCard's own retry, 2026-11-25). */
+.pd-turn-problem-starting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* After the engine was started and the message sent again by itself: one quiet line
+   where the card was, so the answer below is not read as still failing. */
+.pd-turn-problem-note {
+  margin: 0;
+  text-wrap: pretty;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+}

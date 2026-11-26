@@ -18,11 +18,12 @@
  * report — never as the message.
  */
 import { Button, CopyButton, IconChevronRight, IconInfo, Spinner } from '@bobble/ui';
-import { type JSX, useState } from 'react';
+import { type JSX, useEffect, useState } from 'react';
 import { useLlmStore } from '../state/llm-store';
 import { activateLocalModel } from '../state/local-model';
 import { useModelMenuStore } from '../state/model-menu-store';
 import { newSession } from '../state/pi-connect';
+import { ensureChatServerReady } from './auto-router';
 import { FIX_LABEL, type TurnFix, type TurnProblem } from './turn-problem';
 
 /** Restart the model the engine is running, on the same launch. */
@@ -37,17 +38,64 @@ async function restartModel(): Promise<boolean> {
   return res.success;
 }
 
+/**
+ * THE ENGINE WAS AWAY: START IT AND SEND AGAIN, WITHOUT ASKING (the user, 2026-11-23:
+ * instead of the "model engine was not running" card, retry by itself and start the
+ * selected or default model). The app's own boot (ensureChatServerReady) starts the
+ * model the selection names, or the first one on disk, and waits until it answers;
+ * then the message goes again. Once in two minutes at most, so an engine that will
+ * not start shows the card with its button instead of retrying for ever.
+ */
+let lastAutoRetry = 0;
+const AUTO_RETRY_GAP_MS = 120_000;
+
+export function claimAutoRetry(now: number = Date.now()): boolean {
+  if (now - lastAutoRetry < AUTO_RETRY_GAP_MS) return false;
+  lastAutoRetry = now;
+  return true;
+}
+
 export function TurnProblemCard({
   problem,
   onRetry,
+  autoRetry = false,
 }: {
   problem: TurnProblem;
   /** Send the turn's message again. Absent where a turn cannot be resent (a replayed feed). */
   onRetry?: () => void;
+  /**
+   * The failure is this session's and just happened (not a turn in a chat opened
+   * later): an engine that was away is started and the message sent again by itself.
+   */
+  autoRetry?: boolean;
 }): JSX.Element {
   const [busy, setBusy] = useState<TurnFix | null>(null);
   const [failed, setFailed] = useState<TurnFix | null>(null);
   const [open, setOpen] = useState(false);
+  const [starting, setStarting] = useState(false);
+  /** Started and sent again by itself: the card folds to one quiet line. */
+  const [retried, setRetried] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, for the failure this card was mounted for
+  useEffect(() => {
+    if (!autoRetry || problem.kind !== 'engine-away' || onRetry === undefined) return;
+    if (!claimAutoRetry()) return;
+    let live = true;
+    setStarting(true);
+    void ensureChatServerReady()
+      .catch(() => undefined)
+      .then(() => {
+        if (!live) return;
+        const st = useLlmStore.getState().status;
+        setStarting(false);
+        if (st.phase === 'ready' && st.serverRunning) {
+          setRetried(true);
+          onRetry();
+        } else setFailed('restart');
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
   const fixes = [problem.fix, ...problem.also].filter(
     (f) => onRetry !== undefined || (f !== 'retry' && f !== 'restart'),
   );
@@ -76,6 +124,14 @@ export function TurnProblemCard({
     else setFailed(fix);
   };
 
+  if (retried) {
+    return (
+      <p className="pd-turn-problem-note" role="status" data-testid="turn-problem-retried">
+        The model was not running, so it was started and this sent again.
+      </p>
+    );
+  }
+
   return (
     <div
       className="pd-turn-problem"
@@ -89,11 +145,17 @@ export function TurnProblemCard({
       <div className="pd-turn-problem-main">
         <p className="pd-turn-problem-title">{problem.title}</p>
         <p className="pd-turn-problem-body">
-          {failed === 'restart'
-            ? 'The model did not come back. Choosing it again from the model menu starts it.'
-            : problem.body}
+          {starting ? (
+            <span className="pd-turn-problem-starting" data-testid="turn-problem-starting">
+              <Spinner size={12} /> Starting the model, then sending this again…
+            </span>
+          ) : failed === 'restart' ? (
+            'The model did not come back. Choosing it again from the model menu starts it.'
+          ) : (
+            problem.body
+          )}
         </p>
-        {fixes.length > 0 ? (
+        {fixes.length > 0 && !starting ? (
           <div className="pd-turn-problem-actions">
             {fixes.map((f, i) => (
               <Button

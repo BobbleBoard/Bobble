@@ -46,9 +46,13 @@ import { TurnSourcesProvider } from './sources/turn-sources';
 import { ThreadActivityChain } from './ThreadActivity';
 import { ThreadMedia } from './ThreadMedia';
 import { TurnProblemCard } from './TurnProblemCard';
+
 import { mediaFromToolResult, type ThreadMediaItem } from './thread-media';
 import { type CardPlace, placeTurnCards, type TurnCall, type TurnCard } from './turn-cards';
 import { describeTurnProblem, turnEndingError } from './turn-problem';
+
+/** A failed turn this recent is this session's own, not one in a chat opened later. */
+const FRESH_FAILURE_MS = 90_000;
 
 /** A View Transition name for one file's card — a CSS ident, stable per path. */
 function handoverName(path: string): string {
@@ -940,7 +944,13 @@ export function AssistantGroup({
       {problem !== null ? (
         // Never the engine's words in red: what happened, plainly, and the fix
         // on a button (turn-problem.ts). The raw text sits under Details.
-        <TurnProblemCard problem={problem} {...(onRetry !== undefined ? { onRetry } : {})} />
+        <TurnProblemCard
+          problem={problem}
+          {...(onRetry !== undefined ? { onRetry } : {})}
+          /* Just now, in this session: an engine that was away is started and the
+             message sent again without a click (TurnProblemCard). */
+          autoRetry={Date.now() - (group.at(-1)?.timestamp ?? 0) < FRESH_FAILURE_MS}
+        />
       ) : null}
       {/* Every presented card, drawn once into its home — which the place it
           stands now has adopted (CardSlot). With the call it came from, for a
