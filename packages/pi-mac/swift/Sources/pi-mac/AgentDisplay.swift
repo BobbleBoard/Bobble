@@ -13,12 +13,15 @@ import Foundation
 // ordered above every other window on the person's screen — and nothing
 // outside that app may reorder another app's windows below its own.
 //
-// So an app Bobble opens never gets a window on the person's screen at all. It
-// is launched HIDDEN (no window shown, no activation), its windows are moved
-// onto a display of Bobble's own — a virtual display macOS treats as real, so
-// the app draws, ScreenCaptureKit sees it and pid-targeted input reaches it —
-// and only then unhidden, through Accessibility, which (MEASURED) does not
-// activate the app. The person's windows, focus and pointer never change.
+// So an app Bobble opens never gets a window on the person's screen at all.
+// Its windows are CREATED on a display of Bobble's own: the app is bound to
+// that display's Space while it starts. The display is a virtual one macOS
+// treats as real, so the app draws, ScreenCaptureKit sees it and pid-targeted
+// input reaches it.
+// The app is also launched HIDDEN, so one that activates itself on startup
+// (Godot does, MEASURED) cannot take the person's focus. It is unhidden through
+// Accessibility, which (MEASURED) does not activate the app. The person's
+// windows, focus and pointer never change.
 //
 // The display touches the built-in one only at a CORNER (macOS remembers the
 // arrangement per display), so the person's pointer cannot wander onto it.
@@ -102,9 +105,108 @@ func agentDisplayBounds() -> CGRect? {
     _ = CGCompleteDisplayConfiguration(cfg, .forSession)
   }
   RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+  // A helper killed while an app was bound cannot have restored the Dock's
+  // bindings; the display it bound to is this one again, so do it now.
+  _ = setAppBindings(dockAppBindings())
   let b = CGDisplayBounds(id)
   writeStderr("agent display \(id) at \(b)\n")
   return b.width > 0 ? b : nil
+}
+
+// ── creating windows ON the agent display ────────────────────────────────────
+//
+// THE ROOT FIX FOR THE FLASH. Moving a window after it appears can never be
+// zero: the window server composites it on the person's screen first.
+// MEASURED: Blender, which unhides itself at startup, spent ~73 ms there under
+// a hidden launch plus a 5 ms catch-and-move watch.
+//
+// The window server places a new window wherever the app is BOUND to a Space.
+// That is the mechanism behind the Dock's "Options → Assign To → Desktop on
+// Display N". While the app starts, it is bound to the agent display's Space,
+// so every window it creates is created there.
+// MEASURED: 0 samples on the person's screen (≈1 ms polling of the on-screen
+// window list) for Blender, TextEdit (with its Open panel), Godot and
+// Calculator. That held even with no hidden launch and no watcher.
+//
+// The binding table is session-wide, and the Dock owns it. We set the Dock's own
+// table (read from its `com.apple.spaces` defaults) plus this one app, and put
+// the Dock's table back afterwards, on a signal, and the next time a helper
+// creates the display. This matters because macOS keeps the agent display's
+// Space across helper runs. A binding a killed helper left behind would
+// otherwise send the person's own copy of that app to a display they cannot see.
+//
+// Needs "Displays have separate Spaces" (the default). Without it there is no
+// Space of the agent display's own to bind to, the call is skipped, and the
+// catch-and-move watch below is the fallback.
+
+private let sky = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
+private typealias SLSMainConnectionID = @convention(c) () -> Int32
+private typealias SLSCopyManagedDisplaySpaces = @convention(c) (Int32) -> Unmanaged<CFArray>?
+private typealias SLSSetAppBindings = @convention(c) (Int32, CFDictionary) -> Int32
+
+private func skyFn<T>(_ name: String, _: T.Type) -> T? {
+  guard let sky, let p = dlsym(sky, name) else { return nil }
+  return unsafeBitCast(p, to: T.self)
+}
+
+/// The Dock's own app → Space bindings, as it saved them.
+private func dockAppBindings() -> [String: Any] {
+  UserDefaults(suiteName: "com.apple.spaces")?.dictionary(forKey: "app-bindings") ?? [:]
+}
+
+private func setAppBindings(_ table: [String: Any]) -> Bool {
+  guard let cid = skyFn("SLSMainConnectionID", SLSMainConnectionID.self)?(),
+    let set = skyFn("SLSSessionSetCurrentSessionWorkspaceApplicationBindings", SLSSetAppBindings.self)
+  else { return false }
+  return set(cid, table as CFDictionary) == 0
+}
+
+/// The UUID of the Space the agent display currently shows.
+private func agentDisplaySpaceUUID() -> String? {
+  guard agentDisplayID != 0,
+    let cid = skyFn("SLSMainConnectionID", SLSMainConnectionID.self)?(),
+    let copy = skyFn("SLSCopyManagedDisplaySpaces", SLSCopyManagedDisplaySpaces.self),
+    let displays = copy(cid)?.takeRetainedValue() as? [[String: Any]],
+    let uuidRef = CGDisplayCreateUUIDFromDisplayID(agentDisplayID)?.takeRetainedValue(),
+    let displayUUID = CFUUIDCreateString(nil, uuidRef) as String?
+  else { return nil }
+  let mine = displays.first { ($0["Display Identifier"] as? String) == displayUUID }
+  return (mine?["Current Space"] as? [String: Any])?["uuid"] as? String
+}
+
+/// Set while one of our bindings is in force, so a signal can undo it.
+private var bindingOutstanding = false
+private var restoreSignalSources: [DispatchSourceSignal] = []
+
+private func restoreDockBindings() {
+  _ = setAppBindings(dockAppBindings())
+  bindingOutstanding = false
+}
+
+private func installRestoreOnSignals() {
+  guard restoreSignalSources.isEmpty else { return }
+  for sig in [SIGTERM, SIGINT, SIGHUP] {
+    signal(sig, SIG_IGN)
+    let src = DispatchSource.makeSignalSource(signal: sig, queue: .global(qos: .userInitiated))
+    src.setEventHandler {
+      if bindingOutstanding { restoreDockBindings() }
+      exit(0)
+    }
+    src.resume()
+    restoreSignalSources.append(src)
+  }
+}
+
+/// Bind `bundleId` to the agent display's Space. Returns whether it took.
+private func bindToAgentDisplay(_ bundleId: String) -> Bool {
+  guard let space = agentDisplaySpaceUUID() else { return false }
+  installRestoreOnSignals()
+  var table = dockAppBindings()
+  table[bundleId.lowercased()] = space
+  bindingOutstanding = true
+  if setAppBindings(table) { return true }
+  restoreDockBindings()
+  return false
 }
 
 /// Is this rect (global points) on the agent display?
@@ -193,6 +295,13 @@ func doLaunchHidden(_ params: [String: Any]) -> [String: Any] {
   guard let area = agentDisplayBounds() else {
     return ["ok": false, "unsupported": true, "error": "no agent display on this macOS"]
   }
+  let bundleId = Bundle(url: url)?.bundleIdentifier
+  // Created there, not moved there: see "creating windows ON the agent
+  // display". Held for the whole startup watch below (splash screens, palettes
+  // and the main window arrive at different times), then the Dock's table
+  // goes back.
+  let bound = bundleId.map(bindToAgentDisplay) ?? false
+  defer { if bound { restoreDockBindings() } }
   let done = DispatchSemaphore(value: 0)
   var launched: NSRunningApplication?
   var failure: String?
@@ -212,7 +321,6 @@ func doLaunchHidden(_ params: [String: Any]) -> [String: Any] {
   // app is already up, and an app that shows a window on its own (Blender)
   // had done so by then: ~50 ms on the person's screen, MEASURED. The process
   // is found by bundle id as soon as it exists and the watch below starts then.
-  let bundleId = Bundle(url: url)?.bundleIdentifier
   let deadline = Date().addingTimeInterval(15)
   while launched == nil, Date() < deadline {
     if done.wait(timeout: .now()) == .success { break }
@@ -229,7 +337,12 @@ func doLaunchHidden(_ params: [String: Any]) -> [String: Any] {
   }
   let pid = app.processIdentifier
   /*
-   * CATCH EVERY WINDOW THE MOMENT IT EXISTS.
+   * CATCH EVERY WINDOW THE MOMENT IT EXISTS — the FALLBACK.
+   *
+   * With the binding in force every window is created on the agent display
+   * and this loop only unhides the app. It is what remains when the binding
+   * could not be made (Spaces span displays, or a macOS without the call),
+   * and it can only shorten the time a window is visible, never make it zero.
    *
    * A hidden launch is a request, like `open -g`: MEASURED, Blender shows its
    * main window itself on startup, and a 0.4 s settle before moving it left it
@@ -264,7 +377,7 @@ func doLaunchHidden(_ params: [String: Any]) -> [String: Any] {
   if !unhid { _ = setHidden(pid, false) }
   moved += strayWindowsToAgentDisplay(pid, area)
   return [
-    "ok": true, "app": app.localizedName ?? name, "pid": Int(pid), "moved": moved,
+    "ok": true, "app": app.localizedName ?? name, "pid": Int(pid), "moved": moved, "bound": bound,
     "agentDisplay": rectDict(area),
   ]
 }

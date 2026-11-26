@@ -34,7 +34,10 @@ These three rules are the product. They were learned on macOS, mostly from failu
   - pid-targeted events stamped with the window number and window-relative location. A click, a drag and a key all landed in background Blender without moving the pointer.
   - Accessibility actions are used first.
   - ScreenCaptureKit captures individual windows, covered ones included.
-  - An app Bobble opens is launched hidden, its windows are moved onto a `CGVirtualDisplay` that touches the built-in display only at a corner, and it is then unhidden through Accessibility, which does not activate it. MEASURED: Calculator never appeared on the person's screen. Blender showed itself for about 50 ms before being caught.
+  - An app Bobble opens has its windows **created** on a `CGVirtualDisplay` that touches the built-in display only at a corner. While the app starts, it is bound to that display's Space. This is the window server's app → Space binding, the mechanism behind the Dock's "Assign To". The app is launched hidden, so it cannot take focus, and is then unhidden through Accessibility, which does not activate it.
+  - MEASURED (on-screen window list polled about every 1 ms): Blender, Godot, TextEdit and Calculator spent 0 ms on the person's screen.
+  - Moving windows after they appeared, the earlier approach, left Blender visible for about 73 ms. Catch-and-move can only shorten a flash, never remove it.
+  - **Lesson for every OS:** the window has to be born on the agent display.
 
 ## Windows (`src/platform/windows.rs`)
 
