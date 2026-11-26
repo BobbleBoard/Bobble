@@ -106,6 +106,8 @@ type EditAttachment =
       readonly name: string;
       readonly text: string;
       readonly path?: string;
+      /** A block of pasted text, drawn as the composer draws a paste. */
+      readonly pasted?: boolean;
     }
   | {
       readonly id: string;
@@ -340,6 +342,8 @@ export function ChatThread() {
           name: f.name,
           text: f.text,
           ...(f.path !== undefined ? { path: f.path } : {}),
+          // The composer names a paste this (ChatComposer's paste handler).
+          ...(f.path === undefined && f.name === 'pasted content' ? { pasted: true } : {}),
         }),
       ),
       ...split.quotes.map(
@@ -402,7 +406,7 @@ export function ChatThread() {
       event.preventDefault();
       setEditFiles((prev) => [
         ...prev,
-        { id: crypto.randomUUID(), kind: 'text', name: 'pasted content', text },
+        { id: crypto.randomUUID(), kind: 'text', name: 'pasted content', text, pasted: true },
       ]);
     }
   };
@@ -1096,7 +1100,7 @@ export function ChatThread() {
                                    composer's chips. */
                                 return f.kind === 'quote' ? (
                                   <QuoteCard key={f.id} text={f.text} onRemove={remove} />
-                                ) : f.kind === 'text' && f.path === undefined ? (
+                                ) : f.kind === 'text' && f.pasted === true ? (
                                   <AttachedFileCard
                                     key={f.id}
                                     name={f.name}

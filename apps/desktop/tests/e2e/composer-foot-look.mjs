@@ -43,7 +43,9 @@ const read = () =>
     const cs = getComputedStyle(scroll);
     return {
       gap: Math.round((c.top - s.bottom) * 10) / 10,
-      foot: cs.getPropertyValue('--pd-fade-end').trim(),
+      // The foot's own depth; --pd-fade-end eases to 0 over the last 8% of the scroll.
+      foot: cs.getPropertyValue('--pd-fade-foot').trim(),
+      end: cs.getPropertyValue('--pd-fade-end').trim(),
       mask: (cs.maskImage || cs.webkitMaskImage || '').slice(0, 80),
       scrollBottom: Math.round(s.bottom),
       cardTop: Math.round(c.top),
@@ -68,6 +70,12 @@ try {
   });
   await page.waitForFunction(() => typeof window.__pi_store === 'function', undefined, {
     timeout: 15_000,
+  });
+  // A model on this Mac, so the Download card does not sit between the two.
+  await page.evaluate(() => {
+    const llm = window.__llm_store?.();
+    if (llm)
+      llm.setState((s) => ({ status: { ...s.status, downloadedModelIds: ['probe-model'] } }));
   });
   const t = Date.now() - 600_000;
   await page.evaluate((t) => {
@@ -95,10 +103,10 @@ try {
     window.__pi_store().setState({ messages });
   }, t);
   await sleep(900);
-  // Off the bottom, so the foot fade is on.
+  // Mid-thread, so the foot fade is on at its full depth.
   await page.evaluate(() => {
     const el = document.querySelector('[data-testid="chat-scroll"]');
-    if (el) el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - 140);
+    if (el) el.scrollTop = Math.max(0, (el.scrollHeight - el.clientHeight) / 2);
   });
   await sleep(500);
   const r = await read();

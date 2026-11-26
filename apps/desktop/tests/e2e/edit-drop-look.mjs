@@ -37,6 +37,8 @@ const AFTER = TAG === 'after';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Not ending in a six-letter word: that reads as a throwaway home and is deleted.
+// A clean home each run: a run's chats, drafts and chat folders would change the next one's sidebar.
+rmSync(probeHome('editdropzones', { stable: true }), { recursive: true, force: true });
 const home = probeHome('editdropzones', { stable: true });
 const sessions = path.join(home, '.pi', 'agent', 'sessions', 'proj');
 rmSync(sessions, { recursive: true, force: true });
@@ -158,9 +160,14 @@ try {
     timeout: 15_000,
   });
   await page.click('[data-testid="chat-row-Write the release notes"]', { timeout: 15_000 });
+  // Its thread on screen. (Not its session file: the mock pi does not switch to a
+  // file it did not make, so the store's file is the mock's own.)
   await page.waitForFunction(
-    (f) => window.__pi_store().getState().session?.sessionFile === f,
-    notesFile,
+    () =>
+      (document.querySelector('[data-testid="chat-scroll"]')?.textContent ?? '').includes(
+        'Here they are.',
+      ),
+    undefined,
     { timeout: 10_000 },
   );
   await sleep(600);
@@ -200,17 +207,14 @@ try {
   await dragTo('.pd-editable-box', 'enter');
   await sleep(250);
   const overEdit = await readGlow();
+  // Each zone's box read while the glow is on it (a drop later grows the edit box).
+  const editAt = await boxOf('.pd-editable-box');
   await clipShot('2-over-edit', editBox, 32);
   await page.evaluate(() => document.documentElement.setAttribute('data-mode', 'dark'));
   await sleep(200);
   await clipShot('2-over-edit-dark', editBox, 32);
   await page.evaluate(() => document.documentElement.setAttribute('data-mode', 'light'));
-  console.log(
-    'over edit',
-    JSON.stringify(overEdit),
-    'box',
-    JSON.stringify(await boxOf('.pd-editable-box')),
-  );
+  console.log('over edit', JSON.stringify(overEdit), 'box', JSON.stringify(editAt));
 
   const threadPoint = await page.evaluate(() => {
     const r = document.querySelector('[data-testid="chat-scroll"]')?.getBoundingClientRect();
@@ -219,23 +223,15 @@ try {
   await dragTo(threadPoint, 'over');
   await sleep(250);
   const overChat = await readGlow();
-  console.log(
-    'over chat',
-    JSON.stringify(overChat),
-    'area',
-    JSON.stringify(await boxOf('[data-drop-zone="chat"]')),
-  );
+  const chatAt = await boxOf('[data-drop-zone="chat"]');
+  console.log('over chat', JSON.stringify(overChat), 'area', JSON.stringify(chatAt));
   await page.screenshot({ path: path.join(OUT, '3-over-chat.png') });
 
   await dragTo('[data-testid="chat-row-Plan the trip"]', 'over');
   await sleep(250);
   const overRow = await readGlow();
-  console.log(
-    'over row',
-    JSON.stringify(overRow),
-    'row',
-    JSON.stringify(await boxOf('[data-testid="chat-row-Plan the trip"]')),
-  );
+  const rowAt = await boxOf('[data-testid="chat-row-Plan the trip"]');
+  console.log('over row', JSON.stringify(overRow), 'row', JSON.stringify(rowAt));
   const rowBox = await page.locator('[data-testid="chat-row-Plan the trip"]').boundingBox();
   await clipShot('4-over-row', rowBox, 20, 3);
 
@@ -246,7 +242,10 @@ try {
     const all = JSON.parse(localStorage.getItem('bobble.composer.drafts.v1') ?? '{}');
     return (all[f]?.attachments ?? []).map((a) => a.name);
   }, tripFile);
-  const stillHere = await page.evaluate(() => window.__pi_store().getState().session?.sessionFile);
+  const stillHere = await page.evaluate(() => {
+    const t = document.querySelector('[data-testid="chat-scroll"]')?.textContent ?? '';
+    return t.includes('Here they are.') && !t.includes('Three days in the hills.');
+  });
   console.log('trip draft', JSON.stringify(tripDraft), 'on screen', stillHere);
 
   await dragTo('.pd-editable-box', 'enter');
@@ -300,20 +299,19 @@ try {
       `Save is a size up (${save?.h}px tall, ${save?.w}px wide)`,
     );
     check(
-      overEdit?.zone === 'edit' && near(overEdit.box, await boxOf('.pd-editable-box')),
+      overEdit?.zone === 'edit' && near(overEdit.box, editAt),
       'held over the edit box, the glow is round the box',
     );
     check(
-      overChat?.zone === 'chat' && near(overChat.box, await boxOf('[data-drop-zone="chat"]')),
+      overChat?.zone === 'chat' && near(overChat.box, chatAt),
       'held over the thread, the glow is round the chat area',
     );
     check(
-      overRow?.zone === 'row' &&
-        near(overRow.box, await boxOf('[data-testid="chat-row-Plan the trip"]')),
+      overRow?.zone === 'row' && near(overRow.box, rowAt),
       "held over another chat, the glow is round that chat's row",
     );
     check(
-      tripDraft.includes('notes.txt') && stillHere === notesFile,
+      tripDraft.includes('notes.txt') && stillHere === true,
       "dropped on the other chat, the file is in that chat's composer and nothing opened",
     );
     check(landed.edit >= 1, 'dropped on the edit box, the edit has the file as a composer card');
