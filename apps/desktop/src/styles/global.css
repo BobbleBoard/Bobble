@@ -12041,7 +12041,13 @@ button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
    under the card: "less shadow down here". MEASURED: the drop took the ledge's
    top edge from #f0f0f2 to #dbdbdd and faded over ~20 px; on the lighter ledge
    that read as a grey band. Now the card lifts by its edge and a 1-4 px fall. */
+/* A clear edge in light (D24, the user 2026-11-26: "more clear border of the composer
+   on light mode"). MEASURED: 6% ink drew a 239 edge on a 254 face over a 246 page —
+   the card's outline was the shadow's alone, and that is short now. 12% at rest and
+   15% while typing is about the #dedede of the outlined reference: a line, still not
+   the border-strong (~#c2c2c2) that was "way too prominent" on 2026-11-14. */
 :root[data-flavor="bobble"][data-mode="light"] .pd-composer {
+  --pd-composer-edge: rgba(0, 0, 0, 0.12);
   box-shadow:
     inset 0 0 0 1px var(--pd-composer-edge),
     inset 0 1px 0 var(--pd-composer-rim),
@@ -12049,6 +12055,7 @@ button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
     0 3px 8px -5px rgba(0, 0, 0, 0.06);
 }
 :root[data-flavor="bobble"][data-mode="light"] .pd-composer:focus-within {
+  --pd-composer-edge: rgba(0, 0, 0, 0.15);
   box-shadow:
     inset 0 0 0 1px var(--pd-composer-edge),
     inset 0 1px 0 var(--pd-composer-rim),
