@@ -37,8 +37,21 @@ const messages = [
     timestamp: now - 59_000,
     blocks: [{ type: 'toolCall', id: 'c0', name: 'read', arguments: { path: 'problems.md' } }],
   },
-  { kind: 'toolResult', id: 'tr-c0', toolCallId: 'c0', toolName: 'read', text: '7. ...\n8. ...', isError: false, timestamp: now - 58_000 },
-  { kind: 'assistant', id: 'a0b', timestamp: now - 57_000, blocks: [{ type: 'text', text: 'Two problems: a recurrence (7) and an integral (8).' }] },
+  {
+    kind: 'toolResult',
+    id: 'tr-c0',
+    toolCallId: 'c0',
+    toolName: 'read',
+    text: '7. ...\n8. ...',
+    isError: false,
+    timestamp: now - 58_000,
+  },
+  {
+    kind: 'assistant',
+    id: 'a0b',
+    timestamp: now - 57_000,
+    blocks: [{ type: 'text', text: 'Two problems: a recurrence (7) and an integral (8).' }],
+  },
   { kind: 'user', id: 'u1', text: 'Solve both and check the answers.', timestamp: now },
   {
     kind: 'assistant',
@@ -51,7 +64,15 @@ const messages = [
       { type: 'toolCall', id: 'c2', name: 'bash', arguments: { command: 'python3 p7.py' } },
     ],
   },
-  { kind: 'toolResult', id: 'tr-c1', toolCallId: 'c1', toolName: 'update_plan', text: 'Plan updated', isError: false, timestamp: now + 2000 },
+  {
+    kind: 'toolResult',
+    id: 'tr-c1',
+    toolCallId: 'c1',
+    toolName: 'update_plan',
+    text: 'Plan updated',
+    isError: false,
+    timestamp: now + 2000,
+  },
 ];
 
 const { page, check, finish } = await launchApp('checklist-place-look', {
@@ -67,17 +88,27 @@ const shot = async (name) => {
 
 try {
   await page.setViewportSize({ width: 1360, height: 860 });
-  await page.waitForFunction(() => typeof window.__pi_store === 'function', undefined, { timeout: 20_000 });
+  await page.waitForFunction(() => typeof window.__pi_store === 'function', undefined, {
+    timeout: 20_000,
+  });
   await page.evaluate(() => {
     document.documentElement.setAttribute('data-flavor', 'bobble');
     document.documentElement.setAttribute('data-mode', 'light');
   });
-  await set({ session: { cwd: '/w/problems', sessionFile: '/tmp/probe-checklist.jsonl' }, agent: { isStreaming: true } });
+  await set({
+    session: { cwd: '/w/problems', sessionFile: '/tmp/probe-checklist.jsonl' },
+    agent: { isStreaming: true },
+  });
   await set({
     messages,
     runningToolCalls: ['c2'],
     extensionStatus: {
-      harness: JSON.stringify({ workspaceRoot: '/w/problems', plan, planTitle: 'Problems', contextPercent: 18 }),
+      harness: JSON.stringify({
+        workspaceRoot: '/w/problems',
+        plan,
+        planTitle: 'Problems',
+        contextPercent: 18,
+      }),
     },
   });
   await sleep(1200);
@@ -88,19 +119,32 @@ try {
     if (list === null || live === undefined) return { list: list !== null, chains: chains.length };
     const a = list.getBoundingClientRect();
     const b = live.getBoundingClientRect();
-    return { list: true, chains: chains.length, gap: Math.round(b.top - a.bottom), above: a.bottom <= b.top + 1 };
+    return {
+      list: true,
+      chains: chains.length,
+      gap: Math.round(b.top - a.bottom),
+      above: a.bottom <= b.top + 1,
+    };
   });
   console.log('inline', JSON.stringify(where));
   await shot('1-inline');
   if (LABEL === 'after') {
-    check(where.list === true && where.above === true && where.gap < 24, `the list sits just above the latest working block (${JSON.stringify(where)})`);
-    check((await page.$('[data-testid="harness-checklist"]')) === null, 'no pinned panel above the thread');
+    check(
+      where.list === true && where.above === true && where.gap < 24,
+      `the list sits just above the latest working block (${JSON.stringify(where)})`,
+    );
+    check(
+      (await page.$('[data-testid="harness-checklist"]')) === null,
+      'no pinned panel above the thread',
+    );
   }
 
   if (LABEL === 'after') {
     await page.click('[data-testid="inline-checklist-close"]');
     await sleep(500);
-    const readout = await page.evaluate(() => document.querySelector('[data-testid="steps-readout"]')?.textContent ?? null);
+    const readout = await page.evaluate(
+      () => document.querySelector('[data-testid="steps-readout"]')?.textContent ?? null,
+    );
     console.log('readout', readout);
     await shot('2-closed');
     check(readout === 'Step 2 of 4', `the top bar says where the plan stands (${readout})`);
@@ -119,12 +163,18 @@ try {
     });
     console.log('overview', JSON.stringify(card));
     await shot('3-overview');
-    check(card.meta === 'Step 2 of 4' && card.first === 'overview-steps' && card.items === 4, 'the Steps card leads the overview');
+    check(
+      card.meta === 'Step 2 of 4' && card.first === 'overview-steps' && card.items === 4,
+      'the Steps card leads the overview',
+    );
 
     await page.click('[data-testid="overview-steps-back"]');
     await sleep(600);
     await shot('4-back');
-    check((await page.$('[data-testid="inline-checklist"]')) !== null, '"Show in chat" brings it back');
+    check(
+      (await page.$('[data-testid="inline-checklist"]')) !== null,
+      '"Show in chat" brings it back',
+    );
   }
 } catch (e) {
   check(false, `threw: ${e instanceof Error ? e.message : e}`);

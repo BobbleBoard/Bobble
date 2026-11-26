@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { ExpandedScrim } from '../media/ExpandedScrim';
 import { revealFile } from '../media/media-actions';
+import { attachmentFacts } from './composer/AttachmentCard';
 
 /**
  * A text attachment, as a card you can open.
@@ -90,9 +91,17 @@ export function AttachedFileCard({
           stageKind="text"
           onClose={() => setOpen(false)}
         >
-          <div className="pd-pasted-stage">
+          <div className="pd-pasted-stage pd-acard-stage" data-face="text">
             <div className="pd-pasted-stage-title">{pasted ? 'Pasted content' : name}</div>
             <pre className="pd-pasted-stage-body">{text}</pre>
+            <div className="pd-acard-facts" data-testid="expanded-file-facts">
+              {attachmentFacts({
+                name: pasted ? 'Pasted content' : name,
+                kind: 'text',
+                bytes: new TextEncoder().encode(text).length,
+                text,
+              })}
+            </div>
           </div>
         </ExpandedScrim>
       ) : null}

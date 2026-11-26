@@ -62,6 +62,7 @@ import { AssistantGroup } from './AssistantGroup';
 import { AttachedFileCard, AttachedPathCard } from './AttachedFileCard';
 import { baseName, splitAttachedFiles } from './attached-files';
 import { reportOpen } from './canvas/open-outcome';
+import { AttachmentCard } from './composer/AttachmentCard';
 import { attachmentLine, buildAgentMessage } from './composer/agent-message';
 import { useDropStore } from './composer/drop-store';
 import { pathOfFile } from './composer/file-paths';
@@ -1190,11 +1191,11 @@ export function ChatThread() {
                     ) : null}
                     {attached.files.length + attached.refs.length > 0 ? (
                       <div
-                        className="flex flex-wrap justify-end gap-2"
+                        className="pd-attach-row flex flex-wrap justify-end gap-2"
                         data-testid="user-attachments"
                       >
                         {attached.refs.map((r) => (
-                          <AttachedPathCard
+                          <AttachmentCard
                             key={r.id}
                             kind={r.kind}
                             name={r.name}

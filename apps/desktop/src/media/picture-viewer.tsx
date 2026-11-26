@@ -72,22 +72,32 @@ export async function viewablePath(source: PictureSource): Promise<string | null
  * (the caller keeps whatever it did before); `viewer` is what to render.
  */
 export function usePictureViewer(origin?: PictureOrigin): {
-  open: (source: PictureSource, name: string) => Promise<boolean>;
+  open: (source: PictureSource, name: string, facts?: string) => Promise<boolean>;
   viewer: ReactNode;
 } {
   const [item, setItem] = useState<ThreadMediaItem | null>(null);
-  const open = useCallback(async (source: PictureSource, name: string): Promise<boolean> => {
-    const path = await viewablePath(source);
-    if (path === null) return false;
-    setItem({ path, kind: 'image', name });
-    return true;
-  }, []);
+  const [facts, setFacts] = useState<string | undefined>(undefined);
+  const open = useCallback(
+    async (source: PictureSource, name: string, about?: string): Promise<boolean> => {
+      const path = await viewablePath(source);
+      if (path === null) return false;
+      setFacts(about);
+      setItem({ path, kind: 'image', name });
+      return true;
+    },
+    [],
+  );
   const close = useCallback(() => setItem(null), []);
   return {
     open,
     viewer:
       item !== null ? (
-        <ImageViewer item={item} onClose={close} {...(origin !== undefined ? { origin } : {})} />
+        <ImageViewer
+          item={item}
+          onClose={close}
+          {...(origin !== undefined ? { origin } : {})}
+          {...(facts !== undefined ? { facts } : {})}
+        />
       ) : null,
   };
 }

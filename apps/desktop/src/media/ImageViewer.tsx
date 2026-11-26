@@ -96,6 +96,11 @@ export interface ImageViewerProps {
    * chat (picture-origin.ts).
    */
   readonly origin?: PictureOrigin;
+  /**
+   * "name · size · tokens" at the bottom right, when the opener knows them: an
+   * attachment opened from the composer (the user, 2026-11-23).
+   */
+  readonly facts?: string;
 }
 
 /** The bar's distance from the window's bottom edge (image-viewer.css). */
@@ -108,7 +113,7 @@ const BAR_BOTTOM = 14;
  */
 const BAR_AIR = 44;
 
-export function ImageViewer({ item, onClose, origin }: ImageViewerProps): JSX.Element {
+export function ImageViewer({ item, onClose, origin, facts }: ImageViewerProps): JSX.Element {
   // A card that knows the image model behind it is that model's, whatever the
   // file is called now.
   const madeBy = origin ?? (item.model !== undefined ? 'generated' : pictureOrigin(item.path));
@@ -182,6 +187,11 @@ export function ImageViewer({ item, onClose, origin }: ImageViewerProps): JSX.El
         ) : (
           <AskBar item={item} barRef={barRef} onAsked={onClose} />
         )}
+        {facts !== undefined && facts !== '' ? (
+          <div className="pd-viewer-facts" data-testid="expanded-file-facts">
+            {facts}
+          </div>
+        ) : null}
         <Tooltip label="Close" kbd="Esc" side="left">
           <button
             type="button"

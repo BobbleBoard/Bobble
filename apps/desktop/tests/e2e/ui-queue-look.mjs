@@ -27,30 +27,44 @@ const home = probeHome('ui-queue-look');
 const sessionsDir = path.join(home, '.pi', 'agent', 'sessions', 'proj');
 mkdirSync(sessionsDir, { recursive: true });
 const l = (o) => JSON.stringify(o);
-['Plan the bonsai launch', 'Fix the watering schedule bug', 'Draft the care guide', 'Q3 revenue chart'].forEach(
-  (text, i) => {
-    writeFileSync(
-      path.join(sessionsDir, `s${i}.jsonl`),
-      [
-        l({ type: 'session', version: 3, id: `sess-${i}`, timestamp: 't', cwd: path.join(home, 'Bobble', `c${i}`) }),
-        l({
-          type: 'message',
-          id: 'u1',
-          parentId: null,
-          timestamp: 't',
-          message: { role: 'user', content: text, timestamp: 1 },
-        }),
-      ].join('\n'),
-    );
-  },
-);
+[
+  'Plan the bonsai launch',
+  'Fix the watering schedule bug',
+  'Draft the care guide',
+  'Q3 revenue chart',
+].forEach((text, i) => {
+  writeFileSync(
+    path.join(sessionsDir, `s${i}.jsonl`),
+    [
+      l({
+        type: 'session',
+        version: 3,
+        id: `sess-${i}`,
+        timestamp: 't',
+        cwd: path.join(home, 'Bobble', `c${i}`),
+      }),
+      l({
+        type: 'message',
+        id: 'u1',
+        parentId: null,
+        timestamp: 't',
+        message: { role: 'user', content: text, timestamp: 1 },
+      }),
+    ].join('\n'),
+  );
+});
 const work = path.join(home, 'Bobble', 'work');
 mkdirSync(work, { recursive: true });
 writeFileSync(path.join(work, 'schedule.ts'), 'export const x = 1;\n');
 
 let t = 100;
 const messages = [
-  { kind: 'user', id: 'u1', text: 'How often should I water the juniper? Fix the schedule in schedule.ts too.', timestamp: ++t },
+  {
+    kind: 'user',
+    id: 'u1',
+    text: 'How often should I water the juniper? Fix the schedule in schedule.ts too.',
+    timestamp: ++t,
+  },
   {
     kind: 'assistant',
     id: 'a1',
@@ -65,14 +79,42 @@ const messages = [
         name: 'write',
         arguments: {
           path: 'schedule.ts',
-          content: 'export function nextWatering(season, lastMs) {\n  const days = { spring: 2.5, summer: 1, autumn: 3, winter: 7 }[season];\n  return lastMs + days * 86_400_000;\n}\n',
+          content:
+            'export function nextWatering(season, lastMs) {\n  const days = { spring: 2.5, summer: 1, autumn: 3, winter: 7 }[season];\n  return lastMs + days * 86_400_000;\n}\n',
         },
       },
     ],
   },
-  { kind: 'toolResult', id: 'tr-c1', toolCallId: 'c1', assistantId: 'a1', toolName: 'read', text: 'export const x = 1;', isError: false, timestamp: ++t },
-  { kind: 'toolResult', id: 'tr-c2', toolCallId: 'c2', assistantId: 'a1', toolName: 'bash', text: 'PASS schedule.test.ts (3 tests)', isError: false, timestamp: ++t },
-  { kind: 'toolResult', id: 'tr-c3', toolCallId: 'c3', assistantId: 'a1', toolName: 'write', text: 'Wrote schedule.ts', isError: false, timestamp: ++t },
+  {
+    kind: 'toolResult',
+    id: 'tr-c1',
+    toolCallId: 'c1',
+    assistantId: 'a1',
+    toolName: 'read',
+    text: 'export const x = 1;',
+    isError: false,
+    timestamp: ++t,
+  },
+  {
+    kind: 'toolResult',
+    id: 'tr-c2',
+    toolCallId: 'c2',
+    assistantId: 'a1',
+    toolName: 'bash',
+    text: 'PASS schedule.test.ts (3 tests)',
+    isError: false,
+    timestamp: ++t,
+  },
+  {
+    kind: 'toolResult',
+    id: 'tr-c3',
+    toolCallId: 'c3',
+    assistantId: 'a1',
+    toolName: 'write',
+    text: 'Wrote schedule.ts',
+    isError: false,
+    timestamp: ++t,
+  },
   {
     kind: 'assistant',
     id: 'a2',
@@ -114,9 +156,12 @@ const setMode = (m) =>
 
 try {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.waitForFunction(() => typeof window.__pi_store === 'function' && typeof window.__llm_store === 'function', {
-    timeout: 15_000,
-  });
+  await page.waitForFunction(
+    () => typeof window.__pi_store === 'function' && typeof window.__llm_store === 'function',
+    {
+      timeout: 15_000,
+    },
+  );
   if (CSS !== '') {
     await page.evaluate((text) => {
       const s = document.createElement('style');
@@ -133,7 +178,12 @@ try {
         phase: 'ready',
         serverRunning: true,
         downloadedModelIds: ['qwen3.8-27b'],
-        model: { id: 'qwen3.8-27b', displayName: 'Qwen3.8 27B', quant: 'UD-Q4_K_XL', contextWindow: 32768 },
+        model: {
+          id: 'qwen3.8-27b',
+          displayName: 'Qwen3.8 27B',
+          quant: 'UD-Q4_K_XL',
+          contextWindow: 32768,
+        },
         profile: { engine: 'llamacpp', spec: 'none' },
         visionReady: true,
       },
@@ -144,7 +194,12 @@ try {
       window.__pi_store().setState({
         messages: m,
         extensionStatus: {
-          harness: JSON.stringify({ workspaceRoot: dir, contextPercent: 34, mode: 'reviewer', effort: 'medium' }),
+          harness: JSON.stringify({
+            workspaceRoot: dir,
+            contextPercent: 34,
+            mode: 'reviewer',
+            effort: 'medium',
+          }),
         },
       }),
     { m: messages, dir: work },

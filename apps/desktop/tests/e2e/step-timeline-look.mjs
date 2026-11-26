@@ -52,8 +52,13 @@ const blocks = [
   tc('c1', 'read', { path: 'problems.md' }),
   tc('c2', 'bash', { command: 'ls answers/' }),
   think('Problem 7 is a recurrence; compute the first terms.'),
-  tc('c3', 'python', { code: 'a=[1,1]\nfor i in range(20): a.append(a[-1]+2*a[-2])\nprint(a[:10])' }),
-  tc('c4', 'write', { path: 'answers/p7.md', content: '# Problem 7\n\na(n) = (2^(n+1) + (-1)^n)/3\n' }),
+  tc('c3', 'python', {
+    code: 'a=[1,1]\nfor i in range(20): a.append(a[-1]+2*a[-2])\nprint(a[:10])',
+  }),
+  tc('c4', 'write', {
+    path: 'answers/p7.md',
+    content: '# Problem 7\n\na(n) = (2^(n+1) + (-1)^n)/3\n',
+  }),
   think('Problem 8: the integral needs a substitution.'),
   tc('c5', 'bash', { command: 'python3 check_p8.py --n 200' }),
   tc('c6', 'bash', { command: 'python3 check_p8.py --n 2000' }),
@@ -62,19 +67,52 @@ const blocks = [
   tc('c8', 'bash', { command: 'python3 grade.py answers/' }),
 ];
 const results = [
-  result('c1', 'read', '# Problems\n\n7. Solve the recurrence a(n) = a(n-1) + 2a(n-2)...\n8. Evaluate the integral...'),
+  result(
+    'c1',
+    'read',
+    '# Problems\n\n7. Solve the recurrence a(n) = a(n-1) + 2a(n-2)...\n8. Evaluate the integral...',
+  ),
   result('c2', 'bash', 'p1.md\np2.md\np3.md'),
   result('c3', 'python', '[1, 1, 3, 5, 11, 21, 43, 85, 171, 341]'),
   result('c4', 'write', 'Wrote answers/p7.md'),
-  result('c5', 'bash', 'Traceback (most recent call last):\n  File "check_p8.py", line 4\nZeroDivisionError: division by zero\nCommand exited with code 1', true),
+  result(
+    'c5',
+    'bash',
+    'Traceback (most recent call last):\n  File "check_p8.py", line 4\nZeroDivisionError: division by zero\nCommand exited with code 1',
+    true,
+  ),
   result('c6', 'bash', 'n=2000  estimate=0.785398  pi/4=0.785398'),
   result('c7', 'write', 'Wrote answers/p8.md'),
 ];
 const steps = [
-  { id: 'c1', doing: 'Reading the problems', done: 'Read the problems', calls: ['c1', 'c2'], source: 'model' },
-  { id: 'c3', doing: 'Solving problem 7', done: 'Solved problem 7', calls: ['c3', 'c4'], source: 'model' },
-  { id: 'c5', doing: 'Solving problem 8', done: 'Solved problem 8', calls: ['c5', 'c6', 'c7'], source: 'model' },
-  { id: 'c8', doing: 'Checking the answers', done: 'Checked the answers', calls: ['c8'], source: 'model' },
+  {
+    id: 'c1',
+    doing: 'Reading the problems',
+    done: 'Read the problems',
+    calls: ['c1', 'c2'],
+    source: 'model',
+  },
+  {
+    id: 'c3',
+    doing: 'Solving problem 7',
+    done: 'Solved problem 7',
+    calls: ['c3', 'c4'],
+    source: 'model',
+  },
+  {
+    id: 'c5',
+    doing: 'Solving problem 8',
+    done: 'Solved problem 8',
+    calls: ['c5', 'c6', 'c7'],
+    source: 'model',
+  },
+  {
+    id: 'c8',
+    doing: 'Checking the answers',
+    done: 'Checked the answers',
+    calls: ['c8'],
+    source: 'model',
+  },
 ];
 
 const { page, check, finish } = await launchApp('step-timeline-look', {
@@ -91,17 +129,32 @@ const setMode = (m) =>
 const shotChat = async (name) => {
   await sleep(450);
   const box = await page.evaluate(() => {
-    const el = document.querySelector('[data-testid="activity-chain"]')?.closest('.pd-thread-row, [data-message-id], .pd-assistant-group') ??
+    const el =
+      document
+        .querySelector('[data-testid="activity-chain"]')
+        ?.closest('.pd-thread-row, [data-message-id], .pd-assistant-group') ??
       document.querySelector('[data-testid="activity-chain"]');
     const r = el?.getBoundingClientRect();
-    return r ? { x: Math.max(0, r.x - 24), y: Math.max(0, r.y - 70), width: Math.min(820, r.width + 48), height: r.height + 110 } : null;
+    return r
+      ? {
+          x: Math.max(0, r.x - 24),
+          y: Math.max(0, r.y - 70),
+          width: Math.min(820, r.width + 48),
+          height: r.height + 110,
+        }
+      : null;
   });
-  await page.screenshot({ path: path.join(OUT, `${LABEL}-${name}.png`), ...(box ? { clip: box } : {}) });
+  await page.screenshot({
+    path: path.join(OUT, `${LABEL}-${name}.png`),
+    ...(box ? { clip: box } : {}),
+  });
 };
 
 try {
   await page.setViewportSize({ width: 1280, height: 1000 });
-  await page.waitForFunction(() => typeof window.__pi_store === 'function', undefined, { timeout: 20_000 });
+  await page.waitForFunction(() => typeof window.__pi_store === 'function', undefined, {
+    timeout: 20_000,
+  });
   await setMode('light');
   const statusOf = (live) => ({
     harness: JSON.stringify({ workspaceRoot: '/w/problems', contextPercent: 22 }),
@@ -138,7 +191,10 @@ try {
   if (LABEL === 'after') {
     check(live.head === 'Checking the answers', `the live head names the step (${live.head})`);
     check(live.groups.length === 4, `four named steps (${live.groups.length})`);
-    check(live.groups.at(-1)?.running === 'true' && live.groups.at(-1)?.open === 'true', 'the live step is open');
+    check(
+      live.groups.at(-1)?.running === 'true' && live.groups.at(-1)?.open === 'true',
+      'the live step is open',
+    );
   }
 
   // 2. The turn ends.
@@ -153,7 +209,12 @@ try {
         kind: 'assistant',
         id: 'a2',
         timestamp: (t += 5000),
-        blocks: [{ type: 'text', text: 'Both are right: problem 7 is a(n) = (2^(n+1) + (-1)^n)/3 and problem 8 is π/4. The answers are in `answers/`.' }],
+        blocks: [
+          {
+            type: 'text',
+            text: 'Both are right: problem 7 is a(n) = (2^(n+1) + (-1)^n)/3 and problem 8 is π/4. The answers are in `answers/`.',
+          },
+        ],
       },
     ],
     runningToolCalls: [],
@@ -162,10 +223,14 @@ try {
   });
   await sleep(1200);
   // A finished chain folds itself; make sure it is folded for the head shot.
-  const expanded = await page.$eval('.pd-chain', (el) => el.getAttribute('data-expanded')).catch(() => null);
+  const expanded = await page
+    .$eval('.pd-chain', (el) => el.getAttribute('data-expanded'))
+    .catch(() => null);
   if (expanded === 'true') await page.click('.pd-chain-summary');
   await sleep(400);
-  const head = await page.evaluate(() => document.querySelector('.pd-chain-summary-text')?.textContent ?? null);
+  const head = await page.evaluate(
+    () => document.querySelector('.pd-chain-summary-text')?.textContent ?? null,
+  );
   console.log('done head', head);
   for (const mode of ['light', 'dark']) {
     await setMode(mode);
@@ -186,7 +251,9 @@ try {
 
   // 4. The failed step opened into its calls.
   await setMode('light');
-  const failed = await page.$('[data-testid="chain-group"][data-failed="true"] .pd-chain-group-row');
+  const failed = await page.$(
+    '[data-testid="chain-group"][data-failed="true"] .pd-chain-group-row',
+  );
   if (failed !== null) await failed.click();
   await sleep(500);
   for (const mode of ['light', 'dark']) {
@@ -202,7 +269,9 @@ try {
     if (st !== null) st.setState({ settings: { ...st.getState().settings, chainView: 'calls' } });
   });
   await sleep(600);
-  const flat = await page.evaluate(() => document.querySelectorAll('[data-testid="chain-group"]').length);
+  const flat = await page.evaluate(
+    () => document.querySelectorAll('[data-testid="chain-group"]').length,
+  );
   console.log('groups in "Every call":', flat);
   await shotChat('5-calls');
 } catch (e) {

@@ -14,8 +14,6 @@ import type { Model } from '@bobble/engine';
 import { CAPABILITIES } from '@bobble/harness/presets/capabilities';
 import {
   ComposerAddMenu,
-  FileGlyph,
-  FolderGlyph,
   type GenActionKey,
   Glyph,
   IconButton,
@@ -24,13 +22,11 @@ import {
   IconPlus,
   IconReturn,
   IconStopSolid,
-  Spinner,
 } from '@bobble/ui';
 import type { SerializedEditorState } from 'lexical';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { isVolatilePath } from '../../electron/attachments/attachments-contract';
 import { useFeatureTipAt, useOneTimeTip } from '../intro/FeatureTip';
-import { ExpandedScrim } from '../media/ExpandedScrim';
 import { ModuleCard } from '../media/ModuleCard';
 import { usePictureViewer } from '../media/picture-viewer';
 import { IconMic } from '../settings/icons';
@@ -63,11 +59,11 @@ import { AttachedFileCard } from './AttachedFileCard';
 import { ComposerBar } from './ComposerBar';
 import { ComposerFooter } from './ComposerFooter';
 import { ComposerPill } from './ComposerPill';
+import { AttachmentCard } from './composer/AttachmentCard';
 import { type AcItem, Autocomplete } from './composer/Autocomplete';
 import { type ActivatableConnector, buildAgentMessage } from './composer/agent-message';
 import { PREFILL_MIN_CHARS, useAttachmentPrefill } from './composer/attachment-prefill';
 import {
-  attachmentMeta,
   EMPTY_SELECTION,
   pruneSelection,
   type SelectionState,
@@ -96,7 +92,6 @@ import {
 } from './composer-entries';
 import { GEN_ACTION_PLANS } from './composer-gen-actions';
 import { DictationBar } from './DictationBar';
-import { IconWarning } from './icons-pill';
 import { HELP_TEXT, parseSlashCommand } from './slash-commands';
 import { followToLatest } from './thread-follow';
 import { usePrefillPill } from './use-prefill-pill';
@@ -213,195 +208,6 @@ async function fileToDataUri(file: File): Promise<string> {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
-}
-
-/** `foo.tar.gz` → `GZ`; `README` → `FILE`. */
-function extLabel(name: string): string {
-  const dot = name.lastIndexOf('.');
-  const ext = dot > 0 ? name.slice(dot + 1) : '';
-  return (ext || 'file').toUpperCase().slice(0, 4);
-}
-
-/**
- * An attachment chip: a BOX, which opens to the right when you point at it.
- *
- * The user's brief, verbatim: "no name shown, just a box … a bit bigger, and then
- * slide to the right open when it's hovered over (the individual file/image)
- * this should be less colored in and have a more visible border … show name a
- * bit smaller and higher, truncate name if too long, show centered dot, file
- * extension, then below it, size eg. 10.1 MB <centered dot> N tokens replace n
- * with a loading spinner if prefilling still while hovered."
- *
- * The collapsed state carries no words at all, which is the point: three
- * attachments used to be three filename chips wide enough to push the composer
- * around. Three boxes are three boxes, and the one you are pointing at tells you
- * everything about itself.
- */
-function AttachmentPreview({
-  name,
-  dataUri,
-  bytes,
-  text,
-  kind,
-  path,
-  entries,
-  onRemove,
-  onOpen,
-  blind = false,
-  selected = false,
-  prefilling = false,
-  onSelect,
-}: {
-  name: string;
-  dataUri?: string;
-  bytes?: number;
-  text?: string;
-  kind: Attachment['kind'];
-  /** Where it is on disk — a probe reads it off the chip as `data-path`. */
-  path?: string;
-  entries?: number;
-  onRemove: () => void;
-  /**
-   * Open a picture in the image viewer. Resolves false when there was no file
-   * to open it from, and the chip falls back to the plain overlay.
-   */
-  onOpen?: () => Promise<boolean>;
-  /** The selected model cannot read images — badge this one. */
-  blind?: boolean;
-  /** Clicked: blue fill, blue border, and part of a copy/cut selection. */
-  selected?: boolean;
-  /** Its contents are still being primed into the model — the token count is
-   * a spinner until they are. */
-  prefilling?: boolean;
-  onSelect?: (mods: { shift?: boolean; meta?: boolean }) => void;
-}) {
-  const isImage = (dataUri ?? '').startsWith('data:image/');
-  const [open, setOpen] = useState(false);
-  const meta = attachmentMeta({
-    name,
-    kind,
-    ...(bytes !== undefined ? { bytes } : {}),
-    ...(text !== undefined ? { text } : {}),
-    ...(entries !== undefined ? { entries } : {}),
-  });
-  return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: the chip's own buttons are focusable; this is a mouse affordance over them
-    // biome-ignore lint/a11y/noStaticElementInteractions: same — selecting a chip by clicking its body, with every action inside it a real button
-    <div
-      className="pd-attach"
-      data-selected={selected || undefined}
-      data-kind={kind}
-      data-path={path}
-      data-testid="attach-chip"
-      onClick={(e) => {
-        // A click on the remove button or the thumbnail is that control's, not
-        // the chip's — selection is the click on everything else.
-        if ((e.target as HTMLElement).closest('button') !== null) return;
-        onSelect?.({ shift: e.shiftKey, meta: e.metaKey || e.ctrlKey });
-      }}
-    >
-      {isImage ? (
-        // Clickable, like every other piece of media in the app (the user asked for
-        // the expanded view on input media too) — a 20px chip is not a preview.
-        <span className="pd-blind-host">
-          {/*
-            SINGLE CLICK SELECTS, DOUBLE CLICK OPENS.
-            The thumbnail used to be a button whose click opened the expanded
-            view, which made it the one part of the chip you could not select by
-            clicking — and it is the biggest part. The file-list idiom is the
-            right one here: click picks, double-click opens — in the image
-            viewer, the room a picture opens into everywhere else.
-          */}
-          {/* biome-ignore lint/a11y/useAltText: the chip's label describes it */}
-          <img
-            className="pd-attach-thumb"
-            src={dataUri}
-            title={`${name} — double-click to open`}
-            onDoubleClick={() => {
-              if (onOpen === undefined) {
-                setOpen(true);
-                return;
-              }
-              void onOpen().then((opened) => {
-                if (!opened) setOpen(true);
-              });
-            }}
-          />
-          {/* The fact travels WITH the picture, so it is still there when the
-              pill has gone. The user: "a yellow circle + ! on images both in chat
-              input and when sent". */}
-          {blind ? (
-            <span
-              className="pd-blind-badge"
-              data-testid="attach-blind-badge"
-              title="The selected model cannot read images"
-            >
-              <IconWarning size={14} />
-            </span>
-          ) : null}
-        </span>
-      ) : kind === 'file' ? (
-        /* A file the prompt cannot carry, named by its path: the page with its
-           extension written on it (the app's own file glyph). */
-        <span className="pd-attach-ext pd-attach-glyph" aria-hidden="true">
-          <FileGlyph ext={meta.ext} size={22} />
-        </span>
-      ) : kind === 'folder' ? (
-        /* It opens with the chip — the projects sidebar's folder, same morph. */
-        <span className="pd-attach-ext pd-attach-glyph" aria-hidden="true">
-          <FolderGlyph open={selected} size={22} />
-        </span>
-      ) : (
-        <span className="pd-attach-ext">{extLabel(name)}</span>
-      )}
-      {open && dataUri !== undefined ? (
-        <ExpandedScrim label={name} testid="attachment-expanded" onClose={() => setOpen(false)}>
-          {/* biome-ignore lint/a11y/useAltText: the dialog carries the label */}
-          <img src={dataUri} className="pd-media-image" />
-        </ExpandedScrim>
-      ) : null}
-      {/* THE SLIDE-OUT. Zero width until hovered (CSS grid 0fr → 1fr), so the
-          row of boxes is the resting state and the detail is on demand. */}
-      <div className="pd-attach-detail" aria-hidden={!open ? undefined : undefined}>
-        <div className="pd-attach-detail-inner">
-          <div className="pd-attach-name" title={path ?? name}>
-            {/* The NAME truncates; the dot and the extension never do. They were
-                in the same clipping box at first, so a long filename pushed the
-                extension off the end — which is the one part of that row that is
-                the same width every time and therefore always has room. */}
-            <span className="pd-attach-name-text">{name}</span>
-            {meta.ext !== '' ? (
-              <>
-                <span className="pd-attach-dot">·</span>
-                <span className="pd-attach-ext-label">{meta.ext}</span>
-              </>
-            ) : null}
-          </div>
-          <div className="pd-attach-meta">
-            {meta.size !== '' ? <span>{meta.size}</span> : null}
-            {meta.size !== '' && (meta.tokens !== null || prefilling) ? (
-              <span className="pd-attach-dot">·</span>
-            ) : null}
-            {prefilling ? (
-              <span className="pd-attach-tokens" data-testid="attach-prefilling">
-                <Spinner size={10} />
-              </span>
-            ) : meta.tokens !== null ? (
-              <span className="pd-attach-tokens">{meta.tokens}</span>
-            ) : null}
-          </div>
-        </div>
-      </div>
-      <button
-        type="button"
-        className="pd-attach-remove pd-focusable"
-        aria-label={`Remove ${name}`}
-        onClick={onRemove}
-      >
-        <IconClose size={12} />
-      </button>
-    </div>
-  );
 }
 
 export function ChatComposer({
@@ -1703,27 +1509,25 @@ export function ChatComposer({
                     onRemove={() => removeAttachments([a.id])}
                   />
                 ) : (
-                  <AttachmentPreview
+                  <AttachmentCard
                     key={a.id}
                     name={a.name}
-                    dataUri={a.dataUri}
                     kind={a.kind}
+                    {...(a.dataUri !== undefined ? { dataUri: a.dataUri } : {})}
                     {...(a.bytes !== undefined ? { bytes: a.bytes } : {})}
                     {...(a.text !== undefined ? { text: a.text } : {})}
                     {...(a.path !== undefined ? { path: a.path } : {})}
                     {...(a.entries !== undefined ? { entries: a.entries } : {})}
-                    {...(a.kind === 'image'
-                      ? {
-                          onOpen: () =>
-                            picture.open(
-                              {
-                                ...(a.path !== undefined ? { path: a.path } : {}),
-                                ...(a.dataUri !== undefined ? { dataUrl: a.dataUri } : {}),
-                              },
-                              a.name,
-                            ),
-                        }
-                      : {})}
+                    onOpenPicture={(facts) =>
+                      picture.open(
+                        {
+                          ...(a.path !== undefined ? { path: a.path } : {}),
+                          ...(a.dataUri !== undefined ? { dataUrl: a.dataUri } : {}),
+                        },
+                        a.name,
+                        facts,
+                      )
+                    }
                     blind={blindToImages && (a.dataUri ?? '').startsWith('data:image/')}
                     selected={selection.ids.includes(a.id)}
                     prefilling={prefillingIds.includes(a.id)}
