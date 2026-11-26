@@ -1148,3 +1148,63 @@ button.pd-chain-step-row:hover .pd-chain-step-chevron {
   width: 1px;
   background: var(--pd-border-subtle);
 }
+
+/*
+ * WHAT A STEP MADE, SMALL (D30, the user 2026-11-26): the reveal of a step that
+ * generated something leads with it — a picture or a clip's first frame 96 px tall,
+ * a sound as a play key and a track — over its path, model and seed.
+ */
+.pd-chain-made {
+  display: block;
+  margin: 2px 0 8px;
+}
+.pd-chain-made--image,
+.pd-chain-made--video {
+  width: auto;
+  max-width: min(100%, 240px);
+  height: 96px;
+  object-fit: contain;
+  border: 1px solid var(--pd-border-default);
+  border-radius: 8px;
+  background: var(--pd-bg-inset);
+}
+.pd-chain-made--video {
+  cursor: pointer;
+}
+.pd-chain-made--sound {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 240px);
+  height: 32px;
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--pd-border-default);
+  border-radius: 999px;
+  background: var(--pd-bg-raised);
+}
+.pd-chain-made-play {
+  display: inline-grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pd-text-primary);
+  color: var(--pd-bg-raised);
+  cursor: pointer;
+}
+.pd-chain-made-track {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--pd-border-default);
+}
+.pd-chain-made-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--pd-text-secondary);
+}

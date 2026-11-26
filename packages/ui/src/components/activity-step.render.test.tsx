@@ -536,3 +536,66 @@ describe('a failed call is one card: the attempt above, the reason below (2026-1
     expect(html.indexOf('node build.ts')).toBeLessThan(html.indexOf('SyntaxError'));
   });
 });
+
+/*
+ * D30 (the user, 2026-11-26): "when it generates an image, it needs to show that image in
+ * small preview when expanded", and every call that makes something.
+ */
+describe('ActivityStep — what a call made, small, when it is opened', () => {
+  it('a made picture shows the picture over its path, and no canvas note', () => {
+    const html = render(
+      {
+        kind: 'image',
+        label: 'Generated an image',
+        status: 'done',
+        detail: 'fox.png',
+        filename: 'fox.png',
+        src: '/Users/user/Bobble/generated/fox.png',
+        previewSrc: 'pd-file://f/Users/user/Bobble/generated/fox.png',
+        facts: [{ label: 'Seed', value: '7' }],
+      },
+      true,
+    );
+    expect(html).toMatch(
+      /<img[^>]*class="pd-chain-made pd-chain-made--image"[^>]*src="pd-file:\/\/f\/Users\/user\/Bobble\/generated\/fox.png"/,
+    );
+    expect(html).toContain('Seed');
+    expect(html).not.toContain('no canvas target');
+  });
+
+  it('a clip shows its first frame and a sound a play key', () => {
+    const clip = render(
+      {
+        kind: 'video',
+        label: 'Generated a video',
+        status: 'done',
+        src: '/a/waves.mp4',
+        previewSrc: 'pd-file://f/a/waves.mp4',
+      },
+      true,
+    );
+    expect(clip).toContain('pd-chain-made--video');
+    expect(clip).toContain('src="pd-file://f/a/waves.mp4#t=0.1"');
+    const sound = render(
+      {
+        kind: 'sfx',
+        label: 'Made a sound effect',
+        status: 'done',
+        src: '/a/chime.wav',
+        previewSrc: 'pd-file://f/a/chime.wav',
+      },
+      true,
+    );
+    expect(sound).toContain('pd-chain-made--sound');
+    expect(sound).toContain('aria-label="Play"');
+  });
+
+  it('without a preview the reveal is as it was (facts only)', () => {
+    const html = render(
+      { kind: 'model3d', label: 'Made a 3D model', status: 'done', src: '/a/fox.glb' },
+      true,
+    );
+    expect(html).not.toContain('pd-chain-made');
+    expect(html).toContain('/a/fox.glb');
+  });
+});

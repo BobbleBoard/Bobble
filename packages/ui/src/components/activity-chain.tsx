@@ -4,7 +4,14 @@ import { forwardRef, memo, useEffect, useLayoutEffect, useRef, useState } from '
 import { DiffStat } from './activity.tsx';
 import { writeClipboardText } from './copy-button.tsx';
 import { type DiffFileData, DiffView } from './diff-view.tsx';
-import { IconCheck, IconChevronRight, IconConnector, IconExternal } from './icons.tsx';
+import {
+  IconCheck,
+  IconChevronRight,
+  IconConnector,
+  IconExternal,
+  IconPauseSolid,
+  IconPlaySolid,
+} from './icons.tsx';
 import { ContextGauge } from './indicators.tsx';
 import { Markdown } from './markdown.tsx';
 import { ShimmerText } from './shimmer.tsx';
@@ -281,6 +288,11 @@ export type ActivityStepData =
        * renders as one long sentence.
        */
       facts?: readonly { label: string; value?: string; mono?: boolean }[];
+      /**
+       * A URL the renderer can load the made thing from (the app's own file URL), for
+       * the small preview its reveal leads with (D30). Absent: facts only.
+       */
+      previewSrc?: string;
       /**
        * Where the artifact actually lives (file path, data URI, canvas tab
        * title). These rows normally route to the canvas via `opensInCanvas`, but
@@ -1068,6 +1080,26 @@ function StepContent({ step, live = false }: { step: ActivityStepData; live?: bo
       );
     case 'image':
     case 'svg':
+      /* A picture the app made: the picture, small, over where it is and how it was
+         made (D30). The canvas note is for a picture that should have gone there. */
+      if (step.previewSrc !== undefined) {
+        return (
+          <GeneratedReveal
+            src={step.src}
+            note={step.preview}
+            facts={step.facts}
+            made={<MadePreview kind={step.kind} src={step.previewSrc} name={step.filename} />}
+          />
+        );
+      }
+      return (
+        <MediaReveal
+          kind={step.kind}
+          src={step.src}
+          filename={step.filename}
+          detail={step.detail}
+        />
+      );
     case 'pdf':
     case 'canvas-open':
       return (
@@ -1091,7 +1123,18 @@ function StepContent({ step, live = false }: { step: ActivityStepData; live?: bo
     case 'sfx':
     case 'model3d':
     case 'model3d-refine':
-      return <GeneratedReveal src={step.src} note={step.preview} facts={step.facts} />;
+      return (
+        <GeneratedReveal
+          src={step.src}
+          note={step.preview}
+          facts={step.facts}
+          made={
+            step.previewSrc !== undefined ? (
+              <MadePreview kind={step.kind} src={step.previewSrc} name={step.filename} />
+            ) : undefined
+          }
+        />
+      );
     // Generic tool / connector / tool_search: show ONLY the tool's result, as one
     // clean block — never the raw args JSON (that's the schema noise the user called
     // out). The row header already surfaces the tool name + its primary arg.
@@ -1251,19 +1294,23 @@ function BrowserReveal({
 /**
  * The reveal for a step that GENERATED something.
  *
- * Where the file landed, and what the tool said about making it. No thumbnail:
- * a generated clip or image mounts inline in the thread directly beneath this
- * chain, so a second copy inside the row would be the same artifact twice on
- * one screen.
+ * What it made, small (D30, the user 2026-11-26: "when it generates an image, it
+ * needs to show that image in small preview when expanded", for every call that
+ * makes something), then where the file landed and what the tool said about making
+ * it. The card further down the thread is the large one; this is the row's own
+ * account of its result, the way a read shows its file and a command its output.
  */
 function GeneratedReveal({
   src,
   note,
   facts,
+  made,
 }: {
   src?: string;
   note?: ReactNode;
   facts?: readonly { label: string; value?: string; mono?: boolean }[];
+  /** The made thing, small (MadePreview). */
+  made?: ReactNode;
 }) {
   /* No File row: the row's own header already carries the filename, and this
      reveal opened directly beneath it. Three copies of one string is not
@@ -1271,11 +1318,102 @@ function GeneratedReveal({
   const rows = [{ label: 'Path', value: src, mono: true }, ...(facts ?? [])];
   // The raw sentence appears ONLY when nothing could be parsed out of it, so a
   // reveal is never empty and never says the same thing twice.
-  return rows.some((r) => nonEmpty(r.value)) ? (
+  const about = rows.some((r) => nonEmpty(r.value)) ? (
     <ChainFacts rows={rows} />
   ) : note !== undefined ? (
     <div className="pd-chain-step-preview">{note}</div>
   ) : null;
+  return made === undefined ? (
+    about
+  ) : (
+    <>
+      {made}
+      {about}
+    </>
+  );
+}
+
+/** A step's made thing, small: a picture, a clip's first frame, a sound to play. */
+function MadePreview({ kind, src, name }: { kind: string; src: string; name?: string }) {
+  if (kind === 'image' || kind === 'svg') {
+    return (
+      <img
+        className="pd-chain-made pd-chain-made--image"
+        data-testid="chain-made"
+        src={src}
+        alt={name ?? ''}
+        draggable={false}
+      />
+    );
+  }
+  if (kind === 'video') return <MadeClip src={src} />;
+  if (kind === 'speech' || kind === 'music' || kind === 'sfx') return <MadeSound src={src} />;
+  return null;
+}
+
+/** A clip's first frame; a click plays it there and a second click stops it. */
+function MadeClip({ src }: { src: string }) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  return (
+    <video
+      ref={ref}
+      className="pd-chain-made pd-chain-made--video"
+      data-testid="chain-made"
+      src={`${src}#t=0.1`}
+      muted
+      playsInline
+      preload="metadata"
+      onClick={() => {
+        const v = ref.current;
+        if (v === null) return;
+        if (v.paused) void v.play().catch(() => undefined);
+        else v.pause();
+      }}
+    />
+  );
+}
+
+/** A sound: play/pause and how far through it is. */
+function MadeSound({ src }: { src: string }) {
+  const ref = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [pct, setPct] = useState(0);
+  return (
+    <div className="pd-chain-made pd-chain-made--sound" data-testid="chain-made">
+      <button
+        type="button"
+        className="pd-chain-made-play pd-focusable"
+        aria-label={playing ? 'Pause' : 'Play'}
+        onClick={() => {
+          const a = ref.current;
+          if (a === null) return;
+          if (a.paused) void a.play().catch(() => undefined);
+          else a.pause();
+        }}
+      >
+        {playing ? <IconPauseSolid size={14} /> : <IconPlaySolid size={14} />}
+      </button>
+      <span className="pd-chain-made-track" aria-hidden="true">
+        <span className="pd-chain-made-fill" style={{ width: `${pct}%` }} />
+      </span>
+      {/* biome-ignore lint/a11y/useMediaCaption: a generated sound has no caption track. */}
+      <audio
+        ref={ref}
+        src={src}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          setPct(0);
+        }}
+        onTimeUpdate={(e) => {
+          const a = e.currentTarget;
+          setPct(a.duration > 0 ? (a.currentTime / a.duration) * 100 : 0);
+        }}
+      />
+    </div>
+  );
 }
 
 function MediaReveal({

@@ -1363,6 +1363,32 @@ describe('a generated image does NOT open a canvas tab', () => {
     expect(step.data.filename).toBe('cand0_seed115173204.png');
   });
 
+  /* D30 (the user, 2026-11-26): what a call made is shown small when its row opens. */
+  it('carries the file the reveal previews, once it is made', () => {
+    const done = mapToolStep(
+      call('c1', 'generate_image', { prompt: 'a fox' }),
+      result('c1', RESULT),
+      false,
+    );
+    if (done.data.kind !== 'image') throw new Error('expected image');
+    expect(done.data.previewSrc).toBe(
+      'pd-file://f/Users/user/Bobble/generated/fox/cand0_seed115173204.png',
+    );
+    const running = mapToolStep(call('c2', 'generate_image', { prompt: 'a fox' }), undefined, true);
+    if (running.data.kind !== 'image') throw new Error('expected image');
+    expect(running.data.previewSrc).toBeUndefined();
+    const sound = mapToolStep(
+      call('c3', 'generate_sfx', { prompt: 'a chime' }),
+      result(
+        'c3',
+        'Generated 1 audio file:\n  1. /Users/user/Bobble/generated/c/chime.wav (seed 9)',
+      ),
+      false,
+    );
+    if (sound.data.kind !== 'sfx') throw new Error('expected sfx');
+    expect(sound.data.previewSrc).toBe('pd-file://f/Users/user/Bobble/generated/c/chime.wav');
+  });
+
   it('prefers the plain path over the app URL for the same file', () => {
     const step = mapToolStep(
       call('c1', 'generate_image', { prompt: 'a fox' }),
@@ -1654,7 +1680,10 @@ describe("pi's batch edit shows its diff", () => {
         path: 'motion/outro/index.html',
         edits: [
           { oldText: '  .glow { width: 400px; }', newText: '  .glow { width: 480px; }' },
-          { oldText: 'tl.to(a, { x: 0 }, 1.0);', newText: 'tl.to(a, { x: 0 }, 1.2);\ntl.to(b, { y: 0 }, 1.4);' },
+          {
+            oldText: 'tl.to(a, { x: 0 }, 1.0);',
+            newText: 'tl.to(a, { x: 0 }, 1.2);\ntl.to(b, { y: 0 }, 1.4);',
+          },
         ],
       }),
       result('e9', 'Edited motion/outro/index.html (2 changes)'),

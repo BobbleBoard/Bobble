@@ -854,7 +854,13 @@ function editDiff(args: Record<string, unknown>): DiffFileData[] | undefined {
       (e): e is Record<string, unknown> => e !== null && typeof e === 'object',
     );
     const parts = pairs
-      .map((e) => [str(e.oldText ?? e.old_string ?? e.old), str(e.newText ?? e.new_string ?? e.new)] as const)
+      .map(
+        (e) =>
+          [
+            str(e.oldText ?? e.old_string ?? e.old),
+            str(e.newText ?? e.new_string ?? e.new),
+          ] as const,
+      )
       .filter(([o, n]) => o !== undefined || n !== undefined)
       .map(([o, n]) => editDiffFile(path, o, n));
     if (parts.length === 0) return undefined;
@@ -1157,6 +1163,16 @@ function producedArtifactStep(
    */
   const produced = reportedOutputPath(str(result?.text)) ?? firstMediaUrl(str(result?.text));
   const src = produced ?? path;
+  /* What the reveal shows small (D30): the made file, loaded the way the thread's own
+     cards load it. Only once the step is done and named a file of its kind. */
+  const previewSrc =
+    status !== 'done' || src === undefined
+      ? undefined
+      : MEDIA_URL_RE.test(src)
+        ? src
+        : src.startsWith('/') && MADE_PREVIEW_EXT[kind]?.test(src) === true
+          ? pdFileUrl(src)
+          : undefined;
   return {
     data: {
       kind,
@@ -1174,9 +1190,20 @@ function producedArtifactStep(
       preview: str(result?.text),
       facts: reportedFacts(str(result?.text)),
       ...(src !== undefined ? { src } : {}),
+      ...(previewSrc !== undefined ? { previewSrc } : {}),
     },
   };
 }
+
+/** The files each made kind can preview (a 3D model has no small preview here). */
+const MADE_PREVIEW_EXT: Partial<Record<string, RegExp>> = {
+  image: /\.(png|jpe?g|webp|gif|avif)$/i,
+  svg: /\.svg$/i,
+  video: /\.(mp4|mov|webm|m4v)$/i,
+  speech: /\.(wav|mp3|m4a|aac|flac|ogg)$/i,
+  music: /\.(wav|mp3|m4a|aac|flac|ogg)$/i,
+  sfx: /\.(wav|mp3|m4a|aac|flac|ogg)$/i,
+};
 
 export function mapToolStep(
   block: ToolCallBlock,
