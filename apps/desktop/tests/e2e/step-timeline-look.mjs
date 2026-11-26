@@ -264,15 +264,16 @@ try {
 
   // 5. Every call: the old view, from the setting.
   await setMode('light');
-  await page.evaluate(() => {
-    const st = window.__settings_store?.() ?? null;
-    if (st !== null) st.setState({ settings: { ...st.getState().settings, chainView: 'calls' } });
-  });
-  await sleep(600);
+  // Through the real setting (persisted by main, which clamps what it does not know).
+  await page.evaluate(() => window.__settings_store?.().getState().update({ chainView: 'calls' }));
+  await sleep(900);
+  const view = await page.evaluate(() => window.__settings_store?.().getState().settings.chainView);
   const flat = await page.evaluate(
     () => document.querySelectorAll('[data-testid="chain-group"]').length,
   );
-  console.log('groups in "Every call":', flat);
+  console.log('chainView after the update:', view, '· groups in "Every call":', flat);
+  if (LABEL === 'after')
+    check(view === 'calls' && flat === 0, 'Every call holds and shows the flat list');
   await shotChat('5-calls');
 } catch (e) {
   check(false, `threw: ${e instanceof Error ? e.message : e}`);
