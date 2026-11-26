@@ -487,9 +487,23 @@ export async function launchApp(name, options = {}) {
   let app;
   let page;
   try {
+    /*
+     * PI_E2E_APP=/Applications/Bobble.app runs the probe against an INSTALLED bundle
+     * (its own main, renderer and asar) instead of this checkout's build — "verify it
+     * on screen in the installed build, and say which build". Everything else (the
+     * throwaway home, the mock pi, background mode) is the same.
+     */
+    const installed = process.env.PI_E2E_APP;
     app = await electron.launch({
-      executablePath: require('electron'),
-      args: [APP_ROOT, `--user-data-dir=${userDataDir}`, ...args],
+      executablePath:
+        installed !== undefined && installed !== ''
+          ? path.join(installed, 'Contents', 'MacOS', path.basename(installed, '.app'))
+          : require('electron'),
+      args: [
+        ...(installed !== undefined && installed !== '' ? [] : [APP_ROOT]),
+        `--user-data-dir=${userDataDir}`,
+        ...args,
+      ],
       ...(colorScheme === undefined ? {} : { colorScheme }),
       env: {
         ...process.env,
