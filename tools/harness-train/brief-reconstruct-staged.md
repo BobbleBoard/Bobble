@@ -20,7 +20,11 @@ I'm making a dataset to get small models really good at work like this, in this 
 - when something fails, say so plainly, fix it, and carry on;
 - end by presenting the finished piece with `coordinate present` and a short account of what you made.
 
-If you are not sure whether a thought gives the setup away, put it in an aside. The pictures are on disk at `{FRAMES}`; that folder is cut out of the dataset, with any command that touches it, so look at it as often as you like. Build toward what you are given rather than pasting it in.
+**Looking at the pictures.** They are at `{FRAMES}` (that exact path). Open them only with the `read` tool, straight from that folder, as often as you like: every look is cut from the dataset. Never copy, crop, measure or process them with a command or a script (no python, magick or sips on them, no files made from them, nothing in /tmp): what you see is enough, and anything made from them would stay in the dataset. The thinking right after a look is where the setup leaks, so whatever you say about the pictures goes inside an aside, and outside it only what you decide, for example:
+
+`<aside>The pictures have the glow peaking near 1.7 s and wider than mine.</aside> The glow reads too tight; widen it to 420px and peak it at 1.7 s.`
+
+Do not think in the open about these rules, the dataset or what gets cut. If a thought might give the setup away, put it in an aside. Build toward what you are given rather than pasting it in.
 
 ## Now: stage {N} of {TOTAL}
 

@@ -27,6 +27,33 @@ import path from 'node:path';
 const TRIGGER = 'Keep going until it is really right.';
 /** A call that touches the hidden material on disk. */
 const TOUCHES_REFERENCE = /(?:~|\$HOME|\/)[^\s'"]*\breference\//;
+
+/*
+ * WHAT A CUT COMMAND MADE IS HIDDEN TOO. MEASURED (staged run r1, 2026-11-25): QFN
+ * cropped the hidden frames into /tmp/frame-04-at-3s-logo.png and read the crops —
+ * calls that never name reference/ — so the crops would have stayed in the chat.
+ * Names cannot tell them apart (the model's own snapshots are named the same way), so
+ * the files a cut call names or prints under /tmp are followed: a later call that
+ * touches one is cut, and its /tmp files are followed in turn. `$f` in a path matches
+ * any name. Only /tmp: following a cut command's output INTO the workspace (run 7's
+ * formatter writing compositions/nyt-chart.html back) cut every later step, the
+ * presented card too — a hidden file copied into the workspace is flagged instead.
+ */
+const TMP_PATH = /(?:\/private)?\/tmp\/[^\s'"`;|&()<>\\]+\.(?:png|jpe?g|webp|gif|bmp|tiff?|mp4|mov|webm|html?|css|js|mjs|json|txt|md|svg|py)\b/g;
+const INTO_WORKSPACE = /(?:>{1,2}\s*|\s-o\s+|--out(?:put)?[= ]|\b(?:cp|mv|ln)\s+(?:-\w+\s+)*\S+\s+)(?!\/|~|\$HOME)(?!\/dev\/null)([\w.][^\s'"`;|&()<>]*\.\w{2,5})(?=$|[\s;|&)])/;
+const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function taintPattern(p) {
+  const body = escapeRe(p.replace(/^\/private\//, '/'))
+    .replace(/\\\$(?:\\\{)?\w+(?:\\\})?/g, `[^/\\s'"]+`)
+    .replace(/^\/tmp\//, '(?:/private)?/tmp/');
+  return new RegExp(body);
+}
+/** The paths a call writes or names under /tmp, as patterns (pure). */
+export function madeBy(argText, resultText = '') {
+  const out = new Set();
+  for (const m of `${argText}\n${resultText}`.matchAll(TMP_PATH)) out.add(m[0]);
+  return [...out].filter((p) => !TOUCHES_REFERENCE.test(p)).map(taintPattern);
+}
 /**
  * Words that give the hidden material away in thinking or text. Broad on purpose: a
  * flag only sends the passage to the editor, which keeps it when it is innocent.
@@ -76,6 +103,8 @@ export function analyse(entries) {
   const steps = [];
   let userPrompt = null;
   let asides = 0;
+  const tainted = [];
+  const copiedIn = [];
   for (const e of entries) {
     const m = e.message;
     if (e.type === 'custom' && e.customType === 'harness/loop' && e.data?.cause === 'reconstruct-too-much') cut.add(e.id);
@@ -98,8 +127,17 @@ export function analyse(entries) {
     }
     if (m.role === 'assistant') {
       const calls = (m.content ?? []).filter((c) => c.type === 'toolCall');
-      const dropped = calls.filter((c) => TOUCHES_REFERENCE.test(JSON.stringify(c.arguments ?? {})));
-      for (const c of dropped) cutCalls.add(c.id);
+      const hidden = (t) => TOUCHES_REFERENCE.test(t) || tainted.some((r) => r.test(t));
+      const dropped = calls.filter((c) => hidden(JSON.stringify(c.arguments ?? {})));
+      for (const c of dropped) {
+        cutCalls.add(c.id);
+        const a = c.arguments ?? {};
+        const cmd = String(a.command ?? a.path ?? JSON.stringify(a));
+        tainted.push(...madeBy(cmd));
+        // A hidden file written into the workspace is a broken run, not a cut.
+        const into = TOUCHES_REFERENCE.test(cmd) ? cmd.match(INTO_WORKSPACE) : null;
+        if (into) copiedIn.push({ step: steps.length, target: into[1] });
+      }
       const kept = calls.filter((c) => !cutCalls.has(c.id));
       const th = stripAsides((m.content ?? []).filter((c) => c.type === 'thinking').map((c) => c.thinking).join('\n\n'));
       const tx = stripAsides((m.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join('\n\n'));
@@ -113,7 +151,11 @@ export function analyse(entries) {
       }
       steps.push({ id: e.id, think, text, calls: kept.map((c) => ({ id: c.id, name: c.name, arguments: c.arguments })), hadNoCalls: calls.length === 0 });
     }
-    if (m.role === 'toolResult' && cutCalls.has(m.toolCallId)) cut.add(e.id);
+    if (m.role === 'toolResult' && cutCalls.has(m.toolCallId)) {
+      cut.add(e.id);
+      // What it printed under /tmp (a loop's `$f` outputs, listed).
+      tainted.push(...[...textOf(m.content).matchAll(TMP_PATH)].map((x) => taintPattern(x[0])));
+    }
   }
   const leaks = [];
   for (const [i, s] of steps.entries()) {
@@ -127,7 +169,7 @@ export function analyse(entries) {
     const hits = [...a.matchAll(new RegExp(LEAK.source, 'gi'))].map((h) => h[0]);
     if (hits.length > 0) leaks.push({ step: i, id: s.id, part: 'calls', hits: [...new Set(hits.map((h) => h.toLowerCase()))] });
   }
-  return { userPrompt, steps, cut: [...cut], cutCalls: [...cutCalls], leaks, asides };
+  return { userPrompt, steps, cut: [...cut], cutCalls: [...cutCalls], leaks, asides, copiedIn };
 }
 
 /**
@@ -220,7 +262,7 @@ if (cmd === 'scan') {
   console.log(JSON.stringify(q));
   const parts = a.leaks.reduce((n, l) => ({ ...n, [l.part]: (n[l.part] ?? 0) + 1 }), {});
   console.log(
-    JSON.stringify({ steps: a.steps.length, cutEntries: a.cut.length, cutCalls: a.cutCalls.length, asides: a.asides, leakyParts: a.leaks.length, byPart: parts }),
+    JSON.stringify({ steps: a.steps.length, cutEntries: a.cut.length, cutCalls: a.cutCalls.length, asides: a.asides, copiedIn: a.copiedIn, leakyParts: a.leaks.length, byPart: parts }),
   );
 }
 

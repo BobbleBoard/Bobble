@@ -116,7 +116,9 @@ function stagesOf(reference) {
 }
 function stagedBrief(reference, stages, n) {
   const name = path.basename(reference);
-  const framesDir = `~/reference/${name}/frames`;
+  /* The absolute path: given `~/…`, QFN guessed a home of its own (`/home/<user>/…`,
+     ENOENT) before finding the real one (2026-11-25, staged run r1). */
+  const framesDir = path.join(home, 'reference', name, 'frames');
   if (n === 0) {
     cpSync(path.join(stages.dir, 'frames'), path.join(home, 'reference', name, 'frames'), {
       recursive: true,
