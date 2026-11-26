@@ -734,7 +734,21 @@ export function firstImage(tr: unknown): { images?: string[] } {
   return {};
 }
 
+/**
+ * A note the harness adds to a result for the model only, like the time stamp
+ * (packages/harness time/stamps.ts: `<harness>14:05:12 · 3m 40s since the
+ * request</harness>`). The person's step view shows what the tool said, not it.
+ */
+const HARNESS_NOTE = /\s*<harness>[\s\S]*?<\/harness>/g;
+
+/** What a tool result says, as the step view shows it: its text, without harness notes. */
 export function extractToolResultText(tr: unknown): string {
+  const text = rawToolResultText(tr);
+  if (!text.includes('<harness>')) return text;
+  return text.replace(HARNESS_NOTE, '').trimEnd();
+}
+
+function rawToolResultText(tr: unknown): string {
   if (tr === undefined || tr === null) return '';
   if (typeof tr === 'string') return tr;
   const obj = tr as {

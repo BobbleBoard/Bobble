@@ -977,6 +977,20 @@ describe('helpers', () => {
     expect(extractToolResultText(undefined)).toBe('');
   });
 
+  it("extractToolResultText leaves out the harness's notes to the model (the time stamp)", () => {
+    expect(
+      extractToolResultText({
+        content: [
+          { type: 'text', text: 'wrote index.html' },
+          { type: 'text', text: '\n\n<harness>\n17:05:12 · 3m 40s since the request\n</harness>' },
+        ],
+      }),
+    ).toBe('wrote index.html');
+    expect(extractToolResultText('ok\n\n<harness>\nx\n</harness>\nmore')).toBe('ok\nmore');
+    // A result with no note keeps its own trailing whitespace.
+    expect(extractToolResultText('line  \n')).toBe('line  \n');
+  });
+
   it('cleanErrorText collapses a raw provider blob but passes human text through', () => {
     expect(
       cleanErrorText(
