@@ -21,8 +21,9 @@
  *   RESUME (SIGCONT) when free memory is over FREE_RESUME %, swapping under 300
  *                    pages/s and no stall, for 10 s.
  *   KILL             swapping over SWAP_KILL pages/s for 3 s, free under FREE_KILL %,
- *                    pressure CRITICAL for 2 s, or paused for PAUSE_MAX_S without the
- *                    Mac recovering — model servers first, then the rest.
+ *                    pressure CRITICAL for 2 s. Paused for PAUSE_MAX_S without the
+ *                    Mac recovering and nothing worse: only the newest workloads (see
+ *                    killNewest); the rest resume and are judged again.
  *
  * Every sample is kept as a line every 10 s, every action at once:
  *   node scripts/freeze-guard.mjs   (LOG=… to choose the file)
@@ -188,6 +189,59 @@ async function killAll(why) {
   say(`KILL ${hit.length > 0 ? hit.join(' ') : 'nothing of ours'} — ${why}`);
 }
 
+/** `ps` etime (`[[dd-]hh:]mm:ss`) in seconds. */
+export function etimeSeconds(t) {
+  const m = /^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$/.exec(String(t).trim());
+  if (m === null) return Number.NaN;
+  return Number(m[1] ?? 0) * 86400 + Number(m[2] ?? 0) * 3600 + Number(m[3]) * 60 + Number(m[4]);
+}
+
+/**
+ * PAUSED TOO LONG, WITH NOTHING WORSE: THE NEWEST GOES, NOT EVERYTHING.
+ *
+ * MEASURED 2026-11-26: a 14-minute headed film run was steady (paused and resumed once
+ * at 21:20, fine on its own). Then another session's build and light/dark probe started
+ * at 21:24, macOS held memory pressure at WARNING with 40% free, no swapping and 1 ms
+ * stalls, and 90 s later every workload was killed, the run that had not caused it too.
+ * When the pause limit is the only reason, the workloads started within a minute of the
+ * newest are killed, the rest resume, and the Mac is judged again: if it still has not
+ * recovered after another limit, the next newest go. Swapping, free memory under
+ * FREE_KILL and CRITICAL still kill everything at once.
+ */
+async function killNewest(why) {
+  const pids = [...paused.keys()];
+  const ages = new Map();
+  try {
+    const out = await sh('ps', ['-o', 'pid=,etime=', '-p', pids.join(',')]);
+    for (const line of out.split('\n')) {
+      const m = /^\s*(\d+)\s+(\S+)/.exec(line);
+      if (m !== null) ages.set(Number(m[1]), etimeSeconds(m[2]));
+    }
+  } catch {
+    /* none readable: all of them are the newest */
+  }
+  const known = [...ages.values()].filter((a) => Number.isFinite(a));
+  const youngest = known.length > 0 ? Math.min(...known) : 0;
+  const hit = [];
+  const kept = [];
+  for (const [pid, label] of paused) {
+    const age = ages.get(pid);
+    const newest = age === undefined || !Number.isFinite(age) || age <= youngest + 60;
+    try {
+      process.kill(pid, 'SIGCONT');
+      if (newest) {
+        process.kill(pid, 'SIGKILL');
+        hit.push(`${label}:${pid}`);
+      } else kept.push(`${label}:${pid}`);
+    } catch {
+      /* gone */
+    }
+  }
+  paused.clear();
+  pausedAt = null;
+  say(`KILL newest ${hit.join(' ') || 'nothing'} (kept running: ${kept.join(' ') || 'none'}) — ${why}`);
+}
+
 say(
   `START pause: swap>${SWAP_PAUSE}/s 3s, free<${FREE_PAUSE}%, warning 5s, stall>${LAG_MS}ms · kill: swap>${SWAP_KILL}/s 3s, free<${FREE_KILL}%, critical 2s, paused>${PAUSE_MAX_S}s · resume: free>${FREE_RESUME}%, swap<300/s, 10s calm`,
 );
@@ -224,11 +278,13 @@ for (;;) {
   const close = r.swapRate > SWAP_PAUSE / 2 || r.freePct < FREE_PAUSE + 5 || stalls.length > 0;
 
   let kill = null;
+  let newestOnly = false;
   if (swapVeryHigh >= 3) kill = `swapping ${r.swapRate} pages/s`;
   else if (r.freePct < FREE_KILL) kill = `only ${r.freePct}% of memory free`;
   else if (critFor >= 2) kill = 'macOS memory pressure CRITICAL';
   else if (pausedAt !== null && Date.now() - pausedAt > PAUSE_MAX_S * 1000 && !(calm >= 10)) {
     kill = `paused ${PAUSE_MAX_S}s and the Mac has not recovered`;
+    newestOnly = true;
   }
 
   let pause = null;
@@ -238,7 +294,8 @@ for (;;) {
   else if (stalls.length >= 2) pause = `the Mac stalled twice in 10 s (last ${lag} ms)`;
   else if (gpuPinned >= 20 && close) pause = `GPU at ${r.gpu}% for 20 s with memory tight`;
 
-  if (kill !== null) await killAll(`${kill} (${desc})`);
+  if (kill !== null && newestOnly) await killNewest(`${kill} (${desc})`);
+  else if (kill !== null) await killAll(`${kill} (${desc})`);
   else if (pause !== null) await stopAll(`${pause} (${desc})`);
 
   const isCalm = r.freePct > FREE_RESUME && r.swapRate < 300 && lag < LAG_MS && r.level < 2;
