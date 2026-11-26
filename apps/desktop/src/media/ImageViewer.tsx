@@ -35,7 +35,7 @@ import './image-viewer.css';
 import { sayIfRaw } from '@bobble/shared';
 import {
   Glyph,
-  IconArrowUp,
+  IconButton,
   IconChat,
   IconCheck,
   IconClose,
@@ -43,6 +43,7 @@ import {
   IconDownload,
   IconFolder,
   IconImage,
+  IconReturn,
   IconStopSolid,
   Spinner,
   Tooltip,
@@ -213,12 +214,7 @@ export function ImageViewer({ item, onClose, origin, facts }: ImageViewerProps):
           />
         ) : null}
         {editsWithImageModel(madeBy) ? (
-          <EditBar
-            original={original}
-            picture={pictureRef}
-            barRef={barRef}
-            thumbPath={current.path}
-          />
+          <EditBar original={original} picture={pictureRef} barRef={barRef} />
         ) : (
           <AskBar item={item} barRef={barRef} onAsked={onClose} />
         )}
@@ -566,7 +562,7 @@ function AskBar({
   return (
     <div ref={barRef} className="pd-viewer-bar" data-testid="viewer-bar" data-bar="ask">
       <form
-        className="pd-editbar"
+        className="pd-composer pd-viewer-editbar"
         onSubmit={(e) => {
           e.preventDefault();
           if (!canAsk) return;
@@ -574,33 +570,27 @@ function AskBar({
           onAsked();
         }}
       >
-        <img
-          className="pd-editbar-thumb"
-          src={pdFileUrl(item.path)}
-          alt=""
-          aria-hidden="true"
-          draggable={false}
-        />
-        <input
-          ref={inputRef}
-          className="pd-editbar-input"
-          data-testid="viewer-ask-input"
-          aria-label="Ask the chat for a change"
-          placeholder="Ask the chat to change this"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <button
-          type="submit"
-          className="pd-editbar-send pd-focusable"
-          data-testid="viewer-ask-run"
-          data-ready={canAsk || undefined}
-          aria-label="Ask"
-          title="Ask (Enter)"
-          disabled={!canAsk}
-        >
-          <IconArrowUp size={17} />
-        </button>
+        <div className="pd-viewer-editbar-row">
+          <input
+            ref={inputRef}
+            className="pd-viewer-editbar-input"
+            data-testid="viewer-ask-input"
+            aria-label="Ask the chat for a change"
+            placeholder="Ask for a change"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          {canAsk ? (
+            <IconButton
+              type="submit"
+              aria-label="Ask"
+              className="pd-composer-tool pd-composer-send-key"
+              data-testid="viewer-ask-run"
+            >
+              <IconReturn size={18} />
+            </IconButton>
+          ) : null}
+        </div>
       </form>
     </div>
   );
@@ -617,11 +607,8 @@ function EditBar({
   original,
   picture,
   barRef,
-  thumbPath,
 }: {
   original: ImageVersion;
-  /** The version on screen, shown small at the bar's left: what the words change. */
-  thumbPath: string;
   /** The picture on the stage, measured when Edit is pressed. */
   picture: { readonly current: HTMLImageElement | null };
   /** The bar itself, which the room measures to fit the picture above it. */
@@ -686,58 +673,64 @@ function EditBar({
       {defaultModel !== undefined ? (
         <ModuleCard id={`weights:${defaultModel}`} place="studio" />
       ) : null}
+      {/* The chat's own input bar (the user, 2026-11-25: "very similar to the chat input
+          bar … not blue highlighted, simple clean"): the same card, the amount as a
+          chip like the model's, and the chat's send key once there is something to send. */}
       <form
-        className="pd-editbar"
+        className="pd-composer pd-viewer-editbar"
         data-busy={busy || undefined}
         onSubmit={(e) => {
           e.preventDefault();
           if (canRun) run(text);
         }}
       >
-        <img
-          className="pd-editbar-thumb"
-          src={pdFileUrl(thumbPath)}
-          alt=""
-          aria-hidden="true"
-          draggable={false}
-        />
-        <input
-          ref={inputRef}
-          className="pd-editbar-input"
-          data-testid="viewer-edit-input"
-          aria-label="Describe a change to the picture"
-          placeholder={busy ? 'Editing…' : 'Describe a change'}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        {/* How far the picture may travel: the Image Studio's Low / Medium / High,
-            inside the bar now rather than floating under it. */}
-        <StudioPicker
-          testid="viewer-strength"
-          label="Change"
-          value={strength}
-          onChange={setStrength}
-          options={EDIT_STRENGTHS.map((s) => ({ value: s.value, label: s.label, hint: s.hint }))}
-        />
-        <button
-          type={stoppable ? 'button' : 'submit'}
-          className="pd-editbar-send pd-focusable"
-          data-testid="viewer-edit-run"
-          data-ready={canRun || stoppable || undefined}
-          data-stop={stoppable ? 'true' : undefined}
-          aria-label={stoppable ? 'Stop' : busy ? 'Editing' : 'Edit'}
-          title={stoppable ? 'Stop the edit' : 'Edit (Enter)'}
-          disabled={!canRun && !stoppable}
-          onClick={stoppable ? () => stopEdit(original) : undefined}
-        >
+        <div className="pd-viewer-editbar-row">
+          <input
+            ref={inputRef}
+            className="pd-viewer-editbar-input"
+            data-testid="viewer-edit-input"
+            aria-label="Describe a change to the picture"
+            placeholder={busy ? 'Editing…' : 'Describe a change'}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <StudioPicker
+            testid="viewer-strength"
+            label="Change"
+            value={strength}
+            onChange={setStrength}
+            options={EDIT_STRENGTHS.map((s) => ({ value: s.value, label: s.label, hint: s.hint }))}
+          />
           {stoppable ? (
-            <IconStopSolid size={13} />
+            <IconButton
+              type="button"
+              aria-label="Stop"
+              className="pd-composer-tool"
+              data-testid="viewer-edit-run"
+              data-stop="true"
+              onClick={() => stopEdit(original)}
+            >
+              <IconStopSolid size={14} />
+            </IconButton>
           ) : busy ? (
-            <Spinner size={15} />
-          ) : (
-            <IconArrowUp size={17} />
-          )}
-        </button>
+            <span
+              className="pd-viewer-editbar-busy"
+              data-testid="viewer-edit-run"
+              aria-label="Editing"
+            >
+              <Spinner size={14} />
+            </span>
+          ) : canRun ? (
+            <IconButton
+              type="submit"
+              aria-label="Edit"
+              className="pd-composer-tool pd-composer-send-key"
+              data-testid="viewer-edit-run"
+            >
+              <IconReturn size={18} />
+            </IconButton>
+          ) : null}
+        </div>
       </form>
       {error !== null ? (
         /* The studio's error line, and its one-click recovery: most failures
