@@ -303,11 +303,15 @@ While working, the agent was secretly given extra material that will NOT be in t
 
 Output only the edited notes, nothing else.`;
 
-const JUDGE_RULES = `You check one step of an AI agent's working notes for a training dataset. The dataset example contains only the person's request and what the agent's own tools returned. While working, the agent was secretly given extra material: a plan of the piece, exact values, a finished version and pictures of it.
+const JUDGE_RULES = `You check one step of an AI agent's working notes for a training dataset. The example contains only the person's request and the agent's own work: its files, commands and their output, its renders, snapshots and contact sheets, frames it pulled from its own video, measurements of its own output.
 
-Answer LEAK if the notes refer to, quote from, or rely on that hidden material: they mention a reference, plan, spec, brief, finished/final/original version, target, pictures of the result, stages, matching files, or being told or given something; or they state facts about how the result "is" or "should be" built as if already known (rather than deciding or discovering them). Answer CLEAN if every statement is a decision, a plan, or something the agent could have read from the request or its own tools.
+While working, the agent was secretly given extra material that is NOT in the example: a written plan or spec of the piece, its exact values, a finished copy of the source, and pictures of a finished version kept in a folder named "reference".
 
-Also answer LEAK if the notes react to an error, a result, a file or a picture that is not in what the agent's earlier steps (shown) did and saw: that came from hidden steps (for example "PIL is not installed" when no such error is shown, or describing a picture the shown steps never opened). Things the agent decides or plans are fine.
+Answer LEAK only if the notes
+- mention that material: a reference, the finished / original / target version, a plan, spec, brief or stage given to it, being told or given something, matching or copying something; or
+- describe what the finished version or its pictures look like or contain ("in the reference the glow is wider", "the target tagline is 598 px wide").
+
+Everything about the agent's OWN work is CLEAN: looking at or re-rendering its own frames and snapshots, measuring its own render, the values and timings it chose, design judgements ("it should crest as the pieces gather"), plans, and errors its own commands hit. When unsure, answer CLEAN.
 
 Reply with exactly one line: "CLEAN", or "LEAK: <the shortest quote that leaks>".`;
 
@@ -419,6 +423,103 @@ if (cmd === 'edit') {
   console.log(`\nedited ${log.length}, clean ${log.filter((x) => x.clean).length}, unresolved ${unresolved.length}`);
 }
 
+/* `judge <out> 012.think 040.text …`: the judge's verdict on named parts, for checking
+   the rules on a trace before a full pass. Earlier steps are not shown here. */
+if (cmd === 'judge') {
+  const [, out, ...parts] = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')));
+  const key = opt('--key-file') ? readFileSync(opt('--key-file'), 'utf8').trim() : undefined;
+  const prompt = readFileSync(path.join(out, 'prompt.md'), 'utf8');
+  for (const p of parts) {
+    const t = readFileSync(path.join(out, `${p}.md`), 'utf8');
+    const v = await callModel(opt('--endpoint'), opt('--model'), key, JUDGE_RULES, `The person's request:\n${prompt}\n\nThe notes:\n<<<\n${t.slice(0, 12000)}\n>>>`);
+    console.log(`${p}\t${v.split('\n')[0].slice(0, 160)}`);
+  }
+}
+
+const CADENCE_RULES = `You write one short progress message from an AI agent to the person it is working for, at a point in the work where it has been quiet for a while.
+
+Write what the agent would tell the person right now: what it just did or found, and what it does next, in one or two plain sentences (under 45 words), first person, specific (name the piece, the value or the problem), no headings, no lists, no pleasantries.
+
+Use ONLY what the agent's own notes and its earlier steps (shown) contain. Add no facts, numbers or plans that are not there. Never mention a reference, a plan or spec given to it, a finished version, pictures of a result, stages, matching, a dataset or a brief: the person only made the request.
+
+Output only the message.`;
+
+/*
+ * THE PERSON HEARS FROM IT EVERY FEW STEPS. The user's definition of a good trace
+ * (2026-11-25): "informs the user after every few tool calls what's going on". MEASURED
+ * (staged r3, QFN): 4 messages in 137 calls, one stretch of 67 — the brief's line did
+ * not move it. After `edit` (so the notes are clean): in every stretch of --every calls
+ * with nothing said, the step that starts new work (substantial notes, a change or a
+ * render) gets a line written from its own notes and judged like any other part.
+ */
+if (cmd === 'cadence') {
+  const [, out] = args;
+  const endpoint = opt('--endpoint');
+  const model = opt('--model');
+  const keyFile = opt('--key-file');
+  const key = keyFile ? readFileSync(keyFile, 'utf8').trim() : undefined;
+  const every = Number(opt('--every', '7'));
+  const read = (f) => (existsSync(path.join(out, f)) ? readFileSync(path.join(out, f), 'utf8') : '');
+  const prompt = read('prompt.md');
+  const ids = JSON.parse(read('steps.json'));
+  const callsOf = (i) => (read(`${pad(i)}.calls.json`) ? JSON.parse(read(`${pad(i)}.calls.json`)) : []);
+  const earlier = (step) =>
+    [step - 2, step - 1]
+      .filter((k) => k >= 0)
+      .map(
+        (k) =>
+          `Step ${k}: calls\n${callsOf(k)
+            .map((c) => `${c.name} ${JSON.stringify(c.arguments ?? {}).slice(0, 300)}`)
+            .join('\n') || '(none)'}\nresults\n${read(`${pad(k)}.results.txt`).slice(0, 1200) || '(none)'}`,
+      )
+      .join('\n\n');
+  const added = [];
+  let since = 0;
+  for (let i = 0; i < ids.length; i++) {
+    if (read(`${pad(i)}.text.md`).trim() !== '') {
+      since = 0;
+      continue;
+    }
+    const calls = callsOf(i);
+    since += calls.length;
+    const notes = read(`${pad(i)}.think.md`);
+    const acts = calls.some(
+      (c) => c.name === 'edit' || c.name === 'write' || /motion (render|look|check)|coordinate present/.test(JSON.stringify(c.arguments ?? {})),
+    );
+    if (since < every || notes.trim().length < 150 || !acts) continue;
+    let line = '';
+    for (let attempt = 0; attempt < 3; attempt++) {
+      line = (
+        await callModel(
+          endpoint,
+          model,
+          key,
+          CADENCE_RULES,
+          `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlier(i)}\n\nThe agent's notes at this step:\n<<<\n${notes.slice(0, 8000)}\n>>>\n\nThe calls it makes now:\n${calls.map((c) => `${c.name} ${JSON.stringify(c.arguments ?? {}).slice(0, 300)}`).join('\n')}`,
+        )
+      )
+        .replace(/^["'“]|["'”]$/g, '')
+        .trim();
+      const verdict = await callModel(
+        endpoint,
+        model,
+        key,
+        JUDGE_RULES,
+        `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlier(i)}\n\nThe notes:\n<<<\n${notes.slice(0, 6000)}\n\n${line}\n>>>`,
+      );
+      if (line.length > 0 && line.length < 400 && !LEAK.test(line) && /^CLEAN/i.test(verdict.trim())) break;
+      line = '';
+    }
+    if (line === '') continue;
+    writeFileSync(path.join(out, `${pad(i)}.text.md`), line);
+    added.push({ step: i, line });
+    since = 0;
+    process.stdout.write('+');
+  }
+  writeFileSync(path.join(out, 'cadence.json'), JSON.stringify(added, null, 1));
+  console.log(`\nadded ${added.length} progress lines`);
+}
+
 if (cmd === 'build') {
   const [, sessionFile, out] = args;
   const home = opt('--home');
@@ -488,6 +589,11 @@ if (cmd === 'build') {
           continue;
         }
         content.push(c);
+      }
+      /* A line the cadence pass gave a silent step: after the thinking, before the calls. */
+      if (!usedText && text !== null && text.trim() !== '') {
+        const at = content.findIndex((c) => c.type === 'toolCall');
+        content.splice(at < 0 ? content.length : at, 0, { type: 'text', text });
       }
       x = { ...x, message: { ...x.message, content } };
     }
