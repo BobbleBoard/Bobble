@@ -317,6 +317,84 @@ export function pictureSheetHtml(items: readonly { name: string; src: string }[]
   return { html, width, height, boxes };
 }
 
+export interface VideoStrip {
+  readonly png: string;
+  readonly seconds: number;
+  readonly width: number;
+  readonly height: number;
+  readonly at: readonly number[];
+}
+
+/**
+ * SIX MOMENTS OF A VIDEO, from the encoded file (not the page it came from), in a
+ * 3×2 strip 1920 px wide — what the person will actually play. ffmpeg is not bundled:
+ * the motion module records the one it renders with (motion.json); otherwise the
+ * usual Homebrew places. Null when there is none or the file will not decode.
+ */
+export async function videoStrip(target: string): Promise<VideoStrip | null> {
+  const motion = path.join(
+    process.env.BOBBLE_CACHE_DIR ?? path.join(process.env.HOME ?? '', '.cache', 'bobble'),
+    'gen',
+    'hyperframes',
+    'motion.json',
+  );
+  let ffmpeg: string | undefined;
+  let ffprobe: string | undefined;
+  try {
+    const m = JSON.parse(await readFile(motion, 'utf8')) as { ffmpeg?: unknown; ffprobe?: unknown };
+    if (typeof m.ffmpeg === 'string') ffmpeg = m.ffmpeg;
+    if (typeof m.ffprobe === 'string') ffprobe = m.ffprobe;
+  } catch {
+    /* no motion module: look in the usual places */
+  }
+  for (const dir of ['/opt/homebrew/bin', '/usr/local/bin']) {
+    try {
+      if (ffmpeg === undefined) {
+        await stat(path.join(dir, 'ffmpeg'));
+        ffmpeg = path.join(dir, 'ffmpeg');
+      }
+      if (ffprobe === undefined) {
+        await stat(path.join(dir, 'ffprobe'));
+        ffprobe = path.join(dir, 'ffprobe');
+      }
+    } catch {
+      /* not here */
+    }
+  }
+  if (ffmpeg === undefined || ffprobe === undefined) return null;
+  try {
+    const { stdout } = await run(
+      ffprobe,
+      ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate,nb_frames:format=duration', '-of', 'json', target],
+      { timeout: 20_000 },
+    );
+    const j = JSON.parse(String(stdout)) as {
+      streams?: { width?: number; height?: number; r_frame_rate?: string; nb_frames?: string }[];
+      format?: { duration?: string };
+    };
+    const v = j.streams?.[0];
+    const seconds = Number(j.format?.duration);
+    if (v?.width === undefined || v.height === undefined || !(seconds > 0)) return null;
+    const [num, den] = String(v.r_frame_rate ?? '30/1').split('/').map(Number);
+    const fps = num !== undefined && den ? num / den : 30;
+    const last = Math.max(0, (Number(v.nb_frames) || Math.floor(seconds * fps)) - 1);
+    /* Evenly across, the last one ON the final frame: where a piece settles is
+       what a viewer is left with, and the first frame is usually an empty plate. */
+    const frames = [0.1, 0.27, 0.44, 0.61, 0.78, 1].map((f) => Math.min(last, Math.round(f * last)));
+    const out = path.join(tmpdir(), `present-video-${randomBytes(6).toString('hex')}.png`);
+    const select = frames.map((n) => `eq(n\\,${n})`).join('+');
+    await run(
+      ffmpeg,
+      ['-v', 'error', '-y', '-i', target, '-vf', `select=${select},scale=640:-2,tile=3x2`, '-frames:v', '1', '-vsync', '0', out],
+      { timeout: 60_000 },
+    );
+    const png = (await readFile(out)).toString('base64');
+    return { png, seconds, width: v.width, height: v.height, at: frames.map((n) => n / fps) };
+  } catch {
+    return null;
+  }
+}
+
 export async function buildPreview(
   target: string,
   kind: string,
@@ -326,6 +404,8 @@ export async function buildPreview(
     renderSvg?: ((p: string) => Promise<string | null>) | null;
     /** Injected for tests; default is the live office-manager capture. */
     captureOffice?: (p: string) => Promise<string | null>;
+    /** Six moments of a video in one strip (PNG base64), with its length and size. */
+    videoStrip?: ((p: string) => Promise<VideoStrip | null>) | null;
     /** Draw a folder's pictures as one captioned sheet: the PNG (base64), and which drew nothing. */
     renderSheet?:
       | ((files: readonly string[]) => Promise<{ png: string; blank: readonly string[] } | null>)
@@ -372,6 +452,22 @@ export async function buildPreview(
         const moments = ext === '.png' ? animationStrip(buf) : null;
         if (moments !== null) return moments;
         return { imageBase64: buf.toString('base64'), mimeType: mime };
+      }
+      case 'video': {
+        const st = await stat(target);
+        const mb = `${(st.size / 1048576).toFixed(1)} MB`;
+        const strip = await (deps.videoStrip === undefined ? videoStrip : deps.videoStrip)?.(target);
+        if (strip === null || strip === undefined) {
+          return { text: `${target} — ${mb}. No video decoder on this Mac, so nothing here can look inside it.` };
+        }
+        return {
+          imageBase64: strip.png,
+          mimeType: 'image/png',
+          text:
+            `${target} — ${strip.seconds.toFixed(1)} s, ${strip.width}×${strip.height}, ${mb}. ` +
+            `The picture is six moments from the file itself, at ${strip.at.map((t) => t.toFixed(1)).join(', ')} s, ` +
+            'left to right, then the second row.',
+        };
       }
       case 'render': {
         const shot = await deps.renderPage?.(target);

@@ -38,6 +38,10 @@ describe('previewPlanFor', () => {
     expect(previewPlanFor({ path: '/a/game', isDirectory: true }).kind).toBe('project');
   });
 
+  it('shows a video as moments from it, not "nothing can render"', () => {
+    for (const f of ['/a/out.mp4', '/a/clip.webm', '/a/cut.MOV']) expect(file(f).kind).toBe('video');
+  });
+
   it('is honest when it cannot preview something', () => {
     const p = file('/a/thing.bin');
     expect(p.kind).toBe('describe');

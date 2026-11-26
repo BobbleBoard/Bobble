@@ -53,6 +53,8 @@ export type PreviewKind =
   | 'project'
   /** Open it in the canvas's office editor and capture what it draws. */
   | 'office'
+  /** A video: six moments from the file in one strip, with its length and size. */
+  | 'video'
   /** Nothing better available: report type and size honestly. */
   | 'describe';
 
@@ -68,6 +70,10 @@ const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.s
    returns zip bytes, which is what the assessment watched a model do. */
 const OFFICE_EXT = new Set(['.pptx', '.docx', '.xlsx', '.pdf']);
 const RENDER_EXT = new Set(['.html', '.htm']);
+/* MEASURED (staged reconstruction r3, 2026-11-26): presented its MP4, the model was
+   told "nothing can render .mp4 here", so it pulled frames out with hand-written
+   ffmpeg `select` commands — three times, two of them wrong — to check its render. */
+const VIDEO_EXT = new Set(['.mp4', '.webm', '.mov', '.m4v', '.mkv']);
 const RUN_EXT = new Set(['.py', '.sh', '.mjs', '.js', '.ts']);
 const TEXT_EXT = new Set([
   '.md',
@@ -113,6 +119,7 @@ export function previewPlanFor(target: { path: string; isDirectory: boolean }): 
   if (RENDER_EXT.has(ext)) {
     return { kind: 'render', because: 'a page — opening it and capturing what renders' };
   }
+  if (VIDEO_EXT.has(ext)) return { kind: 'video', because: `a video (${ext}) — six moments from it` };
   if (RUN_EXT.has(ext)) return { kind: 'run', because: `a script (${ext}) — running it` };
   if (OFFICE_EXT.has(ext)) {
     return {

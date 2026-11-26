@@ -1,9 +1,11 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { buildPreview, describeProject, pictureSheetHtml, picturesOf } from './present-bridge.js';
+import { buildPreview, describeProject, pictureSheetHtml, picturesOf, videoStrip } from './present-bridge.js';
 
 const dir = () => mkdtempSync(path.join(tmpdir(), 'present-'));
 
@@ -175,4 +177,42 @@ describe('a folder of pictures is shown as its pictures', () => {
     expect(sheet.html).toContain('repeat(2, 264px)');
     expect(sheet.width).toBe(2 * 264 + 3 * 20);
   });
+});
+
+describe('a presented video', () => {
+  it('is six moments from the file, with its length and size', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'pv-'));
+    const f = path.join(dir, 'clip.mp4');
+    await writeFile(f, Buffer.alloc(2048));
+    const p = await buildPreview(f, 'video', {
+      videoStrip: async () => ({ png: 'AAAA', seconds: 6, width: 1920, height: 1080, at: [0.6, 1.6, 2.6, 3.7, 4.7, 5.97] }),
+    });
+    expect(p.imageBase64).toBe('AAAA');
+    expect(p.text).toContain('6.0 s, 1920×1080');
+    expect(p.text).toContain('at 0.6, 1.6, 2.6, 3.7, 4.7, 6.0 s');
+  });
+
+  it('says plainly when nothing here can decode it', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'pv-'));
+    const f = path.join(dir, 'clip.mp4');
+    await writeFile(f, Buffer.alloc(2048));
+    const p = await buildPreview(f, 'video', { videoStrip: async () => null });
+    expect(p.imageBase64).toBeUndefined();
+    expect(p.text).toContain('No video decoder');
+  });
+
+  // The real decoder, where this Mac has one (the motion module's or Homebrew's).
+  it.runIf(existsSync('/opt/homebrew/bin/ffmpeg'))('pulls the strip from a real clip', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'pv-'));
+    const f = path.join(dir, 'test.mp4');
+    await promisify(execFile)('/opt/homebrew/bin/ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=duration=4:size=1280x720:rate=30', '-pix_fmt', 'yuv420p', f]);
+    const s = await videoStrip(f);
+    expect(s).not.toBeNull();
+    expect(s?.width).toBe(1280);
+    expect(s?.seconds).toBeCloseTo(4, 0);
+    expect(s?.at).toHaveLength(6);
+    expect(s?.at.at(-1)).toBeCloseTo(119 / 30, 1);
+    const png = Buffer.from(s?.png ?? '', 'base64');
+    expect(png.subarray(1, 4).toString()).toBe('PNG');
+  }, 60_000);
 });
