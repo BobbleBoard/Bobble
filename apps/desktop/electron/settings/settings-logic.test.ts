@@ -462,3 +462,13 @@ describe('motion', () => {
     expect(mergeSettingsPatch(clampSettings({}), { motion: 'standard' }).motion).toBe('standard');
   });
 });
+
+describe('the bottom-bar permission modes and the working-block view (2026-11-25)', () => {
+  it('keeps accept-edits and plan, and the chain view', () => {
+    expect(clampSettings({ permissionMode: 'accept-edits' }).permissionMode).toBe('accept-edits');
+    expect(clampSettings({ permissionMode: 'plan' }).permissionMode).toBe('plan');
+    expect(clampSettings({ chainView: 'calls' }).chainView).toBe('calls');
+    expect(clampSettings({}).chainView).toBe('steps');
+    expect(clampSettings({ chainView: 'nope' }).chainView).toBe('steps');
+  });
+});
