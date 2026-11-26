@@ -27,7 +27,6 @@
 
 import { sayIfRaw } from '@bobble/shared';
 import {
-  Button,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -37,7 +36,10 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
+  IconButton,
   IconChevronDown,
+  IconReturn,
+  IconStopSolid,
   ScrollArea,
   Spinner,
 } from '@bobble/ui';
@@ -350,23 +352,32 @@ export function StudioShell({
               var(--pd-text-primary)` — a WHITE block on the dark themes — so a
               DISABLED run button was still the brightest object on the screen.
             */}
-            <Button
+            {/*
+              THE CHAT'S SEND KEY, LIT (D29, the user 2026-11-26: "send button on studios
+              should be the same as the send button on chats but with a color highlight
+              where the hover animation usually is"). The same ↵ in the same 30 px key,
+              the key in the accent. Its words stay for a screen reader (and the probes
+              that read them).
+            */}
+            <IconButton
               variant="accent"
-              className="pd-studio-run-btn"
+              className="pd-studio-send"
               data-testid="studio-run"
+              aria-label={stoppable ? 'Stop' : busy ? 'Working…' : runLabel}
               disabled={!canRun && !stoppable}
-              title={blocked}
+              title={blocked ?? (stoppable ? 'Stop' : runLabel)}
               onClick={stoppable ? onStop : onRun}
               data-stop={stoppable ? 'true' : undefined}
             >
-              {busy ? (
-                <span className="flex items-center gap-1.5">
-                  <Spinner size={12} /> {stoppable ? 'Stop' : 'Working…'}
-                </span>
+              {stoppable ? (
+                <IconStopSolid size={20} />
+              ) : busy ? (
+                <Spinner size={14} />
               ) : (
-                runLabel
+                <IconReturn size={18} />
               )}
-            </Button>
+              <span className="sr-only">{stoppable ? 'Stop' : busy ? 'Working…' : runLabel}</span>
+            </IconButton>
           </div>
 
           {controls !== undefined ? (

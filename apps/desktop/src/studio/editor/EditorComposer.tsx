@@ -27,12 +27,12 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-  IconArrowUp,
   IconButton,
   IconChevronDown,
   IconClose,
   IconMic,
   IconPlus,
+  IconReturn,
   IconSlider,
   IconStopSolid,
   Popover,
@@ -309,27 +309,26 @@ export function EditorComposer({
               </DropdownMenu>
             ) : null}
             {onStop !== undefined ? (
+              /* The chat's send key, lit in the accent (D29), as in every studio. */
               <IconButton
                 aria-label="Stop"
                 variant="accent"
-                circle
-                className="ed-send"
+                className="pd-studio-send"
                 data-testid="editor-stop-send"
                 onClick={onStop}
               >
-                <IconStopSolid size={12} />
+                <IconStopSolid size={20} />
               </IconButton>
             ) : (
               <IconButton
                 aria-label="Send"
                 variant="accent"
-                circle
-                className="ed-send"
+                className="pd-studio-send"
                 data-testid="editor-send"
                 disabled={!canSend}
                 onClick={onSend}
               >
-                <IconArrowUp size={17} />
+                <IconReturn size={18} />
               </IconButton>
             )}
           </div>

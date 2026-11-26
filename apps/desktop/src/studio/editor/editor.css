@@ -445,11 +445,6 @@
   opacity: 1;
 }
 /* An empty composer has nothing to send: the round send rests quiet. */
-.ed-send:disabled {
-  opacity: 1;
-  --pd-btn-bg: var(--pd-bg-track);
-  --pd-btn-fg: var(--pd-text-muted);
-}
 .ed-chip {
   gap: 6px;
   font-size: var(--pd-font-size-footnote);

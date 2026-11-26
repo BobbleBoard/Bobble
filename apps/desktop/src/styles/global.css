@@ -5787,23 +5787,30 @@ button.pd-tray-head:hover,
  * 2026-09-17, "images overlapping" — and the audio cards too). The sections
  * keep the name and get a layout rule of their own below.
  */
-.pd-studio-run-btn {
+/*
+ * THE STUDIOS' SEND (D29, the user 2026-11-26): the chat's send key — the same ↵, the
+ * same 30 px key and corner — with the key lit in the accent where the chat's grey
+ * hover key would be. Disabled it is the chat's: a muted glyph and no key. Stop and
+ * the spinner take the glyph's place in the same lit key.
+ */
+.pd-studio-send.pd-icon-btn {
+  width: var(--pd-composer-key, 30px);
+  height: var(--pd-composer-key, 30px);
   flex: none;
-  height: 34px;
-  border-radius: 12px;
-  padding: 0 14px;
-  font-size: 0.8125rem;
+  border-radius: var(--pd-composer-corner, 8px);
 }
-.pd-studio-run-btn:disabled {
+.pd-studio-send.pd-icon-btn .pd-icon {
+  stroke-width: 1.5;
+}
+.pd-studio-send.pd-icon-btn:disabled {
   opacity: 1;
-  --pd-btn-bg: var(--pd-bg-raised);
+  --pd-btn-bg: transparent;
   --pd-btn-fg: var(--pd-text-muted);
-  border: 1px solid color-mix(in oklab, var(--pd-text-primary) 12%, transparent);
 }
-/* …but a BUSY button is not a disabled one. It is the only thing on screen
-   saying work is happening, so it keeps its ink. */
-.pd-studio-run-btn:disabled:has(.pd-spinner) {
-  --pd-btn-fg: var(--pd-text-secondary);
+/* Busy is not idle: the spinner keeps the lit key. */
+.pd-studio-send.pd-icon-btn:disabled:has(.pd-spinner) {
+  --pd-btn-bg: var(--pd-accent-primary);
+  --pd-btn-fg: var(--pd-text-on-accent);
 }
 
 /* One run: the ask, then its answer, then air before the next. */
