@@ -2891,21 +2891,52 @@ h2.text-heading {
   box-shadow: 0 0 5px currentColor;
 }
 
-/* "Show more" on a folded user message — inline, quiet, never a button that
-   competes with the message it belongs to. */
+/* A folded user message (D32, the user 2026-11-26: Show more "at bottom left of user
+   block rather than right, bottom of user block should be faded out similar to chat
+   scroll fade at top, and no underline w/ or w/o hover, darken text on hover").
+   Folded, the text stops at twelve drawn lines and fades out under its last two,
+   on the chat's own eased ramp (.pd-scroll-fade-y), mirrored to the bottom. Show
+   more / Show less is its own line under it, at the bubble's left: quiet, no
+   underline, darker when pointed at. */
+.pd-usermsg-fold {
+  display: block;
+}
+.pd-usermsg-body {
+  display: block;
+}
+.pd-usermsg-fold[data-folded] .pd-usermsg-body {
+  --pd-usermsg-fade: 2lh;
+  max-height: 12lh;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to top,
+    transparent 0,
+    color-mix(in srgb, black 22%, transparent) calc(var(--pd-usermsg-fade) * 0.4),
+    black var(--pd-usermsg-fade)
+  );
+  mask-image: linear-gradient(
+    to top,
+    transparent 0,
+    color-mix(in srgb, black 22%, transparent) calc(var(--pd-usermsg-fade) * 0.4),
+    black var(--pd-usermsg-fade)
+  );
+}
 .pd-usermsg-more {
-  display: inline;
-  margin-left: 6px;
+  display: block;
+  margin-top: 4px;
   padding: 0;
   border: 0;
   background: none;
   color: var(--pd-text-muted);
   font-size: inherit;
-  text-decoration: underline;
+  text-align: left;
+  text-decoration: none;
   cursor: pointer;
+  transition: color var(--pd-duration-fast) var(--pd-easing-standard);
 }
 .pd-usermsg-more:hover {
   color: var(--pd-text-primary);
+  text-decoration: none;
 }
 
 /* The model card renders a full README inside a ~420px side pane. The chat's
