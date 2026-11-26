@@ -180,20 +180,104 @@ body[data-media-expanded="true"] .pd-menu {
 }
 
 /*
- * A FIRM SHEET ON THE GROUND. In a studio the composer sits on the page; here
- * it floats over the room, so it takes the floating surfaces' material — the
- * overlay fill, the drawn default edge, the large drop.
+ * THE EDIT BAR, ONE CAPSULE (the user, 2026-11-23: the bar was "scarringly generic":
+ * a plain field, a ghost "Edit" button, and "Change Medium" floating under it).
+ * Now the picture being changed sits small at its left, the words in the middle,
+ * how far it may change as a chip inside, and one round key that fills with the
+ * accent the moment there is something to send — Stop, while an edit runs. It
+ * floats over the room, so it takes the floating surfaces' material.
  */
-.pd-viewer-composer {
+.pd-editbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 8px 8px 8px;
+  border: 1px solid var(--pd-border-default);
+  border-radius: 28px;
   background: var(--pd-bg-overlay);
-  border-color: var(--pd-border-default);
   box-shadow: var(--pd-shadow-lg);
   -webkit-backdrop-filter: blur(var(--pd-blur-overlay));
   backdrop-filter: blur(var(--pd-blur-overlay));
+  transition:
+    border-color var(--pd-duration-fast) var(--pd-easing-standard),
+    box-shadow var(--pd-duration-base) var(--pd-easing-standard);
 }
-.pd-viewer-underbar {
+.pd-editbar:focus-within {
+  border-color: color-mix(in srgb, var(--pd-accent-primary) 55%, transparent);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--pd-accent-primary) 13%, transparent),
+    var(--pd-shadow-lg);
+}
+.pd-editbar-thumb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--pd-border-subtle);
+}
+.pd-editbar-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--pd-text-primary);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  outline: none;
+}
+.pd-editbar-input::placeholder {
+  color: var(--pd-text-muted);
+}
+.pd-editbar[data-busy] .pd-editbar-input::placeholder {
+  color: var(--pd-text-secondary);
+}
+/* The amount, a chip in the bar (StudioPicker's pill, filled). */
+.pd-editbar .pd-studio-pick {
+  flex: none;
+  height: 32px;
+  padding: 0 10px;
+  background: var(--pd-bg-inset);
+  border-color: transparent;
+}
+.pd-editbar .pd-studio-pick:hover,
+.pd-editbar .pd-studio-pick[data-state="open"] {
+  background: var(--pd-bg-active);
+}
+.pd-editbar-send {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
   justify-content: center;
-  padding-top: 6px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-bg-inset);
+  color: var(--pd-text-muted);
+  cursor: default;
+  transition:
+    background var(--pd-duration-fast) var(--pd-easing-standard),
+    color var(--pd-duration-fast) var(--pd-easing-standard),
+    transform var(--pd-duration-fast) var(--pd-easing-press);
+}
+.pd-editbar-send[data-ready] {
+  background: var(--pd-accent-primary);
+  color: var(--pd-text-on-accent);
+  cursor: pointer;
+}
+.pd-editbar-send[data-ready]:hover {
+  background: var(--pd-accent-hover);
+}
+.pd-editbar-send[data-ready]:active {
+  transform: scale(0.94);
+}
+.pd-editbar[data-busy] .pd-editbar-send:not([data-ready]) {
+  color: var(--pd-text-secondary);
 }
 .pd-viewer-error {
   justify-content: center;
