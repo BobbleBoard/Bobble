@@ -23,6 +23,13 @@
  *    and cut off. A sliver lifts under the pointer and, clicked, slides to the
  *    middle — the same move as ‹ › and the arrow keys. Esc or a click on the
  *    dim closes it.
+ *  - The lightbox steps through EVERY picture of the chat, in the order the
+ *    thread shows them, not only the chain it was opened from (the user,
+ *    2026-11-26, D34: "the left and right arrow buttons on the bottom when
+ *    expanding images should allow for flipping through the entire session's
+ *    images, not isolated to a specific set of what happened just in that
+ *    block"). Each chain's thumbnails register its pictures with their place on
+ *    the page (`sessionPictures`); opening one starts there in the whole run.
  */
 import { IconChevronLeft, IconChevronRight, IconClose } from '@bobble/ui';
 import {
@@ -87,6 +94,80 @@ export const useLightboxStore = create<LightboxState>((set, get) => ({
     set({ index: next });
   },
 }));
+
+// ── The chat's pictures, in thread order (D34) ───────────────────────────────
+
+/** Each chain's pictures, by the chain's list, with the element that shows them. */
+const chains = new Map<
+  readonly ChainVisual[],
+  { readonly el: HTMLElement; readonly items: readonly ChainVisual[] }
+>();
+
+/** Keep a chain's pictures on the register while its thumbnails are on the page. */
+function useRegisterChain(
+  chain: readonly ChainVisual[],
+  items: readonly ChainVisual[],
+): (el: HTMLElement | null) => void {
+  const elRef = useRef<HTMLElement | null>(null);
+  const itemsKey = items.map(visualKey).join('|');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-registered when the chain's list or its pictures change.
+  useEffect(() => {
+    const el = elRef.current;
+    if (el === null) return;
+    chains.set(chain, { el, items });
+    return () => {
+      if (chains.get(chain)?.el === el) chains.delete(chain);
+    };
+  }, [chain, itemsKey]);
+  return useCallback((el: HTMLElement | null) => {
+    elRef.current = el;
+  }, []);
+}
+
+/**
+ * Every picture of the chat in the order the page shows them, and where `v` of
+ * `chain` sits in it. The same picture in two chains is two places in the run,
+ * so stepping never jumps back to an earlier one.
+ */
+export function sessionPictures(
+  chain: readonly ChainVisual[],
+  v: ChainVisual,
+): { items: readonly ChainVisual[]; index: number } | null {
+  const shown = [...chains.entries()]
+    .filter(([, c]) => c.el.isConnected)
+    .sort(([, a], [, b]) =>
+      a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+    );
+  const items: ChainVisual[] = [];
+  let index = -1;
+  for (const [list, c] of shown) {
+    if (list === chain && index === -1) {
+      const at = c.items.findIndex((x) => visualKey(x) === visualKey(v));
+      if (at !== -1) index = items.length + at;
+    }
+    items.push(...c.items);
+  }
+  return index === -1 ? null : { items, index };
+}
+
+/** Open the lightbox on `v`: in the whole chat when its chain is on the register. */
+function openPicture(
+  open: LightboxState['open'],
+  chain: readonly ChainVisual[],
+  local: readonly ChainVisual[],
+  v: ChainVisual,
+): void {
+  const all = sessionPictures(chain, v);
+  if (all !== null) open(all.items, all.index);
+  else
+    open(
+      local,
+      Math.max(
+        0,
+        local.findIndex((x) => visualKey(x) === visualKey(v)),
+      ),
+    );
+}
 
 // ── Hover preview ─────────────────────────────────────────────────────────────
 
@@ -257,17 +338,18 @@ export function ChainThumbs({ items: all }: { items: readonly ChainVisual[] }): 
   // A picture that will not load (moved, deleted) is left out, not drawn broken.
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const items = all.filter((v) => !failed.has(visualKey(v)));
+  const register = useRegisterChain(all, items);
   if (items.length === 0) return null;
   const shown = items.slice(0, MAX_THUMBS);
   const more = items.length - shown.length;
   return (
-    <div className="pd-chain-thumbs" data-testid="chain-thumbs">
-      {shown.map((v, i) => (
+    <div ref={register} className="pd-chain-thumbs" data-testid="chain-thumbs">
+      {shown.map((v) => (
         <Thumb
           key={visualKey(v)}
           visual={v}
           className="pd-chain-thumb"
-          onOpen={() => open(items, i)}
+          onOpen={() => openPicture(open, all, items, v)}
           onError={() => setFailed((f) => new Set(f).add(visualKey(v)))}
         />
       ))}
@@ -276,7 +358,10 @@ export function ChainThumbs({ items: all }: { items: readonly ChainVisual[] }): 
           type="button"
           className="pd-chain-thumb pd-chain-thumb--more pd-focusable"
           aria-label={`Show all ${items.length} pictures`}
-          onClick={() => open(items, MAX_THUMBS)}
+          onClick={() => {
+            const first = items[MAX_THUMBS];
+            if (first !== undefined) openPicture(open, all, items, first);
+          }}
         >
           +{more}
         </button>
@@ -291,7 +376,7 @@ export function ChainRowThumbs({
   all,
 }: {
   items: readonly ChainVisual[];
-  /** Every picture of the chain, so the lightbox can step through them all. */
+  /** Every picture of the chain: where this row's pictures sit in the chat's run (D34). */
   all: readonly ChainVisual[];
 }): JSX.Element | null {
   const open = useLightboxStore((s) => s.open);
@@ -304,8 +389,8 @@ export function ChainRowThumbs({
           visual={v}
           className="pd-chain-row-thumb"
           onOpen={() => {
-            const at = all.findIndex((a) => visualKey(a) === visualKey(v));
-            open(at === -1 ? items : all, at === -1 ? items.indexOf(v) : at);
+            const inChain = all.some((a) => visualKey(a) === visualKey(v));
+            openPicture(open, all, inChain ? all : items, v);
           }}
         />
       ))}
