@@ -4791,7 +4791,9 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       event.toolName === 'grep'
     ) {
       const p = (event.input as { path?: unknown } | null)?.path;
-      if (typeof p === 'string') {
+      // Several paths on separate lines are a batch read: each line is checked there.
+      const batch = event.toolName === 'read' && typeof p === 'string' && /[\r\n]/.test(p.trim());
+      if (typeof p === 'string' && !batch) {
         const refusal = pathRefusal(event.toolName, p);
         if (refusal !== null) return { block: true, reason: refusal };
       }

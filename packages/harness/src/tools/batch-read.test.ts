@@ -86,6 +86,15 @@ describe('batch read', () => {
     );
   });
 
+  it('several paths on separate lines of `path` are a batch (MEASURED 2026-11-25, Inkling Fast)', async () => {
+    const base = fakeRead({ 'f0.png': 'PICTURE', 'f1.png': 'PICTURE' });
+    const r = await run(withBatchRead(base), { path: 'f0.png\nf1.png\n' });
+    expect(r.content.filter((p) => p.type === 'image')).toHaveLength(2);
+    expect(batchPaths({ path: 'one.png' })).toEqual([]);
+    // Tool-call markup run into the path is not a list: the fence refuses it as before.
+    expect(batchPaths({ path: 'a.png\n</parameter>' })).toEqual([]);
+  });
+
   it('path and paths together read path first, each file once', () => {
     expect(batchPaths({ path: 'a', paths: ['b', 'a', ' c '] })).toEqual(['a', 'b', 'c']);
     expect(batchPaths({ path: 'a' })).toEqual([]);

@@ -32,8 +32,19 @@ export interface BatchReadHooks {
 /** The paths a call asks for: `path` first when both are given, each once. Empty for a plain single read. */
 export function batchPaths(params: unknown): string[] {
   const p = (params ?? {}) as { path?: unknown; paths?: unknown };
-  if (!Array.isArray(p.paths)) return [];
-  const all = [p.path, ...p.paths].filter(
+  /* SEVERAL PATHS ON SEPARATE LINES OF `path` ARE A BATCH. MEASURED 2026-11-25
+     (Inkling Fast, a motion graphic): it asked for four frames that way and was
+     refused ("That path contains a line break"), then read them one call each. */
+  const lines =
+    typeof p.path === 'string' && /[\r\n]/.test(p.path) && !/<\/?(?:parameter|function|tool_call)\b|<\|/.test(p.path)
+      ? p.path
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => l !== '')
+      : null;
+  const multiLine = lines !== null && lines.length >= 2;
+  if (!Array.isArray(p.paths) && !multiLine) return [];
+  const all = [...(multiLine ? lines : [p.path]), ...(Array.isArray(p.paths) ? p.paths : [])].filter(
     (x): x is string => typeof x === 'string' && x.trim() !== '',
   );
   return [...new Set(all.map((x) => x.trim()))];
