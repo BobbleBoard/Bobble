@@ -89,7 +89,7 @@ const NOTIFY_MIN_RUN_MS = 20_000;
 
 /**
  * Bottom-left profile control (round-12 #4). ONE compact button — the avatar
- * (rail) or the full "Bobble · Local" row (expanded) — that opens a DROPUP
+ * (rail) or the full name row (expanded) — that opens a DROPUP
  * (side="top") holding Settings and Toggle theme.
  *
  * It used to end in a User / Power-user toggle. The user: "the power user/user toggle
@@ -155,10 +155,8 @@ function SidebarProfileMenu({
           className="pd-sidebar-footer-main pd-focusable"
         >
           <span className="pd-sidebar-avatar">{initial}</span>
-          <span className="pd-sidebar-footer-name">
-            {owner}
-            <span className="pd-sidebar-footer-plan"> · Local</span>
-          </span>
+          {/* The name alone (D28, the user 2026-11-26: not "· Local"). */}
+          <span className="pd-sidebar-footer-name">{owner}</span>
         </button>
       </span>
     );

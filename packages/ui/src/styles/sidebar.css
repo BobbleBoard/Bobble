@@ -378,12 +378,13 @@
  * region of the one below. The profile button keeps padding-right so its label
  * never runs under the gear.
  */
+/* 60% of the area it was (D28, the user 2026-11-26): 5 + 26 + 5 px, was 8 + 44 + 8. */
 .pd-sidebar-footer-row {
   position: relative;
   display: flex;
   align-items: center;
   flex: none;
-  margin: 8px;
+  margin: 5px 8px;
 }
 .pd-sidebar-footer-slot {
   display: flex;
@@ -396,9 +397,9 @@
   gap: 8px;
   min-width: 0;
   flex: 1;
-  height: calc(44px * var(--pd-sidebar-scale, 1));
+  height: calc(26px * var(--pd-sidebar-scale, 1));
   /* Right padding = the gear's width + its inset, so the label stops before it. */
-  padding: 0 calc(40px * var(--pd-sidebar-scale, 1)) 0 8px;
+  padding: 0 calc(30px * var(--pd-sidebar-scale, 1)) 0 4px;
   border: 0;
   border-radius: var(--pd-radius-md, 8px);
   background: transparent;
@@ -420,10 +421,10 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  width: calc(32px * var(--pd-sidebar-scale, 1));
-  height: calc(32px * var(--pd-sidebar-scale, 1));
+  width: calc(24px * var(--pd-sidebar-scale, 1));
+  height: calc(24px * var(--pd-sidebar-scale, 1));
   border: 0;
-  border-radius: var(--pd-radius-md, 8px);
+  border-radius: var(--pd-radius-sm, 6px);
   background: transparent;
   color: var(--pd-text-muted);
   cursor: pointer;
@@ -437,12 +438,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: calc(28px * var(--pd-sidebar-scale, 1));
-  height: calc(28px * var(--pd-sidebar-scale, 1));
+  width: calc(20px * var(--pd-sidebar-scale, 1));
+  height: calc(20px * var(--pd-sidebar-scale, 1));
   border-radius: var(--pd-radius-full);
   background: var(--pd-bg-active);
   color: var(--pd-text-primary);
-  font-size: calc(var(--pd-font-size-caption) * var(--pd-sidebar-scale, 1));
+  font-size: calc(10.5px * var(--pd-sidebar-scale, 1));
   font-weight: var(--pd-font-weight-semibold);
   flex: none;
   overflow: hidden;
