@@ -489,7 +489,10 @@ if (cmd === 'cadence') {
     const acts = calls.some(
       (c) => c.name === 'edit' || c.name === 'write' || /motion (render|look|check)|coordinate present/.test(JSON.stringify(c.arguments ?? {})),
     );
-    if (since < every || notes.trim().length < 150 || !acts) continue;
+    /* A step whose thinking was dropped (it would not come clean) still gets its line,
+       from the earlier steps and the calls it makes now: in one-turn runs a third of the
+       thoughts go, and requiring notes left a lower third with one line in 28 calls. */
+    if (since < every || !acts) continue;
     let line = '';
     for (let attempt = 0; attempt < 3; attempt++) {
       line = (
@@ -498,7 +501,7 @@ if (cmd === 'cadence') {
           model,
           key,
           CADENCE_RULES,
-          `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlier(i)}\n\nThe agent's notes at this step:\n<<<\n${notes.slice(0, 8000)}\n>>>\n\nThe calls it makes now:\n${calls.map((c) => `${c.name} ${JSON.stringify(c.arguments ?? {}).slice(0, 300)}`).join('\n')}`,
+          `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlier(i)}\n\nThe agent's notes at this step:\n<<<\n${notes.trim() === '' ? '(none at this step)' : notes.slice(0, 8000)}\n>>>\n\nThe calls it makes now:\n${calls.map((c) => `${c.name} ${JSON.stringify(c.arguments ?? {}).slice(0, 300)}`).join('\n')}`,
         )
       )
         .replace(/^["'“]|["'”]$/g, '')
