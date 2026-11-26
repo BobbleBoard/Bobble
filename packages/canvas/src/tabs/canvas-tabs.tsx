@@ -2,6 +2,7 @@ import type { OrgNodeView } from '@bobble/coordination';
 import {
   IconButton,
   IconCheck,
+  IconChevronDown,
   IconClose,
   IconCopy,
   IconGlobe,
@@ -307,6 +308,16 @@ export function CanvasTabs({
     start: false,
     end: false,
   });
+  /*
+   * ONE TAB AT A TIME WHEN ONLY ONE FITS (the user, 2026-11-26, D31): "if only 1 can
+   * fit, show active only no hscroll and keep dropdown as the only way to change".
+   * When the selected tab and the narrowest other one do not fit side by side, the
+   * strip shows the selected tab alone and stops scrolling; the tab list (the
+   * chevron left of +) is how to change tab then. The others stay mounted, hidden
+   * and out of the flow, so their widths can still be read: that is what says
+   * when the strip has room for two again.
+   */
+  const [single, setSingle] = useState(false);
 
   const measureOverflow = useCallback((): void => {
     const list = tablistRef.current;
@@ -314,6 +325,7 @@ export function CanvasTabs({
     const max = list.scrollWidth - list.clientWidth;
     const x = list.scrollLeft;
     setOverflow({ start: x > 1, end: x < max - 1 });
+    setSingle(onlyOneFits(list, activeSlotRef.current));
   }, []);
 
   // Keep the active tab visible. Manual scrollLeft nudge via bounding rects
@@ -370,16 +382,17 @@ export function CanvasTabs({
 
   useEffect(() => () => resizeObsRef.current?.disconnect(), []);
 
-  // Keep the active tab visible whenever it (or the tab set) changes.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll on active/count change.
+  // Keep the active tab visible whenever it (or the tab set, or the mode) changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll on active/count/mode change.
   useEffect(() => {
     const list = tablistRef.current;
-    revealActive();
+    if (single && list) list.scrollLeft = 0;
+    else revealActive();
     // A tab that arrived since the strip mounted is watched too (observing one
     // already watched does nothing).
     if (list) for (const child of Array.from(list.children)) resizeObsRef.current?.observe(child);
     measureOverflow();
-  }, [activeTabId, tabCount, measureOverflow, revealActive]);
+  }, [activeTabId, tabCount, single, measureOverflow, revealActive]);
 
   if (canvas.collapsed) {
     return (
@@ -416,18 +429,23 @@ export function CanvasTabs({
                 className="pd-canvas-tablist"
                 role="tablist"
                 onScroll={measureOverflow}
-                data-overflow-start={overflow.start || undefined}
-                data-overflow-end={overflow.end || undefined}
+                data-single={single || undefined}
+                data-overflow-start={(!single && overflow.start) || undefined}
+                data-overflow-end={(!single && overflow.end) || undefined}
               >
                 {canvas.tabs.map((tab) => {
                   const meta = CANVAS_TAB_KINDS[tab.kind];
                   const Icon = meta.icon;
                   const active = tab.id === canvas.activeTabId;
+                  // One-tab mode: the others are kept for their widths only.
+                  const measureOnly = single && !active;
                   return (
                     <div
                       key={tab.id}
                       ref={active ? activeSlotRef : undefined}
                       className="pd-canvas-tab-slot"
+                      data-measure={measureOnly || undefined}
+                      inert={measureOnly || undefined}
                     >
                       <div
                         className="pd-canvas-tab"
@@ -455,7 +473,11 @@ export function CanvasTabs({
                             const next = canvas.tabs[at + (e.key === 'ArrowRight' ? 1 : -1)];
                             if (next === undefined) return;
                             canvas.focusTab(next.id);
-                            document.getElementById(`pd-canvas-tab-${next.id}`)?.focus();
+                            // After the render: in one-tab mode the next tab is only
+                            // shown once it is the selected one.
+                            requestAnimationFrame(() =>
+                              document.getElementById(`pd-canvas-tab-${next.id}`)?.focus(),
+                            );
                           }}
                           className="pd-canvas-tab-main"
                           onClick={() => canvas.focusTab(tab.id)}
@@ -498,13 +520,24 @@ export function CanvasTabs({
                   );
                 })}
               </div>
-              {overflow.start ? (
+              {!single && overflow.start ? (
                 <span className="pd-canvas-tabfade pd-canvas-tabfade--start" aria-hidden="true" />
               ) : null}
-              {overflow.end ? (
+              {!single && overflow.end ? (
                 <span className="pd-canvas-tabfade pd-canvas-tabfade--end" aria-hidden="true" />
               ) : null}
             </div>
+            {/* Every tab in a list, left of + (D31): beside a strip that scrolls, and
+              the one way to change tab when only one fits. */}
+            {canvas.tabs.length > 0 ? (
+              <TabListMenu
+                tabs={canvas.tabs}
+                activeTabId={canvas.activeTabId}
+                onPick={(id) => canvas.focusTab(id)}
+                onCloseTab={(id) => canvas.closeTab(id)}
+                onOpenChange={onMenuOpenChange}
+              />
+            ) : null}
             {/* The new-tab `+` is the RIGHTMOST element of the tab strip — after
               ALL tabs, always visible (Safari-style), not adjacent to the active
               tab. Only shown once tabs exist; an empty canvas presents the
@@ -637,6 +670,200 @@ export function CanvasTabs({
         </div>
       </TooltipProvider>
     </CanvasConfigContext.Provider>
+  );
+}
+
+/**
+ * Whether the strip has room for only one tab: the selected tab beside the
+ * narrowest other one, with the gap and the flare between them, is wider than
+ * the strip's inner width. Unmeasured (no layout, as in a test DOM) never counts.
+ */
+function onlyOneFits(list: HTMLElement, active: HTMLElement | null): boolean {
+  if (active === null || list.clientWidth === 0) return false;
+  let narrowest = Number.POSITIVE_INFINITY;
+  for (const child of Array.from(list.children)) {
+    if (child === active || !child.classList.contains('pd-canvas-tab-slot')) continue;
+    narrowest = Math.min(narrowest, (child as HTMLElement).offsetWidth);
+  }
+  if (!Number.isFinite(narrowest) || narrowest === 0) return false;
+  const style = getComputedStyle(list);
+  const padLeft = Number.parseFloat(style.paddingLeft) || 0;
+  const room = list.clientWidth - padLeft - (Number.parseFloat(style.paddingRight) || 0);
+  const gap = Number.parseFloat(style.columnGap) || 0;
+  // The list's side padding is one flare wide, and so is the room kept beside
+  // the selected tab.
+  return active.offsetWidth + gap + padLeft + narrowest > room + 0.5;
+}
+
+/**
+ * Where a tab's content lives, for its second line in the tab list: the note a
+ * tab carries, else a file's folder (home as ~, the nearest two folders), else a
+ * page's address.
+ */
+export function tabListSubtitle(tab: CanvasTab): string | undefined {
+  if (tab.subtitle !== undefined && tab.subtitle !== '') return tab.subtitle;
+  if (tab.filePath !== undefined && tab.filePath !== '') {
+    const dir = tab.filePath
+      .replace(/[\\/][^\\/]*$/, '')
+      .replace(/^\/(?:Users|home)\/[^/\\]+/, '~');
+    if (dir === '') return undefined;
+    const parts = dir.split(/[\\/]/).filter((p) => p !== '');
+    return parts.length > 2 ? `…/${parts.slice(-2).join('/')}` : dir;
+  }
+  if (tab.url !== undefined && tab.url !== '' && !tab.url.startsWith('about:')) {
+    return tab.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  }
+  return undefined;
+}
+
+/**
+ * THE TAB LIST — every tab in a menu, from the chevron left of `+` (the user,
+ * 2026-11-26, D31, with Claude's own terminal tab list as the picture). A row
+ * per tab: its icon, its name, where it lives, and a close ×. Picking a row
+ * selects that tab and closes the list; closing one from its row keeps the list
+ * open, so several can go in a row. The selected tab's row is lit while the
+ * pointer is elsewhere. Pinned with fixed coordinates like the `+` menu, for the
+ * same reason (the strip clips), and it lowers the native views the same way.
+ */
+function TabListMenu({
+  tabs,
+  activeTabId,
+  onPick,
+  onCloseTab,
+  onOpenChange,
+}: {
+  tabs: CanvasTab[];
+  activeTabId: string | null;
+  onPick: (id: string) => void;
+  onCloseTab: (id: string) => void;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const openRef = useRef(false);
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+  const setMenuOpen = useCallback((next: boolean): void => {
+    openRef.current = next;
+    setOpen(next);
+    setHovered(null);
+    onOpenChangeRef.current?.(next);
+  }, []);
+  const close = useCallback(() => setMenuOpen(false), [setMenuOpen]);
+  useOutsideClose(ref, open, close);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      close();
+      ref.current?.querySelector<HTMLButtonElement>('.pd-canvas-tabmenu-button')?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, close]);
+  // Unmounted while open (the last tab closed from the list): let the native views back.
+  useEffect(
+    () => () => {
+      if (openRef.current) onOpenChangeRef.current?.(false);
+    },
+    [],
+  );
+  const toggle = (): void => {
+    if (open) {
+      close();
+      return;
+    }
+    const rect = ref.current?.getBoundingClientRect();
+    if (rect) {
+      const MENU_WIDTH = 280;
+      const left = Math.max(
+        8,
+        Math.min(rect.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8),
+      );
+      const top = rect.bottom + 4;
+      setPos({ top, left, maxHeight: Math.max(160, window.innerHeight - top - 12) });
+    }
+    setMenuOpen(true);
+  };
+  return (
+    <div ref={ref} className="pd-canvas-menu-anchor">
+      <Tooltip label="All tabs">
+        <IconButton
+          size="sm"
+          className="pd-canvas-tabmenu-button"
+          aria-label="All tabs"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          data-testid="canvas-tab-menu-button"
+          onClick={toggle}
+        >
+          <IconChevronDown size={16} />
+        </IconButton>
+      </Tooltip>
+      {open ? (
+        <div
+          className="pd-menu pd-canvas-popmenu pd-canvas-popmenu--fixed pd-canvas-tabmenu"
+          role="menu"
+          aria-label="All tabs"
+          data-testid="canvas-tab-menu"
+          style={pos ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight } : undefined}
+        >
+          {tabs.map((tab) => {
+            const meta = CANVAS_TAB_KINDS[tab.kind];
+            const Icon = meta.icon;
+            const title = tab.title || meta.label;
+            const sub = tabListSubtitle(tab);
+            const current = tab.id === activeTabId;
+            // The selected tab's row is lit until the pointer is on another row.
+            const lit = hovered === tab.id || (current && hovered === null);
+            return (
+              <div
+                key={tab.id}
+                role="none"
+                className="pd-canvas-tabmenu-row"
+                data-testid="canvas-tab-menu-row"
+                data-current={current || undefined}
+                onPointerEnter={() => setHovered(tab.id)}
+                onPointerLeave={() => setHovered((h) => (h === tab.id ? null : h))}
+              >
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={current}
+                  className="pd-menu-item pd-canvas-tabmenu-main"
+                  data-highlighted={lit || undefined}
+                  onClick={() => {
+                    close();
+                    onPick(tab.id);
+                  }}
+                >
+                  <span className="pd-menu-icon pd-canvas-tabmenu-icon">
+                    {tab.icon ?? <Icon size={16} />}
+                  </span>
+                  <span className="pd-menu-item-body">
+                    <span className="pd-canvas-tabmenu-title">{title}</span>
+                    {sub !== undefined ? (
+                      <span className="pd-menu-item-description pd-canvas-tabmenu-sub">{sub}</span>
+                    ) : null}
+                  </span>
+                </button>
+                <IconButton
+                  size="sm"
+                  className="pd-canvas-tabmenu-close"
+                  aria-label={`Close ${title}`}
+                  onClick={() => onCloseTab(tab.id)}
+                >
+                  <IconClose size={12} />
+                </IconButton>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

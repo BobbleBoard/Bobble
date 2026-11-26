@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { click, render } from '../test-utils.tsx';
-import { CanvasTabs } from './canvas-tabs.tsx';
+import { CanvasTabs, tabListSubtitle } from './canvas-tabs.tsx';
 import { CanvasController } from './controller.ts';
 
 function seededController(): CanvasController {
@@ -421,5 +421,149 @@ describe('CanvasTabs', () => {
     await render(<CanvasTabs controller={c} handlers={{ onSurfaceMount }} />);
     // The active browser tab reports its native mount slot keyed by (tabId, kind).
     expect(onSurfaceMount).toHaveBeenCalledWith('b1', 'browser', expect.anything());
+  });
+});
+
+/*
+ * THE TAB LIST AND ONE TAB AT A TIME (the user, 2026-11-26, D31): a dropdown of
+ * every tab just left of +, beside a strip that still scrolls; and when only one
+ * tab fits, that tab alone with the dropdown as the way to change.
+ */
+describe('CanvasTabs: the tab list (D31)', () => {
+  it('sits just left of + and lists every tab, the selected one marked', async () => {
+    const c = seededController();
+    const { container } = await render(<CanvasTabs controller={c} />);
+    const kids = [...(container.querySelector('.pd-canvas-tabbar')?.children ?? [])];
+    const listIdx = kids.findIndex((n) =>
+      n.querySelector('[data-testid="canvas-tab-menu-button"]'),
+    );
+    const plusIdx = kids.findIndex((n) => n.querySelector('.pd-canvas-newtab'));
+    expect(listIdx).toBeGreaterThan(0);
+    expect(plusIdx).toBe(listIdx + 1);
+    await click(container.querySelector('[data-testid="canvas-tab-menu-button"]'));
+    const rows = [...container.querySelectorAll('[data-testid="canvas-tab-menu-row"]')];
+    expect(rows.map((r) => r.querySelector('.pd-canvas-tabmenu-title')?.textContent)).toEqual([
+      'New tab',
+      'Chart',
+      'Render',
+    ]);
+    expect(rows.map((r) => r.hasAttribute('data-current'))).toEqual([false, false, true]);
+    expect(rows[2]?.querySelector('[role="menuitemradio"]')?.getAttribute('aria-checked')).toBe(
+      'true',
+    );
+  });
+
+  it('picks a tab and closes; closes a tab from its row and stays open; Escape closes', async () => {
+    const c = seededController();
+    const onMenuOpenChange = vi.fn();
+    const { container } = await render(
+      <CanvasTabs controller={c} onMenuOpenChange={onMenuOpenChange} />,
+    );
+    const button = container.querySelector('[data-testid="canvas-tab-menu-button"]');
+    await click(button);
+    expect(onMenuOpenChange).toHaveBeenLastCalledWith(true);
+    await click(
+      container.querySelectorAll(
+        '[data-testid="canvas-tab-menu-row"] .pd-canvas-tabmenu-main',
+      )[1] ?? null,
+    );
+    expect(c.getState().activeTabId).toBe('t2');
+    expect(container.querySelector('[data-testid="canvas-tab-menu"]')).toBeNull();
+    expect(onMenuOpenChange).toHaveBeenLastCalledWith(false);
+
+    await click(button);
+    await click(
+      container.querySelectorAll(
+        '[data-testid="canvas-tab-menu-row"] .pd-canvas-tabmenu-close',
+      )[0] ?? null,
+    );
+    expect(c.getState().tabs.map((t) => t.id)).toEqual(['t2', 't3']);
+    expect(container.querySelectorAll('[data-testid="canvas-tab-menu-row"]')).toHaveLength(2);
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(container.querySelector('[data-testid="canvas-tab-menu"]')).toBeNull();
+    expect(onMenuOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('gives the native views back when the last tab is closed from the list', async () => {
+    const c = new CanvasController({ idFactory: () => 'only' });
+    c.openTab({ kind: 'browser', title: 'Docs' });
+    const onMenuOpenChange = vi.fn();
+    const { container } = await render(
+      <CanvasTabs controller={c} onMenuOpenChange={onMenuOpenChange} />,
+    );
+    await click(container.querySelector('[data-testid="canvas-tab-menu-button"]'));
+    await click(container.querySelector('.pd-canvas-tabmenu-close'));
+    expect(c.getState().tabs).toHaveLength(0);
+    expect(container.querySelector('[data-testid="canvas-tab-menu-button"]')).toBeNull();
+    expect(onMenuOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('says where each tab lives', () => {
+    const tab = { id: 'x', kind: 'file' as const, title: 'LIST.md' };
+    expect(tabListSubtitle({ ...tab, subtitle: 'Sales CSV' })).toBe('Sales CSV');
+    expect(tabListSubtitle({ ...tab, filePath: '/Users/someone/notes/LIST.md' })).toBe('~/notes');
+    expect(tabListSubtitle({ ...tab, filePath: '/home/someone/a/b/c/d/LIST.md' })).toBe('…/c/d');
+    expect(tabListSubtitle({ ...tab, filePath: '/tmp/LIST.md' })).toBe('/tmp');
+    expect(tabListSubtitle({ ...tab, filePath: '/tmp/proj/scripts/run.sh' })).toBe(
+      '…/proj/scripts',
+    );
+    expect(tabListSubtitle({ ...tab, kind: 'browser', url: 'https://example.com/docs/' })).toBe(
+      'example.com/docs',
+    );
+    expect(tabListSubtitle({ ...tab, kind: 'browser', url: 'about:blank' })).toBeUndefined();
+    expect(tabListSubtitle(tab)).toBeUndefined();
+  });
+
+  it('shows the selected tab alone when two do not fit, and the strip again when they do', async () => {
+    // jsdom has no layout: the strip's and the tabs' widths are given here.
+    let room = 200;
+    const width = (el: HTMLElement): number =>
+      el.classList.contains('pd-canvas-tablist') ? room : 0;
+    const client = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    const offset = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return width(this);
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.classList.contains('pd-canvas-tab-slot') ? 150 : 0;
+      },
+    });
+    try {
+      const c = seededController();
+      const { container } = await render(<CanvasTabs controller={c} />);
+      const list = container.querySelector('.pd-canvas-tablist') as HTMLElement;
+      expect(list.hasAttribute('data-single')).toBe(true);
+      const slots = [...list.querySelectorAll('.pd-canvas-tab-slot')];
+      expect(slots.map((s) => s.hasAttribute('data-measure'))).toEqual([true, true, false]);
+      expect(slots.map((s) => s.hasAttribute('inert'))).toEqual([true, true, false]);
+      expect(container.querySelector('.pd-canvas-tabfade')).toBeNull();
+      // Picked from the list: that tab is the one shown.
+      await click(container.querySelector('[data-testid="canvas-tab-menu-button"]'));
+      await click(
+        container.querySelectorAll(
+          '[data-testid="canvas-tab-menu-row"] .pd-canvas-tabmenu-main',
+        )[0] ?? null,
+      );
+      const after = [...list.querySelectorAll('.pd-canvas-tab-slot')];
+      expect(after.map((s) => s.hasAttribute('data-measure'))).toEqual([false, true, true]);
+      // Room for two: the strip again.
+      room = 400;
+      await act(async () => {
+        list.dispatchEvent(new Event('scroll'));
+      });
+      expect(list.hasAttribute('data-single')).toBe(false);
+      expect(list.querySelectorAll('.pd-canvas-tab-slot[data-measure]')).toHaveLength(0);
+    } finally {
+      if (client) Object.defineProperty(HTMLElement.prototype, 'clientWidth', client);
+      if (offset) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', offset);
+    }
   });
 });

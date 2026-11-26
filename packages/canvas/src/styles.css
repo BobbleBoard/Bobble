@@ -358,6 +358,13 @@
   margin: 0 2px;
 }
 
+/* The tab list's chevron, just left of + (D31). */
+.pd-canvas-tabmenu-button {
+  flex: 0 0 auto;
+  align-self: center;
+  margin: 0 2px;
+}
+
 /*
  * CHROME'S STRIP, not Safari's. The user, with a reference screenshot: "tabs in the
  * canvas: some look ok, but it just doesn't look that great. note and utilize
@@ -736,6 +743,31 @@
   color: var(--pd-text-primary);
 }
 
+/*
+ * ONE TAB AT A TIME (D31). When the selected tab and the narrowest other one do
+ * not fit side by side, the strip shows the selected tab alone and does not
+ * scroll; the tab list is the way to change tab. The others stay in the strip,
+ * hidden and out of the flow, so their widths can be read (canvas-tabs.tsx
+ * `onlyOneFits`): that is how the strip knows when two fit again.
+ */
+.pd-canvas-tablist[data-single] {
+  overflow-x: hidden;
+}
+.pd-canvas-tablist[data-single] .pd-canvas-tab-slot[data-measure] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.pd-canvas-tablist[data-single] .pd-canvas-tab-slot:not([data-measure]) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.pd-canvas-tablist[data-single] .pd-canvas-tab-slot:not([data-measure]) .pd-canvas-tab {
+  min-width: 0;
+}
+
 .pd-canvas-tabbar-controls {
   display: inline-flex;
   align-items: center;
@@ -1021,6 +1053,58 @@
    * zone (round-14 canvas wave). */
   width: 200px;
   animation: none;
+}
+
+/*
+ * THE TAB LIST (D31): a row per tab, its icon, its name over where it lives, and
+ * a close ×. The row is the shared menu row (a button) with the shared icon
+ * button laid over its right end; nothing here paints, it only places. The
+ * selected tab's row carries the shared highlight until the pointer is on
+ * another row (canvas-tabs.tsx), the way a native pop-up menu opens on its
+ * current item.
+ */
+.pd-menu.pd-canvas-popmenu--fixed.pd-canvas-tabmenu {
+  width: 280px;
+  overflow-y: auto;
+}
+
+.pd-canvas-tabmenu-row {
+  position: relative;
+}
+
+.pd-menu-item.pd-canvas-tabmenu-main {
+  padding-right: 36px;
+}
+
+.pd-canvas-tabmenu-title,
+.pd-canvas-tabmenu-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pd-canvas-tabmenu-row[data-current] .pd-canvas-tabmenu-title {
+  font-weight: var(--pd-font-weight-medium);
+}
+
+.pd-canvas-tabmenu-row[data-current] .pd-canvas-tabmenu-icon {
+  color: var(--pd-text-secondary);
+}
+
+.pd-icon-btn.pd-canvas-tabmenu-close {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  transform: translateY(-50%);
+  /* Quiet until pointed at, like the tabs' own × (a row of full-ink crosses
+     out-shouted the names). */
+  color: var(--pd-text-muted);
+}
+.pd-icon-btn.pd-canvas-tabmenu-close:hover,
+.pd-icon-btn.pd-canvas-tabmenu-close:focus-visible {
+  color: var(--pd-text-primary);
 }
 
 /* The full-width row rule that used to live here is now the shared
