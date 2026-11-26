@@ -1,0 +1,302 @@
+/**
+ * A RECONSTRUCTION RUN, MADE INTO A CLEAN TRACE (and a Bobble chat to read it in).
+ *
+ * The teacher works live in the real harness, so every call and result is real; what it
+ * knew from the hidden brief (the plan, the values, the finished source) must not show
+ * in the example, or the example teaches hallucination. The user, 2026-11-25:
+ * "'the reference provided <anything>' immediately contaminates the entire trace".
+ *
+ *   node recon-trace.mjs scan  <session.jsonl> <out dir>
+ *       Every step to files (NNN.think.md, NNN.text.md, NNN.calls.json, NNN.results.txt),
+ *       the cuts (the trigger lines between stages, every call that touches the hidden
+ *       reference folder, with its result) and the leaks (leaks.json).
+ *   node recon-trace.mjs edit  <out dir> --endpoint URL --model ID [--key-file F]
+ *       The flagged thinking and text rewritten by the teacher model itself (never by
+ *       another vendor's model): attributions to the hidden material restated as the
+ *       agent's own decisions, meta talk removed, nothing new added. Re-scanned; what
+ *       still leaks is listed in unresolved.json.
+ *   node recon-trace.mjs build <session.jsonl> <out dir> --home H --slug S --workspace DIR
+ *       A pi session under H/.pi/agent/sessions/--<H>-Bobble--/, the chat's files copied
+ *       to H/Bobble/S/workspace, and the chat-workspaces mapping, with every path of the
+ *       run's sandbox rewritten to the new chat's.
+ */
+import { randomUUID } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+const TRIGGER = 'Keep going until it is really right.';
+/** A call that touches the hidden material on disk. */
+const TOUCHES_REFERENCE = /(?:~|\$HOME|\/)[^\s'"]*\breference\//;
+/**
+ * Words that give the hidden material away in thinking or text. Broad on purpose: a
+ * flag only sends the passage to the editor, which keeps it when it is innocent.
+ */
+export const LEAK =
+  /\b(reference|references|the finished|finished (?:file|files|version|project|piece|source|css|html|one)|original (?:file|source|project)|byte[- ]?(?:for[- ]byte|exact|identical)|identical to|the brief|this note|cheat ?sheet|target (?:file|source|values)|the dataset|reconstruct\w*|recreat\w*|stage \d|stages|the plan says|plan says|the spec|given (?:to me|values|source|css)|was given|i was given|provided (?:file|source|values|css)|never seen|playing a model|aside|revealed|reveal|the final (?:file|files|version|css|html|source|one)|the original|the target|as specified|the given|what i was given|the pictures|the frames show|match(?:es|ing)? (?:the|exactly)|diff(?:s|ing)? (?:against|with))\b/i;
+
+const args = process.argv.slice(2);
+const cmd = args[0];
+const opt = (k, d = undefined) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
+
+function readSession(file) {
+  return readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((l) => l.trim() !== '')
+    .map((l) => JSON.parse(l));
+}
+const textOf = (content) =>
+  typeof content === 'string'
+    ? content
+    : (content ?? []).map((c) => (c.type === 'text' ? c.text : '')).join('');
+const pad = (n) => String(n).padStart(3, '0');
+
+/** Steps, cuts and leaks of a run. Pure over the entries. */
+export function analyse(entries) {
+  const cut = new Set();
+  const cutCalls = new Set();
+  const steps = [];
+  let userPrompt = null;
+  for (const e of entries) {
+    const m = e.message;
+    if (e.type === 'custom' && e.customType === 'harness/loop' && e.data?.cause === 'reconstruct-too-much') cut.add(e.id);
+    if (!m) continue;
+    if (m.role === 'user') {
+      const t = textOf(m.content).trim();
+      if (userPrompt === null) userPrompt = t;
+      else if (t === TRIGGER) cut.add(e.id);
+    }
+    if (m.role === 'assistant') {
+      const calls = (m.content ?? []).filter((c) => c.type === 'toolCall');
+      const dropped = calls.filter((c) => TOUCHES_REFERENCE.test(JSON.stringify(c.arguments ?? {})));
+      for (const c of dropped) cutCalls.add(c.id);
+      const kept = calls.filter((c) => !cutCalls.has(c.id));
+      const think = (m.content ?? []).filter((c) => c.type === 'thinking').map((c) => c.thinking).join('\n\n');
+      const text = (m.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join('\n\n');
+      // A step whose every call was cut and that says nothing goes whole, thinking too.
+      if (calls.length > 0 && kept.length === 0 && text.trim() === '') {
+        cut.add(e.id);
+        continue;
+      }
+      steps.push({ id: e.id, think, text, calls: kept.map((c) => ({ id: c.id, name: c.name, arguments: c.arguments })) });
+    }
+    if (m.role === 'toolResult' && cutCalls.has(m.toolCallId)) cut.add(e.id);
+  }
+  const leaks = [];
+  for (const [i, s] of steps.entries()) {
+    for (const part of ['think', 'text']) {
+      const t = s[part];
+      if (!t) continue;
+      const hits = [...t.matchAll(new RegExp(LEAK.source, 'gi'))].map((h) => h[0]);
+      if (hits.length > 0) leaks.push({ step: i, id: s.id, part, hits: [...new Set(hits.map((h) => h.toLowerCase()))] });
+    }
+    const a = JSON.stringify(s.calls.map((c) => c.arguments));
+    const hits = [...a.matchAll(new RegExp(LEAK.source, 'gi'))].map((h) => h[0]);
+    if (hits.length > 0) leaks.push({ step: i, id: s.id, part: 'calls', hits: [...new Set(hits.map((h) => h.toLowerCase()))] });
+  }
+  return { userPrompt, steps, cut: [...cut], cutCalls: [...cutCalls], leaks };
+}
+
+if (cmd === 'scan') {
+  const [, sessionFile, out] = args;
+  const entries = readSession(sessionFile);
+  const a = analyse(entries);
+  mkdirSync(out, { recursive: true });
+  for (const [i, s] of a.steps.entries()) {
+    if (s.think) writeFileSync(path.join(out, `${pad(i)}.think.md`), s.think);
+    if (s.text) writeFileSync(path.join(out, `${pad(i)}.text.md`), s.text);
+    if (s.calls.length) writeFileSync(path.join(out, `${pad(i)}.calls.json`), JSON.stringify(s.calls, null, 1));
+  }
+  writeFileSync(path.join(out, 'prompt.md'), a.userPrompt ?? '');
+  writeFileSync(path.join(out, 'steps.json'), JSON.stringify(a.steps.map((s) => s.id)));
+  writeFileSync(path.join(out, 'cuts.json'), JSON.stringify({ entries: a.cut, calls: a.cutCalls }, null, 1));
+  writeFileSync(path.join(out, 'leaks.json'), JSON.stringify(a.leaks, null, 1));
+  const parts = a.leaks.reduce((n, l) => ({ ...n, [l.part]: (n[l.part] ?? 0) + 1 }), {});
+  console.log(
+    JSON.stringify({ steps: a.steps.length, cutEntries: a.cut.length, cutCalls: a.cutCalls.length, leakyParts: a.leaks.length, byPart: parts }),
+  );
+}
+
+const EDIT_RULES = `You edit one step of an AI agent's working notes so the step can be used as a training example.
+
+While working, the agent was secretly given extra material that will NOT be in the training example: a plan of the piece, exact values, a finished version, pictures of a finished version. The example must read as if the agent had only the person's request and what its own tools showed it. Edit the notes so nothing in them depends on or mentions that hidden material:
+
+1. Delete every sentence about the hidden material or the setup: "the reference", "the finished file/version/source/CSS", "byte-identical", "matching the files", "the plan/spec/brief/note says", "stage N", "revealed", "the dataset", "asides", "I was given", "I should not mention", "playing a model", "recreate/reconstruct".
+2. Where a value or a decision is credited to the hidden material ("the finished CSS puts the logo at 880px"), restate it as the agent's own decision, or as following from the person's request or from what the agent saw in its own renders ("I'll centre the logo: left 880px").
+3. Where the agent says it looked at pictures of the finished version, make it about its own render if the notes show it rendered and looked; otherwise make it a plain design decision.
+4. Add no new facts, numbers, plans or file names: only what is already in the notes or in the tool calls shown below.
+5. Keep everything else exactly: same words, order, language, tone and roughly the same length. Do not summarise, do not add commentary.
+6. If nothing natural is left, write one short sentence about what the agent does next (from the tool calls).
+
+Output only the edited notes, nothing else.`;
+
+const JUDGE_RULES = `You check one step of an AI agent's working notes for a training dataset. The dataset example contains only the person's request and what the agent's own tools returned. While working, the agent was secretly given extra material: a plan of the piece, exact values, a finished version and pictures of it.
+
+Answer LEAK if the notes refer to, quote from, or rely on that hidden material: they mention a reference, plan, spec, brief, finished/final/original version, target, pictures of the result, stages, matching files, or being told or given something; or they state facts about how the result "is" or "should be" built as if already known (rather than deciding or discovering them). Answer CLEAN if every statement is a decision, a plan, or something the agent could have read from the request or its own tools.
+
+Reply with exactly one line: "CLEAN", or "LEAK: <the shortest quote that leaks>".`;
+
+async function callModel(endpoint, model, key, system, user) {
+  const res = await fetch(`${endpoint.replace(/\/$/, '')}/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
+    body: JSON.stringify({
+      model,
+      temperature: 0.2,
+      max_tokens: 4096,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+      chat_template_kwargs: { enable_thinking: false },
+    }),
+  });
+  if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 300)}`);
+  const j = await res.json();
+  return String(j.choices?.[0]?.message?.content ?? '').trim();
+}
+
+if (cmd === 'edit') {
+  const [, out] = args;
+  const endpoint = opt('--endpoint');
+  const model = opt('--model');
+  const keyFile = opt('--key-file');
+  const key = keyFile ? readFileSync(keyFile, 'utf8').trim() : undefined;
+  const leaks = JSON.parse(readFileSync(path.join(out, 'leaks.json'), 'utf8'));
+  const prompt = readFileSync(path.join(out, 'prompt.md'), 'utf8');
+  /* THE JUDGE: the regex sees words; a leak can be a thought with none of them ("the
+     container is scaled up 1.15, so…" said as knowledge). Every thinking and text part
+     the regex passed is read by the teacher model, which quotes any leak. */
+  const flagged = new Set(leaks.map((l) => `${l.step}.${l.part}`));
+  const judged = [];
+  for (const f of readdirSync(out).filter((n) => /^\d{3}\.(think|text)\.md$/.test(n)).sort()) {
+    const [stepS, part] = f.split('.');
+    const step = Number(stepS);
+    if (flagged.has(`${step}.${part}`)) continue;
+    const t = readFileSync(path.join(out, f), 'utf8');
+    if (t.trim().length < 20) continue;
+    const verdict = await callModel(endpoint, model, key, JUDGE_RULES, `The person's request:\n${prompt}\n\nThe notes:\n<<<\n${t.slice(0, 12000)}\n>>>`);
+    const leak = /^LEAK/i.test(verdict.trim());
+    judged.push({ step, part, leak, verdict: verdict.slice(0, 300) });
+    if (leak) leaks.push({ step, id: null, part, hits: ['judge'], judge: verdict.slice(0, 300) });
+    process.stdout.write(leak ? 'J' : 'j');
+  }
+  writeFileSync(path.join(out, 'judged.json'), JSON.stringify(judged, null, 1));
+  const unresolved = [];
+  const log = [];
+  for (const l of leaks) {
+    if (l.part === 'calls') {
+      unresolved.push({ ...l, why: 'leak in a tool call: review by hand' });
+      continue;
+    }
+    const file = path.join(out, `${pad(l.step)}.${l.part}.md`);
+    const original = readFileSync(file, 'utf8');
+    const callsFile = path.join(out, `${pad(l.step)}.calls.json`);
+    const calls = existsSync(callsFile) ? readFileSync(callsFile, 'utf8').slice(0, 6000) : '(none)';
+    let edited = original;
+    let ok = false;
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      const user = `The person's request:\n${prompt}\n\nThe tool calls this step makes (for context; do not change them):\n${calls}\n\nThe notes to edit (${l.part === 'think' ? 'the agent’s private thinking' : 'what the agent says to the person'}):\n<<<\n${attempt === 0 ? original : edited}\n>>>`;
+      edited = await callModel(endpoint, model, key, EDIT_RULES, user);
+      edited = edited.replace(/^<<<\n?|\n?>>>$/g, '').trim();
+      ok = edited.length > 0 && !LEAK.test(edited);
+    }
+    if (!existsSync(`${file}.orig`)) writeFileSync(`${file}.orig`, original);
+    writeFileSync(file, edited);
+    log.push({ step: l.step, part: l.part, before: original.length, after: edited.length, clean: ok });
+    if (!ok) unresolved.push({ ...l, why: 'still flagged after 3 edits', hits: [...edited.matchAll(new RegExp(LEAK.source, 'gi'))].map((h) => h[0]) });
+    process.stdout.write(ok ? '.' : '!');
+  }
+  writeFileSync(path.join(out, 'edits.json'), JSON.stringify(log, null, 1));
+  writeFileSync(path.join(out, 'unresolved.json'), JSON.stringify(unresolved, null, 1));
+  console.log(`\nedited ${log.length}, clean ${log.filter((x) => x.clean).length}, unresolved ${unresolved.length}`);
+}
+
+if (cmd === 'build') {
+  const [, sessionFile, out] = args;
+  const home = opt('--home');
+  const slug = opt('--slug');
+  const workspaceSrc = opt('--workspace');
+  const oldRoot = opt('--old-root'); // the run's chat folder (…/Bobble/<chat>)
+  const entries = readSession(sessionFile);
+  const cuts = JSON.parse(readFileSync(path.join(out, 'cuts.json'), 'utf8'));
+  const stepIds = JSON.parse(readFileSync(path.join(out, 'steps.json'), 'utf8'));
+  const cutSet = new Set(cuts.entries);
+  const cutCalls = new Set(cuts.calls);
+  const chatRoot = path.join(home, 'Bobble', slug);
+  const newCwd = path.join(home, 'Bobble');
+  const oldCwd = entries[0]?.cwd;
+  const rewrite = (s) => {
+    let t = s;
+    for (const [from, to] of [
+      [oldRoot, chatRoot],
+      [oldRoot?.replace(/^\/private/, ''), chatRoot],
+      [oldCwd, newCwd],
+      [oldCwd?.replace(/^\/private/, ''), newCwd],
+    ]) {
+      if (from) t = t.split(from).join(to);
+    }
+    return t;
+  };
+  const fix = (v) => (typeof v === 'string' ? rewrite(v) : Array.isArray(v) ? v.map(fix) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fix(x)])) : v);
+  const idOf = new Map(stepIds.map((id, i) => [id, i]));
+  const parentOf = new Map(entries.map((e) => [e.id, e.parentId]));
+  const keptParent = (pid) => {
+    let p = pid;
+    while (p && cutSet.has(p)) p = parentOf.get(p);
+    return p ?? null;
+  };
+  const newId = randomUUID();
+  const outLines = [];
+  for (const e of entries) {
+    if (e.type === 'session') {
+      outLines.push({ ...e, id: newId, cwd: newCwd });
+      continue;
+    }
+    if (cutSet.has(e.id)) continue;
+    let x = { ...e, parentId: e.parentId === undefined ? undefined : keptParent(e.parentId) };
+    if (x.message?.role === 'assistant') {
+      const i = idOf.get(e.id);
+      const read = (part) => {
+        const f = path.join(out, `${pad(i)}.${part}.md`);
+        return i !== undefined && existsSync(f) ? readFileSync(f, 'utf8') : null;
+      };
+      const think = read('think');
+      const text = read('text');
+      let usedThink = false;
+      let usedText = false;
+      const content = [];
+      for (const c of x.message.content ?? []) {
+        if (c.type === 'toolCall' && cutCalls.has(c.id)) continue;
+        if (c.type === 'thinking') {
+          if (usedThink || think === null) continue;
+          usedThink = true;
+          if (think.trim() !== '') content.push({ ...c, thinking: think });
+          continue;
+        }
+        if (c.type === 'text') {
+          if (usedText || text === null) continue;
+          usedText = true;
+          if (text.trim() !== '') content.push({ ...c, text });
+          continue;
+        }
+        content.push(c);
+      }
+      x = { ...x, message: { ...x.message, content } };
+    }
+    outLines.push(fix(x));
+  }
+  const sessionsDir = path.join(home, '.pi', 'agent', 'sessions', `--${newCwd.replace(/^\//, '').replace(/\//g, '-')}--`);
+  mkdirSync(sessionsDir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const target = path.join(sessionsDir, `${stamp}_${newId}.jsonl`);
+  writeFileSync(target, `${outLines.map((l) => JSON.stringify(l)).join('\n')}\n`);
+  mkdirSync(chatRoot, { recursive: true });
+  if (workspaceSrc) cpSync(workspaceSrc, path.join(chatRoot, 'workspace'), { recursive: true });
+  const mapFile = path.join(home, '.bobble', 'chat-workspaces.json');
+  const map = existsSync(mapFile) ? JSON.parse(readFileSync(mapFile, 'utf8')) : {};
+  if (existsSync(mapFile)) writeFileSync(`${mapFile}.bak-${stamp}`, JSON.stringify(map, null, 2));
+  map[target] = chatRoot;
+  mkdirSync(path.dirname(mapFile), { recursive: true });
+  writeFileSync(mapFile, JSON.stringify(map, null, 2));
+  console.log(JSON.stringify({ session: target, chat: chatRoot, entries: outLines.length, cut: cutSet.size }));
+}
