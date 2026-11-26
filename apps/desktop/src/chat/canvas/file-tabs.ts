@@ -204,11 +204,33 @@ export async function locateChatFile(absPath: string, cwd?: string): Promise<str
   return locateFile(absPath, cwd);
 }
 
+/**
+ * The folder a saved chat worked in, from main's map (fs:chat-folder). A chat reopened
+ * after a restart has no harness status until a turn runs, so `chatRoots` had nothing
+ * of the chat's own: SEEN 2026-11-26, a reopened motion chat's Activity tab said "Not
+ * where the chat said it is" for the index.html it had written.
+ */
+async function savedChatFolder(): Promise<string | undefined> {
+  const file = usePiStore.getState().session?.sessionFile;
+  if (typeof file !== 'string' || file === '') return undefined;
+  try {
+    const res = (await window.piDesktop.invoke('fs:chat-folder', { sessionFile: file })) as {
+      folder?: string | null;
+    };
+    return typeof res?.folder === 'string' && res.folder !== '' ? res.folder : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function locateFile(absPath: string, cwd: string | undefined): Promise<string | null> {
   try {
+    const roots = chatRoots(cwd);
+    const saved = await savedChatFolder();
+    if (saved !== undefined && !roots.includes(saved)) roots.push(saved);
     const res = await window.piDesktop.invoke('fs:locate', {
       path: absPath,
-      roots: chatRoots(cwd),
+      roots,
     });
     return typeof res?.found === 'string' && res.found !== '' ? res.found : null;
   } catch {
@@ -243,6 +265,19 @@ async function findOrWatch(
     if (readHasContent(read)) {
       onFound(absPath, read);
       return;
+    }
+    /* …and by name again now and then: a chat just reopened learns its folder a
+       moment after its tabs are restored (the session is set after the replay), so
+       the first look had none of the chat's own folders to search. */
+    if (i % 4 === 1) {
+      const again = await locateFile(absPath, cwd);
+      if (again !== null && again !== absPath) {
+        const r = await readFile(again);
+        if (readHasContent(r)) {
+          onFound(again, r);
+          return;
+        }
+      }
     }
   }
 }

@@ -71,6 +71,7 @@ import {
   fileArtifact,
   fileArtifactFromText,
   fileBreadcrumb,
+  locateChatFile,
   presentEdit,
   unreadableFileArtifact,
 } from './file-tabs';
@@ -518,6 +519,22 @@ async function readFileSettled(absPath: string, attempts = 3): Promise<ReadFileR
     }
     if (readHasContent(last)) return last;
     if (attempt < attempts - 1) await delay(120 * (attempt + 1));
+  }
+  /* A PATH SAID RELATIVE TO A FOLDER THIS WINDOW DOES NOT KNOW. A chat reopened after a
+     restart replays its last write into this tab before any turn has told the app
+     where the chat works: SEEN 2026-11-26, "Not where the chat said it is" for the
+     index.html the chat had written. Looked for by name in the chat's folders. */
+  const settled = last as ReadFileResult | null;
+  if (settled === null || settled.reason === 'missing') {
+    const found = await locateChatFile(absPath);
+    if (found !== null && found !== absPath) {
+      try {
+        const again = (await window.piDesktop.invoke('fs:read-file', { path: found })) as ReadFileResult;
+        if (readHasContent(again)) return again;
+      } catch {
+        /* as missing */
+      }
+    }
   }
   return last;
 }
