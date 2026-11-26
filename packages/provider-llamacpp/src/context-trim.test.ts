@@ -178,6 +178,32 @@ describe('trimContextForOverflow', () => {
     }
   });
 
+  it('long arguments are elided in the same pass, so they stay put as steps are added', () => {
+    /* Flash-Next at 270 steps (2026-11-25): with every old thought and result already
+       gone, argument elisions came from a later stage that moved with the newest
+       results and flipped on every other request. */
+    const step = (n: number): Message[] => [
+      {
+        role: 'assistant',
+        content: [
+          { type: 'toolCall', id: `c${n}`, name: 'write', arguments: { path: `f${n}.html`, content: `<p>${n}</p>`.repeat(600) } },
+        ],
+      } as unknown as Message,
+      // Results of different sizes, as real ones are: the newest few then free a
+      // different amount each step, which is what moved a later argument stage.
+      toolResult(`c${n}`, 400 + ((n * 7919) % 5000)),
+    ];
+    const history = (steps: number): Message[] => [user('make a page'), ...Array.from({ length: steps }, (_, n) => step(n)).flat()];
+    // More than every result is worth, so the arguments must go too.
+    const target = 22_000;
+    for (let steps = 14; steps < 20; steps++) {
+      const before = trimContextForOverflow(ctx(history(steps)), target).context.messages;
+      const after = trimContextForOverflow(ctx(history(steps + 1)), target).context.messages;
+      const upTo = before.length - 2 * 4; // the newest few steps may differ
+      expect(JSON.stringify(after.slice(0, upTo))).toBe(JSON.stringify(before.slice(0, upTo)));
+    }
+  });
+
   it('is a no-op (returns the same context) when there is nothing to trim', () => {
     const messages = [user('hi'), toolResult('t', 4)]; // tiny result — not worth trimming
     const input = ctx(messages);

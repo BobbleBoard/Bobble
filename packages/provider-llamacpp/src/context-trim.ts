@@ -482,21 +482,14 @@ export function trimContextForOverflow(context: Context, tokensToRemove: number)
     removed += cost - placeholderTokens;
     trimmedCount++;
   };
-  for (let i = 0; i < out.length && removed < tokensToRemove; i++) {
-    shedThought(i);
-    if (removed < tokensToRemove && i < protectedFrom) shedResult(i);
-  }
-  /*
-   * 2. The newest few results only when nothing older is left; the very newest, never:
-   * what the model just ran is what it is deciding the next step from. A result it
-   * cannot see is a command it will run again.
-   */
-  for (let i = protectedFrom; i < newest && removed < tokensToRemove; i++) shedResult(i);
-
-  // 3. Then older calls' long arguments (their size kept, so the model knows what it wrote).
-  for (let i = 0; i < out.length && removed < tokensToRemove; i++) {
+  /* A call's long arguments (their size kept, so the model knows what it wrote) go in
+     the same pass, right after its thought: a later stage for them moved with the
+     newest results' window and flipped them back and forth (MEASURED, Flash-Next's
+     motion run at 270 steps, 2026-11-25: an elision a third of the way in changed
+     every other request). */
+  const elideArgsAt = (i: number): void => {
     const msg = out[i];
-    if (msg === undefined || msg.role !== 'assistant' || i === lastAssistant) continue;
+    if (msg === undefined || msg.role !== 'assistant' || i === lastAssistant) return;
     let changed = false;
     const content = msg.content.map((block) => {
       if (removed >= tokensToRemove || block.type !== 'toolCall') return block;
@@ -508,7 +501,21 @@ export function trimContextForOverflow(context: Context, tokensToRemove: number)
       return { ...block, arguments: r.value as Record<string, unknown> };
     });
     if (changed) out[i] = { ...msg, content };
+  };
+  for (let i = 0; i < out.length && removed < tokensToRemove; i++) {
+    shedThought(i);
+    if (removed < tokensToRemove && i < protectedFrom) shedResult(i);
+    if (removed < tokensToRemove && i < protectedFrom) elideArgsAt(i);
   }
+  /*
+   * 2. The newest few results only when nothing older is left; the very newest, never:
+   * what the model just ran is what it is deciding the next step from. A result it
+   * cannot see is a command it will run again.
+   */
+  for (let i = protectedFrom; i < newest && removed < tokensToRemove; i++) shedResult(i);
+
+  // 3. The newest steps' long arguments, only when nothing older is left.
+  for (let i = protectedFrom; i < out.length && removed < tokensToRemove; i++) elideArgsAt(i);
 
   // 4. Last: whole older steps, when the model's own carried text is the bulk.
   if (removed < tokensToRemove) {
