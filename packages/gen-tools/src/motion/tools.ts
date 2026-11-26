@@ -312,8 +312,14 @@ async function renderProject(
  * The project a call means: the one it names, else the latest under `<cwd>/motion/` with a
  * page. LFM3 called check and render with no project (the visual suite, 2026-11-08).
  */
-function projectOf(cwd: string, named: string | undefined): string | null {
-  if (named !== undefined && named.trim() !== '') return resolveIn(cwd, named.trim());
+export function projectOf(cwd: string, named: string | undefined): string | null {
+  if (named !== undefined && named.trim() !== '') {
+    const dir = resolveIn(cwd, named.trim());
+    /* A project named the way `motion new` named it (MEASURED 2026-11-26: `--project
+       inspector-launch` for motion/inspector-launch answered a raw ENOENT). */
+    const underMotion = resolveIn(cwd, path.join('motion', named.trim()));
+    return !existsSync(dir) && existsSync(underMotion) ? underMotion : dir;
+  }
   const root = path.join(cwd, 'motion');
   let best: { dir: string; at: number } | null = null;
   try {

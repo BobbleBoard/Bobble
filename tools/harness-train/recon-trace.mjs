@@ -62,6 +62,18 @@ export function madeBy(argText, resultText = '') {
 export const LEAK =
   /\b(reference|references|the finished|finished (?:file|files|version|project|piece|source|css|html|one)|original (?:file|source|project)|byte[- ]?(?:for[- ]byte|exact|identical)|identical to|the brief|this note|cheat ?sheet|target (?:file|source|values)|the dataset|core values|its (?:full )?(?:plan|skeleton|outline|source)|reconstruct\w*|recreat\w*|stage \d|stages|the plan says|plan says|the spec|given (?:to me|values|source|css)|was given|i was given|provided (?:file|source|values|css)|never seen|playing a model|aside|revealed|reveal|the final (?:file|files|version|css|html|source|one)|the original|the target|as specified|the given|what i was given|the pictures|the frames show|match(?:es|ing)? (?:the|exactly)|diff(?:s|ing)? (?:against|with))\b/i;
 
+/*
+ * A THOUGHT ABOUT A CONVERSATION THAT IS NOT THERE. MEASURED 2026-11-26 (QFN on Strata,
+ * the 9-second ad and the 45-second film): mid-work or first thing, a thinking block
+ * answers a "system-instruction-style message" — "There's no actual task to work on",
+ * "The user hasn't asked anything yet" — while the calls beside it do the task. No
+ * leak word is in it, so the cleaner passed it; a student would learn to think nonsense.
+ */
+export const PHANTOM =
+  /\b(?:there(?:'s| is) no (?:actual |real )?(?:task|question|request)(?: or (?:question|task))?(?: yet| here| to work on)?[.,;]|(?:the user|they) (?:hasn'?t|has not) asked (?:anything|a question)|system[- ]instruction(?:-style)? message|just (?:setup|system) (?:context|instructions)|acknowledg(?:e|ed|ing) (?:the )?(?:system )?instructions)/i;
+/** Short phantom thoughts go whole; a longer one is edited like a leak. */
+const PHANTOM_DROP_MAX = 1500;
+
 const args = process.argv.slice(2);
 const cmd = args[0];
 const opt = (k, d = undefined) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
@@ -371,6 +383,19 @@ if (cmd === 'edit') {
       JUDGE_RULES,
       `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlier(step)}\n\nThe notes:\n<<<\n${t.slice(0, 12000)}\n>>>`,
     );
+  for (const f of readdirSync(out).filter((n) => /^\d{3}\.think\.md$/.test(n)).sort()) {
+    const file = path.join(out, f);
+    const t = readFileSync(file, 'utf8');
+    if (!PHANTOM.test(t)) continue;
+    const step = Number(f.slice(0, 3));
+    if (t.length <= PHANTOM_DROP_MAX) {
+      if (!existsSync(`${file}.orig`)) writeFileSync(`${file}.orig`, t);
+      writeFileSync(file, '');
+      process.stdout.write('p');
+    } else if (!leaks.some((l) => l.step === step && l.part === 'think')) {
+      leaks.push({ step, id: null, part: 'think', hits: ['phantom'] });
+    }
+  }
   const flagged = new Set(leaks.map((l) => `${l.step}.${l.part}`));
   const judged = [];
   for (const f of readdirSync(out).filter((n) => /^\d{3}\.(think|text)\.md$/.test(n)).sort()) {

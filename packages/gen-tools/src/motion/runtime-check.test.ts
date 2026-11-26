@@ -38,3 +38,17 @@ describe("the page's script, run in the renderer", () => {
     expect(runtimeFindings('Render blocked by 1 correctness warning')).toBeNull();
   });
 });
+
+describe('a project named without its motion/ folder (2026-11-26, `--project inspector-launch`)', () => {
+  it('finds motion/<name> when <name> alone is not a folder here', async () => {
+    const { mkdtempSync, mkdirSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { projectOf } = await import('./tools.js');
+    const cwd = mkdtempSync(path.join(tmpdir(), 'motion-name-'));
+    mkdirSync(path.join(cwd, 'motion', 'inspector-launch'), { recursive: true });
+    expect(projectOf(cwd, 'inspector-launch')).toBe(path.join(cwd, 'motion', 'inspector-launch'));
+    expect(projectOf(cwd, 'motion/inspector-launch')).toBe(
+      path.join(cwd, 'motion', 'inspector-launch'),
+    );
+  });
+});
