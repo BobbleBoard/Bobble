@@ -202,6 +202,9 @@ export function HoverPreview(): JSX.Element | null {
 // ── Thumbnails ────────────────────────────────────────────────────────────────
 
 const MAX_THUMBS = 4;
+/** The lightbox's open and close moves, in ms (kept in step with global.css). */
+const LIGHTBOX_OPEN_MS = 260;
+const LIGHTBOX_CLOSE_MS = 180;
 
 function Thumb({
   visual,
@@ -351,6 +354,7 @@ export function ImageLightbox(): JSX.Element | null {
   const step = useLightboxStore((s) => s.step);
   const openNow = items.length > 0;
   const vp = useViewport();
+  const closeRef = useRef<() => void>(close);
   const [sizes, setSizes] = useState<Readonly<Record<string, Size>>>({});
 
   useEffect(() => {
@@ -358,7 +362,7 @@ export function ImageLightbox(): JSX.Element | null {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        close();
+        closeRef.current();
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
         step(1);
@@ -370,6 +374,34 @@ export function ImageLightbox(): JSX.Element | null {
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [openNow, close, step]);
+
+  /*
+   * OPEN AND CLOSE ARE MOVES, NOT CUTS (the user, 2026-11-25, D7: "simple size up/fade
+   * in w/ bg smooth darken, not instant"). Opening plays once: the backdrop darkens and
+   * the picture grows into place (`data-state="entering"`; on the picture inside its
+   * slide, so a step's slide is untouched). Closing plays it backwards, then unmounts.
+   */
+  const [phase, setPhase] = useState<'entering' | 'open' | 'closing'>('entering');
+  useEffect(() => {
+    if (!openNow) return;
+    setPhase('entering');
+    const t = window.setTimeout(() => setPhase('open'), LIGHTBOX_OPEN_MS);
+    return () => window.clearTimeout(t);
+  }, [openNow]);
+  const requestClose = (): void => {
+    if (phase === 'closing') return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      close();
+      return;
+    }
+    setPhase('closing');
+    window.setTimeout(() => {
+      close();
+      setPhase('entering');
+    }, LIGHTBOX_CLOSE_MS);
+  };
+
+  closeRef.current = requestClose;
 
   const current = items[index];
   if (!openNow || current === undefined) return null;
@@ -393,9 +425,14 @@ export function ImageLightbox(): JSX.Element | null {
       aria-modal="true"
       aria-label={current.name}
       data-testid="lightbox"
+      data-state={phase}
       onClick={(e) => {
-        if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.dim === 'true')
-          close();
+        /* Anywhere but the picture or a button closes it: the dark around it, the
+           strip under it with its name (the user, 2026-11-25, D7: "clicking below
+           open images should close them as well"). */
+        const t = e.target as HTMLElement;
+        if (t.closest('button') !== null || t.closest('.pd-lightbox-current') !== null) return;
+        requestClose();
       }}
     >
       <button
@@ -403,7 +440,7 @@ export function ImageLightbox(): JSX.Element | null {
         className="pd-lightbox-close pd-focusable"
         aria-label="Close"
         data-testid="lightbox-close"
-        onClick={close}
+        onClick={requestClose}
       >
         <IconClose size={18} />
       </button>

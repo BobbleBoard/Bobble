@@ -567,6 +567,15 @@ button.pd-chain-step-row:hover .pd-chain-step-chevron {
   overflow: auto;
 }
 
+/* ONE SCROLL AREA, NEVER ONE INSIDE ANOTHER. A terminal block, a failed call and a
+   listing bound and scroll themselves; this box scrolling around them as well put a
+   scrollbar inside a scrollbar, and the wheel never reached the outer one (the
+   user, 2026-11-25, D8: an expanded error's file list). */
+.pd-chain-step-content:has(.pd-chain-output, .pd-chain-error, .pd-diff) {
+  max-height: none;
+  overflow: visible;
+}
+
 .pd-chain-thought {
   color: var(--pd-text-secondary);
   font-family: var(--pd-font-sans);

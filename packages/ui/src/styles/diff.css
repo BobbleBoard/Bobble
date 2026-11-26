@@ -11,7 +11,11 @@
   overflow: hidden;
   border-radius: 10px;
   background: var(--pd-diff-surface);
-  box-shadow: 0 0 0 0.5px var(--pd-code-block-border);
+  /* A REAL BORDER, like the terminal block's frame. It was a 0.5px OUTER shadow,
+     which a scrolling parent clips: inside a step's opened content (an overflow
+     box exactly as wide as the diff) the edge vanished, so the same write showed
+     with a frame in one place and none in another (the user, 2026-11-25, D5). */
+  border: 1px solid var(--pd-code-block-border);
   padding: 6px 0;
   font-family: var(--pd-font-mono);
   font-size: var(--pd-font-size-code);
@@ -78,7 +82,7 @@
 /* Inside a card that draws the frame (a failed call): no frame of its own. */
 .pd-diff--flush {
   border-radius: 0;
-  box-shadow: none;
+  border: none;
 }
 
 .pd-diff-gutter::after {

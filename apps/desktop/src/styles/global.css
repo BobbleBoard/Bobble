@@ -10938,8 +10938,16 @@ body[data-media-expanded="true"] .pd-studio-compose {
 /* It opens the picture large: a magnifier says so (the user, 2026-11-22). The
    app-wide `button:not(:disabled):not([aria-disabled])` pointer rule outranks a
    single class, so this names the button too. */
-button.pd-chain-thumb.pd-focusable:not(:disabled) {
+button.pd-chain-thumb.pd-focusable:not(:disabled),
+button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
   cursor: zoom-in;
+}
+/* A click is felt: the picture gives a little under the press (D6, 2026-11-25),
+   inside a working block the same as on the summary row. */
+.pd-chain-thumb:active,
+.pd-chain-row-thumb:active {
+  transform: scale(0.96);
+  transition-duration: 80ms;
 }
 /* Under the pointer the thumbnail is ringed; the picture itself opens large in
    the hover card below (.pd-chain-preview). */
@@ -11006,7 +11014,9 @@ button.pd-chain-thumb.pd-focusable:not(:disabled) {
   border-radius: 8px;
   background: var(--pd-bg-inset);
   box-shadow: 0 0 0 1px var(--pd-border-subtle);
-  transition: box-shadow var(--pd-duration-base) var(--pd-easing-standard);
+  transition:
+    box-shadow var(--pd-duration-base) var(--pd-easing-standard),
+    transform var(--pd-duration-base) var(--pd-easing-enter);
 }
 .pd-chain-row-thumbs .pd-chain-row-thumb img {
   height: 72px;
@@ -11034,7 +11044,9 @@ button.pd-chain-thumb.pd-focusable:not(:disabled) {
   background: rgba(0, 0, 0, 0.78);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
-  animation: pd-intro-fade var(--pd-duration-base) var(--pd-easing-standard) both;
+  /* The backdrop darkens smoothly in, and back out on close (D7). Durations match
+     LIGHTBOX_OPEN_MS / LIGHTBOX_CLOSE_MS in chain-visuals.tsx. */
+  animation: pd-lightbox-dim-in 260ms var(--pd-easing-standard) both;
 }
 /* The pictures in a row: the current one centred, each neighbour pushed out
    until only a sliver is left at the window's edge (chain-visuals.tsx slotX).
@@ -11070,6 +11082,54 @@ button.pd-chain-thumb.pd-focusable:not(:disabled) {
    lightbox's own fade (pd-intro-fade). */
 .pd-lightbox-current {
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+/* Opening: the picture grows into place. On the picture INSIDE its slide, so the
+   slide's own translateX (the step) is never replaced by the keyframe. */
+.pd-lightbox[data-state='entering'] .pd-lightbox-current img {
+  animation: pd-lightbox-grow-in 260ms var(--pd-easing-enter) both;
+}
+.pd-lightbox[data-state='entering'] .pd-lightbox-peek,
+.pd-lightbox[data-state='entering'] .pd-lightbox-foot {
+  animation: pd-intro-fade 260ms var(--pd-easing-standard) both;
+}
+/* Closing: the same moves backwards, then it unmounts. */
+.pd-lightbox[data-state='closing'] {
+  animation: pd-lightbox-dim-out 180ms var(--pd-easing-standard) both;
+}
+.pd-lightbox[data-state='closing'] .pd-lightbox-current img {
+  animation: pd-lightbox-shrink-out 180ms var(--pd-easing-standard) both;
+}
+@keyframes pd-lightbox-dim-in {
+  from {
+    background: rgba(0, 0, 0, 0);
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+}
+@keyframes pd-lightbox-dim-out {
+  to {
+    background: rgba(0, 0, 0, 0);
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+  }
+}
+@keyframes pd-lightbox-grow-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes pd-lightbox-shrink-out {
+  to {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-lightbox,
+  .pd-lightbox[data-state] .pd-lightbox-current img {
+    animation: none;
+  }
 }
 /* A neighbour: greyed and cut off; it lifts a little under the pointer. */
 .pd-lightbox-peek {
