@@ -438,7 +438,9 @@ if (cmd === 'judge') {
 
 const CADENCE_RULES = `You write one short progress message from an AI agent to the person it is working for, at a point in the work where it has been quiet for a while.
 
-Write what the agent would tell the person right now: what it just did or found, and what it does next, in one or two plain sentences (under 45 words), first person, specific (name the piece, the value or the problem), no headings, no lists, no pleasantries.
+Write what the agent would tell the person right now: what it just did or found in its earlier steps, and what it does next, in one or two plain sentences (under 45 words), first person, specific (name the piece, the value or the problem), no headings, no lists, no pleasantries.
+
+The message is said BEFORE "the calls it makes now" run: those are what it does next ("Next I'll widen the glow to 480 px", "Now checking the frames at 1.67 s"), never something already done.
 
 Use ONLY what the agent's own notes and its earlier steps (shown) contain. Add no facts, numbers or plans that are not there. Never mention a reference, a plan or spec given to it, a finished version, pictures of a result, stages, matching, a dataset or a brief: the person only made the request.
 
