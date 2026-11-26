@@ -1945,8 +1945,48 @@ const ChainRow = memo(
 /* ActivityChain                                                       */
 /* ------------------------------------------------------------------ */
 
+/**
+ * A NAMED STEP over some of the chain's rows: the high-level timeline.
+ *
+ * The user (2026-11-23): "Ran a command / used the browser / read the page" says
+ * almost nothing, and every update had the same weight. Each named step reads as
+ * the subtask it served ("Solving problem 8", then "Solved problem 8") and opens
+ * into the rows under it. Rows no step claims render as they always have.
+ */
+export interface ActivityGroup {
+  /** Stable for the life of the step (its first call's id). */
+  id: string;
+  /** While it runs: "Solving problem 8". */
+  doing: string;
+  /** Once over: "Solved problem 8". */
+  done: string;
+  /** Indices into `steps`, ascending and contiguous. */
+  indices: readonly number[];
+}
+
+/**
+ * The head of a chain told as named steps: the live step's name while it runs;
+ * once over, the first one or two names and how many more.
+ */
+export function groupedSummary(
+  groups: readonly ActivityGroup[],
+  opts: { readonly live: boolean },
+): string {
+  if (groups.length === 0) return '';
+  if (opts.live) return groups.at(-1)?.doing ?? '';
+  const done = groups.map((g, i) => (i === 0 ? g.done : lowerFirst(g.done)));
+  if (done.length === 1) return done[0] ?? '';
+  if (done.length === 2) return `${done[0]}, then ${done[1]}`;
+  return `${done[0]}, ${done[1]} and ${done.length - 2} more`;
+}
+
 export interface ActivityChainProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onSelect'> {
   steps: ActivityStepData[];
+  /**
+   * Named steps over `steps` (the timeline view). Omitted or empty: the flat
+   * list of every call, as before.
+   */
+  groups?: readonly ActivityGroup[];
   /** Controlled chain expansion (collapsed summary <-> step list). */
   expanded?: boolean;
   defaultExpanded?: boolean;
@@ -2098,6 +2138,34 @@ function useFoldingWaitRow(
   return { shown: prefill ?? folding ?? undefined, leaving: prefill === undefined };
 }
 
+/** The chain's rows in order, the ones a named step claims gathered under it. */
+function chainItems<R extends { index: number }>(
+  rows: readonly R[],
+  groups: readonly ActivityGroup[] | undefined,
+): ({ kind: 'row'; row: R } | { kind: 'group'; group: ActivityGroup; rows: R[] })[] {
+  if (groups === undefined) return rows.map((row) => ({ kind: 'row', row }));
+  const owner = new Map<number, ActivityGroup>();
+  for (const g of groups) for (const i of g.indices) owner.set(i, g);
+  const out: ({ kind: 'row'; row: R } | { kind: 'group'; group: ActivityGroup; rows: R[] })[] = [];
+  const placed = new Map<string, { kind: 'group'; group: ActivityGroup; rows: R[] }>();
+  for (const row of rows) {
+    const g = owner.get(row.index);
+    if (g === undefined) {
+      out.push({ kind: 'row', row });
+      continue;
+    }
+    const item = placed.get(g.id);
+    if (item !== undefined) {
+      item.rows.push(row);
+      continue;
+    }
+    const fresh = { kind: 'group' as const, group: g, rows: [row] };
+    placed.set(g.id, fresh);
+    out.push(fresh);
+  }
+  return out;
+}
+
 export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(function ActivityChain(
   {
     steps,
@@ -2117,6 +2185,7 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
     onOpenCanvas,
     onOpenFile,
     prefill,
+    groups,
     className,
     ...rest
   },
@@ -2288,9 +2357,16 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
   latest.current = { steps, onOpenCanvas, onOpenFile };
 
   const working = live && !settled;
+  const named = groups !== undefined && groups.length > 0 ? groups : undefined;
   const summaryText =
     summary ??
-    activitySummary(steps, { ...(wallMs !== undefined ? { wallMs } : {}), live: working });
+    (named !== undefined
+      ? groupedSummary(named, { live: working })
+      : activitySummary(steps, { ...(wallMs !== undefined ? { wallMs } : {}), live: working }));
+  /* Which named steps are open: the live one opens by itself, the rest when asked. */
+  const [groupChoice, setGroupChoice] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  const toggleGroup = (id: string, open: boolean) =>
+    setGroupChoice((cur) => new Map(cur).set(id, !open));
 
   // Stable, index-free keys (dedupe repeated content with an occurrence suffix).
   const seen = new Map<string, number>();
@@ -2346,26 +2422,74 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
        * so the collapse animates too. */}
       <div className="pd-chain-reveal" data-open={isExpanded}>
         <div className="pd-chain-reveal-inner">
-          <div className="pd-chain-steps">
-            {renderSteps.map(({ step, index, key }) => (
-              <ChainRow
-                key={key}
-                data={step}
-                expanded={openSteps.has(index)}
-                live={active}
-                onToggle={() => toggleStep(index)}
-                onOpenCanvas={() =>
-                  latest.current.onOpenCanvas?.(latest.current.steps[index] ?? step, index)
-                }
-                {...(resolveAppIcon === undefined ? {} : { resolveAppIcon })}
-                {...(onOpenFile !== undefined
-                  ? {
-                      onOpenFile: () =>
-                        latest.current.onOpenFile?.(latest.current.steps[index] ?? step, index),
-                    }
-                  : {})}
-              />
-            ))}
+          <div className="pd-chain-steps" data-view={named !== undefined ? 'steps' : 'calls'}>
+            {chainItems(renderSteps, named).map((item) => {
+              const row = ({ step, index, key }: (typeof renderSteps)[number]) => (
+                <ChainRow
+                  key={key}
+                  data={step}
+                  expanded={openSteps.has(index)}
+                  live={active}
+                  onToggle={() => toggleStep(index)}
+                  onOpenCanvas={() =>
+                    latest.current.onOpenCanvas?.(latest.current.steps[index] ?? step, index)
+                  }
+                  {...(resolveAppIcon === undefined ? {} : { resolveAppIcon })}
+                  {...(onOpenFile !== undefined
+                    ? {
+                        onOpenFile: () =>
+                          latest.current.onOpenFile?.(latest.current.steps[index] ?? step, index),
+                      }
+                    : {})}
+                />
+              );
+              if (item.kind === 'row') return row(item.row);
+              const g = item.group;
+              const isLast = g.id === named?.at(-1)?.id;
+              const rowsOf = item.rows.map((r) => r.step);
+              const running = rowsOf.some((st) => st.status === 'running') || (working && isLast);
+              const failed = rowsOf.filter((st) => st.failed === true).length;
+              const open = groupChoice.get(g.id) ?? running;
+              const calls = rowsOf.filter((st) => st.kind !== 'thinking');
+              /* What the step's calls were, once it is over (while it runs its rows are open). */
+              const meta = calls.length > 0 && !running ? summarizeActivity(calls) : '';
+              return (
+                <div
+                  key={`group:${g.id}`}
+                  className="pd-chain-group"
+                  data-testid="chain-group"
+                  data-running={running}
+                  data-open={open}
+                  data-failed={failed > 0 ? 'true' : undefined}
+                >
+                  <button
+                    type="button"
+                    className="pd-chain-group-row pd-focusable"
+                    aria-expanded={open}
+                    onClick={() => toggleGroup(g.id, open)}
+                  >
+                    <span className="pd-chain-step-icon pd-chain-group-icon">
+                      {running ? <Spinner size={12} /> : <IconCheck size={14} />}
+                    </span>
+                    <span className="pd-chain-group-label">
+                      {running ? <ShimmerText>{g.doing}</ShimmerText> : g.done}
+                    </span>
+                    {meta !== '' ? <span className="pd-chain-group-meta">{meta}</span> : null}
+                    {failed > 0 ? (
+                      <span className="pd-chain-group-failed">{failed} failed</span>
+                    ) : null}
+                    <span className="pd-chain-step-chevron" data-expanded={open}>
+                      <IconChevronRight size={12} />
+                    </span>
+                  </button>
+                  <div className="pd-chain-reveal" data-open={open}>
+                    <div className="pd-chain-reveal-inner">
+                      <div className="pd-chain-group-steps">{item.rows.map(row)}</div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
             {/* PREFILL, as the chain's last step. Same ring the thread indicator
                 uses, so one visual language means one thing; replaced by the real
                 tool call or thought the moment tokens resume, because the prop is

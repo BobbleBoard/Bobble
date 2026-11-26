@@ -1059,3 +1059,92 @@ button.pd-chain-step-row:hover .pd-chain-step-chevron {
 .pd-chain-step-disclose:focus-visible .pd-chain-step-chevron {
   opacity: 1;
 }
+
+/*
+ * NAMED STEPS: the timeline view (ActivityGroup). The user (2026-11-23): every
+ * update had the same weight, so a finished subtask read like any command. A
+ * named step is one tier up from the rows it holds: body size in the primary
+ * ink, its calls summarised after it in the muted ink, a failure in the danger
+ * ink. Its rows roll open under it, indented onto a line of their own; the
+ * steps themselves sit on the chain's line.
+ */
+.pd-chain-group {
+  position: relative;
+}
+.pd-chain-group-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 26px;
+  margin: 0;
+  padding: 2px 4px 2px 0;
+  border: none;
+  border-radius: var(--pd-radius-xs);
+  background: transparent;
+  color: var(--pd-text-primary);
+  font-family: var(--pd-font-sans);
+  font-size: var(--pd-font-size-body);
+  line-height: var(--pd-leading-body);
+  text-align: left;
+  cursor: pointer;
+}
+.pd-chain-group-icon {
+  color: var(--pd-text-secondary);
+}
+.pd-chain-group[data-running="true"] .pd-chain-group-icon {
+  color: var(--pd-text-primary);
+}
+.pd-chain-group-label {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--pd-font-weight-medium);
+}
+.pd-chain-group-meta {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-footnote);
+}
+.pd-chain-group-failed {
+  flex: none;
+  color: var(--pd-status-danger-fg);
+  font-size: var(--pd-font-size-footnote);
+}
+.pd-chain-group-row .pd-chain-step-chevron {
+  flex: none;
+  color: var(--pd-text-muted);
+  opacity: 0;
+  transition: opacity var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-chain-group-row:hover .pd-chain-step-chevron,
+.pd-chain-group-row:focus-visible .pd-chain-step-chevron,
+.pd-chain-group[data-open="true"] .pd-chain-group-row .pd-chain-step-chevron {
+  opacity: 1;
+}
+.pd-chain-group-row:hover .pd-chain-group-meta {
+  color: var(--pd-text-secondary);
+}
+/* The rows of a step: indented a step's icon over, on their own thread. */
+.pd-chain-group-steps {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pd-chain-gap, 8px);
+  padding: 6px 0 4px 26px;
+}
+.pd-chain-group-steps::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  bottom: 14px;
+  left: 37px;
+  width: 1px;
+  background: var(--pd-border-subtle);
+}

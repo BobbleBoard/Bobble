@@ -50,6 +50,7 @@ const DEFAULTS: DesktopSettings = {
   powerMode: 'low',
   motion: 'snappy',
   composerStyle: 'tucked',
+  chainView: 'steps',
   promptStyle: 'minimal',
   canvasFollowsWork: false,
   autoResume: true,
@@ -237,7 +238,12 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
     const harness: Parameters<typeof applyHarnessConfig>[0] = {};
     if (patch.permissionMode !== undefined) harness.permissionMode = settings.permissionMode;
     if (patch.effort !== undefined) harness.effort = settings.effort;
-    if (harness.permissionMode !== undefined || harness.effort !== undefined) {
+    if (patch.chainView !== undefined) harness.stepNames = settings.chainView !== 'calls';
+    if (
+      harness.permissionMode !== undefined ||
+      harness.effort !== undefined ||
+      harness.stepNames !== undefined
+    ) {
       await applyHarnessConfig(harness);
     }
   },
@@ -475,11 +481,17 @@ export async function setEffortMode(effortMode: EffortMode): Promise<void> {
  * which keeps a fresh session's thread clean (each command is a real pi turn).
  */
 export function applySavedHarnessConfig(): void {
-  const { permissionMode, effort } = useSettingsStore.getState().settings;
+  const { permissionMode, effort, chainView } = useSettingsStore.getState().settings;
   const patch: Parameters<typeof applyHarnessConfig>[0] = {};
   if (permissionMode !== 'reviewer') patch.permissionMode = permissionMode;
   if (effort !== 'medium') patch.effort = effort;
-  if (patch.permissionMode !== undefined || patch.effort !== undefined) {
+  // The harness names steps unless told otherwise.
+  if (chainView === 'calls') patch.stepNames = false;
+  if (
+    patch.permissionMode !== undefined ||
+    patch.effort !== undefined ||
+    patch.stepNames !== undefined
+  ) {
     void applyHarnessConfig(patch);
   }
 }

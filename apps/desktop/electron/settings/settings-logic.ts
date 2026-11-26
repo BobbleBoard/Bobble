@@ -9,6 +9,7 @@ import type { OnboardingChoices } from '../import/import-contract';
 import { clampFeatureSettings, DEFAULT_FEATURE_SETTINGS, mergeFeatureSettings } from './features';
 import {
   type AdvancedSettings,
+  CHAIN_VIEWS,
   type ChatOrganization,
   type ChatProject,
   COMPOSER_STYLES,
@@ -143,6 +144,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   powerMode: 'low',
   motion: 'snappy',
   composerStyle: 'tucked',
+  chainView: 'steps',
   promptStyle: 'minimal',
   canvasFollowsWork: false,
   autoResume: true,
@@ -424,6 +426,7 @@ export function clampSettings(raw: unknown): DesktopSettings {
     powerMode: oneOf(o.powerMode, POWER_MODES, d.powerMode),
     motion: oneOf(o.motion, MOTION_STYLES, d.motion),
     composerStyle: oneOf(o.composerStyle, COMPOSER_STYLES, d.composerStyle),
+    chainView: oneOf(o.chainView, CHAIN_VIEWS, d.chainView),
     promptStyle: oneOf(o.promptStyle, PROMPT_STYLES, d.promptStyle),
     canvasFollowsWork: bool(o.canvasFollowsWork, d.canvasFollowsWork),
     autoResume: bool(o.autoResume, d.autoResume),

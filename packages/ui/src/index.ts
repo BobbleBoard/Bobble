@@ -20,6 +20,7 @@ export {
 } from './components/activity.tsx';
 export type {
   ActivityChainProps,
+  ActivityGroup,
   ActivityStatus,
   ActivityStepData,
   ActivityStepKind,
@@ -30,6 +31,7 @@ export {
   ActivityStep,
   activitySummary,
   formatDuration,
+  groupedSummary,
   LiveWorkRow,
   noteStepStart,
   plausibleStart,

@@ -158,6 +158,39 @@ function MotionSection() {
   );
 }
 
+/**
+ * HOW A WORKING BLOCK TELLS ITS WORK — named steps, or every call
+ * (settings-contract ChainView). The user (2026-11-23): a setting picks the level
+ * of abstraction, and the list of every call stays available.
+ */
+function ChainViewSection() {
+  const chainView = useSettingsStore((st) => st.settings.chainView);
+  const update = useSettingsStore((st) => st.update);
+  return (
+    <SettingSection description="How the model's work reads while it runs and afterwards.">
+      <SettingRow
+        label="Working blocks"
+        hint={
+          chainView === 'steps'
+            ? 'Named steps ("Solving problem 8", then "Solved problem 8"), each opening into its calls. Naming a step asks the model one short question while its tools run.'
+            : 'Every call in one list, as it happens. Nothing extra is asked of the model.'
+        }
+      >
+        <SegmentedControl
+          aria-label="Working blocks"
+          data-testid="settings-chain-view"
+          value={chainView}
+          onValueChange={(v) => void update({ chainView: v === 'calls' ? 'calls' : 'steps' })}
+          options={[
+            { value: 'steps', label: 'Steps' },
+            { value: 'calls', label: 'Every call' },
+          ]}
+        />
+      </SettingRow>
+    </SettingSection>
+  );
+}
+
 export function AppearancePanel() {
   const settings = useSettingsStore((s) => s.settings);
   const update = useSettingsStore((s) => s.update);
@@ -188,6 +221,7 @@ export function AppearancePanel() {
 
       <MotionSection />
       <ComposerStyleSection />
+      <ChainViewSection />
       <CanvasFollowSection />
 
       <SettingSection

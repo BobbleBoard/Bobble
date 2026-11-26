@@ -51,6 +51,7 @@ const base: DesktopSettings = {
   powerMode: 'auto',
   motion: 'snappy',
   composerStyle: 'tucked',
+  chainView: 'steps',
   promptStyle: 'minimal',
   canvasFollowsWork: false,
   autoResume: true,

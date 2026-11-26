@@ -1536,9 +1536,13 @@ export async function applyHarnessConfig(opts: {
   effort?: 'low' | 'medium' | 'high' | 'max';
   /** The running model's own effort setting (catalog `nativeEffort`), set per level. */
   nativeEffort?: { param: string; levels: Record<'low' | 'medium' | 'high' | 'max', string> };
+  /** Name each step for the timeline (settings chainView 'steps'); off for 'calls'. */
+  stepNames?: boolean;
 }): Promise<void> {
   const messages: string[] = [];
   if (opts.permissionMode !== undefined) messages.push(`/harness set-mode ${opts.permissionMode}`);
+  if (opts.stepNames !== undefined)
+    messages.push(`/harness steps ${opts.stepNames ? 'on' : 'off'}`);
   if (opts.effort !== undefined) messages.push(`/harness effort ${opts.effort}`);
   if (opts.nativeEffort !== undefined) {
     messages.push(`/harness native-effort ${JSON.stringify(opts.nativeEffort)}`);

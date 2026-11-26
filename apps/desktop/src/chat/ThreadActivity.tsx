@@ -21,6 +21,7 @@ import { type ReactNode, useEffect, useMemo, useRef } from 'react';
 import { useCanvasStore } from '../state/canvas-store';
 import { useLlmStore } from '../state/llm-store';
 import { usePiStore } from '../state/pi-slice';
+import { useSettingsStore } from '../state/settings-store';
 import {
   type ActivityBlock,
   chainRunningFlags,
@@ -42,6 +43,7 @@ import {
   prefillLabel,
   useHarnessStatus,
 } from './harness-status';
+import { chainGroups, useHarnessSteps } from './step-groups';
 
 /** When each live chain stopped being the live one, for the life of the
  * renderer — its "Worked for" end (see the note on the clock below). */
@@ -438,10 +440,16 @@ export function ThreadActivityChain({
     return step;
   });
 
+  /* Named steps over these rows (the timeline), unless the person keeps every call. */
+  const chainView = useSettingsStore((st) => st.settings.chainView);
+  const harnessSteps = useHarnessSteps();
+  const groups = chainView === 'calls' ? undefined : chainGroups(blocks, harnessSteps);
+
   return (
     <ActivityChain
       data-testid="activity-chain"
       steps={steps.map((s) => s.data)}
+      {...(groups !== undefined ? { groups } : {})}
       defaultExpanded={false}
       {...(visuals !== undefined && visuals.length > 0
         ? { summaryAside: <ChainThumbs items={visuals} /> }

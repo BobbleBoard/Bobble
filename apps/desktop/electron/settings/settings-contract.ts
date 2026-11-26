@@ -130,6 +130,15 @@ export type ComposerStyle = 'tucked' | 'outlined';
  */
 export type PromptStyle = 'minimal' | 'full';
 export const PROMPT_STYLES = ['minimal', 'full'] as const satisfies readonly PromptStyle[];
+/**
+ * HOW A WORKING BLOCK TELLS ITS WORK (2026-11-25). The user (2026-11-23): "Ran a
+ * command / used the browser / read the page" says almost nothing. 'steps': the
+ * named steps a turn went through ("Solving problem 8" → "Solved problem 8"),
+ * each opening into its calls; 'calls': every call in one list, as it was. 'calls'
+ * also turns off the short ask that names a step (`/harness steps off`).
+ */
+export type ChainView = 'steps' | 'calls';
+export const CHAIN_VIEWS = ['steps', 'calls'] as const satisfies readonly ChainView[];
 export const COMPOSER_STYLES = ['tucked', 'outlined'] as const satisfies readonly ComposerStyle[];
 export const MOTION_STYLES = ['snappy', 'standard'] as const satisfies readonly MotionStyle[];
 
@@ -412,6 +421,8 @@ export interface DesktopSettings extends FeatureSettings {
   motion: MotionStyle;
   /** How the chat's composer looks (see {@link ComposerStyle}). */
   composerStyle: ComposerStyle;
+  /** How a working block tells its work (see {@link ChainView}). */
+  chainView: ChainView;
   /** The chat's system prompt (see {@link PromptStyle}); read when a chat's pi starts. */
   promptStyle: PromptStyle;
   /**
@@ -608,6 +619,7 @@ export interface DesktopSettingsPatch extends FeatureSettingsPatch {
   powerMode?: PowerMode;
   motion?: MotionStyle;
   composerStyle?: ComposerStyle;
+  chainView?: ChainView;
   promptStyle?: PromptStyle;
   canvasFollowsWork?: boolean;
   autoResume?: boolean;

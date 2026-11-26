@@ -155,6 +155,7 @@ import {
   type StoredEntryLike,
   updateConfig,
 } from './state.js';
+import { type StepWiring, wireStepNames } from './steps/step-wiring.js';
 import { subagentBridgeRunChildFromEnv } from './subagent/bridge-client.js';
 import { detectBudget } from './subagent/budget.js';
 import { type SchedulerSnapshot, SubagentScheduler } from './subagent/scheduler.js';
@@ -950,6 +951,7 @@ const HELP = [
   '  set-mode <bypass|reviewer|review-all>',
   '  effort <low|medium|high|max>',
   '  restore [path]             list what this turn changed, or put one file back',
+  '  steps <on|off>             name each step of a turn for the timeline',
 ].join('\n');
 
 /**
@@ -1592,6 +1594,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   };
   const titler: ConversationTitler | undefined =
     callModel !== undefined ? createConversationTitler(callModel) : undefined;
+  /** Named steps for the timeline; wired at the end (see there). */
+  let stepWiring: StepWiring | null = null;
 
   /**
    * Fire-and-forget: prime the server's KV with the DETERMINISTIC prefix — the
@@ -6124,6 +6128,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
           );
           return;
         }
+        /* `/harness steps on|off` — the app's timeline setting: "Every call" needs
+           no names, so it turns the per-step ask off (plan names cost nothing). */
+        case 'steps': {
+          if (rest === 'on' || rest === 'off') stepWiring?.setAsking(rest === 'on');
+          return;
+        }
         case 'set-mode': {
           if (!isPermissionMode(rest)) {
             ctx.ui.notify(
@@ -6279,6 +6289,17 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     const roots = [root, canonicalPath(root)];
     const content = cleanResultPaths(event.toolName, event.content, roots);
     return content === null ? undefined : { content: content as typeof event.content };
+  });
+
+  /* Named steps for the app's timeline: the plan's words, or one short ask on the
+     slot the conversation already holds (steps/step-wiring.ts). Wired last, so its
+     handlers run after the harness's own on every event they share. */
+  stepWiring = wireStepNames(pi, {
+    ...(callModel !== undefined ? { callModel } : {}),
+    entries: (ctx) => getEntries(ctx),
+    resident: (message) => residentConversation(runtime.lastRequestMessages, [message]),
+    tools: () => orderedToolDefs(runtime.activeTools),
+    plan: () => runtime.plan,
   });
 
   return {
