@@ -526,6 +526,10 @@ body {
   overscroll-behavior: none;
   /* Deeper than a line of the thread, so no line is ever seen sliced. */
   --pd-fade-depth: 44px;
+  /* The foot ends ON the composer's top edge (no padding between them, ChatApp),
+     so it only has to soften the cut: extremely subtle and short (the user,
+     2026-11-26, D35). */
+  --pd-fade-foot: 8px;
 }
 
 /* #A8c: attachment previews — image thumbnail, else a filename + ext chip. */

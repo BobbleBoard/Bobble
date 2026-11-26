@@ -113,7 +113,9 @@
 .pd-scroll-fade-y {
   --pd-fade-depth: 16px;
   --pd-fade-start: var(--pd-fade-depth);
-  --pd-fade-end: 16px;
+  /* The bottom edge's own depth (--pd-fade-foot): a pane that ends on a control,
+     the chat on its composer, wants it shorter than the top. */
+  --pd-fade-end: var(--pd-fade-foot, 16px);
   mask-image: linear-gradient(
     to bottom,
     transparent 0,
@@ -173,12 +175,12 @@
   @keyframes pd-scroll-fade {
     0% {
       --pd-fade-start: 0px;
-      --pd-fade-end: 16px;
+      --pd-fade-end: var(--pd-fade-foot, 16px);
     }
     8%,
     92% {
       --pd-fade-start: var(--pd-fade-depth, 16px);
-      --pd-fade-end: 16px;
+      --pd-fade-end: var(--pd-fade-foot, 16px);
     }
     100% {
       --pd-fade-start: var(--pd-fade-depth, 16px);

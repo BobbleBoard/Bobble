@@ -1188,7 +1188,11 @@ export function ChatApp({
                       <ChatThread />
                     </div>
                   )}
-                  <div key="composer-slot" className={empty ? 'w-full' : 'shrink-0 px-4 pb-4 pt-2'}>
+                  {/* No top padding: the thread runs to the composer's own edge and fades
+                      out there, with no strip of background between the two (the user,
+                      2026-11-26, D35: "it should just be fading out on the composer
+                      itself"). */}
+                  <div key="composer-slot" className={empty ? 'w-full' : 'shrink-0 px-4 pb-4'}>
                     {!empty && truncatedNote ? (
                       <div className="mx-auto mb-2 max-w-[700px] text-caption text-text-muted">
                         Restored an earlier session; some history was truncated.
