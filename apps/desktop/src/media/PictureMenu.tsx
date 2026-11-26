@@ -11,7 +11,7 @@
  * taken away from other elements. A picture is an <img> whose source is a file the app
  * serves (pd-file://) or pixels (data:image/…); the menu is the app's own dropdown.
  */
-import { DropdownMenuItem, IconChat, IconCopy } from '@bobble/ui';
+import { DropdownMenuItem } from '@bobble/ui';
 import { type JSX, useEffect, useState } from 'react';
 import { pdFilePath } from '../chat/thread-media';
 import { copyFile } from './media-actions';
@@ -64,7 +64,6 @@ export function PictureMenu(): JSX.Element | null {
   return (
     <PointerMenu at={target} onClose={() => setTarget(null)} testid="picture-menu">
       <DropdownMenuItem
-        icon={<IconCopy size={15} />}
         onSelect={() => {
           void fileFor(target).then((path) => (path !== null ? copyFile(path) : false));
         }}
@@ -72,7 +71,7 @@ export function PictureMenu(): JSX.Element | null {
         Copy
       </DropdownMenuItem>
       <DropdownMenuItem
-        icon={<IconChat size={15} />}
+        description="Adds it to the message you are writing"
         onSelect={() => {
           void fileFor(target).then((path) => {
             if (path !== null) void sendToChat({ path, name: target.name, kind: 'image' });

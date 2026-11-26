@@ -4492,6 +4492,52 @@ button.pd-tray-head:hover,
 }
 
 /*
+ * THE RIGHT-CLICK MENU (D20, the user 2026-11-26: like Anthropic's — a rounded light
+ * card, a soft shadow, the rows in groups split by hairlines, a smaller grey second
+ * line where one helps). Every right-click menu opens in one shell (PointerMenu), so
+ * this is the whole look. Words only, regular weight; the reference has no icons.
+ */
+.pd-menu.pd-context-menu {
+  min-width: 208px;
+  padding: 6px;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 0.5px color-mix(in srgb, var(--pd-text-primary) 14%, transparent),
+    0 2px 6px rgb(0 0 0 / 5%),
+    0 12px 32px -8px rgb(0 0 0 / 18%);
+}
+[data-mode="light"] .pd-menu.pd-context-menu {
+  background: #fff;
+}
+[data-mode="dark"] .pd-menu.pd-context-menu {
+  box-shadow:
+    0 0 0 0.5px color-mix(in srgb, #fff 14%, transparent),
+    0 2px 6px rgb(0 0 0 / 30%),
+    0 14px 36px -8px rgb(0 0 0 / 55%);
+}
+/* The reference's measure: a 25 px row pitch, text 15 px in from the card's edge,
+   the hairline ~16 px from the text on either side of it. */
+.pd-context-menu .pd-menu-item {
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  opacity: 1;
+}
+.pd-context-menu .pd-menu-item--descriptive {
+  padding-block: 4px;
+}
+.pd-context-menu .pd-menu-item-title {
+  font-weight: 400;
+}
+.pd-context-menu .pd-menu-item-description {
+  font-size: 12px;
+}
+.pd-context-menu .pd-menu-separator {
+  margin: 5px 10px;
+}
+
+/*
  * THE FLOATING TIMELINE. No bar, no slab — it lies on the clip near the bottom
  * and only while you are there, with a short scrim under it so a white scrubber
  * stays legible over a white frame. It stops clear of the export button in the
@@ -12234,7 +12280,7 @@ button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
   border-radius: var(--pd-composer-corner);
   color: var(--pd-text-secondary);
   font-size: var(--pd-font-size-caption);
-  font-weight: var(--pd-font-weight-regular, 400);
+  font-weight: 400;
 }
 :root[data-composer-style="outlined"]
   .pd-composer-bar

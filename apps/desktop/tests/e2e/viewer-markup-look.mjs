@@ -160,7 +160,7 @@ try {
   await shot('1-menu');
   if (LABEL === 'after')
     check(
-      menu.join('|') === 'Copy|Attach in chat',
+      menu[0] === 'Copy' && menu[1]?.startsWith('Attach in chat') === true && menu.length === 2,
       `the menu says Copy, Attach in chat (${menu.join('|')})`,
     );
   await page.keyboard.press('Escape');
