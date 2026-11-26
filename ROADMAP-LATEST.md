@@ -164,6 +164,40 @@ they cannot be one click; the rest already are, one "Add to Bobble"):
   projector for an image reference. Shape: its own idle server, the page run
   headless, the export saved as `.glb`, shown in the 3D viewer, one click into
   Godot or Blender through their connectors.
+- **A visual design subagent: CCORE Web Coder 4B as a first draft** (the user,
+  2026-11-26). Not working for now; an idea to come back to.
+  `ccore/CCORE-Web-Coder-4B` (by ccore, Apache-2.0, Qwen3.5-4B-Base) turns one brief
+  into one HTML page, deck or infographic. The idea: the chat model calls `design
+  "<brief>"`, gets the draft, then inspects it, fixes it and tailors it. The same
+  draft could also be a block for a site, or one frame of a motion graphic to animate.
+  - **Built, on the local branch `ccore-design-subagent` (8955dc14, not merged).**
+    A `kind:'model'` connector ("Visual design", crediting the author in the detail
+    view). It runs the model outside the harness with its card prompt and sampling,
+    one llama-server per job, with guards for runaway thinking and repetition loops,
+    and hands back the file, a picture of it and its load errors.
+  - **Why it does not hold yet.** Measured headed, with Inkling-2-Mini-Fast on top:
+    - Inkling called `design` first every time and looked at what came back.
+    - Only 1 draft in 3 was a usable base. That one, Inkling fixed: arrows,
+      the brief's real prices, the hero.
+    - One draft did not compile (a JSX syntax error, blank page).
+    - One deck was cut off at the time cap: 46 tok/s at Q8 on the Mac, and a deck is
+      25–35K tokens.
+    - The broken two were thrown away and rewritten, so the draft cost 6–9 minutes
+      for nothing.
+    - As the chat model itself, CCORE does not fit the harness. It answers with the
+      page as text, cannot close a `write` call, and loops.
+  - **Earlier evaluation (2026-11-25, `deliverables/ccore-web-coder-2026-11-25`):**
+    - Landings were strong and working: 3 sensors gave $213.30 with the discount.
+    - 3 of 3 decks were blank as delivered, each from a one-line visibility bug.
+    - The dashboard looked good but mostly did not work.
+    - Infographics and editorial pages slipped on totals and layout.
+  - **To make it hold:**
+    - A compile check (Babel) with one automatic redraft.
+    - The `.slide.active` / nested-`.slide` repair the decks need.
+    - A faster decode. The off-the-shelf z-lab DFlash drafter gave 1.6× on CUDA; the
+      tuning is parked. Or the box's GPU when it is free: a page in about 2 minutes
+      there.
+    - The motion-graphics and infographic demos are still to run.
 
 **Replayable demos that show real work** (the user, 2026-10-22: "the
 connectors page needs more real examples with actual work to show for it
