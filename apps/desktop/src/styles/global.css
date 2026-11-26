@@ -11977,6 +11977,24 @@ button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
     0 10px 22px -10px rgba(0, 0, 0, 0.55),
     0 22px 40px -22px rgba(0, 0, 0, 0.55);
 }
+/* Light: a short contact shadow, no long drop. The user (2026-11-25), of the ledge
+   under the card: "less shadow down here". MEASURED: the drop took the ledge's
+   top edge from #f0f0f2 to #dbdbdd and faded over ~20 px; on the lighter ledge
+   that read as a grey band. Now the card lifts by its edge and a 1-4 px fall. */
+:root[data-flavor="bobble"][data-mode="light"] .pd-composer {
+  box-shadow:
+    inset 0 0 0 1px var(--pd-composer-edge),
+    inset 0 1px 0 var(--pd-composer-rim),
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 3px 8px -5px rgba(0, 0, 0, 0.06);
+}
+:root[data-flavor="bobble"][data-mode="light"] .pd-composer:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--pd-composer-edge),
+    inset 0 1px 0 var(--pd-composer-rim),
+    0 1px 2px rgba(0, 0, 0, 0.05),
+    0 4px 10px -6px rgba(0, 0, 0, 0.08);
+}
 
 /* The ledge: in the card's shadow (a soft band where it tucks under), not a sheet of its own. */
 :root[data-flavor="bobble"] .pd-composer-bar {
