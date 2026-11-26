@@ -281,7 +281,9 @@ func doLaunchHidden(_ params: [String: Any]) -> [String: Any] {
     return ["ok": false, "error": "launchHidden needs an app name"]
   }
   guard
-    let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: name)
+    let url = (name.hasPrefix("/") && name.hasSuffix(".app")
+      ? URL(fileURLWithPath: name) : nil)
+      ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: name)
       ?? appURL(named: name)
   else { return ["ok": false, "error": "no app named \(name)"] }
   // An app that is ALREADY RUNNING is the person's: its windows stay where
@@ -336,6 +338,8 @@ func doLaunchHidden(_ params: [String: Any]) -> [String: Any] {
     return ["ok": false, "error": failure ?? "the app did not start"]
   }
   let pid = app.processIdentifier
+  // From now on the app cannot keep the person's keyboard: FocusWatch.swift.
+  FocusWatch.shared.watch(pid)
   /*
    * CATCH EVERY WINDOW THE MOMENT IT EXISTS — the FALLBACK.
    *
@@ -384,13 +388,26 @@ func doLaunchHidden(_ params: [String: Any]) -> [String: Any] {
 
 /// Bring an app's windows from the agent display to the person's screen —
 /// for the person's own "Open" (it activates next) and nothing else.
-func bringToPersonsScreen(_ pid: pid_t) {
-  guard agentDisplayID != 0 else { return }
-  let visible = NSScreen.main.map { flipToCocoa($0.visibleFrame) } ?? CGDisplayBounds(
+/// Returns how many windows moved, or -1 when there is no agent display.
+@discardableResult
+func bringToPersonsScreen(_ pid: pid_t) -> Int {
+  // The person is taking it: from here on it may hold the front.
+  FocusWatch.shared.release(pid)
+  guard agentDisplayID != 0 else { return -1 }
+  // The menu-bar screen, never NSScreen.main: that is the screen of the key
+  // window, which is the agent display while the app working there is in
+  // front. MEASURED: with NSScreen.main the window "moved" onto the display
+  // it was already on, and the person saw nothing.
+  let menuBarScreen = NSScreen.screens.first(where: {
+    ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+      == CGMainDisplayID()
+  }) ?? NSScreen.screens.first
+  let visible = menuBarScreen.map { flipToCocoa($0.visibleFrame) } ?? CGDisplayBounds(
     CGMainDisplayID())
   if axWindows(pid).compactMap(axFrame).contains(where: { onAgentDisplay($0) }) {
-    moveWindows(pid, into: visible)
+    return moveWindows(pid, into: visible)
   }
+  return 0
 }
 
 private func appURL(named name: String) -> URL? {

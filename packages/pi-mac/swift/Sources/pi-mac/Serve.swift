@@ -1230,6 +1230,7 @@ private func doFrontmost(_ params: [String: Any]) -> [String: Any] {
 private func frontmostDict(_ app: NSRunningApplication) -> [String: Any] {
   [
     "userSwitchInputMsAgo": msSinceUserSwitchInput(),
+    "focusWatch": FocusWatch.shared.summary(),
     "ok": true,
     "app": app.localizedName ?? "",
     "pid": Int(app.processIdentifier),

@@ -38,6 +38,12 @@ These three rules are the product. They were learned on macOS, mostly from failu
   - MEASURED (on-screen window list polled about every 1 ms): Blender, Godot, TextEdit and Calculator spent 0 ms on the person's screen.
   - Moving windows after they appeared, the earlier approach, left Blender visible for about 73 ms. Catch-and-move can only shorten a flash, never remove it.
   - **Lesson for every OS:** the window has to be born on the agent display.
+  - **Focus cannot be refused at the source on macOS.** The window server decides who comes forward, following its own rules (log: `CPS: … presents 0 windows`, `… activation count being 0`). Godot came forward after every attempt: a stopped launch held past the grace period, an agent-type launch, a type change, and a hidden Space.
+  - **So the guarantee is about the person's input.** A watcher in the helper sees every change of the front app:
+    - A steal is handed back at once.
+    - Keys typed meanwhile are moved to the person's app by an event tap.
+    - The person's own ⌘-Tab, Dock click or launcher Return counts as choosing the app: its windows come to their screen and nothing undoes that.
+  - **Windows:** `LockSetForegroundWindow` refuses steals at the source, so it is the primary mechanism there. Keep the same watcher as the backstop.
 
 ## Windows (`src/platform/windows.rs`)
 
