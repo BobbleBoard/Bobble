@@ -42,10 +42,28 @@ interface CanvasUiState {
  * you can make the canvas area drag out distance able to be further than it is right now
  * (then: "maybe go for 70/30 split instead actually 80/20 looks a bit cramped"). With the sidebar open, the chat is already sharing the window.
  */
-export function canvasMaxWidth(sidebarOpen: boolean, windowWidth: number): number {
-  if (sidebarOpen) return CANVAS_MAX_WIDTH;
-  return Math.max(CANVAS_MAX_WIDTH, Math.round(windowWidth * 0.7));
+export function canvasMaxWidth(
+  sidebarOpen: boolean,
+  windowWidth: number,
+  sidebarWidth = 272,
+): number {
+  const wanted = sidebarOpen
+    ? CANVAS_MAX_WIDTH
+    : Math.max(CANVAS_MAX_WIDTH, Math.round(windowWidth * 0.7));
+  /*
+   * AND NEVER WIDER THAN THE WINDOW LEAVES IT. The user (2026-11-25): "resizing … with
+   * session overview open can sometimes push the X button offscreen to the right".
+   * MEASURED: a canvas dragged to 760 px stayed 760 px as the window narrowed, and
+   * at 980 px the rail ran to 1032 with its close button at 1028, off the edge. The
+   * cap now leaves the sidebar and a chat column of CANVAS_CHAT_FLOOR; the shown
+   * width follows it live (CanvasTabsPanel takes the smaller of the two).
+   */
+  const room = windowWidth - (sidebarOpen ? sidebarWidth : 0) - CANVAS_CHAT_FLOOR;
+  return Math.max(CANVAS_MIN_WIDTH, Math.min(wanted, room));
 }
+
+/** The narrowest the chat column is left by a wide canvas. */
+export const CANVAS_CHAT_FLOOR = 360;
 
 export const useCanvasStore = create<CanvasUiState>((set) => ({
   sideWidth: CANVAS_DEFAULT_WIDTH,

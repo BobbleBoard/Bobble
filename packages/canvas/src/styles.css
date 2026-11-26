@@ -709,10 +709,14 @@
 
 .pd-canvas-tab-close {
   display: inline-flex;
+  /* A square, always (the user, 2026-11-25: "X button on tabs should be even width and
+     height hover"): never squeezed by a crowded strip. */
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 18px;
   height: 18px;
+  aspect-ratio: 1;
   border: none;
   border-radius: var(--pd-radius-sm);
   background: none;

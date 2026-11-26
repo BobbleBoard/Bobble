@@ -408,8 +408,16 @@ export function ChatApp({
   }, []);
   // How far the canvas may go depends on whether the sidebar is taking its share.
   useEffect(() => {
-    const apply = (): void =>
-      useCanvasStore.getState().setMaxWidth(canvasMaxWidth(sidebarOpen, window.innerWidth));
+    const apply = (): void => {
+      const side = Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue('--pd-sidebar-width'),
+      );
+      useCanvasStore
+        .getState()
+        .setMaxWidth(
+          canvasMaxWidth(sidebarOpen, window.innerWidth, Number.isFinite(side) ? side : 272),
+        );
+    };
     apply();
     window.addEventListener('resize', apply);
     return () => window.removeEventListener('resize', apply);
