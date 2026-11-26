@@ -35,6 +35,7 @@ import './image-viewer.css';
 import { sayIfRaw } from '@bobble/shared';
 import {
   Button,
+  Glyph,
   IconChat,
   IconCheck,
   IconClose,
@@ -82,6 +83,7 @@ import {
   useImageEdits,
 } from './image-edits-store';
 import { ModuleCard } from './ModuleCard';
+import { MarkupLayer } from './markup/MarkupLayer';
 import { copyFile, exportFile, revealFile, startFileDrag } from './media-actions';
 import { PendingMediaCard } from './PendingMediaCard';
 import { editsWithImageModel, type PictureOrigin, pictureOrigin } from './picture-origin';
@@ -138,6 +140,8 @@ export function ImageViewer({ item, onClose, origin, facts }: ImageViewerProps):
   const pictureRef = useRef<HTMLImageElement>(null);
   const roomRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  /* Markup and comment, one tool in the rail (the user, 2026-11-23). */
+  const [markup, setMarkup] = useState(false);
 
   /*
    * THE PICTURE GETS WHAT THE BAR LEAVES. The bar is not one height: the image
@@ -166,14 +170,39 @@ export function ImageViewer({ item, onClose, origin, facts }: ImageViewerProps):
   }, []);
 
   return (
-    <ExpandedScrim label={item.name} onClose={onClose} testid="image-viewer" layout="room">
+    <ExpandedScrim
+      label={item.name}
+      /* Marking up, a click beside the picture is a slip of the pen, not "close":
+         it would throw the marks away (SEEN: the picture slid over for the notes,
+         and the next click landed on the ground). Close and Esc still leave. */
+      onClose={markup ? () => undefined : onClose}
+      testid="image-viewer"
+      layout="room"
+    >
       <div
         ref={roomRef}
         className="pd-viewer"
         data-history={listed.length > 1 ? 'true' : undefined}
+        data-notes={markup ? 'true' : undefined}
       >
-        <ViewerTools item={item} current={current} onClose={onClose} />
+        <ViewerTools
+          item={item}
+          current={current}
+          onClose={onClose}
+          markup={markup}
+          onMarkup={() => setMarkup((on) => !on)}
+        />
         <ViewerStage original={original} current={current} pictureRef={pictureRef} />
+        {markup && job === null ? (
+          <MarkupLayer
+            key={current.path}
+            picture={pictureRef}
+            room={roomRef}
+            source={{ path: current.path, name: current.name }}
+            onExit={() => setMarkup(false)}
+            onAttached={onClose}
+          />
+        ) : null}
         {listed.length > 1 ? (
           <ViewerHistory
             versions={listed}
@@ -218,10 +247,15 @@ function ViewerTools({
   item,
   current,
   onClose,
+  markup,
+  onMarkup,
 }: {
   item: ThreadMediaItem;
   current: ImageVersion;
   onClose: () => void;
+  /** Markup is on: the tool is lit. */
+  markup: boolean;
+  onMarkup: () => void;
 }): JSX.Element {
   const { copied, copy } = useCopyFeedback();
   const setModality = useModalityStore((s) => s.setView);
@@ -259,6 +293,14 @@ function ViewerTools({
           <IconFolder size={17} />
         </Tool>
         <span className="tp-float-sep" aria-hidden="true" />
+        <Tool
+          label={markup ? 'Stop marking up' : 'Markup and comment'}
+          testid="viewer-markup"
+          pressed={markup}
+          onClick={onMarkup}
+        >
+          <Glyph name="markup" size={17} />
+        </Tool>
         <Tool
           label="Send to chat"
           testid="viewer-send-chat"
@@ -302,11 +344,14 @@ function Tool({
   label,
   testid,
   onClick,
+  pressed,
   children,
 }: {
   label: string;
   testid: string;
   onClick: () => void;
+  /** A tool that stays on (Markup): lit while it is. */
+  pressed?: boolean;
   children: ReactNode;
 }): JSX.Element {
   return (
@@ -316,6 +361,7 @@ function Tool({
         className="tp-float-btn pd-focusable"
         data-testid={testid}
         aria-label={label}
+        {...(pressed !== undefined ? { 'aria-pressed': pressed, 'data-active': pressed } : {})}
         onClick={onClick}
       >
         {children}

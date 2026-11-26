@@ -35,6 +35,7 @@ import type { ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CHROME_LEFT, TOP_BAR_HEIGHT } from '../../electron/window-chrome';
 import { conversationNameFrom } from '../../electron/workspace/project-dir';
+import { PictureMenu } from '../media/PictureMenu';
 import { lazyRoute } from '../RouteBoundary';
 import type { SettingsSection } from '../settings/SettingsView';
 import {
@@ -1322,6 +1323,8 @@ export function ChatApp({
             <WhyQueuedModal />
             <ToastHost />
             <WindowDropOverlay />
+            {/* Right-click a picture anywhere: Copy, Attach in chat. */}
+            <PictureMenu />
           </div>
         </OpenUrlProvider>
       </SiteIconProvider>

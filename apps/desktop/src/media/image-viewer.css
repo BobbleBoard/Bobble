@@ -214,3 +214,196 @@ body[data-media-expanded="true"] .pd-menu {
     transition: none;
   }
 }
+
+/* ── markup and comment (markup/MarkupLayer.tsx) ──────────────────────── */
+/* The rail's tool that stays on, lit while it is. */
+.pd-viewer-tools .tp-float-btn[data-active="true"] {
+  background: var(--pd-accent-subtle);
+  color: var(--pd-accent-primary);
+}
+/* The tools, in the title strip's middle: one pill, the studio's float. */
+.pd-markup-bar {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--pd-border-default);
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-bg-raised);
+  box-shadow: var(--pd-shadow-popover);
+  transform: translateX(-50%);
+  -webkit-app-region: no-drag;
+  animation: pd-dialog-in var(--pd-duration-dialog-in) var(--pd-easing-enter);
+}
+.pd-markup-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pd-radius-full);
+  background: transparent;
+  color: var(--pd-text-icon, var(--pd-text-primary));
+  cursor: pointer;
+  transition: background var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-markup-btn:hover:not(:disabled) {
+  background: var(--pd-bg-hover);
+}
+.pd-markup-btn[aria-pressed="true"] {
+  background: var(--pd-accent-subtle);
+  color: var(--pd-accent-primary);
+}
+.pd-markup-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.pd-markup-swatch {
+  width: 22px;
+  height: 22px;
+  margin: 0 3px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-swatch);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+}
+.pd-markup-swatch[aria-pressed="true"] {
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.12),
+    0 0 0 2px var(--pd-bg-raised),
+    0 0 0 3.5px var(--pd-text-primary);
+}
+.pd-markup-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--pd-border-default);
+}
+.pd-markup-attach {
+  margin: 0 2px 0 4px;
+  border-radius: var(--pd-radius-full);
+}
+/* The marks: the picture's own box, drawn in its pixels. */
+.pd-markup-layer {
+  position: absolute;
+  z-index: 2;
+  cursor: crosshair;
+  touch-action: none;
+}
+.pd-markup-layer[data-tool="text"] {
+  cursor: text;
+}
+.pd-markup-layer svg {
+  display: block;
+  overflow: visible;
+}
+.pd-markup-words {
+  position: absolute;
+  z-index: 4;
+  min-width: 140px;
+  padding: 2px 6px;
+  border: 1px dashed var(--pd-accent-primary);
+  border-radius: var(--pd-radius-xs);
+  background: color-mix(in srgb, var(--pd-bg-raised) 70%, transparent);
+  font: 600 16px var(--pd-font-sans);
+  outline: none;
+}
+/* The notes: numbered like their pins, at the right. */
+.pd-markup-notes {
+  position: absolute;
+  top: 60px;
+  right: 22px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 260px;
+  padding: 10px;
+  border: 1px solid var(--pd-border-default);
+  border-radius: var(--pd-radius-lg);
+  background: var(--pd-bg-raised);
+  box-shadow: var(--pd-shadow-popover);
+}
+.pd-markup-notes-title {
+  padding: 0 4px 4px;
+  color: var(--pd-text-secondary);
+  font-size: var(--pd-font-size-footnote);
+  font-weight: var(--pd-font-weight-semibold);
+}
+.pd-markup-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pd-markup-note-n {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--pd-radius-full);
+  background: #4152f5;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.pd-markup-note-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--pd-radius-xs);
+  background: transparent;
+  color: var(--pd-text-primary);
+  font: inherit;
+  font-size: var(--pd-font-size-footnote);
+  outline: none;
+}
+.pd-markup-note-input:hover,
+.pd-markup-note-input:focus {
+  border-color: var(--pd-border-default);
+  background: var(--pd-bg-inset);
+}
+.pd-markup-note-drop {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pd-radius-full);
+  background: transparent;
+  color: var(--pd-text-muted);
+  cursor: pointer;
+}
+.pd-markup-note-drop:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+/* The notes list takes the right side the way the History card does, for as long
+   as markup is on: the picture moves over once, rather than sitting under it. */
+.pd-viewer[data-notes="true"] {
+  --pd-viewer-shift: calc((260px + 44px - var(--pd-viewer-side)) / 2);
+}
+.pd-viewer[data-notes="true"] .pd-viewer-stage {
+  right: calc(260px + 44px);
+}
+.pd-markup-notes-empty {
+  margin: 0;
+  padding: 2px 4px 4px;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+}
