@@ -53,6 +53,16 @@ export function visualSrc(v: ChainVisual): string {
   return v.src ?? pdFileUrl(v.path);
 }
 
+/**
+ * One picture's identity: its path, and which version of it when the step carried the
+ * picture itself. MEASURED 2026-11-25 (the user, D9): a model re-rendered `shot.png`
+ * four times; keyed by path, the four were one entry, so the row's thumbnail showed
+ * the version that step saw and the lightbox opened another (an early blank render).
+ */
+export function visualKey(v: ChainVisual): string {
+  return v.src === undefined ? v.path : `${v.path}#${v.src.length}:${v.src.slice(-48)}`;
+}
+
 /** Files a chain can show as a picture. */
 export const VISUAL_EXT = /\.(png|jpe?g|gif|webp|svg|avif|heic)$/i;
 
@@ -246,7 +256,7 @@ export function ChainThumbs({ items: all }: { items: readonly ChainVisual[] }): 
   const open = useLightboxStore((s) => s.open);
   // A picture that will not load (moved, deleted) is left out, not drawn broken.
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
-  const items = all.filter((v) => !failed.has(v.path));
+  const items = all.filter((v) => !failed.has(visualKey(v)));
   if (items.length === 0) return null;
   const shown = items.slice(0, MAX_THUMBS);
   const more = items.length - shown.length;
@@ -254,11 +264,11 @@ export function ChainThumbs({ items: all }: { items: readonly ChainVisual[] }): 
     <div className="pd-chain-thumbs" data-testid="chain-thumbs">
       {shown.map((v, i) => (
         <Thumb
-          key={v.path}
+          key={visualKey(v)}
           visual={v}
           className="pd-chain-thumb"
           onOpen={() => open(items, i)}
-          onError={() => setFailed((f) => new Set(f).add(v.path))}
+          onError={() => setFailed((f) => new Set(f).add(visualKey(v)))}
         />
       ))}
       {more > 0 ? (
@@ -290,11 +300,11 @@ export function ChainRowThumbs({
     <div className="pd-chain-row-thumbs" data-testid="chain-row-thumbs">
       {items.map((v) => (
         <Thumb
-          key={v.path}
+          key={visualKey(v)}
           visual={v}
           className="pd-chain-row-thumb"
           onOpen={() => {
-            const at = all.findIndex((a) => a.path === v.path);
+            const at = all.findIndex((a) => visualKey(a) === visualKey(v));
             open(at === -1 ? items : all, at === -1 ? items.indexOf(v) : at);
           }}
         />
@@ -446,7 +456,7 @@ export function ImageLightbox(): JSX.Element | null {
       </button>
       <div className="pd-lightbox-track" data-dim="true">
         {shown.map(({ v, slot }) => {
-          const size = fitSize(sizes[v.path], maxW, maxH);
+          const size = fitSize(sizes[visualKey(v)], maxW, maxH);
           const x = slotX(slot, size, vp.w);
           const style = {
             width: size.w,
@@ -459,7 +469,7 @@ export function ImageLightbox(): JSX.Element | null {
           // a button laid over it.
           return (
             <div
-              key={v.path}
+              key={visualKey(v)}
               className={`pd-lightbox-slide${slot === 0 ? ' pd-lightbox-current' : ' pd-lightbox-peek'}`}
               data-slot={slot}
               data-testid={slot === 0 ? 'lightbox-current' : undefined}
@@ -472,7 +482,7 @@ export function ImageLightbox(): JSX.Element | null {
                 alt={slot === 0 ? v.name : ''}
                 data-testid={slot === 0 ? 'lightbox-img' : undefined}
                 draggable={false}
-                onLoad={onLoad(v.path)}
+                onLoad={onLoad(visualKey(v))}
               />
               {near ? (
                 <button

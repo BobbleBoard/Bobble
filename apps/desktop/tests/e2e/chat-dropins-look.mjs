@@ -170,6 +170,39 @@ const messages = [
   },
 ];
 
+/* D9 (2026-11-25): the same file read twice, re-rendered in between: first a blank page,
+   then the chart. Each read carries the picture the model saw. */
+const shotPath = path.join(dir, 'shot.png');
+const dataUri = (paint) => `data:image/png;base64,${png(320, 180, paint).toString('base64')}`;
+const blankShot = dataUri(() => [250, 249, 247]);
+const chartShot = dataUri((x, y) =>
+  x % 48 < 22 && y > 160 - ((x * 7) % 110) ? [110, 110, 118] : [250, 249, 247],
+);
+messages
+  .find((m) => m.id === 'a1')
+  .blocks.push(
+    { type: 'toolCall', id: 'c5', name: 'read', arguments: { path: shotPath } },
+    { type: 'toolCall', id: 'c6', name: 'read', arguments: { path: shotPath } },
+  );
+messages.splice(
+  messages.findIndex((m) => m.id === 'a2'),
+  0,
+  ...[
+    ['c5', blankShot],
+    ['c6', chartShot],
+  ].map(([id, img], i) => ({
+    kind: 'toolResult',
+    id: `tr-a1-${id}`,
+    toolCallId: id,
+    assistantId: 'a1',
+    toolName: 'read',
+    text: `${shotPath} — a picture, below.`,
+    images: [img],
+    isError: false,
+    timestamp: 15 + i,
+  })),
+);
+
 const out = process.env.SHOT_DIR ?? '.';
 const { page, check, shot, finish } = await launchApp('chat-dropins', {
   env: { HOME: home, PI_E2E_NO_SERVER: '1' },
@@ -303,6 +336,22 @@ try {
   check(closing === 'closing', `D7: a click under the picture starts the close (${closing})`);
   await sleep(400);
   check((await page.$('[data-testid="lightbox"]')) === null, 'D7: and it is gone after the close');
+
+  // D9: the second read of shot.png opens the picture that read carried, not the first.
+  const shots = await page.$$('[data-testid="chain-row-thumb"][title="shot.png"]');
+  check(shots.length === 2, `D9: both reads of shot.png have their own thumbnail (${shots.length})`);
+  const last = shots.at(-1);
+  if (last !== undefined) {
+    await last.click();
+    await sleep(500);
+    const shown = await page.evaluate(
+      () => document.querySelector('.pd-lightbox-current img')?.getAttribute('src') ?? null,
+    );
+    await shot('d9-second-read-opened');
+    check(shown === chartShot, 'D9: the lightbox shows the version that read carried (the chart)');
+    await page.keyboard.press('Escape');
+    await sleep(300);
+  }
 } finally {
   await finish();
 }

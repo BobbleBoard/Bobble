@@ -30,7 +30,7 @@ import type { PresentedRecord } from '../state/present-store';
 import { segmentGroup } from './activity-mapping';
 import { InlineArtifact } from './canvas/InlineArtifacts';
 import { withViewTransition } from './canvas/view-transition';
-import { ChainRowThumbs, type ChainVisual, VISUAL_EXT } from './chain-visuals';
+import { ChainRowThumbs, type ChainVisual, VISUAL_EXT, visualKey } from './chain-visuals';
 import { liveSource, pendingDiagramArgs } from './diagram-stream';
 import { useGeneratingJob, useModel3dLive } from './GeneratingMedia';
 import { jobSamples, recordJobDuration } from './job-history';
@@ -644,8 +644,10 @@ export function AssistantGroup({
               name: name ?? path.split('/').pop() ?? path,
               ...(src !== undefined ? { src } : {}),
             };
-            if (!visualPaths.has(path)) {
-              visualPaths.add(path);
+            // Each version a step carried is its own picture (visualKey).
+            const key = visualKey(v);
+            if (!visualPaths.has(key)) {
+              visualPaths.add(key);
               visuals.push(v);
             }
             return v;
