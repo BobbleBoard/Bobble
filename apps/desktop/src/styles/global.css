@@ -12595,31 +12595,6 @@ button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
 .pd-permission-caret {
   color: var(--pd-text-muted);
 }
-.pd-menu.pd-permission-menu {
-  min-width: 340px;
-}
-.pd-permission-blank {
-  display: inline-block;
-  width: 14px;
-}
-.pd-permission-row {
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-  align-items: baseline;
-  gap: 8px;
-}
-.pd-permission-name {
-  flex: none;
-  color: var(--pd-text-primary);
-}
-.pd-permission-line {
-  overflow: hidden;
-  color: var(--pd-text-muted);
-  font-size: var(--pd-font-size-caption);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* The engine was away and is being started: the line says so, with its spinner
    (TurnProblemCard's own retry, 2026-11-25). */

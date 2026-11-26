@@ -25,7 +25,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
   EffortSlider,
   IconCheck,
@@ -311,7 +310,7 @@ function ContextRegion() {
 }
 
 /**
- * LEFT, after the folder: the permission mode, as Claude's input bar has it (the user,
+ * RIGHT, beside Effort: the permission mode, as Claude's input bar has it (the user,
  * 2026-11-23: "permission mode in the bottom bar, like Claude's menu (Auto · Manual ·
  * Accept edits · Plan · Bypass, numbered, one line each)"). The chip names the mode;
  * the menu lists the five, each with what it does on the same line and its number,
@@ -338,33 +337,35 @@ function PermissionRegion() {
           </button>
         </DropdownMenuTrigger>
       </Tooltip>
+      {/* The model menu's recipe (pd-qm): its width, a name over a smaller line,
+          and on the right the tick of the one in use or the row's number, which
+          picks it while the menu is open (the user, 2026-11-25). */}
       <DropdownMenuContent
         side="top"
-        align="start"
+        align="end"
         sideOffset={8}
-        className="pd-permission-menu"
+        className="pd-menu--instant pd-qm pd-permission-menu"
         data-testid="composer-permission-menu"
       >
-        <DropdownMenuLabel>Permissions</DropdownMenuLabel>
         {PERMISSION_CHOICES.map((c, i) => (
           <DropdownMenuItem
             key={c.mode}
             data-testid={`composer-permission-${c.mode}`}
             data-current={c.mode === mode || undefined}
+            description={c.line}
             shortcut={String(i + 1)}
-            icon={
-              c.mode === mode ? (
-                <IconCheck size={14} />
-              ) : (
-                <span className="pd-permission-blank" aria-hidden="true" />
-              )
+            hint={
+              <span className="pd-qm-tick" data-on={c.mode === mode} aria-hidden="true">
+                {c.mode === mode ? (
+                  <IconCheck size={14} />
+                ) : (
+                  <span className="pd-qm-key">{i + 1}</span>
+                )}
+              </span>
             }
             onSelect={() => void update({ permissionMode: c.mode })}
           >
-            <span className="pd-permission-row">
-              <span className="pd-permission-name">{c.name}</span>
-              <span className="pd-permission-line">{c.line}</span>
-            </span>
+            {c.name}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
@@ -468,7 +469,6 @@ export function ComposerBar({ modelChip }: { modelChip?: ReactNode } = {}) {
     <div className="pd-composer-bar" data-testid="composer-bar">
       <div className="pd-composer-bar-left">
         <ProjectRegion />
-        <PermissionRegion />
         {/* What ELSE the model was told, next to the folder it was told it
             about. Absent when the project has no instruction files. */}
         <InstructionsChip />
@@ -480,6 +480,7 @@ export function ComposerBar({ modelChip }: { modelChip?: ReactNode } = {}) {
       <div className="pd-composer-bar-right">
         <ContextRegion />
         {modelChip}
+        <PermissionRegion />
         <EffortRegion />
       </div>
     </div>

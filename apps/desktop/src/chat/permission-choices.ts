@@ -18,8 +18,8 @@ export interface PermissionChoice {
 export const PERMISSION_CHOICES: readonly PermissionChoice[] = [
   { mode: 'reviewer', name: 'Auto', line: 'Asks before risky commands' },
   { mode: 'review-all', name: 'Manual', line: 'Asks before every action' },
-  { mode: 'accept-edits', name: 'Accept edits', line: 'Edits files freely, asks before commands' },
-  { mode: 'plan', name: 'Plan', line: 'Reads and plans, changes nothing' },
+  { mode: 'accept-edits', name: 'Accept edits', line: 'Edits freely, commands ask' },
+  { mode: 'plan', name: 'Plan', line: 'Reads and plans only' },
   { mode: 'bypass', name: 'Bypass', line: 'Runs everything without asking' },
 ];
 
