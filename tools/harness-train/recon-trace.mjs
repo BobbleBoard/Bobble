@@ -565,6 +565,7 @@ if (cmd === 'build') {
   const chatRoot = path.join(home, 'Bobble', slug);
   const newCwd = path.join(home, 'Bobble');
   const oldCwd = entries[0]?.cwd;
+  const testHome = oldCwd !== undefined && path.basename(oldCwd) === 'Bobble' ? path.dirname(oldCwd) : undefined;
   const rewrite = (s) => {
     let t = s;
     for (const [from, to] of [
@@ -572,6 +573,10 @@ if (cmd === 'build') {
       [oldRoot?.replace(/^\/private/, ''), chatRoot],
       [oldCwd, newCwd],
       [oldCwd?.replace(/^\/private/, ''), newCwd],
+      /* The run's test home itself, one above its Bobble folder (MEASURED 2026-11-26:
+         the 9-second ad cd'd to …/pd-home-deep-tasks-…/ to find its own folder). */
+      [testHome, home],
+      [testHome?.replace(/^\/private/, ''), home],
       /* The machine's own home, where a run reached past its test home (the motion CLI
          lives in the real ~/.cache; a teacher ran `which motion` and cd'd there). A trace
          built for another home names that home instead (lt-clean-bar, 2026-11-26). */
