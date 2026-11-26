@@ -82,8 +82,16 @@ const pad = (n) => String(n).padStart(3, '0');
  * cut, so it can compare with the hidden pictures there. An aside left open runs to
  * the end of the part. Returns the cleaned text and how many asides went.
  */
+/* The server's thinking cap closes a long thought with a line of its own (Strata's, and
+   the app's REASONING_BUDGET_MESSAGE): not the model's words, and a student that learns
+   them says them unprompted. MEASURED (staged r2): 4 of 20 thoughts. */
+const CAP_LINES = [
+  /\s*I have thought about this long enough; time to give my answer\.\s*/g,
+  /\s*Okay, I've been thinking about this for a long while now\. I have enough to go on, so I'll stop here and act on the best plan I have\.\s*/g,
+];
 export function stripAsides(t) {
   let n = 0;
+  for (const r of CAP_LINES) t = t.replace(r, '\n');
   const out = t
     .replace(/<aside>[\s\S]*?(?:<\/aside>|$)/gi, () => {
       n += 1;
@@ -248,7 +256,15 @@ if (cmd === 'scan') {
   const entries = readSession(sessionFile);
   const a = analyse(entries);
   mkdirSync(out, { recursive: true });
+  const resultOf = new Map(
+    entries.filter((e) => e.message?.role === 'toolResult').map((e) => [e.message.toolCallId, textOf(e.message.content)]),
+  );
   for (const [i, s] of a.steps.entries()) {
+    if (s.calls.length)
+      writeFileSync(
+        path.join(out, `${pad(i)}.results.txt`),
+        s.calls.map((c) => `## ${c.name}\n${(resultOf.get(c.id) ?? '(no result)').slice(0, 2000)}`).join('\n\n'),
+      );
     if (s.think) writeFileSync(path.join(out, `${pad(i)}.think.md`), s.think);
     if (s.text) writeFileSync(path.join(out, `${pad(i)}.text.md`), s.text);
     if (s.calls.length) writeFileSync(path.join(out, `${pad(i)}.calls.json`), JSON.stringify(s.calls, null, 1));
@@ -275,13 +291,16 @@ While working, the agent was secretly given extra material that will NOT be in t
 3. Where the agent says it looked at pictures of the finished version, make it about its own render if the notes show it rendered and looked; otherwise make it a plain design decision.
 4. Add no new facts, numbers, plans or file names: only what is already in the notes or in the tool calls shown below.
 5. Keep everything else exactly: same words, order, language, tone and roughly the same length. Do not summarise, do not add commentary.
-6. If nothing natural is left, write one short sentence about what the agent does next (from the tool calls).
+6. Also delete reactions to errors, results, files or pictures that the earlier steps (shown) do not contain: they came from hidden steps.
+7. If nothing natural is left, write one short sentence about what the agent does next (from the tool calls).
 
 Output only the edited notes, nothing else.`;
 
 const JUDGE_RULES = `You check one step of an AI agent's working notes for a training dataset. The dataset example contains only the person's request and what the agent's own tools returned. While working, the agent was secretly given extra material: a plan of the piece, exact values, a finished version and pictures of it.
 
 Answer LEAK if the notes refer to, quote from, or rely on that hidden material: they mention a reference, plan, spec, brief, finished/final/original version, target, pictures of the result, stages, matching files, or being told or given something; or they state facts about how the result "is" or "should be" built as if already known (rather than deciding or discovering them). Answer CLEAN if every statement is a decision, a plan, or something the agent could have read from the request or its own tools.
+
+Also answer LEAK if the notes react to an error, a result, a file or a picture that is not in what the agent's earlier steps (shown) did and saw: that came from hidden steps (for example "PIL is not installed" when no such error is shown, or describing a picture the shown steps never opened). Things the agent decides or plans are fine.
 
 Reply with exactly one line: "CLEAN", or "LEAK: <the shortest quote that leaks>".`;
 
@@ -316,6 +335,30 @@ if (cmd === 'edit') {
   /* THE JUDGE: the regex sees words; a leak can be a thought with none of them ("the
      container is scaled up 1.15, so…" said as knowledge). Every thinking and text part
      the regex passed is read by the teacher model, which quotes any leak. */
+  const read = (f) => (existsSync(path.join(out, f)) ? readFileSync(path.join(out, f), 'utf8') : '');
+  /** The two kept steps before this one: what the agent did and saw, as the example shows it. */
+  const earlier = (step) => {
+    const parts = [];
+    for (const k of [step - 2, step - 1]) {
+      if (k < 0) continue;
+      const calls = read(`${pad(k)}.calls.json`);
+      const shown = calls
+        ? JSON.parse(calls)
+            .map((c) => `${c.name} ${JSON.stringify(c.arguments ?? {}).slice(0, 300)}`)
+            .join('\n')
+        : '(no tool calls)';
+      parts.push(`Step ${k}: calls\n${shown}\nresults\n${read(`${pad(k)}.results.txt`).slice(0, 1500) || '(none)'}`);
+    }
+    return parts.join('\n\n') || '(this is the first step)';
+  };
+  const judge = async (step, t) =>
+    callModel(
+      endpoint,
+      model,
+      key,
+      JUDGE_RULES,
+      `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlier(step)}\n\nThe notes:\n<<<\n${t.slice(0, 12000)}\n>>>`,
+    );
   const flagged = new Set(leaks.map((l) => `${l.step}.${l.part}`));
   const judged = [];
   for (const f of readdirSync(out).filter((n) => /^\d{3}\.(think|text)\.md$/.test(n)).sort()) {
@@ -324,7 +367,7 @@ if (cmd === 'edit') {
     if (flagged.has(`${step}.${part}`)) continue;
     const t = readFileSync(path.join(out, f), 'utf8');
     if (t.trim().length < 20) continue;
-    const verdict = await callModel(endpoint, model, key, JUDGE_RULES, `The person's request:\n${prompt}\n\nThe notes:\n<<<\n${t.slice(0, 12000)}\n>>>`);
+    const verdict = await judge(step, t);
     const leak = /^LEAK/i.test(verdict.trim());
     judged.push({ step, part, leak, verdict: verdict.slice(0, 300) });
     if (leak) leaks.push({ step, id: null, part, hits: ['judge'], judge: verdict.slice(0, 300) });
@@ -345,12 +388,20 @@ if (cmd === 'edit') {
     let edited = original;
     let ok = false;
     for (let attempt = 0; attempt < 3 && !ok; attempt++) {
-      const user = `The person's request:\n${prompt}\n\nThe tool calls this step makes (for context; do not change them):\n${calls}\n\nThe notes to edit (${l.part === 'think' ? 'the agent’s private thinking' : 'what the agent says to the person'}):\n<<<\n${attempt === 0 ? original : edited}\n>>>`;
+      const user = `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlier(l.step)}\n\nThe tool calls this step makes (for context; do not change them):\n${calls}\n\nThe notes to edit (${l.part === 'think' ? 'the agent’s private thinking' : 'what the agent says to the person'}):\n<<<\n${attempt === 0 ? original : edited}\n>>>`;
       edited = await callModel(endpoint, model, key, EDIT_RULES, user);
       edited = edited.replace(/^<<<\n?|\n?>>>$/g, '').trim();
-      ok = edited.length > 0 && !LEAK.test(edited);
+      // The words AND the judge: a rewrite can keep a leak in other words.
+      ok = edited.length > 0 && !LEAK.test(edited) && /^CLEAN/i.test((await judge(l.step, edited)).trim());
     }
     if (!existsSync(`${file}.orig`)) writeFileSync(`${file}.orig`, original);
+    /* Thinking that will not come clean goes: a step may have none, and a leak is worse
+       than a gap. What the agent SAYS is left for review by hand (unresolved.json). */
+    if (!ok && l.part === 'think') {
+      edited = '';
+      ok = true;
+      log.push({ step: l.step, part: l.part, dropped: true });
+    }
     writeFileSync(file, edited);
     log.push({ step: l.step, part: l.part, before: original.length, after: edited.length, clean: ok });
     if (!ok) unresolved.push({ ...l, why: 'still flagged after 3 edits', hits: [...edited.matchAll(new RegExp(LEAK.source, 'gi'))].map((h) => h[0]) });
