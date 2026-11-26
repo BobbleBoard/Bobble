@@ -475,7 +475,12 @@ try {
       await page.setInputFiles('input[type="file"]', task.attach);
       await sleep(1500);
     }
-    await page.keyboard.type(task.prompt);
+    /* A request on several lines (a film's beat list) is typed as a person types it:
+       Shift+Enter between lines. Typed whole, each line break sent a message. */
+    for (const [i, line] of task.prompt.split('\n').entries()) {
+      if (i > 0) await page.keyboard.press('Shift+Enter');
+      await page.keyboard.type(line);
+    }
     await page.keyboard.press('Enter');
     const t0 = Date.now();
     // The prompt reached the chat (a held or unsent prompt is not a model failure).

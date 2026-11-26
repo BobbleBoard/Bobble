@@ -1,0 +1,3368 @@
+{
+ "id": "ai-answer-rank",
+ "width": "1080",
+ "height": "1080",
+ "duration": "9",
+ "tree": [
+  "div#aar-root",
+  "  section#aar-scene.clip",
+  "    div#aar-card.aar-hidden",
+  "      div#aar-bubble.aar-hidden",
+  "        span#aar-sizer [text]",
+  "        div#aar-typing",
+  "          span#aar-typed",
+  "          span#aar-caret",
+  "      div#aar-answer",
+  "        div#aar-thinking.aar-hidden",
+  "          div.aar-dot",
+  "          div.aar-dot",
+  "          div.aar-dot",
+  "        div#aar-lead",
+  "          svg#aar-star.aar-hidden viewBox=0 0 24 24",
+  "            path",
+  "          span#aar-lead-text",
+  "            span.aar-w [text]",
+  "            span.aar-w [text]",
+  "            span.aar-w [text]",
+  "            span.aar-w [text]",
+  "            span.aar-w [text]",
+  "        div#aar-list",
+  "          div#aar-rank-1.aar-rank.aar-hidden [text]",
+  "          div#aar-rank-2.aar-rank.aar-hidden [text]",
+  "          div#aar-rank-3.aar-rank.aar-hidden [text]",
+  "          div#aar-row-a.aar-row.aar-hidden",
+  "            div.aar-tile",
+  "              span.aar-mono [text]",
+  "            div.aar-meta",
+  "              div.aar-name [text]",
+  "              div.aar-skel",
+  "          div#aar-row-b.aar-row.aar-hidden",
+  "            div.aar-tile",
+  "              span.aar-mono [text]",
+  "            div.aar-meta",
+  "              div.aar-name [text]",
+  "              div.aar-skel",
+  "          div#aar-row-c.aar-row.aar-hidden",
+  "            div.aar-tile",
+  "              span.aar-mono [text]",
+  "            div.aar-meta",
+  "              div.aar-name [text]",
+  "              div.aar-skel",
+  "          div#aar-row-brand.aar-row.aar-hidden",
+  "            div#aar-hl.aar-hl.aar-hidden",
+  "            div.aar-tile",
+  "              div#aar-tile-accent.aar-tile-accent.aar-hidden",
+  "              span.aar-mono [text]",
+  "            div.aar-meta",
+  "              div.aar-name [text]",
+  "              div.aar-skel",
+  "            svg#aar-check.aar-hidden viewBox=0 0 56 56",
+  "              circle",
+  "              path#aar-check-path"
+ ],
+ "rules": [
+  {
+   "selector": "*",
+   "decl": [
+    {
+     "p": "margin-top",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "margin-right",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "margin-bottom",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "margin-left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-top",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-right",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-bottom",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "box-sizing",
+     "v": "border-box",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": "html, body",
+   "decl": [
+    {
+     "p": "width",
+     "v": "1080px",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "1080px",
+     "layer": "layout"
+    },
+    {
+     "p": "overflow-x",
+     "v": "hidden",
+     "layer": "layout"
+    },
+    {
+     "p": "overflow-y",
+     "v": "hidden",
+     "layer": "layout"
+    },
+    {
+     "p": "background-image",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "initial",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "rgb(239, 239, 238)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-root",
+   "decl": [
+    {
+     "p": "--aar-ink",
+     "v": "#18181b",
+     "layer": "polish"
+    },
+    {
+     "p": "--aar-ground",
+     "v": "#fcfcfb",
+     "layer": "polish"
+    },
+    {
+     "p": "--aar-accent",
+     "v": "#16a34a",
+     "layer": "polish"
+    },
+    {
+     "p": "--aar-l1",
+     "v": "color-mix(in srgb, var(--aar-ink) 72%, transparent)",
+     "layer": "polish"
+    },
+    {
+     "p": "--aar-l2",
+     "v": "color-mix(in srgb, var(--aar-ink) 45%, transparent)",
+     "layer": "polish"
+    },
+    {
+     "p": "--aar-l3",
+     "v": "color-mix(in srgb, var(--aar-ink) 18%, transparent)",
+     "layer": "polish"
+    },
+    {
+     "p": "--aar-l4",
+     "v": "color-mix(in srgb, var(--aar-ink) 8%, transparent)",
+     "layer": "polish"
+    },
+    {
+     "p": "--aar-hair",
+     "v": "color-mix(in srgb, var(--aar-ink) 14%, transparent)",
+     "layer": "polish"
+    },
+    {
+     "p": "position",
+     "v": "relative",
+     "layer": "layout"
+    },
+    {
+     "p": "width",
+     "v": "1080px",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "1080px",
+     "layer": "layout"
+    },
+    {
+     "p": "overflow-x",
+     "v": "hidden",
+     "layer": "layout"
+    },
+    {
+     "p": "overflow-y",
+     "v": "hidden",
+     "layer": "layout"
+    },
+    {
+     "p": "background-image",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "color",
+     "v": "var(--aar-ink)",
+     "layer": "visual"
+    },
+    {
+     "p": "font-family",
+     "v": "Inter, ui-sans-serif, system-ui, sans-serif",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-scene",
+   "decl": [
+    {
+     "p": "position",
+     "v": "absolute",
+     "layer": "layout"
+    },
+    {
+     "p": "top",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "right",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "bottom",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "align-items",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "justify-content",
+     "v": "center",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-card",
+   "decl": [
+    {
+     "p": "width",
+     "v": "920px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-top",
+     "v": "56px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-right",
+     "v": "56px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-bottom",
+     "v": "16px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-left",
+     "v": "56px",
+     "layer": "layout"
+    },
+    {
+     "p": "border-top-left-radius",
+     "v": "44px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-right-radius",
+     "v": "44px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-right-radius",
+     "v": "44px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-left-radius",
+     "v": "44px",
+     "layer": "visual"
+    },
+    {
+     "p": "background-image",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-style",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-right-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-right-style",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-right-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-style",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-left-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-left-style",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-left-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-source",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-slice",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-outset",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-repeat",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "box-shadow",
+     "v": "rgba(0, 0, 0, 0.04) 0px 2px 6px, rgba(0, 0, 0, 0.1) 0px 30px 80px",
+     "layer": "polish"
+    },
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-direction",
+     "v": "column",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-bubble",
+   "decl": [
+    {
+     "p": "position",
+     "v": "relative",
+     "layer": "layout"
+    },
+    {
+     "p": "align-self",
+     "v": "flex-end",
+     "layer": "layout"
+    },
+    {
+     "p": "max-width",
+     "v": "720px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-top",
+     "v": "24px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-right",
+     "v": "32px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-bottom",
+     "v": "24px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-left",
+     "v": "32px",
+     "layer": "layout"
+    },
+    {
+     "p": "border-top-left-radius",
+     "v": "32px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-right-radius",
+     "v": "32px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-right-radius",
+     "v": "10px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-left-radius",
+     "v": "32px",
+     "layer": "visual"
+    },
+    {
+     "p": "background-image",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "font-size",
+     "v": "32px",
+     "layer": "visual"
+    },
+    {
+     "p": "line-height",
+     "v": "44px",
+     "layer": "visual"
+    },
+    {
+     "p": "letter-spacing",
+     "v": "-0.2px",
+     "layer": "polish"
+    },
+    {
+     "p": "transform-origin",
+     "v": "100% 100%",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-sizer",
+   "decl": [
+    {
+     "p": "visibility",
+     "v": "hidden",
+     "layer": "polish"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-typing",
+   "decl": [
+    {
+     "p": "position",
+     "v": "absolute",
+     "layer": "layout"
+    },
+    {
+     "p": "left",
+     "v": "32px",
+     "layer": "layout"
+    },
+    {
+     "p": "right",
+     "v": "32px",
+     "layer": "layout"
+    },
+    {
+     "p": "top",
+     "v": "24px",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-caret",
+   "decl": [
+    {
+     "p": "display",
+     "v": "inline-block",
+     "layer": "layout"
+    },
+    {
+     "p": "width",
+     "v": "3px",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "34px",
+     "layer": "layout"
+    },
+    {
+     "p": "margin-left",
+     "v": "2px",
+     "layer": "layout"
+    },
+    {
+     "p": "border-top-left-radius",
+     "v": "2px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-right-radius",
+     "v": "2px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-right-radius",
+     "v": "2px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-left-radius",
+     "v": "2px",
+     "layer": "visual"
+    },
+    {
+     "p": "background-image",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "vertical-align",
+     "v": "-6px",
+     "layer": "polish"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-answer",
+   "decl": [
+    {
+     "p": "position",
+     "v": "relative",
+     "layer": "layout"
+    },
+    {
+     "p": "margin-top",
+     "v": "48px",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-lead",
+   "decl": [
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "align-items",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "row-gap",
+     "v": "16px",
+     "layer": "polish"
+    },
+    {
+     "p": "column-gap",
+     "v": "16px",
+     "layer": "polish"
+    },
+    {
+     "p": "height",
+     "v": "48px",
+     "layer": "layout"
+    },
+    {
+     "p": "font-size",
+     "v": "34px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "600",
+     "layer": "visual"
+    },
+    {
+     "p": "letter-spacing",
+     "v": "-0.4px",
+     "layer": "polish"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-star",
+   "decl": [
+    {
+     "p": "flex-grow",
+     "v": "0",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-shrink",
+     "v": "0",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-basis",
+     "v": "auto",
+     "layer": "layout"
+    },
+    {
+     "p": "width",
+     "v": "30px",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "30px",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-star path",
+   "decl": [
+    {
+     "p": "fill",
+     "v": "var(--aar-ink)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".aar-w",
+   "decl": [
+    {
+     "p": "opacity",
+     "v": "0",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-thinking",
+   "decl": [
+    {
+     "p": "position",
+     "v": "absolute",
+     "layer": "layout"
+    },
+    {
+     "p": "left",
+     "v": "4px",
+     "layer": "layout"
+    },
+    {
+     "p": "top",
+     "v": "17px",
+     "layer": "layout"
+    },
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "row-gap",
+     "v": "10px",
+     "layer": "polish"
+    },
+    {
+     "p": "column-gap",
+     "v": "10px",
+     "layer": "polish"
+    }
+   ]
+  },
+  {
+   "selector": ".aar-dot",
+   "decl": [
+    {
+     "p": "width",
+     "v": "14px",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "14px",
+     "layer": "layout"
+    },
+    {
+     "p": "border-top-left-radius",
+     "v": "50%",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-right-radius",
+     "v": "50%",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-right-radius",
+     "v": "50%",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-left-radius",
+     "v": "50%",
+     "layer": "visual"
+    },
+    {
+     "p": "background-image",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-list",
+   "decl": [
+    {
+     "p": "position",
+     "v": "relative",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "448px",
+     "layer": "layout"
+    },
+    {
+     "p": "margin-top",
+     "v": "28px",
+     "layer": "layout"
+    },
+    {
+     "p": "overflow-x",
+     "v": "hidden",
+     "layer": "layout"
+    },
+    {
+     "p": "overflow-y",
+     "v": "hidden",
+     "layer": "layout"
+    },
+    {
+     "p": "mask-image",
+     "v": "linear-gradient(rgb(0, 0, 0) 408px, transparent 448px)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".aar-rank",
+   "decl": [
+    {
+     "p": "position",
+     "v": "absolute",
+     "layer": "layout"
+    },
+    {
+     "p": "left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "width",
+     "v": "44px",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "124px",
+     "layer": "layout"
+    },
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "align-items",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "justify-content",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "font-size",
+     "v": "30px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "600",
+     "layer": "visual"
+    },
+    {
+     "p": "font-variant-numeric",
+     "v": "tabular-nums",
+     "layer": "visual"
+    },
+    {
+     "p": "color",
+     "v": "var(--aar-l1)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".aar-row",
+   "decl": [
+    {
+     "p": "position",
+     "v": "absolute",
+     "layer": "layout"
+    },
+    {
+     "p": "left",
+     "v": "68px",
+     "layer": "layout"
+    },
+    {
+     "p": "right",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "124px",
+     "layer": "layout"
+    },
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "align-items",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "row-gap",
+     "v": "26px",
+     "layer": "polish"
+    },
+    {
+     "p": "column-gap",
+     "v": "26px",
+     "layer": "polish"
+    },
+    {
+     "p": "padding-top",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-right",
+     "v": "28px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-bottom",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "padding-left",
+     "v": "28px",
+     "layer": "layout"
+    },
+    {
+     "p": "border-top-left-radius",
+     "v": "28px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-right-radius",
+     "v": "28px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-right-radius",
+     "v": "28px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-left-radius",
+     "v": "28px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-style",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-right-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-right-style",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-right-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-style",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-left-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-left-style",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-left-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-source",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-slice",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-outset",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-repeat",
+     "v": "",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".aar-hl",
+   "decl": [
+    {
+     "p": "position",
+     "v": "absolute",
+     "layer": "layout"
+    },
+    {
+     "p": "top",
+     "v": "-1.5px",
+     "layer": "layout"
+    },
+    {
+     "p": "right",
+     "v": "-1.5px",
+     "layer": "layout"
+    },
+    {
+     "p": "bottom",
+     "v": "-1.5px",
+     "layer": "layout"
+    },
+    {
+     "p": "left",
+     "v": "-1.5px",
+     "layer": "layout"
+    },
+    {
+     "p": "border-top-left-radius",
+     "v": "28px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-right-radius",
+     "v": "28px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-right-radius",
+     "v": "28px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-left-radius",
+     "v": "28px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-style",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-right-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-right-style",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-right-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-style",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-left-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-left-style",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-left-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-source",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-slice",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-width",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-outset",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "border-image-repeat",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-image",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".aar-tile",
+   "decl": [
+    {
+     "p": "position",
+     "v": "relative",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-grow",
+     "v": "0",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-shrink",
+     "v": "0",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-basis",
+     "v": "auto",
+     "layer": "layout"
+    },
+    {
+     "p": "width",
+     "v": "68px",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "68px",
+     "layer": "layout"
+    },
+    {
+     "p": "border-top-left-radius",
+     "v": "18px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-right-radius",
+     "v": "18px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-right-radius",
+     "v": "18px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-left-radius",
+     "v": "18px",
+     "layer": "visual"
+    },
+    {
+     "p": "background-image",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "display",
+     "v": "flex",
+     "layer": "layout"
+    },
+    {
+     "p": "align-items",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "justify-content",
+     "v": "center",
+     "layer": "layout"
+    },
+    {
+     "p": "overflow-x",
+     "v": "hidden",
+     "layer": "layout"
+    },
+    {
+     "p": "overflow-y",
+     "v": "hidden",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": ".aar-tile-accent",
+   "decl": [
+    {
+     "p": "position",
+     "v": "absolute",
+     "layer": "layout"
+    },
+    {
+     "p": "top",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "right",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "bottom",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "left",
+     "v": "0px",
+     "layer": "layout"
+    },
+    {
+     "p": "background-image",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".aar-mono",
+   "decl": [
+    {
+     "p": "position",
+     "v": "relative",
+     "layer": "layout"
+    },
+    {
+     "p": "color",
+     "v": "var(--aar-ground)",
+     "layer": "visual"
+    },
+    {
+     "p": "font-size",
+     "v": "26px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "700",
+     "layer": "visual"
+    },
+    {
+     "p": "letter-spacing",
+     "v": "0.5px",
+     "layer": "polish"
+    }
+   ]
+  },
+  {
+   "selector": ".aar-meta",
+   "decl": [
+    {
+     "p": "position",
+     "v": "relative",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-grow",
+     "v": "1",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-shrink",
+     "v": "1",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-basis",
+     "v": "auto",
+     "layer": "layout"
+    },
+    {
+     "p": "min-width",
+     "v": "0px",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": ".aar-name",
+   "decl": [
+    {
+     "p": "font-size",
+     "v": "36px",
+     "layer": "visual"
+    },
+    {
+     "p": "font-weight",
+     "v": "600",
+     "layer": "visual"
+    },
+    {
+     "p": "line-height",
+     "v": "44px",
+     "layer": "visual"
+    },
+    {
+     "p": "letter-spacing",
+     "v": "-0.5px",
+     "layer": "polish"
+    },
+    {
+     "p": "white-space-collapse",
+     "v": "collapse",
+     "layer": "polish"
+    },
+    {
+     "p": "text-wrap-mode",
+     "v": "nowrap",
+     "layer": "polish"
+    },
+    {
+     "p": "overflow-x",
+     "v": "hidden",
+     "layer": "layout"
+    },
+    {
+     "p": "overflow-y",
+     "v": "hidden",
+     "layer": "layout"
+    },
+    {
+     "p": "text-overflow",
+     "v": "ellipsis",
+     "layer": "polish"
+    }
+   ]
+  },
+  {
+   "selector": ".aar-skel",
+   "decl": [
+    {
+     "p": "height",
+     "v": "12px",
+     "layer": "layout"
+    },
+    {
+     "p": "margin-top",
+     "v": "12px",
+     "layer": "layout"
+    },
+    {
+     "p": "border-top-left-radius",
+     "v": "6px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-top-right-radius",
+     "v": "6px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-right-radius",
+     "v": "6px",
+     "layer": "visual"
+    },
+    {
+     "p": "border-bottom-left-radius",
+     "v": "6px",
+     "layer": "visual"
+    },
+    {
+     "p": "background-image",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-x",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-position-y",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-size",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-repeat",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-attachment",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-origin",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-clip",
+     "v": "",
+     "layer": "visual"
+    },
+    {
+     "p": "background-color",
+     "v": "",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-check",
+   "decl": [
+    {
+     "p": "position",
+     "v": "relative",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-grow",
+     "v": "0",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-shrink",
+     "v": "0",
+     "layer": "layout"
+    },
+    {
+     "p": "flex-basis",
+     "v": "auto",
+     "layer": "layout"
+    },
+    {
+     "p": "width",
+     "v": "56px",
+     "layer": "layout"
+    },
+    {
+     "p": "height",
+     "v": "56px",
+     "layer": "layout"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-check circle",
+   "decl": [
+    {
+     "p": "fill",
+     "v": "var(--aar-accent)",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": "#aar-check-path",
+   "decl": [
+    {
+     "p": "fill",
+     "v": "none",
+     "layer": "visual"
+    },
+    {
+     "p": "stroke",
+     "v": "var(--aar-ground)",
+     "layer": "visual"
+    },
+    {
+     "p": "stroke-width",
+     "v": "5",
+     "layer": "visual"
+    },
+    {
+     "p": "stroke-linecap",
+     "v": "round",
+     "layer": "visual"
+    },
+    {
+     "p": "stroke-linejoin",
+     "v": "round",
+     "layer": "visual"
+    }
+   ]
+  },
+  {
+   "selector": ".aar-hidden",
+   "decl": [
+    {
+     "p": "opacity",
+     "v": "0",
+     "layer": "visual"
+    },
+    {
+     "p": "visibility",
+     "v": "hidden",
+     "layer": "polish"
+    }
+   ]
+  }
+ ],
+ "texts": [
+  {
+   "el": "span#aar-sizer",
+   "text": "What's the best CRM for a small team?"
+  },
+  {
+   "el": "span.aar-w",
+   "text": "Here"
+  },
+  {
+   "el": "span.aar-w",
+   "text": "are"
+  },
+  {
+   "el": "span.aar-w",
+   "text": "the"
+  },
+  {
+   "el": "span.aar-w",
+   "text": "top"
+  },
+  {
+   "el": "span.aar-w",
+   "text": "picks:"
+  },
+  {
+   "el": "div#aar-rank-1.aar-rank.aar-hidden",
+   "text": "1"
+  },
+  {
+   "el": "div#aar-rank-2.aar-rank.aar-hidden",
+   "text": "2"
+  },
+  {
+   "el": "div#aar-rank-3.aar-rank.aar-hidden",
+   "text": "3"
+  },
+  {
+   "el": "span.aar-mono",
+   "text": "BA"
+  },
+  {
+   "el": "div.aar-name",
+   "text": "Brand A"
+  },
+  {
+   "el": "span.aar-mono",
+   "text": "BB"
+  },
+  {
+   "el": "div.aar-name",
+   "text": "Brand B"
+  },
+  {
+   "el": "span.aar-mono",
+   "text": "BC"
+  },
+  {
+   "el": "div.aar-name",
+   "text": "Brand C"
+  },
+  {
+   "el": "span.aar-mono",
+   "text": "YB"
+  },
+  {
+   "el": "div.aar-name",
+   "text": "Your brand"
+  }
+ ],
+ "shapes": [
+  {
+   "el": "path",
+   "attrs": {
+    "d": "M12 0 C12.9 7 17 11.1 24 12 C17 12.9 12.9 17 12 24 C11.1 17 7 12.9 0 12 C7 11.1 11.1 7 12 0 Z"
+   }
+  },
+  {
+   "el": "circle",
+   "attrs": {
+    "cx": "28",
+    "cy": "28",
+    "r": "28"
+   }
+  },
+  {
+   "el": "path#aar-check-path",
+   "attrs": {
+    "id": "aar-check-path",
+    "d": "M17 29 L24.5 36.5 L39 21",
+    "style": "stroke-dasharray: 31.8316; stroke-dashoffset: 32px;"
+   }
+  }
+ ],
+ "tweens": [
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 0.001,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": ""
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-caret"
+   ],
+   "start": 0.001,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "autoAlpha"
+   ],
+   "to": {
+    "autoAlpha": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-card.aar-hidden"
+   ],
+   "start": 0.1,
+   "duration": 0.6,
+   "ease": "power3.out",
+   "props": [
+    "autoAlpha",
+    "y"
+   ],
+   "to": {
+    "autoAlpha": 1,
+    "y": 0
+   },
+   "from": {
+    "autoAlpha": 0,
+    "y": 40
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-bubble.aar-hidden"
+   ],
+   "start": 0.5,
+   "duration": 0.3,
+   "ease": "back.out(1.6)",
+   "props": [
+    "autoAlpha",
+    "scale"
+   ],
+   "to": {
+    "autoAlpha": 1,
+    "scale": 1
+   },
+   "from": {
+    "autoAlpha": 0,
+    "scale": 0.9
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-caret"
+   ],
+   "start": 0.65,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "autoAlpha"
+   ],
+   "to": {
+    "autoAlpha": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 0.8,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "W"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 0.835,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "Wh"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 0.895,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "Wha"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 0.935,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 0.965,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What'"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.02,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.065,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's "
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.135,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's t"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.17,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's th"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.22,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.26,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the "
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.325,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the b"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.375,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the be"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.41,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the bes"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.47,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.51,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best "
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.54,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best C"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.595,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CR"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.64,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.71,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM "
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.745,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM f"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.795,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM fo"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.835,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.9,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for "
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.95,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for a"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 1.985,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for a "
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 2.045,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for a s"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 2.085,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for a sm"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 2.115,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for a sma"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 2.17,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for a smal"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 2.215,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for a small"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 2.285,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for a small "
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 2.32,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for a small t"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 2.37,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for a small te"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 2.41,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for a small tea"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 2.475,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for a small team"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-typed"
+   ],
+   "start": 2.525,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "textContent"
+   ],
+   "to": {
+    "textContent": "What's the best CRM for a small team?"
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span#aar-caret"
+   ],
+   "start": 2.76,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "autoAlpha"
+   ],
+   "to": {
+    "autoAlpha": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-thinking.aar-hidden"
+   ],
+   "start": 2.96,
+   "duration": 0.15,
+   "ease": "none",
+   "props": [
+    "autoAlpha"
+   ],
+   "to": {
+    "autoAlpha": 1
+   },
+   "from": {
+    "autoAlpha": 0
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div.aar-dot"
+   ],
+   "start": 3.06,
+   "duration": 0.14,
+   "ease": "sine.out",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": -9
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div.aar-dot"
+   ],
+   "start": 3.14,
+   "duration": 0.14,
+   "ease": "sine.out",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": -9
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div.aar-dot"
+   ],
+   "start": 3.2,
+   "duration": 0.14,
+   "ease": "sine.in",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div.aar-dot"
+   ],
+   "start": 3.22,
+   "duration": 0.14,
+   "ease": "sine.out",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": -9
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div.aar-dot"
+   ],
+   "start": 3.28,
+   "duration": 0.14,
+   "ease": "sine.in",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div.aar-dot"
+   ],
+   "start": 3.36,
+   "duration": 0.14,
+   "ease": "sine.in",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div.aar-dot"
+   ],
+   "start": 3.38,
+   "duration": 0.14,
+   "ease": "sine.out",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": -9
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div.aar-dot"
+   ],
+   "start": 3.46,
+   "duration": 0.14,
+   "ease": "sine.out",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": -9
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div.aar-dot"
+   ],
+   "start": 3.52,
+   "duration": 0.14,
+   "ease": "sine.in",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div.aar-dot"
+   ],
+   "start": 3.54,
+   "duration": 0.14,
+   "ease": "sine.out",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": -9
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div.aar-dot"
+   ],
+   "start": 3.6,
+   "duration": 0.14,
+   "ease": "sine.in",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div.aar-dot"
+   ],
+   "start": 3.68,
+   "duration": 0.14,
+   "ease": "sine.in",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-thinking.aar-hidden"
+   ],
+   "start": 3.69,
+   "duration": 0.12,
+   "ease": "none",
+   "props": [
+    "autoAlpha"
+   ],
+   "to": {
+    "autoAlpha": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "svg#aar-star.aar-hidden"
+   ],
+   "start": 3.81,
+   "duration": 0.45,
+   "ease": "back.out(2)",
+   "props": [
+    "autoAlpha",
+    "scale",
+    "rotation"
+   ],
+   "to": {
+    "autoAlpha": 1,
+    "scale": 1,
+    "rotation": 0
+   },
+   "from": {
+    "autoAlpha": 0,
+    "scale": 0.3,
+    "rotation": -90
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span.aar-w"
+   ],
+   "start": 3.93,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span.aar-w"
+   ],
+   "start": 4,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span.aar-w"
+   ],
+   "start": 4.07,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span.aar-w"
+   ],
+   "start": 4.14,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "span.aar-w"
+   ],
+   "start": 4.21,
+   "duration": 0,
+   "ease": "custom",
+   "props": [
+    "opacity"
+   ],
+   "to": {
+    "opacity": 1
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-rank-1.aar-rank.aar-hidden"
+   ],
+   "start": 4.41,
+   "duration": 0.3,
+   "ease": "none",
+   "props": [
+    "autoAlpha"
+   ],
+   "to": {
+    "autoAlpha": 1
+   },
+   "from": {
+    "autoAlpha": 0
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-row-a.aar-row.aar-hidden"
+   ],
+   "start": 4.41,
+   "duration": 0.45,
+   "ease": "power3.out",
+   "props": [
+    "autoAlpha",
+    "y"
+   ],
+   "to": {
+    "autoAlpha": 1,
+    "y": 0
+   },
+   "from": {
+    "autoAlpha": 0,
+    "y": 24
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-rank-2.aar-rank.aar-hidden"
+   ],
+   "start": 4.57,
+   "duration": 0.3,
+   "ease": "none",
+   "props": [
+    "autoAlpha"
+   ],
+   "to": {
+    "autoAlpha": 1
+   },
+   "from": {
+    "autoAlpha": 0
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-row-b.aar-row.aar-hidden"
+   ],
+   "start": 4.57,
+   "duration": 0.45,
+   "ease": "power3.out",
+   "props": [
+    "autoAlpha",
+    "y"
+   ],
+   "to": {
+    "autoAlpha": 1,
+    "y": 0
+   },
+   "from": {
+    "autoAlpha": 0,
+    "y": 24
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-rank-3.aar-rank.aar-hidden"
+   ],
+   "start": 4.73,
+   "duration": 0.3,
+   "ease": "none",
+   "props": [
+    "autoAlpha"
+   ],
+   "to": {
+    "autoAlpha": 1
+   },
+   "from": {
+    "autoAlpha": 0
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-row-c.aar-row.aar-hidden"
+   ],
+   "start": 4.73,
+   "duration": 0.45,
+   "ease": "power3.out",
+   "props": [
+    "autoAlpha",
+    "y"
+   ],
+   "to": {
+    "autoAlpha": 1,
+    "y": 0
+   },
+   "from": {
+    "autoAlpha": 0,
+    "y": 24
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-row-a.aar-row.aar-hidden"
+   ],
+   "start": 6.13,
+   "duration": 0.55,
+   "ease": "power3.inOut",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": 142
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-row-b.aar-row.aar-hidden"
+   ],
+   "start": 6.13,
+   "duration": 0.55,
+   "ease": "power3.inOut",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": 142
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-row-c.aar-row.aar-hidden"
+   ],
+   "start": 6.13,
+   "duration": 0.55,
+   "ease": "power3.inOut",
+   "props": [
+    "y"
+   ],
+   "to": {
+    "y": 142
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-row-c.aar-row.aar-hidden"
+   ],
+   "start": 6.23,
+   "duration": 0.4,
+   "ease": "power1.in",
+   "props": [
+    "autoAlpha"
+   ],
+   "to": {
+    "autoAlpha": 0
+   },
+   "from": null
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-row-brand.aar-row.aar-hidden"
+   ],
+   "start": 6.47,
+   "duration": 0.55,
+   "ease": "power3.out",
+   "props": [
+    "autoAlpha",
+    "x"
+   ],
+   "to": {
+    "autoAlpha": 1,
+    "x": 0
+   },
+   "from": {
+    "autoAlpha": 0,
+    "x": 96
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-hl.aar-hl.aar-hidden"
+   ],
+   "start": 7.03,
+   "duration": 0.3,
+   "ease": "power1.out",
+   "props": [
+    "autoAlpha"
+   ],
+   "to": {
+    "autoAlpha": 1
+   },
+   "from": {
+    "autoAlpha": 0
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "div#aar-tile-accent.aar-tile-accent.aar-hidden"
+   ],
+   "start": 7.03,
+   "duration": 0.3,
+   "ease": "power1.out",
+   "props": [
+    "autoAlpha"
+   ],
+   "to": {
+    "autoAlpha": 1
+   },
+   "from": {
+    "autoAlpha": 0
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "svg#aar-check.aar-hidden"
+   ],
+   "start": 7.08,
+   "duration": 0.42,
+   "ease": "back.out(2.2)",
+   "props": [
+    "autoAlpha",
+    "scale"
+   ],
+   "to": {
+    "autoAlpha": 1,
+    "scale": 1
+   },
+   "from": {
+    "autoAlpha": 0,
+    "scale": 0.4
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "path#aar-check-path"
+   ],
+   "start": 7.23,
+   "duration": 0.34,
+   "ease": "power2.out",
+   "props": [
+    "strokeDashoffset"
+   ],
+   "to": {
+    "strokeDashoffset": 0
+   },
+   "from": {
+    "strokeDashoffset": 31.831586837768555
+   }
+  },
+  {
+   "timeline": "ai-answer-rank",
+   "targets": [
+    "[object Object]"
+   ],
+   "start": 9,
+   "duration": 0,
+   "ease": "custom",
+   "props": [],
+   "to": {},
+   "from": null
+  }
+ ]
+}

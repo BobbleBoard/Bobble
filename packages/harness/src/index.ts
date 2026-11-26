@@ -185,6 +185,7 @@ import { registerCapabilityTool } from './tools/capability-tool.js';
 import { CHART_TOOL, projectChartKit, registerChartTool } from './tools/chart-tool.js';
 import { browserAppRefusal } from './tools/chrome-binary-guard.js';
 import { cleanResultPaths } from './tools/clean-paths.js';
+import { timeStampsEnabled, wireTimeStamps } from './time/stamps.js';
 import {
   coercedEditRefusal,
   coercedSearchRefusal,
@@ -6279,6 +6280,10 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       content: [...event.content, { type: 'text' as const, text: `\n\n${notes.join('\n')}` }],
     };
   });
+
+  /* The time, every 30 s or so, on the next tool result (time/stamps.ts). Its own
+     module, off with BOBBLE_TIMESTAMPS=0; the prompt line rides in sentPrompt. */
+  if (timeStampsEnabled(process.env)) wireTimeStamps(pi);
 
   /*
    * LAST, so it sees every note the handlers above added: no tool result hands the

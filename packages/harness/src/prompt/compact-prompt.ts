@@ -13,6 +13,7 @@
  * imports): the training data builder imports this same file with Node, so a
  * training sample's system prompt is byte-for-byte what the harness sends.
  */
+import { TIME_PROMPT_LINE, timeStampsEnabled } from '../time/stamps.js';
 
 export interface CompactParts {
   readonly date: string | null;
@@ -152,8 +153,11 @@ export function minimalPrompt(full: string): string {
  */
 export function sentPrompt(full: string, env: Record<string, string | undefined>): string {
   const mode = promptMode(env);
-  const sent = mode === 'compact' ? compactPrompt(full) : mode === 'minimal' ? minimalPrompt(full) : full;
-  return sent.length === 0 ? sent : `${sent}\n\n${HARNESS_TAG_LINE}`;
+  const sent =
+    mode === 'compact' ? compactPrompt(full) : mode === 'minimal' ? minimalPrompt(full) : full;
+  if (sent.length === 0) return sent;
+  const time = timeStampsEnabled(env) ? `\n${TIME_PROMPT_LINE}` : '';
+  return `${sent}\n\n${HARNESS_TAG_LINE}${time}`;
 }
 
 /**
