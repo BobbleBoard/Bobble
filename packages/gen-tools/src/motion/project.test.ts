@@ -100,6 +100,18 @@ describe('what a rendered film shows', () => {
     expect(judgeFrames([busy(1), busy(1), busy(1)])).toEqual({ blank: false, still: true });
     expect(filmVerdict({ blank: false, still: true }, '0.5, 3, 5.5 s')).toContain('0.5, 3, 5.5 s');
   });
+  it('a small part that changes is movement (2026-11-26, a counter in one corner)', () => {
+    const dark = () => new Uint8Array(2304).fill(8);
+    const counted = dark();
+    for (let i = 0; i < 42; i++) counted[300 + i] = 70;
+    expect(judgeFrames([dark(), counted, counted, counted])).toEqual({
+      blank: false,
+      still: false,
+    });
+    // Noise of a few levels everywhere is not movement.
+    const noisy = Uint8Array.from(dark(), (v, i) => v + (i % 3));
+    expect(judgeFrames([dark(), noisy, dark()]).still).toBe(true);
+  });
   it('a film that moves is neither', () => {
     expect(judgeFrames([busy(1), busy(2), busy(3)])).toEqual({ blank: false, still: false });
     expect(filmVerdict({ blank: false, still: false }, '')).toBeNull();

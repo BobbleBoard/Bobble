@@ -220,10 +220,22 @@ export function judgeFrames(frames: readonly Uint8Array[]): { blank: boolean; st
     for (let i = 0; i < a.length; i++) d += Math.abs((a[i] ?? 0) - (b[i] ?? 0));
     return d / Math.max(1, a.length);
   };
+  /* A small part that changes is movement too. MEASURED 2026-11-26: a 7-second stat
+     (a counter to 22 and a thin bar, one corner of a dark frame) changed 42 of the
+     2,304 thumbnail pixels by 24 or more between 0.2 s and 2.1 s, a mean of only 1.15,
+     and was told "nothing moves … It is not done". Two renders of a still page differ
+     by 0 here. */
+  const changed = (a: Uint8Array, b: Uint8Array): number => {
+    let n = 0;
+    for (let i = 0; i < a.length; i++) if (Math.abs((a[i] ?? 0) - (b[i] ?? 0)) >= 24) n += 1;
+    return n;
+  };
   const blank = frames.length > 0 && frames.every((f) => spread(f) < 3);
   let still = frames.length > 1;
   for (let i = 1; i < frames.length; i++) {
-    if (diff(frames[i - 1] as Uint8Array, frames[i] as Uint8Array) >= 2) still = false;
+    const a = frames[i - 1] as Uint8Array;
+    const b = frames[i] as Uint8Array;
+    if (diff(a, b) >= 2 || changed(a, b) >= 4) still = false;
   }
   return { blank, still };
 }
