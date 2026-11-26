@@ -63,6 +63,24 @@ Remotion: TSX, the same split through babel (style objects; `Sequence` from/dura
 4. **Pictures only, with a planned restructure.** Accept the midway rewrite and make it
    a deliberate refactor step. A large, implausible step; ruled out.
 
+## A corpus that takes apart (checked 2026-11-25)
+
+- **HyperFrames registry** (Apache-2.0, on disk with the motion module): 456 compositions
+  in one format. 339 are plain GSAP (no canvas, three.js or shaders); 97% of their
+  selector-targeted tweens name an element in the markup, the rest target
+  `querySelector` variables (resolvable statically). About half the registry's recent
+  commits are co-authored by Claude; per item, **258 have no Claude-co-authored commit and
+  are plain GSAP** (`docs/targets/hyperframes-reconstructable.json`). All 8 examples,
+  NYT Graph included, were created in a Claude commit. A missing trailer does not prove
+  no AI was used. Families of near-identical variants need de-duplicating.
+- **animation2code** (CC-BY-4.0, human CodePen): 1,069 pens, almost all pure HTML + CSS
+  keyframes, so trivial to take apart; mostly loaders. The richer CSS art is an estimated
+  120–180 pieces (the files over 10–20 KB).
+- Not usable here: Remotion's templates (about 20, mostly unlicensed scaffolds), the Lottie
+  sets (non-commercial), Figma2Code (static designs, no human code).
+
+The datasets file (`~/Desktop/datasets.md`) has both rows.
+
 ## The end condition
 
 Byte-for-byte identity costs formatting churn (indentation, quote style, attribute

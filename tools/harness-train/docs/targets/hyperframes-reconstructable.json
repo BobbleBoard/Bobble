@@ -1,0 +1,2072 @@
+{
+ "source": "heygen-com/hyperframes registry (Apache-2.0)",
+ "built": "2026-11-25",
+ "rule": "GSAP timeline; no canvas, three.js or shaders; no commit touching the item carries a Co-authored-by: Claude trailer (GitHub history, per path, last 100 commits)",
+ "count": 258,
+ "items": [
+  {
+   "path": "registry/blocks/ai-answer-rank",
+   "lines": 559,
+   "tweens_by_selector": 14,
+   "mapped": 13,
+   "tweens_by_variable": 8,
+   "commits": 1
+  },
+  {
+   "path": "registry/blocks/app-showcase",
+   "lines": 947,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 35,
+   "commits": 4
+  },
+  {
+   "path": "registry/blocks/apple-money-count",
+   "lines": 320,
+   "tweens_by_selector": 8,
+   "mapped": 8,
+   "tweens_by_variable": 4,
+   "commits": 5
+  },
+  {
+   "path": "registry/blocks/bar-chart-race",
+   "lines": 584,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 1,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/beat-freeze-cut",
+   "lines": 879,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 59,
+   "commits": 1
+  },
+  {
+   "path": "registry/blocks/blue-sweater-intro-video",
+   "lines": 1523,
+   "tweens_by_selector": 74,
+   "mapped": 74,
+   "tweens_by_variable": 12,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/camcorder-hud",
+   "lines": 236,
+   "tweens_by_selector": 1,
+   "mapped": 1,
+   "tweens_by_variable": 1,
+   "commits": 1
+  },
+  {
+   "path": "registry/blocks/camera-dolly-zoom",
+   "lines": 354,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 1,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/carousel-circle-1",
+   "lines": 1002,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-circle-2",
+   "lines": 1002,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-circle-3",
+   "lines": 1002,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-circle-4",
+   "lines": 1002,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-circle-5",
+   "lines": 1002,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-orbit-1",
+   "lines": 1024,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-orbit-2",
+   "lines": 1024,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-orbit-3",
+   "lines": 1024,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-orbit-4",
+   "lines": 1040,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-orbit-5",
+   "lines": 1024,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-path-1",
+   "lines": 1046,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-path-2",
+   "lines": 1003,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-path-3",
+   "lines": 1017,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-path-4",
+   "lines": 1046,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-path-5",
+   "lines": 1045,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-text-circle-1",
+   "lines": 1043,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-text-circle-2",
+   "lines": 1043,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-text-circle-3",
+   "lines": 1043,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-text-circle-4",
+   "lines": 1043,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-text-circle-5",
+   "lines": 1043,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-vision-1",
+   "lines": 1006,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-vision-2",
+   "lines": 1006,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-vision-3",
+   "lines": 1006,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-vision-4",
+   "lines": 1013,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/carousel-vision-5",
+   "lines": 1006,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/data-chart",
+   "lines": 457,
+   "tweens_by_selector": 5,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 4
+  },
+  {
+   "path": "registry/blocks/editorial-flash-overlay",
+   "lines": 202,
+   "tweens_by_selector": 7,
+   "mapped": 7,
+   "tweens_by_variable": 0,
+   "commits": 1
+  },
+  {
+   "path": "registry/blocks/freeze-frame-dressing",
+   "lines": 222,
+   "tweens_by_selector": 6,
+   "mapped": 6,
+   "tweens_by_variable": 0,
+   "commits": 1
+  },
+  {
+   "path": "registry/blocks/frost-sequence-camera-orbit",
+   "lines": 3321,
+   "tweens_by_selector": 14,
+   "mapped": 14,
+   "tweens_by_variable": 1,
+   "commits": 5
+  },
+  {
+   "path": "registry/blocks/gallery-tunnel",
+   "lines": 454,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/glass-shard-title",
+   "lines": 356,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 3,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/gooey-split",
+   "lines": 953,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/heygen-avatar-promo-card",
+   "lines": 426,
+   "tweens_by_selector": 5,
+   "mapped": 5,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/blocks/instagram-follow",
+   "lines": 288,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 8,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/logo-outro",
+   "lines": 226,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/lottie-character-walk",
+   "lines": 142,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/lt-neon-border",
+   "lines": 390,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 11,
+   "commits": 4
+  },
+  {
+   "path": "registry/blocks/macos-notification",
+   "lines": 201,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 3,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/north-korea-locked-down",
+   "lines": 305,
+   "tweens_by_selector": 14,
+   "mapped": 14,
+   "tweens_by_variable": 0,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/nyc-paris-flight",
+   "lines": 525,
+   "tweens_by_selector": 24,
+   "mapped": 24,
+   "tweens_by_variable": 2,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/orbit-card",
+   "lines": 109,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 1,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/organic-light-leak-overlay",
+   "lines": 202,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 3,
+   "commits": 1
+  },
+  {
+   "path": "registry/blocks/reddit-post",
+   "lines": 346,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/snow",
+   "lines": 370,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 1,
+   "commits": 1
+  },
+  {
+   "path": "registry/blocks/split-flap-board",
+   "lines": 346,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 1,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/spotify-card",
+   "lines": 299,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 10,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/starfield",
+   "lines": 305,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 1,
+   "commits": 1
+  },
+  {
+   "path": "registry/blocks/thread-message-stack",
+   "lines": 239,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 3,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/tiktok-follow",
+   "lines": 263,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 8,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/transitions-3d",
+   "lines": 297,
+   "tweens_by_selector": 16,
+   "mapped": 16,
+   "tweens_by_variable": 0,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/transitions-blur",
+   "lines": 387,
+   "tweens_by_selector": 31,
+   "mapped": 31,
+   "tweens_by_variable": 0,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/transitions-cover",
+   "lines": 371,
+   "tweens_by_selector": 34,
+   "mapped": 34,
+   "tweens_by_variable": 0,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/transitions-dissolve",
+   "lines": 391,
+   "tweens_by_selector": 35,
+   "mapped": 35,
+   "tweens_by_variable": 0,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/transitions-distortion",
+   "lines": 385,
+   "tweens_by_selector": 53,
+   "mapped": 53,
+   "tweens_by_variable": 0,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/transitions-grid",
+   "lines": 305,
+   "tweens_by_selector": 21,
+   "mapped": 21,
+   "tweens_by_variable": 0,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/transitions-light",
+   "lines": 391,
+   "tweens_by_selector": 46,
+   "mapped": 46,
+   "tweens_by_variable": 0,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/transitions-mechanical",
+   "lines": 423,
+   "tweens_by_selector": 35,
+   "mapped": 35,
+   "tweens_by_variable": 0,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/transitions-other",
+   "lines": 395,
+   "tweens_by_selector": 36,
+   "mapped": 36,
+   "tweens_by_variable": 0,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/transitions-push",
+   "lines": 383,
+   "tweens_by_selector": 37,
+   "mapped": 37,
+   "tweens_by_variable": 0,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/transitions-radial",
+   "lines": 355,
+   "tweens_by_selector": 30,
+   "mapped": 30,
+   "tweens_by_variable": 0,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/transitions-scale",
+   "lines": 350,
+   "tweens_by_selector": 26,
+   "mapped": 26,
+   "tweens_by_variable": 0,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/ui-3d-reveal",
+   "lines": 2764,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 57,
+   "commits": 6
+  },
+  {
+   "path": "registry/blocks/us-map-hex",
+   "lines": 559,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 6,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/vpn-youtube-spot",
+   "lines": 987,
+   "tweens_by_selector": 53,
+   "mapped": 53,
+   "tweens_by_variable": 0,
+   "commits": 2
+  },
+  {
+   "path": "registry/blocks/week-in-merges",
+   "lines": 469,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 1,
+   "commits": 1
+  },
+  {
+   "path": "registry/blocks/x-post",
+   "lines": 442,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 8,
+   "commits": 3
+  },
+  {
+   "path": "registry/blocks/yt-lower-third",
+   "lines": 242,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/agent-cursor",
+   "lines": 651,
+   "tweens_by_selector": 8,
+   "mapped": 8,
+   "tweens_by_variable": 1,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/animated-bar-chart",
+   "lines": 274,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/arc-motion-path",
+   "lines": 263,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 0,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/ascii-trail-reveal",
+   "lines": 467,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 11,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/aurora-drift",
+   "lines": 321,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 2,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/avatar-cloud",
+   "lines": 565,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/avatar-group-hover",
+   "lines": 268,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/badge-pop",
+   "lines": 379,
+   "tweens_by_selector": 6,
+   "mapped": 6,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/beat-accent",
+   "lines": 413,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 12,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/beat-pulse-background",
+   "lines": 299,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 3,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/beat-timeline",
+   "lines": 387,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 3,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/before-after-wipe",
+   "lines": 560,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/blur-in",
+   "lines": 701,
+   "tweens_by_selector": 5,
+   "mapped": 5,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/blur-out-up",
+   "lines": 278,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/bottom-up-letters",
+   "lines": 270,
+   "tweens_by_selector": 2,
+   "mapped": 0,
+   "tweens_by_variable": 2,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/browser-device-stage",
+   "lines": 730,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 11,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/camera-rig-depth-stack",
+   "lines": 172,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/camera-scan-gate",
+   "lines": 617,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 18,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/camera-shake",
+   "lines": 1621,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 4,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/caption-camera-follow",
+   "lines": 815,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 20,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/card-resize",
+   "lines": 439,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/caret-swap",
+   "lines": 426,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 18,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/char-slam-explode",
+   "lines": 422,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/chart-story",
+   "lines": 821,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 25,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/chat-message",
+   "lines": 745,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 4,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/chat-thread",
+   "lines": 1424,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 18,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/chromatic-aberration-wipe",
+   "lines": 457,
+   "tweens_by_selector": 8,
+   "mapped": 8,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/code-terminal-run",
+   "lines": 650,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 16,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/comparison-split",
+   "lines": 550,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 4,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/confetti",
+   "lines": 340,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 2,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/conic-progress-ring",
+   "lines": 329,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 2,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/constellation-hub",
+   "lines": 529,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 15,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/count-up",
+   "lines": 398,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 12,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/cta-close",
+   "lines": 359,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/cta-lockup",
+   "lines": 344,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 5,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/cursor-annotate",
+   "lines": 670,
+   "tweens_by_selector": 1,
+   "mapped": 1,
+   "tweens_by_variable": 1,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/cursor-context-menu",
+   "lines": 631,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 1,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/cursor-drag-drop",
+   "lines": 528,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 1,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/cursor-glyph-trail",
+   "lines": 736,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 1,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/cursor-marquee-select",
+   "lines": 1112,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 1,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/cursor-text-select",
+   "lines": 509,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 1,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/cursor-zoom-follow",
+   "lines": 795,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 1,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/curtain-reveal",
+   "lines": 483,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 3,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/cut-the-curve",
+   "lines": 600,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/dart-cursor",
+   "lines": 683,
+   "tweens_by_selector": 12,
+   "mapped": 12,
+   "tweens_by_variable": 1,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/decline-chart",
+   "lines": 356,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 3,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/directional-wipe",
+   "lines": 431,
+   "tweens_by_selector": 8,
+   "mapped": 8,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/drift-hold",
+   "lines": 277,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 3,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/dynamic-grid",
+   "lines": 266,
+   "tweens_by_selector": 3,
+   "mapped": 3,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/echo-trail",
+   "lines": 439,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/facet-morph",
+   "lines": 641,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 6,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/fade-through",
+   "lines": 369,
+   "tweens_by_selector": 8,
+   "mapped": 8,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/focus-blur-resolve",
+   "lines": 242,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/focus-rack",
+   "lines": 416,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/focus-swap",
+   "lines": 381,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 4,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/gesture-tap",
+   "lines": 483,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 12,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/gloss-sweep",
+   "lines": 290,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 4,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/grade-split-reveal",
+   "lines": 796,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 28,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/grain-field",
+   "lines": 256,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 2,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/grain-overlay",
+   "lines": 230,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/grid-card-assemble",
+   "lines": 550,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/grid-pixelate-wipe",
+   "lines": 255,
+   "tweens_by_selector": 12,
+   "mapped": 6,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/headline-slam",
+   "lines": 321,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 6,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/icon-morph-beat",
+   "lines": 343,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 10,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/icon-swap",
+   "lines": 308,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/inline-highlight",
+   "lines": 241,
+   "tweens_by_selector": 3,
+   "mapped": 3,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/input-feedback",
+   "lines": 411,
+   "tweens_by_selector": 8,
+   "mapped": 8,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/iris-reveal",
+   "lines": 568,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 8,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/keyframe-scrub-stack",
+   "lines": 272,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/kinetic-type-swap",
+   "lines": 474,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 14,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/light-sweep-pass",
+   "lines": 567,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/line-by-line-slide",
+   "lines": 270,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/line-swap",
+   "lines": 390,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 10,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/locked-nucleus-orbit",
+   "lines": 437,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 8,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/logo-brand-close",
+   "lines": 465,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 8,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/logo-sting",
+   "lines": 258,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/logo-wall",
+   "lines": 402,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 2,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/magnetic-cursor",
+   "lines": 551,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 1,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/marker-checklist-card",
+   "lines": 742,
+   "tweens_by_selector": 16,
+   "mapped": 12,
+   "tweens_by_variable": 0,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/marker-highlight",
+   "lines": 445,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/match-cut",
+   "lines": 388,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 15,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/matrix-decode",
+   "lines": 316,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/menu-morph",
+   "lines": 413,
+   "tweens_by_selector": 10,
+   "mapped": 10,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/mesh-gradient-bg",
+   "lines": 294,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 2,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/micro-transitions",
+   "lines": 718,
+   "tweens_by_selector": 5,
+   "mapped": 5,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/modal-morph",
+   "lines": 608,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 11,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/morph-swap",
+   "lines": 477,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 11,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/multi-device-splay",
+   "lines": 823,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 5,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/multiplayer-cursors",
+   "lines": 550,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/native-notification-pop",
+   "lines": 549,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 6,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/notification-pileup",
+   "lines": 558,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/notification-stack",
+   "lines": 480,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/number-pop-in",
+   "lines": 306,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/number-wheel",
+   "lines": 326,
+   "tweens_by_selector": 3,
+   "mapped": 1,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/offset-path-traveler",
+   "lines": 388,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 8,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/onboarding-stepper-flow",
+   "lines": 246,
+   "tweens_by_selector": 6,
+   "mapped": 6,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/outline-draw",
+   "lines": 275,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 3,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/page-slide",
+   "lines": 321,
+   "tweens_by_selector": 8,
+   "mapped": 8,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/pan-stations",
+   "lines": 448,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 6,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/panel-reveal",
+   "lines": 326,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/paper-collage-reveal",
+   "lines": 638,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 2,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/parallax-device-dive",
+   "lines": 530,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/parallax-unzoom",
+   "lines": 428,
+   "tweens_by_selector": 5,
+   "mapped": 5,
+   "tweens_by_variable": 2,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/parallax-zoom",
+   "lines": 441,
+   "tweens_by_selector": 6,
+   "mapped": 6,
+   "tweens_by_variable": 2,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/pendulum-swing",
+   "lines": 311,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/per-word-crossfade",
+   "lines": 336,
+   "tweens_by_selector": 3,
+   "mapped": 3,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/per-word-rise",
+   "lines": 419,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 6,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/perspective-marquee",
+   "lines": 325,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/physical-exit",
+   "lines": 333,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/press-ripple",
+   "lines": 517,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/pull-back-reveal",
+   "lines": 423,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 5,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/pull-to-refresh",
+   "lines": 770,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 23,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/push-in",
+   "lines": 262,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 3,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/radial-surround",
+   "lines": 524,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 10,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/rgb-glitch-text",
+   "lines": 297,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/rubber-band-bumper",
+   "lines": 415,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 12,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/scan-band",
+   "lines": 298,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 5,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/scramble-reveal",
+   "lines": 379,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 11,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/screen-flow-carousel",
+   "lines": 667,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 19,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/scroll-camera-story",
+   "lines": 888,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 6,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/scroll-feed",
+   "lines": 480,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 5,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/separator",
+   "lines": 695,
+   "tweens_by_selector": 6,
+   "mapped": 6,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/settings-toggle-flow",
+   "lines": 236,
+   "tweens_by_selector": 6,
+   "mapped": 6,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/shared-axis-y",
+   "lines": 299,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/shared-axis-z",
+   "lines": 442,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/shimmer-sweep",
+   "lines": 228,
+   "tweens_by_selector": 6,
+   "mapped": 6,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/signup-flow",
+   "lines": 218,
+   "tweens_by_selector": 6,
+   "mapped": 6,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/skeleton-reveal",
+   "lines": 339,
+   "tweens_by_selector": 6,
+   "mapped": 6,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/slot-machine-roll",
+   "lines": 350,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/social-proof-card",
+   "lines": 581,
+   "tweens_by_selector": 6,
+   "mapped": 6,
+   "tweens_by_variable": 4,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/soft-blur-in",
+   "lines": 233,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/split-tilt-cards",
+   "lines": 662,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 13,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/spotlight-card",
+   "lines": 297,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 2,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/spring-stack-shuffle",
+   "lines": 695,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/stagger-cascade",
+   "lines": 361,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 2,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/stagger-lattice",
+   "lines": 235,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/staggered-fade-up",
+   "lines": 309,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/star-rating-fill",
+   "lines": 397,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 5,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/state-chip-rail",
+   "lines": 455,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 10,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/sticky-mock-swap",
+   "lines": 551,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/stitched-text-draw",
+   "lines": 950,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 5,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/stop-motion-cadence",
+   "lines": 553,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/store-badge-lockup",
+   "lines": 407,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 3,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/streaming-text",
+   "lines": 677,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 4,
+   "commits": 2
+  },
+  {
+   "path": "registry/components/strikethrough-replace",
+   "lines": 288,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/success-check",
+   "lines": 340,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/svg-line-draw-loader",
+   "lines": 193,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/svg-mask-reveal",
+   "lines": 418,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 4,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/svg-stroke-trace",
+   "lines": 330,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 6,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/swipe-rail",
+   "lines": 437,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 16,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/tabs-slide-indicator",
+   "lines": 413,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/telemetry-hud",
+   "lines": 646,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/terminal-simulator",
+   "lines": 249,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/testimonial-card",
+   "lines": 430,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 3,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/testimonial-proof-card",
+   "lines": 585,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 13,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/text-match-cut",
+   "lines": 453,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 11,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/text-shimmer",
+   "lines": 272,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 2,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/text-stagger",
+   "lines": 328,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 0,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/text-state-swap",
+   "lines": 358,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/ticker-takeover",
+   "lines": 406,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/tilt-card",
+   "lines": 386,
+   "tweens_by_selector": 6,
+   "mapped": 6,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/titlecard-calm",
+   "lines": 275,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 5,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/titlecard-lockup",
+   "lines": 403,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 6,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/top-down-letters",
+   "lines": 271,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 2,
+   "commits": 5
+  },
+  {
+   "path": "registry/components/torn-paper-rip",
+   "lines": 662,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 0,
+   "commits": 1
+  },
+  {
+   "path": "registry/components/tracing-beam",
+   "lines": 491,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 17,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/tracking-in",
+   "lines": 238,
+   "tweens_by_selector": 2,
+   "mapped": 2,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/trust-strip",
+   "lines": 308,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 4,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/type-match-cut",
+   "lines": 491,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 12,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/typed-prompt",
+   "lines": 470,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 11,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/typewriter",
+   "lines": 304,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 0,
+   "commits": 6
+  },
+  {
+   "path": "registry/components/typing-indicator",
+   "lines": 823,
+   "tweens_by_selector": 7,
+   "mapped": 7,
+   "tweens_by_variable": 2,
+   "commits": 2
+  },
+  {
+   "path": "registry/components/ui-focus-zoom",
+   "lines": 655,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/variable-axis-type",
+   "lines": 274,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 1,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/variable-font-flex",
+   "lines": 389,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 5,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/vector-editor-rig",
+   "lines": 890,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 12,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/velocity-throw-snap",
+   "lines": 571,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 13,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/vox-annotate",
+   "lines": 564,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 13,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/whip-pan-cut",
+   "lines": 577,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 9,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/whiteboard-ink",
+   "lines": 633,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 14,
+   "commits": 3
+  },
+  {
+   "path": "registry/components/wordmark-tiles",
+   "lines": 461,
+   "tweens_by_selector": 0,
+   "mapped": 0,
+   "tweens_by_variable": 7,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/x-follow-card",
+   "lines": 239,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 0,
+   "commits": 4
+  },
+  {
+   "path": "registry/components/zoom-through-transition",
+   "lines": 458,
+   "tweens_by_selector": 4,
+   "mapped": 4,
+   "tweens_by_variable": 4,
+   "commits": 4
+  }
+ ]
+}
