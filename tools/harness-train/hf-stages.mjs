@@ -301,6 +301,13 @@ try {
 } catch (e) {
   console.error(`snapshot failed: ${String(e.stderr ?? e).slice(0, 400)}`);
 }
+/* HALF SIZE. MEASURED (staged run r2, QFN, 64K window): stage 1 alone reached 57K
+   tokens, much of it 1920x1080 pictures of the finished piece read again and again;
+   the trim began and the thinking budget fell to its floor. 960 px wide is enough to
+   judge layout and timing, at a quarter of the picture tokens. */
+for (const f of readdirSync(path.join(out, 'frames')).filter((n) => /\.(png|jpe?g)$/i.test(n))) {
+  execFileSync('sips', ['-Z', '960', path.join(out, 'frames', f)], { stdio: 'pipe' });
+}
 
 const stat = {
   tweens: model.tweens.length,
