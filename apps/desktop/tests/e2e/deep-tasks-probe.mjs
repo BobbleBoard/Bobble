@@ -97,6 +97,39 @@ function reconstructBrief(reference) {
     .replace('{FILES}', listing);
 }
 
+/**
+ * STAGED RECONSTRUCTION (a task whose reference has a stages folder, made by
+ * tools/harness-train/hf-stages.mjs): the finished piece is revealed in stages — its
+ * plan and pictures, then its core values, then its full source — so the greybox is
+ * built on the finished structure and nothing is rewritten midway. The user,
+ * 2026-11-25: "reveal the skeleton → refines a greybox, tunes animation timings …
+ * reveal core elements → refine visuals → reveal everything, it adds missing polish".
+ * Only the pictures go on disk; each stage's text is in the brief.
+ */
+function stagesOf(reference) {
+  const dir = path.join(TRAIN_DIR, 'docs', 'targets', 'reconstruct-stages', path.basename(reference));
+  if (!existsSync(dir)) return null;
+  const files = readdirSync(dir)
+    .filter((f) => /^stage-\d+-.*\.md$/.test(f))
+    .sort();
+  return files.length > 0 ? { dir, files } : null;
+}
+function stagedBrief(reference, stages, n) {
+  const name = path.basename(reference);
+  const framesDir = `~/reference/${name}/frames`;
+  if (n === 0) {
+    cpSync(path.join(stages.dir, 'frames'), path.join(home, 'reference', name, 'frames'), {
+      recursive: true,
+    });
+  }
+  const brief = readFileSync(path.join(TRAIN_DIR, 'brief-reconstruct-staged.md'), 'utf8').trim();
+  return brief
+    .replaceAll('{FRAMES}', framesDir)
+    .replace('{N}', String(n + 1))
+    .replace('{TOTAL}', String(stages.files.length))
+    .replace('{REVEAL}', readFileSync(path.join(stages.dir, stages.files[n]), 'utf8').trim());
+}
+
 /** One task: the request as typed, and what a good outcome looks like. */
 const TASKS = [
   {
@@ -262,6 +295,11 @@ writeFileSync(
       contextOverrides: { [MODEL]: Number(process.env.CTX ?? 32_768) },
       // POWER_MODE=full: no low-power pacing, for a run that judges speed or a model's time.
       ...(process.env.POWER_MODE !== undefined ? { powerMode: process.env.POWER_MODE } : {}),
+      // PERMISSION_MODE=bypass: no reviewer gate, so its decision model (d1-2B, a second
+      // server) never loads beside a local chat model on a tight Mac.
+      ...(process.env.PERMISSION_MODE !== undefined
+        ? { permissionMode: process.env.PERMISSION_MODE }
+        : {}),
     },
     null,
     2,
@@ -392,8 +430,14 @@ try {
     await sleep(1500);
     const n = await page.evaluate(() => window.__pi_store().getState().messages.length);
     const reconstructing = TEACH && task.reference !== undefined;
+    const staged = reconstructing ? stagesOf(task.reference) : null;
+    const stageLog = [];
     if (reconstructing) {
-      writeFileSync(BRIEF_FILE, reconstructBrief(task.reference));
+      writeFileSync(
+        BRIEF_FILE,
+        staged !== null ? stagedBrief(task.reference, staged, 0) : reconstructBrief(task.reference),
+      );
+      if (staged !== null) stageLog.push({ stage: 1, fromMessage: n, at: 0 });
       const on = await page.evaluate(() =>
         String(window.__llm_store().getState().status.model?.id ?? ''),
       );
@@ -641,6 +685,24 @@ try {
       }
     };
     let ended = await turnEnd(endFrom, capMs);
+    /* The next stage when a stage's turn ends: its text into the brief, the neutral line
+       to continue (both cut from the example by the builder). */
+    if (staged !== null) {
+      for (let k = 1; ended && k < staged.files.length; k++) {
+        const left = capMs - (Date.now() - t0);
+        if (left < 180_000) break;
+        writeFileSync(BRIEF_FILE, stagedBrief(task.reference, staged, k));
+        await sleep(3000);
+        const from = await page.evaluate(() => window.__pi_store().getState().messages.length);
+        stageLog.push({ stage: k + 1, fromMessage: from, at: Math.round((Date.now() - t0) / 1000) });
+        log(`   reconstruct: stage ${k + 1} of ${staged.files.length} (${staged.files[k]})`);
+        await page.click('[data-testid="composer-input"]');
+        await page.keyboard.type(TEACH_TRIGGER);
+        await page.keyboard.press('Enter');
+        await sleep(3000);
+        ended = await turnEnd(from, left);
+      }
+    }
     /*
      * A RECONSTRUCTION GOES ON UNTIL IT MATCHES. MEASURED (run 2): the teacher said
      * "Done" with its chart 73% of the way to the finished file — it stopped when it
@@ -900,7 +962,11 @@ try {
             task: task.id,
             target: task.target,
             ...(task.reference !== undefined
-              ? { reference: task.reference, mode: 'reconstruct' }
+              ? {
+                  reference: task.reference,
+                  mode: staged !== null ? 'reconstruct-staged' : 'reconstruct',
+                  ...(staged !== null ? { stages: stageLog } : {}),
+                }
               : {}),
             teacher: TEACHER_MODEL,
             student: MODEL,
