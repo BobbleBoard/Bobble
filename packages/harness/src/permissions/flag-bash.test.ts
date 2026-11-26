@@ -340,4 +340,10 @@ describe('a delete: in the chat’s own workspace, no opinion; in a project, alw
     // A plain write in the project needs no opinion, as before.
     expect(needsModelReview('echo hi > src/notes.md', at(project), home)).toBe(false);
   });
+
+  it('lets a frame grab that clears its own folder first through (2026-11-26, the 9-second ad)', () => {
+    const cmd = String.raw`rm -f check/*.png; ffmpeg -loglevel error -i motion/ai-answer-rank/renders/ai-answer-rank.mp4 -vf "select='eq(n\,27)+eq(n\,66)+eq(n\,81)+eq(n\,216)'" -vsync 0 check/r-%02d.png; stat -f "%z %N" check/*.png`;
+    expect(needsModelReview(cmd, at(ws), home)).toBe(false);
+    expect(needsModelReview('ffmpeg -y -i in.mp4 ~/Desktop/out.mp4', at(ws), home)).toBe(true);
+  });
 });

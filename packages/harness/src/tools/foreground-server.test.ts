@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  commandKey,
   descendsFrom,
   type Listener,
   parseCpu,
@@ -7,6 +8,9 @@ import {
   parsePs,
   type ServerProbe,
   serverStoppedText,
+  startedSince,
+  toolCallStarted,
+  toolCallsInFlight,
   withForegroundServerStop,
 } from './foreground-server';
 
@@ -155,7 +159,9 @@ describe('reading the system', () => {
     ]);
     expect(descendsFrom(201, 100, parents)).toBe(true);
     expect(descendsFrom(100, 201, parents)).toBe(false);
-    expect(serverStoppedText('', '8080')).toMatch(/^Stopped: this command started a server/);
+    expect(serverStoppedText('', '8080')).toMatch(
+      /^Stopped: this command went quiet with a port open/,
+    );
   });
 });
 
@@ -257,5 +263,110 @@ describe('a busy command is working, not serving (2026-11-22, `motion render`)',
     expect(cpu.get(201)).toBeCloseTo(1.5);
     expect(cpu.get(202)).toBe(3723);
     expect(cpu.get(203)).toBe(172_801);
+  });
+});
+
+describe("what is not this command's server (2026-11-26, the 9-second ad)", () => {
+  it("leaves a command alone while one of Bobble's own tools runs for it", async () => {
+    // `motion render` through the CLI bridge: HyperFrames' page server is new and under
+    // pi, the shim prints nothing, and the render had not failed yet.
+    const tool = withForegroundServerStop(fakeBash({ ms: 80 }), {
+      ...fast,
+      ownToolBusy: () => true,
+      probe: probe([{ pid: 201, port: '57334' }], { 200: ROOT, 201: 200 }),
+    });
+    await expect(
+      tool.execute(
+        '1',
+        { command: 'motion render --project motion/ad' },
+        new AbortController().signal,
+      ),
+    ).resolves.toBeDefined();
+  });
+
+  it('counts the tool calls the bridge runs, and each ends once', () => {
+    const at = toolCallsInFlight();
+    const end = toolCallStarted();
+    expect(toolCallsInFlight()).toBe(at + 1);
+    end();
+    end();
+    expect(toolCallsInFlight()).toBe(at);
+  });
+
+  it('ignores a new port under a background job that was already running', async () => {
+    // 300 = the render started earlier with background: true (alive before the sleep);
+    // 301 = the page server it opened during the sleep.
+    let calls = 0;
+    const tool = withForegroundServerStop(fakeBash({ ms: 80 }), {
+      ...fast,
+      probe: {
+        listeners: async () => [{ pid: 301, port: '59084' }],
+        parents: async () => {
+          calls += 1;
+          const tree: [number, number][] =
+            calls === 1
+              ? [
+                  [ROOT, 1],
+                  [300, ROOT],
+                ]
+              : [
+                  [ROOT, 1],
+                  [300, ROOT],
+                  [301, 300],
+                  [400, ROOT],
+                ];
+          return new Map(tree);
+        },
+      },
+    });
+    await expect(
+      tool.execute(
+        '1',
+        { command: 'sleep 25; cat .logs/motion.log' },
+        new AbortController().signal,
+      ),
+    ).resolves.toBeDefined();
+  });
+
+  it('says whose a process is', () => {
+    const before = new Map([
+      [ROOT, 1],
+      [300, ROOT],
+    ]);
+    const parents = new Map([
+      [ROOT, 1],
+      [300, ROOT],
+      [301, 300],
+      [400, ROOT],
+      [401, 400],
+    ]);
+    expect(startedSince(401, ROOT, parents, before)).toBe(true);
+    expect(startedSince(301, ROOT, parents, before)).toBe(false);
+    expect(startedSince(ROOT, ROOT, parents, before)).toBe(false);
+  });
+
+  it('remembers the command, not how much of its output was shown', async () => {
+    expect(commandKey('motion render --project motion/ad 2>&1 | tail -20')).toBe(
+      'motion render --project motion/ad',
+    );
+    expect(commandKey('motion render  --project motion/ad 2>&1 | tail -25')).toBe(
+      'motion render --project motion/ad',
+    );
+    expect(commandKey('npm run dev | head -n 5')).toBe('npm run dev');
+    expect(commandKey('grep -c x f | tail')).toBe('grep -c x f');
+    expect(commandKey('cat a | sort')).toBe('cat a | sort');
+    const tool = withForegroundServerStop(fakeBash({ ms: 60 }), {
+      ...fast,
+      probe: probe([{ pid: 201, port: '8080' }], { 200: ROOT, 201: 200 }),
+    });
+    const signal = new AbortController().signal;
+    await (
+      tool.execute('1', { command: 'serve . 2>&1 | tail -20' }, signal) as Promise<unknown>
+    ).catch(() => null);
+    await expect(
+      tool.execute('2', { command: 'serve . 2>&1 | tail -25' }, signal),
+    ).resolves.toEqual({
+      content: [{ type: 'text', text: 'ok' }],
+    });
   });
 });

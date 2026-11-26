@@ -1,0 +1,237 @@
+{
+ "ok": false,
+ "runtime": {
+  "ok": false,
+  "errorCount": 1,
+  "warningCount": 37,
+  "findings": [
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "console_warning",
+    "severity": "warning",
+    "message": "GSAP target null not found. https://gsap.com",
+    "line": 42
+   },
+   {
+    "code": "page_error",
+    "severity": "error",
+    "message": "Cannot read properties of null (reading 'getTotalLength')"
+   }
+  ]
+ }
+}

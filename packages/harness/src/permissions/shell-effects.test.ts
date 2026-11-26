@@ -200,6 +200,31 @@ describe('shellEffects — what it refuses to read (null = ask the model)', () =
   });
 });
 
+describe('shellEffects — ffmpeg and ffprobe (2026-11-26, frame grabs went to the reviewer)', () => {
+  it('a frame grab writes its outputs, and an option value lands in the folder', () => {
+    const grab = String.raw`ffmpeg -loglevel error -i motion/ad/renders/ad.mp4 -vf "select='eq(n\,27)+eq(n\,66)'" -vsync 0 check/r-%02d.png`;
+    const w = writes(grab) ?? [];
+    expect(w).toContain(`${CHAT}/check/r-%02d.png`);
+    expect(w.every((p) => p.startsWith(`${CHAT}/`))).toBe(true);
+    expect(w).not.toContain(`${CHAT}/motion/ad/renders/ad.mp4`);
+  });
+
+  it('an output outside the folder is seen', () => {
+    expect(writes('ffmpeg -y -i in.mp4 -an /tmp/out.mp4')).toContain('/tmp/out.mp4');
+    expect(writes('ffmpeg -i in.mp4 ~/Desktop/out.mp4')).toContain(`${HOME}/Desktop/out.mp4`);
+  });
+
+  it("a variable or a glob is the model's to judge", () => {
+    expect(writes('ffmpeg -i in.mp4 $OUT')).toBeNull();
+    expect(writes('ffmpeg -i in.mp4 out*.png')).toBeNull();
+  });
+
+  it('ffprobe only reads, unless it writes its report to a file', () => {
+    expect(writes('ffprobe -v error -show_entries format=duration -of csv=p=0 a.mp4')).toEqual([]);
+    expect(writes('ffprobe -o report.txt a.mp4')).toBeNull();
+  });
+});
+
 describe('writesStayInside', () => {
   it('a write in the chat folder, or below it, stays inside', () => {
     expect(writesStayInside([`${CHAT}/a.svg`, `${CHAT}/out/b.svg`], [CHAT], HOME)).toBe(true);

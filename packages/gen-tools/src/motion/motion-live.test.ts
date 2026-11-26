@@ -4,7 +4,7 @@
  * no network but localhost, its own home. Skipped where the module is not.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ import { loadBlocks, prepareBlockProject } from './blocks.js';
 import { isInstalled, readMotionInstall } from './manifest.js';
 import { prepareNewProject } from './project.js';
 import { runSealed } from './seal.js';
-import { filmNote } from './tools.js';
+import { describeRuntime, filmNote, runtimeFindings } from './tools.js';
 
 const install = readMotionInstall();
 const live = process.env.MOTION_LIVE === '1' && isInstalled(install);
@@ -133,4 +133,25 @@ window.__timelines = window.__timelines || {}; window.__timelines["main"] = tl;
     console.log('BLANK NOTE', note);
     expect(note).toContain('one flat colour');
   }, 240_000);
+
+  it('names a script that throws before its timeline registers (2026-11-26, the ad)', async () => {
+    if (!isInstalled(install)) return;
+    const dir = mkdtempSync(path.join(tmpdir(), 'motion-live-'));
+    const p = prepareNewProject({
+      dir,
+      vendorDir: install.vendor,
+      width: 320,
+      height: 180,
+      seconds: 2,
+    });
+    const page = readFileSync(path.join(dir, p.entry), 'utf8').replace(
+      'const tl = gsap.timeline({ paused: true });',
+      'const tl = gsap.timeline({ paused: true });\n      const len = document.getElementById("nope").getTotalLength();',
+    );
+    writeFileSync(path.join(dir, p.entry), page);
+    const r = await runSealed(install, ['check', '.', '--json'], { cwd: dir, timeoutMs: 120_000 });
+    const said = describeRuntime(runtimeFindings(r.stdout) ?? []);
+    expect(said?.errors).toBeGreaterThan(0);
+    expect(said?.text).toContain("reading 'getTotalLength'");
+  }, 150_000);
 });

@@ -484,19 +484,29 @@ try {
     await page.keyboard.press('Enter');
     const t0 = Date.now();
     // The prompt reached the chat (a held or unsent prompt is not a model failure).
-    const sent = await page
-      .waitForFunction(
-        (k) =>
-          window
-            .__pi_store()
-            .getState()
-            .messages.slice(k)
-            .some((x) => x.kind === 'user'),
-        n,
-        { timeout: 60_000, polling: 500 },
-      )
-      .then(() => true)
-      .catch(() => false);
+    const reached = (ms) =>
+      page
+        .waitForFunction(
+          (k) =>
+            window
+              .__pi_store()
+              .getState()
+              .messages.slice(k)
+              .some((x) => x.kind === 'user'),
+          n,
+          { timeout: ms, polling: 500 },
+        )
+        .then(() => true)
+        .catch(() => false);
+    let sent = await reached(60_000);
+    /* MEASURED 2026-11-26 (s1): Enter left the typed prompt in the composer, and the
+       probe then waited out the whole 3600 s cap on a turn that never began. The send
+       key is tried once; a prompt still not sent ends the task at once. */
+    if (!sent) {
+      log(`${task.id}: Enter did not send the prompt; clicking the send key`);
+      await page.click('[data-testid="composer-send"]', { timeout: 5000 }).catch(() => {});
+      sent = await reached(30_000);
+    }
     if (!sent) log(`${task.id}: the prompt was never sent — this task's result is not the model's`);
     // The turn ends when the assistant has replied with text and nothing is
     // streaming; a stuck turn ends at the cap.
@@ -701,7 +711,7 @@ try {
         if (await turnEndOnce(from, 1500)) return true;
       }
     };
-    let ended = await turnEnd(endFrom, capMs);
+    let ended = await turnEnd(endFrom, sent ? capMs : 1000);
     /* The next stage when a stage's turn ends: its text into the brief, the neutral line
        to continue (both cut from the example by the builder). */
     if (staged !== null) {

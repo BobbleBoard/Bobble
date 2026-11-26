@@ -119,14 +119,82 @@ export function descendsFrom(
   return false;
 }
 
+/**
+ * A COMMAND WAITING ON ONE OF BOBBLE'S OWN TOOLS IS WORKING, NOT SERVING.
+ *
+ * MEASURED 2026-11-26 (the 9-second ad, QFN): `motion render` runs inside pi through
+ * the bash CLI bridge, so HyperFrames' page server is a new process under pi, and the
+ * shim waiting on it prints nothing. Its page had thrown before its timeline
+ * registered; HyperFrames says exactly that after ~15 s of preflight, idle, and the
+ * guard stopped it at ~6 s, twice. The model never read the error and spent 90 calls
+ * bisecting its page. The bridge counts the tool calls it is running; while one is,
+ * nothing is judged a server (the tool has its own timeout).
+ */
+const IN_FLIGHT = Symbol.for('bobble.harness.toolCliCallsInFlight');
+type InFlightHolder = { [IN_FLIGHT]?: number };
+
+/** The bridge began running a tool for a command; call the result when it ends. */
+export function toolCallStarted(): () => void {
+  const g = globalThis as InFlightHolder;
+  g[IN_FLIGHT] = (g[IN_FLIGHT] ?? 0) + 1;
+  let ended = false;
+  return () => {
+    if (ended) return;
+    ended = true;
+    g[IN_FLIGHT] = Math.max(0, (g[IN_FLIGHT] ?? 1) - 1);
+  };
+}
+
+/** How many tool calls the bridge is running now. */
+export function toolCallsInFlight(): number {
+  return (globalThis as InFlightHolder)[IN_FLIGHT] ?? 0;
+}
+
+/**
+ * Is `pid` this command's? Under `root`, reached only through processes that were not
+ * alive when the command began. MEASURED 2026-11-26: a `sleep 25; cat log` was stopped
+ * "as a server" for a port that a render started earlier with `background: true` had
+ * just opened. Under pi and new, but its parent, the background job, was older than
+ * the sleep.
+ */
+export function startedSince(
+  pid: number,
+  root: number,
+  parents: ReadonlyMap<number, number>,
+  before: ReadonlyMap<number, number>,
+): boolean {
+  if (pid === root) return false;
+  let p = pid;
+  for (let hops = 0; p > 1 && hops < 128; hops += 1) {
+    if (p === root) return true;
+    if (before.has(p)) return false;
+    p = parents.get(p) ?? 0;
+  }
+  return false;
+}
+
+/**
+ * The command as the way through remembers it: what it runs, not how much of its
+ * output is shown. MEASURED 2026-11-26: told "run the same command again", the model
+ * ran it with `| tail -25` for `| tail -20` and was stopped a second time.
+ */
+export function commandKey(command: string): string {
+  return command
+    .replace(/\s+2>&1(?=\s|$)/g, ' ')
+    .replace(/(?:\s*\|\s*(?:tail|head)(?:\s+(?:-n\s*)?-?\d+|\s+-[a-zA-Z]+)*)+\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** What the model reads when its command was a server. */
 export function serverStoppedText(output: string, port: string): string {
   const printed = output.replace(/\n*Command aborted\s*$/, '').trimEnd();
   return [
     ...(printed === '' ? [] : [printed, '']),
-    `Stopped: this command started a server — it was listening on port ${port} and had ` +
-      'gone quiet, and a server never returns on its own, so it would have held this turn ' +
-      'until the clock ran out. A page needs no server: present opens the file itself. To ' +
+    `Stopped: this command went quiet with a port open — a process it started was listening ` +
+      `on port ${port}, printing nothing and using no CPU. That is a server waiting for ` +
+      'requests: it never returns on its own, so it would have held this turn until the ' +
+      'clock ran out. A page needs no server: present opens the file itself. To ' +
       'keep a server running while you work, run it with `background: true`. If this was ' +
       'not a server and should run to the end, run the same command again — it will not ' +
       'be stopped a second time.',
@@ -143,6 +211,8 @@ export interface ForegroundServerOptions {
   readonly everyMs?: number;
   /** How long it must have printed nothing, with a port open, to be a server. */
   readonly quietMs?: number;
+  /** Whether one of Bobble's own tools is running for a command (default: the bridge's count). */
+  readonly ownToolBusy?: () => boolean;
 }
 
 /**
@@ -158,7 +228,8 @@ export function withForegroundServerStop<T extends { execute: (...a: never[]) =>
   const graceMs = opts.graceMs ?? 2500;
   const everyMs = opts.everyMs ?? 2000;
   const quietMs = opts.quietMs ?? 6000;
-  /** Commands stopped once — the way through is to run them again. */
+  const ownToolBusy = opts.ownToolBusy ?? (() => toolCallsInFlight() > 0);
+  /** Commands stopped once (by commandKey) — the way through is to run them again. */
   const stoppedOnce = new Set<string>();
   return {
     ...base,
@@ -166,7 +237,7 @@ export function withForegroundServerStop<T extends { execute: (...a: never[]) =>
       const a = args as unknown[];
       const params = a[1] as { command?: unknown } | undefined;
       const command = typeof params?.command === 'string' ? params.command : '';
-      if (command === '' || stoppedOnce.has(command)) {
+      if (command === '' || stoppedOnce.has(commandKey(command))) {
         return (base.execute as (...x: never[]) => Promise<unknown>)(...args);
       }
       // Who was alive before: nothing the command starts can be in this set.
@@ -216,9 +287,9 @@ export function withForegroundServerStop<T extends { execute: (...a: never[]) =>
       const look = async (): Promise<void> => {
         if (finished) return;
         try {
-          if (Date.now() - lastOutputAt >= quietMs) {
+          if (Date.now() - lastOutputAt >= quietMs && !ownToolBusy()) {
             const [open, parents] = await Promise.all([probe.listeners(), probe.parents()]);
-            const mine = open.find((l) => !before.has(l.pid) && descendsFrom(l.pid, root, parents));
+            const mine = open.find((l) => startedSince(l.pid, root, parents, before));
             if (mine !== undefined && !finished) {
               // Busy is working, not waiting: judge again at the next look.
               const now = await treeCpu(parents).catch(() => null);
@@ -244,7 +315,7 @@ export function withForegroundServerStop<T extends { execute: (...a: never[]) =>
       } catch (e) {
         const found = server as Listener | null;
         if (found === null || outer?.aborted === true) throw e;
-        stoppedOnce.add(command);
+        stoppedOnce.add(commandKey(command));
         throw new Error(serverStoppedText(e instanceof Error ? e.message : String(e), found.port));
       } finally {
         finished = true;

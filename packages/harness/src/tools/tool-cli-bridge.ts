@@ -26,6 +26,7 @@ import net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { retargetToolNames } from '../prompt/capability-prompt.js';
+import { toolCallStarted } from './foreground-server.js';
 import {
   buildCli,
   type CliGroupSpec,
@@ -690,7 +691,9 @@ export async function dispatchToolCli(
   if (res.kind === 'text') return { text: speakCommands(res.text), isError: false };
   if (res.kind === 'error') return { text: speakCommands(res.text), isError: true };
   try {
-    const r = await host.call(res.tool, res.args, signal, cwd);
+    // While it runs, the foreground-server guard leaves the waiting command alone.
+    const ended = toolCallStarted();
+    const r = await host.call(res.tool, res.args, signal, cwd).finally(ended);
     const note = res.unread === undefined ? '' : unreadFlagsNote(cli, res.tool, res.unread);
     return { ...r, text: speakCommands(r.text, res.tool) + note };
   } catch (e) {

@@ -635,6 +635,8 @@ const READS_EXCEPT: Readonly<Record<string, RegExp>> = {
   rg: /^--pre/,
   // Compiles a magic file next to the one named.
   file: /^-[^-]*C|^--compile/,
+  // Its report to a file instead of stdout.
+  ffprobe: /^-o$|^-output_format$/,
 };
 
 /** Write targets that are not files. */
@@ -697,6 +699,9 @@ function runCommand(command: SimpleCommand, state: State, depth: number): void {
       return;
     case 'cd':
       changeDirectory(args, state, command.standalone);
+      return;
+    case 'ffmpeg':
+      ffmpegWrites(args, state);
       return;
     default:
       if (!SHELLS.has(name)) unreadable(`an unknown command: ${name}`);
@@ -774,6 +779,29 @@ function writeTarget(word: Word, state: State): void {
   if (word.expands || word.pattern) unreadable('a write the shell rewrites');
   if (SINKS.has(word.text)) return;
   state.writes.push(...landings(word, state));
+}
+
+/**
+ * `ffmpeg` reads its `-i` inputs and writes its outputs. Which of its options take a
+ * value is ffmpeg's to know (hundreds, per codec), so every word that is neither an
+ * option nor an input is taken as a write: an option's value ("error", "0",
+ * "scale=320:-2") lands in the folder, which asks nothing, and an output anywhere else
+ * still goes to the model. MEASURED 2026-11-26 (a 9-second ad, Flash-Next): every frame
+ * grab, `ffmpeg … -vsync 0 check/r-%02d.png`, went to the reviewer as an unknown
+ * command, and three came back as "could delete or overwrite files outside this
+ * chat's folder" cards.
+ */
+function ffmpegWrites(args: readonly Word[], state: State): void {
+  for (let k = 0; k < args.length; k += 1) {
+    const arg = args[k];
+    if (arg === undefined) continue;
+    if (arg.text === '-i') {
+      k += 1;
+      continue;
+    }
+    if (arg.text.startsWith('-') && !arg.expands && !arg.pattern) continue;
+    writeTarget(arg, state);
+  }
 }
 
 /**

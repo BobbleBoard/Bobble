@@ -69,6 +69,76 @@ export const MOTION_TOOLS = [
 const RENDER_TIMEOUT_MS = 15 * 60_000;
 const LOOK_TIMEOUT_MS = 3 * 60_000;
 
+/** One finding of HyperFrames' `check --json`, as much of it as is read here. */
+interface CheckFinding {
+  readonly severity?: string;
+  readonly message?: string;
+  readonly line?: number;
+}
+
+/**
+ * THE PAGE'S SCRIPT, RUN IN THE RENDERER, IN WORDS.
+ *
+ * MEASURED 2026-11-26 (a 9-second ad, QFN): the page threw before its timeline was
+ * registered (getTotalLength of a null). `lint` reads the file and found nothing,
+ * `snapshot` answered "ok" with blank frames, and the render was stopped before it
+ * could say why: the model spent 90 calls bisecting its page for an error HyperFrames
+ * names in two seconds. `check` runs the page in headless Chrome; its runtime part is
+ * what is read here. Errors, and the warnings that mean a tween has no target, which is
+ * how a missing element shows. Not its layout, contrast or craft opinions (a nano model
+ * rewrote a page four times over the Studio's advice, 2026-11-13).
+ */
+export function describeRuntime(findings: readonly CheckFinding[]): {
+  text: string;
+  errors: number;
+} | null {
+  const errors = findings.filter((f) => f.severity === 'error');
+  const warnings = findings.filter(
+    (f) =>
+      f.severity === 'warning' &&
+      /\bnot found\b|\bnull\b|\bundefined\b|error|failed/i.test(f.message ?? ''),
+  );
+  if (errors.length === 0 && warnings.length === 0) return null;
+  const grouped = (list: readonly CheckFinding[], kind: string): string[] => {
+    const by = new Map<string, { n: number; line?: number }>();
+    for (const f of list) {
+      const m = (f.message ?? '').trim();
+      const had = by.get(m);
+      by.set(m, { n: (had?.n ?? 0) + 1, ...(f.line !== undefined ? { line: f.line } : {}) });
+    }
+    return [...by]
+      .slice(0, 4)
+      .map(
+        ([m, { n, line }]) =>
+          `- ${kind}${n > 1 ? ` ×${n}` : ''}: ${m}${line !== undefined && line > 0 ? ` (line ${line})` : ''}`,
+      );
+  };
+  const lines = [
+    "The page's script, run in the renderer:",
+    ...grouped(errors, 'error'),
+    ...grouped(warnings, 'warning'),
+  ];
+  if (errors.length > 0) {
+    lines.push(
+      'A script that throws before window.__timelines["main"] is set leaves the page without its animation: frames come out blank or still, and a render stops. Fix this first.',
+    );
+  }
+  return { text: lines.join('\n'), errors: errors.length };
+}
+
+/** `check --json` stdout → its runtime findings (null when it said nothing readable). */
+export function runtimeFindings(stdout: string): CheckFinding[] | null {
+  const at = stdout.indexOf('{');
+  if (at < 0) return null;
+  try {
+    const parsed = JSON.parse(stdout.slice(at)) as { runtime?: { findings?: unknown } };
+    const f = parsed.runtime?.findings;
+    return Array.isArray(f) ? (f as CheckFinding[]) : null;
+  } catch {
+    return null;
+  }
+}
+
 type Result = AgentToolResult<Record<string, unknown>>;
 
 const text = (t: string, isError = false, details: Record<string, unknown> = {}): Result =>
@@ -487,6 +557,14 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
       ...(signal !== undefined ? { signal } : {}),
       ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
     });
+  /** The page run in headless Chrome (HyperFrames `check`): its script errors, in words. */
+  const runtimeOf = async (dir: string, signal?: AbortSignal) => {
+    const run = await sealed(['check', '.', '--json'], dir, LOOK_TIMEOUT_MS, signal).catch(
+      () => null,
+    );
+    const findings = run === null ? null : runtimeFindings(run.stdout);
+    return findings === null ? null : describeRuntime(findings);
+  };
 
   shareTool(pi, {
     name: MOTION_NEW_TOOL,
@@ -728,6 +806,13 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
         return text(`No frames came back.\n${run.stderr.split('\n').slice(-6).join('\n')}`, true);
       }
       const shown = [...new Set(files)].filter((f) => !/sheet|contact/i.test(f)).slice(0, 6);
+      // Blank frames from a page whose script threw say nothing on their own.
+      const runtime = await runtimeOf(dir, signal);
+      if (runtime !== null && runtime.errors > 0) {
+        return text(`${runtime.text}\n\nFrames, as the page stands:\n${shown.join('\n')}`, false, {
+          frames: shown,
+        });
+      }
       return text(`Frames:\n${shown.join('\n')}`, false, { frames: shown });
     },
   });
@@ -735,7 +820,8 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
   shareTool(pi, {
     name: MOTION_CHECK_TOOL,
     label: 'Motion Check',
-    description: 'Check a motion project for the mistakes that break a render (lint).',
+    description:
+      'Check a motion project for the mistakes that break a render: lint, and its script run in the renderer.',
     promptSnippet: 'Lint a motion project',
     parameters: Type.Object({
       project: Type.Optional(
@@ -761,7 +847,13 @@ export function registerMotionTools(pi: ExtensionAPI, options: MotionToolsOption
         remote.length > 0
           ? `\nThese load from the internet, which the renderer cannot reach: ${remote.join(', ')}. Use a library from the offline list, or draw it yourself.`
           : '';
-      return text((said === '' ? 'No problems found.' : said) + offline, run.code !== 0);
+      // lint reads the file; the page's script only fails when it runs.
+      const runtime = await runtimeOf(dir, signal);
+      const found = [said, runtime?.text ?? ''].filter((x) => x !== '').join('\n\n');
+      return text(
+        (found === '' ? 'No problems found.' : found) + offline,
+        run.code !== 0 || (runtime?.errors ?? 0) > 0,
+      );
     },
   });
 }
