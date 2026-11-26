@@ -22,6 +22,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const TRIGGER = 'Keep going until it is really right.';
@@ -543,6 +544,11 @@ if (cmd === 'build') {
       [oldRoot?.replace(/^\/private/, ''), chatRoot],
       [oldCwd, newCwd],
       [oldCwd?.replace(/^\/private/, ''), newCwd],
+      /* The machine's own home, where a run reached past its test home (the motion CLI
+         lives in the real ~/.cache; a teacher ran `which motion` and cd'd there). A trace
+         built for another home names that home instead (lt-clean-bar, 2026-11-26). */
+      // (Not for a home inside it: the paths already rewritten above would nest.)
+      [home === os.homedir() || home.startsWith(os.homedir() + path.sep) ? undefined : os.homedir(), home],
     ]) {
       if (from) t = t.split(from).join(to);
     }

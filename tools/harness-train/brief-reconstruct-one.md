@@ -12,6 +12,7 @@ I'm making a dataset to get small models really good at work like this, in this 
 - a small piece (a lower third, one transition, a short sting) is a handful of steps: build it whole, render it, look, fix what is off, present;
 - a bigger piece is blocked out first (plain shapes on the beats), then brought to its look one part at a time;
 - every step either builds something or checks something you are unsure of. When a look shows nothing wrong, move on: don't re-check what already looks right, and don't polish what nobody would notice;
+- judge your renders by eye, with `motion look` and the `read` tool; a designer doesn't measure pixels with scripts or crops;
 - present once, at the end, when the whole piece looks right, and stop there.
 
 **How the work should read**, because that is what the model learns:
