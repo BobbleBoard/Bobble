@@ -1,27 +1,66 @@
 /**
- * Permission modes: bypass / reviewer / review-all.
+ * Permission modes: bypass / reviewer / review-all / accept-edits / plan.
  *
- * - `bypass`      — allow every tool call (fastest; trusted).
- * - `reviewer`    — allow everything except "scary" bash commands, which require
- *                   user confirmation. Scary is decided by the seeded regex rules
- *                   (permissions/rules.ts) plus an optional injectable
- *                   classifier-model hook.
- * - `review-all`  — confirm every tool call before it runs.
+ * - `bypass`       — allow every tool call (fastest; trusted).
+ * - `reviewer`     — allow everything except "scary" bash commands, which require
+ *                    user confirmation. Scary is decided by the seeded regex rules
+ *                    (permissions/rules.ts) plus an optional injectable
+ *                    classifier-model hook. The app calls it Auto.
+ * - `review-all`   — confirm every tool call before it runs (Manual).
+ * - `accept-edits` — file edits go through without asking; every command asks
+ *                    first (the app's own commands are gated where they run).
+ * - `plan`         — nothing changes: read-only tools run, a shell line runs only
+ *                    when its text provably writes nothing (shell-effects.ts), and
+ *                    everything else is refused with a note telling the model to
+ *                    reply with its plan instead.
+ *
+ * The app's bottom-bar menu (the user, 2026-11-23: "permission mode in the bottom bar,
+ * like Claude's menu") offers them as Auto · Manual · Accept edits · Plan · Bypass.
  *
  * The policy decision is a pure, synchronous function ({@link evaluateToolCall})
  * so it is trivially unit-tested; {@link registerPermissions} wires it to pi's
  * `tool_call` event and performs the actual `ctx.ui.confirm` / `{ block }`.
  */
 
+import { homedir } from 'node:os';
 import type { ExtensionAPI, ToolCallEvent } from '@mariozechner/pi-coding-agent';
 import { isToolCallEventType } from '@mariozechner/pi-coding-agent';
 import { readSubagentDepth } from '../subagent/types.js';
 import { encodePermission, parsePermissionAnswer, permissionKey } from './prompt.js';
 import { checkScaryBash, type ScaryBashRules } from './rules.js';
+import { shellEffects } from './shell-effects.js';
 
-export type PermissionMode = 'bypass' | 'reviewer' | 'review-all';
+export type PermissionMode = 'bypass' | 'reviewer' | 'review-all' | 'accept-edits' | 'plan';
 
-export const PERMISSION_MODES: readonly PermissionMode[] = ['bypass', 'reviewer', 'review-all'];
+export const PERMISSION_MODES: readonly PermissionMode[] = [
+  'bypass',
+  'reviewer',
+  'review-all',
+  'accept-edits',
+  'plan',
+];
+
+/**
+ * Tools that only read or ask: what plan mode lets run. Anything not here (write,
+ * edit, an app tool that makes a file) is refused while planning.
+ */
+export const PLAN_SAFE_TOOLS: ReadonlySet<string> = new Set([
+  'read',
+  'ls',
+  'find',
+  'grep',
+  'glob',
+  'guide',
+  'web_search',
+  'web_fetch',
+  'update_plan',
+  'ask_user',
+  'capability',
+]);
+
+/** What the model is told when plan mode refuses a call. */
+export const PLAN_REFUSAL =
+  'Plan mode: nothing is changed yet. Read what you need, then reply with your plan; the person switches the mode to let you act.';
 
 export function isPermissionMode(v: string): v is PermissionMode {
   return (PERMISSION_MODES as readonly string[]).includes(v);
@@ -46,6 +85,13 @@ export interface EvaluateInput {
   readonly scaryReason?: string | null;
   /** Rule set for the built-in check when `scaryReason` is not supplied. */
   readonly rules?: ScaryBashRules;
+  /** The bash line is one of the app's own commands (gated where it runs). */
+  readonly ownCommand?: boolean;
+  /**
+   * Plan mode: the bash line provably writes nothing (shell-effects read it all
+   * the way through and found no write). Undefined or false: it may write.
+   */
+  readonly readOnlyBash?: boolean;
 }
 
 /**
@@ -70,6 +116,22 @@ export function evaluateToolCall(input: EvaluateInput): ToolCallDecision {
 
     case 'review-all':
       return { action: 'confirm', reason: 'review-all mode: confirm every tool call' };
+
+    case 'accept-edits': {
+      if (input.toolName !== 'bash' || input.ownCommand === true) return { action: 'allow' };
+      return { action: 'confirm', reason: 'accept-edits mode: commands ask first' };
+    }
+
+    case 'plan': {
+      if (input.toolName === 'bash') {
+        return input.readOnlyBash === true
+          ? { action: 'allow' }
+          : { action: 'block', reason: PLAN_REFUSAL };
+      }
+      return PLAN_SAFE_TOOLS.has(input.toolName)
+        ? { action: 'allow' }
+        : { action: 'block', reason: PLAN_REFUSAL };
+    }
 
     case 'reviewer': {
       if (input.toolName !== 'bash') return { action: 'allow' };
@@ -100,6 +162,8 @@ export interface RegisterPermissionsOptions {
   readonly flagBash?: BashFlagger;
   /** A bash line that is only one of the app's own commands: never reviewed. */
   readonly ownCommand?: (command: string) => boolean;
+  /** Where bash starts (plan mode reads a line's writes against it). Default: process.cwd(). */
+  readonly cwd?: () => string;
   /** Notified whenever a call is blocked (for status/telemetry). */
   readonly onBlock?: (info: { readonly toolName: string; readonly reason: string }) => void;
   /**
@@ -167,12 +231,26 @@ export function registerPermissions(
     const bashCommand = isToolCallEventType('bash', event)
       ? (event.input.command ?? '')
       : undefined;
+    const own = bashCommand !== undefined && opts.ownCommand?.(bashCommand) === true;
+    /* Plan mode: a line runs only when its text provably writes nothing. An app
+       command may make a file, so only its help and the guide count as reading. */
+    const readOnlyBash =
+      mode === 'plan' && bashCommand !== undefined
+        ? own
+          ? /(^|\s)--help(\s|$)/.test(bashCommand) || /^\s*guide\b/.test(bashCommand)
+          : (shellEffects(bashCommand, {
+              cwd: opts.cwd?.() ?? process.cwd(),
+              home: homedir(),
+            })?.writes.length ?? 1) === 0
+        : undefined;
     const decision = evaluateToolCall({
       mode,
       toolName: event.toolName,
       bashCommand,
       scaryReason,
       rules: opts.rules,
+      ownCommand: own,
+      ...(readOnlyBash !== undefined ? { readOnlyBash } : {}),
     });
 
     if (decision.action === 'allow') return;

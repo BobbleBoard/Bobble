@@ -57,7 +57,13 @@ import {
 
 const FLAVORS: readonly ThemeFlavor[] = ['claude', 'codex', 'bobble'];
 const MODES: readonly ThemeModePref[] = ['light', 'dark', 'system'];
-const PERMISSION_MODES: readonly PermissionMode[] = ['bypass', 'reviewer', 'review-all'];
+const PERMISSION_MODES: readonly PermissionMode[] = [
+  'bypass',
+  'reviewer',
+  'review-all',
+  'accept-edits',
+  'plan',
+];
 const EFFORT_LEVELS: readonly EffortLevel[] = ['low', 'medium', 'high', 'max'];
 const ENGINE_PREFS: readonly EnginePreference[] = ENGINE_PREFERENCES;
 

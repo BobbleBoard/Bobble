@@ -13,6 +13,7 @@ import { fileExtensionOf, fileTypeOf } from '@bobble/ui';
 import type { PermissionMode } from '../../../electron/settings/settings-contract';
 import { allFileWrites, basename, dirname, resolvePath } from '../canvas/file-writes';
 import { editDiffLines } from '../edit-diff';
+import { permissionChoice } from '../permission-choices';
 import { MEDIA_TOOLS, mediaFromToolResult } from '../thread-media';
 
 /** The panel's fixed width. */
@@ -81,9 +82,7 @@ export function folderView(input: {
 
 /** The permission mode in plain words. */
 export function permissionWords(mode: PermissionMode): string {
-  if (mode === 'bypass') return 'Runs everything without asking';
-  if (mode === 'review-all') return 'Asks before every action';
-  return 'Asks before risky commands';
+  return permissionChoice(mode).line;
 }
 
 /** The Context bar's tone: amber above three quarters, red above nine tenths. */

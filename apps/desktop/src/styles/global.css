@@ -12551,3 +12551,72 @@ button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
   right: 22px;
   bottom: 22px;
 }
+
+/* =========================================================================
+ * THE PERMISSION MODE IN THE LEDGE (ComposerBar PermissionRegion; the user,
+ * 2026-11-23: like Claude's menu, Auto · Manual · Accept edits · Plan · Bypass,
+ * numbered, one line each). A key of the ledge's own kind; the menu lists the
+ * five with what each does on the same line, the number at the end.
+ * ========================================================================= */
+.pd-permission-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px 0 8px;
+  border: 0;
+  border-radius: var(--pd-composer-corner, var(--pd-radius-full));
+  background: transparent;
+  color: var(--pd-text-secondary);
+  font: inherit;
+  font-size: var(--pd-font-size-caption);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--pd-duration-fast) var(--pd-easing-standard),
+    background var(--pd-duration-fast) var(--pd-easing-standard);
+}
+.pd-permission-trigger:hover,
+.pd-permission-trigger[data-state="open"] {
+  background: var(--pd-composer-hover, var(--pd-bg-hover));
+  color: var(--pd-text-primary);
+}
+.pd-permission-trigger .pd-icon {
+  color: var(--pd-text-muted);
+}
+/* A mode that does not ask before running things says so in the ledge's warning ink. */
+.pd-permission-trigger[data-mode="bypass"],
+.pd-permission-trigger[data-mode="bypass"] .pd-icon {
+  color: var(--pd-status-warning-fg);
+}
+.pd-permission-trigger[data-mode="plan"] .pd-icon {
+  color: var(--pd-accent-primary);
+}
+.pd-permission-caret {
+  color: var(--pd-text-muted);
+}
+.pd-menu.pd-permission-menu {
+  min-width: 340px;
+}
+.pd-permission-blank {
+  display: inline-block;
+  width: 14px;
+}
+.pd-permission-row {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
+}
+.pd-permission-name {
+  flex: none;
+  color: var(--pd-text-primary);
+}
+.pd-permission-line {
+  overflow: hidden;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

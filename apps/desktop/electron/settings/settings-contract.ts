@@ -15,7 +15,9 @@ export type ThemeFlavor = 'claude' | 'codex' | 'bobble';
 /** Settings-level mode adds `system` (resolved to light/dark via the OS pref at
  * apply time; the theme store itself only knows light/dark). */
 export type ThemeModePref = 'light' | 'dark' | 'system';
-export type PermissionMode = 'bypass' | 'reviewer' | 'review-all';
+/** The harness's permission modes; the app names them Auto, Manual, Accept edits, Plan, Bypass
+ * (src/chat/permission-choices.ts). */
+export type PermissionMode = 'bypass' | 'reviewer' | 'review-all' | 'accept-edits' | 'plan';
 export type EffortLevel = 'low' | 'medium' | 'high' | 'max';
 /**
  * Experience level for the model-selection UI (round-12 #4). `user` = simple,

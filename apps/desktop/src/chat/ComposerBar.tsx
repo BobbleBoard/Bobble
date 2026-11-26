@@ -22,8 +22,16 @@
 import { ProjectPicker } from '@bobble/canvas';
 import {
   ContextGauge,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
   EffortSlider,
+  IconCheck,
+  IconChevronDown,
   IconGauge,
+  IconShield,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -49,6 +57,7 @@ import {
   usesSandbox,
 } from './composer-bar-logic';
 import { InstructionsChip } from './InstructionsChip';
+import { PERMISSION_CHOICES, permissionChoice } from './permission-choices';
 import { useContextGauge } from './use-context-gauge';
 
 /** LEFT: the relocated project (working-folder) chip, slimmed for the bar. When
@@ -301,6 +310,68 @@ function ContextRegion() {
   );
 }
 
+/**
+ * LEFT, after the folder: the permission mode, as Claude's input bar has it (the user,
+ * 2026-11-23: "permission mode in the bottom bar, like Claude's menu (Auto · Manual ·
+ * Accept edits · Plan · Bypass, numbered, one line each)"). The chip names the mode;
+ * the menu lists the five, each with what it does on the same line and its number,
+ * which picks it while the menu is open.
+ */
+function PermissionRegion() {
+  const mode = useSettingsStore((s) => s.settings.permissionMode);
+  const update = useSettingsStore((s) => s.update);
+  const current = permissionChoice(mode);
+  return (
+    <DropdownMenu>
+      <Tooltip label={current.line}>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="pd-permission-trigger"
+            data-testid="composer-permission"
+            data-mode={mode}
+            aria-label={`Permissions: ${current.name}`}
+          >
+            <IconShield size={14} />
+            <span>{current.name}</span>
+            <IconChevronDown size={11} className="pd-permission-caret" />
+          </button>
+        </DropdownMenuTrigger>
+      </Tooltip>
+      <DropdownMenuContent
+        side="top"
+        align="start"
+        sideOffset={8}
+        className="pd-permission-menu"
+        data-testid="composer-permission-menu"
+      >
+        <DropdownMenuLabel>Permissions</DropdownMenuLabel>
+        {PERMISSION_CHOICES.map((c, i) => (
+          <DropdownMenuItem
+            key={c.mode}
+            data-testid={`composer-permission-${c.mode}`}
+            data-current={c.mode === mode || undefined}
+            shortcut={String(i + 1)}
+            icon={
+              c.mode === mode ? (
+                <IconCheck size={14} />
+              ) : (
+                <span className="pd-permission-blank" aria-hidden="true" />
+              )
+            }
+            onSelect={() => void update({ permissionMode: c.mode })}
+          >
+            <span className="pd-permission-row">
+              <span className="pd-permission-name">{c.name}</span>
+              <span className="pd-permission-line">{c.line}</span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** RIGHT: the "Effort" button that opens the effort slider in a popover. */
 function EffortRegion() {
   const effortMode = useEffortMode();
@@ -397,6 +468,7 @@ export function ComposerBar({ modelChip }: { modelChip?: ReactNode } = {}) {
     <div className="pd-composer-bar" data-testid="composer-bar">
       <div className="pd-composer-bar-left">
         <ProjectRegion />
+        <PermissionRegion />
         {/* What ELSE the model was told, next to the folder it was told it
             about. Absent when the project has no instruction files. */}
         <InstructionsChip />

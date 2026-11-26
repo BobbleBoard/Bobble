@@ -359,3 +359,64 @@ describe('a tool that asks the person itself is not asked about twice', () => {
     expect(evaluateToolCall({ mode: 'review-all', toolName: 'write' }).action).toBe('confirm');
   });
 });
+
+describe('accept-edits and plan (the bottom-bar menu, 2026-11-25)', () => {
+  it("accept-edits: edits go through, every command asks, the app's own commands do not", () => {
+    expect(evaluateToolCall({ mode: 'accept-edits', toolName: 'write' }).action).toBe('allow');
+    expect(evaluateToolCall({ mode: 'accept-edits', toolName: 'edit' }).action).toBe('allow');
+    expect(
+      evaluateToolCall({ mode: 'accept-edits', toolName: 'bash', bashCommand: 'ls' }).action,
+    ).toBe('confirm');
+    expect(
+      evaluateToolCall({
+        mode: 'accept-edits',
+        toolName: 'bash',
+        bashCommand: 'chart --type bar',
+        ownCommand: true,
+      }).action,
+    ).toBe('allow');
+  });
+
+  it('plan: reads run, writes and unread lines are refused with the plan note', () => {
+    expect(evaluateToolCall({ mode: 'plan', toolName: 'read' }).action).toBe('allow');
+    expect(evaluateToolCall({ mode: 'plan', toolName: 'update_plan' }).action).toBe('allow');
+    const write = evaluateToolCall({ mode: 'plan', toolName: 'write' });
+    expect(write.action).toBe('block');
+    expect(write.action === 'block' ? write.reason : '').toMatch(/Plan mode/);
+    expect(
+      evaluateToolCall({ mode: 'plan', toolName: 'bash', bashCommand: 'ls', readOnlyBash: true })
+        .action,
+    ).toBe('allow');
+    expect(
+      evaluateToolCall({ mode: 'plan', toolName: 'bash', bashCommand: 'rm x', readOnlyBash: false })
+        .action,
+    ).toBe('block');
+    expect(evaluateToolCall({ mode: 'plan', toolName: 'bash', bashCommand: 'x' }).action).toBe(
+      'block',
+    );
+  });
+
+  it('plan, wired: a line that writes is refused, a line that only reads runs', async () => {
+    const handlers: ((e: unknown, ctx: unknown) => Promise<ToolCallEventResult | undefined>)[] = [];
+    const pi = {
+      on: (name: string, h: never) => {
+        if (name === 'tool_call') handlers.push(h);
+      },
+    } as unknown as ExtensionAPI;
+    registerPermissions(pi, { initialMode: 'plan', cwd: () => '/tmp' });
+    const ctx = { hasUI: true } as unknown as ExtensionContext;
+    const call = (command: string) =>
+      handlers[0]?.(
+        {
+          type: 'tool_call',
+          toolName: 'bash',
+          toolCallId: 't',
+          input: { command },
+        } as unknown as ToolCallEvent,
+        ctx,
+      );
+    expect(await call('ls -la /tmp')).toBeUndefined();
+    expect((await call('echo hi > /tmp/x.txt'))?.block).toBe(true);
+    expect((await call('python3 make.py'))?.block).toBe(true);
+  });
+});

@@ -948,7 +948,7 @@ function extractAssistantText(messages: readonly unknown[]): string {
 const HELP = [
   'Usage: /harness <command>',
   '  status                     show + republish the harness status',
-  '  set-mode <bypass|reviewer|review-all>',
+  '  set-mode <bypass|reviewer|review-all|accept-edits|plan>',
   '  effort <low|medium|high|max>',
   '  restore [path]             list what this turn changed, or put one file back',
   '  steps <on|off>             name each step of a turn for the timeline',
@@ -3265,6 +3265,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       carriesElidedArgument(input) ? ELIDED_ARGUMENT_REFUSAL : undefined,
     ...reviewerFlagger(),
     ownCommand: (command) => isPlainCommandOf(command, ownCommandNames),
+    cwd: () => liveRoot(),
   });
 
   /*
@@ -6137,7 +6138,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         case 'set-mode': {
           if (!isPermissionMode(rest)) {
             ctx.ui.notify(
-              `Unknown mode "${rest}". Options: bypass, reviewer, review-all.`,
+              `Unknown mode "${rest}". Options: bypass, reviewer, review-all, accept-edits, plan.`,
               'error',
             );
             return;

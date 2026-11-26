@@ -1532,7 +1532,7 @@ export async function applyHarnessTitle(name: string): Promise<void> {
  * a fresh pi adopts the saved config.
  */
 export async function applyHarnessConfig(opts: {
-  permissionMode?: 'bypass' | 'reviewer' | 'review-all';
+  permissionMode?: 'bypass' | 'reviewer' | 'review-all' | 'accept-edits' | 'plan';
   effort?: 'low' | 'medium' | 'high' | 'max';
   /** The running model's own effort setting (catalog `nativeEffort`), set per level. */
   nativeEffort?: { param: string; levels: Record<'low' | 'medium' | 'high' | 'max', string> };

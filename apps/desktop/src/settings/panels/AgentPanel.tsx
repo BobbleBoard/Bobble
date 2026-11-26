@@ -7,6 +7,7 @@
  */
 import { SegmentedControl } from '@bobble/ui';
 import type { EffortLevel, PermissionMode } from '../../../electron/settings/settings-contract';
+import { PERMISSION_CHOICES } from '../../chat/permission-choices';
 import { useSettingsStore } from '../../state/settings-store';
 import { SettingRow, SettingSection } from '../parts';
 
@@ -15,6 +16,8 @@ const PERMISSION_HINT: Record<PermissionMode, string> = {
   reviewer:
     'Flags risky shell commands before they run, using regex rules plus a small model when one is loaded.',
   'review-all': 'Approve every tool call yourself.',
+  'accept-edits': 'File edits go through without asking; every command asks first.',
+  plan: 'Reads and plans, changes nothing: writes and commands that change files are refused.',
 };
 
 const EFFORT_HINT: Record<EffortLevel, string> = {
@@ -36,11 +39,7 @@ export function AgentPanel() {
           data-testid="settings-permission"
           value={settings.permissionMode}
           onValueChange={(v) => void update({ permissionMode: v as PermissionMode })}
-          options={[
-            { value: 'bypass', label: 'Bypass' },
-            { value: 'reviewer', label: 'Reviewer' },
-            { value: 'review-all', label: 'Review all' },
-          ]}
+          options={PERMISSION_CHOICES.map((c) => ({ value: c.mode, label: c.name }))}
         />
       </SettingRow>
 
