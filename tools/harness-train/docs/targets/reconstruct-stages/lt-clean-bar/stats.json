@@ -1,0 +1,14 @@
+{
+ "tweens": 6,
+ "rules": 8,
+ "decl": 37,
+ "layout": 18,
+ "visual": 13,
+ "polish": 6,
+ "chars": {
+  "stage1": 610,
+  "stage2": 1390,
+  "stage3": 3340
+ },
+ "frames": "0.34,1.03,1.71,2.40,3.09,3.77,4.46"
+}

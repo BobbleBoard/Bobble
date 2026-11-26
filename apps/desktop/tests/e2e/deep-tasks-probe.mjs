@@ -56,6 +56,13 @@ const TEACH = process.env.TEACH === '1';
 const TEACHER_MODEL = process.env.TEACHER_MODEL ?? 'remote:box-flashnext';
 const STUDENT_CAP_MS = Number(process.env.STUDENT_CAP_S ?? 300) * 1000;
 const TEACH_TRIGGER = 'Keep going until it is really right.';
+/* ONE NATURAL TURN (RECON_ONE_TURN=1): the plan and the pictures, then the teacher's own
+   turn and nothing after it. MEASURED 2026-11-26 over 8 staged runs: every trace was a
+   natural first finish (51–94 calls, already close to the pictures) plus two forced
+   "keep going" rounds of pixel polish (another 40–180 calls). With the triggers cut,
+   every example read "present, carry on unasked, present again", 97–276 calls whatever
+   the piece, so a student would learn one fixed routine. brief-reconstruct-one.md. */
+const ONE_TURN = process.env.RECON_ONE_TURN === '1';
 const TRAIN_DIR = path.resolve(import.meta.dirname, '../../../../tools/harness-train');
 const BRIEF_FILE = path.join(SHOT_DIR, 'train-brief.md');
 if (TEACH) {
@@ -124,7 +131,10 @@ function stagedBrief(reference, stages, n) {
       recursive: true,
     });
   }
-  const brief = readFileSync(path.join(TRAIN_DIR, 'brief-reconstruct-staged.md'), 'utf8').trim();
+  const brief = readFileSync(
+    path.join(TRAIN_DIR, ONE_TURN ? 'brief-reconstruct-one.md' : 'brief-reconstruct-staged.md'),
+    'utf8',
+  ).trim();
   return brief
     .replaceAll('{FRAMES}', framesDir)
     .replace('{N}', String(n + 1))
@@ -690,7 +700,7 @@ try {
     /* The next stage when a stage's turn ends: its text into the brief, the neutral line
        to continue (both cut from the example by the builder). */
     if (staged !== null) {
-      for (let k = 1; ended && k < staged.files.length; k++) {
+      for (let k = 1; ended && !ONE_TURN && k < staged.files.length; k++) {
         const left = capMs - (Date.now() - t0);
         if (left < 180_000) break;
         writeFileSync(BRIEF_FILE, stagedBrief(task.reference, staged, k));
@@ -725,6 +735,7 @@ try {
         );
         const enough = process.env.RECON_MATCH;
         if (c.exact || (enough !== undefined && c.match >= Number(enough))) break;
+        if (ONE_TURN) break;
         await sleep(3000);
         const from = await page.evaluate(() => window.__pi_store().getState().messages.length);
         await page.click('[data-testid="composer-input"]');
