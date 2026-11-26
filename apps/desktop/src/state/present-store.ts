@@ -18,7 +18,7 @@ import { create } from 'zustand';
 import { type DiagramCardPayload, readDiagramCard } from '../../electron/pi/diagram-card';
 import { htmlWidget } from '../../electron/pi/html-widget';
 import { previewKindForExt } from '../chat/canvas/file-preview';
-import { fileTabKey, locateChatFile, openFileInCanvas } from '../chat/canvas/file-tabs';
+import { fileTabKey, locateInChat, openFileInCanvas } from '../chat/canvas/file-tabs';
 import { svgCardPayload } from '../chat/svg-size';
 import { getCanvasController, useCanvasStore } from './canvas-store';
 import { usePiStore } from './pi-slice';
@@ -547,10 +547,11 @@ export async function rehydratePresented(
         }
       };
       /* Said relative to the folder the tools ran in, which the harness may not have
-         published yet for a chat just reopened: looked for by name in the chat's folders. */
+         published yet for a chat just reopened: looked for by name in THIS chat's
+         folders, never the one on screen (locateInChat). */
       let at: string | null = path;
       if (!(await there(at))) {
-        at = await locateChatFile(path, root);
+        at = await locateInChat(path, chat, root);
         if (at !== null && !(await there(at))) at = null;
       }
       if (at === null || settle(at, afterMessageId, callId)) continue;
@@ -838,6 +839,82 @@ export function connectPresent(): () => void {
   let lastFile = usePiStore.getState().session?.sessionFile ?? UNSAVED_CHAT;
   let lastEpoch = usePiStore.getState().sessionEpoch;
   const rehydrated = new Set<string>();
+  /*
+   * ONLY A PAIR THE STORE HAS SETTLED ON (D18, the user 2026-11-26: "videos leak
+   * between chats … swapping between chats should have total isolation"). A switch
+   * puts the next chat's thread in the store one step before it moves the pointer
+   * (loadViewedThread, then setViewPointer, a microtask apart), so for that moment
+   * the store said "the chat you left, the next chat's messages". Rebuilt from that
+   * moment, the chat you left got the next chat's video card and showed it on every
+   * visit after. The rebuild waits for the switch to land — every step of a switch
+   * after its disk read runs in microtasks, so a macrotask later the pair is whole —
+   * and reads the file and the thread together then.
+   */
+  let settling: ReturnType<typeof setTimeout> | null = null;
+  const settled = new Set<string>();
+  /** Main's folder for each chat, once known (it does not move). */
+  const folders = new Map<string, string>();
+  const rebuild = (): void => {
+    settling = null;
+    const state = usePiStore.getState();
+    const file = state.session?.sessionFile ?? UNSAVED_CHAT;
+    if (file === UNSAVED_CHAT || state.messages.length === 0 || state.agent.isStreaming === true) {
+      return;
+    }
+    /*
+     * The working folder the tools used. Main's map for THIS chat first: the harness
+     * publishes the folder of the chat pi is on, which is not the one on screen while
+     * a turn runs in the background, and stays the last chat's after a switch until a
+     * turn runs here. The live folder only for a chat the map does not know.
+     */
+    let live: string | undefined = state.session?.cwd ?? undefined;
+    try {
+      const raw = state.extensionStatus?.harness;
+      const parsed = raw === undefined ? null : (JSON.parse(raw) as { workspaceRoot?: string });
+      if (typeof parsed?.workspaceRoot === 'string' && parsed.workspaceRoot !== '') {
+        live = parsed.workspaceRoot;
+      }
+    } catch {
+      /* the status is not for us to parse strictly */
+    }
+    const messages = state.messages as Parameters<typeof rehydratePresented>[1];
+    // Once per settled (chat, thread length, live folder): an idle store changes for
+    // many reasons, and each must not cost a round trip to main.
+    const seen = `${file}|${messages.length}|${live ?? ''}`;
+    if (settled.has(seen)) return;
+    settled.add(seen);
+    void (async () => {
+      let root = folders.get(file);
+      if (root === undefined) {
+        try {
+          const res = (await window.piDesktop.invoke('fs:chat-folder', { sessionFile: file })) as {
+            folder?: string | null;
+          };
+          if (typeof res?.folder === 'string' && res.folder !== '') {
+            root = res.folder;
+            folders.set(file, root);
+          }
+        } catch {
+          /* an older main without the channel: as before */
+        }
+      }
+      root ??= live;
+      /*
+       * NOT ONCE PER CHAT — once per (chat, thread length, working folder). It ran
+       * only for a chat with no cards at all, and only ever once: a chat read back
+       * with a card already in memory never had it re-anchored (it fell to the
+       * foot), and a chat reopened after a restart resolved "skills.svg" against
+       * the folder pi had not published yet, found nothing, and never tried again
+       * once the harness said where the chat's folder was. The rebuild skips what
+       * is already here, so running it again costs a file read only for a card
+       * still missing.
+       */
+      const key = `${file}|${messages.length}|${root ?? ''}`;
+      if (rehydrated.has(key)) return;
+      rehydrated.add(key);
+      await rehydratePresented(file, messages, root);
+    })();
+  };
   const unsubStore = usePiStore.subscribe((state) => {
     const file = state.session?.sessionFile ?? UNSAVED_CHAT;
     const epoch = state.sessionEpoch;
@@ -851,54 +928,13 @@ export function connectPresent(): () => void {
     if (file === UNSAVED_CHAT || state.messages.length === 0 || state.agent.isStreaming === true) {
       return;
     }
-    // The working folder the tools used, as the harness publishes it — a
-    // reply names its chart relative to it since 2026-09-17.
-    let root: string | undefined = state.session?.cwd ?? undefined;
-    try {
-      const raw = state.extensionStatus?.harness;
-      const parsed = raw === undefined ? null : (JSON.parse(raw) as { workspaceRoot?: string });
-      if (typeof parsed?.workspaceRoot === 'string' && parsed.workspaceRoot !== '') {
-        root = parsed.workspaceRoot;
-      }
-    } catch {
-      /* the status is not for us to parse strictly */
-    }
-    /*
-     * NOT ONCE PER CHAT — once per (chat, thread length, working folder). It ran
-     * only for a chat with no cards at all, and only ever once: a chat read back
-     * with a card already in memory never had it re-anchored (it fell to the
-     * foot), and a chat reopened after a restart resolved "skills.svg" against
-     * the folder pi had not published yet, found nothing, and never tried again
-     * once the harness said where the chat's folder was. The rebuild skips what
-     * is already here, so running it again costs a file read only for a card
-     * still missing.
-     */
-    const key = `${file}|${state.messages.length}|${root ?? ''}`;
-    if (!rehydrated.has(key)) {
-      rehydrated.add(key);
-      const messages = state.messages as Parameters<typeof rehydratePresented>[1];
-      /* No folder from pi yet (a reopened chat publishes one only when a turn runs):
-         main's map knows where the chat worked. */
-      void (async () => {
-        let at = root;
-        if (at === undefined && file !== UNSAVED_CHAT) {
-          try {
-            const res = (await window.piDesktop.invoke('fs:chat-folder', { sessionFile: file })) as {
-              folder?: string | null;
-            };
-            if (typeof res?.folder === 'string' && res.folder !== '') at = res.folder;
-          } catch {
-            /* an older main without the channel: as before */
-          }
-        }
-        await rehydratePresented(file, messages, at);
-      })();
-    }
+    settling ??= setTimeout(rebuild, 0);
   });
   const unsubShow = window.piDesktop.onEvent('present:show', presentFromMain);
   return () => {
     unsubStore();
     unsubShow();
+    if (settling !== null) clearTimeout(settling);
   };
 }
 

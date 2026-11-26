@@ -2,9 +2,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fileTabKey } from '../chat/canvas/file-tabs';
 import { useCanvasStore } from './canvas-store';
+import { usePiStore } from './pi-slice';
 import {
   chartsInTranscript,
   classifyPresented,
+  connectPresent,
   earlierVersion,
   extOf,
   isInlinePresented,
@@ -535,8 +537,18 @@ describe('the cards follow the chat', () => {
         kind: 'assistant',
         id: 'a1',
         blocks: [
-          { type: 'toolCall', id: 'c1', name: 'bash', arguments: { command: 'coordinate present …' } },
-          { type: 'toolCall', id: 'c2', name: 'bash', arguments: { command: 'coordinate present …' } },
+          {
+            type: 'toolCall',
+            id: 'c1',
+            name: 'bash',
+            arguments: { command: 'coordinate present …' },
+          },
+          {
+            type: 'toolCall',
+            id: 'c2',
+            name: 'bash',
+            arguments: { command: 'coordinate present …' },
+          },
         ],
       },
       {
@@ -561,21 +573,36 @@ describe('the cards follow the chat', () => {
     expect(await rehydratePresented('/sessions/v.jsonl', messages, '/w/chat')).toBe(1);
     const cards = presentedFor(usePresentStore.getState(), '/sessions/v.jsonl');
     expect(cards).toHaveLength(1);
-    expect(cards[0]).toMatchObject({ path: '/w/chat/motion/outro/renders/outro.mp4', kind: 'media', callId: 'c1' });
+    expect(cards[0]).toMatchObject({
+      path: '/w/chat/motion/outro/renders/outro.mp4',
+      kind: 'media',
+      callId: 'c1',
+    });
     expect(await rehydratePresented('/sessions/v.jsonl', messages, '/w/chat')).toBe(0);
   });
 
   it('finds a presented file by name when the folder it was said against is not known yet', async () => {
     const real = '/home/Bobble/outro/workspace/motion/outro/renders/outro.mp4';
     const invoke = vi.fn(async (channel: string, req: { path: string }) => {
-      if (channel === 'fs:read-file') return req.path === real ? { text: null, binary: true } : { text: null, reason: 'missing' };
+      if (channel === 'fs:read-file')
+        return req.path === real ? { text: null, binary: true } : { text: null, reason: 'missing' };
       if (channel === 'fs:locate') return { found: real };
       return {};
     });
     (window as unknown as { piDesktop: unknown }).piDesktop = { invoke, onEvent: () => () => {} };
     const messages = [
-      { kind: 'assistant', id: 'a1', blocks: [{ type: 'toolCall', id: 'c1', name: 'bash', arguments: {} }] },
-      { kind: 'toolResult', id: 'tr1', toolCallId: 'c1', toolName: 'bash', text: 'Presented motion/outro/renders/outro.mp4 to the user.' },
+      {
+        kind: 'assistant',
+        id: 'a1',
+        blocks: [{ type: 'toolCall', id: 'c1', name: 'bash', arguments: {} }],
+      },
+      {
+        kind: 'toolResult',
+        id: 'tr1',
+        toolCallId: 'c1',
+        toolName: 'bash',
+        text: 'Presented motion/outro/renders/outro.mp4 to the user.',
+      },
     ];
     expect(await rehydratePresented('/sessions/w.jsonl', messages, '/home/Bobble')).toBe(1);
     expect(presentedFor(usePresentStore.getState(), '/sessions/w.jsonl')[0]?.path).toBe(real);
@@ -621,6 +648,155 @@ describe('the cards follow the chat', () => {
     // And a card that knows its call is left where it is.
     expect(await rehydratePresented(chat, messages)).toBe(0);
     expect(presentedFor(usePresentStore.getState(), chat)).toHaveLength(1);
+  });
+
+  /*
+   * D18 (the user, 2026-11-26): "videos leak between chats … swapping between chats
+   * should have total isolation". The grid chat showed a second video, another chat's.
+   */
+  it("looks for a chat's file in that chat's folders only, never the chat on screen", async () => {
+    const locates: Array<{ path: string; roots: string[] }> = [];
+    const invoke = vi.fn(
+      async (channel: string, req: { path: string; roots: string[]; sessionFile?: string }) => {
+        if (channel === 'fs:read-file') return { text: null, reason: 'missing' };
+        if (channel === 'fs:chat-folder')
+          return {
+            folder: req.sessionFile === '/sessions/grid.jsonl' ? '/b/grid/workspace' : null,
+          };
+        if (channel === 'fs:locate') {
+          locates.push({ path: req.path, roots: req.roots });
+          return { found: null };
+        }
+        return {};
+      },
+    );
+    (window as unknown as { piDesktop: unknown }).piDesktop = { invoke, onEvent: () => () => {} };
+    // Another chat is on screen, with its own folder published by the harness.
+    usePiStore.setState((s) => ({
+      session: { ...(s.session ?? {}), sessionFile: '/sessions/logo.jsonl', cwd: '/b' },
+      extensionStatus: {
+        ...s.extensionStatus,
+        harness: JSON.stringify({ workspaceRoot: '/b/logo/workspace' }),
+      },
+    }));
+    const messages = [
+      {
+        kind: 'assistant',
+        id: 'a1',
+        blocks: [{ type: 'toolCall', id: 'c1', name: 'bash', arguments: {} }],
+      },
+      {
+        kind: 'toolResult',
+        id: 'tr1',
+        toolCallId: 'c1',
+        toolName: 'bash',
+        text: 'Presented motion/grid/renders/grid.mp4 to the user.',
+      },
+    ];
+    await rehydratePresented('/sessions/grid.jsonl', messages, '/b/grid/workspace');
+    expect(locates).toEqual([
+      { path: '/b/grid/workspace/motion/grid/renders/grid.mp4', roots: ['/b/grid/workspace'] },
+    ]);
+  });
+
+  it("a chat switch caught half way never gives the chat you left the next chat's cards", async () => {
+    const grid = '/sessions/grid.jsonl';
+    const logo = '/sessions/logo.jsonl';
+    const files: Record<string, string> = {
+      '/b/logo/workspace/motion/logo/renders/logo.mp4': 'logo',
+      '/b/grid/workspace/motion/grid/renders/grid.mp4': 'grid',
+    };
+    const invoke = vi.fn(
+      async (channel: string, req: { path: string; roots?: string[]; sessionFile?: string }) => {
+        if (channel === 'fs:read-file')
+          return req.path in files
+            ? { text: null, binary: true }
+            : { text: null, reason: 'missing' };
+        if (channel === 'fs:chat-folder') {
+          return {
+            folder:
+              req.sessionFile === grid
+                ? '/b/grid/workspace'
+                : req.sessionFile === logo
+                  ? '/b/logo/workspace'
+                  : null,
+          };
+        }
+        if (channel === 'fs:locate') {
+          // By name, as main does: anything under the roots whose tail matches.
+          const hit = Object.keys(files).find(
+            (f) =>
+              f.endsWith(req.path.split('/').slice(-3).join('/')) &&
+              (req.roots ?? []).some((r) => f.startsWith(r)),
+          );
+          return { found: hit ?? null };
+        }
+        return {};
+      },
+    );
+    (window as unknown as { piDesktop: unknown }).piDesktop = { invoke, onEvent: () => () => {} };
+    // Threads of different lengths, as two real chats are.
+    const thread = (name: string) => [
+      ...(name === 'logo'
+        ? [
+            { kind: 'user', id: 'logo-u0', text: 'first try' },
+            { kind: 'assistant', id: 'logo-a0', blocks: [] },
+          ]
+        : []),
+      { kind: 'user', id: `${name}-u`, text: 'make it' },
+      {
+        kind: 'assistant',
+        id: `${name}-a`,
+        blocks: [{ type: 'toolCall', id: `${name}-c`, name: 'bash', arguments: {} }],
+      },
+      {
+        kind: 'toolResult',
+        id: `${name}-r`,
+        toolCallId: `${name}-c`,
+        toolName: 'bash',
+        text: `Presented motion/${name}/renders/${name}.mp4 to the user.`,
+      },
+    ];
+    type Thread = Parameters<ReturnType<typeof usePiStore.getState>['setMessagesExternal']>[0];
+    const load = (name: string) =>
+      usePiStore.getState().setMessagesExternal(thread(name) as unknown as Thread);
+    const settle = () => new Promise((r) => setTimeout(r, 30));
+    usePiStore.setState((s) => ({
+      session: { ...(s.session ?? {}), sessionFile: grid, cwd: '/b' },
+      agent: { ...s.agent, isStreaming: false },
+      extensionStatus: {
+        ...s.extensionStatus,
+        harness: JSON.stringify({ workspaceRoot: '/b/grid/workspace' }),
+      },
+    }));
+    load('grid');
+    const off = connectPresent();
+    try {
+      usePiStore.setState({ sessionEpoch: usePiStore.getState().sessionEpoch });
+      await settle();
+      expect(presentedFor(usePresentStore.getState(), grid).map((r) => r.path)).toEqual([
+        '/b/grid/workspace/motion/grid/renders/grid.mp4',
+      ]);
+      // The switch to the logo chat, as switchSession makes it: the thread first,
+      // the pointer a microtask later.
+      load('logo');
+      await Promise.resolve();
+      usePiStore.setState((s) => ({ session: { ...(s.session ?? {}), sessionFile: logo } }));
+      await settle();
+      // And back.
+      load('grid');
+      await Promise.resolve();
+      usePiStore.setState((s) => ({ session: { ...(s.session ?? {}), sessionFile: grid } }));
+      await settle();
+      expect(presentedFor(usePresentStore.getState(), grid).map((r) => r.path)).toEqual([
+        '/b/grid/workspace/motion/grid/renders/grid.mp4',
+      ]);
+      expect(presentedFor(usePresentStore.getState(), logo).map((r) => r.path)).toEqual([
+        '/b/logo/workspace/motion/logo/renders/logo.mp4',
+      ]);
+    } finally {
+      off();
+    }
   });
 
   it('presentingCall: the newest tool call of the latest assistant message', () => {

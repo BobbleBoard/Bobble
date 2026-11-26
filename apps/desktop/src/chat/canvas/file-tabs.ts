@@ -210,8 +210,9 @@ export async function locateChatFile(absPath: string, cwd?: string): Promise<str
  * of the chat's own: SEEN 2026-11-26, a reopened motion chat's Activity tab said "Not
  * where the chat said it is" for the index.html it had written.
  */
-async function savedChatFolder(): Promise<string | undefined> {
-  const file = usePiStore.getState().session?.sessionFile;
+async function savedChatFolder(
+  file: string | undefined = usePiStore.getState().session?.sessionFile,
+): Promise<string | undefined> {
   if (typeof file !== 'string' || file === '') return undefined;
   try {
     const res = (await window.piDesktop.invoke('fs:chat-folder', { sessionFile: file })) as {
@@ -220,6 +221,35 @@ async function savedChatFolder(): Promise<string | undefined> {
     return typeof res?.folder === 'string' && res.folder !== '' ? res.folder : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * WHERE A FILE ONE SAVED CHAT NAMED IS, looked for in THAT chat's folders only: the
+ * folder its path was said against and the folder main's map has for it. Never the
+ * live chat's, the harness's or the open project's (D18, the user 2026-11-26: "videos
+ * leak between chats"): rebuilding one chat's cards while another was on screen found
+ * the other chat's video by name in the other chat's folder, and the first chat showed
+ * it from then on.
+ */
+export async function locateInChat(
+  absPath: string,
+  chat: string,
+  root?: string,
+): Promise<string | null> {
+  const roots = [
+    ...new Set(
+      [root, await savedChatFolder(chat)].filter(
+        (r): r is string => typeof r === 'string' && r !== '',
+      ),
+    ),
+  ];
+  if (roots.length === 0) return null;
+  try {
+    const res = await window.piDesktop.invoke('fs:locate', { path: absPath, roots });
+    return typeof res?.found === 'string' && res.found !== '' ? res.found : null;
+  } catch {
+    return null;
   }
 }
 
