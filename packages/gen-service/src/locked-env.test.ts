@@ -36,7 +36,7 @@ function world(lockText = 'six==1.17.0 --hash=sha256:aa\n'): { root: string; spe
 }
 
 /** A uv that "builds" a venv: `venv <dir>` makes bin/python; `pip install` succeeds unless told. */
-function fakeUv(opts: { failOffline?: boolean; failAlways?: boolean } = {}) {
+function fakeUv(opts: { failOffline?: boolean; failAlways?: boolean; pythonHome?: string } = {}) {
   const calls: { args: string[]; cwd: string }[] = [];
   const run: NonNullable<LockedEnvDeps['run']> = async (args, o) => {
     calls.push({ args, cwd: o.cwd });
@@ -49,6 +49,7 @@ function fakeUv(opts: { failOffline?: boolean; failAlways?: boolean } = {}) {
       const dir = args.at(-1) ?? '';
       mkdirSync(path.join(dir, 'bin'), { recursive: true });
       writeFileSync(path.join(dir, 'bin', 'python'), '');
+      writeFileSync(path.join(dir, 'pyvenv.cfg'), `home = ${opts.pythonHome ?? tmpdir()}\n`);
     }
     return { code: 0, tail: '' };
   };
@@ -139,6 +140,19 @@ describe('ensureLockedEnv', () => {
     });
     expect(env.built).toBe(false);
     expect(again.calls).toHaveLength(0);
+  });
+
+  it('an env whose interpreter is gone (uv python uninstall, another HOME) is built again', async () => {
+    const { root, spec } = world();
+    await ensureLockedEnv(spec, {
+      uvPath: '/uv',
+      root,
+      run: fakeUv({ pythonHome: '/nowhere/uv/python/cpython-3.12/bin' }).run,
+    });
+    const again = fakeUv();
+    const env = await ensureLockedEnv(spec, { uvPath: '/uv', root, run: again.run });
+    expect(env.built).toBe(true);
+    expect(again.calls.map((c) => c.args[0])).toEqual(['venv', 'pip']);
   });
 
   it('a new lock (an app update) replaces the env: one env for the module, never two', async () => {

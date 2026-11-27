@@ -151,10 +151,27 @@ export interface LockedEnv {
 /** Is the env at `dir` made from exactly this lock? */
 export function envIsCurrent(dir: string, stamp: string): boolean {
   try {
-    return existsSync(envPython(dir)) && readFileSync(path.join(dir, STAMP_FILE), 'utf8') === stamp;
+    return (
+      existsSync(envPython(dir)) &&
+      readFileSync(path.join(dir, STAMP_FILE), 'utf8') === stamp &&
+      interpreterPresent(dir)
+    );
   } catch {
     return false;
   }
+}
+
+/**
+ * Does the CPython the venv was made with still exist? A venv's `bin/python`
+ * is a link to it (`home` in pyvenv.cfg): uv-managed, so `uv python
+ * uninstall`, a cleaned `~/.local/share/uv`, or an env built under another
+ * HOME leaves a venv whose stamp is right and whose interpreter is gone —
+ * every job would fail to start. Such an env is built again.
+ */
+function interpreterPresent(dir: string): boolean {
+  const cfg = readFileSync(path.join(dir, 'pyvenv.cfg'), 'utf8');
+  const home = /^home\s*=\s*(.+)$/m.exec(cfg)?.[1]?.trim();
+  return home !== undefined && home.length > 0 && existsSync(home);
 }
 
 /** One build per env at a time in this process (two jobs on one model ask together). */

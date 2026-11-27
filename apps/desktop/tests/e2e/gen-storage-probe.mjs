@@ -5,7 +5,7 @@
  * no HF_HOME, so their repo-id downloads — FLUX.2 klein 4-bit, Qwen3-TTS,
  * Kokoro, ~9 GB over two days — went into the user's default Hugging Face
  * cache, where Manage Storage cannot see them. And every `uv run --with` env
- * the app ever resolved stayed in uv's cache: 157 of them, 76 GB by `du`.
+ * the app ever resolved stayed in uv's cache: 157 of them, 96 GB by `du`.
  *
  * This drives the Image studio (FLUX.2 klein) and the Audio studio (Kokoro)
  * with the real engine and the real model library, a throwaway HOME, and
@@ -14,7 +14,13 @@
  *     the throwaway HOME's (huggingface_hub's default, had HF_HOME been lost);
  *   - the repo the worker loaded is on its library shelf, reached through a
  *     link in the workers' hub cache (`<support>/gen3d/hf/hub`);
- *   - uv's cache holds one env per role, recorded in `bobble-envs.json`.
+ *   - each module runs in ONE env made from its hashed lock
+ *     (`<support>/gen/envs/<env>`, stamped, no torch inside), and uv's own
+ *     cache gained no `environments-v2` entry for them.
+ *
+ * uv's cache and its Pythons are the user's real ones (UV_CACHE_DIR,
+ * UV_PYTHON_INSTALL_DIR): the envs land in the real support folder, so they
+ * must point at an interpreter that outlives the throwaway HOME.
  *
  * The library migration is lifted for this run (BOBBLE_MIGRATE_LIBRARY=1):
  * shelving a job's download IS that migration, and the library here is the
@@ -26,7 +32,6 @@ import {
   existsSync,
   lstatSync,
   readdirSync,
-  readFileSync,
   readlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -43,7 +48,8 @@ const HUB = path.join(SUPPORT, 'gen3d', 'hf', 'hub');
 const home = probeHome('gen-storage');
 const startMs = Date.now();
 const homeHf = path.join(home, '.cache', 'huggingface');
-const homeUv = path.join(home, '.cache', 'uv');
+const REAL_UV_CACHE = path.join(homedir(), '.cache', 'uv');
+const ENVS = path.join(SUPPORT, 'gen', 'envs');
 
 /** Every file under `dir` changed since the run began (none when it does not exist). */
 function writtenSince(dir) {
@@ -83,27 +89,49 @@ function hubEntry(repo) {
   }
 }
 
-/** uv's envs in the throwaway HOME's cache: links, env folders, and the ledger. */
-function uvEnvs() {
-  const links = [];
-  const root = path.join(homeUv, 'environments-v2');
+/** uv's own cached environments (`environments-v2/<bucket>/<hash>`). */
+function uvEnvLinks() {
+  const root = path.join(REAL_UV_CACHE, 'environments-v2');
+  const out = [];
   for (const b of existsSync(root) ? readdirSync(root) : []) {
     if (b.startsWith('.')) continue;
-    for (const e of readdirSync(path.join(root, b))) links.push(`${b}/${e}`);
+    for (const e of readdirSync(path.join(root, b))) out.push(`${b}/${e}`);
   }
-  const arch = path.join(homeUv, 'archive-v0');
-  const dirs = (existsSync(arch) ? readdirSync(arch) : []).filter((d) =>
-    existsSync(path.join(arch, d, 'pyvenv.cfg')),
-  );
-  const ledgerFile = path.join(homeUv, 'bobble-envs.json');
-  const ledger = existsSync(ledgerFile) ? JSON.parse(readFileSync(ledgerFile, 'utf8')) : null;
-  return { links, dirs, ledger };
+  return out;
 }
+
+/** A module env: stamped from its lock, its packages, and whether torch got in. */
+function moduleEnv(id) {
+  const dir = path.join(ENVS, id);
+  const stamped = existsSync(path.join(dir, '.bobble-lock'));
+  let site = null;
+  try {
+    const py = readdirSync(path.join(dir, 'lib')).find((n) => n.startsWith('python'));
+    site = py === undefined ? null : path.join(dir, 'lib', py, 'site-packages');
+  } catch {
+    site = null;
+  }
+  const names = site === null ? [] : readdirSync(site);
+  return {
+    dir,
+    stamped,
+    packages: names.filter((n) => n.endsWith('.dist-info')).length,
+    heavy: ['torch', 'cv2', 'matplotlib', 'twine', 'sounddevice'].filter((m) => names.includes(m)),
+  };
+}
+
+const uvEnvsBefore = uvEnvLinks();
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const { page, shot, check, finish } = await launchApp('gen-storage', {
-  env: { HOME: home, BOBBLE_GEN: '1', BOBBLE_MIGRATE_LIBRARY: '1' },
+  env: {
+    HOME: home,
+    BOBBLE_GEN: '1',
+    BOBBLE_MIGRATE_LIBRARY: '1',
+    UV_CACHE_DIR: REAL_UV_CACHE,
+    UV_PYTHON_INSTALL_DIR: path.join(homedir(), '.local', 'share', 'uv', 'python'),
+  },
   realCache: true,
   args: ['--', '--piE2E=1'],
   timeout: 60_000,
@@ -225,18 +253,22 @@ try {
     check(existsSync(path.join(want, 'snapshots')), `${want} holds the repo`);
   }
 
-  const envs = uvEnvs();
-  console.log(`uv envs: ${JSON.stringify(envs, null, 2)}`);
-  const roles = Object.keys(envs.ledger?.roles ?? {});
-  check(roles.includes('python 3.12: mflux'), `the image env is recorded (${roles})`);
-  check(
-    roles.includes('python 3.12: misaki[en] + mlx-audio'),
-    `Kokoro's env is recorded as its own role (${roles})`,
-  );
-  check(envs.links.length === envs.dirs.length, 'every env folder has its one link');
+  const envs = { image: moduleEnv('image'), kokoro: moduleEnv('audio-kokoro') };
+  console.log(`module envs: ${JSON.stringify(envs, null, 2)}`);
+  for (const [name, e] of Object.entries(envs)) {
+    check(e.stamped, `${name}: one env, made from its lock (${e.dir})`);
+    check(
+      e.heavy.length === 0,
+      `${name}: none of torch/opencv/matplotlib/twine/sounddevice (${e.heavy})`,
+    );
+  }
+  const uvEnvsAfter = uvEnvLinks();
+  const grown = uvEnvsAfter.filter((e) => !uvEnvsBefore.includes(e));
+  console.log(`uv environments-v2: ${uvEnvsBefore.length} before, ${uvEnvsAfter.length} after`);
+  check(grown.length === 0, `uv kept no environment of its own for the workers (${grown})`);
   writeFileSync(
     path.join(process.env.SHOT_DIR ?? home, 'gen-storage.json'),
-    JSON.stringify({ image, voice, realHf, ownHf, envs }, null, 2),
+    JSON.stringify({ image, voice, realHf, ownHf, envs, grown }, null, 2),
   );
 } finally {
   await finish();
