@@ -234,30 +234,30 @@ afterEach(() => {
 });
 
 describe('retireUvEnv', () => {
-  it('removes the env folder and every environments-v2 link to it', () => {
+  it('removes the env folder and every environments-v2 link to it', async () => {
     const c = scratchCache();
     made.push(c.dir);
     const link = c.addEnv('EnvA000001');
     const keep = c.addEnv('EnvB000002');
-    expect(retireUvEnv(c.dir, 'EnvA000001')).toBe(true);
+    expect(await retireUvEnv(c.dir, 'EnvA000001')).toBe(true);
     expect(existsSync(join(c.dir, 'archive-v0', 'EnvA000001'))).toBe(false);
     expect(existsSync(link)).toBe(false);
     expect(existsSync(keep)).toBe(true);
     expect(existsSync(join(c.dir, 'archive-v0', 'EnvB000002', 'pyvenv.cfg'))).toBe(true);
   });
 
-  it('refuses an archive entry that is not an environment (an unpacked wheel)', () => {
+  it('refuses an archive entry that is not an environment (an unpacked wheel)', async () => {
     const c = scratchCache();
     made.push(c.dir);
     mkdirSync(join(c.dir, 'archive-v0', 'Wheel00001', 'mflux'), { recursive: true });
-    expect(retireUvEnv(c.dir, 'Wheel00001')).toBe(false);
+    expect(await retireUvEnv(c.dir, 'Wheel00001')).toBe(false);
     expect(existsSync(join(c.dir, 'archive-v0', 'Wheel00001', 'mflux'))).toBe(true);
   });
 
-  it('refuses an id that could walk out of the cache', () => {
+  it('refuses an id that could walk out of the cache', async () => {
     const c = scratchCache();
     made.push(c.dir);
-    expect(retireUvEnv(c.dir, '../../etc')).toBe(false);
+    expect(await retireUvEnv(c.dir, '../../etc')).toBe(false);
   });
 });
 

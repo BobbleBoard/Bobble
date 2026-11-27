@@ -47,10 +47,10 @@ import {
   readFileSync,
   readlinkSync,
   renameSync,
-  rmSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { UV_PROBE_TIMEOUT_MS, type UvProbeChild, uvRunArgs } from './uv-run.js';
 
@@ -241,7 +241,8 @@ export interface UvEnvFs {
   readonly readlink: (p: string) => string | null;
   readonly exists: (p: string) => boolean;
   readonly unlink: (p: string) => void;
-  readonly rmrf: (p: string) => void;
+  /** Async: an mflux+torch env is ~1.1 GB of files, too much to remove on the main thread. */
+  readonly rmrf: (p: string) => Promise<void>;
 }
 
 const realFs: UvEnvFs = {
@@ -270,7 +271,7 @@ const realFs: UvEnvFs = {
   },
   exists: (p) => existsSync(p),
   unlink: (p) => unlinkSync(p),
-  rmrf: (p) => rmSync(p, { recursive: true, force: true }),
+  rmrf: (p) => rm(p, { recursive: true, force: true }),
 };
 
 /** Where a retired env sits while it is removed — uv never looks at it. */
@@ -280,9 +281,13 @@ const RETIRED_PREFIX = '.bobble-retired-';
  * Remove one cached env: every `environments-v2` link to it, then its folder
  * (renamed aside first, so an interrupted removal leaves nothing uv would
  * read). Refuses a folder that is not an environment (no `pyvenv.cfg`): an
- * `archive-v0` entry can also be an unpacked wheel. Returns whether it went.
+ * `archive-v0` entry can also be an unpacked wheel. Resolves whether it went.
  */
-export function retireUvEnv(cacheDir: string, id: string, fs: UvEnvFs = realFs): boolean {
+export async function retireUvEnv(
+  cacheDir: string,
+  id: string,
+  fs: UvEnvFs = realFs,
+): Promise<boolean> {
   if (!ARCHIVE_ID.test(id)) return false;
   const dir = join(cacheDir, 'archive-v0', id);
   if (fs.exists(dir) && !fs.exists(join(dir, 'pyvenv.cfg'))) return false;
@@ -303,9 +308,9 @@ export function retireUvEnv(cacheDir: string, id: string, fs: UvEnvFs = realFs):
   if (!fs.exists(dir)) return true;
   const aside = join(cacheDir, 'archive-v0', `${RETIRED_PREFIX}${id}`);
   try {
-    if (fs.exists(aside)) fs.rmrf(aside);
+    if (fs.exists(aside)) await fs.rmrf(aside);
     fs.rename(dir, aside);
-    fs.rmrf(aside);
+    await fs.rmrf(aside);
   } catch {
     return false;
   }
@@ -437,7 +442,7 @@ export async function keepOneUvEnv(
     // One that would not go (not an env, a permission) is dropped from the
     // ledger rather than retried on every launch.
     for (const id of plan.retire) {
-      if (retireUvEnv(where.cacheDir, id, fs)) retired.push(id);
+      if (await retireUvEnv(where.cacheDir, id, fs)) retired.push(id);
     }
     const next = plan.next;
     try {

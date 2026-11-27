@@ -350,6 +350,9 @@ async function startSidecar(): Promise<Gen3dSidecar | null> {
     onDown: () => {
       if (sidecar === instance) sidecar = null;
       sidecarStarting = null;
+      // Its downloads died with it: their repos are free to be shelved again.
+      for (const release of downloadHolds.values()) release();
+      downloadHolds.clear();
       /*
        * A DEAD SIDECAR TOOK ITS JOBS WITH IT, and nothing here noticed.
        *
