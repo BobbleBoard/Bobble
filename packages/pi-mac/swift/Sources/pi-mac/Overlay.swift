@@ -2844,6 +2844,8 @@ private func handleOverlay(
   case "guideBoxes":
     // "Guide me" boxes over System Settings, moved every display frame (GuideBoxes.swift).
     return handleGuideBoxes(params)
+  case "guideBoxesRender":
+    return handleGuideBoxesRender(params)
   case "pill":
     controller.setPillEnabled(boolValue(params["enabled"]) ?? true)
     return ["ok": true]

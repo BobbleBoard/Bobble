@@ -71,7 +71,7 @@ final class GuideBoxesController {
     return p
   }()
   private let root = CALayer()
-  private var rings: [(halo: CALayer, ring: CALayer, pill: CALayer, text: CATextLayer)] = []
+  private var rings: [GuideBoxLayers] = []
 
   /// The union of every screen, in Cocoa coordinates.
   private func unionFrame() -> CGRect {
@@ -121,7 +121,7 @@ final class GuideBoxesController {
     log = nil
     specs = []
     elements = [:]
-    for r in rings { [r.halo, r.ring, r.pill].forEach { $0.removeFromSuperlayer() } }
+    for r in rings { r.remove() }
     rings = []
     panel.orderOut(nil)
   }
@@ -156,64 +156,20 @@ final class GuideBoxesController {
   }
 
   private func buildLayers() {
-    for r in rings { [r.halo, r.ring, r.pill].forEach { $0.removeFromSuperlayer() } }
+    for r in rings { r.remove() }
     rings = []
-    let accent = dark
-      ? NSColor(srgbRed: 0.561, green: 0.604, blue: 1.0, alpha: 1)
-      : NSColor(srgbRed: 0.255, green: 0.322, blue: 0.961, alpha: 1)
     let scale = panel.backingScaleFactor > 0 ? panel.backingScaleFactor : 2
     for spec in specs {
-      let halo = CALayer()
-      halo.borderColor = accent.withAlphaComponent(0.28).cgColor
-      halo.borderWidth = 5
-      halo.cornerRadius = 13
-      let breathe = CABasicAnimation(keyPath: "opacity")
-      breathe.fromValue = 0.35
-      breathe.toValue = 1
-      breathe.duration = 0.8
-      breathe.autoreverses = true
-      breathe.repeatCount = .infinity
-      breathe.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-      halo.add(breathe, forKey: "breathe")
-      let ring = CALayer()
-      ring.borderColor = accent.cgColor
-      ring.borderWidth = 2
-      ring.cornerRadius = 9
-      let pill = CALayer()
-      pill.backgroundColor = (dark ? NSColor(white: 0.93, alpha: 1) : NSColor(white: 0.11, alpha: 1)).cgColor
-      pill.cornerRadius = 12
-      pill.shadowColor = NSColor.black.cgColor
-      pill.shadowOpacity = 0.22
-      pill.shadowRadius = 7
-      pill.shadowOffset = CGSize(width: 0, height: -3)
-      let text = CATextLayer()
-      let font = NSFont.systemFont(ofSize: 12.5, weight: .semibold)
-      text.font = font
-      text.fontSize = 12.5
-      text.string = spec.label
-      text.foregroundColor = (dark ? NSColor(white: 0.11, alpha: 1) : NSColor.white).cgColor
-      text.alignmentMode = .center
-      text.contentsScale = scale
-      let size = (spec.label as NSString).size(withAttributes: [.font: font])
-      pill.bounds = CGRect(x: 0, y: 0, width: ceil(size.width) + 20, height: 24)
-      text.frame = CGRect(x: 10, y: (24 - ceil(size.height)) / 2, width: ceil(size.width), height: ceil(size.height))
-      pill.addSublayer(text)
-      for l in [halo, ring, pill] {
-        l.actions = ["position": NSNull(), "bounds": NSNull(), "frame": NSNull(), "hidden": NSNull()]
-        root.addSublayer(l)
-      }
-      rings.append((halo, ring, pill, text))
+      let l = GuideBoxLayers(label: spec.label, dark: dark, scale: scale)
+      l.add(to: root)
+      rings.append(l)
     }
   }
 
   private func hideAll() {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    for r in rings {
-      r.halo.isHidden = true
-      r.ring.isHidden = true
-      r.pill.isHidden = true
-    }
+    for r in rings { r.setHidden(true) }
     CATransaction.commit()
   }
 
@@ -250,17 +206,13 @@ final class GuideBoxesController {
       let r = rings[i]
       guard let el = elements[spec.kind], let raw = sgRect(el), raw.width > 0, raw.height > 0 else {
         needResolve = true
-        r.halo.isHidden = true
-        r.ring.isHidden = true
-        r.pill.isHidden = true
+        r.setHidden(true)
         continue
       }
       let f = raw.offsetBy(dx: shift.x, dy: shift.y)
       let inPane = spec.kind != "sidebar" && spec.kind != "search"
       let shown = !inPane || area.map { $0.insetBy(dx: -2, dy: -2).contains(f) } ?? true
-      r.halo.isHidden = !shown
-      r.ring.isHidden = !shown
-      r.pill.isHidden = !shown
+      r.setHidden(!shown)
       if !shown { continue }
       /* Accessibility frames are top-left, global; the layers are the panel's
          own bottom-left space. MEASURED: relying on isGeometryFlipped put the
@@ -270,17 +222,7 @@ final class GuideBoxesController {
       let top = CGRect(x: f.minX - o.x, y: f.minY - o.y, width: f.width, height: f.height)
         .insetBy(dx: -spec.pad, dy: -spec.pad)
       let box = CGRect(x: top.minX, y: H - top.maxY, width: top.width, height: top.height)
-      r.ring.frame = box
-      r.halo.frame = box.insetBy(dx: -4, dy: -4)
-      let pw = r.pill.bounds.width
-      var px = box.maxX + 10
-      var py = box.midY - 12
-      if px + pw > W - 8 { px = box.minX - pw - 10 }
-      if px < 8 {
-        px = max(8, box.minX)
-        py = box.minY - 8 - 24
-      }
-      r.pill.frame = CGRect(x: px, y: py, width: pw, height: 24)
+      r.layout(box: box, width: W)
       if let log = log {
         // Logged back in top-left global space, to compare with the element's frame.
         let line = String(
@@ -305,4 +247,215 @@ func handleGuideBoxes(_ params: [String: Any]) -> [String: Any] {
   GuideBoxesController.shared.set(
     boxes: boxes, panes: (params["panes"] as? [String]) ?? [], app: (params["app"] as? String) ?? "Bobble")
   return ["ok": true]
+}
+
+/*
+ * ONE TARGET'S LAYERS: a ring around it, and a blue arrow tag that points at it
+ * and bounces toward it.
+ *
+ * The user (2026-11-26): "a little blue bouncing |=Click Here=> looking button
+ * … pointing at the area to literally be clicked". The tag is the step's own
+ * words ("Switch on Bobble") in a pill with a pointed tip aimed at the target,
+ * nudging 5 pt toward it twice a second. It sits left of the target pointing
+ * right when there is room, else right of it pointing left, else above it
+ * pointing down. The bounce is a transform on an inner layer, so it never
+ * fights the per-frame placement of the outer one.
+ */
+final class GuideBoxLayers {
+  enum Dir { case right, left, down }
+
+  let halo = CALayer()
+  let ring = CALayer()
+  /// Placed every frame; holds the bouncing part.
+  let tag = CALayer()
+  private let bouncer = CALayer()
+  private let shape = CAShapeLayer()
+  private let text = CATextLayer()
+  private let bodyW: CGFloat
+  private let bodyH: CGFloat = 28
+  private let tip: CGFloat = 11
+  private var dir: Dir?
+
+  init(label: String, dark: Bool, scale: CGFloat) {
+    let accent = dark
+      ? NSColor(srgbRed: 0.561, green: 0.604, blue: 1.0, alpha: 1)
+      : NSColor(srgbRed: 0.255, green: 0.322, blue: 0.961, alpha: 1)
+    let fill = dark
+      ? NSColor(srgbRed: 0.36, green: 0.42, blue: 1.0, alpha: 1)
+      : NSColor(srgbRed: 0.255, green: 0.322, blue: 0.961, alpha: 1)
+    halo.borderColor = accent.withAlphaComponent(0.28).cgColor
+    halo.borderWidth = 5
+    halo.cornerRadius = 13
+    let breathe = CABasicAnimation(keyPath: "opacity")
+    breathe.fromValue = 0.35
+    breathe.toValue = 1
+    breathe.duration = 0.8
+    breathe.autoreverses = true
+    breathe.repeatCount = .infinity
+    breathe.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+    halo.add(breathe, forKey: "breathe")
+    ring.borderColor = accent.cgColor
+    ring.borderWidth = 2
+    ring.cornerRadius = 9
+
+    let font = NSFont.systemFont(ofSize: 13, weight: .semibold)
+    let size = (label as NSString).size(withAttributes: [.font: font])
+    bodyW = ceil(size.width) + 26
+    shape.fillColor = fill.cgColor
+    shape.shadowColor = NSColor.black.cgColor
+    shape.shadowOpacity = 0.28
+    shape.shadowRadius = 6
+    shape.shadowOffset = CGSize(width: 0, height: -2)
+    text.font = font
+    text.fontSize = 13
+    text.string = label
+    text.foregroundColor = NSColor.white.cgColor
+    text.alignmentMode = .center
+    text.contentsScale = scale
+    text.bounds = CGRect(x: 0, y: 0, width: ceil(size.width) + 2, height: ceil(size.height))
+    bouncer.addSublayer(shape)
+    bouncer.addSublayer(text)
+    tag.addSublayer(bouncer)
+    for l in [halo, ring, tag, bouncer, shape, text] {
+      l.actions = [
+        "position": NSNull(), "bounds": NSNull(), "frame": NSNull(), "hidden": NSNull(),
+        "path": NSNull(), "transform": NSNull(),
+      ]
+    }
+  }
+
+  func add(to root: CALayer) {
+    for l in [halo, ring, tag] { root.addSublayer(l) }
+  }
+
+  func remove() {
+    for l in [halo, ring, tag] { l.removeFromSuperlayer() }
+  }
+
+  func setHidden(_ h: Bool) {
+    halo.isHidden = h
+    ring.isHidden = h
+    tag.isHidden = h
+  }
+
+  /// Put the ring on `box` and the tag beside it, in the panel's bottom-left space.
+  func layout(box: CGRect, width W: CGFloat) {
+    ring.frame = box
+    halo.frame = box.insetBy(dx: -4, dy: -4)
+    let gap: CGFloat = 8
+    let sideW = bodyW + tip
+    let d: Dir
+    let origin: CGPoint
+    if box.minX - gap - sideW >= 6 {
+      d = .right
+      origin = CGPoint(x: box.minX - gap - sideW, y: box.midY - bodyH / 2)
+    } else if box.maxX + gap + sideW <= W - 6 {
+      d = .left
+      origin = CGPoint(x: box.maxX + gap, y: box.midY - bodyH / 2)
+    } else {
+      d = .down
+      origin = CGPoint(x: box.midX - bodyW / 2, y: box.maxY + gap)
+    }
+    let size = d == .down ? CGSize(width: bodyW, height: bodyH + tip) : CGSize(width: sideW, height: bodyH)
+    tag.frame = CGRect(origin: origin, size: size)
+    if d != dir { shapeFor(d, size: size) }
+  }
+
+  private func shapeFor(_ d: Dir, size: CGSize) {
+    dir = d
+    bouncer.frame = CGRect(origin: .zero, size: size)
+    shape.frame = bouncer.bounds
+    let r = bodyH / 2
+    let p = CGMutablePath()
+    switch d {
+    case .right:  // body on the left, tip on the right
+      let w = bodyW
+      p.move(to: CGPoint(x: r, y: 0))
+      p.addLine(to: CGPoint(x: w - 3, y: 0))
+      p.addQuadCurve(to: CGPoint(x: w + tip, y: bodyH / 2), control: CGPoint(x: w + 2, y: 0))
+      p.addQuadCurve(to: CGPoint(x: w - 3, y: bodyH), control: CGPoint(x: w + 2, y: bodyH))
+      p.addLine(to: CGPoint(x: r, y: bodyH))
+      p.addArc(center: CGPoint(x: r, y: r), radius: r, startAngle: .pi / 2, endAngle: 3 * .pi / 2, clockwise: false)
+      text.position = CGPoint(x: w / 2 + 1, y: bodyH / 2)
+    case .left:  // tip on the left, body on the right
+      let x0 = tip
+      let w = x0 + bodyW
+      p.move(to: CGPoint(x: w - r, y: 0))
+      p.addArc(center: CGPoint(x: w - r, y: r), radius: r, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: false)
+      p.addLine(to: CGPoint(x: x0 + 3, y: bodyH))
+      p.addQuadCurve(to: CGPoint(x: 0, y: bodyH / 2), control: CGPoint(x: x0 - 2, y: bodyH))
+      p.addQuadCurve(to: CGPoint(x: x0 + 3, y: 0), control: CGPoint(x: x0 - 2, y: 0))
+      p.closeSubpath()
+      text.position = CGPoint(x: x0 + bodyW / 2 - 1, y: bodyH / 2)
+    case .down:  // body on top, tip at the bottom centre
+      let y0 = tip
+      let mid = bodyW / 2
+      p.addRoundedRect(in: CGRect(x: 0, y: y0, width: bodyW, height: bodyH), cornerWidth: r, cornerHeight: r)
+      p.move(to: CGPoint(x: mid - 9, y: y0 + 1))
+      p.addLine(to: CGPoint(x: mid, y: 0))
+      p.addLine(to: CGPoint(x: mid + 9, y: y0 + 1))
+      p.closeSubpath()
+      text.position = CGPoint(x: mid, y: y0 + bodyH / 2)
+    }
+    shape.path = p
+    shape.shadowPath = p
+    // The bounce: toward the target and back, twice a second.
+    bouncer.removeAnimation(forKey: "bounce")
+    let b = CABasicAnimation(keyPath: d == .down ? "transform.translation.y" : "transform.translation.x")
+    b.fromValue = 0
+    b.toValue = d == .right ? 5 : d == .left ? -5 : -5
+    b.duration = 0.42
+    b.autoreverses = true
+    b.repeatCount = .infinity
+    b.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+    bouncer.add(b, forKey: "bounce")
+  }
+
+  /// For the render probe: the bounce frozen at its far end.
+  func freezeAtReach() {
+    bouncer.removeAnimation(forKey: "bounce")
+  }
+}
+
+/// `guideBoxesRender {out, w, h, dark, boxes: [{x, y, w, h, label}]}`: the boxes
+/// drawn over a plain ground into a PNG, nothing on screen. For looking at the
+/// tag without a live System Settings (and without the screen).
+func handleGuideBoxesRender(_ params: [String: Any]) -> [String: Any] {
+  let W = CGFloat((params["w"] as? NSNumber)?.doubleValue ?? 900)
+  let H = CGFloat((params["h"] as? NSNumber)?.doubleValue ?? 400)
+  let dark = (params["dark"] as? Bool) ?? false
+  guard let out = params["out"] as? String else { return ["ok": false, "error": "out needed"] }
+  let scale: CGFloat = 2
+  let root = CALayer()
+  root.frame = CGRect(x: 0, y: 0, width: W, height: H)
+  root.backgroundColor = (dark ? NSColor(white: 0.16, alpha: 1) : NSColor(white: 0.93, alpha: 1)).cgColor
+  for b in (params["boxes"] as? [[String: Any]]) ?? [] {
+    let n = { (k: String) in CGFloat((b[k] as? NSNumber)?.doubleValue ?? 0) }
+    // Given top-left, like Accessibility frames.
+    let top = CGRect(x: n("x"), y: n("y"), width: n("w"), height: n("h"))
+    let target = CALayer()
+    target.frame = CGRect(x: top.minX, y: H - top.maxY, width: top.width, height: top.height)
+    target.backgroundColor = (dark ? NSColor(white: 0.3, alpha: 1) : NSColor(white: 0.78, alpha: 1)).cgColor
+    target.cornerRadius = 6
+    root.addSublayer(target)
+    let l = GuideBoxLayers(label: (b["label"] as? String) ?? "", dark: dark, scale: scale)
+    l.add(to: root)
+    l.layout(box: target.frame.insetBy(dx: -4, dy: -4), width: W)
+    l.freezeAtReach()
+  }
+  let px = Int(W * scale)
+  let py = Int(H * scale)
+  guard let ctx = CGContext(
+    data: nil, width: px, height: py, bitsPerComponent: 8, bytesPerRow: 0,
+    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+  else { return ["ok": false] }
+  ctx.scaleBy(x: scale, y: scale)
+  root.layoutIfNeeded()
+  root.render(in: ctx)
+  guard let img = ctx.makeImage(),
+    let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: out) as CFURL, "public.png" as CFString, 1, nil)
+  else { return ["ok": false] }
+  CGImageDestinationAddImage(dest, img, nil)
+  CGImageDestinationFinalize(dest)
+  return ["ok": true, "out": out]
 }
