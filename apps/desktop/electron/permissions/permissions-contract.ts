@@ -9,6 +9,8 @@
  *  - `permissions:reset` — forget a grant made for an older copy of Bobble
  *    (it shows as on and does nothing), so macOS asks again.
  *  - `permissions:restart` — reopen Bobble, for the grants that need it.
+ *  - `permissions:guide` — "Guide me": boxes over System Settings on where to
+ *    click next (never over macOS's own dialogs).
  *  - `permissions:answer` — the person's answer to a sheet main put up.
  *
  * Pushes: `permissions:ask` (main needs a permission for something the person
@@ -25,7 +27,12 @@ export interface PermissionStatus {
 export type PermissionsInvokeMap = {
   'permissions:status': {
     request: undefined;
-    response: { mac: boolean; states: Record<PermissionId, PermissionStatus> };
+    response: {
+      mac: boolean;
+      states: Record<PermissionId, PermissionStatus>;
+      /** Each pane's name on THIS Mac (macOS 27 calls Accessibility's "System & App Protection Override"). */
+      panes: Record<PermissionId, string>;
+    };
   };
   'permissions:start': {
     request: { id: PermissionId; app?: string };
@@ -40,6 +47,8 @@ export type PermissionsInvokeMap = {
     response: { ok: boolean; error?: string };
   };
   'permissions:restart': { request: undefined; response: { ok: boolean } };
+  /** Guide me / I'm stuck: System Settings at the pane, with boxes on where to click. */
+  'permissions:guide': { request: { id: PermissionId; on?: boolean }; response: { ok: boolean } };
   'permissions:answer': {
     request: { requestId: string; answer: 'yes' | 'no' };
     response: { ok: boolean };
@@ -64,6 +73,7 @@ export const PERMISSIONS_INVOKE_CHANNELS = [
   'permissions:open-settings',
   'permissions:reset',
   'permissions:restart',
+  'permissions:guide',
   'permissions:answer',
 ] as const satisfies readonly (keyof PermissionsInvokeMap)[];
 

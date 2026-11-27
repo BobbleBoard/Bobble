@@ -18,11 +18,14 @@
  */
 import { BrowserWindow, screen } from 'electron';
 import { type FlowStep, PERMISSIONS, type PermissionId, type PermissionState } from './catalog';
+import { stopGuiding } from './settings-overlay';
 
 export interface GuideActions {
   readonly revealApp: () => void;
   readonly reset: () => void;
   readonly restart: () => void;
+  /** Guide me / Stop guiding: boxes over System Settings (settings-overlay.ts). */
+  readonly guide: () => void;
 }
 
 interface Open {
@@ -43,6 +46,8 @@ export function guideIsOpen(id?: PermissionId): boolean {
 export function closeGuide(id?: PermissionId): void {
   if (current === null) return;
   if (id !== undefined && current.id !== id) return;
+  // No boxes without the panel that explains them.
+  stopGuiding();
   if (!current.win.isDestroyed()) current.win.destroy();
   current = null;
 }
@@ -54,6 +59,48 @@ export function updateGuide(id: PermissionId, s: { state: PermissionState; step:
     .executeJavaScript(`window.__pdGuide && window.__pdGuide.update(${JSON.stringify(s)})`, true)
     .then(() => fitToContent(win))
     .catch(() => undefined);
+}
+
+/** What the boxes say to do next, while guiding; `null` text puts the plain line back. */
+export function guideSay(id: PermissionId, text: string | null, guiding: boolean): void {
+  if (current === null || current.id !== id || current.win.isDestroyed()) return;
+  const win = current.win;
+  void win.webContents
+    .executeJavaScript(
+      `window.__pdGuide && window.__pdGuide.say(${JSON.stringify(text)}, ${guiding})`,
+      true,
+    )
+    .then(() => fitToContent(win))
+    .catch(() => undefined);
+}
+
+/**
+ * Beside System Settings' window rather than across the bottom of the screen:
+ * right of it when there is room, else left, its bottom edge level with the
+ * window's. Once placed it stays, unless the window moves.
+ */
+export function placeGuideBeside(frame: { x: number; y: number; w: number; h: number }): void {
+  if (current === null || current.win.isDestroyed()) return;
+  const win = current.win;
+  const area = screen.getDisplayMatching({
+    x: Math.round(frame.x),
+    y: Math.round(frame.y),
+    width: Math.round(frame.w),
+    height: Math.round(frame.h),
+  }).workArea;
+  const b = win.getBounds();
+  const gap = 10;
+  let x: number;
+  if (frame.x + frame.w + gap + b.width <= area.x + area.width) x = frame.x + frame.w + gap;
+  else if (frame.x - gap - b.width >= area.x) x = frame.x - gap - b.width;
+  else return; // no room beside it: stay at the bottom of the screen
+  const y = Math.max(
+    area.y,
+    Math.min(frame.y + frame.h - b.height, area.y + area.height - b.height),
+  );
+  if (Math.abs(b.x - x) > 2 || Math.abs(b.y - y) > 2) {
+    win.setBounds({ x: Math.round(x), y: Math.round(y), width: b.width, height: b.height });
+  }
 }
 
 /** As tall as what it says (the Restart button comes and goes), its bottom edge kept. */
@@ -70,7 +117,12 @@ async function fitToContent(win: BrowserWindow): Promise<void> {
   win.setBounds({ x: b.x, y: b.y + b.height - height, width: b.width, height });
 }
 
-export function openGuide(id: PermissionId, state: PermissionState, actions: GuideActions): void {
+export function openGuide(
+  id: PermissionId,
+  state: PermissionState,
+  actions: GuideActions,
+  paneLabel: string = PERMISSIONS[id].pane,
+): void {
   closeGuide();
   const area = screen.getPrimaryDisplay().workArea;
   const win = new BrowserWindow({
@@ -107,11 +159,12 @@ export function openGuide(id: PermissionId, state: PermissionState, actions: Gui
     else if (act === 'reveal') actions.revealApp();
     else if (act === 'reset') actions.reset();
     else if (act === 'restart') actions.restart();
+    else if (act === 'guide') actions.guide();
   });
   current = { id, win };
   const info = PERMISSIONS[id];
   const setup = {
-    pane: info.pane,
+    pane: paneLabel,
     steps: info.settingsSteps,
     needsRestart: info.needsRestart,
     canReset: info.tccService !== null,
@@ -157,6 +210,7 @@ ol{margin:0;padding-left:18px;color:var(--muted)}li{margin:1px 0}
 .link:hover{background:var(--accent-soft)}
 .primary{margin-left:auto;border:0;background:var(--btn);color:var(--btn-text);font:inherit;font-weight:600;font-size:12.5px;padding:6px 12px;border-radius:8px}
 .primary[hidden],.link[hidden]{display:none}
+.primary.quiet{background:var(--accent-soft);color:var(--accent)}
 .note{color:var(--muted);font-size:12px}
 </style></head><body>
 <div class="card">
@@ -166,6 +220,7 @@ ol{margin:0;padding-left:18px;color:var(--muted)}li{margin:1px 0}
   <div class="row">
     <button class="link" id="reveal">Bobble not in the list?</button>
     <button class="link" id="reset">On, but still not working?</button>
+    <button class="primary" id="guide">Guide me</button>
     <button class="primary" id="restart" hidden>Restart Bobble</button>
   </div>
 </div>
@@ -183,6 +238,7 @@ ol{margin:0;padding-left:18px;color:var(--muted)}li{margin:1px 0}
     document.getElementById('statusText').textContent='Removed the old entry. macOS will ask again; then switch Bobble on.';
   };
   document.getElementById('restart').onclick=function(){act('restart')};
+  document.getElementById('guide').onclick=function(){act('guide')};
   function render(state, step){
     var s=document.getElementById('status'), t=document.getElementById('statusText');
     var on = state==='granted';
@@ -193,6 +249,7 @@ ol{margin:0;padding-left:18px;color:var(--muted)}li{margin:1px 0}
     document.getElementById('restart').hidden = !(on && step==='restart');
     document.getElementById('reveal').hidden = on;
     document.getElementById('reset').hidden = on || !(cfg && cfg.canReset);
+    document.getElementById('guide').hidden = on;
   }
   window.__pdGuide={
     setup:function(c){
@@ -202,7 +259,15 @@ ol{margin:0;padding-left:18px;color:var(--muted)}li{margin:1px 0}
       c.steps.forEach(function(x){var li=document.createElement('li'); li.textContent=x; ol.appendChild(li);});
       render(c.state, c.state==='granted' ? (c.needsRestart?'restart':'done') : 'settings');
     },
-    update:function(u){ render(u.state, u.step); }
+    update:function(u){ render(u.state, u.step); },
+    say:function(text, guiding){
+      var g=document.getElementById('guide');
+      g.textContent = guiding ? 'Stop guiding' : 'Guide me';
+      g.className = guiding ? 'primary quiet' : 'primary';
+      var s=document.getElementById('status');
+      if(text && s.className.indexOf('done')<0){ document.getElementById('statusText').textContent=text; }
+      else if(!text && s.className.indexOf('done')<0){ document.getElementById('statusText').textContent='Waiting for Bobble to be switched on…'; }
+    }
   };
 })();
 </script></body></html>`;

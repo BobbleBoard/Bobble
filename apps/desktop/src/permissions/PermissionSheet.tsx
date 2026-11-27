@@ -36,7 +36,7 @@ import { type JSX, useEffect } from 'react';
 import { topicForMacPermission } from '../../electron/explain/explain-topic';
 import { PERMISSIONS, type PermissionId } from '../../electron/permissions/catalog';
 import { PermissionHelpPanel, PermissionHelpToggle, usePermissionHelp } from './PermissionHelp';
-import { startGrant, usePermissionStore, wirePermissionEvents } from './permission-store';
+import { guideMe, startGrant, usePermissionStore, wirePermissionEvents } from './permission-store';
 
 const ICONS: Record<PermissionId, (p: { size?: number }) => JSX.Element> = {
   accessibility: IconCursor,
@@ -48,6 +48,7 @@ const ICONS: Record<PermissionId, (p: { size?: number }) => JSX.Element> = {
 
 export function PermissionSheet(): JSX.Element | null {
   const sheet = usePermissionStore((s) => s.sheet);
+  const panes = usePermissionStore((s) => s.panes);
   const help = usePermissionHelp();
 
   useEffect(() => {
@@ -64,6 +65,8 @@ export function PermissionSheet(): JSX.Element | null {
   if (sheet === null) return null;
   const info = PERMISSIONS[sheet.id];
   const Icon = ICONS[sheet.id];
+  // The pane's name on this Mac (macOS 27 moved Accessibility's apps).
+  const pane = panes[sheet.id] ?? info.pane;
   const bridge = window.piDesktop;
   const close = () => usePermissionStore.getState().close();
   const question =
@@ -143,7 +146,7 @@ export function PermissionSheet(): JSX.Element | null {
           {sheet.phase === 'settings' ? (
             <>
               <Waiting
-                text={`System Settings is open at ${info.pane}. Switch Bobble on there; this updates by itself.`}
+                text={`System Settings is open at ${pane}. Switch Bobble on there; this updates by itself.`}
               />
               <ol className="list-decimal pl-5 text-footnote text-text-secondary">
                 {info.settingsSteps.map((s) => (
@@ -166,14 +169,25 @@ export function PermissionSheet(): JSX.Element | null {
                 <Button variant="secondary" onClick={close}>
                   Close
                 </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => guideMe(sheet.id)}
+                  data-testid="permission-guide-me"
+                >
+                  I’m stuck: show me where
+                </Button>
               </div>
+              <p className="text-caption text-text-muted">
+                Bobble outlines what to click in System Settings, one step at a time. It never draws
+                on macOS’s own permission dialogs, and it never clicks for you.
+              </p>
             </>
           ) : null}
 
           {sheet.phase === 'restart' ? (
             <>
               <Done
-                text={`Bobble is on in ${info.pane}. It takes effect once Bobble restarts; your chats and work are kept.`}
+                text={`Bobble is on in ${pane}. It takes effect once Bobble restarts; your chats and work are kept.`}
               />
               <div className="flex justify-end gap-2">
                 <Button variant="ghost" onClick={close}>
@@ -190,7 +204,7 @@ export function PermissionSheet(): JSX.Element | null {
             </>
           ) : null}
 
-          {sheet.phase === 'done' ? <Done text={`Done. Bobble is on in ${info.pane}.`} /> : null}
+          {sheet.phase === 'done' ? <Done text={`Done. Bobble is on in ${pane}.`} /> : null}
         </div>
       </DialogContent>
     </Dialog>

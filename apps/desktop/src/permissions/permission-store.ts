@@ -38,6 +38,8 @@ type OpenSheet = Omit<SheetRequest, 'requestId'> & {
 interface PermissionStore {
   readonly sheet: OpenSheet | null;
   readonly states: Partial<Record<PermissionId, PermissionStatus>>;
+  /** Each pane's name on this Mac. */
+  readonly panes: Partial<Record<PermissionId, string>>;
   open(req: SheetRequest): void;
   setPhase(phase: SheetPhase): void;
   close(): void;
@@ -66,6 +68,7 @@ function answerAll(ids: readonly string[], answer: 'yes' | 'no'): void {
 export const usePermissionStore = create<PermissionStore>((set, get) => ({
   sheet: null,
   states: {},
+  panes: {},
   open(req) {
     const cur = get().sheet;
     const { requestId, ...rest } = req;
@@ -97,7 +100,7 @@ export const usePermissionStore = create<PermissionStore>((set, get) => ({
     if (b === undefined) return;
     try {
       const r = await b.invoke('permissions:status', undefined);
-      set({ states: r.states });
+      set({ states: r.states, panes: r.panes });
     } catch {
       /* the sheet still works from what it has */
     }
@@ -129,6 +132,13 @@ export function fixPermission(id: PermissionId): void {
   usePermissionStore.setState({ sheet: { id, requestIds: [], phase: 'settings' } });
   void bridge()
     ?.invoke('permissions:open-settings', { id })
+    .catch(() => undefined);
+}
+
+/** I'm stuck: boxes over System Settings on the next click. */
+export function guideMe(id: PermissionId): void {
+  void bridge()
+    ?.invoke('permissions:guide', { id, on: true })
     .catch(() => undefined);
 }
 

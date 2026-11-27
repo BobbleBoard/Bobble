@@ -18,8 +18,8 @@
  */
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { closeSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir, release } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import {
@@ -44,18 +44,39 @@ import {
   type PermissionId,
   type PermissionState,
 } from './catalog';
-import { closeGuide, guideIsOpen, openGuide, updateGuide } from './guide-window';
+import {
+  closeGuide,
+  guideIsOpen,
+  guideSay,
+  openGuide,
+  placeGuideBeside,
+  updateGuide,
+} from './guide-window';
 import type {
   PermissionStatus,
   PermissionsEventMap,
   PermissionsInvokeMap,
 } from './permissions-contract';
+import { SETTINGS_PANES } from './settings-guide-plan';
+import { isGuiding, startGuiding, stopGuiding } from './settings-overlay';
 
 const log = createLogger('desktop:permissions');
 const execFileAsync = promisify(execFile);
 const events = createIpcEventSender<PermissionsEventMap>();
 
 const isMac = process.platform === 'darwin';
+
+/** Darwin's major version: 27 is macOS 27. */
+const DARWIN_MAJOR = Number.parseInt(release().split('.')[0] ?? '0', 10);
+
+/**
+ * The pane's name as System Settings shows it on this Mac. MEASURED on macOS 27:
+ * Accessibility's apps live under "System & App Protection Override".
+ */
+export function paneLabel(id: PermissionId): string {
+  if (DARWIN_MAJOR >= 27) return SETTINGS_PANES[id][0] ?? PERMISSIONS[id].pane;
+  return PERMISSIONS[id].pane;
+}
 /** Probes never raise a real macOS dialog or open System Settings. */
 const underProbe = (): boolean => process.env.PI_E2E === '1';
 
@@ -112,15 +133,32 @@ function mediaState(kind: 'screen' | 'microphone'): PermissionState {
   }
 }
 
-/** Full Disk Access: the system's own privacy database opens only with it. */
+/**
+ * Full Disk Access: read one of the places it guards — Messages' history first
+ * (what Bobble needs it for), then Safari's and Mail's folders.
+ *
+ * Not macOS's own privacy database: MEASURED on macOS 27, Bobble's switch was
+ * ON in Full Disk Access and that file still refused to open (it is behind
+ * "System & App Protection Override" now), so the old check said off.
+ */
 function fullDiskState(): PermissionState {
-  try {
-    const fd = openSync('/Library/Application Support/com.apple.TCC/TCC.db', 'r');
-    closeSync(fd);
-    return 'granted';
-  } catch {
-    return 'denied';
+  const home = homedir();
+  const probes: Array<() => void> = [
+    () => closeSync(openSync(path.join(home, 'Library', 'Messages', 'chat.db'), 'r')),
+    () => readdirSync(path.join(home, 'Library', 'Safari')),
+    () => readdirSync(path.join(home, 'Library', 'Mail')),
+  ];
+  for (const probe of probes) {
+    try {
+      probe();
+      return 'granted';
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === 'EPERM' || code === 'EACCES') return 'denied';
+      // ENOENT: that place does not exist on this Mac; ask the next one.
+    }
   }
+  return 'unknown';
 }
 
 export function permissionState(id: PermissionId): PermissionState {
@@ -249,11 +287,17 @@ async function openSettings(id: PermissionId): Promise<boolean> {
     log.warn('could not open System Settings', { id, error: String(error) });
     return false;
   }
-  openGuide(id, statusOf(id).state, {
-    revealApp: () => shell.showItemInFolder(appBundlePath()),
-    reset: () => void resetPermission(id),
-    restart: () => restartBobble(),
-  });
+  openGuide(
+    id,
+    statusOf(id).state,
+    {
+      revealApp: () => shell.showItemInFolder(appBundlePath()),
+      reset: () => void resetPermission(id),
+      restart: () => restartBobble(),
+      guide: () => toggleGuiding(id),
+    },
+    paneLabel(id),
+  );
   return true;
 }
 
@@ -349,7 +393,26 @@ export async function resetPermission(id: PermissionId): Promise<{ ok: boolean; 
   }
 }
 
+/** Guide me / Stop guiding: boxes over System Settings on the next click. */
+export function toggleGuiding(id: PermissionId, on = !isGuiding(id)): void {
+  if (!on) {
+    stopGuiding();
+    guideSay(id, null, false);
+    return;
+  }
+  watch(id);
+  startGuiding(
+    id,
+    () => permissionState(id) === 'granted',
+    (plan, frame) => {
+      guideSay(id, plan.say, true);
+      if (frame !== undefined) placeGuideBeside(frame);
+    },
+  );
+}
+
 export function restartBobble(): void {
+  stopGuiding();
   closeGuide();
   app.relaunch();
   app.quit();
@@ -440,6 +503,12 @@ export function onPermissionChange(
 
 // ── IPC ─────────────────────────────────────────────────────────────────────
 
+function allPanes(): Record<PermissionId, string> {
+  const out = {} as Record<PermissionId, string>;
+  for (const id of PERMISSION_IDS) out[id] = paneLabel(id);
+  return out;
+}
+
 function allStates(): Record<PermissionId, PermissionStatus> {
   const out = {} as Record<PermissionId, PermissionStatus>;
   for (const id of PERMISSION_IDS) out[id] = statusOf(id);
@@ -447,7 +516,14 @@ function allStates(): Record<PermissionId, PermissionStatus> {
 }
 
 const handlers: IpcHandlers<PermissionsInvokeMap> = {
-  'permissions:status': () => ({ mac: isMac, states: allStates() }),
+  'permissions:status': () => ({ mac: isMac, states: allStates(), panes: allPanes() }),
+  'permissions:guide': async (req) => {
+    if (underProbe()) return { ok: true };
+    // I'm stuck: make sure System Settings and the panel are up, then point.
+    if (!guideIsOpen(req.id)) await openSettings(req.id);
+    toggleGuiding(req.id, req.on ?? true);
+    return { ok: true };
+  },
   'permissions:start': (req) => startPermission(req.id, req.app),
   'permissions:open-settings': async (req) => ({ ok: await openSettings(req.id) }),
   'permissions:reset': (req) => resetPermission(req.id),
