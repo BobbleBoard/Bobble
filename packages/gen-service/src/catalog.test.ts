@@ -265,9 +265,16 @@ describe('minUnifiedMemoryGB hint', () => {
 });
 
 describe('speech: Qwen3-TTS, with MOSS-TTSD for dialogue', () => {
-  it('the mlx-audio rows are Qwen3-TTS 1.7B and 0.6B and MOSS-TTSD 8B, all active', () => {
+  it('the mlx-audio rows are Qwen3-TTS 1.7B and 0.6B, Kokoro and MOSS-TTSD 8B, all active', () => {
+    // Kokoro stays for now: the Audio studio's built-in voices are Kokoro's, and
+    // the Qwen3-TTS rows here are the Base models, which only clone a voice.
     const rows = modelsForModality('audio').filter((m) => m.backend === 'mlx-audio');
-    expect(rows.map((m) => m.id)).toEqual(['qwen3-tts-1.7b', 'qwen3-tts-0.6b', 'moss-ttsd-8b']);
+    expect(rows.map((m) => m.id)).toEqual([
+      'qwen3-tts-1.7b',
+      'qwen3-tts-0.6b',
+      'kokoro-82m',
+      'moss-ttsd-8b',
+    ]);
     for (const m of rows) {
       expect(m.reserved).not.toBe(true);
       expect(m.runsLocally).toBe(true);
@@ -276,6 +283,13 @@ describe('speech: Qwen3-TTS, with MOSS-TTSD for dialogue', () => {
 
   it('the default voice is Apache', () => {
     expect(getModel('qwen3-tts-1.7b')?.commercialUse).toBe(true);
+  });
+
+  it('Kokoro keeps its provenance repo but loads --model from prince-canuma (+ misaki aux)', () => {
+    const k = getModel('kokoro-82m');
+    expect(k?.repo).toBe('hexgrad/Kokoro-82M');
+    expect(k?.mlxAudioModel).toBe('prince-canuma/Kokoro-82M');
+    expect(k?.auxDeps).toContain('misaki[en]');
   });
 });
 
@@ -288,7 +302,10 @@ describe('music and sound effects: Stable Audio 3 small', () => {
 
 describe('video: HyperFrames and LTX-2.5 distilled only (2026-11-27)', () => {
   it('the one diffusion video model is LTX-2.5 distilled, local on ComfyUI', () => {
-    expect(modelsForModality('video').map((m) => m.id)).toEqual(['hyperframes', 'ltx-2.5-distilled']);
+    expect(modelsForModality('video').map((m) => m.id)).toEqual([
+      'hyperframes',
+      'ltx-2.5-distilled',
+    ]);
     const ltx = getModel('ltx-2.5-distilled');
     expect(ltx?.backend).toBe('comfyui');
     expect(ltx?.runsLocally).toBe(true);
@@ -324,7 +341,6 @@ describe('MOSS + new TTS/clone rows (§5.2/§5.3)', () => {
     expect(m?.repo).toBe('Qwen/Qwen3-TTS-12Hz-0.6B-Base');
     expect(m?.commercialUse).toBe(true);
   });
-
 });
 
 describe('recommended flag (§5.1)', () => {

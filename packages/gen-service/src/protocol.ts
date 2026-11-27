@@ -23,30 +23,19 @@ export type Modality = 'image' | 'audio' | 'video' | '3d';
  * The concrete backend that fulfils a job.
  *
  * Two shapes live behind this union (see round-13 synthesis §2):
- *   - process-per-job **uv worker** backends — `mflux` (image), `mlx-audio`
- *     (TTS), `triposr` / `trellis` (3D), each driven by the bundled `worker.py`
+ *   - process-per-job **uv worker** backends — `mflux` (image) and `mlx-audio`
+ *     (TTS), each driven by the bundled `worker.py`
  *     over NDJSON (see {@link ../client});
  *   - the persistent-server **`comfyui`** backend — a long-lived aiohttp server
  *     on `127.0.0.1` that the ComfyUI adapter POSTs workflow JSON to and whose
  *     ws messages it translates into the SAME {@link GenEvent} union (video /
  *     music / advanced-image graphs);
  *   - `hyperframes` — the Node+ffmpeg motion-graphics path;
- *   - `torch-tts` — a torch/MPS→CPU TTS path (Chatterbox) that is NOT the
- *     mlx-audio CLI (slower, Perth-watermarked output); driven by the same uv
- *     worker but with a torch base package instead of mlx-audio;
  *   - `mlx-vlm` — the design models (Ming-Image-0.1-Design) on MLX through
  *     mlx-vlm, a process-per-job uv worker like mflux, on a bundled mlx-vlm
  *     wheel (see worker-command's `MLX_VLM_WHEEL`).
  */
-export type Backend =
-  | 'mflux'
-  | 'mlx-audio'
-  | 'torch-tts'
-  | 'triposr'
-  | 'trellis'
-  | 'hyperframes'
-  | 'comfyui'
-  | 'mlx-vlm';
+export type Backend = 'mflux' | 'mlx-audio' | 'hyperframes' | 'comfyui' | 'mlx-vlm';
 
 /**
  * Backend-resolved image parameters. The app resolves a catalog entry
@@ -56,12 +45,12 @@ export type Backend =
  */
 export interface ImageJobSpec {
   readonly prompt: string;
-  /** Catalog id — stamped as the output FOOTNOTE (e.g. `z-image-turbo`). */
+  /** Catalog id — stamped as the output FOOTNOTE (e.g. `qwen-image-2.1`). */
   readonly modelId: string;
   /**
    * mflux console command to spawn. The unified `mflux-generate` only drives the
    * FLUX pipeline, so Z-Image / FLUX.2 / Qwen need their DEDICATED command (e.g.
-   * `mflux-generate-z-image-turbo`) — carried here from the catalog.
+   * `mflux-generate-qwen-2.1-edit`) — carried here from the catalog.
    */
   readonly mfluxCommand: string;
   /** mflux `--model` arg when the command multiplexes families (flux2 variants, schnell). */
@@ -136,7 +125,7 @@ export interface ImageJobSpec {
 }
 
 /**
- * Backend-resolved TTS parameters — the `mlx-audio` / `torch-tts` analogue of
+ * Backend-resolved TTS parameters — the `mlx-audio` analogue of
  * {@link ImageJobSpec}. The app resolves a catalog entry into these concrete
  * fields; the worker stays catalog-free (important for a remote worker). These
  * are exactly what `worker.py`'s `build_audio_cmd` consumes.
@@ -280,7 +269,7 @@ export interface GenJob {
   readonly outputDir: string;
   /** Image spec — the uv/mflux worker path (backend `mflux`). */
   readonly image?: ImageJobSpec;
-  /** TTS spec — the uv/mlx-audio (or torch-tts) worker path. */
+  /** TTS spec — the uv/mlx-audio worker path. */
   readonly audio?: AudioJobSpec;
   /** ComfyUI spec — video / music / advanced-image graphs (backend `comfyui`). */
   readonly comfy?: ComfyJobSpec;

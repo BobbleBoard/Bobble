@@ -59,21 +59,10 @@ describe('isGenEvent', () => {
 });
 
 describe('Backend union + ComfyUI job shape', () => {
-  it('admits comfyui + the new torch-tts backend alongside the uv-worker backends', () => {
-    const backends: Backend[] = [
-      'mflux',
-      'mlx-audio',
-      'torch-tts',
-      'triposr',
-      'trellis',
-      'hyperframes',
-      'comfyui',
-      'mlx-vlm',
-    ];
+  it('admits comfyui alongside the uv-worker backends', () => {
+    const backends: Backend[] = ['mflux', 'mlx-audio', 'hyperframes', 'comfyui', 'mlx-vlm'];
     // The comfyui persistent-server backend is a first-class member of the union.
     expect(backends).toContain('comfyui');
-    // torch-tts (Chatterbox) is the new torch/MPS→CPU TTS path.
-    expect(backends).toContain('torch-tts');
     // mlx-vlm runs the design models (Ming-Image) on the bundled mlx-vlm wheel.
     expect(backends).toContain('mlx-vlm');
   });

@@ -151,9 +151,10 @@ describe('FamilyCard — Quick Download', () => {
     expect(fetched?.allow).toEqual(quickPickFor(family('mage-flow'), HOST)?.variant.allow);
   });
 
-  it('offers nothing where the host holds nothing — Krea 2’s smallest needs all 24 GB', async () => {
-    const root = await render(card(family('krea2'), HOST));
-    expect(quickOf(root, 'krea2')).toBeNull();
+  it('offers nothing where the host holds nothing — LTX-2.5’s smallest needs 16 GB', async () => {
+    const small = hostFor({ totalRamGB: 8, usableMemoryGB: 6 });
+    const root = await render(card(family('ltx'), small));
+    expect(quickOf(root, 'ltx')).toBeNull();
   });
 
   it('offers nothing until the machine is known, whatever the RAM says', async () => {

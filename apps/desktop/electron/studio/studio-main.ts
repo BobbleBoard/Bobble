@@ -13,18 +13,10 @@
  * these models want the machine's memory to themselves, and two at once finish
  * later than two in sequence while making both progress bars lie.
  */
-import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import {
-  ComfyClient,
-  type ComfySupervisorHandle,
-  createComfySupervisor,
-  type GenJob,
-} from '@bobble/gen-service';
+import { type ComfySupervisorHandle, createComfySupervisor } from '@bobble/gen-service';
 import { cacheRoot } from '@bobble/inference';
-import { listStore, type StoredModel } from '@bobble/model-store';
 import { registerIpcHandlers } from '@bobble/shared';
 import type { IpcMain } from 'electron';
 import {
@@ -36,7 +28,6 @@ import {
 } from '../inference/engines-main';
 import { tieredSpawn } from '../inference/worker-tier';
 import type { StudioInvokeMap, StudioProgress } from './studio-contract';
-import { resolveWorkflow } from './studio-workflow';
 
 type Emit = (channel: 'studio:progress', payload: StudioProgress) => void;
 
@@ -123,16 +114,10 @@ function supervisor(): ComfySupervisorHandle {
   return handle;
 }
 
-async function outputDir(jobId: string): Promise<string> {
-  const dir = path.join(cacheRoot(), 'studio', jobId);
-  await mkdir(dir, { recursive: true });
-  return dir;
-}
-
 export function registerStudioIpc(
   ipcMain: IpcMain,
   allowSender: (event: unknown) => boolean,
-  emit: Emit,
+  _emit: Emit,
 ): void {
   registerIpcHandlers<StudioInvokeMap>(
     ipcMain,
@@ -143,96 +128,18 @@ export function registerStudioIpc(
         ...(lastError === undefined ? {} : { error: lastError }),
       }),
 
-      'studio:generate': async (req) => {
-        if (!engineInstalled()) {
-          return {
-            ok: false,
-            error: 'ComfyUI is not installed — install it in Settings › Engines',
-          };
-        }
-        if (running.size > 0) return { ok: false, error: 'a generation is already running' };
-
-        const stored: readonly StoredModel[] = await listStore();
-        const model = stored.find((m) => m.id === req.modelId || m.repo === req.modelId);
-        if (model === undefined) return { ok: false, error: `${req.modelId} is not downloaded` };
-
-        const resolved = resolveWorkflow(model, req.kind, stored);
-        if (resolved === undefined) {
-          // Said plainly rather than failing inside Comfy five minutes later:
-          // the graph for this family has not been written yet.
-          return {
-            ok: false,
-            error: `No ${req.kind} workflow for ${model.name} yet — the studio can run LTX video and FLUX images so far.`,
-          };
-        }
-
-        const jobId = randomUUID();
-        const controller = new AbortController();
-        running.set(jobId, controller);
-        emit('studio:progress', { jobId, phase: 'starting' });
-
-        void (async () => {
-          try {
-            const dir = await outputDir(jobId);
-            const job: GenJob = {
-              id: jobId,
-              modality: req.kind,
-              backend: 'comfyui',
-              outputDir: dir,
-              comfy: {
-                prompt: req.prompt,
-                modelId: model.id,
-                workflowTemplate: resolved.template,
-                inputs: {
-                  ...resolved.loaderInputs,
-                  prompt: req.prompt,
-                  // No negative prompt is sent: the studio has no field for one,
-                  // and an invented empty string is not harmless — `fillWorkflow`
-                  // rejects an input a template cannot bind, so this made every
-                  // model WITHOUT a negative tower (MiniMax H3, say) unrunnable
-                  // from the studio for the sake of a value that was always ''.
-                  width: req.width ?? 512,
-                  height: req.height ?? 512,
-                  steps: req.steps ?? 8,
-                  ...(req.kind === 'video' ? { length: req.frames ?? 49 } : {}),
-                },
-                seeds: [req.seed ?? Math.floor(Math.random() * 2 ** 31)],
-              },
-            };
-            const client = new ComfyClient({ resolveOrigin: supervisor().resolveOrigin });
-            const outputs = await client.run(job, {
-              signal: controller.signal,
-              onEvent: (event) => {
-                if (event.event !== 'progress') return;
-                emit('studio:progress', {
-                  jobId,
-                  phase: 'running',
-                  // The stream counts STEPS; the bar wants a fraction, and a
-                  // total of zero (a graph that never reported one) must not
-                  // become a divide-by-zero NaN on screen.
-                  ...(event.total > 0 ? { fraction: event.step / event.total } : {}),
-                });
-              },
-            });
-            emit('studio:progress', {
-              jobId,
-              phase: 'done',
-              outputs: outputs.map((o) => o.outputPath),
-            });
-          } catch (err) {
-            lastError = err instanceof Error ? err.message : String(err);
-            emit('studio:progress', {
-              jobId,
-              phase: controller.signal.aborted ? 'done' : 'error',
-              ...(controller.signal.aborted ? {} : { error: lastError }),
-            });
-          } finally {
-            running.delete(jobId);
-          }
-        })();
-
-        return { ok: true, jobId };
-      },
+      /*
+       * RETIRED 2026-11-27. This ran a ComfyUI graph built from whatever weights
+       * were in the model store — written for LTX-Video 0.9.6 and FLUX.1, both
+       * removed when the catalog kept only the current model of each kind. Video,
+       * music, sound effects and pictures run through the catalog (gen-manager)
+       * now; nothing in the renderer calls this channel.
+       */
+      'studio:generate': async () => ({
+        ok: false,
+        error:
+          'The studio graph runner is retired — generate from the chat or the Image, Video and Audio studios.',
+      }),
 
       'studio:cancel': async (req) => {
         const controller = running.get(req.jobId);

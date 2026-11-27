@@ -29,11 +29,9 @@
  * Mage Flow on the PyTorch path — the family is fast because it is few-step, and
  * that advantage grows as the machine gets slower.
  *
- * VIDEO — LTX over MiniMax-H3. The user: "ltx 2.5 is significantly faster however
- * and it's really a style choice in my opinion, I can tell virtually no quality
- * difference in general side by sides, so favor ltx". H3 stays in the list
- * because it does jobs LTX does not (first+last frame, reference image) and
- * reportedly runs down to a 3060 through ComfyUI.
+ * VIDEO — LTX-2.5. The user first: "ltx 2.5 is significantly faster however and
+ * it's really a style choice in my opinion … so favor ltx"; then (2026-11-27)
+ * only the latest models, so MiniMax H3 and the older LTX-Video rows went.
  *
  * 3D — one model and an appropriate quant, per "don't stress about 3d at all".
  *
@@ -94,13 +92,15 @@ const PREFERENCE: Record<OutputModality, readonly string[]> = {
   // Qwen3.8 27B always when it fits; then the best of what does.
   text: ['qwen3.8', 'qwen3.6', 'gemma4', 'qwen3-vl', 'qwen3.5', 'lfm2.5'],
   // Mage Flow leads because few-step wins by more the slower the machine is.
-  image: ['mage-flow', 'z-image', 'flux2', 'krea2', 'qwen-image'],
-  // LTX over H3 — same quality to the eye, significantly faster.
-  video: ['ltx', 'minimax-h3'],
-  audio: ['kokoro', 'qwen3-tts', 'stable-audio', 'ace-step'],
+  // Qwen-Image 2.1 (the default) is made by the image module, not downloaded
+  // from this list; Z-Image, Krea 2 and Qwen-Image 2512 went (2026-11-27).
+  image: ['mage-flow', 'flux2'],
+  // LTX-2.5 only: MiniMax H3 went with the sweep (2026-11-27).
+  video: ['ltx'],
+  audio: ['kokoro', 'qwen3-tts', 'stable-audio'],
   // TRELLIS first because it is what the 3D Studio actually runs — a
   // recommendation the app cannot then execute is not a recommendation.
-  '3d': ['trellis', 'pixal3d', 'triposr', 'hunyuan3d'],
+  '3d': ['trellis', 'pixal3d'],
 };
 
 /** Families in preference order, then whatever else that modality has. */

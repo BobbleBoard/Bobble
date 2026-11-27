@@ -353,7 +353,12 @@ describe('ComfyClient.run — ws → GenEvent translation', () => {
 describe('a graph refused for a missing model file', () => {
   // The user's screenshot, 2026-11-25 (media generate sfx), as ComfyUI sent it.
   const body = {
-    error: { type: 'prompt_outputs_failed_validation', message: 'Prompt outputs failed validation', details: '', extra_info: {} },
+    error: {
+      type: 'prompt_outputs_failed_validation',
+      message: 'Prompt outputs failed validation',
+      details: '',
+      extra_info: {},
+    },
     node_errors: {
       '1': {
         errors: [
@@ -361,7 +366,10 @@ describe('a graph refused for a missing model file', () => {
             type: 'value_not_in_list',
             message: 'Value not in list',
             details: "ckpt_name: 'stable_audio_3_small_sfx.safetensors' not in []",
-            extra_info: { input_name: 'ckpt_name', received_value: 'stable_audio_3_small_sfx.safetensors' },
+            extra_info: {
+              input_name: 'ckpt_name',
+              received_value: 'stable_audio_3_small_sfx.safetensors',
+            },
           },
         ],
         dependent_outputs: ['9'],
@@ -380,7 +388,13 @@ describe('a graph refused for a missing model file', () => {
   });
 
   it('leaves any other refusal alone', () => {
-    expect(missingModelFiles({ node_errors: { '3': { errors: [{ type: 'required_input_missing', extra_info: { input_name: 'seed' } }] } } })).toEqual([]);
+    expect(
+      missingModelFiles({
+        node_errors: {
+          '3': { errors: [{ type: 'required_input_missing', extra_info: { input_name: 'seed' } }] },
+        },
+      }),
+    ).toEqual([]);
     expect(missingModelFiles(null)).toEqual([]);
   });
 });

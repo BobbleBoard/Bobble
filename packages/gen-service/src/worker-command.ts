@@ -114,8 +114,7 @@ export function backendUvFlags(backend: Backend): readonly string[] {
  * (persistent aiohttp server) and `hyperframes` (Node+ffmpeg) do NOT go through
  * this argv builder, so they resolve to no base package.
  *
- * 3D deps (`triposr` / `trellis`) are forward-dated: the exact package set is
- * finalised when the Phase-D 3D worker lands. [projected]
+ * 3D runs on the gen3d engine (its own uv environment), never through here.
  *
  * `mlx-vlm` needs `mlxVlmWith`, the absolute path of the bundled wheel
  * ({@link bundledMlxVlmWheel}). It throws without one rather than guess: the
@@ -152,18 +151,6 @@ export function baseWorkerWith(
     }
     case 'mlx-audio':
       return [`mlx-audio==${MLX_AUDIO_PIN}`];
-    case 'torch-tts':
-      // Chatterbox (ResembleAI) — torch/MPS→CPU TTS, NOT the mlx-audio CLI; Perth
-      // watermark on all output. Reserved until the torch-tts path lands. [projected]
-      return ['chatterbox-tts'];
-    case 'triposr':
-      // TripoSR one-shot LRM; MPS-fallback torch stack. Correction #4: transformers
-      // PINNED to 4.35.0 (newer transformers break TripoSR's LRM load) +
-      // PYTORCH_ENABLE_MPS_FALLBACK=1 at spawn. [projected deps]
-      return ['torch', 'torchvision', 'transformers==4.35.0'];
-    case 'trellis':
-      // trellis2-mlx persistent MLX worker (NOT ComfyUI). [fwd slug + projected]
-      return ['mlx', 'trellis2-mlx'];
     case 'comfyui':
     case 'hyperframes':
       // Not driven by the uv worker — persistent server / Node path.
@@ -346,7 +333,7 @@ export interface WorkerUvArgsOptions {
   /**
    * The job's backend — selects the base `uv --with` package(s) via
    * {@link baseWorkerWith}. Defaults to `mflux` (image), preserving the phase-1
-   * behaviour. A TTS job passes `mlx-audio`, a 3D job `triposr`/`trellis`; none
+   * behaviour. A TTS job passes `mlx-audio`; none
    * of them force mflux.
    */
   readonly backend?: Backend;
@@ -399,7 +386,7 @@ export function workerUvEnv(opts: WorkerUvArgsOptions): string[] {
  *
  * The base `--with` package(s) come from the job's `backend` via
  * {@link baseWorkerWith} (mflux for image, mlx-audio for TTS, the 3D deps for
- * triposr/trellis, the bundled wheel for mlx-vlm) — NOT a hardcoded mflux. The
+ * the bundled wheel for mlx-vlm) — NOT a hardcoded mflux. The
  * backend flags ({@link backendUvFlags}) are the design env's frozen, no-build
  * resolve; other backends have none. The job JSON is written to the worker's
  * stdin (see {@link ../client}); the worker streams

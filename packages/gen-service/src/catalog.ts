@@ -35,7 +35,7 @@ export type License =
  * weight loading and fails; `mflux-generate-z-image-turbo` is required). */
 export interface MfluxBackendConfig {
   readonly kind: 'mflux';
-  /** Console script to spawn (e.g. `mflux-generate-z-image-turbo`). */
+  /** Console script to spawn (e.g. `mflux-generate-qwen-2.1-edit`). */
   readonly command: string;
   /** `--model` arg when the command multiplexes families (flux2 variants, schnell/dev). */
   readonly model?: string;
@@ -535,6 +535,27 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
       'Lighter default TTS: Apache, self-contained codec, 3s zero-shot voice clone (--ref_audio). MLX fast-path (mlx-audio 0.4.5 run_audio), NOT ComfyUI.',
   },
   {
+    id: 'kokoro-82m',
+    modality: 'audio',
+    label: 'Kokoro-82M',
+    backend: 'mlx-audio',
+    // Correction #7: provenance card is hexgrad/Kokoro-82M, but the resolved
+    // mlx-audio --model must be prince-canuma/Kokoro-82M (+ the misaki[en] G2P
+    // extra, without which the KokoroPipeline import fails).
+    repo: 'hexgrad/Kokoro-82M',
+    mlxAudioModel: 'prince-canuma/Kokoro-82M',
+    license: 'apache-2.0',
+    commercialUse: true,
+    approxSizeGB: 0.3,
+    minUnifiedMemoryGB: 2,
+    runsLocally: true,
+    heavy: false,
+    recommended: true,
+    auxDeps: ['misaki[en]'],
+    notes:
+      'Fast TTS: tiny (0.3GB) narration presets (no clone), ~1500 words <1min [measured]. Resolved --model = prince-canuma/Kokoro-82M (+ misaki[en] aux). MLX fast-path, NOT ComfyUI.',
+  },
+  {
     id: 'moss-ttsd-8b',
     modality: 'audio',
     label: 'MOSS-TTSD (8B, dialogue)',
@@ -550,7 +571,6 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     notes:
       'Dialogue / podcast TTS (multi-speaker), 20 langs, 3-10s zero-shot voice clone (--ref_audio). 8-bit; provenance OpenMOSS-Team/MOSS-TTSD. MLX fast-path (mlx-audio 0.4.5), NOT ComfyUI. [Re-confirm exact 8-bit repo id/version at build — v1.0 changelog vs v0.5 live-API.]',
   },
-
 
   {
     /*
@@ -919,7 +939,6 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     notes:
       "Idol (Speri Labs, Apache-2.0): one picture to a 3D Gaussian splat — up to a million Gaussians, the unseen sides included — made into a closed, vertex-coloured mesh the studio's quad retopology and bake take as it is. Comfy-Org's ungated repack of its TripoSplat fine-tune, sampled in 20 steps (the full model: MEASURED, Turbo's 5 made a round mug boxy and a fox a blob); Idol Turbo's phase LoRA (speridlabs/idol-turbo) stays for a quick draft. The DINOv3 encoder in the repack is under Meta's DINOv3 License; the FLUX.2 VAE encoder is Apache-2.0.",
   },
-
 ];
 
 /** Index by id for O(1) lookup. */

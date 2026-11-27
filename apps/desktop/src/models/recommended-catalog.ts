@@ -888,15 +888,6 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
     ],
   },
   {
-    id: 'z-image',
-    name: 'Z-Image',
-    org: 'Tongyi-MAI',
-    output: 'image',
-    blurb: 'Eight steps, 16 GB, Apache-2.0. The cheapest good image model to run.',
-    fast: true,
-    variants: [{ repo: 'Tongyi-MAI/Z-Image-Turbo', label: 'Turbo', paramsB: 6, minMemoryGB: 16 }],
-  },
-  {
     id: 'flux2',
     name: 'FLUX.2',
     org: 'black-forest-labs',
@@ -911,45 +902,13 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
         minMemoryGB: 14,
       },
       { repo: 'black-forest-labs/FLUX.2-klein-9B', label: 'klein 9B', paramsB: 9, minMemoryGB: 24 },
-      {
-        repo: 'black-forest-labs/FLUX.2-dev',
-        label: 'dev',
-        paramsB: 32,
-        note: 'The full model. 32 GB+ machines.',
-        minMemoryGB: 48,
-      },
     ],
-  },
-  {
-    id: 'krea2',
-    name: 'Krea 2',
-    org: 'krea',
-    output: 'image',
-    blurb: 'Aesthetic-tuned. Less of the plastic AI look, with a Turbo for iteration.',
-    variants: [
-      { repo: 'krea/Krea-2-Turbo', label: 'Turbo', paramsB: 12.8, minMemoryGB: 24 },
-      {
-        repo: 'krea/Krea-2-Raw',
-        label: 'Raw',
-        paramsB: 12.8,
-        note: 'Unopinionated base.',
-        minMemoryGB: 24,
-      },
-    ],
-  },
-  {
-    id: 'qwen-image',
-    name: 'Qwen-Image',
-    org: 'Qwen',
-    output: 'image',
-    blurb: 'The one to use when the image has to contain readable text.',
-    variants: [{ repo: 'Qwen/Qwen-Image', label: '2512', paramsB: 20, minMemoryGB: 32 }],
   },
 
   // ── VIDEO ─────────────────────────────────────────────────────────────────
   {
     id: 'ltx',
-    name: 'LTX-Video',
+    name: 'LTX-2.5',
     org: 'Lightricks',
     output: 'video',
     blurb: 'The fast end of open video, in quants a laptop can actually hold.',
@@ -969,131 +928,77 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
      * `UnetLoaderGGUF`, which is the node our workflow template already uses.
      *
      * The previous entries were bf16/fp8 recipes at 25-70 GB, all of them marked
-     * "Too big for this Mac". These are 7-20 GB and run.
+     * "Too big for this Mac". GGUF transformers are what run here.
      */
-    variants: [
-      {
-        repo: 'city96/LTX-Video-0.9.6-distilled-gguf',
-        label: '2B distilled · Q4',
-        paramsB: 2,
-        note: 'The whole kit is under 7 GB. Start here.',
-        allow: [
-          'ltxv-2b-0.9.6-distilled-04-25-Q4_K_M.gguf',
-          'LTX-Video-0.9.6-VAE-BF16.safetensors',
-        ],
-        parts: [
-          { repo: 'city96/t5-v1_1-xxl-encoder-gguf', allow: ['t5-v1_1-xxl-encoder-Q4_K_M.gguf'] },
-        ],
-        tasks: ['text-to-video', 'image-to-video'],
-        approxBytes: 6_720_000_000,
-        minMemoryGB: 10,
-      },
-      {
-        repo: 'city96/LTX-Video-0.9.6-distilled-gguf',
-        label: '2B distilled · Q8',
-        paramsB: 2,
-        note: 'Better fidelity for about three more gigabytes.',
-        allow: ['ltxv-2b-0.9.6-distilled-04-25-Q8_0.gguf', 'LTX-Video-0.9.6-VAE-BF16.safetensors'],
-        parts: [
-          { repo: 'city96/t5-v1_1-xxl-encoder-gguf', allow: ['t5-v1_1-xxl-encoder-Q8_0.gguf'] },
-        ],
-        tasks: ['text-to-video', 'image-to-video'],
-        approxBytes: 9_800_000_000,
-        minMemoryGB: 14,
-      },
-      {
-        repo: 'Abiray/LTX-2.5-Distilled-GGUF',
-        label: '2.5 22B · Q3',
-        note: 'The current release, quantized far enough to fit 24 GB.',
-        allow: ['LTX-2.5-Distilled-Q3_K_S.gguf'],
-        parts: [
-          { repo: 'city96/t5-v1_1-xxl-encoder-gguf', allow: ['t5-v1_1-xxl-encoder-Q4_K_M.gguf'] },
-          {
-            repo: 'Lightricks/LTX-2.5',
-            allow: ['vae/ltx-2.5-video-vae-bf16.safetensors'],
-          },
-        ],
-        tasks: ['text-to-video', 'image-to-video'],
-        approxBytes: 17_020_000_000,
-        minMemoryGB: 22,
-      },
-      {
-        repo: 'Abiray/LTX-2.5-Distilled-GGUF',
-        label: '2.5 22B · Q4',
-        allow: ['LTX-2.5-Distilled-Q4_K_M.gguf'],
-        parts: [
-          { repo: 'city96/t5-v1_1-xxl-encoder-gguf', allow: ['t5-v1_1-xxl-encoder-Q4_K_M.gguf'] },
-          {
-            repo: 'Lightricks/LTX-2.5',
-            allow: ['vae/ltx-2.5-video-vae-bf16.safetensors'],
-          },
-        ],
-        tasks: ['text-to-video', 'image-to-video'],
-        approxBytes: 20_060_000_000,
-        minMemoryGB: 28,
-      },
-    ],
-  },
-  {
-    id: 'minimax-h3',
-    name: 'MiniMax H3',
-    org: 'MiniMaxAI',
-    output: 'video',
-    blurb: 'Video from keyframes or a reference image. One download per job.',
-    fast: true,
     /*
-     * THE CLEAREST CASE OF the user's "one per like in-out you want". The repo holds
-     * an FL2VA tree (First+Last frame → Video+Audio) and a Ref2VA tree
-     * (Reference image → Video+Audio), each at eight quants, plus a shared
-     * Qwen3-VL text encoder and the VAEs. Downloading "MiniMax H3" is not a
-     * thing you can do; downloading "first + last frame → video, at Q4" is.
-     *
-     * Every size below is the quant plus the VAEs it needs. The text encoder is
-     * another 13-18 GB on top and is shared between them, so it is its own row
-     * rather than double-counted into both.
+     * LTX-2.5 ONLY (2026-11-27). The LTX-Video 0.9.6 2B rows went: the user, "ltx 2.5
+     * totally outclasses older stuff in speed and quality". Its kit is the catalog's:
+     * the transformer as GGUF plus the Gemma-4-12B encoder WITH its projection head
+     * (int8, ungated) and BOTH decoders, video and audio — not the T5 encoder these
+     * rows once borrowed from LTX-Video, which LTX-2.5 cannot read.
      */
     variants: [
       {
-        repo: 'unsloth/MiniMax-H3-GGUF',
-        label: 'Keyframes → video · Q2',
-        note: 'First and last frame in, video out. The smallest way to try it.',
-        allow: ['minimax_h3_fl2va_pruned-Q2_K.gguf', 'vae/*'],
-        tasks: ['keyframes-to-video'],
-        approxBytes: 12_540_000_000,
+        repo: 'ruygar/LTX-2.5-Comfy-GGUF',
+        label: '2.5 22B · Q2',
+        paramsB: 22,
+        note: 'Fits a 24 GB Mac. Soft, with a real 48 kHz soundtrack; 195 s for 2 s of 640×352.',
+        allow: ['ltx-2.5-22b-distilled-transformer-bf16-Q2_K.gguf'],
+        parts: [
+          {
+            repo: 'comfyicu/LTX-2.5',
+            allow: [
+              'text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors',
+              'vae/ltx-2.5-video-vae-bf16.safetensors',
+              'vae/ltx-2.5-audio-vae-bf16.safetensors',
+            ],
+          },
+        ],
+        tasks: ['text-to-video', 'image-to-video'],
+        approxBytes: 24_535_841_736,
+        // The encoder loads, encodes and is freed before the transformer: the
+        // peak is the larger stage, MEASURED at 16 GB on a 24 GB Mac.
         minMemoryGB: 16,
       },
       {
-        repo: 'unsloth/MiniMax-H3-GGUF',
-        label: 'Keyframes → video · Q4',
-        allow: ['minimax_h3_fl2va_pruned-Q4_K.gguf', 'vae/*'],
-        tasks: ['keyframes-to-video'],
-        approxBytes: 17_240_000_000,
-        minMemoryGB: 24,
+        repo: 'ruygar/LTX-2.5-Comfy-GGUF',
+        label: '2.5 22B · Q4',
+        paramsB: 22,
+        note: 'Photographic. 326 s for the same clip on a 24 GB Mac.',
+        allow: ['ltx-2.5-22b-distilled-transformer-bf16-Q4_K_M.gguf'],
+        parts: [
+          {
+            repo: 'comfyicu/LTX-2.5',
+            allow: [
+              'text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors',
+              'vae/ltx-2.5-video-vae-bf16.safetensors',
+              'vae/ltx-2.5-audio-vae-bf16.safetensors',
+            ],
+          },
+        ],
+        tasks: ['text-to-video', 'image-to-video'],
+        approxBytes: 29_430_926_280,
+        minMemoryGB: 18,
       },
       {
-        repo: 'unsloth/MiniMax-H3-GGUF',
-        label: 'Reference image → video · Q2',
-        note: 'One image in, video out.',
-        allow: ['minimax_h3_ref2va_pruned-Q2_K.gguf', 'vae/*'],
-        tasks: ['image-to-video'],
-        approxBytes: 12_500_000_000,
-        minMemoryGB: 16,
-      },
-      {
-        repo: 'unsloth/MiniMax-H3-GGUF',
-        label: 'Reference image → video · Q4',
-        allow: ['minimax_h3_ref2va_pruned-Q4_K.gguf', 'vae/*'],
-        tasks: ['image-to-video'],
-        approxBytes: 17_200_000_000,
-        minMemoryGB: 24,
-      },
-      {
-        repo: 'unsloth/MiniMax-H3-GGUF',
-        label: 'Text encoder · Q2',
-        note: 'Shared by both jobs above — you need one of these as well.',
-        allow: ['qwen3vl_32b_minimax_h3-Q2_K_M.gguf'],
-        approxBytes: 13_100_000_000,
-        minMemoryGB: 16,
+        repo: 'ruygar/LTX-2.5-Comfy-GGUF',
+        label: '2.5 22B · Q8',
+        paramsB: 22,
+        note: 'Near full quality, for a Mac with memory to spare.',
+        allow: ['ltx-2.5-22b-distilled-transformer-bf16-Q8_0.gguf'],
+        parts: [
+          {
+            repo: 'comfyicu/LTX-2.5',
+            allow: [
+              'text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors',
+              'vae/ltx-2.5-video-vae-bf16.safetensors',
+              'vae/ltx-2.5-audio-vae-bf16.safetensors',
+            ],
+          },
+        ],
+        tasks: ['text-to-video', 'image-to-video'],
+        approxBytes: 39_873_858_504,
+        minMemoryGB: 28,
       },
     ],
   },
@@ -1136,25 +1041,7 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
       { repo: 'stabilityai/stable-audio-3-medium', label: 'medium', minMemoryGB: 16 },
     ],
   },
-  {
-    id: 'ace-step',
-    name: 'ACE-Step',
-    org: 'ACE-Step',
-    output: 'audio',
-    blurb: 'Full songs — structure, vocals and all — from a prompt.',
-    variants: [{ repo: 'ACE-Step/Ace-Step1.5', label: '1.5', paramsB: 3.5, minMemoryGB: 12 }],
-  },
 
-  // ── 3D ────────────────────────────────────────────────────────────────────
-  {
-    id: 'triposr',
-    name: 'TripoSR',
-    org: 'stabilityai',
-    output: '3d',
-    blurb: 'A mesh from one photo in seconds. Rough, but immediate.',
-    fast: true,
-    variants: [{ repo: 'stabilityai/TripoSR', label: 'base', paramsB: 0.5, minMemoryGB: 6 }],
-  },
   {
     id: 'pixal3d',
     name: 'Pixal3D',
@@ -1205,17 +1092,6 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
         note: 'PBR textures.',
         minMemoryGB: 18,
       },
-    ],
-  },
-  {
-    id: 'hunyuan3d',
-    name: 'Hunyuan3D 2.1',
-    org: 'tencent',
-    output: '3d',
-    blurb: 'The other strong image-to-3D line, with its own texture pass.',
-    variants: [
-      { repo: 'tencent/Hunyuan3D-2mini', label: 'mini', minMemoryGB: 10 },
-      { repo: 'tencent/Hunyuan3D-2.1', label: '2.1', minMemoryGB: 18 },
     ],
   },
   {

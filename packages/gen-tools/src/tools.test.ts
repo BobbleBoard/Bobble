@@ -240,7 +240,7 @@ describe('generate_video tool', () => {
     const tool = tools.get(GENERATE_VIDEO_TOOL);
     expect(tool?.label).toBe('Generate: Video');
     expect(tool?.description).toContain('hyperframes');
-    expect(tool?.description).toContain('wan2.1-t2v-1.3b');
+    expect(tool?.description).toContain('ltx-2.5-distilled');
   });
 
   it('reports unavailable when no bridge (loaded outside Pi Desktop)', async () => {
@@ -292,7 +292,7 @@ describe('generate_video tool', () => {
 
     const res = await runVideo(tools, {
       prompt: 'a fox running',
-      model: 'wan2.1-t2v-1.3b',
+      model: 'ltx-2.5-distilled',
       size: '768x512',
       seconds: 4,
     });
@@ -300,7 +300,7 @@ describe('generate_video tool', () => {
     expect(bridge.calls[0]?.method).toBe('generateVideo');
     expect(bridge.calls[0]?.params).toMatchObject({
       prompt: 'a fox running',
-      model: 'wan2.1-t2v-1.3b',
+      model: 'ltx-2.5-distilled',
       seconds: 4,
     });
 
@@ -308,7 +308,9 @@ describe('generate_video tool', () => {
     expect(details(res).jobId).toBe('vid-7');
     const text = (res.content.find((c) => c.type === 'text') as { text: string }).text;
     expect(text).toContain('/out/clip.mp4');
-    expect(text).toContain('Model: Wan2.1 T2V (1.3B) (wan2.1-t2v-1.3b, apache-2.0)');
+    expect(text).toContain(
+      'Model: LTX-2.5 22B distilled (video + audio) (ltx-2.5-distilled, ltx-2-community)',
+    );
     // The extracted poster frame is attached for self-critique.
     const images = res.content.filter((c) => c.type === 'image');
     expect(images).toHaveLength(1);
@@ -337,7 +339,7 @@ describe('generate_video tool', () => {
       throw new Error('comfyui not configured');
     });
     const tools = collectTools(bridge, async () => Buffer.from('x'));
-    const res = await runVideo(tools, { prompt: 'a wave', model: 'wan2.1-t2v-1.3b' });
+    const res = await runVideo(tools, { prompt: 'a wave', model: 'ltx-2.5-distilled' });
     expect(details(res).ok).toBe(false);
     expect(details(res).error).toContain('comfyui not configured');
   });

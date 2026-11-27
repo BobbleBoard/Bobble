@@ -92,9 +92,7 @@ describe('image', () => {
 });
 
 describe('video', () => {
-  it('favours LTX over MiniMax-H3', () => {
-    // The user: "ltx 2.5 is significantly faster… I can tell virtually no quality
-    // difference in general side by sides, so favor ltx".
+  it('recommends LTX-2.5, the one video family left (2026-11-27)', () => {
     expect(recommendFor('video', machine(18, 24))?.family.id).toBe('ltx');
   });
 
@@ -103,10 +101,10 @@ describe('video', () => {
     expect(rec?.needsGB).toBeLessThanOrEqual(18);
   });
 
-  it('falls back to H3 only when no LTX recipe fits', () => {
-    const small = recommendFor('video', machine(11, 16));
-    // The smallest LTX kit needs 10 GB, so it should still be LTX here.
-    expect(small?.family.id).toBe('ltx');
+  it('recommends no video where LTX-2.5’s smallest kit does not fit', () => {
+    // Its Gemma-4-12B encoder alone is 15.4 GB at int8: an 11 GB budget gets
+    // nothing rather than a recipe that cannot run.
+    expect(recommendFor('video', machine(11, 16))).toBeUndefined();
   });
 });
 
@@ -207,21 +205,19 @@ describe('Quick Download — the same machine as Top Recommended', () => {
     // …a recipe its own row marks Tight.
     expect(bf16 === undefined ? undefined : fitFor(bf16, 24)).toBe('tight');
 
-    expect(top.video?.variant.label).toBe('2B distilled · Q4');
+    expect(top.video?.variant.label).toBe('2.5 22B · Q2');
     expect(quickPickFor(family('ltx'), host)?.variant).toBe(top.video?.variant);
-    expect(quickPickFor(family('ltx'), totalRam)?.variant.label).toBe('2.5 22B · Q3');
-
-    // Krea 2's smallest needs all 24 GB: no Quick Download here, as no pick.
-    expect(quickPickFor(family('krea2'), host)).toBeUndefined();
-    expect(quickPickFor(family('krea2'), totalRam)?.variant.label).toBe('Turbo');
+    // LTX-2.5's Q2 is the pick whichever budget: the Q4 kit's encoder stage leaves
+    // no room for a chat model beside it on 24 GB.
+    expect(quickPickFor(family('ltx'), totalRam)?.variant.label).toBe('2.5 22B · Q2');
   });
 
   it('on a discrete card the budget is its VRAM, not the RAM beside it', () => {
     // An RTX 3060 in a 32 GB box. Total RAM would have been a 32 GB budget.
     const host = hostFor({ totalRamGB: 32, usableMemoryGB: 12 });
     expect(quickPickFor(family('mage-flow'), host)?.variant.label).toBe('Turbo · int8');
-    expect(quickPickFor(family('ltx'), host)?.variant.label).toBe('2B distilled · Q4');
-    expect(quickPickFor(family('qwen-image'), host)).toBeUndefined();
+    // LTX-2.5's smallest kit needs 16 GB: nothing on a 12 GB card.
+    expect(quickPickFor(family('ltx'), host)).toBeUndefined();
     for (const f of RECOMMENDED_FAMILIES) {
       const pick = quickPickFor(f, host);
       if (pick !== undefined) expect(pick.needsGB, f.name).toBeLessThanOrEqual(12);

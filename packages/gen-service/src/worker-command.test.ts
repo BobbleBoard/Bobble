@@ -119,16 +119,6 @@ describe('buildWorkerUvArgs', () => {
     ]);
   });
 
-  it('uses the 3D deps for triposr/trellis without dragging in mflux', () => {
-    const triposr = buildWorkerUvArgs({ workerScript: '/w/worker.py', backend: 'triposr' });
-    expect(triposr.some((a) => a.startsWith('mflux=='))).toBe(false);
-    expect(triposr).toContain('torch');
-
-    const trellis = buildWorkerUvArgs({ workerScript: '/w/worker.py', backend: 'trellis' });
-    expect(trellis.some((a) => a.startsWith('mflux=='))).toBe(false);
-    expect(trellis).toContain('trellis2-mlx');
-  });
-
   it('keeps extraWith additive on a non-mflux backend (still no mflux)', () => {
     const args = buildWorkerUvArgs({
       workerScript: '/w/worker.py',
@@ -139,16 +129,16 @@ describe('buildWorkerUvArgs', () => {
     expect(args.slice(-4)).toEqual(['--with', 'soundfile', 'python', '/w/worker.py']);
   });
 
-  it('appends --serve AFTER the worker script for the persistent 3D path', () => {
+  it('appends --serve AFTER the worker script for a persistent worker', () => {
     const args = buildWorkerUvArgs({
       workerScript: '/w/worker.py',
-      backend: 'trellis',
+      backend: 'mlx-audio',
       serveMode: true,
     });
     // `--serve` is a worker.py flag, so it must come after `python <script>`.
     expect(args.slice(-3)).toEqual(['python', '/w/worker.py', '--serve']);
     expect(args.some((a) => a.startsWith('mflux=='))).toBe(false);
-    expect(args).toContain('trellis2-mlx');
+    expect(args).toContain(`mlx-audio==${MLX_AUDIO_PIN}`);
   });
 
   it('omits --serve by default (process-per-job, unchanged)', () => {
@@ -179,7 +169,7 @@ describe('offline launches (the probe decides — uv-run.ts)', () => {
     { workerScript: '/w/worker.py', mfluxWith: QWEN },
     { workerScript: '/w/worker.py', backend: 'mlx-audio' as const, extraWith: ['misaki[en]'] },
     { workerScript: '/w/worker.py', backend: 'mlx-vlm' as const },
-    { workerScript: '/w/worker.py', backend: 'trellis' as const, serveMode: true },
+    { workerScript: '/w/worker.py', backend: 'mlx-audio' as const, serveMode: true },
   ];
 
   it('a job launches offline as the same argv with --offline straight after `run`', () => {
@@ -299,25 +289,11 @@ describe('baseWorkerWith', () => {
       MFLUX_PILLOW_CEILING,
     ]);
     expect(baseWorkerWith('mlx-audio')).toEqual([`mlx-audio==${MLX_AUDIO_PIN}`]);
-    expect(baseWorkerWith('triposr')).toContain('torch');
-    expect(baseWorkerWith('trellis')).toContain('trellis2-mlx');
   });
 
   it('pins mlx-audio at 0.4.5 (correction #5: the Qwen3-TTS/MOSS/Voxtral release)', () => {
     expect(MLX_AUDIO_PIN).toBe('0.4.5');
     expect(baseWorkerWith('mlx-audio')).toEqual(['mlx-audio==0.4.5']);
-  });
-
-  it('pins TripoSR transformers to 4.35.0 (correction #4)', () => {
-    expect(baseWorkerWith('triposr')).toContain('transformers==4.35.0');
-    // The un-pinned bare `transformers` must NOT be requested.
-    expect(baseWorkerWith('triposr')).not.toContain('transformers');
-  });
-
-  it('maps the new torch-tts backend (Chatterbox) to its torch base, not mlx-audio', () => {
-    const base = baseWorkerWith('torch-tts');
-    expect(base).toContain('chatterbox-tts');
-    expect(base.some((p) => p.startsWith('mlx-audio'))).toBe(false);
   });
 
   it('returns no base package for the persistent-server / Node backends', () => {
@@ -442,15 +418,7 @@ describe('the mlx-vlm design env (Ming-Image)', () => {
 
   it('adds the frozen-resolve flags to mlx-vlm only; every other argv is unchanged', () => {
     expect(backendUvFlags('mlx-vlm')).toEqual(FROZEN);
-    const others: Backend[] = [
-      'mflux',
-      'mlx-audio',
-      'torch-tts',
-      'triposr',
-      'trellis',
-      'hyperframes',
-      'comfyui',
-    ];
+    const others: Backend[] = ['mflux', 'mlx-audio', 'hyperframes', 'comfyui'];
     for (const backend of others) {
       expect(backendUvFlags(backend)).toEqual([]);
       const job = buildWorkerUvArgs({ workerScript: '/w/worker.py', backend });
