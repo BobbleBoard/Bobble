@@ -39,6 +39,8 @@ final class GuideBoxesController {
   private var app = "Bobble"
   private var elements: [String: AXUIElement] = [:]
   private var paneArea: AXUIElement?
+  private var mainWindow: AXUIElement?
+  private var windowNumber = 0
   private var pid: pid_t = 0
   private var lastResolve: CFTimeInterval = 0
   private var needResolve = true
@@ -136,6 +138,18 @@ final class GuideBoxesController {
     }
     pid = snap.pid
     paneArea = snap.paneArea
+    mainWindow = snap.main
+    // The same window in the window server's list, by owner and frame.
+    windowNumber = 0
+    let list = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]) ?? []
+    var best = CGFloat.greatestFiniteMagnitude
+    for w in list where (w[kCGWindowOwnerPID as String] as? pid_t) == pid && (w[kCGWindowLayer as String] as? Int) == 0 {
+      guard let b = w[kCGWindowBounds as String] as? [String: Any],
+        let r = CGRect(dictionaryRepresentation: b as CFDictionary), let n = w[kCGWindowNumber as String] as? Int
+      else { continue }
+      let d = abs(r.minX - snap.windowRect.minX) + abs(r.minY - snap.windowRect.minY)
+      if d < best { best = d; windowNumber = n }
+    }
     var map: [String: AXUIElement] = [:]
     for t in snap.targets where map[t.kind] == nil { map[t.kind] = t.element }
     elements = map
@@ -218,19 +232,30 @@ final class GuideBoxesController {
     }
     if needResolve { resolve() }
     let o = origin
-    let area = paneArea.flatMap(sgRect)
+    /* WHERE THE WINDOW IS, FROM THE WINDOW SERVER. Accessibility frames come
+       from System Settings itself and trail a drag of its window; the window
+       server has the window where it is drawn this frame. So an element's
+       place INSIDE the window comes from Accessibility (it changes on a
+       scroll), and the window's place from the window server: the box rides a
+       drag the way the window does. */
+    var shift = CGPoint.zero
+    if let w = mainWindow, let ax = sgRect(w), let ws = windowServerFrame(windowNumber) {
+      shift = CGPoint(x: ws.minX - ax.minX, y: ws.minY - ax.minY)
+    }
+    let area = paneArea.flatMap(sgRect)?.offsetBy(dx: shift.x, dy: shift.y)
     let W = panel.frame.width
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     for (i, spec) in specs.enumerated() where i < rings.count {
       let r = rings[i]
-      guard let el = elements[spec.kind], let f = sgRect(el), f.width > 0, f.height > 0 else {
+      guard let el = elements[spec.kind], let raw = sgRect(el), raw.width > 0, raw.height > 0 else {
         needResolve = true
         r.halo.isHidden = true
         r.ring.isHidden = true
         r.pill.isHidden = true
         continue
       }
+      let f = raw.offsetBy(dx: shift.x, dy: shift.y)
       let inPane = spec.kind != "sidebar" && spec.kind != "search"
       let shown = !inPane || area.map { $0.insetBy(dx: -2, dy: -2).contains(f) } ?? true
       r.halo.isHidden = !shown
@@ -259,7 +284,7 @@ final class GuideBoxesController {
       if let log = log {
         // Logged back in top-left global space, to compare with the element's frame.
         let line = String(
-          format: "%.4f %@ %.1f %.1f %.1f %.1f\n", t - started, spec.kind, f.minX, f.minY, box.minX + o.x,
+          format: "%.4f %@ %.1f %.1f %.1f %.1f\n", t, spec.kind, f.minX, f.minY, box.minX + o.x,
           (H - box.maxY) + o.y)
         log.write(line.data(using: .utf8)!)
       }
