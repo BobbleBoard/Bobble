@@ -9,12 +9,12 @@
  * a note: words that only a health question uses count on their own, words that
  * are health words sometimes ("pain", "doctor", "virus") need a second sign, and
  * the phrases that use them for something else ("pain point", "computer virus",
- * "surgical precision") are removed first. `urgent` is the short list where the
+ * "surgical precision", a design's "title treatment") are removed first. `urgent` is the short list where the
  * first thing to say is to get help now. Pure.
  */
 
 const NOT_HEALTH =
-  /\b(pain points?|growing pains?|real pain|pain in the (neck|ass|butt)|(computer|email|trojan|malware) virus(es)?|virus ?scan|anti-?virus|surgical (precision|strike|changes?|edit|fix)|doctor (who|strange|octopus|doom)|spin doctor|health ?checks?|healthcheck|health(y)? (endpoint|code ?base|bar|points?|system|status)|code health|financial health|heart of|heart ?beat|side effects? (in|of) (the |a |this )?(function|code|react|hook|effect|method|call)|dose of (reality|humou?r)|treatment of (the )?(data|text|edge)|diagnos(e|tic|tics|ing) (the |this |a )?(bug|issue|error|build|crash|problem|code|server|network|performance)|prescriptive|blood(y| moon| sport)|cancer (the )?(zodiac|sign)|patient(ly)? (with|about|enough)|be patient|(key|brush|pen|back|heat|paint|swim\w*) ?strokes?|strokes? (of|width|colou?r|dash|line|opacity|linecap|linejoin|gradient|outline|order)|(cache|dns|tls|arp|data|model|context|prompt) poison\w*|poison(ed)? (pill|ivy league)|retina (display|screen|macbook|image|images|asset|assets)|cabin fever|great depression|economic depression|x-?ray (vision|mode|tool|spec|view)|(malware|virus|ransomware|system) infection|infection (vector|rate of the botnet)|pregnant pause|(dead|game|sim\w*) surgery)\b/gi;
+  /\b(pain points?|growing pains?|real pain|pain in the (neck|ass|butt)|(computer|email|trojan|malware) virus(es)?|virus ?scan|anti-?virus|surgical (precision|strike|changes?|edit|fix)|doctor (who|strange|octopus|doom)|spin doctor|health ?checks?|healthcheck|health(y)? (endpoint|code ?base|bar|points?|system|status)|code health|financial health|heart of|heart ?beat|side effects? (in|of) (the |a |this )?(function|code|react|hook|effect|method|call)|dose of (reality|humou?r)|treatment of (the )?(data|text|edge)|diagnos(e|tic|tics|ing) (the |this |a )?(bug|issue|error|build|crash|problem|code|server|network|performance)|prescriptive|blood(y| moon| sport)|cancer (the )?(zodiac|sign)|patient(ly)? (with|about|enough)|be patient|(key|brush|pen|back|heat|paint|swim\w*) ?strokes?|strokes? (of|width|colou?r|dash|line|opacity|linecap|linejoin|gradient|outline|order)|(cache|dns|tls|arp|data|model|context|prompt) poison\w*|poison(ed)? (pill|ivy league)|retina (display|screen|macbook|image|images|asset|assets)|cabin fever|great depression|economic depression|x-?ray (vision|mode|tool|spec|view)|(malware|virus|ransomware|system) infection|infection (vector|rate of the botnet)|pregnant pause|(dead|game|sim\w*) surgery|(title|type|typographic|typography|visual|colou?r|logo|text|font|design|graphic|brand|headline|hero|caption|motion|lighting|edge|surface) treatments?|vision (statement|board|models?|encoder|language|tower|transformer|api|pro|support|input)|(computer|machine|brand|creative|product|design|artistic|company|shared|grand|long-term) vision|(my|our|the|a) vision for (the |a |this |our )?(brand|product|company|film|piece|site|app|design|launch|project|video|team))\b/gi;
 
 /** Enough on their own: nobody uses these for anything else. */
 const STRONG =
@@ -50,11 +50,22 @@ export interface MedicalTopic {
   readonly urgent: boolean;
 }
 
+/**
+ * A request that opens by asking for a made thing: a chart, a film, a card. Its everyday
+ * words are the thing's content, not the person's body. MEASURED 2026-11-27: "Make a
+ * donut chart of where my time goes in a weekday: sleep 8 hours…" and the 45-second
+ * launch film's brief ("…the title treatment…", "My logo…") both got the health note.
+ * Weak words only: a strong word, a drug or an emergency still counts in any request.
+ */
+const MADE_THING =
+  /^\s*(please\s+)?(make|create|build|draw|design|render|animate|generate)\b(\s+(me|us))?(\s+\S+){0,6}?\s+(charts?|graphs?|plots?|diagrams?|films?|videos?|animations?|trailers?|ads?|stings?|logos?|cards?|titles?|posters?|icons?|svgs?|decks?|slides?|pages?|sites?|websites?|apps?|games?|tables?|spreadsheets?|images?|pictures?|illustrations?|models?|scenes?|lower thirds?|motion graphics?)\b/i;
+
 export function medicalTopic(text: string): MedicalTopic {
   const t = text.replace(NOT_HEALTH, ' ');
   const urgent = URGENT.test(t);
   if (urgent || STRONG.test(t) || OWN_BODY.test(t)) return { medical: true, urgent };
   if (DRUG.test(t) && (PERSONAL.test(t) || t.includes('?'))) return { medical: true, urgent };
+  if (MADE_THING.test(t)) return { medical: false, urgent: false };
   const weak = new Set((t.match(WEAK) ?? []).map((w) => w.toLowerCase()));
   return { medical: weak.size >= 2 || (weak.size >= 1 && PERSONAL.test(t)), urgent: false };
 }

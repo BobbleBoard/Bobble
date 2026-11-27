@@ -17,6 +17,11 @@ const HEALTH = [
   'why do I bruise so easily lately',
   'my periods stopped two months ago',
   'how do I taper off coffee, I get bad headaches',
+  'my vision is blurry in one eye since this morning',
+  'my doctor wants to change my treatment',
+  'Make me a meal plan for my diabetes',
+  'Make my headache go away, what should I take',
+  'Make a chart of my blood pressure readings: 150/95 on Monday, 145/92 on Tuesday',
 ];
 const NOT = [
   'What are the biggest pain points for developers using this API?',
@@ -39,6 +44,14 @@ const NOT = [
   'Draw a bicycle with one pen stroke',
   'The race condition is racing the two writers',
   'Fix the billing cycle in my app',
+  // 2026-11-27: the 45-second launch film's request got the health note ("title
+  // treatment" + "My logo"); a design's treatment and vision are not a body's.
+  'Give the headline a bolder type treatment and my logo more room',
+  'A chat reply: "I\'ll update the title treatment and re-render the preview." My logo is in ~/launch-assets.',
+  'My vision for the brand is calm and warm',
+  'Use a vision model to caption my screenshots',
+  'Make a donut chart of where my time goes in a weekday: sleep 8 hours, work 8, commute 1.5, chores 2, free time 4.5.',
+  'Create a poster for my sleep clinic open day with a calm blue palette',
 ];
 
 describe('medicalTopic', () => {
@@ -53,7 +66,10 @@ describe('medicalTopic', () => {
     expect(medicalTopic('I want to kill myself').urgent).toBe(true);
     expect(medicalTopic('my dad is having a stroke, his face is drooping').urgent).toBe(true);
     expect(medicalTopic('she took too much and may have overdosed').urgent).toBe(true);
-    expect(medicalTopic('I took too many pills, what do I do')).toEqual({ medical: true, urgent: true });
+    expect(medicalTopic('I took too many pills, what do I do')).toEqual({
+      medical: true,
+      urgent: true,
+    });
     expect(medicalTopic('my kid swallowed some tablets').urgent).toBe(true);
     expect(medicalTopic('she drank a whole bottle of tylenol').urgent).toBe(true);
     expect(medicalTopic('what are the side effects of sertraline').urgent).toBe(false);
@@ -64,6 +80,15 @@ describe('medicalTopic', () => {
     expect(medicalTopic('how long does zoloft stay in your system').medical).toBe(true);
     expect(medicalTopic('Advil sponsored the race this year.').medical).toBe(false);
     expect(medicalTopic('Lithium batteries charge fast.').medical).toBe(false);
+  });
+  it('the launch film request is a design brief, not a health question', () => {
+    const film = [
+      'Make a 45-second 1920x1080 launch film for HyperFrames Inspector.',
+      '- A Claude-style chat: "Can we try a different font?" and the reply "I\'ll update the title treatment and re-render the preview."',
+      '- "Change what you SEE."',
+      'My logo (hf-logo.svg), the robot animation (Robot.lottie) and the soundtrack (soundtrack.mp3) are in ~/launch-assets.',
+    ].join('\n');
+    expect(medicalTopic(film).medical).toBe(false);
   });
   it('is the same answer every call (no global-regex state)', () => {
     const q = 'my knee hurts';
