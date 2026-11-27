@@ -1,0 +1,140 @@
+# What is drawn from code: state objects and calls the timeline drives
+
+- object #1: phase, flow, density, radius, lift, centerX, centerY, palette, wash, warp, shapeScale, ribbonScale, blend, ribbon, massShiftY
+- object #2: p
+- object #3: f
+
+The functions that read them are in code.md (canvas, ctx, rand, clamp, mix, bgState, REST_LIFT, REST_WASH, REST_PALETTE, REST_SHAPE, REST_RIBBON, smoothstep, hash2, valueNoise, fbm, gradientMass, shaderField, paintShaderWash, drawHalftone, springEase).
+
+## Moves (start +duration, ease)
+
+- 0.00 s set: object #1 → density 0.94, radius 1, lift 0.013, centerX 0.473, centerY 0.509, palette 0.4, wash 0.06, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0, phase 0, flow 0, ribbon 0, massShiftY 0
+- 0.00 s set: function () => drawHalftone(bgState) → 
+- 0.00 s +44.97 s none: object #1 → flow 6.89, phase 5.31, ribbon 5.89
+- 0.00 s +1.33 s sine.inOut: object #1 → density 1.02, wash 0.14, palette 0.46
+- 0.58 s +0.60 s springSoft: object #1 → blend 0.42, radius 1.1, shapeScale 0.38, density 1.05, lift 0.07
+- 1.18 s +0.87 s springHeavy: object #1 → blend 0, radius 1, shapeScale 0.24, density 1.02, lift 0.03
+- 1.42 s +1.33 s sine.inOut: object #1 → centerX 0.52, centerY 0.55
+- 2.75 s +1.60 s sine.inOut: object #1 → centerX 0.48, centerY 0.52, palette 0.5
+- 4.21 s +0.60 s springSoft: object #1 → blend 0.42, radius 1.1, shapeScale 0.38, lift 0.07, wash 0.2, warp 0.27
+- 4.78 s +0.87 s springHeavy: object #1 → blend 0, radius 1, shapeScale 0.24, lift 0.03, wash 0.14, warp 0.22
+- 5.18 s +1.67 s sine.inOut: object #1 → centerX 0.51, centerY 0.54
+- 6.93 s +4.33 s sine.inOut: object #1 → centerX 0.49, centerY 0.52, palette 0.48
+- 10.64 s +0.60 s springSoft: object #1 → blend 0.42, radius 1.1, shapeScale 0.38, lift 0.07, wash 0.2
+- 10.92 s +1.23 s sine.inOut: object #1 → centerX 0.491, centerY 0.521
+- 11.04 s +1.00 s none: object #2 → p 1
+- 11.24 s +0.37 s springHeavy: object #1 → density 0.94, radius 1, lift 0.013, centerX 0.473, centerY 0.509, palette 0.4, wash 0.06, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0, massShiftY 0
+- 11.61 s set: object #1 → density 0.94, radius 1, lift 0.013, centerX 0.473, centerY 0.509, palette 0.4, wash 0.06, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0, massShiftY 0
+- 11.61 s set: function () => drawHalftone(bgState) → 
+- 12.15 s +0.36 s power2.in: object #1 → density 1.01, radius 1.14, lift 0.066, centerX 0.486, centerY 0.519, palette 0.54, wash 0.14, warp 0.27, shapeScale 0.38, ribbonScale 0.11, blend 0.42
+- 12.48 s +0.52 s back.out(0.4): object #1 → density 0.98, radius 1.04, lift 0.026, centerX 0.5, centerY 0.53, palette 0.46, wash 0.08, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0
+- 12.97 s +1.39 s sine.inOut: object #1 → centerX 0.486, centerY 0.52
+- 14.36 s +0.36 s power2.in: object #1 → density 1.07, radius 1.2, lift 0.098, centerX 0.514, centerY 0.533, palette 0.66, wash 0.24, warp 0.27, shapeScale 0.38, ribbonScale 0.11, blend 0.42
+- 14.68 s +4.02 s none (repeat 6): object #3 → f 240
+- 14.69 s +0.52 s back.out(0.4): object #1 → density 1.04, radius 1.1, lift 0.058, centerX 0.527, centerY 0.535, palette 0.58, wash 0.18, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0
+- 15.18 s +0.98 s sine.inOut: object #1 → centerX 0.545, centerY 0.525
+- 16.16 s +0.36 s power2.in: object #1 → density 1.09, radius 1.24, lift 0.11, centerX 0.534, centerY 0.536, palette 0.7, wash 0.28, warp 0.27, shapeScale 0.38, ribbonScale 0.11, blend 0.42
+- 16.49 s +0.52 s back.out(0.4): object #1 → density 1.06, radius 1.14, lift 0.07, centerX 0.541, centerY 0.537, palette 0.62, wash 0.22, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0
+- 16.98 s +0.66 s sine.inOut: object #1 → centerX 0.527, centerY 0.549
+- 17.64 s +0.36 s power2.in: object #1 → density 1.11, radius 1.3, lift 0.117, centerX 0.548, centerY 0.538, palette 0.76, wash 0.3, warp 0.27, shapeScale 0.38, ribbonScale 0.11, blend 0.42
+- 17.97 s +0.52 s back.out(0.4): object #1 → density 1.08, radius 1.2, lift 0.077, centerX 0.555, centerY 0.539, palette 0.68, wash 0.24, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0
+- 18.57 s +1.07 s sine.inOut: object #1 → centerX 0.573, centerY 0.529
+- 19.64 s +0.36 s power2.in: object #1 → density 1.19, radius 1.12, lift 0.085, centerX 0.555, centerY 0.581, palette 0.42, wash 0.2, warp 0.27, shapeScale 0.38, ribbonScale 0.11, blend 0.42, massShiftY +=-0.018
+- 19.97 s +0.52 s back.out(0.4): object #1 → density 1.16, radius 1.02, lift 0.045, centerX 0.555, centerY 0.622, palette 0.34, wash 0.14, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0, massShiftY +=-0.018
+- 20.57 s +0.77 s sine.inOut: object #1 → centerX 0.541, centerY 0.612
+- 21.52 s +0.36 s power2.in: object #1 → density 1.11, radius 1.06, lift 0.056, centerX 0.543, centerY 0.66, palette 0.56, wash 0.11, warp 0.27, shapeScale 0.38, ribbonScale 0.11, blend 0.42, massShiftY +=-0.018
+- 21.85 s +0.52 s back.out(0.4): object #1 → density 1.08, radius 0.96, lift 0.016, centerX 0.532, centerY 0.698, palette 0.48, wash 0.05, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0, massShiftY +=-0.018
+- 22.27 s +1.47 s sine.inOut: object #1 → centerX 0.55, centerY 0.71
+- 23.74 s +1.00 s power1.inOut: object #1 → density 1.34, radius 0.9, lift 0.134, centerX 0.516, centerY 0.78, palette 0.92, wash 0.42, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0
+- 24.17 s set: function function () { composer.textContent = ""; } → 
+- 24.25 s set: function function () { composer.textContent = p; } → 
+- 24.30 s set: function function () { composer.textContent = ""; } → 
+- 24.35 s +2.40 s sine.inOut: object #1 → centerX 0.502, centerY 0.77
+- 24.55 s set: function function () { composer.textContent = p; } → 
+- 24.60 s set: function function () { composer.textContent = ""; } → 
+- 24.85 s set: function function () { composer.textContent = p; } → 
+- 24.90 s set: function function () { composer.textContent = ""; } → 
+- 25.15 s set: function function () { composer.textContent = p; } → 
+- 25.20 s set: function function () { composer.textContent = ""; } → 
+- 25.29 s set: function function () { composer.textContent = p; } → 
+- 25.34 s set: function function () { composer.textContent = ""; } → 
+- 25.43 s set: function function () { composer.textContent = p; } → 
+- 25.48 s set: function function () { composer.textContent = ""; } → 
+- 25.57 s set: function function () { composer.textContent = p; } → 
+- 25.62 s set: function function () { composer.textContent = ""; } → 
+- 25.71 s set: function function () { composer.textContent = p; } → 
+- 25.76 s set: function function () { composer.textContent = ""; } → 
+- 25.85 s set: function function () { composer.textContent = p; } → 
+- 25.90 s set: function function () { composer.textContent = ""; } → 
+- 25.99 s set: function function () { composer.textContent = p; } → 
+- 26.04 s set: function function () { composer.textContent = p; } → 
+- 26.04 s set: function function () { composer.textContent = ""; } → 
+- 26.08 s set: function function () { composer.textContent = p; } → 
+- 26.09 s set: function function () { composer.textContent = ""; } → 
+- 26.13 s set: function function () { composer.textContent = p; } → 
+- 26.13 s set: function function () { composer.textContent = ""; } → 
+- 26.17 s set: function function () { composer.textContent = p; } → 
+- 26.18 s set: function function () { composer.textContent = ""; } → 
+- 26.22 s set: function function () { composer.textContent = p; } → 
+- 26.22 s set: function function () { composer.textContent = ""; } → 
+- 26.27 s set: function function () { composer.textContent = p; } → 
+- 26.27 s set: function function () { composer.textContent = ""; } → 
+- 26.31 s set: function function () { composer.textContent = p; } → 
+- 26.32 s set: function function () { composer.textContent = ""; } → 
+- 26.36 s set: function function () { composer.textContent = p; } → 
+- 26.36 s set: function function () { composer.textContent = ""; } → 
+- 26.40 s set: function function () { composer.textContent = p; } → 
+- 26.41 s set: function function () { composer.textContent = ""; } → 
+- 26.45 s set: function function () { composer.textContent = p; } → 
+- 26.45 s set: function function () { composer.textContent = ""; } → 
+- 26.50 s set: function function () { composer.textContent = p; } → 
+- 26.50 s set: function function () { composer.textContent = ""; } → 
+- 26.54 s set: function function () { composer.textContent = p; } → 
+- 26.55 s set: function function () { composer.textContent = ""; } → 
+- 26.59 s set: function function () { composer.textContent = p; } → 
+- 26.59 s set: function function () { composer.textContent = ""; } → 
+- 26.63 s set: function function () { composer.textContent = p; } → 
+- 26.64 s set: function function () { composer.textContent = ""; } → 
+- 26.68 s set: function function () { composer.textContent = p; } → 
+- 26.68 s set: function function () { composer.textContent = ""; } → 
+- 26.73 s set: function function () { composer.textContent = p; } → 
+- 26.73 s set: function function () { composer.textContent = ""; } → 
+- 26.75 s +0.36 s power2.in: object #1 → density 1.15, radius 1.14, lift 0.104, centerX 0.576, centerY 0.78, palette 0.5, wash 0.26, warp 0.27, shapeScale 0.38, ribbonScale 0.11, blend 0.42
+- 26.77 s set: function function () { composer.textContent = p; } → 
+- 26.78 s set: function function () { composer.textContent = ""; } → 
+- 26.82 s, then every 0.002 s ×3 set: function function () { composer.textContent = p; }, function function () { composer.textContent = "Keep nudging until it feels right..."; }, function function () { composer.textContent = ""; } → 
+- 26.86 s set: function function () { composer.textContent = p; } → 
+- 26.87 s set: function function () { composer.textContent = ""; } → 
+- 26.91 s set: function function () { composer.textContent = p; } → 
+- 26.91 s set: function function () { composer.textContent = ""; } → 
+- 26.96 s set: function function () { composer.textContent = p; } → 
+- 26.96 s set: function function () { composer.textContent = ""; } → 
+- 27.00 s set: function function () { composer.textContent = p; } → 
+- 27.01 s set: function function () { composer.textContent = ""; } → 
+- 27.05 s set: function function () { composer.textContent = ""; } → 
+- 27.08 s +0.52 s back.out(0.4): object #1 → density 1.12, radius 1.04, lift 0.064, centerX 0.636, centerY 0.78, palette 0.42, wash 0.2, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0
+- 27.68 s +1.16 s sine.inOut: object #1 → centerX 0.654, centerY 0.77
+- 28.84 s +0.36 s power2.in: object #1 → density 1.05, radius 1.06, lift 0.098, centerX 0.668, centerY 0.779, palette 0.66, wash 0.24, warp 0.27, shapeScale 0.38, ribbonScale 0.11, blend 0.42
+- 29.17 s +0.52 s back.out(0.4): object #1 → density 1.02, radius 0.96, lift 0.058, centerX 0.7, centerY 0.777, palette 0.58, wash 0.18, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0
+- 29.77 s +1.17 s sine.inOut: object #1 → centerX 0.686, centerY 0.789
+- 30.94 s +0.36 s power2.in: object #1 → density 1.19, radius 1.18, lift 0.126, centerX 0.7, centerY 0.779, palette 0.94, wash 0.33, warp 0.27, shapeScale 0.38, ribbonScale 0.11, blend 0.42, massShiftY +=-0.018
+- 31.27 s +0.52 s back.out(0.4): object #1 → density 1.16, radius 1.08, lift 0.086, centerX 0.7, centerY 0.78, palette 0.86, wash 0.27, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0, massShiftY +=-0.018
+- 31.87 s +1.38 s sine.inOut: object #1 → centerX 0.718, centerY 0.77
+- 32.67 s set: function function () {
+          const el = document.getElementById("scene08-caption");
+  → 
+- 33.25 s +0.36 s power2.in: object #1 → density 1.17, radius 1.24, lift 0.142, centerX 0.7, centerY 0.78, palette 0.32, wash 0.38, warp 0.27, shapeScale 0.38, ribbonScale 0.11, blend 0.42
+- 33.58 s +0.52 s back.out(0.4): object #1 → density 1.14, radius 1.14, lift 0.102, centerX 0.7, centerY 0.78, palette 0.24, wash 0.32, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0
+- 34.07 s +1.07 s sine.inOut: object #1 → centerX 0.686, centerY 0.77
+- 35.14 s +0.36 s power2.in: object #1 → density 1.13, radius 1.1, lift 0.098, centerX 0.7, centerY 0.78, palette 0.58, wash 0.24, warp 0.27, shapeScale 0.38, ribbonScale 0.11, blend 0.42
+- 35.47 s +0.52 s back.out(0.4): object #1 → density 1.1, radius 1, lift 0.058, centerX 0.7, centerY 0.78, palette 0.5, wash 0.18, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0
+- 36.07 s +1.99 s sine.inOut: object #1 → centerX 0.718, centerY 0.792
+- 38.06 s +0.36 s power2.in: object #1 → density 1.23, radius 1.28, lift 0.16, centerX 0.7, centerY 0.78, palette 0.22, wash 0.36, warp 0.27, shapeScale 0.38, ribbonScale 0.11, blend 0.42
+- 38.39 s +0.52 s back.out(0.4): object #1 → density 1.2, radius 1.18, lift 0.12, centerX 0.7, centerY 0.78, palette 0.14, wash 0.3, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0
+- 38.88 s +0.97 s sine.inOut: object #1 → centerX 0.686, centerY 0.77
+- 39.85 s +0.36 s power2.in: object #1 → density 1.01, radius 1.2, lift 0.155, centerX 0.7, centerY 0.78, palette 0.64, wash 0.42, warp 0.27, shapeScale 0.38, ribbonScale 0.11, blend 0.42
+- 40.18 s +0.52 s back.out(0.4): object #1 → density 0.98, radius 1.1, lift 0.115, centerX 0.7, centerY 0.78, palette 0.56, wash 0.36, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0
+- 40.67 s +1.18 s sine.inOut: object #1 → centerX 0.718, centerY 0.77
+- 41.85 s +0.36 s power2.in: object #1 → density 1.07, radius 1.1, lift 0.098, centerX 0.7, centerY 0.78, palette 0.58, wash 0.24, warp 0.27, shapeScale 0.38, ribbonScale 0.11, blend 0.42
+- 42.18 s +0.52 s back.out(0.4): object #1 → density 1.04, radius 1, lift 0.058, centerX 0.7, centerY 0.78, palette 0.5, wash 0.18, warp 0.22, shapeScale 0.24, ribbonScale 0.06, blend 0
+- 42.67 s +2.10 s sine.inOut: object #1 → centerX 0.686, centerY 0.792

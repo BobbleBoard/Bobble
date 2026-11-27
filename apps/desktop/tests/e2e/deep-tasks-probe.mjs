@@ -114,7 +114,13 @@ function reconstructBrief(reference) {
  * Only the pictures go on disk; each stage's text is in the brief.
  */
 function stagesOf(reference) {
-  const dir = path.join(TRAIN_DIR, 'docs', 'targets', 'reconstruct-stages', path.basename(reference));
+  const dir = path.join(
+    TRAIN_DIR,
+    'docs',
+    'targets',
+    'reconstruct-stages',
+    path.basename(reference),
+  );
   if (!existsSync(dir)) return null;
   const files = readdirSync(dir)
     .filter((f) => /^stage-\d+-.*\.md$/.test(f))
@@ -135,11 +141,26 @@ function stagedBrief(reference, stages, n) {
     path.join(TRAIN_DIR, ONE_TURN ? 'brief-reconstruct-one.md' : 'brief-reconstruct-staged.md'),
     'utf8',
   ).trim();
+  /* ONE TURN WITH A PLAN (tools/harness-train/hf-plan.mjs): the overview rides in the
+     brief and each part's file, with its exact values, sits beside the pictures, read
+     as that part is built. Stage 1 alone (no values, no text, merged windows) left the
+     45-second film to the teacher's own design (2026-11-26, l5). */
+  const planDir = path.join(stages.dir, 'plan');
+  const reveal =
+    ONE_TURN && existsSync(path.join(planDir, 'overview.md'))
+      ? (() => {
+          const to = path.join(home, 'reference', name, 'plan');
+          if (n === 0) cpSync(planDir, to, { recursive: true });
+          return readFileSync(path.join(planDir, 'overview.md'), 'utf8')
+            .trim()
+            .replaceAll('{PLAN}', to);
+        })()
+      : readFileSync(path.join(stages.dir, stages.files[n]), 'utf8').trim();
   return brief
     .replaceAll('{FRAMES}', framesDir)
     .replace('{N}', String(n + 1))
     .replace('{TOTAL}', String(stages.files.length))
-    .replace('{REVEAL}', readFileSync(path.join(stages.dir, stages.files[n]), 'utf8').trim());
+    .replace('{REVEAL}', reveal);
 }
 
 /** One task: the request as typed, and what a good outcome looks like. */
@@ -732,7 +753,11 @@ try {
         writeFileSync(BRIEF_FILE, stagedBrief(task.reference, staged, k));
         await sleep(3000);
         const from = await page.evaluate(() => window.__pi_store().getState().messages.length);
-        stageLog.push({ stage: k + 1, fromMessage: from, at: Math.round((Date.now() - t0) / 1000) });
+        stageLog.push({
+          stage: k + 1,
+          fromMessage: from,
+          at: Math.round((Date.now() - t0) / 1000),
+        });
         log(`   reconstruct: stage ${k + 1} of ${staged.files.length} (${staged.files[k]})`);
         await page.click('[data-testid="composer-input"]');
         await page.keyboard.type(TEACH_TRIGGER);
