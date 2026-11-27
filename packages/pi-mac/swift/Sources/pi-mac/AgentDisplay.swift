@@ -285,7 +285,15 @@ func doLaunchHidden(_ params: [String: Any]) -> [String: Any] {
       ? URL(fileURLWithPath: name) : nil)
       ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: name)
       ?? appURL(named: name)
-  else { return ["ok": false, "error": "no app named \(name)"] }
+  else {
+    // In words, with what it might have meant: never `open`'s own error.
+    let loose = appsNamedLoosely(name)
+    let close = (loose.sure + loose.maybe).map { $0.deletingPathExtension().lastPathComponent }
+    let hint = close.isEmpty
+      ? "Check the name in /Applications, or say which app it is."
+      : "Did you mean \(close.map { "\"\($0)\"" }.joined(separator: " or "))?"
+    return ["ok": false, "notFound": true, "error": "No app named \"\(name)\" on this Mac. \(hint)"]
+  }
   // An app that is ALREADY RUNNING is the person's: its windows stay where
   // they put them (hiding it would hide their work). The caller opens it the
   // ordinary background way instead.
@@ -432,5 +440,48 @@ private func appURL(named name: String) -> URL? {
   if let path = NSWorkspace.shared.fullPath(forApplication: name) {
     return URL(fileURLWithPath: path)
   }
-  return nil
+  // A name with words more or fewer than the app's own: see appsNamedLoosely.
+  let loose = appsNamedLoosely(name).sure
+  return loose.count == 1 ? loose[0] : nil
+}
+
+/// The apps a name means when it is not the app's exact name, matched by
+/// whole words. MEASURED 2026-11-26: a 4B asked for "Godot Engine", the
+/// exact-name lookup missed, and the launch fell through to `open -a`, which
+/// failed with a raw error.
+///
+/// `sure` are safe to open: the app's whole name plus words ("Godot Engine",
+/// "Blender 4.2"), or two words or more of it ("Visual Studio" is Visual Studio
+/// Code). `maybe` are only named back: ONE word of a longer name opened the
+/// wrong app in a test ("Visual" opened Visual Studio Code - Insiders, "Studio"
+/// opened Unsloth Studio).
+func appsNamedLoosely(_ name: String) -> (sure: [URL], maybe: [URL]) {
+  let fm = FileManager.default
+  let asked = name.lowercased().replacingOccurrences(of: ".app", with: "")
+    .trimmingCharacters(in: .whitespaces)
+  guard asked.count >= 3 else { return ([], []) }
+  let dirs = [
+    "/Applications", "/System/Applications", "/Applications/Utilities",
+    "/System/Applications/Utilities", (NSHomeDirectory() as NSString).appendingPathComponent("Applications"),
+  ]
+  var sure: [URL] = []
+  var maybe: [URL] = []
+  var seen = Set<String>()
+  for d in dirs {
+    for item in (try? fm.contentsOfDirectory(atPath: d)) ?? [] where item.hasSuffix(".app") {
+      let app = String(item.dropLast(4)).lowercased()
+      guard app.count >= 3, !seen.contains(app) else { continue }
+      let url = URL(fileURLWithPath: (d as NSString).appendingPathComponent(item))
+      let part = app.hasPrefix(asked + " ") || app.hasSuffix(" " + asked)
+        || app.contains(" " + asked + " ")
+      if asked.hasPrefix(app + " ") || (part && asked.contains(" ")) {
+        seen.insert(app)
+        sure.append(url)
+      } else if part {
+        seen.insert(app)
+        maybe.append(url)
+      }
+    }
+  }
+  return (sure, maybe)
 }

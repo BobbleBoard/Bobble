@@ -408,13 +408,25 @@ async function launchApp(name: string, background = true): Promise<MacLaunchAck>
    * displays falls back to `open -g`.
    */
   let openedHidden = false;
+  /* The helper resolves a loose name ("Godot Engine" is Godot) and answers with the
+     app's own name, which every later step must use: the window poll below
+     matches names by substring, and "Godot Engine" is not in "Godot". */
+  let launchedAs = appName;
+  let notFound: string | null = null;
   if (background && resolved === null) {
     try {
-      const hidden = await getHelper().request<{ ok?: boolean; running?: boolean }>(
-        'launchHidden',
-        { app: appName },
-      );
+      const hidden = await getHelper().request<{
+        ok?: boolean;
+        running?: boolean;
+        app?: string;
+        notFound?: boolean;
+        error?: string;
+      }>('launchHidden', { app: appName });
       openedHidden = hidden.ok === true;
+      if (openedHidden && typeof hidden.app === 'string' && hidden.app !== '') {
+        launchedAs = hidden.app;
+      }
+      if (hidden.notFound === true && typeof hidden.error === 'string') notFound = hidden.error;
     } catch {
       openedHidden = false;
     }
@@ -426,6 +438,8 @@ async function launchApp(name: string, background = true): Promise<MacLaunchAck>
       });
     }
   } catch (err) {
+    // The helper's sentence (with the names it might have meant), not `open`'s.
+    if (notFound !== null) return { ok: false, app: appName, error: notFound };
     if (!background) {
       // Foreground ask for an already-running app `open` couldn't match: a
       // plain activate. (Never used on the background path — no focus steal.)
@@ -439,7 +453,7 @@ async function launchApp(name: string, background = true): Promise<MacLaunchAck>
     return { ok: false, app: appName, error: err instanceof Error ? err.message : String(err) };
   }
 
-  if (hadFocus !== null) void restoreFocusTo(hadFocus, appName);
+  if (hadFocus !== null) void restoreFocusTo(hadFocus, launchedAs);
 
   let ax = false;
   let sees = false;
@@ -466,21 +480,21 @@ async function launchApp(name: string, background = true): Promise<MacLaunchAck>
        themselves are refused, in words, until Accessibility is on. */
     if (!sees) {
       await sleep(LAUNCH_SETTLE_MS);
-      return { ok: true, app: appName };
+      return { ok: true, app: launchedAs };
     }
   }
 
   const deadline = Date.now() + LAUNCH_WINDOW_TIMEOUT_MS;
   let bounds: MacWindowBounds | null = null;
   for (;;) {
-    bounds = await readBounds({ app: appName });
+    bounds = await readBounds({ app: launchedAs });
     if (bounds !== null || Date.now() >= deadline) break;
     await sleep(LAUNCH_POLL_MS);
   }
   if (bounds === null) {
     // Opened but no window materialized (agent-style app / very slow launch).
     // Still a successful open; the tool degrades to a by-name snapshot.
-    return { ok: true, app: appName };
+    return { ok: true, app: launchedAs };
   }
   // A name that resolved to Bobble itself (a dev build is "Electron"): never
   // nudged, never taken as the target.
@@ -490,7 +504,7 @@ async function launchApp(name: string, background = true): Promise<MacLaunchAck>
   bounds = (await nudgeOnScreen(bounds)) ?? bounds;
   return {
     ok: true,
-    app: bounds.app ?? appName,
+    app: bounds.app ?? launchedAs,
     pid: bounds.pid,
     bounds,
     ...(openedHidden ? { agentDisplay: true } : {}),

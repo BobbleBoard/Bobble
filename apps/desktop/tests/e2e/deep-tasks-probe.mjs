@@ -312,6 +312,11 @@ writeFileSync(
       ...(process.env.PERMISSION_MODE !== undefined
         ? { permissionMode: process.env.PERMISSION_MODE }
         : {}),
+      // CU_APPS='[{"id":"com.apple.TextEdit","name":"TextEdit"}]': apps computer use may
+      // drive without the per-app question, as Settings → Computer use stores them.
+      ...(process.env.CU_APPS !== undefined
+        ? { computerUse: { enabled: true, apps: JSON.parse(process.env.CU_APPS) } }
+        : {}),
     },
     null,
     2,
@@ -321,6 +326,12 @@ writeFileSync(
    into this throwaway home so MODEL=remote:<id> picks one. */
 if (process.env.REMOTE_MODELS !== undefined) {
   copyFileSync(process.env.REMOTE_MODELS, path.join(home, '.bobble', 'remote-models.json'));
+}
+/* HF_MODELS=<file> (e.g. ~/.bobble/hf-models.json): models downloaded from the hub
+   page, so MODEL=<hub id> finds one. Without it a hub-only model is "not downloaded"
+   and the app silently starts its default instead (MEASURED 2026-11-26: Spark). */
+if (process.env.HF_MODELS !== undefined) {
+  copyFileSync(process.env.HF_MODELS, path.join(home, '.bobble', 'hf-models.json'));
 }
 const { app, page, shot, check, finish } = await launchApp('deep-tasks', {
   realCache: true,
