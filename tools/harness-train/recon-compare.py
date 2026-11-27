@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from recon_metrics import local_defects, motion_defects, timing  # noqa: E402
+from recon_metrics import local_defects, motion_defects, structure_defects, timing  # noqa: E402
 
 
 def main():
@@ -44,6 +44,11 @@ def main():
             word = 'moves much more' if m['yours'] > m['original'] else 'moves much less'
             d['spans'].append({'from_s': m['from_s'], 'to_s': m['to_s'], 'peak': f'yours {word} than it should'})
         d['spans'].sort(key=lambda x: x['from_s'])
+    # A thin line or a word drawn or missing (b7-l: the easing curve gone at 29-31 s,
+    # which the 160x90 blocks could not see).
+    for m in structure_defects(orig, ours):
+        d['spans'].append({'from_s': m['from_s'], 'to_s': m['to_s'], 'peak': m['what'], 'where': m['where']})
+    d['spans'].sort(key=lambda x: x['from_s'])
     print(f"timing: motion {t['motion_ratio']}x, correlation {t['correlation']}, "
           f"{t['windows_within_0.25s']} windows within 0.25 s")
     if not d['spans']:

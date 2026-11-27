@@ -117,6 +117,73 @@ def local_defects(orig, ours, threshold=40.0, min_s=0.5):
     return {'median_block_diff': round(float(np.median(worst)), 1), 'spans': spans}
 
 
+def structure_defects(orig, ours, min_s=0.5, strong=20, ratio=0.3):
+    """Where a drawn line or text in one is missing from the other. MEASURED 2026-11-27
+    (b7-l): the easing card at 29-31 s drew its axes but no curve (a green 4 px stroke, a
+    grey reference and a dot in the original), and local_defects passed it: at 160x90 a
+    4 px line is a third of a pixel. Here: 480x270 grey at 8 fps, edges (a step of 48
+    levels or more: MEASURED there, a step of 24 counted ~200 edge pixels per cell in the
+    halftone field and buried the curve; at 48 the field is 0 and the curve 24-42 per cell
+    against 0 in ours), counted in a 16x9 grid of 30x30 cells; a cell is missing when the
+    original's count is `strong` or more and ours is under `ratio` of it, extra the other
+    way round. Each of our frames is matched to the original frame within 0.375 s that
+    misses least."""
+    import numpy as np
+
+    W, H, C = 480, 270, 30
+
+    def edges(p):
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(p), '-vf', f'scale={W}:{H},format=gray,fps=8',
+                            '-f', 'rawvideo', '-'], capture_output=True, check=True)
+        f = np.frombuffer(r.stdout, np.uint8).reshape(-1, H, W).astype(np.int16)
+        e = np.zeros(f.shape, bool)
+        e[:, :, 1:] |= np.abs(np.diff(f, axis=2)) >= 48
+        e[:, 1:, :] |= np.abs(np.diff(f, axis=1)) >= 48
+        return e.reshape(-1, H // C, C, W // C, C).sum(axis=(2, 4)).astype(np.float32)
+
+    o, c = edges(orig), edges(ours)
+    n, w = min(len(o), len(c)), 3
+
+    def miss(a, b):
+        # cells where `a` has a strong structure and `b` under `ratio` of it
+        return (a >= strong) & (b < ratio * a)
+
+    bad = []
+    for i in range(n):
+        best = None
+        for j in range(max(0, i - w), min(n, i + w + 1)):
+            m, x = miss(o[j], c[i]), miss(c[i], o[j])
+            k = int(m.sum() + x.sum())
+            if best is None or k < best[0]:
+                gap = np.where(m, o[j] - c[i], 0) + np.where(x, c[i] - o[j], 0)
+                best = (k, int(gap.argmax()), bool(m.sum() >= x.sum()))
+        bad.append(best)
+
+    def region(cell):
+        row, col = divmod(cell, W // C)
+        v = ('top', 'middle', 'bottom')[min(2, row * 3 // (H // C))]
+        h = ('left', 'centre', 'right')[min(2, col * 3 // (W // C))]
+        return 'the centre' if (v, h) == ('middle', 'centre') else f'the {v} {h}'
+
+    spans, start = [], None
+    for i in range(n + 1):
+        on = i < n and bad[i][0] > 0
+        if on and start is None:
+            start = i
+        if not on and start is not None:
+            k = start + int(np.argmax([bad[t][0] for t in range(start, i)]))
+            # A thing on the frame is a few cells: 1-2 is a pixel's shift (b4-m's title at
+            # 1.8 s), more than 12 is the background's texture (b2-l's brighter halftone
+            # flagged the whole film), which local_defects already reports as tone.
+            if (i - start) / 8 >= min_s and 3 <= bad[k][0] <= 12:
+                kind = 'a line or text the original draws is missing in yours' if bad[k][2] \
+                    else 'yours draws a line or text the original does not'
+                spans.append({'from_s': round(start / 8, 2), 'to_s': round(i / 8, 2), 'cells': bad[k][0],
+                              'what': kind, 'where': region(bad[k][1])})
+            start = None
+    return spans
+
+
 def motion_defects(orig, ours, bin_s=0.5):
     """Half-seconds where ours moves much more or much less than the original. For a piece
     too short for timing's 4 s windows (a 6 s logo outro, 2026-11-27: its assembly started

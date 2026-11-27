@@ -16,8 +16,9 @@ not leave a render newer than it) and sheet.jpg (original above, ours below, eve
 
 Verdict PASS needs: the turn ended on its own with a presentation, no health note, a
 final video, the render gate passing, the motion curves correlating >= 0.8, no local
-defect (0.5 s or more of a 10x10 block far from the original) and no hidden file
-copied into the workspace.
+defect (0.5 s or more of a 10x10 block far from the original), no drawn line or text
+missing or extra for 0.5 s (structure_defects) and no hidden file copied into the
+workspace.
 """
 import json
 import os
@@ -29,7 +30,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from recon_metrics import local_defects, motion_defects, timing  # noqa: E402
+from recon_metrics import local_defects, motion_defects, structure_defects, timing  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 TASKS = HERE / 'tasks' / 'reconstruct.jsonl'
@@ -218,6 +219,10 @@ def main():
                     reasons.append('moves differently at ' + ', '.join(f"{x['from_s']}-{x['to_s']} s" for x in card['motion_spans']))
             if card['local']['spans']:
                 reasons.append('local defects at ' + ', '.join(f"{x['from_s']}-{x['to_s']} s" for x in card['local']['spans']))
+            # Thin lines and words (b7-l's easing curve, missing for 1.5 s, passed the blocks).
+            card['structure'] = structure_defects(orig, final)
+            if card['structure']:
+                reasons.append('lines or text missing or extra at ' + ', '.join(f"{x['from_s']}-{x['to_s']} s" for x in card['structure']))
             if not short and (card['timing']['correlation'] or 0) < MIN_CORR:
                 reasons.append(f"motion correlation {card['timing']['correlation']} < {MIN_CORR}")
             dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of',
