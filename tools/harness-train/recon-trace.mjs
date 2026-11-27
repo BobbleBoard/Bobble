@@ -186,9 +186,14 @@ export function analyse(entries) {
         const a = c.arguments ?? {};
         const cmd = String(a.command ?? a.path ?? JSON.stringify(a));
         tainted.push(...madeBy(cmd));
-        // A hidden file written into the workspace is a broken run, not a cut.
-        const into = TOUCHES_REFERENCE.test(cmd) ? cmd.match(INTO_WORKSPACE) : null;
-        if (into) copiedIn.push({ step: steps.length, target: into[1] });
+        /* A hidden file written into the workspace is a broken run, not a cut. Judged
+           per piece of the command: MEASURED 2026-11-27 (b7-l), `motion render … >
+           .logs/render6.log & …; <reference>/compare film.mp4` wrote the render's own
+           log, and the whole command touching the hidden folder made it "copied in". */
+        for (const piece of cmd.split(/\n|;|&&|\|\||(?<![>&0-9])&(?![>&])/)) {
+          const into = TOUCHES_REFERENCE.test(piece) ? piece.match(INTO_WORKSPACE) : null;
+          if (into) copiedIn.push({ step: steps.length, target: into[1] });
+        }
       }
       const kept = calls.filter((c) => !cutCalls.has(c.id));
       const th = stripAsides(
