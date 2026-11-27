@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""
+WHERE YOUR RENDER STILL DIFFERS FROM THE FINISHED PIECE: the teacher's own check, run
+before it presents (it lives in the hidden reference folder, so every call is cut from
+the example, like the pictures).
+
+MEASURED 2026-11-27: four film runs in a row presented with defects in the opener (a
+word 200 px off centre for two seconds, a lens over the wrong word) after 27 looks and 61
+renders: by eye, at the pace of a long run, a teacher does not see what it does not
+expect. The scorecard found every one afterwards. This is the same measurement, given
+to the teacher while it can still fix what it finds.
+
+  recon-compare.py <original.mp4> <your render.mp4> [<hidden frames dir>]
+
+Prints the timing (motion against the original) and each stretch where a part of the
+frame shows something else, with the pictures closest to it.
+"""
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from recon_metrics import local_defects, timing  # noqa: E402
+
+
+def main():
+    if len(sys.argv) < 3:
+        print(__doc__)
+        sys.exit(2)
+    orig, ours = sys.argv[1], sys.argv[2]
+    frames = []
+    if len(sys.argv) > 3:
+        for p in Path(sys.argv[3]).glob('frame-*-at-*s.*'):
+            m = re.search(r'-at-([\d.]+)s', p.name)
+            if m:
+                frames.append((float(m.group(1)), p.name))
+        frames.sort()
+    t = timing(orig, ours)
+    d = local_defects(orig, ours)
+    print(f"timing: motion {t['motion_ratio']}x, correlation {t['correlation']}, "
+          f"{t['windows_within_0.25s']} windows within 0.25 s")
+    if not d['spans']:
+        print('no stretch differs: every part of every frame is close to the finished piece')
+        return
+    print(f"{len(d['spans'])} stretch(es) where part of the frame shows something else:")
+    for s in d['spans']:
+        near = [n for tt, n in frames if s['from_s'] - 0.25 <= tt <= s['to_s'] + 0.25]
+        pics = (', '.join(near[:4]) + (f' … ({len(near)})' if len(near) > 4 else '')) if near else ''
+        print(f"- {s['from_s']:.2f}-{s['to_s']:.2f} s (how different: {s['peak']})" + (f'; pictures: {pics}' if pics else ''))
+
+
+if __name__ == '__main__':
+    main()

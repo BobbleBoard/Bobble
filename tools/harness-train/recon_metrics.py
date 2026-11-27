@@ -1,0 +1,80 @@
+"""
+HOW CLOSE A RECONSTRUCTION'S VIDEO IS TO THE ORIGINAL: shared by recon-score.py (the
+scorecard after a run) and recon-compare.py (the check the teacher runs before it
+presents). Motion over time (timing) and local defects (where a part of the frame
+shows something else).
+"""
+import subprocess
+
+
+def motion(path):
+    import numpy as np
+    p = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-vf', 'scale=160:90,format=gray,fps=30',
+                        '-f', 'rawvideo', '-'], capture_output=True, check=True)
+    f = np.frombuffer(p.stdout, np.uint8).reshape(-1, 90, 160).astype(np.float32)
+    return np.abs(np.diff(f, axis=0)).mean(axis=(1, 2))
+
+
+def timing(orig, ours):
+    import numpy as np
+    a, b = motion(orig), motion(ours)
+    n = min(len(a), len(b))
+    a, b = a[:n], b[:n]
+    k = np.ones(6) / 6
+    sa, sb = np.convolve(a, k, 'same'), np.convolve(b, k, 'same')
+    win, hop, maxlag = 120, 60, 90
+    shifts = []
+    for s in range(0, n - win, hop):
+        ref = sa[s:s + win]
+        if ref.std() < 0.3:
+            continue
+        best, lag = -2.0, 0
+        for L in range(-maxlag, maxlag + 1):
+            if s + L < 0 or s + L + win > n:
+                continue
+            seg = sb[s + L:s + L + win]
+            if seg.std() < 1e-6:
+                continue
+            c = float(np.corrcoef(ref, seg)[0, 1])
+            if c > best:
+                best, lag = c, L
+        shifts.append((round(s / 30, 1), round(lag / 30, 2), round(best, 2)))
+    fitted = [l for _, l, c in shifts if c > 0.5]
+    return {
+        'motion_ratio': round(float(b.sum() / a.sum()), 2) if a.sum() else None,
+        'moving_original': round(float((a > 0.6).mean()), 2),
+        'moving_ours': round(float((b > 0.6).mean()), 2),
+        'correlation': round(float(np.corrcoef(sa, sb)[0, 1]), 2),
+        'windows_within_0.25s': f'{sum(1 for _, l, c in shifts if c > 0.5 and abs(l) <= 0.25)} of {len(shifts)}',
+        'median_shift_s': round(float(np.median(fitted)), 2) if fitted else None,
+        'off_windows': [(t, l, c) for t, l, c in shifts if c <= 0.5 or abs(l) > 0.25],
+    }
+
+
+def local_defects(orig, ours, threshold=40.0, min_s=0.5):
+    """Where ours shows something the original does not, or misses something it shows.
+    MEASURED 2026-11-27 (l8 vs the 45 s film): the render gate (64x36, whole frame) passed
+    a film whose opener drew the wrong logo and dropped "Inspector" for 1.1 s. Here: 160x90
+    grey at 8 fps, each of our frames against the nearest original frame within 0.375 s,
+    the WORST 10x10 block of the difference, and a defect is 0.5 s or more above 40.
+    It found l8's opener, the missing word, the misplaced font list and the robot icon."""
+    import numpy as np
+
+    def frames(p):
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(p), '-vf', 'scale=160:90,format=gray,fps=8,boxblur=1:1',
+                            '-f', 'rawvideo', '-'], capture_output=True, check=True)
+        return np.frombuffer(r.stdout, np.uint8).reshape(-1, 90, 160).astype(np.float32)
+
+    o, c = frames(orig), frames(ours)
+    n, w = min(len(o), len(c)), 3
+    worst = np.array([min(float(np.abs(c[i] - o[j]).reshape(9, 10, 16, 10).mean(axis=(1, 3)).max())
+                          for j in range(max(0, i - w), min(n, i + w + 1))) for i in range(n)])
+    spans, start = [], None
+    for i, v in enumerate(worst):
+        if v > threshold and start is None:
+            start = i
+        if (v <= threshold or i == n - 1) and start is not None:
+            if (i - start) / 8 >= min_s:
+                spans.append({'from_s': round(start / 8, 2), 'to_s': round(i / 8, 2), 'peak': round(float(worst[start:i].max()))})
+            start = None
+    return {'median_block_diff': round(float(np.median(worst)), 1), 'spans': spans}

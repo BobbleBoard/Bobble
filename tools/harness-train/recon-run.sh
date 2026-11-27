@@ -29,6 +29,8 @@ while [ $# -ge 2 ]; do
   task=$1 run=$2; shift 2
   OUT="$OUT_ROOT/$run"
   mkdir -p "$OUT"
+  # The original's video, rendered once: the scorecard and the teacher's compare command use it.
+  python3 "$ROOT/tools/harness-train/recon-score.py" --original "$task" > /dev/null || true
   priority on "$run"
   (
     cd "$ROOT" &&

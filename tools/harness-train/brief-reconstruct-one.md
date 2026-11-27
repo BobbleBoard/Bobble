@@ -29,6 +29,8 @@ I'm making a dataset to get small models really good at work like this, in this 
 
 **The plan's values are the piece.** Where the plan gives sizes, positions, colours, text, timings, eases or code, use them as given: the piece is that exact piece, and your judgement goes into the order of work and into checking it by eye. When the plan points to part files, read a part's file when you start that part (those reads are cut too, like the pictures), build that part, render, look, then go on to the next. Write each part yourself, a piece at a time; never paste a whole file in.
 
+<!--COMPARE-->**Check against the finished piece before you present.** Run `{COMPARE} <your render.mp4>` on each full render. It lists the stretches where a part of your frame still shows something else, and the pictures nearest each. For each stretch, look at your own render there (`motion look --at …`), say what is off in it, fix it, render again and run it again. Present when it lists nothing. Its runs are cut like the pictures; whatever you say about its output goes in an aside.<!--/COMPARE-->
+
 Do not think in the open about these rules, the dataset or what gets cut. If a thought might give the setup away, put it in an aside. Build toward what you are given rather than pasting it in.
 
 ## The plan

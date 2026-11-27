@@ -26,6 +26,7 @@
  */
 import {
   appendFileSync,
+  chmodSync,
   copyFileSync,
   cpSync,
   existsSync,
@@ -156,7 +157,35 @@ function stagedBrief(reference, stages, n) {
             .replaceAll('{PLAN}', to);
         })()
       : readFileSync(path.join(stages.dir, stages.files[n]), 'utf8').trim();
-  return brief
+  /* THE TEACHER'S OWN CHECK (tools/harness-train/recon-compare.py): the original's video
+     and a `compare` command beside the pictures, so every call is cut from the example.
+     Four film runs in a row presented opener defects that the scorecard found afterwards
+     (2026-11-27); by eye, mid-run, a teacher did not see a word 200 px off centre. */
+  const original = path.join(stages.dir, 'original.mp4');
+  const compare = path.join(home, 'reference', name, 'compare');
+  const canCompare = ONE_TURN && existsSync(original);
+  if (canCompare && n === 0) {
+    copyFileSync(original, path.join(home, 'reference', name, 'original.mp4'));
+    writeFileSync(
+      compare,
+      [
+        '#!/bin/bash',
+        '# The first Python with numpy (the shell inside the app may find another python3 first).',
+        'for py in /usr/bin/python3 /opt/homebrew/bin/python3 python3; do',
+        '  if "$py" -c "import numpy" 2>/dev/null; then',
+        `    exec "$py" ${JSON.stringify(path.join(TRAIN_DIR, 'recon-compare.py'))} ${JSON.stringify(path.join(home, 'reference', name, 'original.mp4'))} "$1" ${JSON.stringify(framesDir)}`,
+        '  fi',
+        'done',
+        'echo "compare: no Python with numpy found" >&2; exit 2',
+        '',
+      ].join('\n'),
+    );
+    chmodSync(compare, 0o755);
+  }
+  const compareBrief = canCompare
+    ? brief.replace(/<!--\/?COMPARE-->/g, '').replaceAll('{COMPARE}', compare)
+    : brief.replace(/<!--COMPARE-->[\s\S]*?<!--\/COMPARE-->\n*/g, '');
+  return compareBrief
     .replaceAll('{FRAMES}', framesDir)
     .replace('{N}', String(n + 1))
     .replace('{TOTAL}', String(stages.files.length))
