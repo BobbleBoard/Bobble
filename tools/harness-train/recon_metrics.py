@@ -67,15 +67,18 @@ def local_defects(orig, ours, threshold=40.0, min_s=0.5):
 
     o, c = frames(orig), frames(ours)
     n, w = min(len(o), len(c)), 3
-    worst, where = [], []
+    worst, where, cover, shade = [], [], [], []
     for i in range(n):
         best = None
         for j in range(max(0, i - w), min(n, i + w + 1)):
             blocks = np.abs(c[i] - o[j]).reshape(9, 10, 16, 10).mean(axis=(1, 3))
             if best is None or blocks.max() < best[0]:
-                best = (float(blocks.max()), int(blocks.argmax()))
+                best = (float(blocks.max()), int(blocks.argmax()), float((blocks > 10).mean()),
+                        float(c[i].mean() - o[j].mean()))
         worst.append(best[0])
         where.append(best[1])
+        cover.append(best[2])
+        shade.append(best[3])
     worst = np.array(worst)
 
     def region(block):
@@ -99,8 +102,17 @@ def local_defects(orig, ours, threshold=40.0, min_s=0.5):
                         spans[-1]['to_s'] = round(b / 8, 2)
                         continue
                     k = a + int(np.argmax(worst[a:b]))
+                    # Most of the frame off at once is the background, not a thing on it (b5-l's
+                    # opener: a darker, smoother halftone flagged every 2 s from 0.5 to 11 s
+                    # as "worst at the centre", and the teacher kept fixing the foreground).
+                    # MEASURED there: the whole frame 13 levels darker than the original (35 vs 48
+                    # of 255 at 1.5 s), where a passing film is within 1-2.
+                    wide = float(np.mean(cover[a:b])) > 0.5
+                    tone = float(np.mean(shade[a:b]))
+                    whole = ('darker overall' if tone < 0 else 'brighter overall') if abs(tone) > 4 else ''
+                    place = 'most of the frame (the background?)' if wide else region(where[k])
                     spans.append({'from_s': round(a / 8, 2), 'to_s': round(b / 8, 2), 'peak': round(float(worst[k])),
-                                  'where': region(where[k])})
+                                  'where': place + (f'; yours is {whole} ({abs(tone):.0f} levels)' if whole else '')})
             start = None
     return {'median_block_diff': round(float(np.median(worst)), 1), 'spans': spans}
 
