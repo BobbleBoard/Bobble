@@ -291,6 +291,7 @@ if (process.env.TASK_FILE !== undefined) {
     capS: t.capS ?? 1500,
     ...(t.target !== undefined ? { target: t.target } : {}),
     ...(t.reference !== undefined ? { reference: t.reference } : {}),
+    ...(t.assets !== undefined ? { assets: t.assets } : {}),
   });
   const raw = readFileSync(process.env.TASK_FILE, 'utf8');
   const list = process.env.TASK_FILE.endsWith('.jsonl')
