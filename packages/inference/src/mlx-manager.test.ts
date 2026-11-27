@@ -246,6 +246,25 @@ describe('createMlxSupervisor', () => {
     expect(uv.launches[0]?.args).not.toContain('--offline');
     await sup.dispose();
   });
+
+  it('once the server is up, hands over its env and the uv spawn it launched with', async () => {
+    const uv = fakeUv(0);
+    const used: { env: readonly string[]; start: (a: string[]) => unknown }[] = [];
+    const sup = createMlxSupervisor({
+      uvPath: '/usr/local/bin/uv',
+      repo: 'mlx-community/Qwen3.5-4B-MLX-4bit',
+      port: 8126,
+      spawnFn: uv.spawnFn,
+      fetchImpl: healthy(),
+      onEnvUsed: (start, env) => used.push({ start, env }),
+    });
+    await sup.start();
+    expect(used).toHaveLength(1);
+    expect(used[0]?.env).toEqual(mlxServerUvEnv());
+    used[0]?.start(['run', '--offline', 'x', 'python', '-c', '']);
+    expect(uv.probes.at(-1)).toEqual(['run', '--offline', 'x', 'python', '-c', '']);
+    await sup.dispose();
+  });
 });
 
 describe('the mlx-vlm server (DiffusionGemma)', () => {

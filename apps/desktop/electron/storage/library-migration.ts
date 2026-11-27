@@ -178,6 +178,12 @@ export interface LegacySnapshot {
   readonly hubEntries: readonly string[];
   /** repo → the 3D engine registry feature that lists it. */
   readonly hubFeatureByRepo: Readonly<Record<string, string>>;
+  /**
+   * Lowercase repo → its shelf, where a catalog knows better than the name:
+   * the image and voice workers' repos (gen/gen-hub-repos.ts) — Kokoro or Dia
+   * name no task and would otherwise be Unsorted.
+   */
+  readonly hubShelfByRepo?: Readonly<Record<string, Shelf>>;
   /** `<cache>/gen3d/models/<name>` directories (real dirs only). */
   readonly gen3dModels: readonly string[];
   /** `<cache>/omnisvg/<sub>` present, of gguf / hf / hf-checkpoint (real dirs only). */
@@ -224,7 +230,8 @@ export function planLibraryMigration(s: LegacySnapshot): MigrationPlan {
   for (const entry of s.hubEntries) {
     const repo = repoFromHubEntry(entry);
     if (repo === null) continue;
-    const shelf = hubShelfFor(repo, s.hubFeatureByRepo[repo]);
+    const shelf =
+      s.hubShelfByRepo?.[repo.toLowerCase()] ?? hubShelfFor(repo, s.hubFeatureByRepo[repo]);
     if (shelf === 'Unsorted') unsorted.push(entry);
     moves.push({
       kind: 'hub',

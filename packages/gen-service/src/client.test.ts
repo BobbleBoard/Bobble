@@ -324,6 +324,107 @@ describe('offline first', () => {
   });
 });
 
+describe("the app's worker environment and env bookkeeping", () => {
+  const workerScript = resolveWorkerScript();
+  const done = (child: FakeChild): void => {
+    child.emitStdout('{"event":"done","jobId":"job-1","outputs":[]}\n');
+    child.emitExit(0);
+  };
+
+  it('gives the worker AND its probe the app env (HF_HOME), read at each job', async () => {
+    /*
+     * MEASURED 2026-11-27: with no HF_HOME the image and voice workers wrote
+     * their repo-id downloads (FLUX.2-klein 4-bit, Qwen3-TTS, Kokoro — ~9 GB in
+     * two days) into the user's ~/.cache/huggingface.
+     */
+    const child = new FakeChild();
+    let home = '/support/gen3d/hf';
+    const spawnFn: GenSpawnFn = vi.fn((_cmd: string, args: readonly string[]) =>
+      isProbe(args) ? probeChild(0) : child,
+    );
+    const client = new GenServiceClient({
+      uvPath: '/usr/bin/uv',
+      spawnFn,
+      workerEnv: () => ({ HF_HOME: home }),
+    });
+    const p = client.run(IMAGE_JOB);
+    await flush();
+    const [probe, launch] = spawns(spawnFn);
+    expect(probe?.[1]?.HF_HOME).toBe('/support/gen3d/hf');
+    expect(launch?.[1]?.HF_HOME).toBe('/support/gen3d/hf');
+    expect(launch?.[1]?.UV_PYTHON_DOWNLOADS).toBe('automatic');
+    done(child);
+    await p;
+    home = '/elsewhere/hf';
+    const second = new FakeChild();
+    (spawnFn as ReturnType<typeof vi.fn>).mockImplementation(
+      (_cmd: string, args: readonly string[]) => (isProbe(args) ? probeChild(0) : second),
+    );
+    const q = client.run(IMAGE_JOB);
+    await flush();
+    expect(spawns(spawnFn).at(-1)?.[1]?.HF_HOME).toBe('/elsewhere/hf');
+    done(second);
+    await q;
+  });
+
+  it('after a finished job, hands over the env it ran in and a uv spawn like the job’s', async () => {
+    const child = new FakeChild();
+    const spawnFn: GenSpawnFn = vi.fn((_cmd: string, args: readonly string[]) =>
+      isProbe(args) ? probeChild(0) : child,
+    );
+    const used: { env: readonly string[]; start: (a: string[]) => GenChildProcess }[] = [];
+    const client = new GenServiceClient({
+      uvPath: '/usr/bin/uv',
+      spawnFn,
+      workerEnv: () => ({ HF_HOME: '/h' }),
+      onEnvUsed: (start, env) => used.push({ start, env }),
+    });
+    const p = client.run({ ...IMAGE_JOB, backend: 'mlx-audio' }, { extraWith: ['misaki[en]'] });
+    await flush();
+    expect(used).toHaveLength(0); // not before the job has finished
+    done(child);
+    await p;
+    expect(used).toHaveLength(1);
+    expect(used[0]?.env).toEqual(
+      workerUvEnv({ workerScript, backend: 'mlx-audio', extraWith: ['misaki[en]'] }),
+    );
+    used[0]?.start(['run', '--offline', 'x']);
+    expect(spawns(spawnFn).at(-1)).toEqual([
+      ['run', '--offline', 'x'],
+      expect.objectContaining({ HF_HOME: '/h' }),
+    ]);
+  });
+
+  it('a failed job hands over nothing, and a throwing hook never fails the job', async () => {
+    const failing = new FakeChild();
+    const onEnvUsed = vi.fn();
+    const client = new GenServiceClient({
+      uvPath: '/usr/bin/uv',
+      spawnFn: (_c, args) => (isProbe(args) ? probeChild(0) : failing),
+      onEnvUsed,
+    });
+    const p = client.run(IMAGE_JOB);
+    await flush();
+    failing.emitStdout('{"event":"error","jobId":"job-1","message":"no"}\n');
+    failing.emitExit(1);
+    await expect(p).rejects.toThrow('no');
+    expect(onEnvUsed).not.toHaveBeenCalled();
+
+    const ok = new FakeChild();
+    const throwing = new GenServiceClient({
+      uvPath: '/usr/bin/uv',
+      spawnFn: (_c, args) => (isProbe(args) ? probeChild(0) : ok),
+      onEnvUsed: () => {
+        throw new Error('ledger');
+      },
+    });
+    const q = throwing.run(IMAGE_JOB);
+    await flush();
+    done(ok);
+    await expect(q).resolves.toEqual([]);
+  });
+});
+
 describe('the worker says what it is doing', () => {
   /*
    * The user: the image studio "won't work at all". MEASURED on their Mac with the

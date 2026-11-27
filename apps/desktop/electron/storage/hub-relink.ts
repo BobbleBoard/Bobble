@@ -28,6 +28,7 @@ import { lstatSync, mkdirSync, statSync, symlinkSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { GEN3D_MODEL_SPECS } from '@bobble/gen3d-engine';
 import { repoFolderName, SHELVES, shelfDir } from '@bobble/model-store';
+import { genWorkerHubShelves } from '../gen/gen-hub-repos';
 import { hubLinkFor } from './library-migration';
 
 /** One link to put back. */
@@ -150,13 +151,24 @@ export function applyHubRelinks(
   return { linked, failed };
 }
 
+/**
+ * Every repo a worker loads through the hub cache: the 3D engine's, and the
+ * image and voice workers' (they share the cache since 2026-11-27, see
+ * gen/worker-hf.ts), so a repo already on a shelf is used, not fetched again.
+ */
+export function workerHubRepos(): string[] {
+  const out = gen3dHubRepos();
+  for (const { repo } of genWorkerHubShelves().values()) if (!out.includes(repo)) out.push(repo);
+  return out;
+}
+
 /** Plan and apply against the real disk. */
 export function relinkShelvedHubRepos(
   cacheRoot: string,
   libraryRoot: string,
   skip: ReadonlySet<string> = new Set(),
 ): ReturnType<typeof applyHubRelinks> {
-  const plan = planHubRelinks({ cacheRoot, libraryRoot, repos: gen3dHubRepos(), skip });
+  const plan = planHubRelinks({ cacheRoot, libraryRoot, repos: workerHubRepos(), skip });
   return applyHubRelinks(plan);
 }
 

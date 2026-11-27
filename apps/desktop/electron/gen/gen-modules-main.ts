@@ -65,6 +65,7 @@ import {
   warmGen3dModule,
 } from '../gen3d/gen3d-main';
 import { installEngine } from '../inference/engines-main';
+import { keepUvEnv, uvStarter } from '../inference/uv-env-keeper';
 import { comfyEngineInstalled } from '../studio/studio-main';
 import {
   GEN_MODULE_META,
@@ -86,6 +87,7 @@ import {
   weightsMeta,
   weightsPresent,
 } from './weights-on-shelf';
+import { genWorkerHfEnv } from './worker-hf';
 
 const log = createLogger('desktop:gen-modules');
 
@@ -190,6 +192,7 @@ async function installPrepared(
         })
       : buildMfluxSaveArgs({ ...save, offline });
   await runUv(uv.uvPath, args, (line) => report(line, 0.97));
+  keepUvEnv('mflux-save', uvStarter(uv.uvPath, uvSpawnEnv()), mfluxSaveUvEnv(save));
   if (!preparedPresent(model)) {
     throw new Error(`the conversion finished but ${dest} is not a complete model`);
   }
@@ -343,9 +346,12 @@ function warmSpecs(id: 'image' | 'audio', deps: GenModulePortsDeps): EnvWarmOpti
   ];
 }
 
-/** The env every `uv` here runs with — the probe's and the launch's alike. */
+/**
+ * The env every `uv` here runs with — the probe's and the launch's alike —
+ * with the workers' Hugging Face cache, as the jobs get it (worker-hf.ts).
+ */
 function uvSpawnEnv(): NodeJS.ProcessEnv {
-  return { ...process.env, UV_PYTHON_DOWNLOADS: 'automatic' };
+  return { ...process.env, UV_PYTHON_DOWNLOADS: 'automatic', ...genWorkerHfEnv() };
 }
 
 /**
@@ -578,6 +584,8 @@ export function createGenModulePorts(
           for (const warm of warmSpecs(id, deps)) {
             const offline = await uvCached(uv.uvPath, warmUvEnv(warm));
             await runUv(uv.uvPath, buildEnvWarmArgs({ ...warm, offline }), report);
+            // The job's env exactly: a pin bump's warm retires the old one.
+            keepUvEnv(`${id} module`, uvStarter(uv.uvPath, uvSpawnEnv()), warmUvEnv(warm));
           }
           writeMarker(id, 'installed');
           /* ONE PROMPT. Image generation is the engine AND its default model;

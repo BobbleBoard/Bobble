@@ -74,7 +74,9 @@ import {
 import { createLogger, registerIpcHandlers } from '@bobble/shared';
 import { type IpcMain, type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { bobbleDir, GENERATED_DIR, slug, uniqueName } from '../bobble-paths';
+import { keepUvEnv } from '../inference/uv-env-keeper';
 import { tierChild } from '../inference/worker-tier';
+import { holdHubRepos, runLibraryMigration } from '../storage/storage-main';
 import {
   type AssetConsent,
   type EnsureAssetFn,
@@ -85,6 +87,7 @@ import { audioOutputName, buildAudioJob, defaultAudioModel } from './audio-dispa
 import { type ComfyInstallManager, GPL_CONSENT_DISCLOSURE } from './comfy-install';
 import { askDecisionModel, stopDecisionServer, warmDecisionModel } from './decision-model';
 import { surfaceModalityCatalog } from './gen-catalog-dto';
+import { hubReposOf } from './gen-hub-repos';
 import type {
   GenCatalogInvokeMap,
   GenEventMap,
@@ -115,6 +118,7 @@ import {
   makeVideoAwareRunner,
 } from './video-dispatch';
 import { preparedDir } from './weights-on-shelf';
+import { genWorkerHfEnv } from './worker-hf';
 
 const log = createLogger('desktop:gen');
 
@@ -424,7 +428,36 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
     onChild: (jobId, child) => {
       if (child.pid !== undefined) workerPids.set(jobId, child.pid);
     },
+    // Bobble's Hugging Face cache, not the user's (worker-hf.ts).
+    workerEnv: () => genWorkerHfEnv(),
+    // One env per backend in uv's cache (inference/uv-env-keeper.ts).
+    onEnvUsed: (start, env) => keepUvEnv('gen worker', start, env),
   });
+  /*
+   * WHAT A JOB DOWNLOADED GOES ON ITS SHELF when the job ends — the step a
+   * finished 3D download takes (gen3d-main). A repo-id model the worker fetched
+   * lands in the workers' hub cache as a folder; the migration moves it onto
+   * its library shelf and leaves a link behind, so Manage Storage lists it and
+   * the next job reads it through the link. While the job runs its repos are
+   * held, so a migration started by anything else leaves them alone.
+   */
+  const shelvingClient = {
+    run: async (job: GenJob, runOpts: Parameters<GenServiceClient['run']>[1]) => {
+      const modelId = job.image?.modelId ?? job.audio?.modelId;
+      const model = modelId === undefined ? undefined : getModel(modelId);
+      const release = holdHubRepos(model === undefined ? [] : hubReposOf(model));
+      try {
+        return await client.run(job, runOpts);
+      } finally {
+        release();
+        try {
+          runLibraryMigration();
+        } catch (err) {
+          log.warn('gen: could not shelve what the job downloaded', { error: String(err) });
+        }
+      }
+    },
+  };
   // Video routes to a persistent ComfyUI server (LTX/Wan) or the Node HyperFrames
   // runner — never the uv worker. Both default to a clear "not configured" error
   // until their runtimes install; image (mflux) still runs on the uv `client`.
@@ -454,7 +487,7 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
   const extractPoster = opts.extractPosterFrame ?? defaultExtractPosterFrame;
   const jobQueue = new JobQueue({
     maxConcurrent: opts.maxConcurrent ?? 2,
-    runner: makeVideoAwareRunner({ comfy, hyperframes, fallback: client }),
+    runner: makeVideoAwareRunner({ comfy, hyperframes, fallback: shelvingClient }),
     ...(opts.heavyAllowed !== undefined ? { heavyAllowed: opts.heavyAllowed } : {}),
   });
 

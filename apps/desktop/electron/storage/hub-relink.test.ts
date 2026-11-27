@@ -21,6 +21,7 @@ import {
   planHubRelinks,
   relinkAtBoot,
   relinkShelvedHubRepos,
+  workerHubRepos,
 } from './hub-relink';
 
 /** Every scratch world a test made, removed at the end (nothing left in the temp dir). */
@@ -63,6 +64,17 @@ describe('the 3D engine’s hub repos', () => {
     expect(repos).toContain('microsoft/TRELLIS.2-4B');
     expect(repos).toContain('Roblox/cubepart');
     // Qwen3-VL-4B is listed by three models; Comfy-Org by two.
+    expect(new Set(repos).size).toBe(repos.length);
+  });
+});
+
+describe('the image and voice workers’ repos', () => {
+  it('are relinked too: they share the hub cache since 2026-11-27', () => {
+    const repos = workerHubRepos();
+    for (const r of gen3dHubRepos()) expect(repos).toContain(r);
+    expect(repos).toContain('RunPod/FLUX.2-klein-4B-mflux-4bit');
+    expect(repos).toContain('Qwen/Qwen3-TTS-12Hz-1.7B-Base');
+    expect(repos).toContain('prince-canuma/Kokoro-82M');
     expect(new Set(repos).size).toBe(repos.length);
   });
 });

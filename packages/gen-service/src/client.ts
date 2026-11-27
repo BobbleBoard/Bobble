@@ -102,6 +102,20 @@ export interface GenServiceClientOptions {
    * not help. Called once per `run`, before the first event.
    */
   readonly onChild?: (jobId: string, child: GenChildProcess) => void;
+  /**
+   * Environment variables for the worker (and its uv probes) on top of this
+   * process's, read at each job. The app gives the workers its own Hugging Face
+   * cache here (`HF_HOME`): with none, huggingface_hub writes every repo-id
+   * download into the user's `~/.cache/huggingface`, out of Bobble's sight.
+   */
+  readonly workerEnv?: () => Readonly<Record<string, string>>;
+  /**
+   * After a job that finished: the `uv run` options it ran in, and a `start`
+   * that spawns uv the way the job did. The app records the env and retires
+   * the one it superseded (@bobble/inference uv-envs.ts). Fire and forget;
+   * the job's result never waits on it.
+   */
+  readonly onEnvUsed?: (start: (args: string[]) => GenChildProcess, env: readonly string[]) => void;
 }
 
 export interface RunJobOptions {
@@ -176,7 +190,12 @@ export class GenServiceClient {
       extraWith: options.extraWith,
     };
     const spawnFn = this.#opts.spawnFn ?? defaultGenSpawn;
-    const env = { ...process.env, UV_PYTHON_DOWNLOADS: 'automatic' };
+    const env = {
+      ...process.env,
+      UV_PYTHON_DOWNLOADS: 'automatic',
+      ...(this.#opts.workerEnv?.() ?? {}),
+    };
+    const uvEnv = workerUvEnv(argOpts);
     /*
      * OFFLINE FIRST. uv re-resolves the `--with` packages against PyPI on every
      * run once its index cache is ten minutes old, so with no network a job
@@ -186,15 +205,13 @@ export class GenServiceClient {
      * always did (uv-run.ts). The probe goes through `spawnFn`, the transport,
      * so it asks the uv that will run the job.
      */
-    const offline = await uvEnvCached(
-      (args) => spawnFn(uvPath, args, { env }),
-      workerUvEnv(argOpts),
-    );
+    const start = (probeArgs: string[]): GenChildProcess => spawnFn(uvPath, probeArgs, { env });
+    const offline = await uvEnvCached(start, uvEnv);
     // The probe took a moment; an abort inside it must still stop the job.
     if (isAborted(options.signal)) throw new GenAbortError();
     const args = buildWorkerUvArgs({ ...argOpts, offline });
 
-    return await new Promise<GenOutput[]>((resolve, reject) => {
+    const outputs = await new Promise<GenOutput[]>((resolve, reject) => {
       let child: GenChildProcess;
       try {
         child = spawnFn(uvPath, args, { env });
@@ -298,5 +315,12 @@ export class GenServiceClient {
         settle(() => reject(err instanceof Error ? err : new Error(String(err))));
       }
     });
+    // The env just proved itself: the one it replaced can go.
+    try {
+      this.#opts.onEnvUsed?.(start, uvEnv);
+    } catch {
+      // bookkeeping only — never the job's failure
+    }
+    return outputs;
   }
 }

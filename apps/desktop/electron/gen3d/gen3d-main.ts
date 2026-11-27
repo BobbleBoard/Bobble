@@ -35,6 +35,7 @@ import {
   resolveUv,
   type SidecarJobEvent,
   type StagePlan,
+  sidecarUvEnv,
   specTotalBytes,
   TRELLIS_RESOLUTIONS,
   toSidecarRegistry,
@@ -51,10 +52,11 @@ import type { Run3dFn } from '../gen/gen-manager';
 import { GenModuleMissingError, moduleMissingMessage } from '../gen/gen-modules';
 import { guardRun } from '../gen/guardian-main';
 import { weightsPresent } from '../gen/weights-on-shelf';
+import { keepUvEnv, uvStarter } from '../inference/uv-env-keeper';
 import { tieredSpawn } from '../inference/worker-tier';
 import type { AppEventMap } from '../ipc-contract';
 import { startPermission } from '../permissions/permissions-main';
-import { runLibraryMigration } from '../storage/storage-main';
+import { holdHubRepos, runLibraryMigration } from '../storage/storage-main';
 import { comfyEngineInstalled } from '../studio/studio-main';
 import { DictationSession, transcribe } from './dictation-main';
 import type {
@@ -105,6 +107,8 @@ const jobPlans = new Map<string, readonly StagePlan[]>();
 /** Model ids with a download in flight (mirrored from sidecar events for the
  * catalog's `downloading` flag when composed TS-side). */
 const downloading = new Set<string>();
+/** Each in-flight download's hold on its repos, which a gen job's shelving must not move. */
+const downloadHolds = new Map<string, () => void>();
 
 /** Where python/server.py lives: packages/gen3d-engine/python (source tree in
  * dev; override with GEN3D_PY_DIR for packaged builds — see report).
@@ -387,6 +391,16 @@ async function startSidecar(): Promise<Gen3dSidecar | null> {
     },
   });
   await instance.ensureStarted();
+  // One env for the sidecar in uv's cache (inference/uv-env-keeper.ts).
+  keepUvEnv(
+    '3d sidecar',
+    uvStarter(uvPath, {
+      ...process.env,
+      HF_HOME: path.join(cacheDir, 'hf'),
+      PATH: `${path.dirname(uvPath)}${path.delimiter}${process.env.PATH ?? ''}`,
+    }),
+    sidecarUvEnv(),
+  );
   sidecar = instance;
   wireEventStream(instance);
   log.info('gen3d sidecar up', { baseUrl: instance.baseUrl });
@@ -426,8 +440,14 @@ function handleSidecarEvent(value: unknown): void {
   if (event.type === 'download') {
     const id = String(event.id) as Gen3dModelId;
     const done = event.done === true;
-    if (done) downloading.delete(id);
-    else downloading.add(id);
+    if (done) {
+      downloading.delete(id);
+      downloadHolds.get(id)?.();
+      downloadHolds.delete(id);
+    } else {
+      downloading.add(id);
+      if (!downloadHolds.has(id)) downloadHolds.set(id, holdHubRepos(reposOf([id])));
+    }
     /* A finished download landed in the workers' hub cache; put it on its
        library shelf now (a link stays behind for the worker), leaving alone
        whatever is still downloading. */
