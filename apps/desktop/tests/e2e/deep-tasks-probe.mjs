@@ -24,6 +24,8 @@
  *
  * Results: <SHOT_DIR>/results.md (one row per task) and a screenshot per task.
  */
+
+import { execFileSync } from 'node:child_process';
 import {
   appendFileSync,
   chmodSync,
@@ -128,6 +130,17 @@ function stagesOf(reference) {
     .sort();
   return files.length > 0 ? { dir, files } : null;
 }
+/** This machine's Python user base (numpy for the teacher's compare), read with the real HOME. */
+function userBase() {
+  try {
+    return execFileSync('/usr/bin/python3', ['-m', 'site', '--user-base'], {
+      encoding: 'utf8',
+    }).trim();
+  } catch {
+    return path.join(homedir(), 'Library', 'Python');
+  }
+}
+
 function stagedBrief(reference, stages, n) {
   const name = path.basename(reference);
   /* The absolute path: given `~/…`, QFN guessed a home of its own (`/home/<user>/…`,
@@ -170,6 +183,9 @@ function stagedBrief(reference, stages, n) {
       compare,
       [
         '#!/bin/bash',
+        /* The app's shell has the test home as HOME, so Python's user site (where numpy is)
+           is not on its path: b2-l's first compare said "no Python with numpy found". */
+        `export PYTHONUSERBASE=${JSON.stringify(userBase())}`,
         '# The first Python with numpy (the shell inside the app may find another python3 first).',
         'for py in /usr/bin/python3 /opt/homebrew/bin/python3 python3; do',
         '  if "$py" -c "import numpy" 2>/dev/null; then',
