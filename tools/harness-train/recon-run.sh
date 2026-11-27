@@ -56,7 +56,6 @@ while [ $# -ge 2 ]; do
   mkdir -p "$OUT"
   # The original's video, rendered once: the scorecard and the teacher's compare command use it.
   python3 "$ROOT/tools/harness-train/recon-score.py" --original "$task" > /dev/null || true
-  priority on "$run"
   (
     cd "$ROOT" &&
       RECON_ONE_TURN=1 TEACH=1 ENGINE=auto TASKS="$task" MODEL=remote:box-flashnext \
@@ -69,6 +68,9 @@ while [ $# -ge 2 ]; do
   watch_app "$OUT/proc.log" &
   wp=$!
   until [ -f "$OUT/probe.log" ]; do sleep 2; done
+  # The box yields to this run only once it holds the lock and starts (it can queue for hours).
+  until grep -q -E "starting remote|model  up|^exit " "$OUT/probe.log"; do sleep 3; done
+  priority on "$run"
   until grep -q "matched after turn" "$OUT/probe.log" || grep -q "^exit " "$OUT/probe.log"; do sleep 3; done
   # The home this run made: the newest test home, and its newest session.
   H=$(ls -dt "${TMPDIR:-/tmp}"/pd-home-deep-tasks-* 2>/dev/null | head -1)
