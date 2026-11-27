@@ -62,8 +62,12 @@ export interface SettingsReading {
 }
 
 export interface GuideBox {
+  /** Which element: the native overlay follows it every display frame (pi-mac GuideBoxes.swift). */
+  readonly kind: SettingsTarget['kind'];
   readonly frame: Frame;
   readonly label: string;
+  /** Points of room around the element. */
+  readonly pad: number;
 }
 
 export interface GuidePlan {
@@ -125,14 +129,16 @@ export function planGuide(
     const nav = find('navigator');
     if (nav !== undefined)
       return {
-        boxes: [{ frame: pad(nav.frame), label: `Open ${pane}` }],
+        boxes: [{ kind: nav.kind, pad: 4, frame: pad(nav.frame), label: `Open ${pane}` }],
         say: `Click ${pane}.`,
         done: false,
       };
     const side = find('sidebar');
     if (side !== undefined) {
       return {
-        boxes: [{ frame: pad(side.frame), label: 'Open Privacy & Security' }],
+        boxes: [
+          { kind: side.kind, pad: 4, frame: pad(side.frame), label: 'Open Privacy & Security' },
+        ],
         say: `Click Privacy & Security, then ${pane}.`,
         done: false,
       };
@@ -140,7 +146,7 @@ export function planGuide(
     const search = find('search');
     if (search !== undefined) {
       return {
-        boxes: [{ frame: pad(search.frame), label: `Type “${pane}”` }],
+        boxes: [{ kind: search.kind, pad: 4, frame: pad(search.frame), label: `Type “${pane}”` }],
         say: `Type “${pane}” in the search field, then pick it.`,
         done: false,
       };
@@ -158,7 +164,9 @@ export function planGuide(
     if (!toggle.visible)
       return { boxes: [], say: `Scroll the list to ${appName}, then switch it on.`, done: false };
     return {
-      boxes: [{ frame: pad(toggle.frame), label: `Switch on ${appName}` }],
+      boxes: [
+        { kind: toggle.kind, pad: 4, frame: pad(toggle.frame), label: `Switch on ${appName}` },
+      ],
       say: `Switch on ${appName}.`,
       done: false,
     };
@@ -171,16 +179,29 @@ export function planGuide(
       return {
         boxes:
           row?.visible === true
-            ? [{ frame: pad(row.frame), label: `Another copy of ${appName}` }]
+            ? [
+                {
+                  kind: row.kind,
+                  pad: 4,
+                  frame: pad(row.frame),
+                  label: `Another copy of ${appName}`,
+                },
+              ]
             : [],
         say: `That switch is for another copy of ${appName}. Click “On, but still not working?” below and macOS will ask this one.`,
         done: false,
       };
     }
     const boxes: GuideBox[] = [];
-    if (row?.visible === true) boxes.push({ frame: pad(row.frame), label: `1. Select ${appName}` });
-    boxes.push({ frame: pad(remove.frame, 6), label: '2. Click −' });
-    boxes.push({ frame: pad(add.frame, 6), label: `3. Click +, choose ${appName}` });
+    if (row?.visible === true)
+      boxes.push({ kind: row.kind, pad: 4, frame: pad(row.frame), label: `1. Select ${appName}` });
+    boxes.push({ kind: remove.kind, pad: 6, frame: pad(remove.frame, 6), label: '2. Click −' });
+    boxes.push({
+      kind: add.kind,
+      pad: 6,
+      frame: pad(add.frame, 6),
+      label: `3. Click +, choose ${appName}`,
+    });
     return {
       boxes,
       say: `This ${appName} is switched on for another copy (an older or test build). Select it, click −, then click + and choose ${appName} in Applications.`,
@@ -189,14 +210,28 @@ export function planGuide(
   }
   if (details !== undefined) {
     return {
-      boxes: [{ frame: pad(details.frame, 6), label: `Open ${appName}’s details` }],
+      boxes: [
+        {
+          kind: details.kind,
+          pad: 6,
+          frame: pad(details.frame, 6),
+          label: `Open ${appName}’s details`,
+        },
+      ],
       say: `Click ⓘ beside ${appName}, then follow macOS’s own steps.`,
       done: false,
     };
   }
   if (add !== undefined) {
     return {
-      boxes: [{ frame: pad(add.frame, 6), label: `Click +, then choose ${appName}` }],
+      boxes: [
+        {
+          kind: add.kind,
+          pad: 6,
+          frame: pad(add.frame, 6),
+          label: `Click +, then choose ${appName}`,
+        },
+      ],
       say: `${appName} is not in the list. Click +, choose ${appName} in Applications, and click Open.`,
       done: false,
     };

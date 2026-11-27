@@ -33,16 +33,16 @@ private let AUTH_OWNERS: Set<String> = [
   "SecurityAgent", "coreautha", "LocalAuthenticationRemoteService", "UserNotificationCenter",
 ]
 
-private func sgAttr(_ e: AXUIElement, _ a: String) -> AnyObject? {
+func sgAttr(_ e: AXUIElement, _ a: String) -> AnyObject? {
   var v: AnyObject?
   return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil
 }
 
-private func sgString(_ e: AXUIElement, _ a: String) -> String {
+func sgString(_ e: AXUIElement, _ a: String) -> String {
   (sgAttr(e, a) as? String) ?? ""
 }
 
-private func sgRect(_ e: AXUIElement) -> CGRect? {
+func sgRect(_ e: AXUIElement) -> CGRect? {
   var p = CGPoint.zero
   var s = CGSize.zero
   guard let pv = sgAttr(e, kAXPositionAttribute), let sv = sgAttr(e, kAXSizeAttribute) else { return nil }
@@ -52,7 +52,7 @@ private func sgRect(_ e: AXUIElement) -> CGRect? {
 }
 
 /// An on-screen window of the system's authentication UI.
-private func authDialogUp() -> Bool {
+func authDialogUp() -> Bool {
   let list = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]) ?? []
   for w in list {
     guard let owner = w[kCGWindowOwnerName as String] as? String, AUTH_OWNERS.contains(owner) else { continue }
@@ -65,77 +65,106 @@ private func authDialogUp() -> Bool {
   return false
 }
 
-func doSettingsGuide(_ params: [String: Any]) -> [String: Any] {
-  let panes = (params["panes"] as? [String]) ?? []
-  let app = (params["app"] as? String) ?? "Bobble"
-  guard AXIsProcessTrusted() else { return ["ok": false, "reason": "no-accessibility"] }
-  guard let settings = NSRunningApplication.runningApplications(withBundleIdentifier: SETTINGS_BUNDLE).first
-  else { return ["ok": true, "running": false] }
-  let front = frontPidNow() == settings.processIdentifier
-  let root = AXUIElementCreateApplication(settings.processIdentifier)
+/// One reading of System Settings: the pane on screen, what is modal over it,
+/// and the live elements a guide can point at (kept so a box can follow its
+/// element every display frame — GuideBoxes.swift).
+struct SettingsSnapshot {
+  let pid: pid_t
+  let front: Bool
+  let main: AXUIElement
+  let blocked: Bool
+  let title: String
+  let windowRect: CGRect
+  /// The pane's own scroll area (not the sidebar's): what is shown of it.
+  let paneArea: AXUIElement?
+  let targets: [(kind: String, element: AXUIElement, on: Bool?)]
+}
+
+func settingsPid() -> pid_t? {
+  NSRunningApplication.runningApplications(withBundleIdentifier: SETTINGS_BUNDLE).first?
+    .processIdentifier
+}
+
+/// The main window of System Settings, and whether anything modal is over it.
+func settingsMainWindow(_ pid: pid_t) -> (main: AXUIElement, blocked: Bool)? {
+  let root = AXUIElementCreateApplication(pid)
   let windows = (sgAttr(root, kAXWindowsAttribute) as? [AXUIElement]) ?? []
   guard
     let main = windows.first(where: { sgString($0, kAXSubroleAttribute) == "AXStandardWindow" })
       ?? windows.first
-  else { return ["ok": true, "running": true, "front": front, "window": false] }
-
+  else { return nil }
   // Anything modal over the pane: a sheet, a second window, the password prompt.
   var blocked = windows.count > 1 || authDialogUp()
   for child in (sgAttr(main, kAXChildrenAttribute) as? [AXUIElement]) ?? []
   where sgString(child, kAXRoleAttribute) == "AXSheet" {
     blocked = true
   }
+  return (main, blocked)
+}
 
-  let title = sgString(main, kAXTitleAttribute)
+func readSettings(panes: [String], app: String) -> SettingsSnapshot? {
+  guard let pid = settingsPid(), let (main, blocked) = settingsMainWindow(pid) else { return nil }
   let winRect = sgRect(main) ?? .zero
-  var targets: [[String: Any]] = []
-
-  // The pane's visible area: rows scrolled out of it are not pointed at.
-  var visible = winRect
-  func note(_ kind: String, _ e: AXUIElement, _ extra: [String: Any] = [:]) {
-    guard let r = sgRect(e), r.width > 0, r.height > 0 else { return }
-    var t: [String: Any] = ["kind": kind, "frame": rectDict(r), "visible": visible.contains(r)]
-    for (k, v) in extra { t[k] = v }
-    targets.append(t)
-  }
-
+  var paneArea: AXUIElement?
+  var targets: [(kind: String, element: AXUIElement, on: Bool?)] = []
   func walk(_ e: AXUIElement, _ depth: Int) {
     if depth > 24 { return }
     let role = sgString(e, kAXRoleAttribute)
     let id = sgString(e, kAXIdentifierAttribute)
-    if role == "AXScrollArea", let r = sgRect(e), r.minX > winRect.minX + 200 {
-      // The pane's own scroll area (not the sidebar): what is shown of it.
-      visible = r.intersection(winRect)
-    }
+    if role == "AXScrollArea", let r = sgRect(e), r.minX > winRect.minX + 200 { paneArea = e }
     if role == "AXButton" {
       let label = sgString(e, kAXDescriptionAttribute).isEmpty
         ? sgString(e, kAXTitleAttribute) : sgString(e, kAXDescriptionAttribute)
       if id == "com.apple.settings.privacyAndSecurity" {
-        note("sidebar", e)
+        targets.append(("sidebar", e, nil))
       } else if panes.contains(where: { id.hasPrefix("\($0)_Navigator") }) {
-        note("navigator", e)
+        targets.append(("navigator", e, nil))
       } else if id == "\(app)_Details" {
-        note("details", e)
+        targets.append(("details", e, nil))
       } else if label == "Add" {
-        note("add", e)
+        targets.append(("add", e, nil))
       } else if label == "Remove" {
-        note("remove", e)
+        targets.append(("remove", e, nil))
       }
     } else if role == "AXTextField", sgString(e, kAXSubroleAttribute) == "AXSearchField" {
       // The sidebar's search: always on screen, the way to any pane.
-      note("search", e)
+      targets.append(("search", e, nil))
     } else if role == "AXCheckBox", id == "\(app)_Toggle" {
-      note("toggle", e, ["on": (sgAttr(e, kAXValueAttribute) as? NSNumber)?.boolValue ?? false])
+      targets.append(("toggle", e, (sgAttr(e, kAXValueAttribute) as? NSNumber)?.boolValue ?? false))
     } else if role == "AXStaticText", id == "\(app)_Title" {
-      note("row", e)
+      targets.append(("row", e, nil))
     }
     for c in (sgAttr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] { walk(c, depth + 1) }
   }
   walk(main, 0)
+  return SettingsSnapshot(
+    pid: pid, front: frontPidNow() == pid, main: main, blocked: blocked,
+    title: sgString(main, kAXTitleAttribute), windowRect: winRect, paneArea: paneArea,
+    targets: targets)
+}
 
+func doSettingsGuide(_ params: [String: Any]) -> [String: Any] {
+  let panes = (params["panes"] as? [String]) ?? []
+  let app = (params["app"] as? String) ?? "Bobble"
+  guard AXIsProcessTrusted() else { return ["ok": false, "reason": "no-accessibility"] }
+  guard settingsPid() != nil else { return ["ok": true, "running": false] }
+  guard let snap = readSettings(panes: panes, app: app) else {
+    return ["ok": true, "running": true, "front": false, "window": false]
+  }
+  let visible = snap.paneArea.flatMap(sgRect).map { $0.intersection(snap.windowRect) }
+    ?? snap.windowRect
+  var targets: [[String: Any]] = []
+  for t in snap.targets {
+    guard let r = sgRect(t.element), r.width > 0, r.height > 0 else { continue }
+    // Sidebar and search sit outside the pane's area; only pane rows can scroll out of it.
+    let inPane = t.kind == "sidebar" || t.kind == "search" ? snap.windowRect : visible
+    var d: [String: Any] = ["kind": t.kind, "frame": rectDict(r), "visible": inPane.contains(r)]
+    if let on = t.on { d["on"] = on }
+    targets.append(d)
+  }
   return [
-    "ok": true, "running": true, "front": front, "window": true, "blocked": blocked,
-    "title": title, "frame": rectDict(winRect), "onPane": panes.contains(title),
+    "ok": true, "running": true, "front": snap.front, "window": true, "blocked": snap.blocked,
+    "title": snap.title, "frame": rectDict(snap.windowRect), "onPane": panes.contains(snap.title),
     "targets": targets,
   ]
 }

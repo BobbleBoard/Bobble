@@ -2,20 +2,25 @@
  * "GUIDE ME": BOXES OVER SYSTEM SETTINGS, WHERE TO CLICK NEXT.
  *
  * Only when the person asks (Guide me / I'm stuck in the guide panel or the
- * sheet). A transparent, click-through window over the display System Settings
- * is on draws a box and a short label around the next thing to click; the
- * helper re-reads System Settings about three times a second
- * (pi-mac SettingsGuide.swift) and settings-guide-plan.ts decides the box.
+ * sheet). Two halves:
+ *
+ *   - here, every 320 ms: read System Settings (pi-mac `settingsGuide`) and let
+ *     settings-guide-plan.ts decide WHICH element to box and what to say;
+ *   - in the native overlay process (pi-mac GuideBoxes.swift): the box itself,
+ *     re-read from its live element and moved on every display refresh
+ *     (120 Hz here), with no animation. The user (2026-11-26): "can the box
+ *     track the button in realtime (~120 fps) so there's no visible lag? it
+ *     currently has a lot of jitter" — the first cut drew the box in a web page
+ *     refreshed every 320 ms with a CSS transition.
  *
  * What it never does, by design and as the user asked:
  *   - draw while a sheet, a second window or the password prompt is up: macOS's
  *     own permission dialogs are the person's to read, unmarked;
  *   - click, press or change anything in System Settings: it only reads;
- *   - take a click: the window ignores the mouse, so every click lands in
- *     System Settings exactly as if the boxes were not there.
+ *   - take a click: the panel ignores the mouse.
  */
-import { BrowserWindow, screen } from 'electron';
 import { macHelperRequest } from '../mac/mac-agent';
+import { macOverlay } from '../mac/overlay-controller';
 import type { PermissionId } from './catalog';
 import {
   type GuidePlan,
@@ -31,8 +36,8 @@ interface Run {
   readonly id: PermissionId;
   readonly timer: NodeJS.Timeout;
   readonly until: number;
-  win: BrowserWindow | null;
-  displayId: number | null;
+  /** The boxes the overlay holds now, as a key: pushed only when they change. */
+  shown: string;
   busy: boolean;
 }
 
@@ -45,8 +50,8 @@ export function isGuiding(id?: PermissionId): boolean {
 export function stopGuiding(): void {
   if (run === null) return;
   clearInterval(run.timer);
-  if (run.win !== null && !run.win.isDestroyed()) run.win.destroy();
   run = null;
+  void macOverlay.guideBoxes({ boxes: [], panes: [], app: 'Bobble' });
 }
 
 /**
@@ -61,7 +66,8 @@ export function startGuiding(
   stopGuiding();
   const timer = setInterval(() => void tick(), TICK_MS);
   timer.unref?.();
-  run = { id, timer, until: Date.now() + GIVE_UP_MS, win: null, displayId: null, busy: false };
+  run = { id, timer, until: Date.now() + GIVE_UP_MS, shown: '', busy: false };
+  const panes = SETTINGS_PANES[id];
 
   async function tick(): Promise<void> {
     const r = run;
@@ -75,7 +81,7 @@ export function startGuiding(
       let reading: SettingsReading;
       try {
         reading = await macHelperRequest<SettingsReading>('settingsGuide', {
-          panes: SETTINGS_PANES[id],
+          panes,
           app: 'Bobble',
         });
       } catch {
@@ -83,7 +89,13 @@ export function startGuiding(
       }
       if (run !== r) return;
       const plan = planGuide(id, reading, granted());
-      draw(r, plan, reading);
+      // The overlay follows the elements itself; tell it only when WHICH ones change.
+      const boxes = plan.boxes.map((b) => ({ kind: b.kind, label: b.label, pad: b.pad }));
+      const key = JSON.stringify(boxes);
+      if (key !== r.shown) {
+        r.shown = key;
+        await macOverlay.guideBoxes({ boxes, panes, app: 'Bobble' });
+      }
       onPlan(plan, reading.frame);
       if (plan.done) setTimeout(() => run === r && stopGuiding(), 2500);
     } finally {
@@ -92,100 +104,3 @@ export function startGuiding(
   }
   void tick();
 }
-
-function draw(r: Run, plan: GuidePlan, reading: SettingsReading): void {
-  const frame = reading.frame;
-  if (plan.boxes.length === 0 || frame === undefined) {
-    if (r.win !== null && !r.win.isDestroyed()) r.win.hide();
-    return;
-  }
-  const display = screen.getDisplayMatching({
-    x: Math.round(frame.x),
-    y: Math.round(frame.y),
-    width: Math.round(frame.w),
-    height: Math.round(frame.h),
-  });
-  if (r.win === null || r.win.isDestroyed() || r.displayId !== display.id) {
-    if (r.win !== null && !r.win.isDestroyed()) r.win.destroy();
-    r.win = createOverlay(display.bounds);
-    r.displayId = display.id;
-  }
-  const origin = display.bounds;
-  const boxes = plan.boxes.map((b) => ({
-    x: b.frame.x - origin.x,
-    y: b.frame.y - origin.y,
-    w: b.frame.w,
-    h: b.frame.h,
-    label: b.label,
-  }));
-  const win = r.win;
-  void win.webContents
-    .executeJavaScript(`window.__pdBoxes && window.__pdBoxes(${JSON.stringify(boxes)})`, true)
-    .then(() => {
-      if (!win.isDestroyed() && !win.isVisible()) win.showInactive();
-    })
-    .catch(() => undefined);
-}
-
-function createOverlay(bounds: Electron.Rectangle): BrowserWindow {
-  const win = new BrowserWindow({
-    ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
-    x: bounds.x,
-    y: bounds.y,
-    width: bounds.width,
-    height: bounds.height,
-    show: false,
-    frame: false,
-    transparent: true,
-    hasShadow: false,
-    resizable: false,
-    movable: false,
-    focusable: false,
-    skipTaskbar: true,
-    enableLargerThanScreen: true,
-    backgroundColor: '#00000000',
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
-  });
-  // Every click goes through to System Settings.
-  win.setIgnoreMouseEvents(true);
-  // Above System Settings' window; macOS's own alerts and password prompts sit higher still.
-  win.setAlwaysOnTop(true, 'floating');
-  win.setVisibleOnAllWorkspaces(true, {
-    visibleOnFullScreen: true,
-    skipTransformProcessType: true,
-  });
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (e) => e.preventDefault());
-  void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(OVERLAY_HTML)}`);
-  return win;
-}
-
-/*
- * The boxes: an accent ring with a soft breathing glow, and a pill with the
- * step beside it (right of the box when it fits, else left, else below).
- */
-const OVERLAY_HTML = `<!doctype html><html><head><meta charset="utf-8"><style>
-:root{--accent:#4152f5;--pill:#1c1c1e;--pill-text:#fff}
-@media (prefers-color-scheme:dark){:root{--accent:#8f9aff;--pill:#ececee;--pill-text:#1c1c1e}}
-html,body{margin:0;background:transparent;overflow:hidden;font:600 12.5px/1.3 -apple-system,BlinkMacSystemFont,"Inter",sans-serif;-webkit-font-smoothing:antialiased}
-.box{position:absolute;border:2px solid var(--accent);border-radius:9px;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent);animation:breathe 1.6s ease-in-out infinite;transition:left .18s,top .18s,width .18s,height .18s}
-@keyframes breathe{0%,100%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 30%,transparent)}}
-.pill{position:absolute;white-space:nowrap;background:var(--pill);color:var(--pill-text);padding:5px 9px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.22)}
-</style></head><body><script>
-window.__pdBoxes=function(list){
-  document.body.innerHTML='';
-  var W=window.innerWidth;
-  list.forEach(function(b){
-    var d=document.createElement('div'); d.className='box';
-    d.style.left=b.x+'px'; d.style.top=b.y+'px'; d.style.width=b.w+'px'; d.style.height=b.h+'px';
-    document.body.appendChild(d);
-    var p=document.createElement('div'); p.className='pill'; p.textContent=b.label;
-    document.body.appendChild(p);
-    var pw=p.offsetWidth, ph=p.offsetHeight;
-    var x=b.x+b.w+10, y=b.y+b.h/2-ph/2;
-    if(x+pw>W-8){ x=b.x-pw-10; }
-    if(x<8){ x=Math.max(8,b.x); y=b.y+b.h+8; }
-    p.style.left=x+'px'; p.style.top=y+'px';
-  });
-};
-</script></body></html>`;

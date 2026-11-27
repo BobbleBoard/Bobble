@@ -1615,6 +1615,12 @@ final class OverlayController: NSObject {
        were told is not on this desktop (stale), in which case any window of
        the app is a better guide than none. */
     if let n = windowNumber, trackedWindow > 0, trackedNumberOnScreen, n != trackedWindow { return }
+    /* While the display-frame ride is on, it is the only one. An AX
+       notification carries the frame from a few ms ago; applied on top of the
+       ride it moved the phantom BACK to where the window was and the next frame
+       moved it forward again: MEASURED as the jitter (206 back-and-forth
+       corrections in a 2.5 s circle). */
+    if frameFollow.running { return }
     let prev = windowAX
     windowAX = rect
     if let prev = prev {
@@ -1622,6 +1628,11 @@ final class OverlayController: NSObject {
       let dy = rect.minY - prev.minY
       if dx != 0 || dy != 0 {
         shiftCursor(dx: dx, dy: dy)
+        if let log = followLog, let c = cursorAX {
+          log.write(
+            String(format: "%.4f ax %.1f %.1f cursor %.1f %.1f\n", CACurrentMediaTime(), rect.minX, rect.minY, c.x, c.y)
+              .data(using: .utf8)!)
+        }
       } else if bubble.opacity > 0 {
         layoutBubble()
       }
@@ -1666,13 +1677,72 @@ final class OverlayController: NSObject {
     trackedPid = pid
     refreshOcclusion()
     startOcclusionTimer()
+    startFrameFollow()
   }
 
   func untrackWindow() {
     trackedWindow = 0
     trackedPid = 0
     stopOcclusionTimer()
+    stopFrameFollow()
     setOccluders([])
+  }
+
+  /*
+   * RIDE THE WINDOW EVERY DISPLAY FRAME.
+   *
+   * The user (2026-11-26): the cursor "exhibits the same issue" as the guide
+   * box: lag and jitter on a drag. The AX move notification (axChanged) was the
+   * fastest ride we had, MEASURED at 44 ms, and macOS posts it irregularly
+   * during a drag, which is the stutter. The window server knows where the
+   * window is at every frame, so read it there: once per display refresh
+   * (120 Hz here), from the window server (~50 µs), and move the phantom by the
+   * window's own delta in the same frame, with no animation. The mask is
+   * re-cut on the frames the window moved. The AX watcher stays as the
+   * fallback; it now sees a rect the phantom already rides, so it moves nothing
+   * twice.
+   */
+  private lazy var frameFollow = FrameLink { [weak self] _ in self?.followFrame() }
+  private var lastServerFrame: CGRect?
+  private var followLog: FileHandle? = {
+    guard let path = ProcessInfo.processInfo.environment["PI_MAC_FOLLOW_LOG"] else { return nil }
+    FileManager.default.createFile(atPath: path, contents: nil)
+    return FileHandle(forWritingAtPath: path)
+  }()
+
+  private func startFrameFollow() {
+    guard trackedWindow > 0, ProcessInfo.processInfo.environment["PI_MAC_FRAME_FOLLOW"] != "0",
+      let view = panel.contentView
+    else { return }
+    lastServerFrame = windowServerFrame(trackedWindow)
+    frameFollow.start(on: view)
+  }
+
+  private func stopFrameFollow() {
+    frameFollow.stop()
+    lastServerFrame = nil
+  }
+
+  private func followFrame() {
+    guard trackedWindow > 0, let now = windowServerFrame(trackedWindow) else { return }
+    defer { lastServerFrame = now }
+    guard let last = lastServerFrame, now != last, let held = windowAX else { return }
+    let dx = now.minX - last.minX
+    let dy = now.minY - last.minY
+    windowAX = CGRect(
+      x: held.minX + dx, y: held.minY + dy, width: held.width + (now.width - last.width),
+      height: held.height + (now.height - last.height))
+    if dx != 0 || dy != 0 {
+      shiftCursor(dx: dx, dy: dy)
+    } else if bubble.opacity > 0 {
+      layoutBubble()
+    }
+    refreshOcclusion()
+    if let log = followLog, let c = cursorAX {
+      log.write(
+        String(format: "%.4f win %.1f %.1f cursor %.1f %.1f\n", CACurrentMediaTime(), now.minX, now.minY, c.x, c.y)
+          .data(using: .utf8)!)
+    }
   }
 
   /// True once we are cutting the mask ourselves, which is what lets the Node
@@ -2771,6 +2841,9 @@ private func handleOverlay(
       // own (later, staler) shift on top — that double-move WAS the snap.
       "nativeFollow": controller.masksNatively,
     ]
+  case "guideBoxes":
+    // "Guide me" boxes over System Settings, moved every display frame (GuideBoxes.swift).
+    return handleGuideBoxes(params)
   case "pill":
     controller.setPillEnabled(boolValue(params["enabled"]) ?? true)
     return ["ok": true]

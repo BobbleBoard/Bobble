@@ -543,6 +543,22 @@ class MacOverlayController {
 
   // ── action-driven states (called by mac-agent dispatch) ────────────────
 
+  /**
+   * "Guide me" boxes over System Settings (electron/permissions). The panel
+   * process follows each named element every display frame; this only says
+   * which elements to box. An empty list takes them away.
+   */
+  async guideBoxes(params: {
+    boxes: ReadonlyArray<{ kind: string; label: string; pad: number }>;
+    panes: readonly string[];
+    app: string;
+  }): Promise<{ ok?: boolean; reason?: string } | null> {
+    return (await this.#push('guideBoxes', params as unknown as Record<string, unknown>)) as {
+      ok?: boolean;
+      reason?: string;
+    } | null;
+  }
+
   /** Glide the cursor to a screen point and wait out the travel. */
   async moveCursor(screenX: number, screenY: number): Promise<void> {
     if (this.#target === null) return;
