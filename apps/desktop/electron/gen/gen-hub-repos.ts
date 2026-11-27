@@ -4,7 +4,7 @@
  * An mflux or mlx-audio job loads its model by repo id through the workers'
  * hub cache (worker-hf.ts). The library migration moves what lands there onto
  * a shelf, but its name-based guess (library-migration's `hubShelfFor`) is for
- * the 3D engine's repos: `prince-canuma/Kokoro-82M` or `mlx-community/Dia-1.6B`
+ * the 3D engine's repos: `prince-canuma/Kokoro-82M` or `mlx-community/MOSS-TTS-8B-8bit`
  * name no task, and would land in Unsorted. The catalog knows what each one
  * makes, so it says. No Electron, no side effects.
  */
@@ -17,7 +17,7 @@ const isRepoId = (s: string | undefined): s is string =>
 /**
  * The repos a uv-worker job on `model` may download: the one the backend is
  * told to load (an mflux repo id, the resolved mlx-audio repo) and the
- * catalog's own `repo` — mflux resolves a bare name such as `schnell` to it. A
+ * catalog's own `repo` — mflux may resolve a bare name through it. A
  * model made on this Mac (`mflux.prepared`) loads from its shelf folder and
  * fetches nothing. Other backends do not run in the uv worker.
  */

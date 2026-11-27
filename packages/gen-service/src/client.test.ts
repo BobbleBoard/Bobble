@@ -271,7 +271,7 @@ describe('the job’s env', () => {
   it('a backend with no locked env is refused before anything starts', async () => {
     const child = new FakeChild();
     const { client, spawnFn, envs } = clientWith(child);
-    await expect(client.run({ ...IMAGE_JOB, backend: 'trellis' })).rejects.toThrow(
+    await expect(client.run({ ...IMAGE_JOB, backend: 'comfyui' })).rejects.toThrow(
       /no locked environment/,
     );
     expect(envs.ensureEnv).not.toHaveBeenCalled();

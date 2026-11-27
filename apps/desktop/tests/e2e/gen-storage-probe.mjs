@@ -34,7 +34,14 @@
  *
  *   PI_E2E_HEADED=1 node apps/desktop/tests/e2e/gen-storage-probe.mjs   (on screen, never focused)
  */
-import { existsSync, lstatSync, readdirSync, readlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { launchApp, probeHome } from './harness.mjs';
@@ -98,6 +105,25 @@ function uvEnvLinks() {
     for (const e of readdirSync(path.join(root, b))) out.push(`${b}/${e}`);
   }
   return out;
+}
+
+/**
+ * Whether a uv environment is a GENERATION WORKER's: it holds mflux, mlx-audio
+ * or misaki. Anything else that `uv run` made during the run is not the
+ * workers' — the app's own chat model server still starts that way (one env
+ * per role, uv-envs.ts), and other sessions on this Mac use uv too.
+ */
+function isWorkerUvEnv(entry) {
+  const root = path.join(REAL_UV_CACHE, 'environments-v2', entry);
+  try {
+    const lib = path.join(realpathSync(root), 'lib');
+    const py = readdirSync(lib).find((n) => n.startsWith('python'));
+    if (py === undefined) return false;
+    const names = readdirSync(path.join(lib, py, 'site-packages'));
+    return names.some((n) => /^(mflux|mlx_audio|misaki)[-_.]/i.test(n));
+  } catch {
+    return false;
+  }
 }
 
 /** A module env: stamped from its lock, its packages, and whether torch got in. */
@@ -198,6 +224,7 @@ try {
     (await page.getAttribute('[data-testid="studio-settings"]', 'data-open')) === 'true';
   const cards = () =>
     page.evaluate(() => document.querySelectorAll('[data-testid="media-card"]').length);
+  const pictures = {};
   const draw = async (label, prompt, n) => {
     if (!(await railOpen())) await page.click('[data-testid="studio-settings-toggle"]');
     await sleep(400);
@@ -225,6 +252,7 @@ try {
     await sleep(2500); // the job's shelving runs as it ends
     await shot(`${n + 1}-image-after`);
     check(result.ok, `a ${label} picture (${result.why})`);
+    pictures[label] = { ...result, seconds: Math.round((Date.now() - t) / 1000) };
     console.log(
       `image ${label}: ${result.ok ? 'done' : result.why} in ${((Date.now() - t) / 1000).toFixed(0)} s`,
     );
@@ -314,11 +342,14 @@ try {
   }
   const uvEnvsAfter = uvEnvLinks();
   const grown = uvEnvsAfter.filter((e) => !uvEnvsBefore.includes(e));
-  console.log(`uv environments-v2: ${uvEnvsBefore.length} before, ${uvEnvsAfter.length} after`);
-  check(grown.length === 0, `uv kept no environment of its own for the workers (${grown})`);
+  const workers = grown.filter(isWorkerUvEnv);
+  console.log(
+    `uv environments-v2: ${uvEnvsBefore.length} before, ${uvEnvsAfter.length} after; a worker's among the new: ${workers.length}`,
+  );
+  check(workers.length === 0, `uv kept no environment of its own for the workers (${workers})`);
   writeFileSync(
     path.join(process.env.SHOT_DIR ?? home, 'gen-storage.json'),
-    JSON.stringify({ image, voice, realHf, ownHf, envs, grown }, null, 2),
+    JSON.stringify({ pictures, voice, realHf, ownHf, envs, grown, workers }, null, 2),
   );
 } finally {
   await finish();

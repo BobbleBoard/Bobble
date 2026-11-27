@@ -22,8 +22,11 @@ describe('hubReposOf', () => {
     ]);
   });
 
-  it('a bare mflux name resolves through the catalog repo', () => {
-    expect(hubReposOf(model('flux1-schnell'))).toEqual(['black-forest-labs/FLUX.1-schnell']);
+  it('the repo the worker loads, then the catalog repo mflux may resolve a bare name through', () => {
+    expect(hubReposOf(model('qwen-image-2.1-turbo'))).toEqual([
+      'OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit',
+      'Qwen/Qwen-Image-2.1-Turbo',
+    ]);
   });
 
   it('a model made on this Mac fetches nothing; ComfyUI and HyperFrames are not uv-worker jobs', () => {
@@ -36,7 +39,7 @@ describe('genWorkerHubShelves', () => {
   it('puts every voice repo on Audio/Speech, including the ones whose names say nothing', () => {
     const shelves = genWorkerHubShelves();
     expect(shelves.get('prince-canuma/kokoro-82m')?.shelf).toBe('Audio/Speech');
-    expect(shelves.get('mlx-community/dia-1.6b')?.shelf).toBe('Audio/Speech');
+    expect(shelves.get('mlx-community/moss-tts-8b-8bit')?.shelf).toBe('Audio/Speech');
     expect(shelves.get('qwen/qwen3-tts-12hz-1.7b-base')?.shelf).toBe('Audio/Speech');
   });
 

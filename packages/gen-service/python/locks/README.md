@@ -9,10 +9,10 @@ launch, nothing unexpected is installed, and nothing is compiled on the Mac.
 
 | env | runs | lean what |
 | --- | --- | --- |
-| `image` | FLUX.2 klein, Z-Image Turbo, FLUX.1 schnell, Qwen-Image 2512 | mflux 0.18.0 rebuilt by `../mflux-lean/` |
+| `image` | FLUX.2 klein | mflux 0.18.0 rebuilt by `../mflux-lean/` |
 | `image-qwen21` | Qwen-Image 2.1 (draws and edits), and `qwen21_export.py` converting it | mflux 0.24.0, same lean step; Pillow 13 (0.24 requires it) |
 | `image-qwen21-turbo` | Qwen-Image 2.1 Turbo | mflux 0.23.0, same lean step |
-| `audio` | Qwen3-TTS, Voxtral, MOSS, Dia (mlx-audio 0.4.5) | no `sounddevice` |
+| `audio` | Qwen3-TTS, MOSS-TTSD (mlx-audio 0.4.5) | no `sounddevice` |
 | `audio-kokoro` | Kokoro | no `sounddevice`, no `spacy-curated-transformers` / torch; spaCy's `en_core_web_sm` locked in |
 | `design` | the Ming design models (mlx-vlm wheel) | locked as measured (resolution of 2026-09-24) |
 

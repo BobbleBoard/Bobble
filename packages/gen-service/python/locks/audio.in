@@ -1,2 +1,2 @@
-# The mlx-audio speech models (Qwen3-TTS, Voxtral, MOSS, Dia). 0.4.5 ships Qwen3-TTS/MOSS/Voxtral.
+# The mlx-audio speech models (Qwen3-TTS, MOSS-TTSD). 0.4.5 is the release that ships them.
 mlx-audio==0.4.5

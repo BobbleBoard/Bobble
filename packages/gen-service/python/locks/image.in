@@ -1,4 +1,4 @@
-# FLUX.2 klein, Z-Image Turbo, FLUX.1 schnell, Qwen-Image 2512: mflux 0.18.0, lean (../mflux-lean/).
+# FLUX.2 klein: mflux 0.18.0, lean (../mflux-lean/).
 ../wheels/mflux-0.18.0+bobble.lean-py3-none-any.whl
 # transformers renders the text encoder's chat template with jinja2 (an optional
 # extra of transformers). torch used to bring it; the lean wheel does not, and
