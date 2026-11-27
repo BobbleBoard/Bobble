@@ -50,6 +50,11 @@ export const LOCAL_LIBRARIES: readonly {
     url: 'https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js',
     local: 'assets/vendor/d3@7/dist/d3.min.js',
   },
+  {
+    name: 'lottie-web 5.12 (plays .json / .lottie animations)',
+    url: 'https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie.min.js',
+    local: 'assets/vendor/lottie-web@5.12.2/build/player/lottie.min.js',
+  },
 ];
 
 /** The fonts that resolve by name in the renderer (HyperFrames' format.md). */

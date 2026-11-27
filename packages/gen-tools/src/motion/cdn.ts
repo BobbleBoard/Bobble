@@ -17,6 +17,11 @@ export const VENDORED: Readonly<Record<string, string>> = {
   'three@0.147.0': 'three',
   'd3@7': 'd3',
   'topojson-client@3.1.0': 'topojson-client',
+  /* The Lottie player. The 45-second launch film (HyperFrames, 2026-11-27) plays the
+     person's Robot.lottie through lottie-web from jsDelivr; sealed, it never loaded, and
+     a reconstruction could only draw its own robot. */
+  'lottie-web@5.12.2': 'lottie-web',
+  'lottie-web@5': 'lottie-web',
 };
 
 const CDN_URL =

@@ -28,9 +28,24 @@ describe('rewriteCdn — a CDN script is a local file', () => {
 
   it('a library the module does not keep is left and named', () => {
     const r = rewriteCdn(
-      '<script src="https://cdn.jsdelivr.net/npm/lottie-web@5/build/player/lottie.min.js"></script>',
+      '<script src="https://cdn.jsdelivr.net/npm/animejs@3.2.1/lib/anime.min.js"></script>',
     );
     expect(r.html).toContain('cdn.jsdelivr.net');
-    expect(r.unvendored).toEqual(['lottie-web@5']);
+    expect(r.unvendored).toEqual(['animejs@3.2.1']);
+  });
+
+  it('the Lottie player is local (the launch film plays a .lottie through it)', () => {
+    const r = rewriteCdn(
+      '<script src="https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie.min.js"></script>',
+    );
+    expect(r.html).toContain('src="assets/vendor/lottie-web@5.12.2/build/player/lottie.min.js"');
+    expect(r.copies).toEqual([
+      {
+        pkgDir: 'lottie-web',
+        file: 'build/player/lottie.min.js',
+        dest: 'assets/vendor/lottie-web@5.12.2/build/player/lottie.min.js',
+      },
+    ]);
+    expect(r.unvendored).toEqual([]);
   });
 });

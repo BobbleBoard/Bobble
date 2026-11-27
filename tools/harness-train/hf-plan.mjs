@@ -113,6 +113,25 @@ const scriptText = sourceFiles(project)
 
 const rules = sourceRules(sourceFiles(project));
 
+/* THE LIBRARIES THE PAGE LOADS. MEASURED 2026-11-27 (l12): the plan's code said
+   CustomEase.create("springHard", …) but not that the page loads CustomEase; the teacher
+   wrote its own fallback ease, which rises far faster than CustomEase's curve, and the
+   logo landed a beat early. A CDN URL of a library the motion module keeps becomes a
+   local file when the page is checked or rendered. */
+const libraries = (() => {
+  const byPkg = new Map();
+  for (const f of sourceFiles(project)) {
+    const src = readFileSync(path.join(project, f), 'utf8');
+    for (const m of src.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)) {
+      const url = m[1];
+      const cdn = /cdn\.jsdelivr\.net\/npm\/((?:@[^/]+\/)?[^@/]+@[^/]+)\/(.+)$/.exec(url);
+      const [pkg, file] = cdn ? [cdn[1], cdn[2]] : ['(the project\'s own)', url];
+      byPkg.set(pkg, [...(byPkg.get(pkg) ?? []), file]);
+    }
+  }
+  return [...byPkg].map(([pkg, files]) => `- ${pkg}: ${files.join(', ')}`);
+})();
+
 const browser = await chromium.launch({ executablePath: motion.chrome, headless: true });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 // GSAP and its plugins from the motion module, so nothing depends on the network.
@@ -602,6 +621,9 @@ const overview = [
   '',
   `The part files are in {PLAN}: read one when you build that part.`,
   '',
+  ...(libraries.length > 0
+    ? ['## Libraries the page loads (its CDN URLs become local files when the page is checked or rendered)', '', ...libraries, '']
+    : []),
   '## The parts, in order of first move',
   '',
   ...(background.length > 0

@@ -4,6 +4,11 @@
 
 The part files are in {PLAN}: read one when you build that part.
 
+## Libraries the page loads (its CDN URLs become local files when the page is checked or rendered)
+
+- gsap@3.14.2: dist/gsap.min.js, dist/CustomEase.min.js
+- lottie-web@5.12.2: build/player/lottie.min.js
+
 ## The parts, in order of first move
 
 - 00-drawn-from-code.md: canvas state and calls, all film (its code: code.md)

@@ -35,6 +35,7 @@ const LIBS = [
   'three@0.147.0',
   'd3@7',
   'topojson-client@3.1.0',
+  'lottie-web@5.12.2',
 ];
 const arg = (n, d) => {
   const i = process.argv.indexOf(`--${n}`);
