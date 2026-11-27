@@ -707,6 +707,23 @@ picture and gets the textured mesh), used when a box is set up. The Mac keeps
 TRELLIS.2 as the default when there is no box. A Mac-native Hi3D (sparse
 convolution and attention on MPS) is the other path, and the much bigger one.
 
+**Update (the user, 2026-11-27): Hi3D has MLX ports now** — `devin-lai/Hi3Dv1.0-mlx-w8a8`
+(M5) and `devin-lai/Hi3Dv1.0-mlx-int8` (M1–M4). So the Mac-native path is the
+near one: TRELLIS.2 → Hi3D → TRELLIS texturing as THE default on the Mac,
+CubePart kept, Pixal3D an option, TripoSR gone (removed in the 11-27 sweep).
+Being built in one queued session with the audio and engine work below.
+
+**Audio, next (the user, 2026-11-27).**
+- **Voice isolator as a tool:** `inworld/voice-isolator` ("complete black magic")
+  as a tool in the Audio workspace, and possibly as a pre-pass on voice INPUT
+  (dictation, the reference clip a cloned voice is made from).
+- **A "high quality" voice setting**, in the audio CLI tool and the workspace:
+  candidates to measure: `FluidVoice-Labs/fluid-speech-pro`, Drama 3, Higgs
+  Audio 4B; and Qwen3-TTS CustomVoice to take over Kokoro's built-in voices.
+  Ideas source: r/LocalLLaMA "Best audio models, Nov 2026".
+- **Voice mode:** talk with Bobble by voice (dictation in, speech out, turn by
+  turn). On the roadmap; not started.
+
 ### The working row: better words, and a loader that changes (the user, 2026-10-25)
 
 Built 2026-10-25: every live row — a turn's chain head, a corp run's
