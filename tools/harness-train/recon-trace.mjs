@@ -28,6 +28,11 @@ import path from 'node:path';
 const TRIGGER = 'Keep going until it is really right.';
 /** A call that touches the hidden material on disk. */
 const TOUCHES_REFERENCE = /(?:~|\$HOME|\/)[^\s'"]*\breference\//;
+/* WHAT ONLY THE HIDDEN TOOLS KNOW. MEASURED 2026-11-27 (b3-l): the teacher read the
+   compare command's wrapper (a cut call) and then ran, in a call of its own,
+   `PYTHONUSERBASE=… /usr/bin/python3 -c "import numpy"`, its environment trick. A call
+   that names the training tools or that trick is the hidden material's, and is cut. */
+const HIDDEN_TOOLING = /PYTHONUSERBASE|recon-compare|recon_metrics|harness-train/;
 
 /*
  * WHAT A CUT COMMAND MADE IS HIDDEN TOO. MEASURED (staged run r1, 2026-11-25): QFN
@@ -162,7 +167,8 @@ export function analyse(entries) {
     }
     if (m.role === 'assistant') {
       const calls = (m.content ?? []).filter((c) => c.type === 'toolCall');
-      const hidden = (t) => TOUCHES_REFERENCE.test(t) || tainted.some((r) => r.test(t));
+      const hidden = (t) =>
+        TOUCHES_REFERENCE.test(t) || HIDDEN_TOOLING.test(t) || tainted.some((r) => r.test(t));
       const dropped = calls.filter((c) => hidden(JSON.stringify(c.arguments ?? {})));
       for (const c of dropped) {
         cutCalls.add(c.id);
