@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from recon_metrics import local_defects, timing  # noqa: E402
+from recon_metrics import local_defects, motion_defects, timing  # noqa: E402
 
 
 def main():
@@ -38,6 +38,12 @@ def main():
         frames.sort()
     t = timing(orig, ours)
     d = local_defects(orig, ours)
+    # Too short for the 4 s timing windows: how much moves, half a second at a time.
+    if t['windows_within_0.25s'].endswith(' of 0'):
+        for m in motion_defects(orig, ours):
+            word = 'moves much more' if m['yours'] > m['original'] else 'moves much less'
+            d['spans'].append({'from_s': m['from_s'], 'to_s': m['to_s'], 'peak': f'yours {word} than it should'})
+        d['spans'].sort(key=lambda x: x['from_s'])
     print(f"timing: motion {t['motion_ratio']}x, correlation {t['correlation']}, "
           f"{t['windows_within_0.25s']} windows within 0.25 s")
     if not d['spans']:

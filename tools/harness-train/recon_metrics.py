@@ -78,3 +78,23 @@ def local_defects(orig, ours, threshold=40.0, min_s=0.5):
                 spans.append({'from_s': round(start / 8, 2), 'to_s': round(i / 8, 2), 'peak': round(float(worst[start:i].max()))})
             start = None
     return {'median_block_diff': round(float(np.median(worst)), 1), 'spans': spans}
+
+
+def motion_defects(orig, ours, bin_s=0.5):
+    """Half-seconds where ours moves much more or much less than the original. For a piece
+    too short for timing's 4 s windows (a 6 s logo outro, 2026-11-27: its assembly started
+    0.3 s early and four times as hard, the frames still alike, so no local defect and a
+    correlation of 0.46 that nothing listed). A bin differs when the gap is over 3 and over
+    35% of the larger and as large as the smaller."""
+    a, b = motion(orig), motion(ours)
+    n = min(len(a), len(b))
+    a, b = a[:n], b[:n]
+    w = int(30 * bin_s)
+    out = []
+    for s in range(0, n, w):
+        x, y = float(a[s:s + w].sum()), float(b[s:s + w].sum())
+        gap = abs(x - y)
+        if gap > 3 and gap > min(x, y) and gap > 0.35 * max(x, y):
+            out.append({'from_s': round(s / 30, 2), 'to_s': round((s + w) / 30, 2),
+                        'original': round(x, 1), 'yours': round(y, 1)})
+    return out

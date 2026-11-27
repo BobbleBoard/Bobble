@@ -29,7 +29,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from recon_metrics import local_defects, timing  # noqa: E402
+from recon_metrics import local_defects, motion_defects, timing  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 TASKS = HERE / 'tasks' / 'reconstruct.jsonl'
@@ -203,15 +203,21 @@ def main():
                 reasons.append('the render gate fails')
             card['timing'] = timing(orig, final)
             card['local'] = local_defects(orig, final)
+            short = card['timing']['windows_within_0.25s'].endswith(' of 0')
+            if short:
+                card['motion_spans'] = motion_defects(orig, final)
+                if card['motion_spans']:
+                    reasons.append('moves differently at ' + ', '.join(f"{x['from_s']}-{x['to_s']} s" for x in card['motion_spans']))
             if card['local']['spans']:
                 reasons.append('local defects at ' + ', '.join(f"{x['from_s']}-{x['to_s']} s" for x in card['local']['spans']))
-            if (card['timing']['correlation'] or 0) < MIN_CORR:
+            if not short and (card['timing']['correlation'] or 0) < MIN_CORR:
                 reasons.append(f"motion correlation {card['timing']['correlation']} < {MIN_CORR}")
             dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of',
                                         'default=nw=1:nk=1', str(orig)], capture_output=True, text=True).stdout or 0)
             sheet(orig, final, run / 'sheet.jpg', dur)
     # The trace: cuts (hidden reads), leaks to clean, hidden files copied into the workspace.
-    tr = run / 'trace'
+    # Its own folder: `trace/` is recon-finish's, edited, and a re-score must not wipe it.
+    tr = run / 'scan'
     shutil.rmtree(tr, ignore_errors=True)
     scan = subprocess.run(['node', str(HERE / 'recon-trace.mjs'), 'scan', str(run / 'session.jsonl'), str(tr)],
                           capture_output=True, text=True)
