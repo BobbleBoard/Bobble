@@ -15,6 +15,7 @@ to the teacher while it can still fix what it finds.
 Prints the timing (motion against the original) and each stretch where a part of the
 frame shows something else, with the pictures closest to it.
 """
+import json
 import re
 import sys
 from pathlib import Path
@@ -41,12 +42,29 @@ def main():
           f"{t['windows_within_0.25s']} windows within 0.25 s")
     if not d['spans']:
         print('no stretch differs: every part of every frame is close to the finished piece')
+        Path(orig).with_name('.compare-last.json').write_text('[]')
         return
+    # What the last run listed (kept beside the original): a fix that breaks what had
+    # passed shows at once. MEASURED 2026-11-27 (b3-l): after a compare listing four short
+    # stretches, a rebuild of the opening added one eight seconds long, and the teacher
+    # spent the next hour finding it again.
+    state = Path(orig).with_name('.compare-last.json')
+    before = json.loads(state.read_text()) if state.exists() else None
+    state.write_text(json.dumps(d['spans']))
+
+    def overlaps(a, b):
+        return a['from_s'] < b['to_s'] and b['from_s'] < a['to_s']
+
     print(f"{len(d['spans'])} stretch(es) where part of the frame shows something else:")
     for s in d['spans']:
         near = [n for tt, n in frames if s['from_s'] - 0.25 <= tt <= s['to_s'] + 0.25]
         pics = (', '.join(near[:4]) + (f' … ({len(near)})' if len(near) > 4 else '')) if near else ''
-        print(f"- {s['from_s']:.2f}-{s['to_s']:.2f} s (how different: {s['peak']})" + (f'; pictures: {pics}' if pics else ''))
+        tag = '' if before is None else (' NEW since the last compare' if not any(overlaps(s, b) for b in before) else ' (still there)')
+        print(f"- {s['from_s']:.2f}-{s['to_s']:.2f} s (how different: {s['peak']}){tag}" + (f'; pictures: {pics}' if pics else ''))
+    if before is not None:
+        fixed = [b for b in before if not any(overlaps(b, s) for s in d['spans'])]
+        if fixed:
+            print('fixed since the last compare: ' + ', '.join(f"{b['from_s']:.2f}-{b['to_s']:.2f} s" for b in fixed))
 
 
 if __name__ == '__main__':
