@@ -24,7 +24,27 @@ priority() {
     ssh -o ConnectTimeout=8 -o BatchMode=yes "$RECON_BOX" 'rm -f ~/Desktop/communication/BOBBLE_PRIORITY' || true
   fi
 }
-trap 'priority off; [ -n "${pid:-}" ] && kill -TERM -- -$pid 2>/dev/null' EXIT
+trap 'priority off; [ -n "${pid:-}" ] && kill -TERM -- -$pid 2>/dev/null; [ -n "${wp:-}" ] && kill $wp 2>/dev/null' EXIT
+# WHAT BECAME OF THE APP, every 5 s, written when it changes. MEASURED 2026-11-27: b5-l
+# and b8-l lost their app mid-turn with no quit, no crash report and no guard event (b8-l's
+# main log simply stops); this says whether the main process was stopped (T), a zombie or
+# gone, and how many processes in its group were stopped.
+watch_app() {
+  local log="$1" last="" m st pg stopped line
+  while kill -0 "$pid" 2>/dev/null; do
+    m=$(ps -axo pid=,command= | grep -F -- "--remote-debugging-port=0 $ROOT/app" | grep -v -F 'grep' | awk '{print $1}' | head -1)
+    if [ -n "$m" ]; then
+      st=$(ps -o stat= -p "$m" | tr -d ' ')
+      pg=$(ps -o pgid= -p "$m" | tr -d ' ')
+      stopped=$(ps -axo pgid=,stat= | awk -v g="$pg" '$1 == g && $2 ~ /T/' | wc -l | tr -d ' ')
+      line="main $m stat $st, $stopped stopped in its group"
+    else
+      line="no app process"
+    fi
+    if [ "$line" != "$last" ]; then echo "$(date -u +%FT%TZ) $line" >> "$log"; last="$line"; fi
+    sleep 5
+  done
+}
 while [ $# -ge 2 ]; do
   task=$1 run=$2; shift 2
   OUT="$OUT_ROOT/$run"
@@ -41,6 +61,8 @@ while [ $# -ge 2 ]; do
     echo "exit $?" >> "$OUT/probe.log"
   ) &
   pid=$!
+  watch_app "$OUT/proc.log" &
+  wp=$!
   until [ -f "$OUT/probe.log" ]; do sleep 2; done
   until grep -q "matched after turn" "$OUT/probe.log" || grep -q "^exit " "$OUT/probe.log"; do sleep 3; done
   # The home this run made: the newest test home, and its newest session.
@@ -49,7 +71,8 @@ while [ $# -ge 2 ]; do
   [ -n "$F" ] && cp "$F" "$OUT/session.jsonl"
   echo "$H" > "$OUT/home.txt"
   kill -TERM -- -$pid 2>/dev/null; sleep 6; kill -KILL -- -$pid 2>/dev/null; wait $pid 2>/dev/null
-  pid=
+  kill $wp 2>/dev/null; wait $wp 2>/dev/null
+  pid= wp=
   priority off
   echo "$run: $(grep -E 'matched|^exit ' "$OUT/probe.log" | tail -1)"
   if [ -f "$OUT/session.jsonl" ]; then
