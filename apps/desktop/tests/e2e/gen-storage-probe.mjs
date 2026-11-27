@@ -18,6 +18,12 @@
  *     (`<support>/gen/envs/<env>`, stamped, no torch inside), and uv's own
  *     cache gained no `environments-v2` entry for them.
  *
+ * HF_HOME is the user's real `~/.cache/huggingface`, as a real launch sees it:
+ * klein and Kokoro already sit there from the leak, so the jobs must CLONE them
+ * into Bobble's hub (worker-hf's adoptUserHubCopies) rather than download them
+ * again — and a worker that lost its own HF_HOME would write there, which the
+ * first check catches. The user's copies must still be there afterwards.
+ *
  * uv's cache and its Pythons are the user's real ones (UV_CACHE_DIR,
  * UV_PYTHON_INSTALL_DIR): the envs land in the real support folder, so they
  * must point at an interpreter that outlives the throwaway HOME.
@@ -26,15 +32,9 @@
  * shelving a job's download IS that migration, and the library here is the
  * real one, not a temp folder — exactly what the app does on a real launch.
  *
- *   PI_E2E_VISIBLE=1 node apps/desktop/tests/e2e/gen-storage-probe.mjs
+ *   PI_E2E_HEADED=1 node apps/desktop/tests/e2e/gen-storage-probe.mjs   (on screen, never focused)
  */
-import {
-  existsSync,
-  lstatSync,
-  readdirSync,
-  readlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { launchApp, probeHome } from './harness.mjs';
@@ -121,12 +121,20 @@ function moduleEnv(id) {
 }
 
 const uvEnvsBefore = uvEnvLinks();
+/** The repos the old leak left in the user's cache: these must be cloned in, not fetched. */
+const leakedBefore = new Set(
+  ['RunPod/FLUX.2-klein-4B-mflux-4bit', 'prince-canuma/Kokoro-82M'].filter((r) =>
+    existsSync(path.join(REAL_HF, 'hub', `models--${r.replace('/', '--')}`, 'snapshots')),
+  ),
+);
+console.log(`in the user's cache before the run: ${[...leakedBefore].join(', ') || 'none'}`);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const { page, shot, check, finish } = await launchApp('gen-storage', {
   env: {
     HOME: home,
+    HF_HOME: REAL_HF,
     BOBBLE_GEN: '1',
     BOBBLE_MIGRATE_LIBRARY: '1',
     UV_CACHE_DIR: REAL_UV_CACHE,
@@ -138,7 +146,7 @@ const { page, shot, check, finish } = await launchApp('gen-storage', {
 });
 
 /** Wait for the studio's job to end: a new card (or player), or an error. */
-async function waitForResult(kind, t0) {
+async function waitForResult(kind, t0, cardsBefore = 0) {
   let lastNote = '';
   while (Date.now() - t0 < CAP_MS) {
     const state = await page
@@ -162,7 +170,8 @@ async function waitForResult(kind, t0) {
       console.log(`   [${kind} ${((Date.now() - t0) / 1000).toFixed(0)}s] ${lastNote}`);
     }
     if (state.err.length > 0) return { ok: false, why: state.err };
-    if (kind === 'image' ? state.cards > 0 : state.players > 0) return { ok: true, why: '' };
+    if (kind === 'image' ? state.cards > cardsBefore : state.players > 0)
+      return { ok: true, why: '' };
     await sleep(2000);
   }
   return { ok: false, why: `nothing after ${CAP_MS / 60000} min` };
@@ -172,57 +181,87 @@ try {
   await page.waitForFunction(() => typeof window.__modality_store === 'function', {
     timeout: 30_000,
   });
+  // The catalog is fetched when a studio opens; ask for it here so the wait means something.
+  await page.waitForFunction(() => typeof window.__gen_store === 'function', { timeout: 30_000 });
+  await page.evaluate(() => window.__gen_store().getState().refreshCatalog());
   await page.waitForFunction(() => (window.__gen_store?.().getState().catalog ?? []).length > 0, {
     timeout: 30_000,
   });
 
-  // ── a picture: FLUX.2 klein, the repo that leaked ──────────────────────────
+  // ── pictures: FLUX.2 klein (the repo that leaked), then Qwen-Image 2.1 ─────
+  // klein runs in the `image` env (lean mflux 0.18.0); Qwen-Image 2.1, the
+  // default, in `image-qwen21` (lean mflux 0.24.0) from the folder it was
+  // converted to on this Mac.
   await page.evaluate(() => window.__modality_store().getState().setView('image'));
   await page.waitForSelector('[data-testid="studio-prompt"]', { timeout: 20_000 });
   const railOpen = async () =>
     (await page.getAttribute('[data-testid="studio-settings"]', 'data-open')) === 'true';
-  if (!(await railOpen())) await page.click('[data-testid="studio-settings-toggle"]');
-  await sleep(400);
-  await page.click('[data-testid="image-model-rail"]');
-  await sleep(300);
-  const picked = await page.evaluate(() => {
-    const rows = [...document.querySelectorAll('[role="menuitemradio"], [role="menuitem"]')];
-    const want = rows.find((r) => (r.textContent ?? '').includes('FLUX.2 klein'));
-    want?.click();
-    return want?.textContent?.trim() ?? null;
-  });
-  check(picked !== null, 'the image picker has a FLUX.2 klein row');
-  await sleep(300);
-  await page.click('[data-testid="studio-settings-toggle"]');
-  await page.fill(
-    '[data-testid="studio-prompt"]',
+  const cards = () =>
+    page.evaluate(() => document.querySelectorAll('[data-testid="media-card"]').length);
+  const draw = async (label, prompt, n) => {
+    if (!(await railOpen())) await page.click('[data-testid="studio-settings-toggle"]');
+    await sleep(400);
+    await page.click('[data-testid="image-model-rail"]');
+    await sleep(300);
+    const picked = await page.evaluate((want) => {
+      const rows = [...document.querySelectorAll('[role="menuitemradio"], [role="menuitem"]')];
+      // Exact model, not a longer name that starts the same (Qwen-Image 2.1 Turbo).
+      const row = rows.find((r) => {
+        const text = (r.textContent ?? '').trim();
+        return text === want || (text.startsWith(want) && !/turbo/i.test(text.slice(want.length)));
+      });
+      row?.click();
+      return row?.textContent?.trim() ?? null;
+    }, label);
+    check(picked !== null, `the image picker has a ${label} row`);
+    await sleep(300);
+    if (await railOpen()) await page.click('[data-testid="studio-settings-toggle"]');
+    await page.fill('[data-testid="studio-prompt"]', prompt);
+    await shot(`${n}-image-before`);
+    const before = await cards();
+    const t = Date.now();
+    await page.click('[data-testid="studio-run"]');
+    const result = await waitForResult('image', t, before);
+    await sleep(2500); // the job's shelving runs as it ends
+    await shot(`${n + 1}-image-after`);
+    check(result.ok, `a ${label} picture (${result.why})`);
+    console.log(
+      `image ${label}: ${result.ok ? 'done' : result.why} in ${((Date.now() - t) / 1000).toFixed(0)} s`,
+    );
+  };
+  await draw(
+    'FLUX.2 klein',
     'A paper lantern on a wooden table, warm light, shallow depth of field',
+    1,
   );
-  await shot('1-image-before');
-  const t1 = Date.now();
-  await page.click('[data-testid="studio-run"]');
-  const image = await waitForResult('image', t1);
-  await sleep(2500); // the job's shelving runs as it ends
-  await shot('2-image-after');
-  check(image.ok, `a FLUX.2 klein picture (${image.why})`);
-  console.log(
-    `image: ${image.ok ? 'done' : image.why} in ${((Date.now() - t1) / 1000).toFixed(0)} s`,
-  );
+  await draw('Qwen-Image 2.1', 'A neon shop sign that reads BOBBLE, rainy night', 3);
 
   // ── a voice: Kokoro, the other repo that leaked, on an env of its own ─────
   await page.evaluate(() => window.__modality_store().getState().setView('audio'));
-  await page.waitForSelector('[data-testid="audio-mode-speech"]', { timeout: 20_000 });
-  await page.click('[data-testid="audio-mode-speech"]');
-  await page.selectOption('[data-testid="audio-model"]', 'kokoro-82m').catch(() => {});
+  // Speech is the studio's default mode; the model is a menu, as in the Image studio.
+  await page.waitForSelector('[data-testid="audio-model"]', { timeout: 20_000 });
+  const mode = (await page.textContent('[data-testid="audio-mode"]')) ?? '';
+  check(mode.includes('Speech'), `the Audio studio is in Speech mode (${mode.trim()})`);
+  await page.click('[data-testid="audio-model"]', { force: true });
+  await sleep(400);
+  const kokoro = await page.evaluate(() => {
+    const want = [...document.querySelectorAll('[role="menuitemradio"]')].find((r) =>
+      (r.textContent ?? '').includes('Kokoro'),
+    );
+    want?.click();
+    return want?.textContent?.trim() ?? null;
+  });
+  check(kokoro !== null, 'the speech picker has a Kokoro row');
+  await sleep(300);
   await page.click('[data-testid="studio-prompt"]');
   await page.keyboard.type('Every model stays on the shelves.');
   await sleep(300);
-  await shot('3-voice-before');
+  await shot('5-voice-before');
   const t2 = Date.now();
   await page.click('[data-testid="studio-run"]');
   const voice = await waitForResult('voice', t2);
   await sleep(2500);
-  await shot('4-voice-after');
+  await shot('6-voice-after');
   check(voice.ok, `a Kokoro clip (${voice.why})`);
   console.log(
     `voice: ${voice.ok ? 'done' : voice.why} in ${((Date.now() - t2) / 1000).toFixed(0)} s`,
@@ -251,9 +290,20 @@ try {
       `${repo} is on ${shelf}, linked from the hub (${e?.to})`,
     );
     check(existsSync(path.join(want, 'snapshots')), `${want} holds the repo`);
+    const theirs = path.join(REAL_HF, 'hub', `models--${repo.replace('/', '--')}`);
+    if (leakedBefore.has(repo)) {
+      check(
+        existsSync(path.join(theirs, 'snapshots')),
+        `the user's own copy of ${repo} is untouched`,
+      );
+    }
   }
 
-  const envs = { image: moduleEnv('image'), kokoro: moduleEnv('audio-kokoro') };
+  const envs = {
+    image: moduleEnv('image'),
+    qwen21: moduleEnv('image-qwen21'),
+    kokoro: moduleEnv('audio-kokoro'),
+  };
   console.log(`module envs: ${JSON.stringify(envs, null, 2)}`);
   for (const [name, e] of Object.entries(envs)) {
     check(e.stamped, `${name}: one env, made from its lock (${e.dir})`);

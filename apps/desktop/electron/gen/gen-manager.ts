@@ -115,7 +115,7 @@ import {
   makeVideoAwareRunner,
 } from './video-dispatch';
 import { preparedDir } from './weights-on-shelf';
-import { genWorkerHfEnv } from './worker-hf';
+import { adoptUserHubCopies, genWorkerHfEnv } from './worker-hf';
 
 const log = createLogger('desktop:gen');
 
@@ -440,8 +440,15 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
     run: async (job: GenJob, runOpts: Parameters<GenServiceClient['run']>[1]) => {
       const modelId = job.image?.modelId ?? job.audio?.modelId;
       const model = modelId === undefined ? undefined : getModel(modelId);
-      const release = holdHubRepos(model === undefined ? [] : hubReposOf(model));
+      const repos = model === undefined ? [] : hubReposOf(model);
+      const release = holdHubRepos(repos);
       try {
+        // A copy the old leak left in the user's own cache is cloned in, not fetched again.
+        const adopted = await adoptUserHubCopies(repos, {
+          onSkip: (repo, reason) =>
+            log.info('gen: not cloned from the user’s cache', { repo, reason }),
+        });
+        if (adopted.length > 0) log.info('gen: cloned from the user’s cache', { repos: adopted });
         return await client.run(job, runOpts);
       } finally {
         release();
