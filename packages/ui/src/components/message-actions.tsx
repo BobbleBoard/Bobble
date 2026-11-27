@@ -1,6 +1,7 @@
 import { clsx } from 'clsx';
 import type { HTMLAttributes, ReactNode } from 'react';
 import { forwardRef } from 'react';
+import { fullStamp, timeAgo, useMinuteClock } from '../time-ago.ts';
 import { Button, IconButton } from './button.tsx';
 import { useCopyFeedback } from './copy-button.tsx';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './dropdown-menu.tsx';
@@ -10,9 +11,12 @@ import {
   IconGauge,
   IconMore,
   IconPencil,
+  IconReadAloud,
   IconRefresh,
+  IconRewind,
   IconShare,
   IconSpeed,
+  IconStop,
   IconThumbDown,
   IconThumbUp,
 } from './icons.tsx';
@@ -20,8 +24,9 @@ import { Tooltip } from './tooltip.tsx';
 
 /*
  * Under-message action bar + footnotes (the user round-1 feedback #6). A row of
- * hover-revealed message controls (Copy / feedback / Retry / Edit / Share /
- * Context token count / "…" overflow) and small assistant-message footnotes
+ * hover-revealed message controls (Copy / Read aloud / feedback / Retry / Rewind /
+ * Edit / Share / Context token count / "…" overflow / when it was sent) and small
+ * assistant-message footnotes
  * (response speed, model name). Presentational — every action is opt-in via a
  * handler prop; drop the bar into MessageRow's `actions` slot for hover-reveal.
  */
@@ -37,6 +42,21 @@ export interface MessageActionsProps extends HTMLAttributes<HTMLDivElement> {
   onThumbsUp?: () => void;
   onThumbsDown?: () => void;
   onRetry?: () => void;
+  /**
+   * Rewind the chat to before the message this reply answered. The caller asks
+   * first (it removes everything after) and does the rewinding.
+   */
+  onRewind?: () => void;
+  /** Read the message aloud; while `reading`, the same control stops it. */
+  onReadAloud?: () => void;
+  reading?: boolean;
+  /**
+   * When the message was sent (ms since the epoch): "2 hours ago" in the bar, the
+   * whole date and time on hover.
+   */
+  timestamp?: number;
+  /** Where the time sits: after the controls (a reply) or before them (your own message). */
+  timePlacement?: 'start' | 'end';
   /** User messages only. */
   onEdit?: () => void;
   onShare?: () => void;
@@ -69,6 +89,11 @@ export const MessageActions = forwardRef<HTMLDivElement, MessageActionsProps>(
       onThumbsUp,
       onThumbsDown,
       onRetry,
+      onRewind,
+      onReadAloud,
+      reading = false,
+      timestamp,
+      timePlacement = 'end',
       onEdit,
       onShare,
       tokenCount,
@@ -84,8 +109,10 @@ export const MessageActions = forwardRef<HTMLDivElement, MessageActionsProps>(
     // Shared copy→check feedback (round-5 #21). The caller still owns the actual
     // clipboard write via onCopy; the hook just flips the glyph for ~2s.
     const { copied, copy } = useCopyFeedback();
+    const time = timestamp !== undefined ? <MessageTime at={timestamp} /> : null;
     return (
       <div ref={ref} className={clsx('pd-msg-action-bar', className)} {...rest}>
+        {timePlacement === 'start' ? time : null}
         {onCopy !== undefined ? (
           <Tooltip label={copied ? 'Copied' : 'Copy'}>
             <IconButton
@@ -99,6 +126,21 @@ export const MessageActions = forwardRef<HTMLDivElement, MessageActionsProps>(
               }}
             >
               {copied ? <IconCheck size={BAR_ICON} /> : <IconCopy size={BAR_ICON} />}
+            </IconButton>
+          </Tooltip>
+        ) : null}
+        {onReadAloud !== undefined ? (
+          <Tooltip label={reading ? 'Stop reading' : 'Read aloud'}>
+            <IconButton
+              size="sm"
+              variant="ghostMuted"
+              aria-label={reading ? 'Stop reading' : 'Read aloud'}
+              aria-pressed={reading}
+              data-reading={reading}
+              data-testid="msg-read-aloud"
+              onClick={onReadAloud}
+            >
+              {reading ? <IconStop size={BAR_ICON} /> : <IconReadAloud size={BAR_ICON} />}
             </IconButton>
           </Tooltip>
         ) : null}
@@ -130,6 +172,19 @@ export const MessageActions = forwardRef<HTMLDivElement, MessageActionsProps>(
           <Tooltip label="Retry">
             <IconButton size="sm" variant="ghostMuted" aria-label="Retry" onClick={onRetry}>
               <IconRefresh size={BAR_ICON} />
+            </IconButton>
+          </Tooltip>
+        ) : null}
+        {onRewind !== undefined ? (
+          <Tooltip label="Rewind to before your message">
+            <IconButton
+              size="sm"
+              variant="ghostMuted"
+              aria-label="Rewind"
+              data-testid="msg-rewind"
+              onClick={onRewind}
+            >
+              <IconRewind size={BAR_ICON} />
             </IconButton>
           </Tooltip>
         ) : null}
@@ -182,10 +237,23 @@ export const MessageActions = forwardRef<HTMLDivElement, MessageActionsProps>(
             <DropdownMenuContent align="start">{overflow}</DropdownMenuContent>
           </DropdownMenu>
         ) : null}
+        {timePlacement === 'end' ? time : null}
       </div>
     );
   },
 );
+
+/** "2 hours ago", and on hover "Nov 26, 2026, 6:57 PM". Kept current by one shared clock. */
+function MessageTime({ at }: { at: number }) {
+  const now = useMinuteClock();
+  return (
+    <Tooltip label={fullStamp(at)}>
+      <time className="pd-msg-time" dateTime={new Date(at).toISOString()} data-testid="msg-time">
+        {timeAgo(at, Math.max(now, Date.now()))}
+      </time>
+    </Tooltip>
+  );
+}
 
 export interface MessageFootnoteProps extends HTMLAttributes<HTMLSpanElement> {
   icon?: ReactNode;

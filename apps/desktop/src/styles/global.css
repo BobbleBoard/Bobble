@@ -2749,6 +2749,22 @@ h2.text-heading {
   filter: brightness(1.08);
 }
 
+/* The message a rewind goes back to before, quoted in its dialog (RewindDialog). */
+.pd-rewind-quote {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--pd-border-strong);
+  color: var(--pd-text-secondary);
+  font-size: var(--pd-font-size-body);
+  line-height: var(--pd-leading-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 /* The top-of-screen "a chat needs your input" banner (clickable → swap to it). */
 .pd-input-banner {
   animation: pd-input-banner-in 0.22s var(--pd-easing-standard);
@@ -2937,7 +2953,14 @@ h2.text-heading {
    Folded, the text stops at twelve drawn lines and fades out under its last two,
    on the chat's own eased ramp (.pd-scroll-fade-y), mirrored to the bottom. Show
    more / Show less is its own line under it, at the bubble's left: quiet, no
-   underline, darker when pointed at. */
+   underline, darker when pointed at.
+   TIGHTER (D39, the user 2026-11-26: "tighten fade out of 'show more' to the end of
+   the text above it … very little buffer, subtle fade effect and then button not
+   as much flat color border between"): the fade was two lines ramping to fully
+   clear, so the last line vanished into a blank band above the button. It is now
+   about one line, never all the way clear, and the button rises into the empty
+   leading under the last line, so it sits right under the letters. (Cutting that
+   leading off instead clipped the tail of a g.) */
 .pd-usermsg-fold {
   display: block;
 }
@@ -2945,25 +2968,28 @@ h2.text-heading {
   display: block;
 }
 .pd-usermsg-fold[data-folded] .pd-usermsg-body {
-  --pd-usermsg-fade: 2lh;
+  --pd-usermsg-fade: 1.3lh;
   max-height: 12lh;
   overflow: hidden;
   -webkit-mask-image: linear-gradient(
     to top,
-    transparent 0,
-    color-mix(in srgb, black 22%, transparent) calc(var(--pd-usermsg-fade) * 0.4),
+    color-mix(in srgb, black 16%, transparent) 0,
+    color-mix(in srgb, black 48%, transparent) calc(var(--pd-usermsg-fade) * 0.4),
     black var(--pd-usermsg-fade)
   );
   mask-image: linear-gradient(
     to top,
-    transparent 0,
-    color-mix(in srgb, black 22%, transparent) calc(var(--pd-usermsg-fade) * 0.4),
+    color-mix(in srgb, black 16%, transparent) 0,
+    color-mix(in srgb, black 48%, transparent) calc(var(--pd-usermsg-fade) * 0.4),
     black var(--pd-usermsg-fade)
   );
 }
 .pd-usermsg-more {
   display: block;
-  margin-top: 4px;
+  /* Up into the leading under the last line, and a tight line box of its own:
+     the two leadings were the band. */
+  margin-top: -0.2em;
+  line-height: 1.25;
   padding: 0;
   border: 0;
   background: none;
@@ -11030,18 +11056,18 @@ button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
 }
 /* Opening: the picture grows into place. On the picture INSIDE its slide, so the
    slide's own translateX (the step) is never replaced by the keyframe. */
-.pd-lightbox[data-state='entering'] .pd-lightbox-current img {
+.pd-lightbox[data-state="entering"] .pd-lightbox-current img {
   animation: pd-lightbox-grow-in 260ms var(--pd-easing-enter) both;
 }
-.pd-lightbox[data-state='entering'] .pd-lightbox-peek,
-.pd-lightbox[data-state='entering'] .pd-lightbox-foot {
+.pd-lightbox[data-state="entering"] .pd-lightbox-peek,
+.pd-lightbox[data-state="entering"] .pd-lightbox-foot {
   animation: pd-intro-fade 260ms var(--pd-easing-standard) both;
 }
 /* Closing: the same moves backwards, then it unmounts. */
-.pd-lightbox[data-state='closing'] {
+.pd-lightbox[data-state="closing"] {
   animation: pd-lightbox-dim-out 180ms var(--pd-easing-standard) both;
 }
-.pd-lightbox[data-state='closing'] .pd-lightbox-current img {
+.pd-lightbox[data-state="closing"] .pd-lightbox-current img {
   animation: pd-lightbox-shrink-out 180ms var(--pd-easing-standard) both;
 }
 @keyframes pd-lightbox-dim-in {

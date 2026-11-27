@@ -56,7 +56,13 @@ export function ClampedText({ text }: { text: string }) {
   // Opened, it stays foldable: only a long message offers to open.
   const long = open || tall || cutShort;
   return (
-    <span className="pd-usermsg-fold" data-folded={(long && !open) || undefined}>
+    <span
+      className="pd-usermsg-fold"
+      data-folded={(long && !open) || undefined}
+      /* Opening it keeps its top where it is and grows down (ChatThread's click
+         hold, D40); shutting it keeps the button under the pointer. */
+      data-expand-anchor={(long && !open) || undefined}
+    >
       <span ref={bodyRef} className="pd-usermsg-body whitespace-pre-wrap">
         {preview}
       </span>

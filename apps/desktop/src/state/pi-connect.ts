@@ -38,6 +38,7 @@ import {
 } from './pi-slice';
 import { UNSAVED_CHAT, usePresentStore } from './present-store';
 import { useProjectStore } from './project-store';
+import { forkEntryFor, rewoundBranches } from './rewind';
 import {
   AUTO_RESUME_DELAYS_MS,
   isResumePrompt,
@@ -2074,6 +2075,167 @@ async function rewindPiPast(
   // The first message of a chat carried the saved instructions; the branch
   // does not have it any more, so the next message carries them instead.
   if (body.startsWith('<user-instructions>')) armSessionInstructions();
+}
+
+/** How a rewind went: done, or why not, in words the dialog shows as they are. */
+export type RewindOutcome = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+
+/**
+ * REWIND: THE CHAT GOES BACK TO BEFORE ONE OF YOUR MESSAGES.
+ *
+ * The user (2026-11-26): "instead of the current 'retry' button make it a 'rewind'
+ * button that moves the latest user message back into the composer and removes up
+ * until there from context, literally rewinding, this requires a confirm from a
+ * popup". The thread asks (ChatThread's dialog) and puts the message back in the
+ * composer; this does the rewinding, and says why when it cannot.
+ *
+ * It is ⌘Z's take-back (unsendLastSend) for any message, not only the newest:
+ * a reply still running stops; pi forks its session at the message, which puts
+ * it on a branch of the chat that ends just before it, so the model's context
+ * holds nothing from the message on; and the thread drops the message and every
+ * turn after it. Unlike an edit, nothing is kept to switch back to (no ‹ 1 / 2 ›):
+ * the user asked for the turns to go.
+ *
+ * The thread is cut only once pi is on the branch. A rewind that failed must not
+ * show a chat the model still remembers in full.
+ */
+export async function rewindToMessage(messageId: string): Promise<RewindOutcome> {
+  const prior = unsending;
+  let release = (): void => undefined;
+  const run = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  // A send made meanwhile goes into the branch, after this (sendPrompt waits on it).
+  unsending = run;
+  try {
+    if (prior !== null) await prior.catch(() => undefined);
+    return await rewindNow(messageId);
+  } catch (error) {
+    console.error('[rewind] failed', error);
+    return { ok: false, reason: 'Something went wrong while rewinding, so nothing was removed.' };
+  } finally {
+    release();
+    if (unsending === run) unsending = null;
+  }
+}
+
+async function rewindNow(messageId: string): Promise<RewindOutcome> {
+  const indexOf = (): number =>
+    usePiStore.getState().messages.findIndex((m) => m.id === messageId && m.kind === 'user');
+  if (indexOf() < 0) return { ok: false, reason: 'That message is no longer in this chat.' };
+
+  // A reply still running stops first. What it draws on its way out is cut below.
+  const busy = usePiStore.getState();
+  if (busy.agent.isStreaming || busy.promptInFlight) {
+    await window.piDesktop.invoke('pi:abort', undefined).catch(() => undefined);
+    await turnEnded(4000);
+  }
+  // pi has to be on THIS chat; one that finished in the background is moved here.
+  await ensurePiOnViewedSession();
+  const viewed = usePiStore.getState().session?.sessionFile ?? null;
+  const state = await getPiState().catch(() => null);
+  const piFile = state?.success === true ? (state.state?.sessionFile ?? null) : null;
+  if (piFile === null) {
+    return { ok: false, reason: 'The chat engine is not running. Try again in a moment.' };
+  }
+  if (viewed !== piFile) {
+    return {
+      ok: false,
+      reason: 'Another chat is still working. Rewind this one once that chat has finished.',
+    };
+  }
+
+  const at = indexOf();
+  if (at < 0) return { ok: false, reason: 'That message is no longer in this chat.' };
+  const thread = usePiStore.getState().messages;
+  const target = thread[at];
+  if (target === undefined || target.kind !== 'user') {
+    return { ok: false, reason: 'That message is no longer in this chat.' };
+  }
+  const newest = !thread.slice(at + 1).some((m) => m.kind === 'user');
+  const listed = await window.piDesktop.invoke('pi:get-fork-messages', undefined);
+  if (!listed.success) {
+    return { ok: false, reason: 'The chat engine did not answer. Try again in a moment.' };
+  }
+  let entryId = forkEntryFor(listed.messages, thread, at);
+  // A picture sent alone with no file to name: pi's list cannot name it, its file can.
+  if (entryId === null && newest && (target.agentText ?? target.text).trim() === '') {
+    entryId = (await newestTextlessUserEntry(piFile))?.entryId ?? null;
+  }
+  // pi never recorded it (a send that never reached it): only the newest message
+  // can be that, and then the model has nothing of it to forget.
+  if (entryId === null && !newest) {
+    return {
+      ok: false,
+      reason: "This message is not in the chat's saved history, so nothing was removed.",
+    };
+  }
+
+  let branch: string | null = piFile;
+  if (entryId !== null) {
+    const forked = await window.piDesktop.invoke('pi:fork', { entryId });
+    if (!forked.success || forked.cancelled === true) {
+      return {
+        ok: false,
+        reason: 'The chat engine could not rewind this chat. Nothing was removed.',
+      };
+    }
+    const after = await getPiState().catch(() => null);
+    branch = after?.success === true ? (after.state?.sessionFile ?? null) : null;
+  }
+
+  // The thread, cut where pi now ends.
+  const now = usePiStore.getState().messages;
+  const cutAt = now.findIndex((m) => m.id === messageId);
+  const kept = cutAt < 0 ? now : now.slice(0, cutAt);
+  const keptIds = new Set(kept.map((m) => m.id));
+  const goneIds = new Set((cutAt < 0 ? [] : now.slice(cutAt)).map((m) => m.id));
+  const ordinal = kept.filter((m) => m.kind === 'user').length;
+  /* What the stopped reply still draws arrives after the cut and goes too; a NEW
+     message sent meanwhile is the user's and stays (it waited for this). */
+  const recut = (): void =>
+    usePiStore.setState((s) => ({
+      messages: s.messages.filter(
+        (m) => keptIds.has(m.id) || (m.kind === 'user' && !goneIds.has(m.id)),
+      ),
+    }));
+  if (lastSend !== null && goneIds.has(lastSend.echoId)) lastSend = null;
+  if (usePiStore.getState().pausedChat !== null) {
+    cancelAutoResume();
+    usePiStore.setState({ pausedChat: null });
+  }
+  usePiStore.setState((s) => ({
+    branches: rewoundBranches(s.branches, ordinal, branch !== piFile ? branch : null),
+    promptInFlight: false,
+    runningToolCalls: [],
+    toolOutputPartials: {},
+    ...(branch !== null && branch !== piFile
+      ? { session: { ...s.session, sessionFile: branch } }
+      : {}),
+  }));
+  recut();
+  if (branch !== null && branch !== piFile) {
+    usePresentStore
+      .getState()
+      .carry(piFile, branch, (anchor) => anchor === null || keptIds.has(anchor));
+    /* Back to before the FIRST message: pi writes that branch as a new chat with no
+       link to the old one, so the sidebar would list the old chat beside it, the
+       rewind undone in all but name. The old file goes through the app's delete
+       path, as ⌘Z's take-back of a first message does (rewindPiPast). */
+    if (ordinal === 0) {
+      useDeletedChats.getState().hide([piFile]);
+      void deleteChat(piFile)
+        .then((res) => {
+          if (!res.ok) useDeletedChats.getState().restore([piFile]);
+        })
+        .catch(() => useDeletedChats.getState().restore([piFile]));
+    }
+  }
+  // The first message carried the saved instructions; the next one carries them now.
+  if (ordinal === 0) armSessionInstructions();
+  // A late event from the stopped reply, one frame on.
+  setTimeout(recut, 0);
+  return { ok: true };
 }
 
 /** Switch the visible transcript to another fork branch and keep pi's active

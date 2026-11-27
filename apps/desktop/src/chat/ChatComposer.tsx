@@ -82,6 +82,7 @@ import { PASTE_AS_FILE_MIN_CHARS } from './composer/paste-files';
 import type { PillData } from './composer/pill-node';
 import { QuoteCard, QuoteReply } from './composer/QuoteCard';
 import { useQuoteStore } from './composer/quote-store';
+import { useRefillStore } from './composer/refill-store';
 import { type AcToken, EMPTY_TOKEN } from './composer/tokens';
 import { claimsUndoForUnsend, isUndoKey, UNSEND_WINDOW_MS } from './composer/unsend-gesture';
 import { useComposerDraft } from './composer/use-composer-draft';
@@ -839,6 +840,22 @@ export function ChatComposer({
     apiRef.current?.focus();
   }, [pendingQuotes]);
   const replyQuote = attachments.find((a) => a.id === replyTo && a.kind === 'quote');
+
+  /*
+   * A REWOUND MESSAGE COMES BACK (Rewind, ChatThread): its words in the box and what
+   * went with it above them, as before it was sent. Anything already typed here is
+   * kept, after it.
+   */
+  const refill = useRefillStore((s) => s.pending);
+  useEffect(() => {
+    if (refill === null) return;
+    useRefillStore.getState().clear();
+    const typed = apiRef.current?.text() ?? textRef.current;
+    const next = typed.trim() === '' ? refill.text : `${refill.text}\n\n${typed}`;
+    apiRef.current?.setText(next);
+    setAttachments((prev) => [...refill.attachments.map((a) => ({ ...a })), ...prev]);
+    apiRef.current?.focus();
+  }, [refill]);
 
   // Drain files dropped on the window-level fullscreen overlay (#A8b) into our
   // attachment list, then clear the hand-off store.

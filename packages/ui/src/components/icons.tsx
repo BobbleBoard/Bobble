@@ -102,9 +102,11 @@ import ThumbsDownIcon from '@hugeicons/core-free-icons/ThumbsDownIcon';
 import ThumbsUpIcon from '@hugeicons/core-free-icons/ThumbsUpIcon';
 import Tick02Icon from '@hugeicons/core-free-icons/Tick02Icon';
 import TranslateIcon from '@hugeicons/core-free-icons/TranslateIcon';
+import UndoIcon from '@hugeicons/core-free-icons/UndoIcon';
 import Upload04Icon from '@hugeicons/core-free-icons/Upload04Icon';
 import Video01Icon from '@hugeicons/core-free-icons/Video01Icon';
 import ViewIcon from '@hugeicons/core-free-icons/ViewIcon';
+import VolumeHighIcon from '@hugeicons/core-free-icons/VolumeHighIcon';
 import { clsx } from 'clsx';
 import { type CSSProperties, createElement, type ReactNode, type SVGProps } from 'react';
 import { GLYPHS, type GlyphName } from './glyph';
@@ -452,6 +454,16 @@ export function IconPlay(props: IconProps) {
 /** Stop. */
 export function IconStop(props: IconProps) {
   return <Huge icon={StopIcon} {...props} />;
+}
+
+/** Read aloud: a speaker with its sound. */
+export function IconReadAloud(props: IconProps) {
+  return <Huge icon={VolumeHighIcon} {...props} />;
+}
+
+/** Rewind: the arrow turning back, as an undo is drawn. */
+export function IconRewind(props: IconProps) {
+  return <Huge icon={UndoIcon} {...props} />;
 }
 
 /** Pause. */

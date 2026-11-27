@@ -47,7 +47,7 @@ import { IconWarning } from '../settings/icons';
 import { useCanvasStore } from '../state/canvas-store';
 import { useCorpStore } from '../state/corp-store';
 import { useLlmStore } from '../state/llm-store';
-import { forkAndReprompt, switchBranch } from '../state/pi-connect';
+import { forkAndReprompt, rewindToMessage, switchBranch } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
 import {
   isInlinePresented,
@@ -71,6 +71,7 @@ import { draftAttachmentsOf } from './composer/drop-to-draft';
 import { isImageFile } from './composer/incoming-files';
 import { PASTE_AS_FILE_MIN_CHARS, pastedFiles } from './composer/paste-files';
 import { QuoteCard } from './composer/QuoteCard';
+import { useRefillStore } from './composer/refill-store';
 import { corpChatView, corpWorkingLabel } from './corp/corp-thread-view';
 import { ThreadStatusIndicator } from './HarnessStatus';
 import { HeldSendCard } from './HeldSendCard';
@@ -79,7 +80,10 @@ import { effectiveToolName } from './long-job';
 import { MedicalNotice } from './MedicalNotice';
 import { MessageErrorBoundary } from './MessageErrorBoundary';
 import { ArrivingPresentCard, PresentedInline } from './PresentedInline';
+import { type RewindAsk, RewindDialog } from './RewindDialog';
+import { canReadAloud, stopReading, toggleReadAloud, useReadAloud } from './read-aloud';
 import { replyTokensPerSecond } from './reply-speed';
+import { refillFrom } from './rewind-refill';
 import { awaitingReplyAfterLatestTurn, sentAttachmentsPrefilling } from './sent-prefill';
 import { ThreadMedia } from './ThreadMedia';
 import { followToLatest, useThreadFollow } from './thread-follow';
@@ -137,6 +141,11 @@ function groupPlainText(group: AssistantMsg[]): string {
       .map((b) => (typeof b.text === 'string' ? b.text : ''))
       .join('')
   );
+}
+
+/** When a reply was written: its last step's time (a long turn ends well after it starts). */
+function replyTime(group: AssistantMsg[]): number {
+  return group.at(-1)?.timestamp ?? group[0]?.timestamp ?? 0;
 }
 
 /** One rendered row in the thread. */
@@ -528,6 +537,62 @@ export function ChatThread() {
       }
     }
   };
+  /*
+   * REWIND (the user, 2026-11-26), in place of Retry on the bar under a reply: the
+   * chat goes back to before the message this reply answered, and the message goes
+   * back into the composer. Asked first (RewindDialog); pi-connect rewindToMessage
+   * does the rewinding and the thread is cut only once it has.
+   */
+  const [rewindAsk, setRewindAsk] = useState<RewindAsk | null>(null);
+  const [rewinding, setRewinding] = useState(false);
+  const [rewindProblem, setRewindProblem] = useState<string | null>(null);
+  const askRewind = (firstAssistantId: string) => {
+    const idx = messages.findIndex((m) => m.id === firstAssistantId);
+    for (let i = idx - 1; i >= 0; i--) {
+      const m = messages[i];
+      if (m?.kind !== 'user') continue;
+      const refill = refillFrom(m);
+      const live = usePiStore.getState();
+      setRewindProblem(null);
+      setRewindAsk({
+        userId: m.id,
+        preview:
+          refill.text.trim() !== ''
+            ? refill.text
+            : refill.attachments.map((a) => a.name).join(', '),
+        later: messages.slice(i + 1).filter((x) => x.kind === 'user').length,
+        busy: live.agent.isStreaming || live.promptInFlight,
+      });
+      return;
+    }
+  };
+  const confirmRewind = async () => {
+    const ask = rewindAsk;
+    if (ask === null || rewinding) return;
+    const message = messages.find((m): m is UserMsg => m.id === ask.userId && m.kind === 'user');
+    if (message === undefined) {
+      setRewindAsk(null);
+      return;
+    }
+    // Read before the cut: the message leaves the thread with the rewind.
+    const refill = refillFrom(message);
+    setRewinding(true);
+    const out = await rewindToMessage(message.id);
+    setRewinding(false);
+    if (!out.ok) {
+      setRewindProblem(out.reason);
+      return;
+    }
+    setRewindAsk(null);
+    useRefillStore.getState().put(refill);
+  };
+
+  // Read aloud: one reply at a time; leaving the chat stops it.
+  const readingId = useReadAloud((s) => s.reading);
+  const viewedFile = usePiStore((s) => s.session?.sessionFile ?? null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the chat changing is the trigger.
+  useEffect(() => () => stopReading(), [viewedFile]);
+
   // Inline edit (round-3 #A9): clicking Edit flips THAT user bubble into an
   // editable textarea (EditableMessage). Saving FORKS a new pi branch at that
   // message (pi:fork/pi:get-fork-messages) and streams the edited turn into it,
@@ -676,9 +741,15 @@ export function ChatThread() {
     if (!(toggle instanceof HTMLElement) || scrollRef.current?.contains(toggle) !== true) return;
     pinnedRef.current = false;
     intentRef.current = 'up';
+    /* A toggle can name what stays put instead of itself: a folded message's Show
+       more sits at its foot, and holding THAT made the text grow upward, off the
+       top of the screen (the user, 2026-11-26, D40: "keep the top of the screen
+       visible at the top of the screen and push things down"). Opening holds the
+       message's top; shutting holds the button, under the pointer. */
+    const anchor = toggle.closest<HTMLElement>('[data-expand-anchor]') ?? toggle;
     holdRef.current = {
-      el: toggle,
-      top: toggle.getBoundingClientRect().top,
+      el: anchor,
+      top: anchor.getBoundingClientRect().top,
       until: performance.now() + 800,
     };
     const tick = () => {
@@ -971,6 +1042,13 @@ export function ChatThread() {
           overview once closed (the user, 2026-11-23). */}
       {/* The file picker "Add files" opens while editing a message. Hidden and
           always mounted, so the click that opens it stays a user gesture. */}
+      <RewindDialog
+        ask={rewindAsk}
+        working={rewinding}
+        problem={rewindProblem}
+        onCancel={() => setRewindAsk(null)}
+        onConfirm={() => void confirmRewind()}
+      />
       <input
         ref={editFileInput}
         type="file"
@@ -1257,6 +1335,8 @@ export function ChatThread() {
                         <MessageActions
                           onCopy={() => copyText(message.text)}
                           onEdit={() => beginEdit(message)}
+                          {...(message.timestamp > 0 ? { timestamp: message.timestamp } : {})}
+                          timePlacement="start"
                         />
                       }
                       className={attached.text.length > 0 ? undefined : 'items-end'}
@@ -1299,7 +1379,17 @@ export function ChatThread() {
                     actions={
                       <MessageActions
                         onCopy={() => copyText(groupPlainText(group))}
-                        onRetry={() => retryFrom(first.id)}
+                        /* Read aloud and the time once the reply is written. */
+                        {...(!streaming && canReadAloud()
+                          ? {
+                              onReadAloud: () => toggleReadAloud(first.id, groupPlainText(group)),
+                              reading: readingId === first.id,
+                            }
+                          : {})}
+                        onRewind={() => askRewind(first.id)}
+                        {...(!streaming && replyTime(group) > 0
+                          ? { timestamp: replyTime(group) }
+                          : {})}
                         /* No context chip. The user: "remove the context used one, just
                          keep the copy reload and toks/s". It was also the least
                          trustworthy number on the row — a whole-conversation
