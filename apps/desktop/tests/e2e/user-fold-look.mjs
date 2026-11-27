@@ -216,8 +216,10 @@ try {
       `Show more sits at the bubble's left (${r1?.fromLeft} from left, ${r1?.fromRight} from right)`,
     );
     check(
-      r1 !== null && (r1.belowText ?? -1) >= 0,
-      'and below the text, its own line at the bottom',
+      // D39 lifts it into the empty leading under the last line (-0.2em), so it can
+      // start a few px above the text box's edge; it is still its own line.
+      r1 !== null && (r1.belowText ?? -99) >= -4,
+      `and below the text, its own line at the bottom (${r1?.belowText}px)`,
     );
     check(r1?.mask !== null, 'the folded text fades out at the bottom');
     check(r1?.underline === 'none' && r2?.underline === 'none', 'no underline, at rest or hovered');
