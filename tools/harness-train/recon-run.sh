@@ -8,6 +8,11 @@
 # RECON_BOX (ssh host of the shared model server; when set, BOBBLE_PRIORITY is raised in
 # its ~/Desktop/communication for the run so the other session yields).
 #
+# RECON_LOCK (default heavy): the machine-wide lock class the run holds. MEASURED 2026-11-27:
+# under `probe` (three at once) two other sessions' runs collided and the freeze guard killed
+# both; a film run is two to three hours of renders, so it takes `heavy` and every model run
+# of every session takes turns with it (heavy also waits for AC power and is paused on battery).
+#
 # Each run: one natural turn (RECON_ONE_TURN=1), headed, stopped when that turn ends; the
 # session and the home's path are kept, then recon-score.py writes scorecard.json,
 # final.mp4 and sheet.jpg. Runs go one after another: one heavy thing on the Mac at a time.
@@ -57,7 +62,7 @@ while [ $# -ge 2 ]; do
       RECON_ONE_TURN=1 TEACH=1 ENGINE=auto TASKS="$task" MODEL=remote:box-flashnext \
         TASK_FILE=tools/harness-train/tasks/reconstruct.jsonl REMOTE_MODELS="$RECON_REMOTE_MODELS" \
         HEADED=1 PI_DIAG_PROMPTS="$OUT/prompts.jsonl" PI_E2E_KEEP_HOME=1 SHOT_DIR="$OUT" \
-        node scripts/with-lock.mjs probe -- node apps/desktop/tests/e2e/deep-tasks-probe.mjs > "$OUT/probe.log" 2>&1
+        node scripts/with-lock.mjs "${RECON_LOCK:-heavy}" -- node apps/desktop/tests/e2e/deep-tasks-probe.mjs > "$OUT/probe.log" 2>&1
     echo "exit $?" >> "$OUT/probe.log"
   ) &
   pid=$!
