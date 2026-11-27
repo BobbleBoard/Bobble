@@ -297,6 +297,7 @@ async function openSettings(id: PermissionId): Promise<boolean> {
       guide: () => toggleGuiding(id),
     },
     paneLabel(id),
+    stepOf(id),
   );
   return true;
 }

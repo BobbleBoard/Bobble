@@ -10,7 +10,7 @@
  *   on the pane       → Bobble's switch when off; ⓘ for Bobble on the Override
  *                       pane; + when Bobble is not listed; when Bobble's switch
  *                       is on and Bobble still does not have it, it is a grant
- *                       for an older copy: −, then +.
+ *                       for another copy (older or a test build): −, then +.
  *
  * Nothing at all while anything modal is up (a sheet, a password prompt) or
  * System Settings is not in front: the person's own dialogs are never drawn on.
@@ -101,6 +101,9 @@ export function planGuide(
   if (r.running !== true || r.window !== true) {
     return { boxes: [], say: 'Open System Settings to be guided.', done: false };
   }
+  if (granted) {
+    return { boxes: [], say: `${appName} is on. You can close System Settings.`, done: true };
+  }
   if (r.blocked === true) {
     return {
       boxes: [],
@@ -151,14 +154,6 @@ export function planGuide(
   const remove = find('remove');
   const row = t.find((x) => x.kind === 'row');
 
-  if (granted) {
-    return {
-      boxes:
-        toggle?.visible === true ? [{ frame: pad(toggle.frame), label: `${appName} is on` }] : [],
-      say: `${appName} is on. You can close System Settings.`,
-      done: true,
-    };
-  }
   if (toggle !== undefined && toggle.on !== true) {
     if (!toggle.visible)
       return { boxes: [], say: `Scroll the list to ${appName}, then switch it on.`, done: false };
@@ -169,7 +164,7 @@ export function planGuide(
     };
   }
   if (toggle !== undefined && toggle.on === true) {
-    // On in the list, yet Bobble does not have it: the switch is an older copy's.
+    // On in the list, yet Bobble does not have it: the switch is another copy's.
     const boxes: GuideBox[] = [];
     if (row?.visible === true) boxes.push({ frame: pad(row.frame), label: `1. Select ${appName}` });
     if (remove !== undefined) boxes.push({ frame: pad(remove.frame, 6), label: '2. Click −' });
@@ -177,7 +172,7 @@ export function planGuide(
       boxes.push({ frame: pad(add.frame, 6), label: `3. Click +, choose ${appName}` });
     return {
       boxes,
-      say: `This ${appName} is switched on for an older copy. Select it, click −, then click + and choose ${appName} in Applications. Or use “On, but still not working?”.`,
+      say: `This ${appName} is switched on for another copy (an older or test build). Select it, click −, then click + and choose ${appName} in Applications. Or use “On, but still not working?”.`,
       done: false,
     };
   }

@@ -76,8 +76,8 @@ export function guideSay(id: PermissionId, text: string | null, guiding: boolean
 
 /**
  * Beside System Settings' window rather than across the bottom of the screen:
- * right of it when there is room, else left, its bottom edge level with the
- * window's. Once placed it stays, unless the window moves.
+ * right of it when there is room, else left, below or above; with no room
+ * around it, the screen corner that covers the least of it.
  */
 export function placeGuideBeside(frame: { x: number; y: number; w: number; h: number }): void {
   if (current === null || current.win.isDestroyed()) return;
@@ -90,16 +90,38 @@ export function placeGuideBeside(frame: { x: number; y: number; w: number; h: nu
   }).workArea;
   const b = win.getBounds();
   const gap = 10;
-  let x: number;
-  if (frame.x + frame.w + gap + b.width <= area.x + area.width) x = frame.x + frame.w + gap;
-  else if (frame.x - gap - b.width >= area.x) x = frame.x - gap - b.width;
-  else return; // no room beside it: stay at the bottom of the screen
-  const y = Math.max(
-    area.y,
-    Math.min(frame.y + frame.h - b.height, area.y + area.height - b.height),
-  );
-  if (Math.abs(b.x - x) > 2 || Math.abs(b.y - y) > 2) {
-    win.setBounds({ x: Math.round(x), y: Math.round(y), width: b.width, height: b.height });
+  const right = area.x + area.width;
+  const bottom = area.y + area.height;
+  // Beside it, then below, then above: anywhere but over it.
+  const spots: Array<{ x: number; y: number }> = [
+    { x: frame.x + frame.w + gap, y: frame.y + frame.h - b.height },
+    { x: frame.x - gap - b.width, y: frame.y + frame.h - b.height },
+    { x: frame.x + frame.w - b.width, y: frame.y + frame.h + gap },
+    { x: frame.x + frame.w - b.width, y: frame.y - gap - b.height },
+  ];
+  const fits = (p: { x: number; y: number }) =>
+    p.x >= area.x && p.y >= area.y && p.x + b.width <= right && p.y + b.height <= bottom;
+  let spot = spots.find(fits);
+  if (spot === undefined) {
+    // No room around it: the screen corner farthest from it, overlapping as little as can be.
+    const corners = [
+      { x: area.x + gap, y: bottom - b.height - gap },
+      { x: right - b.width - gap, y: bottom - b.height - gap },
+      { x: area.x + gap, y: area.y + gap },
+      { x: right - b.width - gap, y: area.y + gap },
+    ];
+    const overlap = (p: { x: number; y: number }) =>
+      Math.max(0, Math.min(p.x + b.width, frame.x + frame.w) - Math.max(p.x, frame.x)) *
+      Math.max(0, Math.min(p.y + b.height, frame.y + frame.h) - Math.max(p.y, frame.y));
+    spot = corners.reduce((best, c) => (overlap(c) < overlap(best) ? c : best));
+  }
+  if (Math.abs(b.x - spot.x) > 2 || Math.abs(b.y - spot.y) > 2) {
+    win.setBounds({
+      x: Math.round(spot.x),
+      y: Math.round(spot.y),
+      width: b.width,
+      height: b.height,
+    });
   }
 }
 
@@ -122,6 +144,7 @@ export function openGuide(
   state: PermissionState,
   actions: GuideActions,
   paneLabel: string = PERMISSIONS[id].pane,
+  step: FlowStep = state === 'granted' ? 'done' : 'settings',
 ): void {
   closeGuide();
   const area = screen.getPrimaryDisplay().workArea;
@@ -169,6 +192,7 @@ export function openGuide(
     needsRestart: info.needsRestart,
     canReset: info.tccService !== null,
     state,
+    step,
   };
   void win
     .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(GUIDE_HTML)}`)
@@ -257,7 +281,7 @@ ol{margin:0;padding-left:18px;color:var(--muted)}li{margin:1px 0}
       document.getElementById('title').textContent='Switch on Bobble in '+c.pane;
       var ol=document.getElementById('steps'); ol.innerHTML='';
       c.steps.forEach(function(x){var li=document.createElement('li'); li.textContent=x; ol.appendChild(li);});
-      render(c.state, c.state==='granted' ? (c.needsRestart?'restart':'done') : 'settings');
+      render(c.state, c.step);
     },
     update:function(u){ render(u.state, u.step); },
     say:function(text, guiding){

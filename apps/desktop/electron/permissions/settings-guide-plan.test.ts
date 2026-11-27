@@ -78,7 +78,7 @@ describe('what to box in System Settings', () => {
     expect(p.boxes[0]?.label).toBe('Click +, then choose Bobble');
   });
 
-  it('a switch that is on while Bobble lacks the grant is an older copy: select, −, +', () => {
+  it('a switch that is on while Bobble lacks the grant is another copy’s: select, −, +', () => {
     const p = planGuide(
       'microphone',
       reading({
@@ -101,6 +101,16 @@ describe('what to box in System Settings', () => {
       false,
     );
     expect(p.boxes[0]?.label).toBe('Open Bobble’s details');
+  });
+
+  it('says done and points at nothing once Bobble has it, wherever Settings is', () => {
+    const p = planGuide(
+      'full-disk-access',
+      reading({ title: 'Privacy & Security', targets: [at('navigator')] }),
+      true,
+    );
+    expect(p.done).toBe(true);
+    expect(p.boxes).toEqual([]);
   });
 
   it('says it is done once Bobble has it', () => {
