@@ -4,7 +4,7 @@
  * agnostic. It routes by `job.backend`:
  *
  *   - `comfyui` → the persistent-server {@link ComfyClient} adapter;
- *   - everything else (`mflux` / `mlx-audio` / `triposr` / `trellis`) → the
+ *   - everything else (`mflux` / `mlx-audio`) → the
  *     process-per-job {@link GenServiceClient} uv worker.
  *
  * Both runners share the exact same `run(job, opts) → GenOutput[]` shape, so the

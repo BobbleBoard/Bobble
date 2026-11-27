@@ -17,7 +17,7 @@
  *   - Self-contained: it re-declares its own plain types instead of importing
  *     @bobble/gen-service (which is not yet an apps/desktop dependency — the
  *     app-wiring lane adds that). Pack ids intentionally MATCH the gen-service
- *     catalog ids (`ltx-2`, `ace-step`, …) so the app maps a catalog entry to its
+ *     catalog ids (`ltx-2.5-distilled`, `stable-audio-3-music`, …) so the app maps a catalog entry to its
  *     download pack by id.
  *
  * THE FOUR-STEP FLOW (round-13 §4):
@@ -112,68 +112,45 @@ export const COMFY_RUNTIME_PACK: ComfyPack = {
 
 /** The installable ComfyUI model packs. Ids match the gen-service catalog. Each
  * `commercialUse:false` pack is EULA-gated (LTX-2 Community, Stability-Community).
- * `ltx-2-22b` is intentionally ABSENT — it is `runsLocally:false` and routes to a
- * remote ComfyUI, so it is not a local download pack. */
+ * Only the current model of each kind (2026-11-27): the FLUX.1-dev GGUF, LTX-Video
+ * 2B, LTX-2, ACE-Step and Stable Audio Open packs went with their catalog rows. */
 export const COMFY_MODEL_PACKS: readonly ComfyPack[] = [
   {
-    id: 'flux1-dev-gguf',
-    label: 'FLUX.1-dev GGUF Q6_K (advanced image)',
+    id: 'ltx-2.5-distilled',
+    label: 'LTX-2.5 22B distilled GGUF stack (video + audio)',
     kind: 'model',
-    sizeGB: 10,
-    honesty: 'measured',
-    license: 'apache-2.0',
-    commercialUse: true,
-    unlocks: ['flux1-dev-gguf'],
-    targetSubdir: 'unet',
-    source: 'city96/FLUX.1-dev-gguf',
-  },
-  {
-    id: 'ltx-video-2b-distilled',
-    label: 'LTX-Video 2B distilled GGUF (fast video)',
-    kind: 'model',
-    sizeGB: 8,
+    // Q2_K transformer 7.3 + int8 Gemma encoder 15.4 + video and audio VAEs 1.8.
+    sizeGB: 25,
     honesty: 'measured',
     license: 'ltx-2-community',
     commercialUse: false,
-    unlocks: ['ltx-video-2b-distilled'],
-    targetSubdir: 'checkpoints',
-    source: 'Lightricks/LTX-Video',
+    unlocks: ['ltx-2.5-distilled'],
+    targetSubdir: 'diffusion_models',
+    source: 'Lightricks/LTX-2.5',
   },
   {
-    id: 'ltx-2',
-    label: 'LTX-2 distilled GGUF stack (default video)',
+    id: 'stable-audio-3-music',
+    label: 'Stable Audio 3 small (music + sound effects)',
     kind: 'model',
-    sizeGB: 24,
-    honesty: 'projected',
-    license: 'ltx-2-community',
-    commercialUse: false,
-    unlocks: ['ltx-2'],
-    targetSubdir: 'checkpoints',
-    source: 'Lightricks/LTX-2',
-  },
-  {
-    id: 'ace-step',
-    label: 'ACE-Step (music/SFX)',
-    kind: 'model',
-    sizeGB: 7,
-    honesty: 'measured',
-    license: 'apache-2.0',
-    commercialUse: true,
-    unlocks: ['ace-step'],
-    targetSubdir: 'checkpoints',
-    source: 'ACE-Step/ACE-Step',
-  },
-  {
-    id: 'stable-audio-open',
-    label: 'Stable Audio Open 1.0 (SFX)',
-    kind: 'model',
-    sizeGB: 5,
+    sizeGB: 3.2,
     honesty: 'measured',
     license: 'stability-community',
     commercialUse: false,
-    unlocks: ['stable-audio-open'],
+    unlocks: ['stable-audio-3-music', 'stable-audio-3-sfx'],
     targetSubdir: 'checkpoints',
-    source: 'stabilityai/stable-audio-open-1.0',
+    source: 'Comfy-Org/stable-audio-3',
+  },
+  {
+    id: 'trellis2-comfy',
+    label: 'TRELLIS.2 on ComfyUI (3D; Pixal3D builds on it)',
+    kind: 'model',
+    sizeGB: 7.9,
+    honesty: 'measured',
+    license: 'mit',
+    commercialUse: true,
+    unlocks: ['trellis2-comfy', 'pixal3d-comfy'],
+    targetSubdir: 'diffusion_models',
+    source: 'Comfy-Org/TRELLIS.2',
   },
 ];
 
@@ -207,21 +184,19 @@ export const DISK_FOOTPRINT: readonly DiskFootprintRow[] = [
     honesty: 'projected',
     viaComfy: true,
   },
-  { component: 'FLUX GGUF Q6 (advanced image)', sizeGB: 10, honesty: 'measured', viaComfy: true },
   {
-    component: 'LTX distilled stack (default video)',
-    sizeGB: 24,
-    honesty: 'projected',
-    viaComfy: true,
-  },
-  {
-    component: 'LTX-Video 2B distilled (fast video)',
-    sizeGB: 8,
+    component: 'LTX-2.5 distilled stack (video + audio)',
+    sizeGB: 25,
     honesty: 'measured',
     viaComfy: true,
   },
-  { component: 'ACE-Step (music)', sizeGB: 7, honesty: 'measured', viaComfy: true },
-  { component: 'Stable Audio Open (SFX)', sizeGB: 5, honesty: 'measured', viaComfy: true },
+  {
+    component: 'Stable Audio 3 small (music + SFX)',
+    sizeGB: 3.2,
+    honesty: 'measured',
+    viaComfy: true,
+  },
+  { component: 'TRELLIS.2 (ComfyUI, 3D)', sizeGB: 7.9, honesty: 'measured', viaComfy: true },
   {
     component: 'trellis2-mlx weights (3D — MLX worker, NOT ComfyUI)',
     sizeGB: 15,
@@ -229,20 +204,14 @@ export const DISK_FOOTPRINT: readonly DiskFootprintRow[] = [
     viaComfy: false,
   },
   {
-    component: 'mflux image · Qwen-Image (uv worker, NOT ComfyUI)',
-    sizeGB: 24,
+    component: 'mflux image · Qwen-Image 2.1 (uv worker, NOT ComfyUI)',
+    sizeGB: 15,
     honesty: 'measured',
     viaComfy: false,
   },
   {
     component: 'mflux image · FLUX.2 klein (uv worker, NOT ComfyUI)',
     sizeGB: 4.3,
-    honesty: 'measured',
-    viaComfy: false,
-  },
-  {
-    component: 'mflux image · Z-Image (uv worker, NOT ComfyUI)',
-    sizeGB: 3.5,
     honesty: 'measured',
     viaComfy: false,
   },

@@ -169,13 +169,7 @@ export function paceLabel(speed: number): string {
 }
 
 /** Speech models that copy a voice from a clip, best first. */
-export const CLONE_MODELS = [
-  'qwen3-tts-1.7b',
-  'qwen3-tts-0.6b',
-  'moss-tts-local-1.7b',
-  'dia-1.6b',
-  'moss-ttsd-8b',
-] as const;
+export const CLONE_MODELS = ['qwen3-tts-1.7b', 'qwen3-tts-0.6b', 'moss-ttsd-8b'] as const;
 
 /** The model the built-in voices belong to. */
 export const PRESET_VOICE_MODEL = 'kokoro-82m';
@@ -187,9 +181,7 @@ interface CatalogLike {
 }
 
 function speechModels(catalog: readonly CatalogLike[]): CatalogLike[] {
-  return catalog.filter(
-    (m) => (m.backend === 'mlx-audio' || m.backend === 'torch-tts') && m.reserved !== true,
-  );
+  return catalog.filter((m) => m.backend === 'mlx-audio' && m.reserved !== true);
 }
 
 /**
@@ -629,10 +621,7 @@ export function soundModelFor(
 ): string {
   if (chosen !== '') return chosen;
   const comfy = catalog.filter((m) => m.backend === 'comfyui' && m.reserved !== true);
-  const wanted =
-    kind === 'sfx'
-      ? ['stable-audio-3-sfx', 'stable-audio-open-small', 'stable-audio-open']
-      : ['stable-audio-3-music', 'ace-step', 'stable-audio-open'];
+  const wanted = kind === 'sfx' ? ['stable-audio-3-sfx'] : ['stable-audio-3-music'];
   for (const id of wanted) if (comfy.some((m) => m.id === id)) return id;
   return comfy[0]?.id ?? '';
 }

@@ -85,7 +85,7 @@ export interface GenBridgeResponse {
 /** Params for the `generate` method (image modality, phase 1). */
 export interface GenerateImageParams {
   readonly prompt: string;
-  /** Catalog model id (e.g. `flux2-klein-4b`, `z-image-turbo`). Default = catalog default. */
+  /** Catalog model id (e.g. `qwen-image-2.1`, `flux2-klein-4b`). Default = catalog default. */
   readonly model?: string;
   /** `<w>x<h>` (e.g. `512x512`). Default 1024x1024. */
   readonly size?: string;
@@ -128,10 +128,10 @@ export interface GenerateImageResult {
 export interface GenerateVideoParams {
   readonly prompt: string;
   /**
-   * Catalog video model id (e.g. `ltx-video-2b-distilled`, `wan2.1-t2v-1.3b`,
-   * or a `hyperframes` motion-graphics entry). Default = catalog default video
-   * model. The bridge routes by the model's catalog backend: ComfyUI (LTX/Wan)
-   * or the Node HyperFrames runner.
+   * Catalog video model id (`ltx-2.5-distilled`, or the `hyperframes`
+   * motion-graphics entry). Default = catalog default video model. The bridge
+   * routes by the model's catalog backend: ComfyUI (LTX-2.5) or the Node
+   * HyperFrames runner.
    */
   readonly model?: string;
   /** Clip duration in seconds. Default per model/catalog. */

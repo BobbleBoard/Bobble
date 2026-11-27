@@ -12,7 +12,7 @@
  *   - `hyperframes` → the Node HyperFrames runner (motion graphics rendered as
  *                     stills in the app's own Chromium and joined into one
  *                     animated PNG — deterministic, no ffmpeg, commercial-safe),
- *   - everything else (mflux image / mlx-audio / triposr / trellis) → the uv
+ *   - everything else (mflux image / mlx-audio) → the uv
  *     worker fallback, exactly as before (image generation is unchanged).
  *
  * {@link buildVideoJob} resolves a catalog {@link ModalityModel} + normalised
@@ -105,7 +105,7 @@ export interface VideoAwareRunnerDeps {
   readonly comfy: GenRunnerLike;
   /** `hyperframes`-backend jobs (Node motion graphics). */
   readonly hyperframes: GenRunnerLike;
-  /** Every other backend (mflux image, mlx-audio, triposr, trellis) → uv worker. */
+  /** Every other backend (mflux image, mlx-audio) → uv worker. */
   readonly fallback: GenRunnerLike;
 }
 

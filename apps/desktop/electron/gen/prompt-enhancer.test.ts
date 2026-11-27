@@ -80,7 +80,7 @@ describe('guidelines', () => {
   it('prefers the named model over the job kind', () => {
     // An image job pointed at a video model follows the VIDEO house style: the
     // model is a fact, the kind is only a default.
-    expect(guidelineFor('image', 'wan2.1-t2v-1.3b').dialect).toBe('video');
+    expect(guidelineFor('image', 'ltx-2.5-distilled').dialect).toBe('video');
   });
 
   it('falls back to the kind for a model it has never heard of', () => {
@@ -137,7 +137,7 @@ describe('enhancePrompt', () => {
     let sentSystem = '';
     const out = await enhancePrompt({
       kind: 'image',
-      model: 'wan2.1-t2v-1.3b',
+      model: 'ltx-2.5-distilled',
       prompt: ORIGINAL,
       endpoint,
       fetchImpl: (async (_url: string, init: RequestInit) => {

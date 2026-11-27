@@ -136,21 +136,18 @@ describe('models and cost', () => {
   });
 
   it('asks each graph for frames at the rate it renders, so a 4 s clip is 4 s', () => {
-    expect(frameRateOf('wan2.1-t2v-1.3b')).toBe(16);
     expect(frameRateOf('ltx-2.5-distilled')).toBe(24);
     expect(frameRateOf(undefined)).toBe(24);
     expect(makesSound('ltx-2.5-distilled')).toBe(true);
-    expect(makesSound('wan2.1-t2v-1.3b')).toBe(false);
+    expect(makesSound('hyperframes')).toBe(false);
   });
 
   it('names a length in frames, and in minutes only from a measured run', () => {
     expect(lengthLine(4, '768x432', 'ltx-2.5-distilled')).toBe(
       '96 frames. About 9 min, measured on an M5 Pro.',
     );
-    expect(lengthLine(4, '768x432', 'wan2.1-t2v-1.3b')).toBe(
-      '64 frames. About 10 min, measured on an M5 Pro.',
-    );
-    expect(lengthLine(2, '768x432', 'minimax-h3')).toBe('48 frames.');
+    // No measured run, no minutes.
+    expect(lengthLine(2, '768x432', 'some-new-model')).toBe('48 frames.');
     expect(sizeLine('768x432', 768)).toBe('768 × 432. The size the model was trained at.');
   });
 });

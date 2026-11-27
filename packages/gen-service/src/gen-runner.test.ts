@@ -32,8 +32,8 @@ const comfyJob: GenJob = {
   outputDir: '/out',
   comfy: {
     prompt: 'x',
-    modelId: 'ltx-2',
-    workflowTemplate: 'ltx-2-distilled-gguf',
+    modelId: 'ltx-2.5-distilled',
+    workflowTemplate: 'ltx-2.5-distilled-gguf',
     inputs: {},
     seeds: [1],
   },

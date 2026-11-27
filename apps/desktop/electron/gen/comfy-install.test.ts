@@ -52,12 +52,9 @@ describe('pack catalog', () => {
 
   it('non-commercial packs are the ones that must gate (LTX-2 Community / Stability)', () => {
     const gated = COMFY_MODEL_PACKS.filter((p) => !p.commercialUse).map((p) => p.id);
-    expect(gated).toEqual(
-      expect.arrayContaining(['ltx-video-2b-distilled', 'ltx-2', 'stable-audio-open']),
-    );
-    // ACE-Step + FLUX GGUF are apache → no gate.
-    expect(gated).not.toContain('ace-step');
-    expect(gated).not.toContain('flux1-dev-gguf');
+    expect(gated).toEqual(expect.arrayContaining(['ltx-2.5-distilled', 'stable-audio-3-music']));
+    // TRELLIS.2 is MIT → no gate.
+    expect(gated).not.toContain('trellis2-comfy');
   });
 
   it('excludes the remote-only ltx-2-22b (runsLocally:false) from local packs', () => {
@@ -74,7 +71,7 @@ describe('pack catalog', () => {
   });
 
   it('totalInstallGB sums pack sizes and ignores unknown ids', () => {
-    expect(totalInstallGB(['comfyui-runtime', 'ace-step'])).toBe(13); // 6 + 7
+    expect(totalInstallGB(['comfyui-runtime', 'trellis2-comfy'])).toBeCloseTo(13.9); // 6 + 7.9
     expect(totalInstallGB(['nope'])).toBe(0);
   });
 
@@ -124,8 +121,8 @@ describe('emitExtraModelPathsYaml', () => {
 // ── per-model gate check ─────────────────────────────────────────────────────
 
 describe('packGateCleared', () => {
-  const flux = getPack('flux1-dev-gguf');
-  const ltx = getPack('ltx-2');
+  const flux = getPack('trellis2-comfy');
+  const ltx = getPack('ltx-2.5-distilled');
 
   it('un-gated (commercial) packs are always cleared', () => {
     expect(flux).toBeDefined();
@@ -171,13 +168,21 @@ describe('detectInstallState', () => {
   });
 
   it('marks each pack installed / gated / cleared from the probe + accepted EULAs', () => {
-    const s = detectInstallState({ ...baseProbe, installedPackIds: ['ace-step'] }, [
+    const s = detectInstallState({ ...baseProbe, installedPackIds: ['trellis2-comfy'] }, [
       'ltx-2-community',
     ]);
     const byId = new Map(s.packs.map((p) => [p.id, p]));
-    expect(byId.get('ace-step')).toMatchObject({ installed: true, gated: false, cleared: true });
-    expect(byId.get('ltx-2')).toMatchObject({ installed: false, gated: true, cleared: true });
-    expect(byId.get('stable-audio-open')).toMatchObject({ gated: true, cleared: false });
+    expect(byId.get('trellis2-comfy')).toMatchObject({
+      installed: true,
+      gated: false,
+      cleared: true,
+    });
+    expect(byId.get('ltx-2.5-distilled')).toMatchObject({
+      installed: false,
+      gated: true,
+      cleared: true,
+    });
+    expect(byId.get('stable-audio-3-music')).toMatchObject({ gated: true, cleared: false });
   });
 });
 
@@ -201,7 +206,7 @@ describe('planInstall', () => {
       packs: ready.packs,
       configWritten: false,
     };
-    const kinds = planInstall(fresh, ['ace-step']).map((s) => s.kind);
+    const kinds = planInstall(fresh, ['trellis2-comfy']).map((s) => s.kind);
     expect(kinds).toEqual([
       'consent',
       'create-venv',
@@ -213,28 +218,28 @@ describe('planInstall', () => {
   });
 
   it('skips the runtime bring-up once the base is ready, keeping only new packs', () => {
-    const steps = planInstall(ready, ['ace-step', 'ltx-2']);
+    const steps = planInstall(ready, ['trellis2-comfy', 'ltx-2.5-distilled']);
     expect(steps.map((s) => s.kind)).toEqual(['download-pack', 'download-pack', 'write-config']);
     expect(steps.filter((s) => s.kind === 'download-pack').map((s) => s.packId)).toEqual([
-      'ace-step',
-      'ltx-2',
+      'trellis2-comfy',
+      'ltx-2.5-distilled',
     ]);
   });
 
   it('does not re-download an already-installed pack', () => {
-    const withAce: ComfyInstallState = {
+    const withTrellis: ComfyInstallState = {
       ...ready,
-      packs: ready.packs.map((p) => (p.id === 'ace-step' ? { ...p, installed: true } : p)),
+      packs: ready.packs.map((p) => (p.id === 'trellis2-comfy' ? { ...p, installed: true } : p)),
     };
-    const steps = planInstall(withAce, ['ace-step']);
-    // ace-step already present + config already written → nothing to do.
+    const steps = planInstall(withTrellis, ['trellis2-comfy']);
+    // trellis2-comfy already present + config already written → nothing to do.
     expect(steps).toEqual([]);
   });
 
   it('flags gated download steps and ignores the runtime pack id / unknown ids', () => {
-    const steps = planInstall(ready, ['comfyui-runtime', 'nope', 'ltx-2']);
+    const steps = planInstall(ready, ['comfyui-runtime', 'nope', 'ltx-2.5-distilled']);
     expect(steps.map((s) => s.kind)).toEqual(['download-pack', 'write-config']);
-    expect(steps[0]).toMatchObject({ packId: 'ltx-2', gated: true });
+    expect(steps[0]).toMatchObject({ packId: 'ltx-2.5-distilled', gated: true });
   });
 
   it('re-writes config even with no work when the yaml is missing', () => {
@@ -251,9 +256,9 @@ describe('planInstall', () => {
 
 describe('downloadProgressEvent', () => {
   it('computes a clamped [0,1] ratio when a byte total is known', () => {
-    expect(downloadProgressEvent('download-pack', 'ace-step', 50, 200)).toMatchObject({
+    expect(downloadProgressEvent('download-pack', 'trellis2-comfy', 50, 200)).toMatchObject({
       kind: 'progress',
-      packId: 'ace-step',
+      packId: 'trellis2-comfy',
       receivedBytes: 50,
       totalBytes: 200,
       ratio: 0.25,
@@ -263,7 +268,7 @@ describe('downloadProgressEvent', () => {
   });
 
   it('omits the ratio when the total is unknown (chunked / no content-length)', () => {
-    const ev = downloadProgressEvent('download-pack', 'ace-step', 50, null);
+    const ev = downloadProgressEvent('download-pack', 'trellis2-comfy', 50, null);
     expect(ev.ratio).toBeUndefined();
     expect(ev.totalBytes).toBeUndefined();
   });
@@ -417,7 +422,7 @@ describe('ComfyInstallManager.run', () => {
   it('refuses to install (emits consent-required) before GPL consent', async () => {
     const world: FakeWorld = { files: new Set(), dirs: new Map(), consent: false };
     const { manager, events } = makeManager(world);
-    await expect(manager.run(['ace-step'])).rejects.toThrow(/consent/i);
+    await expect(manager.run(['trellis2-comfy'])).rejects.toThrow(/consent/i);
     expect(events.some((e) => e.kind === 'consent-required')).toBe(true);
   });
 
@@ -428,9 +433,13 @@ describe('ComfyInstallManager.run', () => {
       consent: true,
     };
     const { manager, events, spawned } = makeManager(world);
-    await expect(manager.run(['ltx-2'], [])).rejects.toThrow(/license not accepted/);
+    await expect(manager.run(['ltx-2.5-distilled'], [])).rejects.toThrow(/license not accepted/);
     const blocked = events.find((e) => e.kind === 'blocked');
-    expect(blocked).toMatchObject({ kind: 'blocked', packId: 'ltx-2', license: 'ltx-2-community' });
+    expect(blocked).toMatchObject({
+      kind: 'blocked',
+      packId: 'ltx-2.5-distilled',
+      license: 'ltx-2-community',
+    });
     // No download spawn happened.
     expect(spawned.some((s) => s.args.includes('download'))).toBe(false);
   });
@@ -438,7 +447,7 @@ describe('ComfyInstallManager.run', () => {
   it('drives the full bring-up in order on a consented, empty machine', async () => {
     const world: FakeWorld = { files: new Set(), dirs: new Map(), consent: true };
     const { manager, events, spawned, world: w } = makeManager(world);
-    const state = await manager.run(['ace-step']);
+    const state = await manager.run(['trellis2-comfy']);
 
     // Step-start order proves the sequencing.
     const startOrder = events
@@ -461,8 +470,8 @@ describe('ComfyInstallManager.run', () => {
     expect(spawned.some((s) => s.args.includes('--pre') && s.args.includes('torch'))).toBe(true);
     // The yaml was written + the pack is now seen as installed.
     expect(w.files.has('/r/extra_model_paths.yaml')).toBe(true);
-    expect(state.packs.find((p) => p.id === 'ace-step')?.installed).toBe(true);
-    expect(events.at(-1)).toMatchObject({ kind: 'done', installedPackIds: ['ace-step'] });
+    expect(state.packs.find((p) => p.id === 'trellis2-comfy')?.installed).toBe(true);
+    expect(events.at(-1)).toMatchObject({ kind: 'done', installedPackIds: ['trellis2-comfy'] });
   });
 
   it('installs a gated pack once its EULA is accepted, via byte-progress streaming', async () => {
@@ -496,9 +505,9 @@ describe('ComfyInstallManager.run', () => {
       emit: (e) => events.push(e),
     });
 
-    await manager.run(['ltx-2'], ['ltx-2-community']);
+    await manager.run(['ltx-2.5-distilled'], ['ltx-2-community']);
     expect(download).toHaveBeenCalledOnce();
-    const progress = events.find((e) => e.kind === 'progress' && e.packId === 'ltx-2');
+    const progress = events.find((e) => e.kind === 'progress' && e.packId === 'ltx-2.5-distilled');
     expect(progress).toMatchObject({ ratio: 0.5, receivedBytes: 512, totalBytes: 1024 });
     expect(events.at(-1)).toMatchObject({ kind: 'done' });
   });
@@ -516,13 +525,13 @@ describe('ComfyInstallManager.run', () => {
         '/r/ComfyUI/main.py',
         '/r/venv/bin/python',
         '/r/extra_model_paths.yaml',
-        '/r/.pi-packs/ace-step.installed', // manifest marker ⇒ ace-step installed
+        '/r/.pi-packs/trellis2-comfy.installed', // manifest marker ⇒ trellis2-comfy installed
       ]),
       dirs: new Map(),
       consent: true,
     };
     const { manager, events, spawned } = makeManager(world);
-    await manager.run(['ace-step']);
+    await manager.run(['trellis2-comfy']);
     expect(spawned).toEqual([]); // nothing spawned
     expect(events.some((e) => e.kind === 'step-start')).toBe(false);
     expect(events.at(-1)).toMatchObject({ kind: 'done' });

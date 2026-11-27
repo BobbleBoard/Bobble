@@ -76,15 +76,15 @@ describe('makeVideoAwareRunner', () => {
 
 describe('buildVideoJob', () => {
   it('builds a ComfyUI job for a comfyui-backed video model (frames = seconds × fps)', () => {
-    const model = getModel('wan2.1-t2v-1.3b');
-    if (model === undefined) throw new Error('missing wan2.1-t2v-1.3b in catalog');
+    const model = getModel('ltx-2.5-distilled');
+    if (model === undefined) throw new Error('missing ltx-2.5-distilled in catalog');
     const job = buildVideoJob(model, PARAMS, 'job-c', '/out/dir');
 
     expect(job.backend).toBe('comfyui');
     expect(job.modality).toBe('video');
     expect(job.video).toBeUndefined();
     expect(job.comfy?.workflowTemplate).toBe(model.comfy?.workflowTemplate);
-    expect(job.comfy?.modelId).toBe('wan2.1-t2v-1.3b');
+    expect(job.comfy?.modelId).toBe('ltx-2.5-distilled');
     expect(job.comfy?.seeds).toEqual([7]);
     // 4s × 24fps = 96 frames; only template-bound keys are present (no fps/seconds).
     expect(job.comfy?.inputs).toMatchObject({

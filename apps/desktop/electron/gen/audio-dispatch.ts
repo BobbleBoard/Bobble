@@ -3,8 +3,8 @@
  *
  * The audio side of the catalogue was the most complete unreachable thing in the
  * app: eleven models, a fully-specified `run_audio` in the Python worker (voice,
- * speed, lang, `--ref_audio` zero-shot clone, seeds-as-candidate-count), three
- * ComfyUI graphs (`ace-step-music`, `stable-audio-open`, `stable-audio-open-small`)
+ * speed, lang, `--ref_audio` zero-shot clone, seeds-as-candidate-count), the
+ * ComfyUI audio graphs (now Stable Audio 3 small's music and sound-effect builds)
  * and a `GenJob.audio` arm in the protocol — with NO CALLER. `dispatch()` knew
  * `generate` and `generateVideo` and nothing else, so none of it could run.
  *
@@ -15,9 +15,9 @@
  * TWO BACKENDS, THREE KINDS OF SOUND. The split is not cosmetic — it decides
  * which arm of the job is filled in:
  *
- *   speech  → `mlx-audio` / `torch-tts` → the `audio` arm (uv worker, run_audio)
- *   music   → `comfyui` ace-step-music  → the `comfy` arm (graph + loaders)
- *   sfx     → `comfyui` stable-audio-*  → the `comfy` arm
+ *   speech  → `mlx-audio`                      → the `audio` arm (uv worker, run_audio)
+ *   music   → `comfyui` stable-audio-3-music   → the `comfy` arm (graph + loaders)
+ *   sfx     → `comfyui` stable-audio-3-sfx     → the `comfy` arm
  *
  * WHY THE KIND IS AN INPUT RATHER THAN INFERRED. A caller asking for a sound
  * effect and a caller asking for narration want different defaults (a 5-second
@@ -26,7 +26,12 @@
  * music model at a line of dialogue and gets thirty seconds of singing.
  */
 import path from 'node:path';
-import { type AudioJobSpec, type GenJob, getWorkflowTemplate, type ModalityModel } from '@bobble/gen-service';
+import {
+  type AudioJobSpec,
+  type GenJob,
+  getWorkflowTemplate,
+  type ModalityModel,
+} from '@bobble/gen-service';
 
 /** What the caller is asking for — see the file docstring for why this is explicit. */
 export type AudioKind = 'speech' | 'music' | 'sfx';
@@ -56,16 +61,11 @@ export interface AudioJobParams {
 /**
  * The ComfyUI graph for a generative audio model.
  *
- * Read off the catalogue entry when it names one, and otherwise chosen from the
- * model id — the three audio graphs are named after the models they run, which
- * makes the fallback exact rather than a guess.
+ * Read off the catalogue entry, which names one for every ComfyUI audio model.
  */
 export function audioWorkflowTemplate(model: ModalityModel): string | undefined {
   const explicit = model.comfy?.workflowTemplate;
   if (typeof explicit === 'string' && explicit.length > 0) return explicit;
-  if (model.id === 'ace-step') return 'ace-step-music';
-  if (model.id === 'stable-audio-open') return 'stable-audio-open';
-  if (model.id === 'stable-audio-open-small') return 'stable-audio-open-small';
   return undefined;
 }
 
@@ -101,7 +101,7 @@ export function buildAudioJob(
     throw new Error(`model "${model.id}" is not an audio model`);
   }
 
-  if (model.backend === 'mlx-audio' || model.backend === 'torch-tts') {
+  if (model.backend === 'mlx-audio') {
     /*
      * SPEECH. `mlxAudioModel` is the RESOLVED repo, which is not always the
      * provenance repo — Kokoro's card is `hexgrad/Kokoro-82M` while mlx-audio
@@ -191,7 +191,7 @@ export function defaultAudioModel(
 ): ModalityModel | undefined {
   const audio = models.filter((m) => m.modality === 'audio');
   if (kind === 'speech') {
-    const speech = audio.filter((m) => m.backend === 'mlx-audio' || m.backend === 'torch-tts');
+    const speech = audio.filter((m) => m.backend === 'mlx-audio');
     return speech.find((m) => m.recommended === true) ?? speech[0];
   }
   /*
@@ -201,10 +201,7 @@ export function defaultAudioModel(
    * is the music one. Each kind now names the builds tuned for it, newest
    * first, and only then takes whatever ComfyUI audio model there is.
    */
-  const wanted =
-    kind === 'sfx'
-      ? ['stable-audio-3-sfx', 'stable-audio-open-small', 'stable-audio-open']
-      : ['stable-audio-3-music', 'ace-step', 'stable-audio-open'];
+  const wanted = kind === 'sfx' ? ['stable-audio-3-sfx'] : ['stable-audio-3-music'];
   const comfy = audio.filter((m) => m.backend === 'comfyui');
   for (const id of wanted) {
     const hit = comfy.find((m) => m.id === id);

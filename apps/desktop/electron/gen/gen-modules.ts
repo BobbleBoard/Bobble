@@ -114,7 +114,7 @@ export const GEN_MODULE_META: Record<GenRuntimeModuleId, GenModuleMeta> = {
   image: {
     label: 'Image module',
     blurb:
-      'The picture engine (mflux on MLX) — Qwen-Image 2.1, FLUX.2 klein, Z-Image. Models download on first use.',
+      'The picture engine (mflux on MLX) — Qwen-Image 2.1 and its Turbo, FLUX.2 klein. Models download on first use.',
     // Two environments: the pinned mflux release and the Qwen-Image 2.1 build
     // beside it, which share most of their packages in uv's cache.
     approxGB: 2.5,
@@ -516,13 +516,9 @@ export function moduleForBackend(backend: string): GenModuleId | undefined {
     case 'mflux':
       return 'image';
     case 'mlx-audio':
-    case 'torch-tts':
       return 'audio';
     case 'comfyui':
       return 'comfy';
-    case 'trellis':
-    case 'triposr':
-      return '3d';
     default:
       return undefined;
   }

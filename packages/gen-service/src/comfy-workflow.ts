@@ -69,155 +69,6 @@ export interface WorkflowTemplate {
 // the file stays readable. Connections are `[nodeId, outputSlot]` refs, ComfyUI's
 // API-format wire encoding.
 
-/** LTX-Video (image/text → video). Shared by the 2B-distilled / default / 22B rows. */
-function ltxVideoGraph(): ComfyGraph {
-  return {
-    '38': { class_type: 'CLIPLoader', inputs: { clip_name: 't5xxl.safetensors', type: 'ltxv' } },
-    '44': { class_type: 'UnetLoaderGGUF', inputs: { unet_name: 'ltxv-distilled-q4_k_m.gguf' } },
-    '45': { class_type: 'VAELoader', inputs: { vae_name: 'ltxv-vae.safetensors' } },
-    '6': {
-      class_type: 'CLIPTextEncode',
-      inputs: { text: '', clip: ['38', 0] },
-      _meta: { title: 'Positive prompt' },
-    },
-    '7': {
-      class_type: 'CLIPTextEncode',
-      inputs: { text: '', clip: ['38', 0] },
-      _meta: { title: 'Negative prompt' },
-    },
-    '70': {
-      class_type: 'EmptyLTXVLatentVideo',
-      inputs: { width: 512, height: 512, length: 97, batch_size: 1 },
-    },
-    '72': {
-      class_type: 'LTXVScheduler',
-      inputs: { steps: 8, max_shift: 2.05, base_shift: 0.95, stretch: true, latent: ['70', 0] },
-    },
-    '73': {
-      class_type: 'KSamplerSelect',
-      inputs: {
-        noise_seed: 0,
-        sampler_name: 'euler', // Euler: uni_pc diverges → rainbow noise on MPS [measured]
-        model: ['44', 0],
-        positive: ['6', 0],
-        negative: ['7', 0],
-        latent_image: ['70', 0],
-        sigmas: ['72', 0],
-      },
-    },
-    '8': { class_type: 'VAEDecode', inputs: { samples: ['73', 0], vae: ['45', 0] } },
-    '9': {
-      class_type: 'SaveVideo',
-      inputs: { images: ['8', 0], filename_prefix: 'pi-video', format: 'mp4', fps: 24 },
-    },
-  };
-}
-
-const LTX_PARAM_MAP = {
-  prompt: '6.inputs.text',
-  negativePrompt: '7.inputs.text',
-  width: '70.inputs.width',
-  height: '70.inputs.height',
-  length: '70.inputs.length',
-  steps: '72.inputs.steps',
-  seed: '73.inputs.noise_seed',
-} as const;
-
-/**
- * Wan2.1 T2V (text → video) via native ComfyUI nodes. Shares the LTX node-id
- * skeleton (positive/negative encode, empty latent video, scheduler, sampler,
- * VAE decode, save) so the SAME `LTX_PARAM_MAP` binds it and the fill mechanism
- * is what's tested; exact Wan class_types / connections are `[fwd]` placeholders.
- */
-function wanVideoGraph(): ComfyGraph {
-  return {
-    /*
-     * MEASURED, not planned. This graph was run against ComfyUI 0.33.0 on this
-     * Mac and produced a 2.06s 416x416 clip in 178s; the placeholder it replaces
-     * could not have run at all. Three things it got wrong, all load-bearing:
-     *
-     *  - it fed `sigmas` and `noise_seed` to `KSampler`, which takes neither
-     *    (its required inputs are model/seed/steps/cfg/sampler_name/scheduler/
-     *    positive/negative/latent_image/denoise). A scheduler + sigmas belongs
-     *    to SamplerCustom; KSampler carries its own scheduler by name;
-     *  - it asked for `umt5_xxl_fp8_e4m3fn`, and fp8 casts are refused on MPS
-     *    (see the ComfyUI-on-MPS note) — fp16 is the only thing that loads here;
-     *  - `SaveVideo` takes a VIDEO, not IMAGE: the frames go through
-     *    `CreateVideo` (which is where fps lives) first.
-     */
-    /*
-     * THE TEXT ENCODER IS THE MEMORY PROBLEM, so it is the one that is quantised.
-     *
-     * Wan's umt5-xxl is 11GB at fp16 and 6.7GB at fp8 — and fp8 is refused on
-     * MPS, so fp16 was the only safetensors option. MEASURED on a 24GB M5 Pro:
-     * with the 11GB encoder resident beside Electron and the sampler, the
-     * machine pages (ComfyUI sat in uninterruptible wait) and a 48-frame clip
-     * took over 45 minutes. The Q5_K_M GGUF is 4.1GB for the same encoder, and
-     * the same job runs in 8.7 minutes at a LARGER size (512x512, 49 frames).
-     *
-     * The encoder runs once per job and is then freed, so quantising it costs
-     * almost nothing in quality and buys the sampler 7GB of headroom.
-     */
-    '38': {
-      class_type: 'CLIPLoaderGGUF',
-      inputs: { clip_name: 'umt5-xxl-encoder-Q5_K_M.gguf', type: 'wan' },
-    },
-    '44': {
-      class_type: 'UNETLoader',
-      inputs: { unet_name: 'wan2.1_t2v_1.3B_fp16.safetensors', weight_dtype: 'default' },
-    },
-    '45': { class_type: 'VAELoader', inputs: { vae_name: 'wan_2.1_vae.safetensors' } },
-    '6': {
-      class_type: 'CLIPTextEncode',
-      inputs: { text: '', clip: ['38', 0] },
-      _meta: { title: 'Positive prompt' },
-    },
-    '7': {
-      class_type: 'CLIPTextEncode',
-      inputs: { text: '', clip: ['38', 0] },
-      _meta: { title: 'Negative prompt' },
-    },
-    '70': {
-      class_type: 'EmptyHunyuanLatentVideo',
-      inputs: { width: 512, height: 512, length: 49, batch_size: 1 },
-    },
-    '73': {
-      class_type: 'KSampler',
-      inputs: {
-        seed: 0,
-        steps: 20,
-        cfg: 6,
-        // Euler: uni_pc diverges into rainbow noise on MPS [measured].
-        sampler_name: 'euler',
-        scheduler: 'simple',
-        denoise: 1,
-        model: ['44', 0],
-        positive: ['6', 0],
-        negative: ['7', 0],
-        latent_image: ['70', 0],
-      },
-    },
-    '8': { class_type: 'VAEDecode', inputs: { samples: ['73', 0], vae: ['45', 0] } },
-    '80': { class_type: 'CreateVideo', inputs: { images: ['8', 0], fps: 16 } },
-    '9': {
-      class_type: 'SaveVideo',
-      inputs: { video: ['80', 0], filename_prefix: 'pi-video', format: 'mp4', codec: 'h264' },
-    },
-  };
-}
-
-/** Wan's own splice points. It does NOT share LTX's map: LTX puts steps on its
- * scheduler node and calls the seed `noise_seed`; Wan's KSampler owns both. */
-const WAN_PARAM_MAP = {
-  prompt: '6.inputs.text',
-  negativePrompt: '7.inputs.text',
-  width: '70.inputs.width',
-  height: '70.inputs.height',
-  length: '70.inputs.length',
-  steps: '73.inputs.steps',
-  seed: '73.inputs.seed',
-} as const;
-
 /**
  * LTX-2.5 (text → video WITH audio), the local two-tower cascade's first stage.
  *
@@ -372,164 +223,6 @@ const LTX_25_PARAM_MAP = {
 } as const;
 
 /**
- * MiniMax H3 (text → video), pruned FL2VA at Q3_K_M.
- *
- * MEASURED on this M5 Pro 24GB: 608x352, 5 frames, 6 steps, 192s wall, and the
- * frames are a coherent scene rather than the usual quantisation soup.
- *
- * TWO things about H3 shape this graph:
- *
- *  - there is NO negative prompt. `MiniMaxH3ImageToVideo` emits a single
- *    CONDITIONING and upstream drives it with `BasicGuider`, which takes one.
- *    The model is guidance-distilled; a second tower would cost a full pass
- *    through a 32B text encoder to be multiplied by zero.
- *  - `MiniMaxH3ImageToVideo` is the text-to-video node too: `first_frame` is
- *    optional, and omitting it is how you ask for a clip from nothing. It emits
- *    the conditioning AND the correctly-shaped empty latent together, which is
- *    why the size lives on that node instead of an `Empty*` one.
- *
- * The text encoder is Qwen3-VL-32B truncated to 50 layers. The GGUF conversion
- * carries all 64 of the original's layers and no vision tower, and both facts
- * are fine: ComfyUI builds the 50 it wants and ignores the rest, and text-only
- * generation never touches the vision half. Recognising that file needs
- * `bobble_comfy_fixes`, installed with the engine.
- */
-function minimaxH3Graph(): ComfyGraph {
-  return {
-    '38': {
-      class_type: 'CLIPLoaderGGUF',
-      inputs: { clip_name: 'MiniMax-H3-encoder-Q4_K_M.gguf', type: 'minimax' },
-    },
-    '44': {
-      class_type: 'UnetLoaderGGUF',
-      inputs: { unet_name: 'MiniMax-H3-FL2VA-Pruned-Q3_K_M.gguf' },
-    },
-    '45': {
-      class_type: 'VAELoader',
-      inputs: { vae_name: 'minimax_h3_video_vae_fp16.safetensors' },
-    },
-    '6': {
-      class_type: 'MiniMaxH3ImageToVideo',
-      inputs: {
-        clip: ['38', 0],
-        vae: ['45', 0],
-        prompt: '',
-        width: 608,
-        height: 352,
-        length: 5,
-      },
-      _meta: { title: 'Prompt + empty AV latent' },
-    },
-    '73': {
-      class_type: 'BasicScheduler',
-      inputs: { model: ['44', 0], scheduler: 'simple', steps: 6, denoise: 1 },
-    },
-    '74': { class_type: 'KSamplerSelect', inputs: { sampler_name: 'res_multistep' } },
-    '75': { class_type: 'RandomNoise', inputs: { noise_seed: 0 } },
-    '76': { class_type: 'BasicGuider', inputs: { model: ['44', 0], conditioning: ['6', 0] } },
-    '77': {
-      class_type: 'SamplerCustomAdvanced',
-      inputs: {
-        noise: ['75', 0],
-        guider: ['76', 0],
-        sampler: ['74', 0],
-        sigmas: ['73', 0],
-        latent_image: ['6', 1],
-      },
-    },
-    '8': { class_type: 'VAEDecode', inputs: { samples: ['77', 0], vae: ['45', 0] } },
-    '80': { class_type: 'CreateVideo', inputs: { images: ['8', 0], fps: 24 } },
-    '9': {
-      class_type: 'SaveVideo',
-      inputs: { video: ['80', 0], filename_prefix: 'pi-video', format: 'auto', codec: 'auto' },
-    },
-  };
-}
-
-/** H3's splice points. No `negativePrompt`: the model has no second tower. */
-const MINIMAX_H3_PARAM_MAP = {
-  prompt: '6.inputs.prompt',
-  width: '6.inputs.width',
-  height: '6.inputs.height',
-  length: '6.inputs.length',
-  steps: '73.inputs.steps',
-  seed: '75.inputs.noise_seed',
-} as const;
-
-function aceStepGraph(): ComfyGraph {
-  return {
-    '40': {
-      class_type: 'CheckpointLoaderSimple',
-      inputs: { ckpt_name: 'ace_step_v1_3.5b.safetensors' },
-    },
-    '14': {
-      class_type: 'TextEncodeAceStepAudio',
-      inputs: { tags: '', lyrics: '', lyrics_strength: 0.99, clip: ['40', 1] },
-    },
-    '15': { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['14', 0] } },
-    '17': {
-      class_type: 'EmptyAceStepLatentAudio',
-      inputs: { seconds: 120, batch_size: 1 },
-    },
-    '3': {
-      class_type: 'KSampler',
-      inputs: {
-        seed: 0,
-        steps: 50,
-        cfg: 5,
-        sampler_name: 'euler',
-        scheduler: 'simple',
-        denoise: 1,
-        model: ['40', 0],
-        positive: ['14', 0],
-        negative: ['15', 0],
-        latent_image: ['17', 0],
-      },
-    },
-    '18': { class_type: 'VAEDecodeAudio', inputs: { samples: ['3', 0], vae: ['40', 2] } },
-    '19': { class_type: 'SaveAudio', inputs: { audio: ['18', 0], filename_prefix: 'pi-music' } },
-  };
-}
-
-const ACE_STEP_PARAM_MAP = {
-  prompt: '14.inputs.tags',
-  lyrics: '14.inputs.lyrics',
-  seconds: '17.inputs.seconds',
-  steps: '3.inputs.steps',
-  seed: '3.inputs.seed',
-} as const;
-
-/** Stable Audio Open (text → music/SFX) via native ComfyUI core nodes. */
-function stableAudioGraph(): ComfyGraph {
-  return {
-    '40': {
-      class_type: 'CheckpointLoaderSimple',
-      inputs: { ckpt_name: 'stable_audio_open_1.0.safetensors' },
-    },
-    '6': { class_type: 'CLIPTextEncode', inputs: { text: '', clip: ['40', 1] } },
-    '7': { class_type: 'CLIPTextEncode', inputs: { text: '', clip: ['40', 1] } },
-    '11': { class_type: 'EmptyLatentAudio', inputs: { seconds: 47, batch_size: 1 } },
-    '3': {
-      class_type: 'KSampler',
-      inputs: {
-        seed: 0,
-        steps: 50,
-        cfg: 5,
-        sampler_name: 'dpmpp_3m_sde_gpu',
-        scheduler: 'exponential',
-        denoise: 1,
-        model: ['40', 0],
-        positive: ['6', 0],
-        negative: ['7', 0],
-        latent_image: ['11', 0],
-      },
-    },
-    '12': { class_type: 'VAEDecodeAudio', inputs: { samples: ['3', 0], vae: ['40', 2] } },
-    '13': { class_type: 'SaveAudio', inputs: { audio: ['12', 0], filename_prefix: 'pi-audio' } },
-  };
-}
-
-/**
  * Stable Audio 3 small (music / SFX). The `stable_audio_3_small_*` checkpoints
  * are the DISTILLED variants (the `_base` files are the base models): ComfyUI's
  * own template for the distilled medium samples with `lcm`, 8 steps, cfg 1,
@@ -588,52 +281,6 @@ const STABLE_AUDIO_3_PARAM_MAP = {
   steps: '3.inputs.steps',
   seed: '3.inputs.seed',
 } as const;
-
-const STABLE_AUDIO_PARAM_MAP = {
-  prompt: '6.inputs.text',
-  negativePrompt: '7.inputs.text',
-  seconds: '11.inputs.seconds',
-  steps: '3.inputs.steps',
-  seed: '3.inputs.seed',
-} as const;
-
-/** FLUX.1-dev GGUF Q6_K advanced image graph (beyond what mflux one-shots). */
-function fluxGgufGraph(): ComfyGraph {
-  return {
-    '10': { class_type: 'VAELoader', inputs: { vae_name: 'ae.safetensors' } },
-    '11': {
-      class_type: 'DualCLIPLoader',
-      inputs: {
-        clip_name1: 't5xxl_fp16.safetensors',
-        clip_name2: 'clip_l.safetensors',
-        type: 'flux',
-      },
-    },
-    '12': { class_type: 'UnetLoaderGGUF', inputs: { unet_name: 'flux1-dev-Q6_K.gguf' } },
-    '5': { class_type: 'EmptyLatentImage', inputs: { width: 1024, height: 1024, batch_size: 1 } },
-    '6': { class_type: 'CLIPTextEncode', inputs: { text: '', clip: ['11', 0] } },
-    '26': { class_type: 'FluxGuidance', inputs: { guidance: 3.5, conditioning: ['6', 0] } },
-    '22': { class_type: 'BasicGuider', inputs: { model: ['12', 0], conditioning: ['26', 0] } },
-    '16': { class_type: 'KSamplerSelect', inputs: { sampler_name: 'euler' } },
-    '17': {
-      class_type: 'BasicScheduler',
-      inputs: { scheduler: 'simple', steps: 20, denoise: 1, model: ['12', 0] },
-    },
-    '25': { class_type: 'RandomNoise', inputs: { noise_seed: 0 } },
-    '13': {
-      class_type: 'SamplerCustomAdvanced',
-      inputs: {
-        noise: ['25', 0],
-        guider: ['22', 0],
-        sampler: ['16', 0],
-        sigmas: ['17', 0],
-        latent_image: ['5', 0],
-      },
-    },
-    '8': { class_type: 'VAEDecode', inputs: { samples: ['13', 0], vae: ['10', 0] } },
-    '9': { class_type: 'SaveImage', inputs: { images: ['8', 0], filename_prefix: 'pi-image' } },
-  };
-}
 
 /**
  * Image → 3D on ComfyUI's own nodes (0.35): TRELLIS.2 or Pixal3D, then the
@@ -1132,15 +779,6 @@ export function imageTo3dTemplateFor(workflowTemplate: string, finish: ModelFini
   return finish === 'pbr' ? workflowTemplate : `${workflowTemplate}-${finish}`;
 }
 
-const FLUX_GGUF_PARAM_MAP = {
-  prompt: '6.inputs.text',
-  width: '5.inputs.width',
-  height: '5.inputs.height',
-  steps: '17.inputs.steps',
-  guidance: '26.inputs.guidance',
-  seed: '25.inputs.noise_seed',
-} as const;
-
 /**
  * Qwen-Image 2.1 text-to-image — Comfy-Org's own template
  * (workflow_templates/image_qwen_image_2_1_t2i.json) as the API graph it
@@ -1231,50 +869,10 @@ export const WORKFLOW_TEMPLATES: Readonly<Record<string, WorkflowTemplate>> = {
     // at the peak (see WorkflowTemplate.prelude).
     prelude: { nodes: ['2', '4'], output: ['4', 0] },
   },
-  'ltx-video-2b-distilled-gguf': {
-    id: 'ltx-video-2b-distilled-gguf',
-    graph: ltxVideoGraph(),
-    paramMap: LTX_PARAM_MAP,
-  },
-  'ltx-2-distilled-gguf': {
-    id: 'ltx-2-distilled-gguf',
-    graph: ltxVideoGraph(),
-    paramMap: LTX_PARAM_MAP,
-  },
-  'ltx-2-22b-gguf': {
-    id: 'ltx-2-22b-gguf',
-    graph: ltxVideoGraph(),
-    paramMap: LTX_PARAM_MAP,
-  },
-  'wan2.1-t2v-1.3b': {
-    id: 'wan2.1-t2v-1.3b',
-    graph: wanVideoGraph(),
-    paramMap: WAN_PARAM_MAP,
-  },
   'ltx-2.5-distilled-gguf': {
     id: 'ltx-2.5-distilled-gguf',
     graph: ltx25Graph(),
     paramMap: LTX_25_PARAM_MAP,
-  },
-  'minimax-h3-t2v-gguf': {
-    id: 'minimax-h3-t2v-gguf',
-    graph: minimaxH3Graph(),
-    paramMap: MINIMAX_H3_PARAM_MAP,
-  },
-  'ace-step-music': {
-    id: 'ace-step-music',
-    graph: aceStepGraph(),
-    paramMap: ACE_STEP_PARAM_MAP,
-  },
-  'stable-audio-open': {
-    id: 'stable-audio-open',
-    graph: stableAudioGraph(),
-    paramMap: STABLE_AUDIO_PARAM_MAP,
-  },
-  'stable-audio-open-small': {
-    id: 'stable-audio-open-small',
-    graph: stableAudioGraph(),
-    paramMap: STABLE_AUDIO_PARAM_MAP,
   },
   'stable-audio-3-music': {
     id: 'stable-audio-3-music',
@@ -1291,11 +889,6 @@ export const WORKFLOW_TEMPLATES: Readonly<Record<string, WorkflowTemplate>> = {
     id: 'stable-audio-3-sfx',
     graph: stableAudio3Graph(),
     paramMap: STABLE_AUDIO_3_PARAM_MAP,
-  },
-  'flux1-dev-gguf-q6k': {
-    id: 'flux1-dev-gguf-q6k',
-    graph: fluxGgufGraph(),
-    paramMap: FLUX_GGUF_PARAM_MAP,
   },
   'trellis2-image-to-3d': {
     id: 'trellis2-image-to-3d',

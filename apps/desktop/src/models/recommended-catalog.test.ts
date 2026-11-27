@@ -124,14 +124,14 @@ describe('the curated recommended list', () => {
     // for this machine if it can't run".
     const ltx = RECOMMENDED_FAMILIES.find((f) => f.id === 'ltx');
     if (ltx === undefined) throw new Error('LTX is missing');
-    const big = ltx.variants.find((v) => v.label.includes('22B · Q4'));
-    if (big === undefined) throw new Error('the 22B Q4 recipe is missing');
+    const big = ltx.variants.find((v) => v.label.includes('22B · Q8'));
+    if (big === undefined) throw new Error('the 22B Q8 recipe is missing');
     expect(fitFor(big, 24)).toBe('too-big');
     expect(fitFor(big, 128)).toBe('fits');
     // …and the small quant is the one that makes the family usable here, which
     // is the whole reason the recipes are GGUF rather than bf16.
-    const small = ltx.variants.find((v) => v.label.includes('2B distilled · Q4'));
-    if (small === undefined) throw new Error('the 2B Q4 recipe is missing');
+    const small = ltx.variants.find((v) => v.label.includes('22B · Q2'));
+    if (small === undefined) throw new Error('the 22B Q2 recipe is missing');
     expect(fitFor(small, 24)).toBe('fits');
     // A model that fits but leaves nothing over is neither a yes nor a no.
     expect(fitFor({ repo: 'a/b', label: 'x', minMemoryGB: 22 }, 24)).toBe('tight');

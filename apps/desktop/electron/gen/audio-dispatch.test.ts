@@ -82,35 +82,36 @@ describe('speech jobs (the uv worker arm)', () => {
 });
 
 describe('music and SFX jobs (the ComfyUI arm)', () => {
-  it('routes ACE-Step to its music graph', () => {
-    const model = getModel('ace-step');
-    if (model === undefined) throw new Error('ace-step is missing from the catalogue');
+  it('routes Stable Audio 3 music to its music graph', () => {
+    const model = getModel('stable-audio-3-music');
+    if (model === undefined) throw new Error('stable-audio-3-music is missing from the catalogue');
     const job = buildAudioJob(model, { prompt: 'lo-fi piano', kind: 'music', seeds }, 'j', '/out');
     expect(job.backend).toBe('comfyui');
-    expect(job.comfy?.workflowTemplate).toBe('ace-step-music');
+    expect(job.comfy?.workflowTemplate).toBe('stable-audio-3-music');
     expect(job.audio).toBeUndefined();
   });
 
-  it('every audio graph fills with exactly the inputs it has places for (ACE-Step has no negative prompt)', () => {
-    for (const id of ['ace-step', 'stable-audio-open', 'stable-audio-open-small']) {
+  it('every audio graph fills with exactly the inputs it has places for', () => {
+    for (const id of ['stable-audio-3-music', 'stable-audio-3-sfx']) {
       const model = getModel(id);
-      if (model === undefined) continue;
-      const job = buildAudioJob(model, { prompt: 'lo-fi piano', kind: 'music', seeds }, 'j', '/out');
+      if (model === undefined) throw new Error(`${id} is missing from the catalogue`);
+      const job = buildAudioJob(
+        model,
+        { prompt: 'lo-fi piano', kind: 'music', seeds },
+        'j',
+        '/out',
+      );
       const comfy = job.comfy;
       if (comfy === undefined) throw new Error(`${id} built no ComfyUI job`);
       expect(() => fillWorkflow(comfy, 1)).not.toThrow();
     }
-    const ace = getModel('ace-step');
-    if (ace === undefined) throw new Error('ace-step is missing from the catalogue');
-    const job = buildAudioJob(ace, { prompt: 'lo-fi piano', kind: 'music', seeds }, 'j', '/out');
-    expect(job.comfy?.inputs).not.toHaveProperty('negativePrompt');
   });
 
-  it('routes the small Stable Audio build to the SFX graph', () => {
-    const model = getModel('stable-audio-open-small');
-    if (model === undefined) throw new Error('stable-audio-open-small is missing');
+  it('routes the sound-effects build to the SFX graph', () => {
+    const model = getModel('stable-audio-3-sfx');
+    if (model === undefined) throw new Error('stable-audio-3-sfx is missing');
     const job = buildAudioJob(model, { prompt: 'door slam', kind: 'sfx', seeds }, 'j', '/out');
-    expect(job.comfy?.workflowTemplate).toBe('stable-audio-open-small');
+    expect(job.comfy?.workflowTemplate).toBe('stable-audio-3-sfx');
   });
 
   it('gives SFX a SHORT default and music a long one', () => {
@@ -120,8 +121,8 @@ describe('music and SFX jobs (the ComfyUI arm)', () => {
      */
     expect(defaultSeconds('sfx')).toBe(5);
     expect(defaultSeconds('music')).toBe(20);
-    const model = getModel('stable-audio-open-small');
-    if (model === undefined) throw new Error('stable-audio-open-small is missing');
+    const model = getModel('stable-audio-3-sfx');
+    if (model === undefined) throw new Error('stable-audio-3-sfx is missing');
     const job = buildAudioJob(model, { prompt: 'thud', kind: 'sfx', seeds }, 'j', '/out');
     expect(job.comfy?.inputs.seconds).toBe(5);
   });
@@ -153,7 +154,7 @@ describe('defaults', () => {
   it('picks a speech model for speech and a comfy model for sound', () => {
     const speech = defaultAudioModel('speech', MODALITY_CATALOG);
     expect(speech?.modality).toBe('audio');
-    expect(['mlx-audio', 'torch-tts']).toContain(speech?.backend);
+    expect(speech?.backend).toBe('mlx-audio');
 
     // The SFX-tuned build for a sound, the music-tuned one for music — never
     // the first ComfyUI audio row for both (SEEN: a door creak on the music
@@ -165,9 +166,8 @@ describe('defaults', () => {
     expect(music?.id).toBe('stable-audio-3-music');
   });
 
-  it('falls through to the builds that exist when the newest is not on the machine', () => {
-    const without3 = MODALITY_CATALOG.filter((m) => !m.id.startsWith('stable-audio-3'));
-    expect(defaultAudioModel('sfx', without3)?.id).toBe('stable-audio-open-small');
-    expect(defaultAudioModel('music', without3)?.id).toBe('ace-step');
+  it('falls back to whatever ComfyUI audio model is there when the tuned one is not', () => {
+    const noSfx = MODALITY_CATALOG.filter((m) => m.id !== 'stable-audio-3-sfx');
+    expect(defaultAudioModel('sfx', noSfx)?.id).toBe('stable-audio-3-music');
   });
 });

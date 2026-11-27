@@ -134,8 +134,8 @@ const COMFY_JOB: GenJob = {
   outputDir: '/out/job-c1',
   comfy: {
     prompt: 'a paper crane',
-    modelId: 'ltx-2',
-    workflowTemplate: 'ltx-2-distilled-gguf',
+    modelId: 'ltx-2.5-distilled',
+    workflowTemplate: 'ltx-2.5-distilled-gguf',
     inputs: { prompt: 'a paper crane', width: 704, height: 480, length: 97, steps: 8 },
     seeds: [111, 222],
   },
@@ -169,7 +169,7 @@ describe('ComfyClient.run — ws → GenEvent translation', () => {
     const outputs = await client.run(COMFY_JOB, { onEvent: (e) => events.push(e) });
 
     expect(outputs).toHaveLength(2);
-    expect(outputs[0]?.model).toBe('ltx-2');
+    expect(outputs[0]?.model).toBe('ltx-2.5-distilled');
     expect(outputs[0]?.modality).toBe('video');
     expect(outputs[0]?.outputPath).toBe('/out/job-c1/p1.png');
     expect(outputs[1]?.outputPath).toBe('/out/job-c1/p2.png');
@@ -240,8 +240,8 @@ describe('ComfyClient.run — ws → GenEvent translation', () => {
     const b0 = server.postedBodies[0];
     expect(b0?.client_id).toBe('test-client');
     expect(b0?.prompt['6']?.inputs.text).toBe('a paper crane'); // prompt spliced at 6.inputs.text
-    expect(b0?.prompt['73']?.inputs.noise_seed).toBe(111);
-    expect(server.postedBodies[1]?.prompt['73']?.inputs.noise_seed).toBe(222);
+    expect(b0?.prompt['75']?.inputs.noise_seed).toBe(111);
+    expect(server.postedBodies[1]?.prompt['75']?.inputs.noise_seed).toBe(222);
   });
 
   it('translates a ComfyUI execution_error into GenEvent.error and rejects', async () => {
@@ -353,7 +353,12 @@ describe('ComfyClient.run — ws → GenEvent translation', () => {
 describe('a graph refused for a missing model file', () => {
   // The user's screenshot, 2026-11-25 (media generate sfx), as ComfyUI sent it.
   const body = {
-    error: { type: 'prompt_outputs_failed_validation', message: 'Prompt outputs failed validation', details: '', extra_info: {} },
+    error: {
+      type: 'prompt_outputs_failed_validation',
+      message: 'Prompt outputs failed validation',
+      details: '',
+      extra_info: {},
+    },
     node_errors: {
       '1': {
         errors: [
@@ -361,7 +366,10 @@ describe('a graph refused for a missing model file', () => {
             type: 'value_not_in_list',
             message: 'Value not in list',
             details: "ckpt_name: 'stable_audio_3_small_sfx.safetensors' not in []",
-            extra_info: { input_name: 'ckpt_name', received_value: 'stable_audio_3_small_sfx.safetensors' },
+            extra_info: {
+              input_name: 'ckpt_name',
+              received_value: 'stable_audio_3_small_sfx.safetensors',
+            },
           },
         ],
         dependent_outputs: ['9'],
@@ -380,7 +388,13 @@ describe('a graph refused for a missing model file', () => {
   });
 
   it('leaves any other refusal alone', () => {
-    expect(missingModelFiles({ node_errors: { '3': { errors: [{ type: 'required_input_missing', extra_info: { input_name: 'seed' } }] } } })).toEqual([]);
+    expect(
+      missingModelFiles({
+        node_errors: {
+          '3': { errors: [{ type: 'required_input_missing', extra_info: { input_name: 'seed' } }] },
+        },
+      }),
+    ).toEqual([]);
     expect(missingModelFiles(null)).toEqual([]);
   });
 });

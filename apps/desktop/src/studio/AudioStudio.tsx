@@ -157,7 +157,7 @@ function AudioSimple(): JSX.Element {
   const models = useMemo(() => {
     const audio = catalog.filter((m) => m.modality === 'audio');
     return mode === 'speech'
-      ? audio.filter((m) => m.backend === 'mlx-audio' || m.backend === 'torch-tts')
+      ? audio.filter((m) => m.backend === 'mlx-audio')
       : audio.filter((m) => m.backend === 'comfyui');
   }, [catalog, mode]);
 

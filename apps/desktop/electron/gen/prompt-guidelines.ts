@@ -13,7 +13,7 @@
  *   - A VIDEO model is being told about CHANGE. If nothing in the prompt moves,
  *     nothing in the clip moves, and you get a photograph that costs two
  *     minutes.
- *   - A MUSIC model (ACE-Step) is closest to a tag list: genre, instruments,
+ *   - A MUSIC model (Stable Audio 3) is closest to a tag list: genre, instruments,
  *     tempo, production.
  *   - A SPEECH model is not being described to at all — the prompt IS the text
  *     it reads. Rewriting it is not enhancement, it is putting words in
@@ -158,19 +158,12 @@ const BY_MODEL: Readonly<Record<string, PromptGuideline>> = {
   // with transparency … transparent background" for a cutout) are prompt
   // content, not a dialect.
   'qwen-image-2.1': IMAGE_NATURAL,
+  'qwen-image-2.1-turbo': IMAGE_NATURAL,
   'flux2-klein-4b': IMAGE_NATURAL,
-  'flux1-schnell': IMAGE_NATURAL,
-  'flux1-dev-gguf': IMAGE_NATURAL,
-  'z-image-turbo': IMAGE_NATURAL,
-  'qwen-image-2512': IMAGE_NATURAL,
   hyperframes: MOTION_GRAPHICS,
-  'wan2.1-t2v-1.3b': VIDEO,
-  'ltx-video-2b-distilled': VIDEO,
-  'ltx-2': VIDEO,
-  'ltx-2-22b': VIDEO,
-  'ace-step': MUSIC,
-  'stable-audio-open': SFX,
-  'stable-audio-open-small': SFX,
+  'ltx-2.5-distilled': VIDEO,
+  'stable-audio-3-music': MUSIC,
+  'stable-audio-3-sfx': SFX,
 };
 
 /** What a kind of job wants when the model is "Recommended" (i.e. unnamed). */

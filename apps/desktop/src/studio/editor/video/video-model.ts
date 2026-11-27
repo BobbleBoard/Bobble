@@ -203,12 +203,12 @@ export function shortModelName(label: string): string {
 
 /**
  * THE RATE EACH MODEL'S GRAPH RENDERS AT. The graphs fix it in their
- * `CreateVideo` node (Wan at 16, LTX and MiniMax H3 at 24) and only the frame
- * COUNT is bound, so the editor asks for `seconds × this` frames — or a 4 s
- * Wan clip would come back 6 s long. A chosen rate needs each graph to take
+ * `CreateVideo` node (LTX-2.5 at 24) and only the frame COUNT is bound, so the
+ * editor asks for `seconds × this` frames. A chosen rate needs each graph to take
  * it, which is why Video settings shows the rate and does not offer a choice.
+ * A model that renders at another rate gets an entry here (Wan2.1 had 16).
  */
-const GRAPH_FPS: Readonly<Record<string, number>> = { 'wan2.1-t2v-1.3b': 16 };
+const GRAPH_FPS: Readonly<Record<string, number>> = {};
 
 export function frameRateOf(modelId: string | null | undefined): number {
   return (modelId !== null && modelId !== undefined ? GRAPH_FPS[modelId] : undefined) ?? 24;
@@ -221,13 +221,12 @@ export function makesSound(modelId: string | null | undefined): boolean {
 
 /**
  * MEASURED, on the M5 Pro 24 GB the catalog notes name: LTX-2.5 at Q2_K made
- * 49 frames at 640×352 in 195 s; Wan2.1 1.3B made 33 frames at 416×416 in 178 s.
+ * 49 frames at 640×352 in 195 s.
  */
 const MEASURED: Readonly<
   Record<string, { readonly frames: number; readonly pixels: number; readonly seconds: number }>
 > = {
   'ltx-2.5-distilled': { frames: 49, pixels: 640 * 352, seconds: 195 },
-  'wan2.1-t2v-1.3b': { frames: 33, pixels: 416 * 416, seconds: 178 },
 };
 
 /**

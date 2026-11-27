@@ -172,9 +172,7 @@ const VIDEO_MODEL_IDS = modelsForModality('video').map((m) => m.id);
 const AUDIO_MODELS = modelsForModality('audio');
 /* Speech runs on the uv worker; music and SFX run ComfyUI graphs. The split is
    what decides which arm of the job runs, so the tools advertise it too. */
-const SPEECH_MODEL_IDS = AUDIO_MODELS.filter(
-  (m) => m.backend === 'mlx-audio' || m.backend === 'torch-tts',
-).map((m) => m.id);
+const SPEECH_MODEL_IDS = AUDIO_MODELS.filter((m) => m.backend === 'mlx-audio').map((m) => m.id);
 const SOUND_MODEL_IDS = AUDIO_MODELS.filter((m) => m.backend === 'comfyui').map((m) => m.id);
 
 /**

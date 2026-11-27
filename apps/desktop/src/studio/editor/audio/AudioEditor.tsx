@@ -212,7 +212,7 @@ export function AudioEditor(): JSX.Element {
   const catalog = useGenStore((s) => s.catalog);
   const audioModels = useMemo(() => catalog.filter((m) => m.modality === 'audio'), [catalog]);
   const speechModels = useMemo(
-    () => audioModels.filter((m) => m.backend === 'mlx-audio' || m.backend === 'torch-tts'),
+    () => audioModels.filter((m) => m.backend === 'mlx-audio'),
     [audioModels],
   );
   const soundModels = useMemo(

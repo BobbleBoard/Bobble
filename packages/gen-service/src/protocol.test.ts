@@ -59,21 +59,10 @@ describe('isGenEvent', () => {
 });
 
 describe('Backend union + ComfyUI job shape', () => {
-  it('admits comfyui + the new torch-tts backend alongside the uv-worker backends', () => {
-    const backends: Backend[] = [
-      'mflux',
-      'mlx-audio',
-      'torch-tts',
-      'triposr',
-      'trellis',
-      'hyperframes',
-      'comfyui',
-      'mlx-vlm',
-    ];
+  it('admits comfyui alongside the uv-worker backends', () => {
+    const backends: Backend[] = ['mflux', 'mlx-audio', 'hyperframes', 'comfyui', 'mlx-vlm'];
     // The comfyui persistent-server backend is a first-class member of the union.
     expect(backends).toContain('comfyui');
-    // torch-tts (Chatterbox) is the new torch/MPS→CPU TTS path.
-    expect(backends).toContain('torch-tts');
     // mlx-vlm runs the design models (Ming-Image) on the bundled mlx-vlm wheel.
     expect(backends).toContain('mlx-vlm');
   });
@@ -81,8 +70,8 @@ describe('Backend union + ComfyUI job shape', () => {
   it('resolves a comfyui job through the `comfy` arm (image arm left empty)', () => {
     const spec: ComfyJobSpec = {
       prompt: 'a neon city at night, cinematic',
-      modelId: 'ltx-2',
-      workflowTemplate: 'ltx-2-distilled-gguf',
+      modelId: 'ltx-2.5-distilled',
+      workflowTemplate: 'ltx-2.5-distilled-gguf',
       inputs: { prompt: 'a neon city at night', width: 768, height: 512, length: 97, steps: 8 },
       seeds: [1, 2],
     };
@@ -93,7 +82,7 @@ describe('Backend union + ComfyUI job shape', () => {
       outputDir: '/out',
       comfy: spec,
     };
-    expect(job.comfy?.workflowTemplate).toBe('ltx-2-distilled-gguf');
+    expect(job.comfy?.workflowTemplate).toBe('ltx-2.5-distilled-gguf');
     expect(job.comfy?.seeds).toEqual([1, 2]);
     expect(job.comfy?.inputs.width).toBe(768);
     // The image arm is untouched by the comfy arm.
@@ -103,11 +92,11 @@ describe('Backend union + ComfyUI job shape', () => {
   it('ComfyBackendConfig binds catalog params to node-input paths', () => {
     const cfg: ComfyBackendConfig = {
       kind: 'comfyui',
-      workflowTemplate: 'ace-step-music',
-      paramMap: { prompt: '14.inputs.tags', seconds: '17.inputs.seconds', seed: '3.inputs.seed' },
+      workflowTemplate: 'stable-audio-3-music',
+      paramMap: { prompt: '6.inputs.text', seconds: '11.inputs.seconds', seed: '3.inputs.seed' },
     };
     expect(cfg.kind).toBe('comfyui');
-    expect(cfg.paramMap.prompt).toBe('14.inputs.tags');
+    expect(cfg.paramMap.prompt).toBe('6.inputs.text');
   });
 
   it('leaves the GenEvent union unchanged (no comfy event kinds)', () => {

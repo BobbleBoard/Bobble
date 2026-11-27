@@ -33,13 +33,13 @@ describe('toModalityCatalogEntry', () => {
     }
   });
 
-  it('carries the gate signal for a non-commercial row (flux1-dev = CC-BY-NC)', () => {
-    const dev = getModel('flux1-dev-gguf');
-    expect(dev).toBeDefined();
-    if (dev === undefined) return;
-    const dto = toModalityCatalogEntry(dev);
+  it('carries the gate signal for a non-commercial row (Qwen-Image 2.1 = research licence)', () => {
+    const q = getModel('qwen-image-2.1');
+    expect(q).toBeDefined();
+    if (q === undefined) return;
+    const dto = toModalityCatalogEntry(q);
     expect(dto.commercialUse).toBe(false);
-    expect(dto.license).toBe('cc-by-nc-4.0');
+    expect(dto.license).toBe('research-nc');
   });
 
   it('maps every catalog row 1:1 (id/label/modality preserved)', () => {
