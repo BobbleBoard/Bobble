@@ -78,6 +78,17 @@ export const LEAK =
  */
 export const PHANTOM =
   /\b(?:there(?:'s| is) no (?:actual |real )?(?:task|question|request)(?: or (?:question|task))?(?: yet| here| to work on)?[.,;]|(?:the user|they) (?:hasn'?t|has not) asked (?:anything|a question)|system[- ]instruction(?:-style)? message|just (?:setup|system) (?:context|instructions)|acknowledg(?:e|ed|ing) (?:the )?(?:system )?instructions)/i;
+/*
+ * SEEN BEFORE THE AGENT LOOKED. MEASURED 2026-11-27 (b5-s, the logo outro): the first
+ * thought, before any render or look, said "Here the arrangement appears as…", "Pieces
+ * with the shapes seen", "In the frame, the top-left piece is rounded…" and "frames
+ * 3.25–5.75 are static hold": the hidden pictures, described. The editor took out "the
+ * plan says" and the judge passed the rest. Before the agent's first look at its own
+ * output these words can only be about the hidden pictures, so they flag the part and
+ * a rewrite is clean only without them.
+ */
+export const SEEN =
+  /\b(?:in the (?:first |last |final |opening |closing )?frames?\b|frames? \d+(?:\.\d+)?\s*(?:s\b|[-–]|to\b)|shapes? seen|(?:is|are|was|were) seen|appears? as\b|arrangement appears|as (?:seen|shown)\b|the (?:pictures?|images?|snapshots?|screenshots?) (?:shows?|has|have)\b|on screen at \d|the (?:frame|screen) (?:is|was|shows?|has)\b|at \d+(?:\.\d+)?\s*s,? (?:the )?(?:frame|screen)\b|looking at the frames?|look at the frames?)/i;
 /** Short phantom thoughts go whole; a longer one is edited like a leak. */
 const PHANTOM_DROP_MAX = 1500;
 
@@ -215,11 +226,13 @@ export function analyse(entries) {
     }
   }
   const leaks = [];
+  let looked = false;
   for (const [i, s] of steps.entries()) {
     for (const part of ['think', 'text']) {
       const t = s[part];
       if (!t) continue;
       const hits = [...t.matchAll(new RegExp(LEAK.source, 'gi'))].map((h) => h[0]);
+      if (!looked) hits.push(...[...t.matchAll(new RegExp(SEEN.source, 'gi'))].map((h) => h[0]));
       if (hits.length > 0)
         leaks.push({
           step: i,
@@ -228,6 +241,8 @@ export function analyse(entries) {
           hits: [...new Set(hits.map((h) => h.toLowerCase()))],
         });
     }
+    // The thinking comes before the step's calls, so a look in this step counts from the next.
+    if (s.calls.some(ownLook)) looked = true;
     const a = JSON.stringify(s.calls.map((c) => c.arguments));
     const hits = [...a.matchAll(new RegExp(LEAK.source, 'gi'))].map((h) => h[0]);
     if (hits.length > 0)
@@ -542,6 +557,7 @@ if (cmd === 'edit') {
       ok =
         edited.length > 0 &&
         !LEAK.test(edited) &&
+        !(SEEN.test(edited) && lookedLine(out, l.step).startsWith('Before this step')) &&
         /^CLEAN/i.test((await judge(l.step, edited)).trim());
     }
     if (!existsSync(`${file}.orig`)) writeFileSync(`${file}.orig`, original);
