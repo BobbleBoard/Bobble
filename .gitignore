@@ -71,3 +71,5 @@ tools/harness-train/docs/targets/**/.hyperframes/
 # The inspector launch film's local working files: 16 MB of halftone frames and its soundtrack
 tools/harness-train/docs/targets/reconstruct-stages/inspector-launch/frames/
 tools/harness-train/docs/targets/reconstruct/inspector-launch/assets/soundtrack.mp3
+tools/harness-train/docs/targets/reconstruct-stages/*/original.mp4
+tools/harness-train/docs/targets/reconstruct-stages/*/frames/
