@@ -12997,3 +12997,20 @@ button.pd-qcard-face:hover {
 .pd-chain-aside > .pd-run-in-bg {
   height: 24px;
 }
+
+/* ── A subagent's chat inside the Background tasks panel (ChildChatView embedded) ──
+ * The user (2026-11-27): "essentially clone of the main chat area, but in sidebar
+ * and compact". The same transcript renderer, with the side column's spacing: the
+ * panel's Back bar is its header. */
+.pd-child-embedded {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px 20px;
+}
+.pd-child-embedded-empty {
+  padding: 20px 16px;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+}

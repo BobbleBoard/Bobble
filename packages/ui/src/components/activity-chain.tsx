@@ -2,6 +2,7 @@ import { clsx } from 'clsx';
 import type { HTMLAttributes, ReactNode } from 'react';
 import { forwardRef, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DiffStat } from './activity.tsx';
+import { CommandRun } from './command-run.tsx';
 import { writeClipboardText } from './copy-button.tsx';
 import { type DiffFileData, DiffView } from './diff-view.tsx';
 import {
@@ -968,24 +969,30 @@ function FailedCard({ step, error }: { step: ActivityStepData; error: string }) 
   const diff =
     step.kind === 'edit' && step.diff !== undefined && step.diff.length > 0 ? step.diff : undefined;
   if (command === undefined && diff === undefined) return <StepError text={error} />;
+  /*
+   * 2026-11-27, the user: the attempt "bordered and colored", what came back
+   * "below it uncolored without any code block … instead of errors and outputs in
+   * a merged block with a ----- between them". So the command (or the refused
+   * edit) is the code block, and the error is plain text under it — the same
+   * shape a command that worked has (CommandRun).
+   */
   return (
-    <div className="pd-chain-output pd-chain-failed">
-      <div className="pd-chain-output-frame">
-        {diff !== undefined ? (
-          <DiffView files={diff} className="pd-diff--flush pd-chain-failed-tried" />
-        ) : (
-          <pre className="pd-chain-output-body pd-chain-failed-tried pd-chain-failed-cmd pd-scroll">
-            <span className="pd-term-cmd">
-              <span className="pd-term-prompt">{step.kind === 'python' ? '>>>' : '$'} </span>
-              {command}
-            </span>
-          </pre>
-        )}
-        <div className="pd-chain-failed-error">
-          <pre className="pd-chain-error-text pd-scroll">{error}</pre>
-          {looksLikeParseError(error) ? <CopyRaw text={error} /> : null}
+    <div className="pd-chain-output pd-chain-failed" data-failed="">
+      {diff !== undefined ? (
+        <div className="pd-cmdrun">
+          <div className="pd-chain-output-frame">
+            <DiffView files={diff} className="pd-diff--flush pd-chain-failed-tried" />
+          </div>
+          <pre className="pd-cmdrun-out pd-scroll">{error}</pre>
         </div>
-      </div>
+      ) : (
+        <CommandRun
+          command={command}
+          output={error}
+          language={step.kind === 'python' ? 'python' : 'bash'}
+        />
+      )}
+      {looksLikeParseError(error) ? <CopyRaw text={error} /> : null}
     </div>
   );
 }
@@ -1009,10 +1016,10 @@ function StepContent({ step, live = false }: { step: ActivityStepData; live?: bo
     case 'bash':
     case 'python':
       return (
-        <TerminalBlock
+        <CommandRun
           command={step.command}
           output={step.output}
-          prompt={step.kind === 'python' ? '>>>' : '$'}
+          language={step.kind === 'python' ? 'python' : 'bash'}
           live={step.status === 'running'}
         />
       );

@@ -17,6 +17,7 @@
 
 import {
   type Artifact,
+  type BackgroundTask,
   type BackgroundTaskAction,
   CanvasTabs,
   type NewTabKind,
@@ -30,6 +31,7 @@ import { openCanvasFor, useCanvasStore } from '../../state/canvas-store';
 import { useChildAgentStore } from '../../state/child-agent-store';
 import { useCorpStore } from '../../state/corp-store';
 import { usePiStore } from '../../state/pi-slice';
+import { ChildChatView } from '../ChildChatView';
 import { useHarnessStatus } from '../harness-status';
 import { useActivityCanvasRouting } from './activity-routing';
 import { useBrowserAgent } from './browser-agent';
@@ -52,6 +54,7 @@ import {
   backgroundTaskCommand,
   clearFinishedRows,
   jobIdOf,
+  openJobTerminal,
   parseSubagentStatus,
   refreshBackgroundTab,
   toSubagentItems,
@@ -493,7 +496,9 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
       const tab = controller.getState().tabs.find((t) => t.id === tabId);
       const task = tab?.backgroundTasks?.find((t) => t.id === taskId);
       if (action === 'view') {
-        onSubagentSelect(tabId, taskId);
+        // A command's eye: a terminal tab with it running (the user, 2026-11-27).
+        if (task?.kind === 'command') openJobTerminal(controller, task);
+        else onSubagentSelect(tabId, taskId);
         return;
       }
       if (action === 'open-log') {
@@ -514,6 +519,13 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
       }
     },
     [controller, cwd, onSubagentSelect],
+  );
+
+  /* A subagent's chat, compact, in the panel under its Back bar (the eye). */
+  const renderBackgroundTaskView = useCallback(
+    (_tabId: string, task: BackgroundTask) =>
+      task.kind === 'subagent' ? <ChildChatView childId={task.id} embedded /> : null,
+    [],
   );
 
   // EXPERIMENTAL production harness: clicking a worker node in the situation room
@@ -577,6 +589,7 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
         ...surfaceHandlers,
         onSubagentSelect,
         onBackgroundTask,
+        renderBackgroundTaskView,
         onSituationNodeSelect,
         onShowInline,
       }}

@@ -95,6 +95,35 @@ function CanvasFollowSection() {
   );
 }
 
+/**
+ * STEP LABELS (settings-contract stepLabels) — stored, not wired yet: the small
+ * model that writes them is still being chosen. Said so in the hint, so turning
+ * it on promises nothing it does not do.
+ */
+function StepLabelsSection() {
+  const on = useSettingsStore((st) => st.settings.stepLabels === true);
+  const update = useSettingsStore((st) => st.update);
+  return (
+    <SettingSection description="Short names for long steps.">
+      <SettingRow
+        label="Step labels"
+        hint="A tiny model on this Mac names a long command or a stretch of thinking in a few words, in the chat and in Background tasks. Coming soon: the model is still being chosen, so this does nothing yet."
+      >
+        <SegmentedControl
+          aria-label="Step labels"
+          data-testid="settings-step-labels"
+          value={on ? 'on' : 'off'}
+          onValueChange={(v) => void update({ stepLabels: v === 'on' })}
+          options={[
+            { value: 'off', label: 'Off' },
+            { value: 'on', label: 'On' },
+          ]}
+        />
+      </SettingRow>
+    </SettingSection>
+  );
+}
+
 /** THE COMPOSER'S LOOK (settings-contract ComposerStyle). */
 function ComposerStyleSection() {
   const style = useSettingsStore((st) => st.settings.composerStyle ?? 'tucked');
@@ -222,6 +251,7 @@ export function AppearancePanel() {
       <MotionSection />
       <ComposerStyleSection />
       <ChainViewSection />
+      <StepLabelsSection />
       <CanvasFollowSection />
 
       <SettingSection

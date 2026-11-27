@@ -123,6 +123,16 @@ export interface BackgroundTask {
   kind: 'command' | 'subagent';
   /** The command as written, or the subagent's name. */
   title: string;
+  /**
+   * A few words for what it is doing ("Dev server on 5173"), from the small
+   * step-label model once there is one (Settings → Chat → Step labels). The row
+   * shows this when present, the command or name when not.
+   */
+  label?: string;
+  /** The full command (a command's row may shorten `title`). */
+  command?: string;
+  /** What a subagent was asked to do. */
+  goal?: string;
   state: 'queued' | 'running' | 'waiting' | 'done' | 'error' | 'stopped';
   /** Epoch ms it began; the row's clock counts from here. */
   startedAt?: number;

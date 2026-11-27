@@ -45,7 +45,13 @@ import type { CanvasController } from './controller.ts';
 import { FileTree } from './file-tree.tsx';
 import { inlineTransitionStyle } from './inline-transition.ts';
 import { CANVAS_TAB_KINDS } from './tab-kinds.ts';
-import type { BackgroundTaskAction, CanvasTab, FileTreeNode, FileViewMode } from './tab-model.ts';
+import type {
+  BackgroundTask,
+  BackgroundTaskAction,
+  CanvasTab,
+  FileTreeNode,
+  FileViewMode,
+} from './tab-model.ts';
 import { useCanvasTabs } from './use-canvas-tabs.tsx';
 import { useOutsideClose } from './use-outside-close.ts';
 
@@ -181,6 +187,12 @@ export interface CanvasTabsHandlers {
     action: BackgroundTaskAction,
     text?: string,
   ) => void;
+  /**
+   * A subagent's chat, compact, for the Background tasks panel's own view (its
+   * eye): the panel draws the Back bar, the app the transcript. Without it, the
+   * eye is `onBackgroundTask(…, 'view')`.
+   */
+  renderBackgroundTaskView?: (tabId: string, task: BackgroundTask) => ReactNode;
   /** Situation room — a worker node was clicked (route its live stream into
    * the chat area, with the stylized task-briefing bubble leading it). */
   onSituationNodeSelect?: (tabId: string, node: OrgNodeView) => void;
@@ -1022,6 +1034,12 @@ function DefaultSurface({
       return (
         <BackgroundTasksSurface
           tasks={tab.backgroundTasks ?? subagentsAsTasks(tab.subagents ?? [])}
+          {...(handlers?.renderBackgroundTaskView !== undefined
+            ? {
+                renderTaskView: (task: BackgroundTask) =>
+                  handlers.renderBackgroundTaskView?.(id, task) ?? null,
+              }
+            : {})}
           onAction={(taskId, action, text) => {
             if (handlers?.onBackgroundTask !== undefined) {
               handlers.onBackgroundTask(id, taskId, action, text);

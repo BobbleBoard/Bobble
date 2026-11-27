@@ -1901,10 +1901,11 @@
 }
 
 /* ── Background tasks (background-tasks-surface.tsx) ─────────────────────
- * The user (2026-11-27): commands and subagents running in the background, "compact
- * but with good info and easy stop and view buttons". A row is two lines beside a
- * 28px kind tile: what it is and how long, then its state, one fact and its last
- * line. View and Stop are 26px and always there; the row's hover only lifts them. */
+ * The user (2026-11-27): commands and subagents running in the background, then
+ * "ideally we just show this title with time and then there's a > on the left of
+ * it … a eye icon or stop button on the right". A row is ONE line: chevron, a
+ * 22px kind tile with its state dot, the title, the time, View and Stop. Clicking
+ * the row unfolds the command and its live output (CommandRun) under it. */
 
 .pd-bgt {
   display: flex;
@@ -1923,22 +1924,38 @@
   min-height: 28px;
   padding: 0 6px;
 }
+
 .pd-bgt-summary {
-  min-width: 0;
-  overflow: hidden;
   color: var(--pd-text-secondary);
   font-size: var(--pd-font-size-footnote);
   line-height: var(--pd-leading-footnote);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pd-bgt-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pd-accent-primary);
+  font: inherit;
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+  cursor: pointer;
+}
+.pd-bgt-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .pd-bgt-section {
-  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
 }
-.pd-bgt-section + .pd-bgt-section {
-  margin-top: 12px;
-}
+
 .pd-bgt-section-head {
   display: flex;
   align-items: baseline;
@@ -1948,15 +1965,10 @@
   color: var(--pd-text-muted);
   font-size: var(--pd-font-size-caption);
   font-weight: var(--pd-font-weight-medium);
-  line-height: 20px;
-}
-.pd-bgt-section[data-section="needs-you"] .pd-bgt-section-head {
-  color: var(--pd-status-warning-fg);
+  line-height: var(--pd-leading-caption);
 }
 .pd-bgt-section-count {
-  font-weight: var(--pd-font-weight-regular);
   font-variant-numeric: tabular-nums;
-  opacity: 0.8;
 }
 
 .pd-bgt-list {
@@ -1967,8 +1979,9 @@
   padding: 0;
   list-style: none;
 }
+
 .pd-bgt-item {
-  border-radius: 10px;
+  border-radius: var(--pd-radius-md);
 }
 .pd-bgt-item[data-open="true"] {
   background: var(--pd-bg-hover);
@@ -1977,45 +1990,87 @@
 .pd-bgt-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 6px 6px 8px;
-  border-radius: 10px;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 4px 0 0;
+  border-radius: var(--pd-radius-md);
 }
 .pd-bgt-item:not([data-open="true"]) .pd-bgt-row:hover {
   background: var(--pd-bg-hover);
 }
 
-/* The kind, with the state as a dot on its corner. */
+/* The whole row left of View/Stop is one button: click anywhere to unfold. */
+.pd-bgt-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 6px 0 4px;
+  border: 0;
+  border-radius: var(--pd-radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pd-bgt-main:focus-visible {
+  outline: 2px solid var(--pd-focus-ring, var(--pd-accent-primary));
+  outline-offset: -2px;
+}
+
+.pd-bgt-chev {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  color: var(--pd-text-muted);
+  transition: transform 140ms var(--pd-ease-out, ease-out);
+}
+.pd-bgt-item[data-open="true"] .pd-bgt-chev {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-bgt-chev {
+    transition: none;
+  }
+}
+
 .pd-bgt-tile {
   position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
   background: var(--pd-bg-inset);
-  color: var(--pd-text-icon, var(--pd-text-secondary));
+  color: var(--pd-text-secondary);
 }
+
+/*
+ * The state dot. SOLID, every colour — the user (2026-11-27): "grey dots
+ * shouldn't have transclucency". The neutral grey is mixed onto the panel's
+ * ground rather than taken from a see-through ink, so nothing shows through it.
+ */
 .pd-bgt-dot {
   position: absolute;
   right: -2px;
   bottom: -2px;
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: var(--pd-radius-full);
-  background: var(--pd-text-ghost);
+  background: color-mix(in srgb, var(--pd-text-primary) 34%, var(--pd-bg-raised));
   box-shadow: 0 0 0 2px var(--pd-bg-raised);
 }
-.pd-bgt-item:not([data-open="true"]) .pd-bgt-row:hover .pd-bgt-dot,
-.pd-bgt-item[data-open="true"] .pd-bgt-dot {
+.pd-bgt-item[data-open="true"] .pd-bgt-dot,
+.pd-bgt-item:not([data-open="true"]) .pd-bgt-row:hover .pd-bgt-dot {
   box-shadow: 0 0 0 2px var(--pd-bg-hover);
 }
 .pd-bgt-dot[data-state="running"] {
   background: var(--pd-accent-primary);
-}
-.pd-bgt-dot[data-state="waiting"] {
-  background: var(--pd-status-warning-solid);
 }
 .pd-bgt-dot[data-state="done"] {
   background: var(--pd-status-success-solid);
@@ -2024,103 +2079,41 @@
   background: var(--pd-status-danger-solid);
 }
 
-.pd-bgt-main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.pd-bgt-line1 {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  min-width: 0;
-}
 .pd-bgt-title {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   color: var(--pd-text-primary);
   font-size: var(--pd-font-size-body);
-  font-weight: var(--pd-font-weight-medium);
-  line-height: 20px;
+  line-height: var(--pd-leading-body);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .pd-bgt-title--code {
   font-family: var(--pd-font-mono);
   font-size: var(--pd-font-size-code);
-  font-weight: var(--pd-font-weight-regular);
+  font-variant-ligatures: none;
 }
+.pd-bgt-item[data-state="done"] .pd-bgt-title,
+.pd-bgt-item[data-state="stopped"] .pd-bgt-title {
+  color: var(--pd-text-secondary);
+}
+
 .pd-bgt-time {
   flex: none;
   color: var(--pd-text-muted);
-  font-size: var(--pd-font-size-caption);
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
   font-variant-numeric: tabular-nums;
-}
-.pd-bgt-line2 {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--pd-text-muted);
-  font-size: var(--pd-font-size-caption);
-  line-height: 18px;
-  white-space: nowrap;
-}
-.pd-bgt-state {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  color: var(--pd-text-secondary);
-}
-.pd-bgt-item[data-state="waiting"] .pd-bgt-state {
-  color: var(--pd-status-warning-fg);
-}
-.pd-bgt-item[data-state="error"] .pd-bgt-state {
-  color: var(--pd-status-danger-fg);
-}
-.pd-bgt-item[data-state="done"] .pd-bgt-state svg {
-  color: var(--pd-status-success-fg);
-}
-.pd-bgt-fact,
-.pd-bgt-last {
-  min-width: 0;
-}
-.pd-bgt-fact {
-  flex: none;
-}
-.pd-bgt-last {
-  flex: 1 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pd-bgt-item[data-kind="command"] .pd-bgt-last {
-  font-family: var(--pd-font-mono);
-  font-size: calc(var(--pd-font-size-caption) - 1px);
-}
-.pd-bgt-fact::before,
-.pd-bgt-last::before {
-  content: "·";
-  margin: 0 6px;
-  color: var(--pd-text-ghost);
-  font-family: var(--pd-font-sans, inherit);
 }
 
 .pd-bgt-actions {
   display: flex;
   flex: none;
+  align-items: center;
   gap: 2px;
 }
+
 .pd-bgt-btn {
   display: grid;
   flex: none;
@@ -2129,121 +2122,141 @@
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
-  background: transparent;
+  border-radius: var(--pd-radius-sm);
+  background: none;
   color: var(--pd-text-muted);
   cursor: pointer;
 }
-.pd-bgt-row:hover .pd-bgt-btn,
-.pd-bgt-item[data-open="true"] .pd-bgt-btn {
-  color: var(--pd-text-secondary);
-}
-.pd-bgt-btn:hover,
-.pd-bgt-btn[aria-pressed="true"] {
-  background: var(--pd-bg-active);
+.pd-bgt-btn:hover {
+  background: var(--pd-bg-active, var(--pd-bg-hover));
   color: var(--pd-text-primary);
+}
+.pd-bgt-btn:focus-visible {
+  outline: 2px solid var(--pd-focus-ring, var(--pd-accent-primary));
+  outline-offset: -2px;
+}
+.pd-bgt-btn--stop:hover {
+  color: var(--pd-status-danger-fg);
 }
 .pd-bgt-btn--slot {
   pointer-events: none;
 }
-.pd-bgt-btn--stop:hover {
-  background: var(--pd-status-danger-bg);
-  color: var(--pd-status-danger-fg);
-}
-.pd-bgt-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
 
-/* A command, unfolded: its recent output, a reply box, the log. Indented to
-   the text column (8 + 28 + 10). */
-.pd-bgt-detail-box {
+/* The unfolded row: lines up under the title (chevron 14 + gap 8 + tile 22 + gap 8). */
+.pd-bgt-detail {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 0 8px 10px 46px;
+  padding: 2px 10px 10px 56px;
 }
-.pd-bgt-output {
-  max-height: 240px;
-  margin: 0;
-  overflow: auto;
-  padding: 8px 10px;
-  border: 1px solid var(--pd-border-subtle);
-  border-radius: 8px;
-  background: var(--pd-bg-raised);
-  color: var(--pd-text-secondary);
-  font-family: var(--pd-font-mono);
-  font-size: calc(var(--pd-font-size-code) - 0.5px);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.pd-bgt-detail .pd-cmdrun-code {
+  max-height: 120px;
 }
-.pd-bgt-reply {
+.pd-bgt-detail .pd-cmdrun-out {
+  max-height: 200px;
+}
+
+.pd-bgt-brief {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  flex-direction: column;
+  gap: 6px;
 }
-.pd-bgt-reply-input {
-  flex: 1;
-  min-width: 0;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--pd-border-default);
-  border-radius: 8px;
-  background: var(--pd-bg-raised);
-  color: var(--pd-text-primary);
-  font: inherit;
+.pd-bgt-goal,
+.pd-bgt-step {
+  margin: 0;
   font-size: var(--pd-font-size-footnote);
-  outline: none;
+  line-height: var(--pd-leading-footnote);
 }
-.pd-bgt-reply-input:focus {
-  border-color: var(--pd-accent-primary);
+.pd-bgt-goal {
+  color: var(--pd-text-primary);
 }
-.pd-bgt-item[data-state="waiting"] .pd-bgt-reply-input {
-  border-color: var(--pd-status-warning-border);
+.pd-bgt-step {
+  color: var(--pd-text-secondary);
 }
+
 .pd-bgt-facts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px 12px;
+  gap: 4px 12px;
   color: var(--pd-text-muted);
   font-size: var(--pd-font-size-caption);
-  line-height: 18px;
+  line-height: var(--pd-leading-caption);
 }
-.pd-bgt-facts > span {
-  min-width: 0;
+.pd-bgt-facts-state {
+  color: var(--pd-text-secondary);
+}
+.pd-bgt-facts-where {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.pd-bgt-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--pd-text-link, var(--pd-accent-primary));
-  font: inherit;
-  font-size: var(--pd-font-size-caption);
-  cursor: pointer;
-}
-.pd-bgt-link:hover {
-  text-decoration: underline;
-}
+
 .pd-bgt-more {
-  margin: 4px 0 0 52px;
-  padding: 0;
+  align-self: flex-start;
+  margin: 4px 0 0 30px;
+  padding: 2px 4px;
   border: 0;
+  border-radius: var(--pd-radius-sm);
   background: none;
-  color: var(--pd-text-secondary);
+  color: var(--pd-text-muted);
   font: inherit;
-  font-size: var(--pd-font-size-caption);
+  font-size: var(--pd-font-size-footnote);
   cursor: pointer;
 }
 .pd-bgt-more:hover {
   color: var(--pd-text-primary);
+}
+
+/* ── The full view (the eye on a subagent): its chat, under a Back bar ── */
+.pd-bgt--viewing {
+  padding: 0;
+  overflow: hidden;
+}
+.pd-bgt-view {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.pd-bgt-viewhead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 8px 0 6px;
+  border-bottom: 1px solid var(--pd-border-subtle, var(--pd-border-default));
+}
+.pd-bgt-back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pd-radius-sm);
+  background: none;
+  color: var(--pd-text-secondary);
+  cursor: pointer;
+}
+.pd-bgt-back:hover {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.pd-bgt-back:focus-visible {
+  outline: 2px solid var(--pd-focus-ring, var(--pd-accent-primary));
+  outline-offset: -2px;
+}
+.pd-bgt-viewhead .pd-bgt-title {
+  font-weight: var(--pd-font-weight-medium);
+}
+.pd-bgt-viewbody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .pd-bgt-empty {

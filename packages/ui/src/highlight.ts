@@ -249,3 +249,78 @@ export function splitHighlightedLines(html: string): string[] {
   lines.push(current + '</span>'.repeat(open.length));
   return lines;
 }
+
+/**
+ * COLOUR WHAT THE BASH GRAMMAR LEAVES PLAIN. highlight.js colours a shell
+ * command's built-ins (`ls`, `echo`), strings and variables, so `npm run dev` or
+ * `python3 scrape.py --pages 40` came out with no colour at all — and the user
+ * (2026-11-27) asked for the command "bordered and colored". This adds three
+ * marks to the text highlight.js left outside its own spans: the program at the
+ * start of each command (after `&&`, `||`, `|`, `;`, `(`) as a function, its
+ * flags (`--pages`, `-q`) as attributes, a bare number as a number, and a
+ * leading `NAME=value` as a variable.
+ *
+ * Input is highlight.js output (escaped text + its class spans); every word this
+ * wraps is made only of `[A-Za-z0-9_./~@+:=,-]`, and entities (`&amp;`, `&quot;`)
+ * are never split, so the result is as safe to set as HTML as what came in.
+ */
+export function colourShellCommand(html: string): string {
+  let depth = 0;
+  let expectCommand = true;
+  let afterRedirect = false;
+  const wrap = (cls: string, w: string) => `<span class="${cls}">${w}</span>`;
+  const out: string[] = [];
+  for (const token of html.split(/(<span[^>]*>|<\/span>)/)) {
+    if (token === '') continue;
+    if (token.startsWith('<span')) {
+      // highlight.js already named this one (`echo`, a string, `$VAR`): it is the command.
+      if (depth === 0 && expectCommand) expectCommand = false;
+      depth += 1;
+      out.push(token);
+      continue;
+    }
+    if (token === '</span>') {
+      depth = Math.max(0, depth - 1);
+      out.push(token);
+      continue;
+    }
+    if (depth > 0) {
+      out.push(token);
+      continue;
+    }
+    out.push(
+      token.replace(
+        /(&[a-z#0-9]+;)|([|;()]+)|(\s+)|([A-Za-z0-9_./~@+:=,-]+)|(.)/g,
+        (m, ent, sep, ws, word) => {
+          if (ent !== undefined) {
+            if (ent === '&amp;') expectCommand = true;
+            else if (ent === '&gt;' || ent === '&lt;') afterRedirect = true;
+            return m;
+          }
+          if (sep !== undefined) {
+            if (/[|;(]/.test(sep)) expectCommand = true;
+            return m;
+          }
+          if (ws !== undefined) return m;
+          if (word !== undefined) {
+            if (afterRedirect) {
+              afterRedirect = false;
+              return m;
+            }
+            if (expectCommand && /^[A-Za-z_][A-Za-z0-9_]*=/.test(word))
+              return wrap('hljs-variable', word);
+            if (expectCommand) {
+              expectCommand = false;
+              return wrap('hljs-built_in', word);
+            }
+            if (/^--?[A-Za-z]/.test(word)) return wrap('hljs-attr', word);
+            if (/^\d+(\.\d+)?$/.test(word)) return wrap('hljs-number', word);
+            return m;
+          }
+          return m;
+        },
+      ),
+    );
+  }
+  return out.join('');
+}

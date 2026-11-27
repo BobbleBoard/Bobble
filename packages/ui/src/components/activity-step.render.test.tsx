@@ -198,20 +198,25 @@ describe('ActivityStep — connector + generic tool rows', () => {
  * never a split command-code-block + output-block.
  */
 describe('ActivityStep — one-block terminal (LC5/LC6)', () => {
-  it('renders command + output in a single terminal block with a $ prompt', () => {
+  /*
+   * 2026-11-27, the user: the command "bordered and colored", the output "below it
+   * uncolored without any code block" (CommandRun).
+   */
+  it('renders the command as a highlighted block and the output as plain text under it', () => {
     const html = renderToStaticMarkup(
       <ActivityStep
         data={{ kind: 'bash', label: 'Ran a command', command: 'ls -la /tmp', output: 'total 8' }}
         expanded
       />,
     );
-    // Exactly one output frame — not a separate CodeBlock for the command.
-    expect(html.match(/pd-chain-output-frame/g)?.length).toBe(1);
-    expect(html).not.toContain('pd-code-block');
-    // The `$ ` prompt + command, then the output, in that one block.
-    expect(html).toContain('pd-term-prompt');
-    expect(html).toContain('ls -la /tmp');
-    expect(html).toContain('total 8');
+    expect(html.match(/pd-cmdrun-code/g)?.length).toBe(1);
+    expect(html).toContain('data-language="bash"');
+    // Highlighted: the command word carries a highlight.js class.
+    expect(html).toMatch(/<span class="hljs-[a-z_-]+">ls<\/span>|hljs-built_in/);
+    // The output is its own unframed text, after the command.
+    expect(html).toMatch(/<pre class="pd-cmdrun-out[^"]*">total 8<\/pre>/);
+    expect(html.indexOf('-la')).toBeLessThan(html.indexOf('total 8'));
+    expect(html).not.toContain('pd-chain-output-frame');
   });
 });
 
@@ -521,7 +526,7 @@ describe('a failed call is one card: the attempt above, the reason below (2026-1
     expect(html).toContain('--pd-diff-digits:3');
   });
 
-  it('a failed command shows the command first and the error under it, in one frame', () => {
+  it('a failed command shows the command block first and the error as plain text under it', () => {
     const html = render(
       {
         kind: 'bash',
@@ -532,8 +537,12 @@ describe('a failed call is one card: the attempt above, the reason below (2026-1
       } as ActivityStepData,
       true,
     );
-    expect(html.match(/pd-chain-output-frame/g)?.length).toBe(1);
-    expect(html.indexOf('node build.ts')).toBeLessThan(html.indexOf('SyntaxError'));
+    // No merged frame with a rule between them (2026-11-27).
+    expect(html).not.toContain('pd-chain-failed-error');
+    expect(html).not.toContain('pd-chain-output-frame');
+    expect(html).toContain('pd-cmdrun-code');
+    expect(html).toMatch(/<pre class="pd-cmdrun-out[^"]*">SyntaxError: missing \)<\/pre>/);
+    expect(html.indexOf('build.ts')).toBeLessThan(html.indexOf('SyntaxError'));
   });
 });
 

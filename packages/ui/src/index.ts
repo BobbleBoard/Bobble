@@ -73,6 +73,8 @@ export type {
 } from './components/chip.tsx';
 export { AttachmentPill, Badge, Chip, FloatingPill, Kbd } from './components/chip.tsx';
 export type { CodeBlockProps, ProseProps } from './components/code-block.tsx';
+export type { CommandRunProps } from './components/command-run.tsx';
+export { CommandRun } from './components/command-run.tsx';
 export { CodeBlock, Prose } from './components/code-block.tsx';
 export type { ComposerProps } from './components/composer.tsx';
 export { Composer, ComposerDivider } from './components/composer.tsx';

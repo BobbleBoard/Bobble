@@ -436,6 +436,15 @@ export interface DesktopSettings extends FeatureSettings {
    */
   canvasFollowsWork: boolean;
   /**
+   * STEP LABELS (not wired yet): a tiny model on this Mac names a long command or
+   * a thinking block in a few words ("Formatting and testing sources"), for the
+   * chat's steps and the Background tasks panel. The user (2026-11-27): "add a
+   * setting, dummy for now maybe, that will use a small model, we'll find this
+   * later". The model is being chosen (deliverables/…/step-label-model-research.md);
+   * until then this is only stored.
+   */
+  stepLabels: boolean;
+  /**
    * A turn cut off by something other than the person (the model server died, the
    * remote box dropped, the model was switched or relaunched mid-reply) carries on
    * by itself once it can. On by default — the user (2026-11-22): "Session Stopped
@@ -629,6 +638,7 @@ export interface DesktopSettingsPatch extends FeatureSettingsPatch {
   chainView?: ChainView;
   promptStyle?: PromptStyle;
   canvasFollowsWork?: boolean;
+  stepLabels?: boolean;
   autoResume?: boolean;
   showPauseButton?: boolean;
   /** Full replacement per engine id; an absent id keeps its current config. */

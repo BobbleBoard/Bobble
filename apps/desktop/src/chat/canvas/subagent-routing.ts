@@ -12,8 +12,9 @@
  *
  * They are mapped onto one `BackgroundTask[]` and fed to a single tab under the
  * old key (`pi:subagents`), so a chat that had the tab keeps it. The tab opens
- * on the RISING edge of work — something starts, or something starts waiting
- * for an answer — and never against a close the person made mid-wave. Once open
+ * on the RISING edge of work (something starts), and never against a close
+ * the person made mid-wave. A command waiting at a prompt is running work: the
+ * model answers it, so it does not reopen the tab. Once open
  * it updates in place, so a ticking clock never steals focus.
  *
  * Subagent payloads carry no times, so the clock for one is kept here: the
@@ -25,6 +26,7 @@ import type {
   CanvasController,
   SubagentItem,
 } from '@bobble/canvas';
+import type { ChatMsg } from '@bobble/engine';
 import type { HarnessSubagentsStatus } from '@bobble/harness';
 import type { HarnessJobsStatus, JobReason, JobStatusItem } from '@bobble/harness/tools/job-names';
 import { useEffect, useRef } from 'react';
@@ -32,6 +34,7 @@ import { openCanvasFor } from '../../state/canvas-store';
 import { useChildAgentStore } from '../../state/child-agent-store';
 import { useCorpStore } from '../../state/corp-store';
 import { usePiStore } from '../../state/pi-slice';
+import { mirrorCommandText, shortCommandTitle } from './agent-surfaces';
 
 /** Mirror of `HARNESS_SUBAGENTS_STATUS_KEY` (type-only dependency on the harness). */
 const SUBAGENTS_STATUS_KEY = 'harness-subagents';
@@ -113,7 +116,10 @@ export function jobToTask(j: JobStatusItem): BackgroundTask {
     id: jobTaskId(j.id),
     kind: 'command',
     title: j.command,
-    state: running ? (j.waiting === true ? 'waiting' : 'running') : j.state,
+    command: j.command,
+    /* A command at a prompt is running: the model answers it (`job input`), so it
+       is not a state of its own (the user, 2026-11-27: "needs you is not needed"). */
+    state: running ? 'running' : j.state,
     startedAt: j.startedAt,
     ...(j.endedAt !== undefined ? { endedAt: j.endedAt } : {}),
     ...(last !== '' ? { detail: last } : {}),
@@ -138,6 +144,7 @@ export function subagentToTask(
   clock: SubagentClock,
   now: number,
   canStop: (id: string) => boolean,
+  goalOf: (id: string) => string | undefined = () => undefined,
 ): BackgroundTask {
   const c = clock.get(s.id) ?? {};
   if (s.status === 'running' && c.startedAt === undefined) c.startedAt = now;
@@ -155,6 +162,7 @@ export function subagentToTask(
     ...(c.startedAt !== undefined ? { startedAt: c.startedAt } : {}),
     ...(c.endedAt !== undefined ? { endedAt: c.endedAt } : {}),
     ...(s.step !== undefined ? { detail: s.step } : {}),
+    ...(goalOf(s.id) !== undefined ? { goal: goalOf(s.id) } : {}),
     canStop: live && canStop(s.id),
     canView: true,
   };
@@ -169,26 +177,29 @@ export function buildBackgroundTasks(
     now: number;
     cleared: ReadonlySet<string>;
     canStopSubagent: (id: string) => boolean;
+    /** What a subagent was asked (its child's opening message), when the app has it. */
+    goalOf?: (id: string) => string | undefined;
   },
 ): BackgroundTask[] {
   const jobs = parseJobStatus(jobsRaw)?.jobs ?? [];
   const subagents = parseSubagentStatus(subagentsRaw)?.subagents ?? [];
   return [
     ...jobs.map(jobToTask),
-    ...subagents.map((s) => subagentToTask(s, opts.clock, opts.now, opts.canStopSubagent)),
+    ...subagents.map((s) =>
+      subagentToTask(s, opts.clock, opts.now, opts.canStopSubagent, opts.goalOf),
+    ),
   ].filter((t) => !opts.cleared.has(t.id));
 }
 
-/** The counts the tab opens on. */
+/** The count the tab opens on. */
 export interface BackgroundEdge {
   readonly active: number;
-  readonly waiting: number;
 }
 
 /**
- * Feed the tab: open it on the RISING edge of work or of something waiting,
- * else refresh it in place (never focusing it). Returns the counts to carry as
- * `prev`. Pure of React, so it unit-tests against a real controller.
+ * Feed the tab: open it on the RISING edge of work, else refresh it in place
+ * (never focusing it). Returns the count to carry as `prev`. Pure of React, so
+ * it unit-tests against a real controller.
  */
 export function applyBackgroundTasks(
   controller: CanvasController,
@@ -199,13 +210,12 @@ export function applyBackgroundTasks(
   const active = tasks.filter(
     (t) => t.state === 'running' || t.state === 'queued' || t.state === 'waiting',
   ).length;
-  const waiting = tasks.filter((t) => t.state === 'waiting').length;
   const existing = controller.getState().tabs.find((t) => t.key === BACKGROUND_TAB_KEY);
   if (existing !== undefined) {
     controller.updateTab(existing.id, { backgroundTasks: tasks, title: BACKGROUND_TAB_TITLE });
-    return { active, waiting };
+    return { active };
   }
-  if (tasks.length > 0 && ((active > 0 && prev.active === 0) || waiting > prev.waiting)) {
+  if (tasks.length > 0 && active > 0 && prev.active === 0) {
     controller.upsertTab(BACKGROUND_TAB_KEY, {
       kind: 'subagent',
       title: BACKGROUND_TAB_TITLE,
@@ -213,7 +223,7 @@ export function applyBackgroundTasks(
     });
     onOpen?.();
   }
-  return { active, waiting };
+  return { active };
 }
 
 /** Legacy: a subagent payload alone, as before (kept for its callers' tests). */
@@ -229,7 +239,7 @@ export function applySubagentStatus(
     cleared: new Set(),
     canStopSubagent: () => false,
   });
-  return applyBackgroundTasks(controller, tasks, { active: prevActive, waiting: 0 }, onOpen).active;
+  return applyBackgroundTasks(controller, tasks, { active: prevActive }, onOpen).active;
 }
 
 /* The clocks and the cleared rows outlive a remount of the panel. */
@@ -259,6 +269,56 @@ export function backgroundTaskCommand(
   return null;
 }
 
+/** A child's brief: the text of its opening (user) message. */
+export function childGoal(messages: readonly ChatMsg[] | undefined): string | undefined {
+  const first = messages?.find((m) => m.kind === 'user');
+  const text = first?.kind === 'user' ? first.text.trim() : '';
+  return text === '' ? undefined : text;
+}
+
+/*
+ * A COMMAND'S EYE OPENS A TERMINAL TAB WITH IT RUNNING. The user (2026-11-27):
+ * "terminals should just open a tab showing them running". The tab is the
+ * canvas's read-only mirror terminal (the same one a long command in the chat
+ * opens), keyed by the job, and kept current from the job's output while it is
+ * open.
+ */
+export const jobTabKey = (taskId: string): string => `bgjob:${taskId}`;
+
+function jobMirror(task: BackgroundTask): string {
+  return mirrorCommandText(
+    task.command ?? task.title,
+    task.output ?? '',
+    task.state === 'running' || task.state === 'waiting',
+    undefined,
+    { failed: task.state === 'error', executing: true },
+  );
+}
+
+/** Open (or focus) the terminal tab for one command. */
+export function openJobTerminal(controller: CanvasController, task: BackgroundTask): void {
+  controller.upsertTab(jobTabKey(task.id), {
+    kind: 'terminal',
+    title: task.label ?? shortCommandTitle(task.command ?? task.title),
+    data: { mirror: true, mirrorText: jobMirror(task) },
+  });
+}
+
+/** Keep every open job tab's text current. */
+export function syncJobTerminalTabs(
+  controller: CanvasController,
+  tasks: readonly BackgroundTask[],
+): void {
+  for (const tab of controller.getState().tabs) {
+    if (tab.key === undefined || !tab.key.startsWith('bgjob:')) continue;
+    const task = tasks.find((t) => jobTabKey(t.id) === tab.key);
+    if (task === undefined) continue;
+    const mirrorText = jobMirror(task);
+    if ((tab.data as { mirrorText?: string } | undefined)?.mirrorText === mirrorText) continue;
+    controller.updateTab(tab.id, { data: { ...(tab.data ?? {}), mirror: true, mirrorText } });
+  }
+}
+
 /** Hide the finished rows the panel shows (the harness forgets its own). */
 export function clearFinishedRows(tasks: readonly BackgroundTask[]): void {
   for (const t of tasks) {
@@ -278,7 +338,7 @@ export function useSubagentCanvasRouting(controller: CanvasController): void {
   // A chat streaming in the BACKGROUND publishes to the global extensionStatus;
   // don't pop its tasks into the chat being viewed.
   const bgStreaming = usePiStore((s) => s.bgRun?.streaming === true);
-  const prev = useRef<BackgroundEdge>({ active: 0, waiting: 0 });
+  const prev = useRef<BackgroundEdge>({ active: 0 });
 
   useEffect(() => {
     if (corpActive || bgStreaming) return;
@@ -287,11 +347,13 @@ export function useSubagentCanvasRouting(controller: CanvasController): void {
       now: Date.now(),
       cleared: CLEARED,
       canStopSubagent: (id) => children[id] !== undefined,
+      goalOf: (id) => childGoal(children[id]?.messages),
     });
     prev.current = applyBackgroundTasks(controller, tasks, prev.current, () =>
       // The rail follows the work only when the person asked it to.
       openCanvasFor('work'),
     );
+    syncJobTerminalTabs(controller, tasks);
   }, [jobsRaw, subagentsRaw, children, controller, corpActive, bgStreaming]);
 }
 
@@ -306,6 +368,7 @@ export function refreshBackgroundTab(controller: CanvasController): void {
       now: Date.now(),
       cleared: CLEARED,
       canStopSubagent: (id) => useChildAgentStore.getState().children[id] !== undefined,
+      goalOf: (id) => childGoal(useChildAgentStore.getState().children[id]?.messages),
     },
   );
   const tab = controller.getState().tabs.find((t) => t.key === BACKGROUND_TAB_KEY);

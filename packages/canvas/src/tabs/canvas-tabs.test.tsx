@@ -233,8 +233,12 @@ describe('CanvasTabs', () => {
       'Research',
       'Refactor',
     ]);
-    await click(rows[0]?.querySelector('.pd-bgt-main') ?? null);
+    // The eye opens its chat (no in-panel view handler here: the app's select).
+    await click(rows[0]?.querySelector('[data-testid="bg-task-view-w1"]') ?? null);
     expect(onSubagentSelect).toHaveBeenCalledWith('sa', 'w1');
+    // Anywhere else on the row unfolds it in place.
+    await click(rows[0]?.querySelector('.pd-bgt-main') ?? null);
+    expect(container.querySelector('[data-testid="bg-task-detail-w1"]')).not.toBeNull();
 
     // Live update: pushing new SubagentItem[] via the controller re-renders rows.
     await act(async () => {
@@ -242,7 +246,7 @@ describe('CanvasTabs', () => {
         subagents: [{ id: 'w1', name: 'Research', step: 'Summarizing…', status: 'running' }],
       });
     });
-    const stepText = container.querySelector('.pd-bgt-last')?.textContent;
+    const stepText = container.querySelector('.pd-bgt-step')?.textContent;
     expect(stepText).toBe('Summarizing…');
   });
 

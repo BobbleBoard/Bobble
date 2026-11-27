@@ -13,10 +13,14 @@ import {
   applySubagentStatus,
   backgroundTaskCommand,
   buildBackgroundTasks,
+  childGoal,
   jobIdOf,
+  jobTabKey,
   jobToTask,
+  openJobTerminal,
   parseSubagentStatus,
   type SubagentClock,
+  syncJobTerminalTabs,
   toSubagentItems,
 } from './subagent-routing';
 
@@ -141,7 +145,8 @@ describe('background tasks: commands and subagents in one tab', () => {
       canStop: true,
       canInput: true,
     });
-    expect(jobToTask(job({ id: 4, state: 'running', waiting: true })).state).toBe('waiting');
+    // At a prompt it is still running work: the model answers it (2026-11-27).
+    expect(jobToTask(job({ id: 4, state: 'running', waiting: true })).state).toBe('running');
     expect(jobToTask(job({ id: 5, state: 'error', exitCode: 1 }))).toMatchObject({
       state: 'error',
       facts: ['exit 1'],
@@ -179,27 +184,54 @@ describe('background tasks: commands and subagents in one tab', () => {
     });
   });
 
-  it('opens when something starts waiting, even with work already going', () => {
+  it('a command starting to wait does not reopen a tab the person closed', () => {
     const c = new CanvasController();
     const onOpen = vi.fn();
-    const running = buildBackgroundTasks(jobs(job({ id: 1, state: 'running' })), undefined, {
+    const none = {
       clock: new Map(),
       now: 0,
-      cleared: new Set(),
+      cleared: new Set<string>(),
       canStopSubagent: () => false,
-    });
-    // The person closed it while work was going: a plain refresh keeps it closed…
-    let edge = applyBackgroundTasks(c, running, { active: 1, waiting: 0 }, onOpen);
+    };
+    const running = buildBackgroundTasks(jobs(job({ id: 1, state: 'running' })), undefined, none);
+    let edge = applyBackgroundTasks(c, running, { active: 1 }, onOpen);
     expect(c.getState().tabs).toHaveLength(0);
-    // …but a command that starts waiting for an answer brings it back.
     const waiting = buildBackgroundTasks(
       jobs(job({ id: 1, state: 'running', waiting: true })),
       undefined,
-      { clock: new Map(), now: 0, cleared: new Set(), canStopSubagent: () => false },
+      none,
     );
     edge = applyBackgroundTasks(c, waiting, edge, onOpen);
-    expect(onOpen).toHaveBeenCalledOnce();
-    expect(edge).toEqual({ active: 1, waiting: 1 });
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(edge).toEqual({ active: 1 });
+  });
+
+  it("a command's eye opens a terminal tab that follows its output", () => {
+    const c = new CanvasController();
+    const [task] = buildBackgroundTasks(
+      jobs(job({ id: 3, state: 'running', command: 'npm run dev', tail: 'ready' })),
+      undefined,
+      { clock: new Map(), now: 0, cleared: new Set(), canStopSubagent: () => false },
+    );
+    if (task === undefined) throw new Error('no task');
+    openJobTerminal(c, task);
+    const tab = c.getState().tabs.find((t) => t.key === jobTabKey('job:3'));
+    expect(tab).toMatchObject({ kind: 'terminal', title: 'npm run dev' });
+    expect(tab?.data).toMatchObject({ mirror: true });
+    expect(String(tab?.data?.mirrorText)).toContain('npm run dev');
+    expect(String(tab?.data?.mirrorText)).toContain('ready');
+    syncJobTerminalTabs(c, [{ ...task, output: 'ready\nGET / 200' }]);
+    const after = c.getState().tabs.find((t) => t.key === jobTabKey('job:3'));
+    expect(String(after?.data?.mirrorText)).toContain('GET / 200');
+  });
+
+  it("a subagent's goal is its child's opening message", () => {
+    expect(
+      childGoal([
+        { id: 'u', kind: 'user', text: 'Read the docs' },
+      ] as never),
+    ).toBe('Read the docs');
+    expect(childGoal(undefined)).toBeUndefined();
   });
 
   it('cleared rows stay hidden', () => {

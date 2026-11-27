@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  colourShellCommand,
   escapeHtml,
   highlightCode,
   highlightLanguage,
@@ -148,5 +149,38 @@ describe('a fence with no language is named from what is in it', () => {
   it('highlights the Godot names', () => {
     expect(highlightLanguage('gdscript')).toBe('python');
     expect(highlightLanguage('godot')).toBe('ini');
+  });
+});
+
+describe('colourShellCommand — the program, its flags, its numbers', () => {
+  const shell = (cmd: string) => colourShellCommand(highlightCode(cmd, 'bash').html);
+
+  it('colours a command highlight.js leaves plain', () => {
+    const html = shell('python3 scrape.py --pages 40');
+    expect(html).toContain('<span class="hljs-built_in">python3</span>');
+    expect(html).toContain('<span class="hljs-attr">--pages</span>');
+    expect(html).toContain('<span class="hljs-number">40</span>');
+    expect(html).not.toContain('hljs-built_in">scrape.py');
+  });
+
+  it('the program after && | ; is a program too, and a named one is not wrapped twice', () => {
+    const html = shell('npm run build && echo done | tee log.txt');
+    expect(html).toContain('<span class="hljs-built_in">npm</span>');
+    expect(html).toContain('<span class="hljs-built_in">tee</span>');
+    expect(html.match(/hljs-built_in">echo/g)?.length).toBe(1);
+    expect(html).not.toContain('<span class="hljs-built_in"><span');
+  });
+
+  it('a leading NAME=value is a variable, a redirect target is not a program', () => {
+    const html = shell('PORT=5173 npm run dev > out.txt');
+    expect(html).toContain('<span class="hljs-variable">PORT=5173</span>');
+    expect(html).toContain('<span class="hljs-built_in">npm</span>');
+    expect(html).not.toContain('>out.txt</span>');
+  });
+
+  it('stays escaped: nothing in the command becomes markup', () => {
+    const html = shell('echo "<script>alert(1)</script>" && cat a&b');
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;');
   });
 });

@@ -843,34 +843,17 @@ button.pd-chain-step-row:hover .pd-chain-step-chevron {
 }
 
 /*
- * A FAILED CALL: one frame, the attempt on top (shorter still, it is context),
- * a hairline, the reason under it in red. See FailedCard.
+ * A FAILED CALL: the attempt (a command block, or the refused edit's diff), then
+ * what came back as plain text under it — no merged frame, no rule between
+ * (the user, 2026-11-27). See FailedCard and CommandRun.
  */
-.pd-chain .pd-chain-failed-tried .pd-diff-body,
-.pd-chain-failed-cmd {
+.pd-chain .pd-chain-failed-tried .pd-diff-body {
   max-height: min(30vh, 220px);
 }
-
-.pd-chain-failed-cmd {
-  /* A command wraps here: the whole of what failed is readable at once. */
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.pd-chain-failed-error {
+.pd-chain-failed {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 12px 10px;
-  border-top: 1px solid
-    color-mix(in srgb, var(--pd-status-danger-fg) 30%, var(--pd-code-block-border));
-  background: color-mix(in srgb, var(--pd-status-danger-fg) 7%, var(--pd-code-block-bg));
-}
-
-.pd-chain-failed-error .pd-chain-error-text {
-  max-height: min(30vh, 220px);
-  overflow: auto;
-  line-height: var(--pd-leading-code);
 }
 
 /*
@@ -1207,4 +1190,66 @@ button.pd-chain-step-row:hover .pd-chain-step-chevron {
   position: absolute;
   inset: 0 auto 0 0;
   background: var(--pd-text-secondary);
+}
+
+/*
+ * A COMMAND AND WHAT IT PRINTED (CommandRun) — the chat's shell/python steps and
+ * the Background tasks panel. The user (2026-11-27): the command "bordered and
+ * colored", the output "below it uncolored without any code block". The block
+ * wears the code theme's surface and colours like a fence; the output is plain
+ * mono in the secondary ink, framed by nothing.
+ */
+.pd-cmdrun {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pd-cmdrun-code {
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--pd-text-primary) 14%, transparent);
+  border-radius: var(--pd-radius-md);
+  background: var(--pd-code-bg);
+  color: var(--pd-code-fg);
+  font-family: var(--pd-font-mono);
+  font-size: var(--pd-font-size-code);
+  line-height: var(--pd-leading-code);
+  font-variant-ligatures: none;
+  /* A command wraps: all of what ran is readable without a sideways scroll. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: min(30vh, 220px);
+}
+
+.pd-cmdrun-code code {
+  font: inherit;
+  color: inherit;
+  background: none;
+  padding: 0;
+}
+
+.pd-cmdrun-out {
+  margin: 0;
+  padding: 0 2px;
+  overflow: auto;
+  color: var(--pd-text-secondary);
+  font-family: var(--pd-font-mono);
+  font-size: var(--pd-font-size-code);
+  line-height: var(--pd-leading-code);
+  font-variant-ligatures: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  /* Bounded, so a live log scrolls inside itself instead of pushing the thread. */
+  max-height: min(42vh, 320px);
+}
+
+.pd-cmdrun-empty {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
 }

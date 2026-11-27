@@ -12,10 +12,55 @@ import type { ReactNode } from 'react';
 import { useChildAgentStore } from '../state/child-agent-store';
 import { AgentTranscript } from './AgentTranscript';
 
-export function ChildChatView({ childId }: { childId: string }): ReactNode {
+export function ChildChatView({
+  childId,
+  embedded = false,
+}: {
+  childId: string;
+  /**
+   * In the canvas's Background tasks panel (its eye): no header — the panel
+   * draws the Back bar — and the compact spacing of a side column. The user
+   * (2026-11-27): "essentially clone of the main chat area, but in sidebar and
+   * compact".
+   */
+  embedded?: boolean;
+}): ReactNode {
   const entry = useChildAgentStore((s) => s.children[childId]);
   const setViewedChild = useChildAgentStore((s) => s.setViewedChild);
-  if (entry === undefined) return null;
+  if (entry === undefined) {
+    return embedded ? (
+      <div className="pd-child-embedded-empty" data-testid="child-chat-embedded-empty">
+        This subagent ran inside the chat, so it has no chat of its own to show. Its result is in
+        the chat.
+      </div>
+    ) : null;
+  }
+  /* The transcript, through the ONE agent renderer the whole app uses — so a fix
+     to how a tool row or a thought looks lands here too. An agent's incoming turns
+     are BRIEFINGS (voice "agent": left-aligned in blue, never as if the user typed
+     them); Done is the agent's to say (`live`). */
+  const transcript = (
+    <AgentTranscript
+      voice="agent"
+      live={entry.running}
+      {...(entry.runningToolCalls !== undefined
+        ? { runningToolCalls: entry.runningToolCalls }
+        : {})}
+      messages={entry.messages}
+      empty={
+        <div className="py-8 text-center text-body text-text-muted">
+          {entry.running ? 'Starting…' : 'No activity yet.'}
+        </div>
+      }
+    />
+  );
+  if (embedded) {
+    return (
+      <div className="pd-child-embedded" data-testid="child-chat-embedded">
+        {transcript}
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="child-chat-view">
@@ -38,26 +83,7 @@ export function ChildChatView({ childId }: { childId: string }): ReactNode {
       {/* The transcript, through the ONE agent renderer the whole app uses —
           so a fix to how a tool row or a thought looks lands here too. */}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-        <div className="mx-auto flex max-w-3xl flex-col gap-4">
-          <AgentTranscript
-            /* An agent's incoming turns are BRIEFINGS — the contract it was
-             * handed — so they render left-aligned in blue, never as if the user
-             * typed them. */
-            voice="agent"
-            /* Done is the AGENT's to say: between two steps no message streams,
-               and the chain printed "Done" and then took it back. */
-            live={entry.running}
-            {...(entry.runningToolCalls !== undefined
-              ? { runningToolCalls: entry.runningToolCalls }
-              : {})}
-            messages={entry.messages}
-            empty={
-              <div className="py-8 text-center text-body text-text-muted">
-                {entry.running ? 'Starting…' : 'No activity yet.'}
-              </div>
-            }
-          />
-        </div>
+        <div className="mx-auto flex max-w-3xl flex-col gap-4">{transcript}</div>
       </div>
     </div>
   );

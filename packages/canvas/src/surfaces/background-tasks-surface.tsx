@@ -3,50 +3,44 @@
  *
  * The user (2026-11-27): "change subagents in the canvas to 'background tasks'
  * showing shell commands and such running in the background as well as
- * others", and "make your own decisions on how to order subagents and shells
- * in the panel and display them compact but with good info and easy stop and
- * view buttons with core info shown".
+ * others", then, looking at the first version: "needs you is not needed, the
+ * model should be able to give input to running shells anyways … ideally we
+ * just show this title with time and then there's a > on the left of it,
+ * clicking anywhere in this state expands it, besides a eye icon or stop button
+ * on the right that eye opens the thing with the back button and the stop stops
+ * it, clicking anywhere else can expand it and show the actual command and live
+ * output in the small area still".
  *
- * THE ORDER IS BY WHAT NEEDS YOU, NOT BY KIND. A person opens this panel to
- * answer one of three questions — is anything waiting on me, what is still
- * going, how did it end — so those are the sections, in that order:
+ * THREE SECTIONS: Running (newest first, so the one just sent here is in view),
+ * Queued (subagents waiting for a slot, in queue order) and Finished (latest to
+ * end first; six, then "Show N more"). A command waiting at a prompt is running:
+ * the model answers it (`job input`), so it is not a section of its own.
  *
- *   Needs you   a command waiting at a prompt (newest first)
- *   Running     commands and subagents at work (newest first, so the one you
- *               just sent here is in view)
- *   Queued      subagents waiting for a slot (their queue order)
- *   Finished    done, failed or stopped (latest to end first; six, then "more")
+ * A ROW IS ONE LINE: a chevron, the kind tile with its state dot, the title (the
+ * step-label model's few words when there are some, else the command or the
+ * subagent's name) and its time; View and Stop at the end. Clicking the row
+ * anywhere else unfolds it in place: a command shows itself as a highlighted
+ * block and its live output as plain text under it (CommandRun, the same as the
+ * chat); a subagent shows what it was asked and its current step.
  *
- * Shells and subagents share every section. What KIND a row is shows in its
- * tile (a terminal or the subagent mark); its state shows twice, as a dot on the
- * tile and as the first word of the second line, so colour is never the only
- * signal.
+ * VIEW (the eye): a subagent's chat opens HERE, compact, under a Back button —
+ * the app renders it (`renderTaskView`), since only the app has the transcript.
+ * A command's View opens a terminal tab with it running (the app does that).
  *
- * A ROW IS TWO LINES. The first: what it is (the command, in code; the
- * subagent's name) and how long it has run. The second: the state, the one fact
- * that matters for it (the port a server listens on, the exit code a failure
- * left), and its last line of output or current step. View and Stop stand at
- * the row's end, always there: View opens a subagent's own chat, or unfolds a
- * command's recent output, where a prompt can be answered and the full log
- * opened.
- *
- * Pure and props-driven, like the other surfaces: the app maps the harness's
- * job and subagent payloads onto {@link BackgroundTask} and handles the actions.
+ * Pure and props-driven, like the other surfaces: the app maps the harness's job
+ * and subagent payloads onto {@link BackgroundTask} and handles the actions.
  */
 import {
-  IconCheck,
-  IconClock,
-  IconClose,
+  CommandRun,
+  IconChevronLeft,
+  IconChevronRight,
   IconExternal,
   IconEye,
-  IconReturn,
   IconStopSolid,
   IconTerminal,
-  IconWarning,
   ShimmerText,
-  Spinner,
 } from '@bobble/ui';
-import { type FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { IconSubagent } from '../tab-icons.tsx';
 import type { BackgroundTask, BackgroundTaskAction, SubagentItem } from '../tabs/tab-model.ts';
 
@@ -55,10 +49,16 @@ export type { BackgroundTask, BackgroundTaskAction };
 export interface BackgroundTasksSurfaceProps {
   tasks: readonly BackgroundTask[];
   onAction?: (taskId: string, action: BackgroundTaskAction, text?: string) => void;
+  /**
+   * A subagent's own chat, compact, for the panel's full view (the eye). The
+   * panel draws the Back bar above it. Without it, View is the app's
+   * `onAction(id, 'view')`.
+   */
+  renderTaskView?: (task: BackgroundTask) => ReactNode;
   className?: string;
 }
 
-export type BackgroundSectionId = 'needs-you' | 'running' | 'queued' | 'finished';
+export type BackgroundSectionId = 'running' | 'queued' | 'finished';
 
 export interface BackgroundSection {
   readonly id: BackgroundSectionId;
@@ -67,33 +67,25 @@ export interface BackgroundSection {
 }
 
 const SECTION_TITLES: Record<BackgroundSectionId, string> = {
-  'needs-you': 'Needs you',
   running: 'Running',
   queued: 'Queued',
   finished: 'Finished',
 };
 
+const isLive = (t: BackgroundTask) => t.state === 'running' || t.state === 'waiting';
+
 const sectionOf = (t: BackgroundTask): BackgroundSectionId =>
-  t.state === 'waiting'
-    ? 'needs-you'
-    : t.state === 'running'
-      ? 'running'
-      : t.state === 'queued'
-        ? 'queued'
-        : 'finished';
+  isLive(t) ? 'running' : t.state === 'queued' ? 'queued' : 'finished';
 
 /** The panel's sections, in order, each sorted — see the module note. Pure. */
 export function orderBackgroundTasks(tasks: readonly BackgroundTask[]): BackgroundSection[] {
   const by: Record<BackgroundSectionId, BackgroundTask[]> = {
-    'needs-you': [],
     running: [],
     queued: [],
     finished: [],
   };
   for (const t of tasks) by[sectionOf(t)].push(t);
-  const newest = (a: BackgroundTask, b: BackgroundTask) => (b.startedAt ?? 0) - (a.startedAt ?? 0);
-  by['needs-you'].sort(newest);
-  by.running.sort(newest);
+  by.running.sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0));
   by.finished.sort((a, b) => (b.endedAt ?? b.startedAt ?? 0) - (a.endedAt ?? a.startedAt ?? 0));
   return (Object.keys(by) as BackgroundSectionId[])
     .filter((id) => by[id].length > 0)
@@ -112,21 +104,24 @@ export function elapsedWords(ms: number): string {
 const STATE_WORD: Record<BackgroundTask['state'], string> = {
   queued: 'Queued',
   running: 'Running',
-  waiting: 'Waiting for input',
+  waiting: 'Running',
   done: 'Finished',
   error: 'Failed',
   stopped: 'Stopped',
 };
 
-/** The second line's words: state, the one fact, then the live detail. */
+/** The unfolded part's first words: state, then the facts that matter. */
 export function taskSummary(t: BackgroundTask): { state: string; facts: string[] } {
   const state =
-    t.state === 'running' && t.kind === 'command' && t.port !== undefined
+    isLive(t) && t.kind === 'command' && t.port !== undefined
       ? `Server on port ${t.port}`
       : STATE_WORD[t.state];
-  const facts = [...(t.facts ?? [])];
-  return { state, facts };
+  return { state, facts: [...(t.facts ?? [])] };
 }
+
+/** What the row's one line says: the label, else the command or name. */
+export const rowTitle = (t: BackgroundTask): string =>
+  t.label !== undefined && t.label.trim() !== '' ? t.label : t.title;
 
 /** A legacy subagent list (the gallery, older payloads) as tasks. */
 export function subagentsAsTasks(items: readonly SubagentItem[]): BackgroundTask[] {
@@ -140,95 +135,83 @@ export function subagentsAsTasks(items: readonly SubagentItem[]): BackgroundTask
   }));
 }
 
-function Glyph({ task }: { task: BackgroundTask }) {
+function Tile({ task }: { task: BackgroundTask }) {
   return (
     <span className="pd-bgt-tile" aria-hidden="true">
-      {task.kind === 'command' ? <IconTerminal size={14} /> : <IconSubagent size={14} />}
-      <span className="pd-bgt-dot" data-state={task.state} />
+      {task.kind === 'command' ? <IconTerminal size={13} /> : <IconSubagent size={13} />}
+      <span className="pd-bgt-dot" data-state={task.state === 'waiting' ? 'running' : task.state} />
     </span>
   );
 }
 
-function StateIcon({ state }: { state: BackgroundTask['state'] }) {
-  if (state === 'running') return <Spinner size={10} />;
-  if (state === 'waiting') return <IconWarning size={12} />;
-  if (state === 'done') return <IconCheck size={12} />;
-  if (state === 'error') return <IconClose size={12} />;
-  if (state === 'stopped') return <IconStopSolid size={10} />;
-  if (state === 'queued') return <IconClock size={12} />;
-  return null;
-}
-
-/** The unfolded part of a command: recent output, a reply box, the log. */
-function CommandDetail({
+function Facts({
   task,
   onAction,
 }: {
   task: BackgroundTask;
   onAction?: BackgroundTasksSurfaceProps['onAction'];
 }) {
-  const outRef = useRef<HTMLPreElement>(null);
-  const [reply, setReply] = useState('');
-  // Follow the output's end, the way a terminal does, unless the person scrolled up.
-  const stick = useRef(true);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run as output arrives.
-  useLayoutEffect(() => {
-    const el = outRef.current;
-    if (el !== null && stick.current) el.scrollTop = el.scrollHeight;
-  }, [task.output]);
-  const send = (e: FormEvent) => {
-    e.preventDefault();
-    onAction?.(task.id, 'input', reply);
-    setReply('');
-  };
+  const { state, facts } = taskSummary(task);
   return (
-    <div className="pd-bgt-detail-box" data-testid={`bg-task-detail-${task.id}`}>
-      <pre
-        ref={outRef}
-        className="pd-bgt-output"
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
-        }}
-      >
-        {task.output !== undefined && task.output !== '' ? task.output : 'No output yet.'}
-      </pre>
-      {task.canInput === true ? (
-        <form className="pd-bgt-reply" onSubmit={send}>
-          <input
-            className="pd-bgt-reply-input"
-            value={reply}
-            onChange={(e) => setReply(e.target.value)}
-            placeholder={task.state === 'waiting' ? 'Type an answer' : 'Type into it'}
-            aria-label="Type into this command"
-            data-testid={`bg-task-reply-${task.id}`}
-          />
-          <button
-            type="submit"
-            className="pd-bgt-btn"
-            title="Send (Return)"
-            aria-label="Send"
-            disabled={reply === '' && task.state !== 'waiting'}
-          >
-            <IconReturn size={14} />
-          </button>
-        </form>
+    <div className="pd-bgt-facts">
+      <span className="pd-bgt-facts-state">{state}</span>
+      {facts.map((f) => (
+        <span key={f}>{f}</span>
+      ))}
+      {task.why !== undefined ? <span>{task.why}</span> : null}
+      {task.where !== undefined ? (
+        <span className="pd-bgt-facts-where" title={task.where}>
+          {task.where}
+        </span>
       ) : null}
-      <div className="pd-bgt-facts">
-        {task.why !== undefined ? <span>{task.why}</span> : null}
-        {task.where !== undefined ? <span title={task.where}>{task.where}</span> : null}
-        {task.logPath !== undefined ? (
-          <button
-            type="button"
-            className="pd-bgt-link"
-            onClick={() => onAction?.(task.id, 'open-log')}
-            data-testid={`bg-task-log-${task.id}`}
-          >
-            Open full log
-            <IconExternal size={11} />
-          </button>
-        ) : null}
-      </div>
+      {task.logPath !== undefined ? (
+        <button
+          type="button"
+          className="pd-bgt-link"
+          onClick={() => onAction?.(task.id, 'open-log')}
+          data-testid={`bg-task-log-${task.id}`}
+        >
+          Full log
+          <IconExternal size={11} />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** The unfolded row: the command and its live output, or a subagent's brief. */
+function Detail({
+  task,
+  onAction,
+}: {
+  task: BackgroundTask;
+  onAction?: BackgroundTasksSurfaceProps['onAction'];
+}) {
+  return (
+    <div className="pd-bgt-detail" data-testid={`bg-task-detail-${task.id}`}>
+      {task.kind === 'command' ? (
+        <CommandRun
+          command={task.command ?? task.title}
+          output={task.output}
+          live={isLive(task)}
+          emptyText="No output."
+        />
+      ) : (
+        <div className="pd-bgt-brief">
+          {task.goal !== undefined && task.goal !== '' ? (
+            <p className="pd-bgt-goal">{task.goal}</p>
+          ) : null}
+          {task.detail !== undefined && task.detail !== '' ? (
+            <p className="pd-bgt-step">
+              {isLive(task) ? <ShimmerText>{task.detail}</ShimmerText> : task.detail}
+            </p>
+          ) : null}
+          {task.output !== undefined && task.output !== '' && !isLive(task) ? (
+            <pre className="pd-cmdrun-out pd-scroll">{task.output}</pre>
+          ) : null}
+        </div>
+      )}
+      <Facts task={task} onAction={onAction} />
     </div>
   );
 }
@@ -238,25 +221,24 @@ function TaskRow({
   now,
   open,
   onToggle,
+  onView,
   onAction,
 }: {
   task: BackgroundTask;
   now: number;
   open: boolean;
   onToggle: () => void;
+  onView: () => void;
   onAction?: BackgroundTasksSurfaceProps['onAction'];
 }) {
-  const live = task.state === 'running' || task.state === 'waiting';
+  const live = isLive(task);
   const ms =
     task.startedAt === undefined
       ? undefined
       : (live ? now : (task.endedAt ?? now)) - task.startedAt;
-  const { state, facts } = taskSummary(task);
   const canStop = task.canStop === true && (live || task.state === 'queued');
-  const view = () => {
-    if (task.kind === 'command') onToggle();
-    else onAction?.(task.id, 'view');
-  };
+  const title = rowTitle(task);
+  const asCode = task.kind === 'command' && title === task.title;
   return (
     <li
       className="pd-bgt-item"
@@ -266,60 +248,39 @@ function TaskRow({
       data-testid={`bg-task-${task.id}`}
     >
       <div className="pd-bgt-row">
-        <Glyph task={task} />
         <button
           type="button"
           className="pd-bgt-main"
-          onClick={view}
-          aria-expanded={task.kind === 'command' ? open : undefined}
+          onClick={onToggle}
+          aria-expanded={open}
+          data-testid={`bg-task-toggle-${task.id}`}
         >
-          <span className="pd-bgt-line1">
-            {task.kind === 'command' ? (
-              <code className="pd-bgt-title pd-bgt-title--code" title={task.title}>
-                {task.title}
-              </code>
-            ) : (
-              <span className="pd-bgt-title" title={task.title}>
-                {task.title}
-              </span>
-            )}
-            {ms !== undefined ? (
-              <span className="pd-bgt-time" data-testid={`bg-task-time-${task.id}`}>
-                {elapsedWords(ms)}
-              </span>
-            ) : null}
+          <span className="pd-bgt-chev" aria-hidden="true">
+            <IconChevronRight size={12} />
           </span>
-          <span className="pd-bgt-line2">
-            <span className="pd-bgt-state">
-              <StateIcon state={task.state} />
-              {state}
+          <Tile task={task} />
+          {asCode ? (
+            <code className="pd-bgt-title pd-bgt-title--code" title={task.command ?? task.title}>
+              {title}
+            </code>
+          ) : (
+            <span className="pd-bgt-title" title={task.command ?? task.title}>
+              {title}
             </span>
-            {facts.map((f) => (
-              <span key={f} className="pd-bgt-fact">
-                {f}
-              </span>
-            ))}
-            {task.detail !== undefined && task.detail !== '' ? (
-              <span className="pd-bgt-last" title={task.detail}>
-                {task.state === 'running' && task.kind === 'subagent' ? (
-                  <ShimmerText>{task.detail}</ShimmerText>
-                ) : (
-                  task.detail
-                )}
-              </span>
-            ) : null}
-          </span>
+          )}
+          {ms !== undefined ? (
+            <span className="pd-bgt-time" data-testid={`bg-task-time-${task.id}`}>
+              {elapsedWords(ms)}
+            </span>
+          ) : null}
         </button>
         <span className="pd-bgt-actions">
           <button
             type="button"
             className="pd-bgt-btn"
-            title={
-              task.kind === 'command' ? (open ? 'Hide output' : 'Show output') : 'Open its chat'
-            }
-            aria-label={task.kind === 'command' ? (open ? 'Hide output' : 'Show output') : 'View'}
-            aria-pressed={task.kind === 'command' ? open : undefined}
-            onClick={view}
+            title={task.kind === 'command' ? 'Open in a terminal tab' : 'Open its chat'}
+            aria-label={task.kind === 'command' ? 'Open in a terminal tab' : 'Open its chat'}
+            onClick={onView}
             data-testid={`bg-task-view-${task.id}`}
           >
             <IconEye size={15} />
@@ -333,7 +294,7 @@ function TaskRow({
               onClick={() => onAction?.(task.id, 'stop')}
               data-testid={`bg-task-stop-${task.id}`}
             >
-              <IconStopSolid size={16} />
+              <IconStopSolid size={14} />
             </button>
           ) : (
             /* The slot stays, so every row's clock and View line up. */
@@ -341,8 +302,64 @@ function TaskRow({
           )}
         </span>
       </div>
-      {open && task.kind === 'command' ? <CommandDetail task={task} onAction={onAction} /> : null}
+      {open ? <Detail task={task} onAction={onAction} /> : null}
     </li>
+  );
+}
+
+/** A subagent's chat, in the panel, under a Back bar. */
+function TaskView({
+  task,
+  now,
+  body,
+  onBack,
+  onAction,
+}: {
+  task: BackgroundTask;
+  now: number;
+  body: ReactNode;
+  onBack: () => void;
+  onAction?: BackgroundTasksSurfaceProps['onAction'];
+}) {
+  const live = isLive(task);
+  const ms =
+    task.startedAt === undefined
+      ? undefined
+      : (live ? now : (task.endedAt ?? now)) - task.startedAt;
+  const canStop = task.canStop === true && (live || task.state === 'queued');
+  return (
+    <div className="pd-bgt-view" data-testid={`bg-task-viewing-${task.id}`}>
+      <div className="pd-bgt-viewhead">
+        <button
+          type="button"
+          className="pd-bgt-back"
+          onClick={onBack}
+          aria-label="Back to background tasks"
+          title="Back"
+          data-testid="bg-task-back"
+        >
+          <IconChevronLeft size={15} />
+        </button>
+        <Tile task={task} />
+        <span className="pd-bgt-title" title={task.title}>
+          {rowTitle(task)}
+        </span>
+        {ms !== undefined ? <span className="pd-bgt-time">{elapsedWords(ms)}</span> : null}
+        {canStop ? (
+          <button
+            type="button"
+            className="pd-bgt-btn pd-bgt-btn--stop"
+            title="Stop"
+            aria-label="Stop"
+            onClick={() => onAction?.(task.id, 'stop')}
+            data-testid={`bg-task-view-stop-${task.id}`}
+          >
+            <IconStopSolid size={14} />
+          </button>
+        ) : null}
+      </div>
+      <div className="pd-bgt-viewbody pd-scroll">{body}</div>
+    </div>
   );
 }
 
@@ -352,10 +369,11 @@ const FINISHED_SHOWN = 6;
 export function BackgroundTasksSurface({
   tasks,
   onAction,
+  renderTaskView,
   className,
 }: BackgroundTasksSurfaceProps) {
   const sections = useMemo(() => orderBackgroundTasks(tasks), [tasks]);
-  const anyLive = tasks.some((t) => t.state === 'running' || t.state === 'waiting');
+  const anyLive = tasks.some(isLive);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!anyLive) return;
@@ -363,18 +381,8 @@ export function BackgroundTasksSurface({
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [anyLive]);
-  /* A command waiting for an answer opens by itself (once), so the reply box is
-     right there; the person can fold it again. */
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
-  const autoOpened = useRef(new Set<string>());
-  useEffect(() => {
-    const waiting = tasks.filter(
-      (t) => t.kind === 'command' && t.state === 'waiting' && !autoOpened.current.has(t.id),
-    );
-    if (waiting.length === 0) return;
-    for (const t of waiting) autoOpened.current.add(t.id);
-    setOpen((prev) => new Set([...prev, ...waiting.map((t) => t.id)]));
-  }, [tasks]);
+  const [viewing, setViewing] = useState<string | null>(null);
   const [allFinished, setAllFinished] = useState(false);
   const toggle = (id: string) =>
     setOpen((prev) => {
@@ -383,8 +391,26 @@ export function BackgroundTasksSurface({
       else next.add(id);
       return next;
     });
+  const view = (t: BackgroundTask) => {
+    if (t.kind === 'subagent' && renderTaskView !== undefined) setViewing(t.id);
+    else onAction?.(t.id, 'view');
+  };
 
   const rootClass = ['pd-bgt', 'pd-scroll', className].filter(Boolean).join(' ');
+  const viewed = viewing === null ? undefined : tasks.find((t) => t.id === viewing);
+  if (viewed !== undefined && renderTaskView !== undefined) {
+    return (
+      <div className={`${rootClass} pd-bgt--viewing`} data-testid="bg-tasks">
+        <TaskView
+          task={viewed}
+          now={now}
+          body={renderTaskView(viewed)}
+          onBack={() => setViewing(null)}
+          onAction={onAction}
+        />
+      </div>
+    );
+  }
   if (tasks.length === 0) {
     return (
       <div className={rootClass} data-testid="bg-tasks">
@@ -403,9 +429,6 @@ export function BackgroundTasksSurface({
   const count = (id: BackgroundSectionId) => sections.find((s) => s.id === id)?.tasks.length ?? 0;
   const finished = count('finished');
   const summary = [
-    count('needs-you') > 0
-      ? `${count('needs-you')} need${count('needs-you') === 1 ? 's' : ''} you`
-      : '',
     count('running') > 0 ? `${count('running')} running` : '',
     count('queued') > 0 ? `${count('queued')} queued` : '',
     finished > 0 ? `${finished} finished` : '',
@@ -453,6 +476,7 @@ export function BackgroundTasksSurface({
                   now={now}
                   open={open.has(t.id)}
                   onToggle={() => toggle(t.id)}
+                  onView={() => view(t)}
                   onAction={onAction}
                 />
               ))}

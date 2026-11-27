@@ -53,6 +53,7 @@ const DEFAULTS: DesktopSettings = {
   chainView: 'steps',
   promptStyle: 'minimal',
   canvasFollowsWork: false,
+  stepLabels: false,
   autoResume: true,
   showPauseButton: true,
   showComputerUseStatusPill: true,
