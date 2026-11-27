@@ -1,57 +1,22 @@
 /**
- * Build the command that launches the Python generation worker under uv, and
- * resolve the bundled worker script. Pure + injectable so the argv is testable
- * without spawning (mirrors inference/mlx-manager's `assembleMlxServerArgs` and
- * afm/helper-path's binary resolution).
+ * Which environment a generation job runs in, and the command that launches
+ * the Python worker there. Pure + injectable so the argv is testable without
+ * spawning (mirrors inference/mlx-manager's `assembleMlxServerArgs`).
  *
- * The worker is launched exactly the same way locally and (later) remotely — the
- * argv here IS the remote command too; only the transport that runs it changes.
- * That is what keeps the job API remote-capable from day one.
+ * Every uv-worker backend runs in ONE locked env per module (locked-env.ts):
+ * `python/locks/<env>.lock.txt` beside worker.py names every package, its
+ * exact version and the sha256 of its artifacts, the module's bundled wheel
+ * included. The worker launches as that env's own interpreter — no uv, no
+ * resolve, no network at launch:
+ *
+ *   <support>/gen/envs/<env>/bin/python <worker.py> [--serve]
+ *
+ * What each env holds, and why it holds no more, is in python/locks/README.md.
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { uvRunArgs } from '@bobble/inference/uv-run';
+import type { LockedEnvSpec } from './locked-env.js';
 import type { Backend } from './protocol.js';
-
-/**
- * Pinned mflux version passed to `uv --with`. Bump deliberately. Verified on this
- * M5 Pro (2026-07): `uv run --with mflux==0.18.0 mflux-generate-z-image-turbo …`
- * generated a PNG end-to-end. mflux pulls mlx + its Metal wheels transitively.
- * [measured]
- */
-export const MFLUX_PIN = '0.18.0';
-
-/**
- * Every mflux env caps Pillow below 13. mflux imports Pillow's PRIVATE
- * `PIL._typing`, and Pillow 13.0.0 made that module import
- * `numbers._IntegralLike`, which no CPython has (it leans on Python 3.15's lazy
- * imports). On 3.12, every mflux model failed the same way on a fresh install —
- * "cannot import name '_IntegralLike' from 'numbers'" (MEASURED 2026-11-21, a
- * probe home whose uv cache pulled Pillow 13: qwen-image-2.1, flux2-klein-4b and
- * flux1-schnell all exited 1). An existing env only kept working while uv's cache
- * still picked a 12.x wheel.
- */
-export const MFLUX_PILLOW_CEILING = 'pillow<13';
-
-/**
- * The Pillow cap an mflux requirement needs, or none. mflux 0.24.0 stopped
- * importing `PIL._typing` and itself REQUIRES `pillow>=13` (its exif_orientation
- * module says why), so the cap would make that env unresolvable; every release
- * before it — the pin, 0.23 for Turbo, a bundled wheel — keeps it. Pure.
- */
-export function mfluxPillowCeiling(requirement: string): string | undefined {
-  const m = /^mflux==(\d+)\.(\d+)\./.exec(requirement);
-  if (m === null) return MFLUX_PILLOW_CEILING;
-  const [major, minor] = [Number(m[1]), Number(m[2])];
-  return major > 0 || minor >= 24 ? undefined : MFLUX_PILLOW_CEILING;
-}
-
-/**
- * Pin passed to `uv --with mlx-audio==<pin>` for the TTS worker path. Correction
- * #5: 0.4.5 is the release that actually ships Qwen3-TTS / MOSS / Voxtral (and
- * worker.py's header documents 0.4.5). GitHub release [200]. [measured header]
- */
-export const MLX_AUDIO_PIN = '0.4.5';
 
 /** uv-provisioned CPython version for the worker (matches web-tools/mlx). */
 export const DEFAULT_PYTHON_VERSION = '3.12';
@@ -69,17 +34,15 @@ export const MLX_VLM_COMMIT = '7b3397a621533fbebe31be0d9ac05441f2e7d845';
 /**
  * The wheel `python/mlx-vlm-ming/build-wheel.sh` builds from
  * {@link MLX_VLM_COMMIT} plus the patches. It sits in `wheels/` beside
- * worker.py; see {@link bundledMlxVlmWheel}.
+ * worker.py and the design lock names it by its relative path.
  */
 export const MLX_VLM_WHEEL = 'mlx_vlm-0.7.3.dev0+bobble.ming-py3-none-any.whl';
 
 /**
- * The design env resolves as PyPI stood at this instant (`uv --exclude-newer`).
- * python/mlx-vlm-ming/README.md records that resolution: 53 packages, every
- * one a wheel, 158 MB, 0 source builds. mlx-vlm's floors are days old
- * (transformers>=5.14, mlx>=0.32.2), so an open resolve would hand each user
- * whatever shipped that morning, untested. Frozen, every Mac gets the env
- * that was measured. Bump it together with the wheel.
+ * The design lock resolves as PyPI stood at this instant (`uv pip compile
+ * --exclude-newer`, python/locks/lock.sh). python/mlx-vlm-ming/README.md
+ * records that resolution: every package a wheel, 0 source builds. Bump it
+ * together with the wheel, and re-lock.
  */
 export const MLX_VLM_RESOLVED_BEFORE = '2026-09-24T00:00:00Z';
 
@@ -88,152 +51,107 @@ export function bundledMlxVlmWheel(workerScript: string): string {
   return bundledWheelPath(workerScript, MLX_VLM_WHEEL);
 }
 
-/** An optional path option, with `''` meaning "not given", as for `mfluxWith`. */
-function given(value: string | undefined): string | undefined {
-  return value !== undefined && value.length > 0 ? value : undefined;
+/**
+ * The module envs, one lock each. `image` runs FLUX.2 klein (mflux 0.18.0,
+ * lean); `image-qwen21`
+ * Qwen-Image 2.1 — drawing, editing and its conversion (mflux 0.24.0, lean);
+ * `image-qwen21-turbo` Qwen-Image 2.1 Turbo (mflux 0.23.0, lean); `audio` the
+ * mlx-audio speech models; `audio-kokoro` Kokoro, whose G2P adds spaCy and
+ * its English model; `design` the Ming design models (mlx-vlm wheel).
+ */
+export const WORKER_ENV_IDS = [
+  'image',
+  'image-qwen21',
+  'image-qwen21-turbo',
+  'audio',
+  'audio-kokoro',
+  'design',
+] as const;
+export type WorkerEnvId = (typeof WORKER_ENV_IDS)[number];
+
+export function isWorkerEnvId(value: unknown): value is WorkerEnvId {
+  return typeof value === 'string' && (WORKER_ENV_IDS as readonly string[]).includes(value);
 }
 
 /**
- * uv flags a backend's env needs besides its `--with` packages; they go
- * before the packages, in the job and the env warm alike, so both resolve the
- * same env. The design env is frozen ({@link MLX_VLM_RESOLVED_BEFORE}) and
- * never builds from source: with `--no-build`, a resolve that would need a
- * compiler fails with uv's message instead of reaching for one. On a Mac
- * without the Command Line Tools, reaching for one means the install dialog,
- * mid-job. Every other backend gets none, so its argv is unchanged.
+ * A backend's env when the model names none of its own (catalog
+ * `workerEnv`). Throws for a backend that has no locked env — the
+ * persistent-server (ComfyUI) and Node (HyperFrames) backends never reach
+ * the uv worker: refusing here beats resolving an unpinned env at launch.
  */
-export function backendUvFlags(backend: Backend): readonly string[] {
-  return backend === 'mlx-vlm' ? ['--no-build', '--exclude-newer', MLX_VLM_RESOLVED_BEFORE] : [];
-}
-
-/**
- * The base `uv --with` package(s) a backend's `worker.py` modality dispatch
- * needs, BEFORE any entry-specific {@link WorkerUvArgsOptions.extraWith}. This is
- * the fix for the old hardcoded `--with mflux`: a TTS or 3D job must NOT drag in
- * mflux. Only the process-per-job uv-worker backends appear here — `comfyui`
- * (persistent aiohttp server) and `hyperframes` (Node+ffmpeg) do NOT go through
- * this argv builder, so they resolve to no base package.
- *
- * 3D runs on the gen3d engine (its own uv environment), never through here.
- *
- * `mlx-vlm` needs `mlxVlmWith`, the absolute path of the bundled wheel
- * ({@link bundledMlxVlmWheel}). It throws without one rather than guess: the
- * wheel sits beside the worker.py being launched, and inside the bundled
- * Electron main the package's own path resolves to a folder that does not
- * exist (gen-manager's note on `resolveWorkerScript`). The argv builders
- * below pass it from their worker script.
- */
-export function baseWorkerWith(
-  backend: Backend,
-  mfluxPin: string = MFLUX_PIN,
-  mfluxWith?: string,
-  mlxVlmWith?: string,
-): readonly string[] {
+export function defaultWorkerEnv(backend: Backend): WorkerEnvId {
   switch (backend) {
-    case 'mflux': {
-      // A model that names its own mflux build (a newer release, or a bundled
-      // wheel — see catalog MfluxBackendConfig) replaces the pin.
-      const requirement =
-        mfluxWith !== undefined && mfluxWith.length > 0 ? mfluxWith : `mflux==${mfluxPin}`;
-      const ceiling = mfluxPillowCeiling(requirement);
-      return ceiling !== undefined ? [requirement, ceiling] : [requirement];
-    }
-    case 'mlx-vlm': {
-      // The design models (Ming-Image): always the bundled wheel, never PyPI.
-      const wheel = given(mlxVlmWith);
-      if (wheel === undefined) {
-        throw new Error(
-          `the mlx-vlm env runs on the bundled wheel ${MLX_VLM_WHEEL}: pass its path ` +
-            '(bundledMlxVlmWheel(workerScript)) or the worker script',
-        );
-      }
-      return [wheel];
-    }
+    case 'mflux':
+      return 'image';
     case 'mlx-audio':
-      return [`mlx-audio==${MLX_AUDIO_PIN}`];
-    case 'comfyui':
-    case 'hyperframes':
-      // Not driven by the uv worker — persistent server / Node path.
-      return [];
+      return 'audio';
+    case 'mlx-vlm':
+      return 'design';
+    default:
+      throw new Error(`the ${backend} backend has no locked environment to run in`);
   }
 }
 
-/**
- * The `uv run` options that make a backend's environment — everything between
- * `run` and the command: the Python, the backend's flags, its `--with`
- * packages. A job, its env warm and their offline probes all take it from here,
- * so they resolve one env. Pure.
- */
-function backendUvEnv(
+/** The env a job runs in: the model's own when it names one, else its backend's. */
+export function workerEnvFor(
   backend: Backend,
-  opts: {
-    readonly python?: string;
-    readonly mfluxPin?: string;
-    readonly mfluxWith?: string;
-    readonly extraWith?: readonly string[];
-  },
-  mlxVlmWith: string | undefined,
-): string[] {
-  const env = [
-    '--no-project',
-    '--python',
-    opts.python ?? DEFAULT_PYTHON_VERSION,
-    ...backendUvFlags(backend),
-  ];
-  for (const dep of baseWorkerWith(backend, opts.mfluxPin, opts.mfluxWith, mlxVlmWith))
-    env.push('--with', dep);
-  for (const dep of opts.extraWith ?? []) env.push('--with', dep);
-  return env;
+  model?: { readonly workerEnv?: WorkerEnvId },
+): WorkerEnvId {
+  return model?.workerEnv ?? defaultWorkerEnv(backend);
 }
 
-export interface EnvWarmOptions {
-  readonly backend: Backend;
-  readonly mfluxPin?: string;
-  /** The mflux requirement in place of the pin (a bundled wheel's path). */
-  readonly mfluxWith?: string;
-  /** The mlx-vlm wheel's absolute path; defaults to the one beside `workerScript`. */
-  readonly mlxVlmWith?: string;
-  /**
-   * The worker.py the jobs will launch. The design env's wheel sits beside it,
-   * so pass the same path the jobs get; then warm and job resolve one env.
-   */
-  readonly workerScript?: string;
-  readonly python?: string;
-  readonly extraWith?: readonly string[];
-  /** `uv run --offline`: the env is already in uv's cache (uv-run.ts). */
-  readonly offline?: boolean;
+/** `locks/` beside worker.py — shipped with it (the packaged app's `gen-worker/`). */
+export function locksDir(workerScript: string): string {
+  return path.join(path.dirname(workerScript), 'locks');
 }
 
-/** The env {@link buildEnvWarmArgs} warms — what its offline probe asks about. Pure. */
-export function warmUvEnv(opts: EnvWarmOptions): string[] {
-  const workerScript = given(opts.workerScript);
-  const mlxVlmWith =
-    given(opts.mlxVlmWith) ??
-    (workerScript !== undefined ? bundledMlxVlmWheel(workerScript) : undefined);
-  return backendUvEnv(opts.backend, opts, mlxVlmWith);
+/** What an env is installed from: its lock beside worker.py, on the worker's Python. */
+export function workerEnvSpec(workerScript: string, id: WorkerEnvId): LockedEnvSpec {
+  return {
+    id,
+    python: DEFAULT_PYTHON_VERSION,
+    lockFile: path.join(locksDir(workerScript), `${id}.lock.txt`),
+  };
 }
 
 /**
- * The argv that WARMS a backend's environment and nothing else: the same
- * `uv run --with …` prefix the worker gets, running a one-line python instead
- * of worker.py. uv resolves and downloads every package before that line runs,
- * so this is the multi-gigabyte first-run download, done on purpose, with its
- * progress on screen (see the app's gen-modules) instead of inside somebody's
- * first picture. Pure.
+ * The worker's command in an env: its interpreter, worker.py, and `--serve`
+ * for the persistent stdin-loop mode (one job envelope per line, weights
+ * loaded once). Pure.
  */
-export function buildEnvWarmArgs(opts: EnvWarmOptions): string[] {
-  return uvRunArgs(warmUvEnv(opts), ['python', '-c', "print('module ready')"], {
-    offline: opts.offline,
-  });
+export function buildWorkerCommand(opts: {
+  readonly envDir: string;
+  readonly workerScript: string;
+  readonly serveMode?: boolean;
+}): { readonly command: string; readonly args: string[] } {
+  return {
+    command: path.join(opts.envDir, 'bin', 'python'),
+    args: [opts.workerScript, ...(opts.serveMode === true ? ['--serve'] : [])],
+  };
+}
+
+/**
+ * The variables a worker runs with inside its env: the env's `bin/` first on
+ * PATH (worker.py runs the mflux console scripts by name) and VIRTUAL_ENV, as
+ * an activated venv has them. Pure.
+ */
+export function workerProcessEnv(
+  envDir: string,
+  base: NodeJS.ProcessEnv,
+): Record<string, string | undefined> {
+  const bin = path.join(envDir, 'bin');
+  return {
+    ...base,
+    PATH:
+      base.PATH !== undefined && base.PATH.length > 0 ? `${bin}${path.delimiter}${base.PATH}` : bin,
+    VIRTUAL_ENV: envDir,
+    // transformers prints a "PyTorch was not found" advisory on import: the
+    // lean envs carry no torch on purpose (only its tokenizers are used).
+    TRANSFORMERS_NO_ADVISORY_WARNINGS: '1',
+  };
 }
 
 export interface MfluxSaveOptions {
-  /**
-   * The mflux build that converts: the model's bundled wheel (absolute path,
-   * {@link bundledWheelPath}). Unset or empty → PyPI's `mflux`, unpinned — the
-   * requirement the conversion has always used for a model with no wheel.
-   */
-  readonly mfluxWith?: string;
   /** The downloaded release to convert (`mflux-save --model`). */
   readonly model: string;
   /** `--base-model`, for a release mflux cannot name by itself. */
@@ -242,58 +160,37 @@ export interface MfluxSaveOptions {
   readonly bits: number;
   /** Where the converted model is saved (`--path`). */
   readonly dest: string;
-  readonly python?: string;
-  /** `uv run --offline`: the env is already in uv's cache (uv-run.ts). */
-  readonly offline?: boolean;
-}
-
-/** The env {@link buildMfluxSaveArgs} converts in — what its offline probe asks about. Pure. */
-export function mfluxSaveUvEnv(opts: Pick<MfluxSaveOptions, 'mfluxWith' | 'python'>): string[] {
-  return [
-    '--no-project',
-    '--python',
-    opts.python ?? DEFAULT_PYTHON_VERSION,
-    '--with',
-    given(opts.mfluxWith) ?? 'mflux',
-    ...pillowWith(given(opts.mfluxWith) ?? 'mflux'),
-  ];
-}
-
-/** `--with <cap>` when the mflux requirement needs Pillow capped, else nothing. */
-function pillowWith(requirement: string): string[] {
-  const ceiling = mfluxPillowCeiling(requirement);
-  return ceiling !== undefined ? ['--with', ceiling] : [];
 }
 
 /**
- * The argv that CONVERTS a model on this Mac (catalog `mflux.prepared`, the
- * app's gen-modules): `mflux-save` from the model's own mflux build, quantized
- * to `bits`. Pure.
+ * The command that CONVERTS a model on this Mac (catalog `mflux.prepared`,
+ * the app's gen-modules): `mflux-save` from the model's own env, quantized to
+ * `bits`. Pure.
  */
-export function buildMfluxSaveArgs(opts: MfluxSaveOptions): string[] {
-  const command = ['mflux-save', '--model', opts.model];
-  if (opts.baseModel !== undefined) command.push('--base-model', opts.baseModel);
-  command.push('-q', String(opts.bits), '--path', opts.dest);
-  return uvRunArgs(mfluxSaveUvEnv(opts), command, { offline: opts.offline });
+export function buildMfluxSaveCommand(
+  envDir: string,
+  opts: MfluxSaveOptions,
+): { readonly command: string; readonly args: string[] } {
+  const args = ['--model', opts.model];
+  if (opts.baseModel !== undefined) args.push('--base-model', opts.baseModel);
+  args.push('-q', String(opts.bits), '--path', opts.dest);
+  return { command: path.join(envDir, 'bin', 'mflux-save'), args };
 }
 
 /**
- * The argv of a model's OWN conversion script (catalog `prepared.script`, a file
- * beside worker.py) in place of `mflux-save`, under the same env: Qwen-Image
- * 2.1's `qwen21_export.py`, which keeps the vision tower editing needs and saves
- * one shard at a time. Pure.
+ * The command of a model's OWN conversion script (catalog `prepared.script`, a
+ * file beside worker.py) in place of `mflux-save`, run by the model's env:
+ * Qwen-Image 2.1's `qwen21_export.py`, which keeps the vision tower editing
+ * needs and saves one shard at a time. Pure.
  */
-export function buildPreparedScriptArgs(
-  opts: Pick<MfluxSaveOptions, 'mfluxWith' | 'python' | 'offline' | 'model' | 'dest'> & {
-    /** The script's absolute path. */
-    readonly script: string;
-  },
-): string[] {
-  return uvRunArgs(
-    mfluxSaveUvEnv(opts),
-    ['python', opts.script, '--source', opts.model, '--dest', opts.dest],
-    { offline: opts.offline },
-  );
+export function buildPreparedScriptCommand(
+  envDir: string,
+  opts: { readonly script: string; readonly model: string; readonly dest: string },
+): { readonly command: string; readonly args: string[] } {
+  return {
+    command: path.join(envDir, 'bin', 'python'),
+    args: [opts.script, '--source', opts.model, '--dest', opts.dest],
+  };
 }
 
 /** Env var an embedder can set to point at an explicit worker.py (packaged app). */
@@ -319,85 +216,10 @@ export function resolveWorkerScript(override?: string): string {
 }
 
 /**
- * Where a bundled mflux wheel sits: `wheels/<name>` beside worker.py, in the
+ * Where a bundled wheel sits: `wheels/<name>` beside worker.py, in the
  * checkout (packages/gen-service/python) and in the packaged app
  * (<Resources>/gen-worker) alike, since the whole python/ folder ships.
  */
 export function bundledWheelPath(workerScript: string, wheel: string): string {
   return path.join(path.dirname(workerScript), 'wheels', wheel);
-}
-
-export interface WorkerUvArgsOptions {
-  /** Absolute path to worker.py (from {@link resolveWorkerScript}). */
-  readonly workerScript: string;
-  /**
-   * The job's backend — selects the base `uv --with` package(s) via
-   * {@link baseWorkerWith}. Defaults to `mflux` (image), preserving the phase-1
-   * behaviour. A TTS job passes `mlx-audio`; none
-   * of them force mflux.
-   */
-  readonly backend?: Backend;
-  /** mflux version pin (default {@link MFLUX_PIN}); applies to the mflux base. */
-  readonly mfluxPin?: string;
-  /**
-   * The mflux requirement to use INSTEAD of the pin — the absolute path of a
-   * wheel shipped beside worker.py (catalog `mflux.wheel`, resolved by the
-   * app). uv takes a path where it takes `name==version`.
-   */
-  readonly mfluxWith?: string;
-  /**
-   * The mlx-vlm wheel's absolute path, for an `mlx-vlm` job. Defaults to the
-   * bundled wheel beside {@link workerScript}, which is where it ships.
-   */
-  readonly mlxVlmWith?: string;
-  /** uv-provisioned Python version (default {@link DEFAULT_PYTHON_VERSION}). */
-  readonly python?: string;
-  /**
-   * Extra `uv --with` deps ADDED ON TOP of the backend's base package(s) (e.g. a
-   * codec). Additive only — it never changes which base backend package is used.
-   */
-  readonly extraWith?: readonly string[];
-  /**
-   * Launch the worker in persistent `--serve` stdin-loop mode instead of the
-   * default one-job-per-process mode. This is the TRELLIS.2 3D path: its ~15GB
-   * weights must load ONCE and stay resident across many assets, so a
-   * persistent-worker adapter (Phase D) drives it with `serveMode:true` and
-   * streams one job envelope per line. Default `false` → the existing
-   * process-per-job behaviour (image/TTS), byte-for-byte unchanged.
-   */
-  readonly serveMode?: boolean;
-  /**
-   * `uv run --offline`: the client's probe found the env already in uv's cache
-   * (uv-run.ts), so the job starts with no network. Default online, as before.
-   */
-  readonly offline?: boolean;
-}
-
-/** The env {@link buildWorkerUvArgs} launches in — what its offline probe asks about. Pure. */
-export function workerUvEnv(opts: WorkerUvArgsOptions): string[] {
-  const mlxVlmWith = given(opts.mlxVlmWith) ?? bundledMlxVlmWheel(opts.workerScript);
-  return backendUvEnv(opts.backend ?? 'mflux', opts, mlxVlmWith);
-}
-
-/**
- * Build the argv for the `uv` binary that launches the worker:
- *
- *   run [--offline] --no-project --python <v> [<backend flags>] --with <base…> [--with <extra> …] python <worker.py>
- *
- * The base `--with` package(s) come from the job's `backend` via
- * {@link baseWorkerWith} (mflux for image, mlx-audio for TTS, the 3D deps for
- * the bundled wheel for mlx-vlm) — NOT a hardcoded mflux. The
- * backend flags ({@link backendUvFlags}) are the design env's frozen, no-build
- * resolve; other backends have none. The job JSON is written to the worker's
- * stdin (see {@link ../client}); the worker streams
- * {@link ../protocol!GenEvent}s back on stdout. Pure.
- */
-export function buildWorkerUvArgs(opts: WorkerUvArgsOptions): string[] {
-  const command = ['python', opts.workerScript];
-  // Persistent 3D (TRELLIS.2) serve mode: worker.py loads the pipeline once and
-  // reads one job envelope per stdin line until EOF / a `{"type":"shutdown"}`.
-  if (opts.serveMode === true) {
-    command.push('--serve');
-  }
-  return uvRunArgs(workerUvEnv(opts), command, { offline: opts.offline });
 }

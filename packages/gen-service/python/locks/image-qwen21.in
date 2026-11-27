@@ -1,0 +1,3 @@
+# Qwen-Image 2.1, drawing and editing (mflux-generate-qwen-2.1-edit), and its conversion
+# (../qwen21_export.py): mflux 0.24.0, lean (../mflux-lean/).
+../wheels/mflux-0.24.0+bobble.lean-py3-none-any.whl

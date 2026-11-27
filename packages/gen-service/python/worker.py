@@ -4,7 +4,7 @@ Pi Desktop generation worker — the NDJSON-emitting backend behind the Node
 GenServiceClient.
 
 Contract (kept dead-simple + language-agnostic so the SAME worker runs locally
-under `uv run` and, later, on a remote GPU host whose stdout is tunnelled back):
+in its module's locked env and, later, on a remote GPU host whose stdout is tunnelled back):
 
   stdin  : one JSON job envelope (see @bobble/gen-service protocol.ts / GenJob)
   stdout : newline-delimited JSON GenEvents:
@@ -23,7 +23,7 @@ The worker is modality-pluggable; `main()` dispatches on the envelope's
                          the mflux console command (the stable public interface),
                          reading per-step progress from `--stepwise-image-output-dir`.
   audio  -> run_audio  : mlx-audio TTS (Qwen3-TTS default, Kokoro, Voxtral). We
-                         drive `python -m mlx_audio.tts.generate` in THIS uv env
+                         drive `python -m mlx_audio.tts.generate` in THIS env
                          (base pkg injected by worker-command's baseWorkerWith).
   3d     -> run_3d      : TripoSR one-shot (image->geometry). TRELLIS.2 (~15GB) is
                          too heavy to reload per asset, so it runs in a PERSISTENT
@@ -458,8 +458,8 @@ def run_image(job):
 
 # ---------------------------------------------------------------------------
 # AUDIO · TTS (mlx-audio) — Qwen3-TTS (default) / Kokoro / Voxtral.
-# Base uv --with is `mlx-audio` (worker-command baseWorkerWith('mlx-audio'));
-# a model may add an extra (Kokoro -> `misaki[en]`) via catalog auxDeps.
+# The worker runs in the `audio` env (python/locks/audio.lock.txt); Kokoro in
+# `audio-kokoro`, which adds its G2P (misaki[en]) and spaCy's English model.
 #
 # `job["audio"]` spec (resolved by the app; the worker stays catalog-free):
 #   prompt        str    text to synthesize                        (REQUIRED)
@@ -482,7 +482,7 @@ def run_image(job):
 
 def build_audio_cmd(spec, prefix, out_dir, fmt):
     """Build the mlx-audio TTS argv. Driven via THIS interpreter's `-m` so it uses
-    the uv env worker.py was launched in (which already has mlx-audio + any aux)."""
+    env worker.py was launched in (the audio module's locked env)."""
     model = spec.get("mlxAudioModel") or spec.get("model")
     if not model:
         raise RuntimeError("audio job missing `mlxAudioModel` (HF repo id)")
@@ -528,6 +528,34 @@ def find_audio_output(out_dir, prefix, fmt):
     return matches[0] if matches else None
 
 
+def _without_playback():
+    """mlx_audio.tts.generate imports its AudioPlayer at module top, and the
+    player imports `sounddevice` (PortAudio, a native audio-device library) —
+    for `--play`, which the worker never passes. Bobble's audio envs leave
+    sounddevice out (python/locks/README.md), so a stand-in satisfies the
+    import; anything that actually tries to play raises."""
+    if "sounddevice" in sys.modules:
+        return
+    try:
+        import importlib.util
+
+        if importlib.util.find_spec("sounddevice") is not None:
+            return
+    except (ImportError, ValueError):
+        pass
+    import types
+
+    stand_in = types.ModuleType("sounddevice")
+
+    def _no_playback(name):
+        if name.startswith("__"):
+            raise AttributeError(name)  # hasattr/import probes see a plain module
+        raise RuntimeError(f"sounddevice.{name}: audio playback is not part of Bobble's audio env")
+
+    stand_in.__getattr__ = _no_playback
+    sys.modules["sounddevice"] = stand_in
+
+
 def synthesize_audio(job_id, spec, seed, cand_idx, out_dir):
     """Run one TTS render and return the produced audio path. A distinct
     per-candidate file_prefix keeps candidates from colliding on `_000`."""
@@ -552,6 +580,7 @@ def synthesize_audio(job_id, spec, seed, cand_idx, out_dir):
     because the module is a CLI and reads it; SystemExit(0) is its success path.
     """
     argv = cmd[3:]  # drop [python, -m, module]
+    _without_playback()
     saved = sys.argv
     sys.argv = ["mlx_audio.tts.generate", *argv]
     try:

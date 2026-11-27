@@ -26,7 +26,7 @@ export function hubReposOf(model: ModalityModel): string[] {
   if (model.backend === 'mflux' && model.mflux !== undefined) {
     if (model.mflux.prepared !== undefined) return [];
     if (isRepoId(model.mflux.model)) out.push(model.mflux.model);
-  } else if (model.backend === 'mlx-audio' || model.backend === 'torch-tts') {
+  } else if (model.backend === 'mlx-audio') {
     if (isRepoId(model.mlxAudioModel)) out.push(model.mlxAudioModel);
   } else {
     return [];
@@ -37,7 +37,7 @@ export function hubReposOf(model: ModalityModel): string[] {
 
 /** The shelf a uv-worker model's repos belong on: what the model makes. */
 export function shelfForWorkerModel(model: ModalityModel, repo: string): Shelf {
-  // Every audio model the uv worker runs is speech (mlx-audio TTS, Chatterbox).
+  // Every audio model the uv worker runs is speech (mlx-audio TTS).
   if (model.modality === 'audio') return shelfFor('audio', { tasks: ['text-to-speech'], repo });
   return shelfFor(model.modality, { repo });
 }

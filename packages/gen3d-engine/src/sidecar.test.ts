@@ -1,11 +1,15 @@
 import type { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   assembleSidecarArgs,
   Gen3dSidecar,
   resolveUv,
   SIDECAR_HF_HUB_PIN,
+  sidecarLockFile,
   sidecarProbeArgs,
   sidecarUvEnv,
 } from './sidecar';
@@ -46,6 +50,35 @@ const CFG = {
   sandboxDir: '/s',
   registryPath: '/c/registry.json',
 };
+
+describe('the sidecar lock', () => {
+  const server = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..',
+    'python',
+    'server.py',
+  );
+
+  it('runs every package at the lock’s exact version, in place of the one pin', () => {
+    expect(sidecarUvEnv({ lockFile: '/pkg/python/sidecar.lock.txt' })).toEqual([
+      '--no-project',
+      '--python',
+      '3.12',
+      '--with-requirements',
+      '/pkg/python/sidecar.lock.txt',
+    ]);
+    expect(sidecarLockFile('/pkg/python/server.py')).toBe('/pkg/python/sidecar.lock.txt');
+  });
+
+  it('ships beside server.py, pinning huggingface_hub and everything under it exactly', () => {
+    const lines = readFileSync(sidecarLockFile(server), 'utf8')
+      .split('\n')
+      .filter((l) => /^[a-z0-9]/i.test(l));
+    expect(lines).toContain(`huggingface-hub==${SIDECAR_HF_HUB_PIN}`);
+    expect(lines.length).toBeGreaterThan(5);
+    for (const l of lines) expect(l).toMatch(/^[A-Za-z0-9_.-]+==\S+$/);
+  });
+});
 
 describe('the offline launch', () => {
   it('is the same argv with --offline straight after `run`', () => {

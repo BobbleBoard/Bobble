@@ -1,0 +1,3 @@
+# sounddevice is PortAudio for mlx-audio's --play, which the worker never passes;
+# worker.py stands in for it (_without_playback).
+sounddevice ; sys_platform == 'never'

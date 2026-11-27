@@ -124,12 +124,12 @@ export interface ComfyClientDeps {
   readonly registry?: Readonly<Record<string, WorkflowTemplate>>;
 }
 
-/** `run()` options — the JobRunner surface (`extraWith` is accepted but unused). */
+/** `run()` options — the JobRunner surface (`env` is accepted but unused). */
 export interface ComfyRunOptions {
   readonly onEvent?: (event: GenEvent) => void;
   readonly signal?: AbortSignal;
   /** Unused by the persistent server; accepted for {@link JobRunner} parity. */
-  readonly extraWith?: readonly string[];
+  readonly env?: string;
 }
 
 /** Per-candidate ws waiter the message router resolves/rejects. */
@@ -481,15 +481,24 @@ export class ComfyClient {
  * in []" reached the chat as 500 characters of JSON. Pure.
  */
 export function missingModelFiles(body: unknown): string[] {
-  const nodes = (body as { node_errors?: Record<string, { errors?: unknown }> } | null)?.node_errors;
+  const nodes = (body as { node_errors?: Record<string, { errors?: unknown }> } | null)
+    ?.node_errors;
   if (nodes === undefined || nodes === null || typeof nodes !== 'object') return [];
   const out = new Set<string>();
   for (const node of Object.values(nodes)) {
     const errors = Array.isArray(node?.errors) ? node.errors : [];
-    for (const e of errors as { type?: unknown; extra_info?: { input_name?: unknown; received_value?: unknown } }[]) {
+    for (const e of errors as {
+      type?: unknown;
+      extra_info?: { input_name?: unknown; received_value?: unknown };
+    }[]) {
       const input = e?.extra_info?.input_name;
       const value = e?.extra_info?.received_value;
-      if (e?.type === 'value_not_in_list' && typeof input === 'string' && /_name$/.test(input) && typeof value === 'string') {
+      if (
+        e?.type === 'value_not_in_list' &&
+        typeof input === 'string' &&
+        /_name$/.test(input) &&
+        typeof value === 'string'
+      ) {
         out.add(value);
       }
     }

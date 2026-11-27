@@ -5,8 +5,9 @@ import {
   GenServiceClient,
   type GenSpawnFn,
 } from './client.ts';
+import type { LockedEnvDeps, LockedEnvSpec } from './locked-env.ts';
 import type { GenEvent, GenJob } from './protocol.ts';
-import { buildWorkerUvArgs, resolveWorkerScript, workerUvEnv } from './worker-command.ts';
+import { resolveWorkerScript } from './worker-command.ts';
 
 /** A controllable fake worker child that records what it was spawned with. */
 class FakeChild implements GenChildProcess {
@@ -81,41 +82,49 @@ const IMAGE_JOB: GenJob = {
   },
 };
 
-/** The offline probe the client runs before each job: `uv run --offline … python -c ''`. */
-const isProbe = (args: readonly string[]): boolean => args.at(-2) === '-c' && args.at(-1) === '';
-
-/** A probe child that answers at once — exit 0 means the job's env is all in uv's cache. */
-function probeChild(code: number): GenChildProcess {
-  return {
-    stdin: null,
-    stdout: null,
-    stderr: null,
-    on(event: 'error' | 'exit', cb: never): void {
-      const exit = cb as unknown as (c: number | null, s: string | null) => void;
-      if (event === 'exit') queueMicrotask(() => exit(code, null));
-    },
-    kill: () => {},
-  };
+/** A fake env layer: records each spec it was asked for, answers with a folder per env. */
+function fakeEnvs(opts: { built?: boolean; fail?: string; slow?: Promise<void> } = {}) {
+  const asked: LockedEnvSpec[] = [];
+  const deps: LockedEnvDeps[] = [];
+  const ensureEnv = vi.fn(async (spec: LockedEnvSpec, d: LockedEnvDeps) => {
+    asked.push(spec);
+    deps.push(d);
+    // Only a build prints; an env that is ready says nothing.
+    if (opts.built === true) d.onLine?.('Installed 41 packages in 180ms');
+    if (opts.slow !== undefined) await opts.slow;
+    if (opts.fail !== undefined) throw new Error(opts.fail);
+    return {
+      dir: `/envs/${spec.id}`,
+      python: `/envs/${spec.id}/bin/python`,
+      built: opts.built ?? false,
+    };
+  });
+  return { ensureEnv, asked, deps };
 }
 
 function clientWith(
   child: FakeChild,
-  opts: { cached?: boolean; probe?: GenChildProcess } = {},
-): { client: GenServiceClient; spawnFn: GenSpawnFn } {
-  const spawnFn: GenSpawnFn = vi.fn((_cmd: string, args: readonly string[]) =>
-    isProbe(args) ? (opts.probe ?? probeChild(opts.cached === true ? 0 : 1)) : child,
-  );
-  const client = new GenServiceClient({ uvPath: '/usr/bin/uv', spawnFn });
-  return { client, spawnFn };
+  opts: { envs?: ReturnType<typeof fakeEnvs>; workerEnv?: () => Record<string, string> } = {},
+): { client: GenServiceClient; spawnFn: GenSpawnFn; envs: ReturnType<typeof fakeEnvs> } {
+  const envs = opts.envs ?? fakeEnvs();
+  const spawnFn: GenSpawnFn = vi.fn(() => child);
+  const client = new GenServiceClient({
+    uvPath: '/usr/bin/uv',
+    spawnFn,
+    envsRoot: '/envs',
+    ensureEnv: envs.ensureEnv,
+    ...(opts.workerEnv !== undefined ? { workerEnv: opts.workerEnv } : {}),
+  });
+  return { client, spawnFn, envs };
 }
 
-/** Every spawn, as [args, env] — the probe first, then the worker. */
-const spawns = (spawnFn: GenSpawnFn): [string[], NodeJS.ProcessEnv][] =>
-  (spawnFn as ReturnType<typeof vi.fn>).mock.calls.map((c) => [c[1] as string[], c[2].env]);
-
-/** The worker's argv (not the probe's). */
-const launchArgs = (spawnFn: GenSpawnFn): string[] =>
-  spawns(spawnFn).find(([args]) => !isProbe(args))?.[0] ?? [];
+/** Every spawn, as [command, args, env]. */
+const spawns = (spawnFn: GenSpawnFn): [string, string[], NodeJS.ProcessEnv][] =>
+  (spawnFn as ReturnType<typeof vi.fn>).mock.calls.map((c) => [
+    c[0] as string,
+    c[1] as string[],
+    c[2].env,
+  ]);
 
 /** `run()` is async (it resolves uv before spawning), so let the spawn + handler
  * wiring settle before driving the fake child — one macrotask drains the
@@ -123,14 +132,16 @@ const launchArgs = (spawnFn: GenSpawnFn): string[] =>
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 describe('GenServiceClient.run', () => {
-  it("spawns the worker on the job's own mflux build when one is named (a bundled wheel)", async () => {
+  it('launches worker.py as the env’s own interpreter — no uv at launch', async () => {
     const child = new FakeChild();
     const { client, spawnFn } = clientWith(child);
-    const p = client.run(IMAGE_JOB, { mfluxWith: '/res/gen-worker/wheels/mflux-x.whl' });
+    const p = client.run(IMAGE_JOB);
     await flush();
-    const args = launchArgs(spawnFn);
-    expect(args[args.indexOf('--with') + 1]).toBe('/res/gen-worker/wheels/mflux-x.whl');
-    expect(args.some((a) => a.startsWith('mflux=='))).toBe(false);
+    const [command, args, env] = spawns(spawnFn)[0] ?? ['', [], {}];
+    expect(command).toBe('/envs/image/bin/python');
+    expect(args).toEqual([resolveWorkerScript()]);
+    expect(env.VIRTUAL_ENV).toBe('/envs/image');
+    expect(env.PATH?.split(':')[0]).toBe('/envs/image/bin');
     child.emitStdout('{"event":"done","jobId":"job-1","outputs":[]}\n');
     child.emitExit(0);
     await expect(p).resolves.toEqual([]);
@@ -147,13 +158,11 @@ describe('GenServiceClient.run', () => {
     // The job envelope was written to stdin and stdin closed.
     expect(child.stdinData).toContain('"id":"job-1"');
     expect(child.stdinEnded).toBe(true);
-    // Spawned uv with the worker argv.
+    // Spawned the env's python on worker.py.
     expect(spawnFn).toHaveBeenCalledWith(
-      '/usr/bin/uv',
-      expect.arrayContaining(['run', 'python']),
-      expect.objectContaining({
-        env: expect.objectContaining({ UV_PYTHON_DOWNLOADS: 'automatic' }),
-      }),
+      '/envs/image/bin/python',
+      [resolveWorkerScript()],
+      expect.objectContaining({ env: expect.objectContaining({ VIRTUAL_ENV: '/envs/image' }) }),
     );
 
     // Drive a realistic stream, split across chunk boundaries.
@@ -230,198 +239,108 @@ describe('GenServiceClient.run', () => {
   });
 });
 
-describe('offline first', () => {
-  /*
-   * With no network a job used to fail inside uv — "Failed to fetch:
-   * https://pypi.org/simple/mflux/" — once uv's index cache was ten minutes
-   * old, although mflux, the wheel and the env were all on disk. The client
-   * now asks first (a silent `uv run --offline` probe of the job's own env)
-   * and launches `--offline` when everything is cached.
-   */
-  const workerScript = resolveWorkerScript();
+describe('the job’s env', () => {
   const done = (child: FakeChild): void => {
     child.emitStdout('{"event":"done","jobId":"job-1","outputs":[]}\n');
     child.emitExit(0);
   };
 
-  it("probes the job's own env through the same spawn and env, then launches --offline", async () => {
+  it('is the backend’s, from its lock beside worker.py, under the envs root', async () => {
     const child = new FakeChild();
-    const { client, spawnFn } = clientWith(child, { cached: true });
-    const p = client.run(IMAGE_JOB);
+    const { client, envs } = clientWith(child);
+    const p = client.run({ ...IMAGE_JOB, backend: 'mlx-audio' });
     await flush();
-    const [probe, launch] = spawns(spawnFn);
-    expect(probe?.[0]).toEqual([
-      'run',
-      '--offline',
-      ...workerUvEnv({ workerScript, backend: 'mflux' }),
-      'python',
-      '-c',
-      '',
-    ]);
-    expect(launch?.[0]).toEqual(
-      buildWorkerUvArgs({ workerScript, backend: 'mflux', offline: true }),
-    );
-    expect(launch?.[0].slice(0, 2)).toEqual(['run', '--offline']);
-    // Same env for both: the probe asks exactly what the launch will do.
-    expect(probe?.[1]).toBe(launch?.[1]);
-    expect(launch?.[1]?.UV_PYTHON_DOWNLOADS).toBe('automatic');
-    done(child);
-    await expect(p).resolves.toEqual([]);
-  });
-
-  it('launches online, byte-for-byte as before, when the probe says not cached', async () => {
-    const child = new FakeChild();
-    const { client, spawnFn } = clientWith(child, { cached: false });
-    const p = client.run(IMAGE_JOB);
-    await flush();
-    expect(spawns(spawnFn)).toHaveLength(2);
-    expect(launchArgs(spawnFn)).toEqual(buildWorkerUvArgs({ workerScript, backend: 'mflux' }));
-    expect(launchArgs(spawnFn)).not.toContain('--offline');
-    done(child);
-    await expect(p).resolves.toEqual([]);
-  });
-
-  it('asks about the extra deps too (Kokoro: mlx-audio + misaki[en])', async () => {
-    const child = new FakeChild();
-    const { client, spawnFn } = clientWith(child, { cached: true });
-    const p = client.run({ ...IMAGE_JOB, backend: 'mlx-audio' }, { extraWith: ['misaki[en]'] });
-    await flush();
-    const [probe] = spawns(spawnFn);
-    expect(probe?.[0]).toContain('misaki[en]');
-    expect(probe?.[0]).toContain('mlx-audio==0.4.5');
-    expect(launchArgs(spawnFn)).toEqual(
-      buildWorkerUvArgs({
-        workerScript,
-        backend: 'mlx-audio',
-        extraWith: ['misaki[en]'],
-        offline: true,
-      }),
-    );
+    expect(envs.asked[0]).toMatchObject({ id: 'audio', python: '3.12' });
+    expect(envs.asked[0]?.lockFile.endsWith('/python/locks/audio.lock.txt')).toBe(true);
+    expect(envs.deps[0]?.root).toBe('/envs');
     done(child);
     await p;
   });
 
-  it('an abort while the probe runs never launches the worker', async () => {
-    let answer: (code: number) => void = () => {};
-    const slowProbe: GenChildProcess = {
-      stdin: null,
-      stdout: null,
-      stderr: null,
-      on(event: 'error' | 'exit', cb: never): void {
-        if (event === 'exit') answer = (code) => (cb as unknown as (c: number) => void)(code);
-      },
-      kill: () => {},
-    };
+  it('is the model’s own when the job names one (Kokoro, Qwen-Image 2.1)', async () => {
     const child = new FakeChild();
-    const { client, spawnFn } = clientWith(child, { probe: slowProbe });
+    const { client, envs, spawnFn } = clientWith(child);
+    const p = client.run({ ...IMAGE_JOB, backend: 'mlx-audio' }, { env: 'audio-kokoro' });
+    await flush();
+    expect(envs.asked[0]?.id).toBe('audio-kokoro');
+    expect(spawns(spawnFn)[0]?.[0]).toBe('/envs/audio-kokoro/bin/python');
+    done(child);
+    await p;
+  });
+
+  it('a backend with no locked env is refused before anything starts', async () => {
+    const child = new FakeChild();
+    const { client, spawnFn, envs } = clientWith(child);
+    await expect(client.run({ ...IMAGE_JOB, backend: 'trellis' })).rejects.toThrow(
+      /no locked environment/,
+    );
+    expect(envs.ensureEnv).not.toHaveBeenCalled();
+    expect(spawnFn).not.toHaveBeenCalled();
+  });
+
+  it('says what the install is doing, as log events', async () => {
+    const child = new FakeChild();
+    const { client } = clientWith(child, { envs: fakeEnvs({ built: true }) });
+    const events: GenEvent[] = [];
+    const p = client.run(IMAGE_JOB, { onEvent: (e) => events.push(e) });
+    await flush();
+    expect(events[0]).toMatchObject({
+      event: 'log',
+      text: expect.stringContaining('Installed 41 packages'),
+    });
+    done(child);
+    await p;
+  });
+
+  it('an env that cannot be installed fails the job with the reason, and nothing is spawned', async () => {
+    const child = new FakeChild();
+    const { client, spawnFn } = clientWith(child, {
+      envs: fakeEnvs({
+        fail: 'the image environment could not be installed from its lock: no network',
+      }),
+    });
+    await expect(client.run(IMAGE_JOB)).rejects.toThrow(/could not be installed from its lock/);
+    expect(spawnFn).not.toHaveBeenCalled();
+  });
+
+  it('an abort while the env is being made never launches the worker', async () => {
+    let release: () => void = () => {};
+    const slow = new Promise<void>((r) => {
+      release = r;
+    });
+    const child = new FakeChild();
+    const { client, spawnFn } = clientWith(child, { envs: fakeEnvs({ slow }) });
     const controller = new AbortController();
     const p = client.run(IMAGE_JOB, { signal: controller.signal });
     await flush();
     controller.abort();
-    answer(0);
+    release();
     await expect(p).rejects.toBeInstanceOf(GenAbortError);
-    expect(spawns(spawnFn).map(([args]) => isProbe(args))).toEqual([true]);
+    expect(spawnFn).not.toHaveBeenCalled();
   });
-});
 
-describe("the app's worker environment and env bookkeeping", () => {
-  const workerScript = resolveWorkerScript();
-  const done = (child: FakeChild): void => {
-    child.emitStdout('{"event":"done","jobId":"job-1","outputs":[]}\n');
-    child.emitExit(0);
-  };
-
-  it('gives the worker AND its probe the app env (HF_HOME), read at each job', async () => {
+  it('gives the worker the app env (HF_HOME), read at each job', async () => {
     /*
      * MEASURED 2026-11-27: with no HF_HOME the image and voice workers wrote
-     * their repo-id downloads (FLUX.2-klein 4-bit, Qwen3-TTS, Kokoro — ~9 GB in
+     * their repo-id downloads (FLUX.2 klein 4-bit, Qwen3-TTS, Kokoro — ~9 GB in
      * two days) into the user's ~/.cache/huggingface.
      */
-    const child = new FakeChild();
     let home = '/support/gen3d/hf';
-    const spawnFn: GenSpawnFn = vi.fn((_cmd: string, args: readonly string[]) =>
-      isProbe(args) ? probeChild(0) : child,
-    );
-    const client = new GenServiceClient({
-      uvPath: '/usr/bin/uv',
-      spawnFn,
-      workerEnv: () => ({ HF_HOME: home }),
-    });
+    const first = new FakeChild();
+    const { client, spawnFn } = clientWith(first, { workerEnv: () => ({ HF_HOME: home }) });
     const p = client.run(IMAGE_JOB);
     await flush();
-    const [probe, launch] = spawns(spawnFn);
-    expect(probe?.[1]?.HF_HOME).toBe('/support/gen3d/hf');
-    expect(launch?.[1]?.HF_HOME).toBe('/support/gen3d/hf');
-    expect(launch?.[1]?.UV_PYTHON_DOWNLOADS).toBe('automatic');
-    done(child);
+    expect(spawns(spawnFn)[0]?.[2].HF_HOME).toBe('/support/gen3d/hf');
+    done(first);
     await p;
     home = '/elsewhere/hf';
     const second = new FakeChild();
-    (spawnFn as ReturnType<typeof vi.fn>).mockImplementation(
-      (_cmd: string, args: readonly string[]) => (isProbe(args) ? probeChild(0) : second),
-    );
+    (spawnFn as ReturnType<typeof vi.fn>).mockImplementation(() => second);
     const q = client.run(IMAGE_JOB);
     await flush();
-    expect(spawns(spawnFn).at(-1)?.[1]?.HF_HOME).toBe('/elsewhere/hf');
+    expect(spawns(spawnFn).at(-1)?.[2].HF_HOME).toBe('/elsewhere/hf');
     done(second);
     await q;
-  });
-
-  it('after a finished job, hands over the env it ran in and a uv spawn like the job’s', async () => {
-    const child = new FakeChild();
-    const spawnFn: GenSpawnFn = vi.fn((_cmd: string, args: readonly string[]) =>
-      isProbe(args) ? probeChild(0) : child,
-    );
-    const used: { env: readonly string[]; start: (a: string[]) => GenChildProcess }[] = [];
-    const client = new GenServiceClient({
-      uvPath: '/usr/bin/uv',
-      spawnFn,
-      workerEnv: () => ({ HF_HOME: '/h' }),
-      onEnvUsed: (start, env) => used.push({ start, env }),
-    });
-    const p = client.run({ ...IMAGE_JOB, backend: 'mlx-audio' }, { extraWith: ['misaki[en]'] });
-    await flush();
-    expect(used).toHaveLength(0); // not before the job has finished
-    done(child);
-    await p;
-    expect(used).toHaveLength(1);
-    expect(used[0]?.env).toEqual(
-      workerUvEnv({ workerScript, backend: 'mlx-audio', extraWith: ['misaki[en]'] }),
-    );
-    used[0]?.start(['run', '--offline', 'x']);
-    expect(spawns(spawnFn).at(-1)).toEqual([
-      ['run', '--offline', 'x'],
-      expect.objectContaining({ HF_HOME: '/h' }),
-    ]);
-  });
-
-  it('a failed job hands over nothing, and a throwing hook never fails the job', async () => {
-    const failing = new FakeChild();
-    const onEnvUsed = vi.fn();
-    const client = new GenServiceClient({
-      uvPath: '/usr/bin/uv',
-      spawnFn: (_c, args) => (isProbe(args) ? probeChild(0) : failing),
-      onEnvUsed,
-    });
-    const p = client.run(IMAGE_JOB);
-    await flush();
-    failing.emitStdout('{"event":"error","jobId":"job-1","message":"no"}\n');
-    failing.emitExit(1);
-    await expect(p).rejects.toThrow('no');
-    expect(onEnvUsed).not.toHaveBeenCalled();
-
-    const ok = new FakeChild();
-    const throwing = new GenServiceClient({
-      uvPath: '/usr/bin/uv',
-      spawnFn: (_c, args) => (isProbe(args) ? probeChild(0) : ok),
-      onEnvUsed: () => {
-        throw new Error('ledger');
-      },
-    });
-    const q = throwing.run(IMAGE_JOB);
-    await flush();
-    done(ok);
-    await expect(q).resolves.toEqual([]);
   });
 });
 

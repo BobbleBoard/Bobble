@@ -35,6 +35,7 @@ import {
   resolveUv,
   type SidecarJobEvent,
   type StagePlan,
+  sidecarLockFile,
   sidecarUvEnv,
   specTotalBytes,
   TRELLIS_RESOLUTIONS,
@@ -402,7 +403,9 @@ async function startSidecar(): Promise<Gen3dSidecar | null> {
       HF_HOME: path.join(cacheDir, 'hf'),
       PATH: `${path.dirname(uvPath)}${path.delimiter}${process.env.PATH ?? ''}`,
     }),
-    sidecarUvEnv(),
+    sidecarUvEnv(
+      existsSync(sidecarLockFile(serverScript)) ? { lockFile: sidecarLockFile(serverScript) } : {},
+    ),
   );
   sidecar = instance;
   wireEventStream(instance);

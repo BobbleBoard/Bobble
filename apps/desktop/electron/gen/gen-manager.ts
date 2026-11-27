@@ -34,7 +34,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   activeModels,
-  bundledWheelPath,
   ComfyClient,
   default3dModel,
   defaultGenSpawn,
@@ -51,10 +50,9 @@ import {
   MODALITY_CATALOG,
   type ModalityModel,
   type ModelFinish,
-  mfluxRequirement,
   modelsForModality,
   previewCostGB,
-  resolveWorkerScript,
+  workerEnvFor,
 } from '@bobble/gen-service';
 import {
   type ComposeMotionParams,
@@ -74,7 +72,6 @@ import {
 import { createLogger, registerIpcHandlers } from '@bobble/shared';
 import { type IpcMain, type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { bobbleDir, GENERATED_DIR, slug, uniqueName } from '../bobble-paths';
-import { keepUvEnv } from '../inference/uv-env-keeper';
 import { tierChild } from '../inference/worker-tier';
 import { holdHubRepos, runLibraryMigration } from '../storage/storage-main';
 import {
@@ -430,8 +427,6 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
     },
     // Bobble's Hugging Face cache, not the user's (worker-hf.ts).
     workerEnv: () => genWorkerHfEnv(),
-    // One env per backend in uv's cache (inference/uv-env-keeper.ts).
-    onEnvUsed: (start, env) => keepUvEnv('gen worker', start, env),
   });
   /*
    * WHAT A JOB DOWNLOADED GOES ON ITS SHELF when the job ends — the step a
@@ -916,23 +911,9 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         heavy: model.heavy,
         footprintGB,
         onEvent,
-        // The model's own mflux build, when it ships one (the Qwen-Image 2.1
-        // port): a wheel beside worker.py, in place of the pinned release — or
-        // the newer PyPI release it needs (Qwen-Image 2.1 Turbo, mflux 0.23).
-        ...(model.mflux?.wheel !== undefined
-          ? {
-              mfluxWith: bundledWheelPath(
-                resolveWorkerScript(opts.workerScript),
-                model.mflux.wheel,
-              ),
-            }
-          : model.mflux !== undefined && mfluxRequirement(model.mflux) !== undefined
-            ? { mfluxWith: mfluxRequirement(model.mflux) as string }
-            : {}),
-        // What that build needs beside it (Turbo: Pillow below 13).
-        ...(model.mflux !== undefined && model.auxDeps !== undefined && model.auxDeps.length > 0
-          ? { extraWith: model.auxDeps }
-          : {}),
+        // The model's own env when it has one (Qwen-Image 2.1 on mflux 0.24,
+        // its Turbo on 0.23), else the image module's (python/locks/).
+        env: workerEnvFor(model.backend, model),
       });
       // Stopped while queued or running: the queue's own cancel.
       stop.addEventListener('abort', () => jobQueue.cancel(jobId), { once: true });
@@ -1058,17 +1039,12 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         footprintGB: jobFootprintGB(model, width * height),
         onEvent,
         /*
-         * THE MODEL'S OWN EXTRA DEPENDENCIES.
-         *
-         * MEASURED: the Audio Studio's first real run died with "mlx-audio TTS
-         * exited with code 1". Kokoro's catalogue entry carries
-         * `auxDeps: ['misaki[en]']` — its G2P front-end, without which the
-         * KokoroPipeline import fails — and nothing was passing it to the uv
-         * env. The queue has taken `extraWith` all along; no caller used it.
+         * THE MODEL'S OWN ENV. MEASURED: the Audio Studio's first real run died
+         * with "mlx-audio TTS exited with code 1" — Kokoro needs its G2P
+         * (misaki[en]), which the plain audio env does not carry. Kokoro names
+         * its env in the catalogue (`workerEnv: 'audio-kokoro'`).
          */
-        ...(model.auxDeps !== undefined && model.auxDeps.length > 0
-          ? { extraWith: model.auxDeps }
-          : {}),
+        env: workerEnvFor(model.backend, model),
       });
       // Stopped while queued or running: the queue's own cancel.
       stop.addEventListener('abort', () => jobQueue.cancel(jobId), { once: true });
@@ -1245,17 +1221,12 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         footprintGB: jobFootprintGB(model),
         onEvent,
         /*
-         * THE MODEL'S OWN EXTRA DEPENDENCIES.
-         *
-         * MEASURED: the Audio Studio's first real run died with "mlx-audio TTS
-         * exited with code 1". Kokoro's catalogue entry carries
-         * `auxDeps: ['misaki[en]']` — its G2P front-end, without which the
-         * KokoroPipeline import fails — and nothing was passing it to the uv
-         * env. The queue has taken `extraWith` all along; no caller used it.
+         * THE MODEL'S OWN ENV. MEASURED: the Audio Studio's first real run died
+         * with "mlx-audio TTS exited with code 1" — Kokoro needs its G2P
+         * (misaki[en]), which the plain audio env does not carry. Kokoro names
+         * its env in the catalogue (`workerEnv: 'audio-kokoro'`).
          */
-        ...(model.auxDeps !== undefined && model.auxDeps.length > 0
-          ? { extraWith: model.auxDeps }
-          : {}),
+        env: workerEnvFor(model.backend, model),
       });
       // Stopped while queued or running: the queue's own cancel.
       stop.addEventListener('abort', () => jobQueue.cancel(jobId), { once: true });

@@ -289,50 +289,80 @@ def test_mflux_is_provisioned_before_the_pytorch_image_tree() -> None:
         assert first_install < mage_venv, runs
 
 
-def test_mflux_comes_from_the_shipped_mage_flow_wheel_never_the_pypi_pin() -> None:
-    """PyPI's mflux 0.18.0 (the old pin) has no `mflux-generate-mage-flow`, so
-    installing it gave a fresh Mac no fast path and no edits. The shipped wheel
-    is what goes in, and nothing pins a PyPI version."""
+def test_mflux_is_installed_from_the_shipped_lock_hashes_required() -> None:
+    """The Mage-Flow venv is exactly the shipped lock: every package pinned and
+    hashed, the lean wheel by its path relative to the lock, no resolve, no
+    build. MEASURED 2026-11-27: the old open install was 72 packages / 1130 MB
+    (torch, opencv, matplotlib, twine) and let Pillow 13 in, which broke every
+    model; the lock is 41 packages without them."""
     manifest = json.loads((ENGINE.parent / "prebuilt" / "darwin-arm64" / "manifest.json").read_text())
     with tempfile.TemporaryDirectory() as tmp:
         r = _mflux_registry(tmp)
         runs: list[list[str]] = []
+        cwds: list[str] = []
+
+        def run(cmd, cwd, *a, **k):
+            cwds.append(str(cwd))
+            _fake_install(r, runs, gives_commands=True)(cmd)
+            if cmd[:2] == ["uv", "venv"]:
+                Path(cmd[2]).mkdir(parents=True, exist_ok=True)
+
         with (
-            patch.object(envs, "_run", side_effect=_fake_install(r, runs, gives_commands=True)),
-            # The real manifest, on any platform this suite runs on.
+            patch.object(envs, "_run", side_effect=run),
             patch.object(envs, "_prebuilt_manifest", return_value=manifest),
         ):
             envs._provision_mflux(r, lambda m: None)
         install = next(c for c in runs if "install" in c)
-        wheel = [a for a in install if a.endswith(".whl")]
-        assert len(wheel) == 1 and "+bobble.mageflow" in wheel[0], install
-        assert Path(wheel[0]).exists(), wheel
-        assert "--reinstall-package" in install, install
-        assert not any(a.startswith("mflux==") for c in runs for a in c), runs
+        lock = install[install.index("-r") + 1]
+        assert lock.endswith("prebuilt/darwin-arm64/mflux.lock.txt"), install
+        for flag in ("--require-hashes", "--no-deps", "--no-build", "--offline"):
+            assert flag in install, (flag, install)
+        # The lock's relative wheel path resolves against the lock's folder.
+        assert cwds[runs.index(install)] == str(Path(lock).parent)
+        assert not any(a.startswith("mflux==") or a.endswith(".whl") for c in runs for a in c), runs
+        text = Path(lock).read_text()
+        assert f"./{manifest['mflux']}" in text
+        for gone in ("torch==", "opencv-python==", "matplotlib==", "twine=="):
+            assert gone not in text, gone
+        # Stamped, so the next start installs nothing.
+        stamp = r.tool_dir("mflux") / ".venv" / envs.MFLUX_STAMP
+        assert stamp.read_text() == envs._mflux_stamp(Path(lock))
+        runs.clear()
+        with (
+            patch.object(envs, "_run", side_effect=run),
+            patch.object(envs, "_prebuilt_manifest", return_value=manifest),
+        ):
+            envs._provision_mflux(r, lambda m: None)
+        assert runs == [], runs
 
 
-def test_a_venv_whose_mflux_lacks_mage_flow_is_repaired_or_refused() -> None:
+def test_a_venv_not_made_from_the_lock_is_made_again_from_scratch() -> None:
+    """The broken state on the user's Mac (2026-11-27): a venv from the old open
+    install — torch, Pillow 13 — with both commands present. It is not patched:
+    the venv goes and the lock goes in. And an install that yields no commands
+    is refused, unstamped."""
+    manifest = json.loads((ENGINE.parent / "prebuilt" / "darwin-arm64" / "manifest.json").read_text())
     with tempfile.TemporaryDirectory() as tmp:
         r = _mflux_registry(tmp)
-        # The broken state the old pin left: a venv, mflux, no Mage-Flow commands.
-        r.venv_python("mflux").parent.mkdir(parents=True)
-        r.venv_python("mflux").write_text("")
+        venv = r.tool_dir("mflux") / ".venv"
+        for cli in (r.mflux_cli(), r.mflux_edit_cli()):
+            cli.parent.mkdir(parents=True, exist_ok=True)
+            cli.write_text("#!/bin/sh\n")
+        (venv / "lib" / "torch").mkdir(parents=True)
         runs: list[list[str]] = []
-        with patch.object(envs, "_run", side_effect=_fake_install(r, runs, gives_commands=False)):
+        with (
+            patch.object(envs, "_run", side_effect=_fake_install(r, runs, gives_commands=False)),
+            patch.object(envs, "_prebuilt_manifest", return_value=manifest),
+        ):
             try:
                 envs._provision_mflux(r, lambda m: None)
             except RuntimeError as err:
                 assert "Mage-Flow" in str(err)
             else:
                 raise AssertionError("an install without the commands must not pass")
-        assert any("install" in c for c in runs), "the broken venv was left alone"
-        # And once both commands exist, nothing is reinstalled.
-        for cli in (r.mflux_cli(), r.mflux_edit_cli()):
-            cli.write_text("#!/bin/sh\n")
-        runs.clear()
-        with patch.object(envs, "_run", side_effect=_fake_install(r, runs, gives_commands=True)):
-            envs._provision_mflux(r, lambda m: None)
-        assert runs == [], runs
+        assert not (venv / "lib" / "torch").exists(), "the old venv was patched, not replaced"
+        assert any("install" in c for c in runs), runs
+        assert not (venv / envs.MFLUX_STAMP).exists()
 
 
 def test_the_shipped_mflux_wheel_carries_both_mage_flow_commands() -> None:

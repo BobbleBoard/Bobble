@@ -140,6 +140,10 @@ export function uvEnvRole(env: readonly string[]): string {
       i++;
     } else if (arg.startsWith('--with=')) {
       reqs.add(requirementRole(arg.slice('--with='.length)));
+    } else if (arg === '--with-requirements' && next !== undefined) {
+      // A lock: what it is for is its file, whatever versions it pins today.
+      reqs.add(`requirements ${basename(next)}`);
+      i++;
     }
   }
   return `python ${python}: ${[...reqs].sort().join(' + ')}`;

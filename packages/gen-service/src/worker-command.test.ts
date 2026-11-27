@@ -3,302 +3,222 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Backend } from './protocol.ts';
+import { MODALITY_CATALOG } from './catalog.ts';
 import {
-  backendUvFlags,
-  baseWorkerWith,
-  buildEnvWarmArgs,
-  buildMfluxSaveArgs,
-  buildWorkerUvArgs,
+  buildMfluxSaveCommand,
+  buildWorkerCommand,
   bundledMlxVlmWheel,
-  bundledWheelPath,
   DEFAULT_PYTHON_VERSION,
+  defaultWorkerEnv,
   GEN_WORKER_PATH_ENV,
-  MFLUX_PIN,
-  MLX_AUDIO_PIN,
+  locksDir,
   MLX_VLM_COMMIT,
   MLX_VLM_RESOLVED_BEFORE,
   MLX_VLM_WHEEL,
-  mfluxSaveUvEnv,
-  MFLUX_PILLOW_CEILING,
   resolveWorkerScript,
-  warmUvEnv,
-  workerUvEnv,
+  WORKER_ENV_IDS,
+  workerEnvFor,
+  workerEnvSpec,
+  workerProcessEnv,
 } from './worker-command.ts';
 
-/** packages/gen-service/python — worker.py, wheels/, mlx-vlm-ming/. */
+/** packages/gen-service/python — worker.py, wheels/, locks/, mlx-vlm-ming/. */
 const PYTHON_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'python');
+const WORKER = path.join(PYTHON_DIR, 'worker.py');
+/** The 3D engine's prebuilt tree, which locks its Mage-Flow env the same way. */
+const PREBUILT = path.resolve(PYTHON_DIR, '..', '..', 'gen3d-engine', 'prebuilt', 'darwin-arm64');
 
-describe('buildWorkerUvArgs', () => {
-  it('builds `uv run --with mflux==<pin> python <worker>` by default', () => {
-    const args = buildWorkerUvArgs({ workerScript: '/w/worker.py' });
-    expect(args).toEqual([
-      'run',
-      '--no-project',
-      '--python',
-      DEFAULT_PYTHON_VERSION,
-      '--with',
-      `mflux==${MFLUX_PIN}`,
-      '--with',
-      MFLUX_PILLOW_CEILING,
-      'python',
-      '/w/worker.py',
-    ]);
+describe('which env a job runs in', () => {
+  it('is its backend’s, unless the model names its own', () => {
+    expect(defaultWorkerEnv('mflux')).toBe('image');
+    expect(defaultWorkerEnv('mlx-audio')).toBe('audio');
+    expect(defaultWorkerEnv('mlx-vlm')).toBe('design');
+    expect(workerEnvFor('mflux', { workerEnv: 'image-qwen21' })).toBe('image-qwen21');
+    expect(workerEnvFor('mlx-audio', {})).toBe('audio');
   });
 
-  it('pins mflux + python explicitly when asked', () => {
-    const args = buildWorkerUvArgs({
-      workerScript: '/w/worker.py',
-      mfluxPin: '9.9.9',
-      python: '3.13',
-    });
-    expect(args).toContain('mflux==9.9.9');
-    expect(args[args.indexOf('--python') + 1]).toBe('3.13');
-  });
-
-  it('runs a model on its own bundled mflux build in place of the pin (Qwen-Image 2.1)', () => {
-    // The wheel beside worker.py, in the checkout and the packaged app alike.
-    const wheel = bundledWheelPath(
-      '/w/worker.py',
-      'mflux-0.19.2+bobble.qwen21.te8-py3-none-any.whl',
-    );
-    expect(wheel).toBe(
-      path.join('/w', 'wheels', 'mflux-0.19.2+bobble.qwen21.te8-py3-none-any.whl'),
-    );
-    const args = buildWorkerUvArgs({ workerScript: '/w/worker.py', mfluxWith: wheel });
-    expect(args).toEqual([
-      'run',
-      '--no-project',
-      '--python',
-      DEFAULT_PYTHON_VERSION,
-      '--with',
-      wheel,
-      '--with',
-      MFLUX_PILLOW_CEILING,
-      'python',
-      '/w/worker.py',
-    ]);
-    // Never both: the pinned release and the wheel are the same package.
-    expect(args.filter((a) => a.startsWith('mflux=='))).toEqual([]);
-    // The env warm takes the same override, so the module can warm that env too.
-    expect(buildEnvWarmArgs({ backend: 'mflux', mfluxWith: wheel })).toContain(wheel);
-    expect(buildEnvWarmArgs({ backend: 'mflux' })).toContain(`mflux==${MFLUX_PIN}`);
-    // An empty override means the pin.
-    expect(buildWorkerUvArgs({ workerScript: '/w/worker.py', mfluxWith: '' })).toContain(
-      `mflux==${MFLUX_PIN}`,
-    );
-  });
-
-  it('appends extra --with deps (a future modality backend) before python', () => {
-    const args = buildWorkerUvArgs({
-      workerScript: '/w/worker.py',
-      extraWith: ['mlx-audio', 'soundfile'],
-    });
-    // Order: base mflux --with, then each extra --with, then `python <script>`.
-    expect(args.slice(-6)).toEqual([
-      '--with',
-      'mlx-audio',
-      '--with',
-      'soundfile',
-      'python',
-      '/w/worker.py',
-    ]);
-  });
-
-  it('uses the mlx-audio base for a TTS backend and does NOT force mflux', () => {
-    const args = buildWorkerUvArgs({ workerScript: '/w/worker.py', backend: 'mlx-audio' });
-    expect(args).toContain(`mlx-audio==${MLX_AUDIO_PIN}`);
-    expect(args.some((a) => a.startsWith('mflux=='))).toBe(false);
-    expect(args.slice(0, 6)).toEqual([
-      'run',
-      '--no-project',
-      '--python',
-      DEFAULT_PYTHON_VERSION,
-      '--with',
-      `mlx-audio==${MLX_AUDIO_PIN}`,
-    ]);
-  });
-
-  it('keeps extraWith additive on a non-mflux backend (still no mflux)', () => {
-    const args = buildWorkerUvArgs({
-      workerScript: '/w/worker.py',
-      backend: 'mlx-audio',
-      extraWith: ['soundfile'],
-    });
-    expect(args.some((a) => a.startsWith('mflux=='))).toBe(false);
-    expect(args.slice(-4)).toEqual(['--with', 'soundfile', 'python', '/w/worker.py']);
-  });
-
-  it('appends --serve AFTER the worker script for a persistent worker', () => {
-    const args = buildWorkerUvArgs({
-      workerScript: '/w/worker.py',
-      backend: 'mlx-audio',
-      serveMode: true,
-    });
-    // `--serve` is a worker.py flag, so it must come after `python <script>`.
-    expect(args.slice(-3)).toEqual(['python', '/w/worker.py', '--serve']);
-    expect(args.some((a) => a.startsWith('mflux=='))).toBe(false);
-    expect(args).toContain(`mlx-audio==${MLX_AUDIO_PIN}`);
-  });
-
-  it('omits --serve by default (process-per-job, unchanged)', () => {
-    const args = buildWorkerUvArgs({ workerScript: '/w/worker.py' });
-    expect(args).not.toContain('--serve');
-    expect(args.slice(-2)).toEqual(['python', '/w/worker.py']);
-  });
-
-  it('adds no base --with for server/Node backends (not uv-worker driven)', () => {
-    for (const backend of ['comfyui', 'hyperframes'] as const) {
-      const args = buildWorkerUvArgs({ workerScript: '/w/worker.py', backend });
-      expect(args).toEqual([
-        'run',
-        '--no-project',
-        '--python',
-        DEFAULT_PYTHON_VERSION,
-        'python',
-        '/w/worker.py',
-      ]);
+  it('refuses a backend with no locked env rather than resolve one at launch', () => {
+    for (const b of ['comfyui', 'hyperframes'] as const) {
+      expect(() => defaultWorkerEnv(b)).toThrow(/no locked environment/);
     }
+  });
+
+  it('every live uv-worker model in the catalog has an env; Kokoro, Qwen-Image 2.1 and its Turbo their own', () => {
+    const uvWorker = MODALITY_CATALOG.filter(
+      (m) => ['mflux', 'mlx-audio', 'mlx-vlm'].includes(m.backend) && m.reserved !== true,
+    );
+    expect(uvWorker.length).toBeGreaterThan(4);
+    for (const m of uvWorker) expect(WORKER_ENV_IDS).toContain(workerEnvFor(m.backend, m));
+    const env = (id: string) => {
+      const m = MODALITY_CATALOG.find((x) => x.id === id);
+      return m === undefined ? undefined : workerEnvFor(m.backend, m);
+    };
+    expect(env('qwen-image-2.1')).toBe('image-qwen21');
+    expect(env('qwen-image-2.1-turbo')).toBe('image-qwen21-turbo');
+    expect(env('kokoro-82m')).toBe('audio-kokoro');
+    expect(env('flux2-klein-4b')).toBe('image');
+    expect(env('qwen3-tts-1.7b')).toBe('audio');
   });
 });
 
-describe('offline launches (the probe decides — uv-run.ts)', () => {
-  const QWEN = bundledWheelPath('/w/worker.py', 'mflux-0.19.2+bobble.qwen21.te8-py3-none-any.whl');
-  const JOBS = [
-    { workerScript: '/w/worker.py' },
-    { workerScript: '/w/worker.py', mfluxWith: QWEN },
-    { workerScript: '/w/worker.py', backend: 'mlx-audio' as const, extraWith: ['misaki[en]'] },
-    { workerScript: '/w/worker.py', backend: 'mlx-vlm' as const },
-    { workerScript: '/w/worker.py', backend: 'mlx-audio' as const, serveMode: true },
+describe('the worker command', () => {
+  it('is the env’s own interpreter running worker.py — no uv, no resolve at launch', () => {
+    expect(
+      buildWorkerCommand({ envDir: '/s/gen/envs/image', workerScript: '/r/worker.py' }),
+    ).toEqual({
+      command: '/s/gen/envs/image/bin/python',
+      args: ['/r/worker.py'],
+    });
+  });
+
+  it('puts --serve after the script for the persistent mode, and only then', () => {
+    expect(
+      buildWorkerCommand({ envDir: '/e', workerScript: '/r/worker.py', serveMode: true }).args,
+    ).toEqual(['/r/worker.py', '--serve']);
+  });
+
+  it('runs with the env’s bin first on PATH (the mflux console scripts) and VIRTUAL_ENV set', () => {
+    const env = workerProcessEnv('/s/gen/envs/image', { PATH: '/usr/bin:/bin', HF_HOME: '/h' });
+    expect(env.PATH).toBe(`/s/gen/envs/image/bin${path.delimiter}/usr/bin:/bin`);
+    expect(env.VIRTUAL_ENV).toBe('/s/gen/envs/image');
+    expect(env.HF_HOME).toBe('/h');
+  });
+
+  it('converts with the env’s own mflux-save', () => {
+    expect(
+      buildMfluxSaveCommand('/e', {
+        model: '/rel',
+        baseModel: 'qwen-image-2.1',
+        bits: 4,
+        dest: '/d',
+      }),
+    ).toEqual({
+      command: '/e/bin/mflux-save',
+      args: ['--model', '/rel', '--base-model', 'qwen-image-2.1', '-q', '4', '--path', '/d'],
+    });
+    expect(buildMfluxSaveCommand('/e', { model: '/rel', bits: 8, dest: '/d' }).args).toEqual([
+      '--model',
+      '/rel',
+      '-q',
+      '8',
+      '--path',
+      '/d',
+    ]);
+  });
+
+  it('installs each env from its lock beside worker.py, on the worker’s Python', () => {
+    expect(workerEnvSpec(WORKER, 'audio')).toEqual({
+      id: 'audio',
+      python: DEFAULT_PYTHON_VERSION,
+      lockFile: path.join(PYTHON_DIR, 'locks', 'audio.lock.txt'),
+    });
+    expect(locksDir('/Resources/gen-worker/worker.py')).toBe('/Resources/gen-worker/locks');
+  });
+});
+
+/** A lock file's requirements: one entry per package, with its hashes. */
+function parseLock(file: string): { req: string; hashes: string[] }[] {
+  const out: { req: string; hashes: string[] }[] = [];
+  const text = readFileSync(file, 'utf8').replace(/\\\n\s*/g, ' ');
+  for (const line of text.split('\n')) {
+    const t = line.trim();
+    if (t.length === 0 || t.startsWith('#')) continue;
+    const [req = '', ...rest] = t.split(/\s+--hash=/);
+    out.push({ req: req.trim(), hashes: rest.map((h) => h.trim()) });
+  }
+  return out;
+}
+
+describe('the shipped locks', () => {
+  const locks = [
+    ...WORKER_ENV_IDS.map((id) => ({ id, file: workerEnvSpec(WORKER, id).lockFile })),
+    { id: 'mageflow (3D engine)', file: path.join(PREBUILT, 'mflux.lock.txt') },
   ];
 
-  it('a job launches offline as the same argv with --offline straight after `run`', () => {
-    for (const job of JOBS) {
-      const online = buildWorkerUvArgs(job);
-      expect(online).not.toContain('--offline');
-      expect(buildWorkerUvArgs({ ...job, offline: false })).toEqual(online);
-      expect(buildWorkerUvArgs({ ...job, offline: true })).toEqual([
-        'run',
-        '--offline',
-        ...online.slice(1),
-      ]);
+  it.each(locks)('$id: every package pinned exactly, every artifact hashed', ({ file }) => {
+    const reqs = parseLock(file);
+    expect(reqs.length).toBeGreaterThan(10);
+    for (const { req, hashes } of reqs) {
+      expect(hashes.length, req).toBeGreaterThan(0);
+      for (const h of hashes) expect(h).toMatch(/^sha256:[0-9a-f]{64}$/);
+      // name==version, a bundled wheel by relative path, or a pinned URL.
+      expect(req).toMatch(
+        /^([A-Za-z0-9_.-]+(\[[a-z0-9,_-]+\])?==\S+|\.{1,2}\/\S+\.whl|[a-z0-9-]+ @ https:\/\/\S+\.whl)$/,
+      );
     }
   });
 
-  it('workerUvEnv is exactly what the job launches in (between `run` and python)', () => {
-    for (const job of JOBS) {
-      const args = buildWorkerUvArgs(job);
-      expect(workerUvEnv(job)).toEqual(args.slice(1, args.indexOf('python')));
+  it.each(locks)('$id: a bundled wheel is the one beside it, by the hash the lock carries', ({
+    file,
+  }) => {
+    for (const { req, hashes } of parseLock(file).filter(
+      (r) => r.req.endsWith('.whl') && r.req.startsWith('.'),
+    )) {
+      const wheel = path.resolve(path.dirname(file), req);
+      expect(existsSync(wheel), wheel).toBe(true);
+      const sha = createHash('sha256').update(readFileSync(wheel)).digest('hex');
+      expect(hashes).toContain(`sha256:${sha}`);
     }
   });
 
-  it('the warm launches offline the same way, and warms the env the job runs in', () => {
-    const warms = [
-      { backend: 'mflux' as const },
-      { backend: 'mflux' as const, mfluxWith: QWEN },
-      { backend: 'mlx-audio' as const },
-      { backend: 'mlx-vlm' as const, workerScript: '/w/worker.py' },
-    ];
-    for (const warm of warms) {
-      const online = buildEnvWarmArgs(warm);
-      expect(buildEnvWarmArgs({ ...warm, offline: true })).toEqual([
-        'run',
-        '--offline',
-        ...online.slice(1),
-      ]);
-      expect(warmUvEnv(warm)).toEqual(online.slice(1, online.indexOf('python')));
-      expect(warmUvEnv(warm)).toEqual(workerUvEnv({ workerScript: '/w/worker.py', ...warm }));
+  it.each(locks)('$id: no path from the machine it was locked on', ({ file }) => {
+    expect(readFileSync(file, 'utf8')).not.toMatch(/\/Users\/|file:\/\/|\/home\//);
+  });
+
+  it('carry none of the weight Bobble does not run', () => {
+    const names = (file: string) =>
+      parseLock(file).map((r) => r.req.split(/[=@ []/)[0]?.toLowerCase());
+    for (const id of ['image', 'image-qwen21', 'image-qwen21-turbo'] as const) {
+      const n = names(workerEnvSpec(WORKER, id).lockFile);
+      for (const gone of [
+        'torch',
+        'opencv-python',
+        'matplotlib',
+        'twine',
+        'fonttools',
+        'hf-transfer',
+      ])
+        expect(n, `${id} ${gone}`).not.toContain(gone);
+      expect(n).toContain('mlx');
     }
-  });
-});
-
-describe('buildMfluxSaveArgs (a model converted on this Mac)', () => {
-  const QWEN = bundledWheelPath('/w/worker.py', 'mflux-0.19.2+bobble.qwen21.te8-py3-none-any.whl');
-
-  it('runs mflux-save from the model’s own wheel — the argv gen-modules always built', () => {
-    expect(
-      buildMfluxSaveArgs({ mfluxWith: QWEN, model: '/store/release', bits: 4, dest: '/shelf/q4' }),
-    ).toEqual([
-      'run',
-      '--no-project',
-      '--python',
-      DEFAULT_PYTHON_VERSION,
-      '--with',
-      QWEN,
-      '--with',
-      MFLUX_PILLOW_CEILING,
-      'mflux-save',
-      '--model',
-      '/store/release',
-      '-q',
-      '4',
-      '--path',
-      '/shelf/q4',
-    ]);
+    const mage = names(path.join(PREBUILT, 'mflux.lock.txt'));
+    for (const gone of ['torch', 'opencv-python', 'matplotlib', 'twine'])
+      expect(mage).not.toContain(gone);
+    for (const id of ['audio', 'audio-kokoro'] as const) {
+      const n = names(workerEnvSpec(WORKER, id).lockFile);
+      expect(n, id).not.toContain('sounddevice');
+      expect(n, id).not.toContain('torch');
+      expect(n).toContain('mlx-audio');
+    }
+    const kokoro = names(workerEnvSpec(WORKER, 'audio-kokoro').lockFile);
+    expect(kokoro).toContain('misaki');
+    expect(kokoro).toContain('en-core-web-sm');
+    expect(kokoro).not.toContain('spacy-curated-transformers');
   });
 
-  it('names a base model only when given, and falls back to PyPI mflux without a wheel', () => {
-    const args = buildMfluxSaveArgs({
-      model: '/r',
-      baseModel: 'qwen-image',
-      bits: 8,
-      dest: '/d',
-    });
-    expect(args.slice(4, 6)).toEqual(['--with', 'mflux']);
-    expect(args.slice(args.indexOf('--base-model'), args.indexOf('--base-model') + 2)).toEqual([
-      '--base-model',
-      'qwen-image',
-    ]);
-    expect(buildMfluxSaveArgs({ model: '/r', bits: 8, dest: '/d' })).not.toContain('--base-model');
-    expect(mfluxSaveUvEnv({ mfluxWith: '' })).toEqual(mfluxSaveUvEnv({}));
+  it('cap Pillow below 13 where mflux imports PIL._typing (13.0.0 broke those releases)', () => {
+    for (const file of [
+      workerEnvSpec(WORKER, 'image').lockFile,
+      workerEnvSpec(WORKER, 'image-qwen21-turbo').lockFile,
+      path.join(PREBUILT, 'mflux.lock.txt'),
+    ]) {
+      const pillow = parseLock(file).find((r) => r.req.startsWith('pillow=='));
+      expect(pillow?.req, file).toMatch(/^pillow==12\./);
+    }
+    // mflux 0.24 stopped importing it and requires Pillow 13 itself.
+    const q21 = parseLock(workerEnvSpec(WORKER, 'image-qwen21').lockFile);
+    expect(q21.find((r) => r.req.startsWith('pillow=='))?.req).toMatch(/^pillow==13\./);
   });
 
-  it('launches offline as the same argv with --offline, in the env its probe asks about', () => {
-    const opts = { mfluxWith: QWEN, model: '/r', bits: 4, dest: '/d' };
-    const online = buildMfluxSaveArgs(opts);
-    expect(buildMfluxSaveArgs({ ...opts, offline: true })).toEqual([
-      'run',
-      '--offline',
-      ...online.slice(1),
-    ]);
-    expect(mfluxSaveUvEnv(opts)).toEqual(online.slice(1, online.indexOf('mflux-save')));
-  });
-});
-
-describe('the Pillow ceiling on every mflux env', () => {
-  it('caps Pillow below 13 in the job, the env warm and the conversion (mflux imports PIL._typing)', () => {
-    expect(MFLUX_PILLOW_CEILING).toBe('pillow<13');
-    expect(buildWorkerUvArgs({ workerScript: '/w/worker.py' })).toContain(MFLUX_PILLOW_CEILING);
-    expect(buildEnvWarmArgs({ backend: 'mflux' })).toContain(MFLUX_PILLOW_CEILING);
-    expect(buildMfluxSaveArgs({ model: '/r', bits: 4, dest: '/d' })).toContain(
-      MFLUX_PILLOW_CEILING,
-    );
-    // Only mflux: other backends' envs are untouched.
-    expect(baseWorkerWith('mlx-audio')).not.toContain(MFLUX_PILLOW_CEILING);
-  });
-});
-
-describe('baseWorkerWith', () => {
-  it('maps each uv-worker backend to its base package(s)', () => {
-    expect(baseWorkerWith('mflux')).toEqual([`mflux==${MFLUX_PIN}`, MFLUX_PILLOW_CEILING]);
-    expect(baseWorkerWith('mflux', '0.19.9')).toEqual(['mflux==0.19.9', MFLUX_PILLOW_CEILING]);
-    // 0.24 requires Pillow 13 itself (it stopped importing PIL._typing): no cap.
-    expect(baseWorkerWith('mflux', MFLUX_PIN, 'mflux==0.24.0')).toEqual(['mflux==0.24.0']);
-    expect(baseWorkerWith('mflux', MFLUX_PIN, 'mflux==0.23.0')).toEqual([
-      'mflux==0.23.0',
-      MFLUX_PILLOW_CEILING,
-    ]);
-    expect(baseWorkerWith('mlx-audio')).toEqual([`mlx-audio==${MLX_AUDIO_PIN}`]);
-  });
-
-  it('pins mlx-audio at 0.4.5 (correction #5: the Qwen3-TTS/MOSS/Voxtral release)', () => {
-    expect(MLX_AUDIO_PIN).toBe('0.4.5');
-    expect(baseWorkerWith('mlx-audio')).toEqual(['mlx-audio==0.4.5']);
-  });
-
-  it('returns no base package for the persistent-server / Node backends', () => {
-    expect(baseWorkerWith('comfyui')).toEqual([]);
-    expect(baseWorkerWith('hyperframes')).toEqual([]);
+  it('install the mflux release each model is catalogued on', () => {
+    for (const m of MODALITY_CATALOG) {
+      if (m.backend !== 'mflux' || m.reserved === true || m.mflux === undefined) continue;
+      const lock = readFileSync(workerEnvSpec(WORKER, workerEnvFor(m.backend, m)).lockFile, 'utf8');
+      const release = m.mflux.version ?? '0.18.0';
+      expect(lock, m.id).toMatch(
+        new RegExp(`mflux-${release.replace(/\./g, '\\.')}\\+bobble\\.lean`),
+      );
+    }
   });
 });
 
@@ -327,121 +247,13 @@ describe('resolveWorkerScript', () => {
   });
 });
 
-describe('the mlx-vlm design env (Ming-Image)', () => {
-  const FROZEN = ['--no-build', '--exclude-newer', MLX_VLM_RESOLVED_BEFORE];
-
-  it('runs the bundled wheel beside worker.py, frozen and never built from source', () => {
-    const args = buildWorkerUvArgs({ workerScript: '/w/worker.py', backend: 'mlx-vlm' });
-    expect(args).toEqual([
-      'run',
-      '--no-project',
-      '--python',
-      DEFAULT_PYTHON_VERSION,
-      ...FROZEN,
-      '--with',
-      path.join('/w', 'wheels', MLX_VLM_WHEEL),
-      'python',
-      '/w/worker.py',
-    ]);
-    // Never PyPI's mlx-vlm (0.7.2 has no Ming), never mflux.
-    expect(args.some((a) => a.startsWith('mlx-vlm') || a.startsWith('mlx_vlm=='))).toBe(false);
-    expect(args.some((a) => a.startsWith('mflux'))).toBe(false);
-  });
-
-  it('takes the wheel from the worker.py it launches (the packaged app’s Resources)', () => {
-    const packaged = '/Applications/Bobble.app/Contents/Resources/gen-worker/worker.py';
-    const args = buildWorkerUvArgs({ workerScript: packaged, backend: 'mlx-vlm' });
-    const wheel = args[args.indexOf('--with') + 1];
-    expect(wheel).toBe(bundledMlxVlmWheel(packaged));
-    expect(wheel).toBe(
-      path.join('/Applications/Bobble.app/Contents/Resources/gen-worker/wheels', MLX_VLM_WHEEL),
-    );
-  });
-
-  it('honours an explicit wheel path; an empty one means the bundled wheel', () => {
-    const explicit = buildWorkerUvArgs({
-      workerScript: '/w/worker.py',
-      backend: 'mlx-vlm',
-      mlxVlmWith: '/elsewhere/mlx_vlm-x.whl',
-    });
-    expect(explicit).toContain('/elsewhere/mlx_vlm-x.whl');
-    expect(explicit).not.toContain(path.join('/w', 'wheels', MLX_VLM_WHEEL));
-    const empty = buildWorkerUvArgs({
-      workerScript: '/w/worker.py',
-      backend: 'mlx-vlm',
-      mlxVlmWith: '',
-    });
-    expect(empty).toContain(path.join('/w', 'wheels', MLX_VLM_WHEEL));
-  });
-
-  it('keeps extraWith additive and --serve last', () => {
-    const args = buildWorkerUvArgs({
-      workerScript: '/w/worker.py',
-      backend: 'mlx-vlm',
-      extraWith: ['soundfile'],
-      serveMode: true,
-    });
-    expect(args.slice(-7)).toEqual([
-      '--with',
-      path.join('/w', 'wheels', MLX_VLM_WHEEL),
-      '--with',
-      'soundfile',
-      'python',
-      '/w/worker.py',
-      '--serve',
-    ]);
-  });
-
-  it('warms exactly the env the jobs run in (same flags, same wheel)', () => {
-    const job = buildWorkerUvArgs({ workerScript: '/w/worker.py', backend: 'mlx-vlm' });
-    const warm = buildEnvWarmArgs({ backend: 'mlx-vlm', workerScript: '/w/worker.py' });
-    // Everything before the command is the env: uv resolves one env for both.
-    expect(warm.slice(0, warm.indexOf('python'))).toEqual(job.slice(0, job.indexOf('python')));
-    expect(warm.slice(-3)).toEqual(['python', '-c', "print('module ready')"]);
-    // Handing it the wheel's path directly is the same env.
-    expect(
-      buildEnvWarmArgs({
-        backend: 'mlx-vlm',
-        mlxVlmWith: bundledMlxVlmWheel('/w/worker.py'),
-      }),
-    ).toEqual(warm);
-  });
-
-  it('refuses to guess the wheel’s path', () => {
-    // Inside the bundled Electron main the package's own path is wrong
-    // (gen-manager), so no path is an error, not a quiet default.
-    expect(() => baseWorkerWith('mlx-vlm')).toThrow(MLX_VLM_WHEEL);
-    expect(() => buildEnvWarmArgs({ backend: 'mlx-vlm' })).toThrow(/bundledMlxVlmWheel/);
-    expect(() => buildEnvWarmArgs({ backend: 'mlx-vlm', workerScript: '' })).toThrow();
-    expect(baseWorkerWith('mlx-vlm', MFLUX_PIN, undefined, '/w/x.whl')).toEqual(['/w/x.whl']);
-  });
-
-  it('adds the frozen-resolve flags to mlx-vlm only; every other argv is unchanged', () => {
-    expect(backendUvFlags('mlx-vlm')).toEqual(FROZEN);
-    const others: Backend[] = ['mflux', 'mlx-audio', 'hyperframes', 'comfyui'];
-    for (const backend of others) {
-      expect(backendUvFlags(backend)).toEqual([]);
-      const job = buildWorkerUvArgs({ workerScript: '/w/worker.py', backend });
-      expect(job.slice(0, 4)).toEqual(['run', '--no-project', '--python', DEFAULT_PYTHON_VERSION]);
-      expect(job).not.toContain('--exclude-newer');
-      expect(job).not.toContain('--no-build');
-      expect(job.some((a) => a.endsWith(MLX_VLM_WHEEL))).toBe(false);
-    }
-  });
-
-  it('freezes the resolve at an instant uv accepts (RFC 3339, UTC)', () => {
-    expect(MLX_VLM_RESOLVED_BEFORE).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
-    expect(Number.isNaN(Date.parse(MLX_VLM_RESOLVED_BEFORE))).toBe(false);
-  });
-});
-
 describe('the shipped mlx-vlm wheel matches its recipe', () => {
   const dir = path.join(PYTHON_DIR, 'mlx-vlm-ming');
   const script = readFileSync(path.join(dir, 'build-wheel.sh'), 'utf8');
   const field = (name: string): string | undefined =>
     new RegExp(`^${name}='?([^'\\s]+)'?`, 'm').exec(script)?.[1];
 
-  it('ships the wheel the argv names, beside worker.py', () => {
+  it('ships the wheel the design lock names, beside worker.py', () => {
     expect(existsSync(path.join(PYTHON_DIR, 'worker.py'))).toBe(true);
     expect(existsSync(bundledMlxVlmWheel(path.join(PYTHON_DIR, 'worker.py')))).toBe(true);
   });

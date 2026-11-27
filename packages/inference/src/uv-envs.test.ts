@@ -87,6 +87,27 @@ describe('uvEnvRole', () => {
   });
 });
 
+describe('a locked env', () => {
+  it('is named by its lock file, whatever it pins today', () => {
+    const a = [
+      '--no-project',
+      '--python',
+      '3.12',
+      '--with-requirements',
+      '/app/python/sidecar.lock.txt',
+    ];
+    const b = [
+      '--no-project',
+      '--python',
+      '3.12',
+      '--with-requirements',
+      '/other/python/sidecar.lock.txt',
+    ];
+    expect(uvEnvRole(a)).toBe('python 3.12: requirements sidecar.lock.txt');
+    expect(uvEnvRole(b)).toBe(uvEnvRole(a));
+  });
+});
+
 describe('the where-probe', () => {
   it('is an offline run of the same env, printing the cached env from sys.path', () => {
     expect(uvEnvWhereArgs(MFLUX)).toEqual([

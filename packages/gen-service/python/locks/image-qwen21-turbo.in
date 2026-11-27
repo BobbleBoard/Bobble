@@ -1,0 +1,3 @@
+# Qwen-Image 2.1 Turbo: mflux 0.23.0 (its base model landed there), lean (../mflux-lean/);
+# the lean wheel itself holds Pillow below 13, as 0.23 imports PIL._typing.
+../wheels/mflux-0.23.0+bobble.lean-py3-none-any.whl

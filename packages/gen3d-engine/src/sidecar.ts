@@ -9,9 +9,10 @@
  */
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import * as net from 'node:net';
-import { delimiter, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 
 /** Pinned sidecar deps (uv `--with`). huggingface_hub is the only runtime dep
  * of server.py itself — workers run in their own provisioned venvs. */
@@ -30,8 +31,21 @@ export interface SidecarArgsConfig {
   readonly registryPath: string;
   readonly hfHubPin?: string;
   readonly python?: string;
+  /**
+   * The sidecar's lock (`python/sidecar.lock.txt`, beside server.py): every
+   * package at one exact version, so nothing beneath huggingface_hub resolves
+   * to whatever PyPI has that day. Given → `--with-requirements <lock>` in
+   * place of `--with huggingface_hub==<pin>`. (`uv run` does not check hashes,
+   * so the lock carries none: packages/gen-service/python/locks/lock.sh.)
+   */
+  readonly lockFile?: string;
   /** `uv run --offline`: the probe found the env already in uv's cache. */
   readonly offline?: boolean;
+}
+
+/** Where the shipped sidecar lock sits: beside server.py. */
+export function sidecarLockFile(serverScript: string): string {
+  return join(dirname(serverScript), 'sidecar.lock.txt');
 }
 
 /**
@@ -39,13 +53,16 @@ export interface SidecarArgsConfig {
  * between `run` and server.py. The launch and its offline probe both take it
  * from here, so they resolve one env. Pure.
  */
-export function sidecarUvEnv(cfg: Pick<SidecarArgsConfig, 'hfHubPin' | 'python'> = {}): string[] {
+export function sidecarUvEnv(
+  cfg: Pick<SidecarArgsConfig, 'hfHubPin' | 'python' | 'lockFile'> = {},
+): string[] {
   return [
     '--no-project',
     '--python',
     cfg.python ?? SIDECAR_PYTHON,
-    '--with',
-    `huggingface_hub==${cfg.hfHubPin ?? SIDECAR_HF_HUB_PIN}`,
+    ...(cfg.lockFile !== undefined
+      ? ['--with-requirements', cfg.lockFile]
+      : ['--with', `huggingface_hub==${cfg.hfHubPin ?? SIDECAR_HF_HUB_PIN}`]),
   ];
 }
 
@@ -56,7 +73,7 @@ export function sidecarUvEnv(cfg: Pick<SidecarArgsConfig, 'hfHubPin' | 'python'>
  * package is self-contained.)
  */
 export function sidecarProbeArgs(
-  cfg: Pick<SidecarArgsConfig, 'hfHubPin' | 'python'> = {},
+  cfg: Pick<SidecarArgsConfig, 'hfHubPin' | 'python' | 'lockFile'> = {},
 ): string[] {
   return ['run', '--offline', ...sidecarUvEnv(cfg), 'python', '-c', ''];
 }
@@ -214,7 +231,9 @@ export class Gen3dSidecar {
       HF_HOME: join(this.opts.cacheDir, 'hf'),
       ...this.opts.env,
     };
+    const lock = sidecarLockFile(this.opts.serverScript);
     const cfg: SidecarArgsConfig = {
+      ...(existsSync(lock) ? { lockFile: lock } : {}),
       serverScript: this.opts.serverScript,
       port: this.opts.port,
       cacheDir: this.opts.cacheDir,
