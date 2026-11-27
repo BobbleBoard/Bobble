@@ -164,15 +164,26 @@ export function planGuide(
     };
   }
   if (toggle !== undefined && toggle.on === true) {
-    // On in the list, yet Bobble does not have it: the switch is another copy's.
+    // On in the list, yet Bobble does not have it: the switch is another copy's
+    // (an older or test build listed under the same name).
+    if (remove === undefined || add === undefined) {
+      // A list with no − and + (Microphone, Camera): only macOS's own ask adds this copy.
+      return {
+        boxes:
+          row?.visible === true
+            ? [{ frame: pad(row.frame), label: `Another copy of ${appName}` }]
+            : [],
+        say: `That switch is for another copy of ${appName}. Click “On, but still not working?” below and macOS will ask this one.`,
+        done: false,
+      };
+    }
     const boxes: GuideBox[] = [];
     if (row?.visible === true) boxes.push({ frame: pad(row.frame), label: `1. Select ${appName}` });
-    if (remove !== undefined) boxes.push({ frame: pad(remove.frame, 6), label: '2. Click −' });
-    if (add !== undefined)
-      boxes.push({ frame: pad(add.frame, 6), label: `3. Click +, choose ${appName}` });
+    boxes.push({ frame: pad(remove.frame, 6), label: '2. Click −' });
+    boxes.push({ frame: pad(add.frame, 6), label: `3. Click +, choose ${appName}` });
     return {
       boxes,
-      say: `This ${appName} is switched on for another copy (an older or test build). Select it, click −, then click + and choose ${appName} in Applications. Or use “On, but still not working?”.`,
+      say: `This ${appName} is switched on for another copy (an older or test build). Select it, click −, then click + and choose ${appName} in Applications.`,
       done: false,
     };
   }

@@ -94,6 +94,16 @@ describe('what to box in System Settings', () => {
     ]);
   });
 
+  it('in a list with no − or + (Microphone), sends the person to macOS’s own ask', () => {
+    const p = planGuide(
+      'microphone',
+      reading({ onPane: true, targets: [at('row'), at('toggle', undefined, { on: true })] }),
+      false,
+    );
+    expect(p.boxes.map((b) => b.label)).toEqual(['Another copy of Bobble']);
+    expect(p.say).toMatch(/macOS will ask this one/);
+  });
+
   it('the Override pane (macOS 27 Accessibility) boxes Bobble’s ⓘ', () => {
     const p = planGuide(
       'accessibility',

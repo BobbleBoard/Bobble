@@ -229,7 +229,8 @@ ol{margin:0;padding-left:18px;color:var(--muted)}li{margin:1px 0}
 .done .dot{animation:none}
 .check{display:none;width:12px;height:12px;flex:none}
 .done .check{display:block}.done .dot{display:none}
-.row{display:flex;gap:6px;margin-top:2px;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:2px;align-items:center}
+.link,.primary{white-space:nowrap}
 .link{border:0;background:transparent;color:var(--accent);font:inherit;font-size:12px;padding:3px 6px;border-radius:6px}
 .link:hover{background:var(--accent-soft)}
 .primary{margin-left:auto;border:0;background:var(--btn);color:var(--btn-text);font:inherit;font-weight:600;font-size:12.5px;padding:6px 12px;border-radius:8px}
