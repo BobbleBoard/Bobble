@@ -687,6 +687,17 @@
    ]
   },
   {
+   "name": "job",
+   "summary": "Commands still running in the background: list them, read what they printed, type into them, stop them, or wait for them to finish.",
+   "tools": [
+    "job_list",
+    "job_output",
+    "job_input",
+    "job_stop",
+    "job_wait"
+   ]
+  },
+  {
    "name": "file",
    "summary": "Read, write, edit and list files — the safe path, and the one that repairs itself.",
    "tools": [

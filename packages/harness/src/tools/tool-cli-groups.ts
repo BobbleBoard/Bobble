@@ -22,6 +22,7 @@
 import { TALK_TO_MANAGER } from '../corp/promotion.js';
 import { CAPABILITIES } from '../presets/capabilities.js';
 import { SPAWN_SUBAGENT_TOOL_NAME } from '../subagent/types.js';
+import { JOB_TOOL_NAMES } from './job-names.js';
 import { type CliGroupSpec, commandNameFor } from './tool-cli.js';
 
 /*
@@ -118,9 +119,25 @@ export const TOOL_CLI_LOOK_GROUP: CliGroupSpec = {
   tools: ['see'],
 };
 
+/**
+ * `job` — COMMANDS THAT KEEP RUNNING (bash-jobs.ts). The user (2026-11-27): a
+ * command that hangs or runs out of time becomes a background job the model
+ * manages "however it wants": `job list`, `job output 3`, `job input 3 "y"`,
+ * `job stop 3`, `job wait 3`. The result that makes a job names these words
+ * itself, so this line is for finding them again.
+ */
+export const TOOL_CLI_JOB_GROUP: CliGroupSpec = {
+  name: 'job',
+  summary:
+    'Commands still running in the background: list them, read what they printed, type ' +
+    'into them, stop them, or wait for them to finish.',
+  tools: [...JOB_TOOL_NAMES],
+};
+
 export const TOOL_CLI_EXTRA_GROUPS: readonly CliGroupSpec[] = [
   TOOL_CLI_COORDINATE_GROUP,
   TOOL_CLI_MACHINE_GROUP,
+  TOOL_CLI_JOB_GROUP,
   /* `see` is no longer a command (the user, 2026-11-22): a model renders what it made
      to a PNG in its workspace (`qlmanage -t`, or the browser's screenshot) and `read`s
      it, like any picture. The look module stays for present's preview to a model that

@@ -404,6 +404,31 @@
    "parameters": "{\"type\":\"object\",\"properties\":{\"topic\":{\"description\":\"make, where, present, check, big, ask, files, or all\",\"type\":\"string\"}}}"
   },
   {
+   "name": "job_input",
+   "description": "Type text into a background job, as if at its prompt (Enter is pressed after it), and see what it prints back.",
+   "parameters": "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"number\",\"description\":\"The job number.\"},\"text\":{\"type\":\"string\",\"description\":\"The text to type.\"},\"enter\":{\"type\":\"boolean\",\"description\":\"Press Enter after the text (default true).\"}},\"required\":[\"id\",\"text\"]}"
+  },
+  {
+   "name": "job_list",
+   "description": "List the commands running in the background, and the ones that finished.",
+   "parameters": "{\"type\":\"object\",\"properties\":{},\"required\":[]}"
+  },
+  {
+   "name": "job_output",
+   "description": "What a background job printed since you last looked, and whether it is still running.",
+   "parameters": "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"number\",\"description\":\"The job number.\"}},\"required\":[\"id\"]}"
+  },
+  {
+   "name": "job_stop",
+   "description": "Stop a background job.",
+   "parameters": "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"number\",\"description\":\"The job number.\"}},\"required\":[\"id\"]}"
+  },
+  {
+   "name": "job_wait",
+   "description": "Wait until a background job finishes (at most `seconds`), then see its output.",
+   "parameters": "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"number\",\"description\":\"The job number.\"},\"seconds\":{\"type\":\"number\",\"description\":\"The most seconds to wait (default 60).\"}},\"required\":[\"id\"]}"
+  },
+  {
    "name": "mac_click",
    "description": "mac_click tool",
    "parameters": "{\"type\":\"object\",\"properties\":{}}"

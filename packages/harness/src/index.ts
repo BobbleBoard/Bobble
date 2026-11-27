@@ -35,7 +35,7 @@ import type {
   ExtensionCommandContext,
   ExtensionContext,
 } from '@mariozechner/pi-coding-agent';
-import { createBashToolDefinition } from '@mariozechner/pi-coding-agent';
+import { createBashToolDefinition, getShellConfig } from '@mariozechner/pi-coding-agent';
 
 /**
  * pi's tool context with `cwd` swapped for the shell's — everything else read
@@ -176,6 +176,17 @@ import {
   type TitleMessage,
 } from './title/conversation-title.js';
 import { registerAskUser } from './tools/ask-user.js';
+import {
+  createJobBashOperations,
+  forgetJob,
+  HARNESS_JOBS_STATUS_KEY,
+  JOB_TOOL_NAMES,
+  jobRegistry,
+  jobToolDefinitions,
+  stopJobById,
+  typeIntoJob,
+  withJobs,
+} from './tools/bash-jobs.js';
 import { bashWrites } from './tools/bash-writes.js';
 import { withBatchRead } from './tools/batch-read.js';
 import {
@@ -208,7 +219,6 @@ import {
   missingPaths,
   workingDirOf,
 } from './tools/failure-salience.js';
-import { withForegroundServerStop } from './tools/foreground-server.js';
 import { godotWindowRefusal } from './tools/godot-window.js';
 import { godotWriteCheck } from './tools/godot-write-check.js';
 import { registerGuideTool } from './tools/guide-tool.js';
@@ -2638,35 +2648,98 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     toolCliMode && runsCommand(command, generationCommands)
       ? MEDIA_BASH_TIMEOUT_S
       : DEFAULT_BASH_TIMEOUT_S;
+  /*
+   * A COMMAND THAT DOES NOT COME BACK BECOMES A BACKGROUND JOB (bash-jobs.ts).
+   *
+   * The user (2026-11-27): "when commands hang or timeout now, make it into a
+   * background command … and let the model keep going and manage it (stop or
+   * give input) however it wants." The clock, a server that is certainly serving,
+   * a command waiting at a prompt, and the person's "Run in background" all give
+   * the call back the same way: the process keeps running as a job, its output
+   * goes to a log, and the model is told the four words that manage it. This
+   * replaces `withForegroundServerStop` (which stopped a server) and
+   * `withBackgroundOption` (whose `nohup … &` let go of the process).
+   */
+  const jobs = jobRegistry();
   pi.registerTool(
     /* The per-command "you have now run this exact command N times" lead-in is
        coaching (fullNudges); a real loop is the rewind's. */
     (fullNudges() ? withRepeatNotice : <T>(d: T, _name?: string): T => d)(
       withDefaultTimeout(
-        /* A command that turns out to be a server is stopped once that is
-           certain (its own process listening, the command quiet), not when the
-           clock runs out — see foreground-server.ts. */
-        withForegroundServerStop(
-          withBackgroundOption(
-            createBashToolDefinition(process.cwd(), {
-              spawnHook: (c) => ({
-                ...c,
-                /* `$412,000` in an `office` brief must reach the pipeline as
+        withJobs(
+          createBashToolDefinition(process.cwd(), {
+            operations: createJobBashOperations(jobs, () => getShellConfig()),
+            spawnHook: (c) => ({
+              ...c,
+              /* `$412,000` in an `office` brief must reach the pipeline as
                  written — see protectShimDollars. Only our own commands. */
-                command: toolCliMode
-                  ? protectShimDollars(c.command, toolCliShimCommands(toolCliGroups()))
-                  : c.command,
-                cwd: liveRoot(),
-                env: cleanChildEnv(c.env),
-              }),
+              command: toolCliMode
+                ? protectShimDollars(c.command, toolCliShimCommands(toolCliGroups()))
+                : c.command,
+              cwd: liveRoot(),
+              env: cleanChildEnv(c.env),
             }),
-          ),
+          }),
+          jobs,
+          {
+            cli: () => toolCliMode,
+            /* Bobble's own commands are working, not waiting: no idle judgement. */
+            own: (c) => toolCliMode && runsCommand(c, toolCliShimCommands(toolCliGroups())),
+          },
         ),
         bashClock,
       ),
       'bash',
     ) as never,
   );
+
+  /* The job tools (`job list|output|input|stop|wait` in CLI mode). */
+  for (const tool of jobToolDefinitions(jobs)) pi.registerTool(tool as never);
+
+  /*
+   * THE PANEL'S VIEW OF THE JOBS — this session's, under `harness-jobs`, at most
+   * four times a second. The FIRST job of a schema-mode session also turns the
+   * job tools on (once: a tool list change re-reads the prompt); in CLI mode
+   * they are commands on PATH and nothing needs turning on.
+   */
+  let jobsTimer: ReturnType<typeof setTimeout> | undefined;
+  let jobToolsOn = false;
+  const sessionIdOf = (ctx: ExtensionContext | null | undefined): string | undefined => {
+    try {
+      return ctx?.sessionManager.getSessionId();
+    } catch {
+      return undefined;
+    }
+  };
+  const publishJobsNow = (): void => {
+    jobsTimer = undefined;
+    const ctx = runtime.currentCtx;
+    if (ctx === null) return;
+    const status = jobs.status(sessionIdOf(ctx));
+    if (status.jobs.length > 0 && !jobToolsOn) {
+      jobToolsOn = true;
+      activateCapability([...JOB_TOOL_NAMES], 'background jobs');
+    }
+    ctx.ui.setStatus(
+      HARNESS_JOBS_STATUS_KEY,
+      status.jobs.length === 0 ? undefined : JSON.stringify(status),
+    );
+  };
+  const publishJobs = (): void => {
+    if (jobsTimer === undefined) jobsTimer = setTimeout(publishJobsNow, 250);
+  };
+  jobs.setListener('publisher', publishJobs);
+
+  /*
+   * A JOB THAT ENDS WHILE THE MODEL WORKS ON IS NEWS: one line on its next tool
+   * result ("Background job 3 (`npm run build`) failed (exit 1); its last line:
+   * …"). Registered here, so it rides after the result's own fixes.
+   */
+  pi.on('tool_result', (event, ctx) => {
+    const notes = jobs.takeNotices(sessionIdOf(ctx));
+    if (notes.length === 0) return undefined;
+    return { content: [...event.content, { type: 'text', text: `\n\n[${notes.join(' ')}]` }] };
+  });
 
   /*
    * CAPABILITIES, not search. The user: "remove tool search entirely, and instead
@@ -3641,9 +3714,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
        * would advertise one capability under two names.
        */
       // `guide` is the minimal prompt's door to these very rules (tools/guide-tool.ts);
-      // the full prompt carries them already, so it is not listed twice.
+      // the full prompt carries them already, so it is not listed twice. `job` is
+      // taught where a job is made: the result that makes one names its words
+      // (bash-jobs.ts), the moment they are any use — a line here would cost
+      // every request for the few that start a job.
       ...cli.groups
-        .filter((g) => g.name !== 'file' && g.name !== 'guide')
+        .filter((g) => g.name !== 'file' && g.name !== 'guide' && g.name !== 'job')
         .map((g) => `  ${g.name} — ${g.summary}`),
       /*
        * AND THE CONNECTORS THE PERSON ADDED, one line each, the same shape.
@@ -3917,6 +3993,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   // Restore persisted config + start the status timer on session start.
   pi.on('session_start', (event, ctx) => {
     runtime.currentCtx = ctx;
+    // The renderer dropped every harness key at the boundary: this chat's jobs again.
+    publishJobs();
     // A chat is on disk from the message the person sent (session/persist-first-message.ts).
     persistFromFirstMessage(ctx?.sessionManager);
     const isFork = (event as { reason?: string } | undefined)?.reason === 'fork';
@@ -6117,6 +6195,53 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
          * a tool would let the model undo itself, which is the opposite of a
          * safety net.
          */
+        /*
+         * `/harness job background <call>` — the person's "Run in background".
+         * `/harness job stop <n>` · `input <n> "<text>"` · `forget <n>` ·
+         * `forget-finished` — the Background tasks panel's buttons. A command,
+         * not a tool: this is the person, and pi runs it at once, even mid-turn.
+         */
+        case 'job': {
+          const words = rest.split(/\s+/);
+          const verb = (words[0] ?? '').toLowerCase();
+          const arg = words[1] ?? '';
+          const after = rest.slice(rest.indexOf(arg) + arg.length).trim();
+          const n = Number(arg);
+          if (verb === 'background') {
+            if (!jobs.backgroundCall(arg)) ctx.ui.notify('That command has already finished.');
+            return;
+          }
+          if (verb === 'stop' && Number.isFinite(n)) {
+            void stopJobById(jobs, n, 'person');
+            return;
+          }
+          if (verb === 'input' && Number.isFinite(n)) {
+            let text = after;
+            try {
+              const parsed: unknown = JSON.parse(after);
+              if (typeof parsed === 'string') text = parsed;
+            } catch {
+              // Not JSON: the words as typed.
+            }
+            typeIntoJob(jobs, n, text);
+            return;
+          }
+          if (verb === 'forget' && Number.isFinite(n)) {
+            forgetJob(jobs, n);
+            return;
+          }
+          if (verb === 'forget-finished') {
+            for (const j of jobs.list(sessionIdOf(ctx))) {
+              if (j.state !== 'running') forgetJob(jobs, j.id);
+            }
+            return;
+          }
+          ctx.ui.notify(
+            'Usage: /harness job background <call> | stop <n> | input <n> "<text>" | forget <n> | forget-finished',
+          );
+          return;
+        }
+
         case 'restore': {
           const target = rest.trim();
           if (target === '') {
