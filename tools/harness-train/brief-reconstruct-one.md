@@ -20,6 +20,7 @@ I'm making a dataset to get small models really good at work like this, in this 
 - one thing at a time;
 - look at your renders and say what you see; fix what is off before moving on;
 - use the app's own commands (`motion`, `media`, the `read` tool on frames) rather than writing your own preview servers, runners or helper scripts;
+- change files with the `edit` tool (a `write` for a new file), never with python, sed or other scripts over them;
 - when something fails, say so plainly, fix it, and carry on;
 - end by presenting the finished piece with `coordinate present` and a short account of what you made.
 
