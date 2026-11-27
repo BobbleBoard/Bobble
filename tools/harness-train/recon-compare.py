@@ -61,11 +61,31 @@ def main():
     def overlaps(a, b):
         return a['from_s'] < b['to_s'] and b['from_s'] < a['to_s']
 
+    def tag_of(s):
+        if before is None:
+            return ''
+        olds = [b for b in before if overlaps(s, b)]
+        if not olds:
+            return ' NEW since the last compare'
+        # MEASURED 2026-11-27 (b5-l): the opener went from 0.50-1.00 s (how different 88)
+        # to 0.50-4.62 s (114) in one rebuild, and the compare called it "still there", so
+        # the teacher kept going and the stretch reached 11 s. A stretch that got longer
+        # or further off is the last change's doing.
+        old_len = sum(b['to_s'] - b['from_s'] for b in olds)
+        num = [b['peak'] for b in olds if isinstance(b['peak'], (int, float))]
+        longer = (s['to_s'] - s['from_s']) > old_len + 0.5
+        further = isinstance(s['peak'], (int, float)) and num and s['peak'] > max(num) + 10
+        if longer or further:
+            was = ', '.join(f"{b['from_s']:.2f}-{b['to_s']:.2f} s" for b in olds)
+            peak = f", how different {max(num)}" if num else ''
+            return f' WORSE since the last compare (was {was}{peak}): undo your last change there'
+        return ' (still there)'
+
     print(f"{len(d['spans'])} stretch(es) where part of the frame shows something else:")
     for s in d['spans']:
         near = [n for tt, n in frames if s['from_s'] - 0.25 <= tt <= s['to_s'] + 0.25]
         pics = (', '.join(near[:4]) + (f' … ({len(near)})' if len(near) > 4 else '')) if near else ''
-        tag = '' if before is None else (' NEW since the last compare' if not any(overlaps(s, b) for b in before) else ' (still there)')
+        tag = tag_of(s)
         at = f", worst at {s['where']}" if s.get('where') else ''
         print(f"- {s['from_s']:.2f}-{s['to_s']:.2f} s (how different: {s['peak']}{at}){tag}" + (f'; pictures: {pics}' if pics else ''))
     if before is not None:

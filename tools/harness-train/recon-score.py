@@ -181,6 +181,14 @@ def main():
         reasons.append('the hidden health note was in the context')
     if s['aborted']:
         reasons.append(f"the turn ended as {s['ended']}")
+    # The app's window closing while the turn ran (the probe logs it; a normal end logs
+    # before-quit instead). MEASURED 2026-11-27 (b5-l): the probe log said "the capped
+    # turn did not stop" at 2 h 9 min of a 3 h cap; the window had been closed.
+    life = run / 'life.log'
+    lines = life.read_text() if life.exists() else ''
+    s['window_closed'] = 'page close' in lines and 'before-quit' not in lines.split('page close')[0]
+    if s['window_closed'] and not s['presented']:
+        reasons.append('the app window closed mid-turn (not the time cap)')
     if not s['presented']:
         reasons.append('nothing was presented')
     if ws is None:
