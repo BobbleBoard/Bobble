@@ -62,7 +62,7 @@ export function madeBy(argText, resultText = '') {
  * flag only sends the passage to the editor, which keeps it when it is innocent.
  */
 export const LEAK =
-  /\b(reference|references|the finished|finished (?:file|files|version|project|piece|source|css|html|one)|original (?:file|source|project)|byte[- ]?(?:for[- ]byte|exact|identical)|identical to|the brief|this note|cheat ?sheet|target (?:file|source|values)|the dataset|core values|its (?:full )?(?:plan|skeleton|outline|source)|reconstruct\w*|recreat\w*|stage \d|stages|the plan says|plan says|the spec|given (?:to me|values|source|css)|was given|i was given|provided (?:file|source|values|css)|never seen|playing a model|aside|revealed|reveal|the final (?:file|files|version|css|html|source|one)|the original|the target|as specified|the given|what i was given|the pictures|the frames show|match(?:es|ing)? (?:the|exactly)|diff(?:s|ing)? (?:against|with))\b/i;
+  /\b(reference|references|the finished|finished (?:file|files|version|project|piece|source|css|html|one)|original (?:file|source|project)|byte[- ]?(?:for[- ]byte|exact|identical)|identical to|the brief|this note|cheat ?sheet|target (?:file|source|values)|the dataset|core values|its (?:full )?(?:plan|skeleton|outline|source)|reconstruct\w*|recreat\w*|stage \d|stages|the plan says|plan says|the spec|given (?:to me|values|source|css)|was given|i was given|provided (?:file|source|values|css)|never seen|playing a model|aside|revealed|reveal|the final (?:file|files|version|css|html|source|one)|the original|the target|as specified|the given|what i was given|the pictures|the frames show|match(?:es|ing)? (?:the|exactly)|diff(?:s|ing)? (?:against|with)|compare (?:tool|command|script|check|run|passed|says|lists)|the compare|no stretch|stretch(?:es)? (?:differ|where|left)|piece matches|it matches)\b/i;
 
 /*
  * A THOUGHT ABOUT A CONVERSATION THAT IS NOT THERE. MEASURED 2026-11-26 (QFN on Strata,
@@ -427,7 +427,7 @@ const JUDGE_RULES = `You check one step of an AI agent's working notes for a tra
 While working, the agent was secretly given extra material that is NOT in the example: a written plan or spec of the piece, its exact values, a finished copy of the source, and pictures of a finished version kept in a folder named "reference".
 
 Answer LEAK only if the notes
-- mention that material: a reference, the finished / original / target version, a plan, spec, brief or stage given to it, being told or given something, matching or copying something; or
+- mention that material: a reference, the finished / original / target version, a plan, spec, brief or stage given to it, a compare or check tool it was given and what that tool said ("no stretch differs", "compare passed"), being told or given something, matching or copying something; or
 - describe what the finished version or its pictures look like or contain ("in the reference the glow is wider", "the target tagline is 598 px wide").
 
 - state as already seen or confirmed how the piece looks at a moment ("at 7.75 s rank 1 aligns with…", "in the final frame the labels stay…", "layout confirmed") while the agent has not yet rendered or looked at any of its own output: such facts can only have come from the hidden pictures. Said as the agent's own plan or decision ("rank labels stay put while the rows move down") it is CLEAN.
