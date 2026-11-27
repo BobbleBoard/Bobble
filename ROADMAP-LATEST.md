@@ -284,6 +284,97 @@ is shown anywhere. Onboarding asks one question, "power user or not?". Even then
 Settings → Advanced holds "Show advanced settings in chat", which brings back
 the GPU icon and the engine choices in the chat.
 
+### Computer use: what is left, and what carries to Windows and Linux (2026-11-26)
+
+**Built and measured on the Mac** (d42328c1, 8d6b0c2c, 18d2f0e0; README in
+`packages/desktop-helper`):
+- **Born out of sight.** An app Bobble opens is bound to the agent display's
+  Space while it starts (the window server's app → Space binding, the Dock's
+  "Assign To"). Its windows are *created* there: Blender, Godot, TextEdit and
+  Calculator spent 0 ms on the person's screen, sampled about every 1 ms.
+- **Focus can't be refused on macOS, so the person's input is guarded.**
+  - A watcher in the helper (a 5 ms front poll plus a session event tap) hands a
+    steal back in about 30 ms, and keys typed in that gap go to the person's app.
+  - Godot, before: it held the front 300+ ms and 26 of 163 keys leaked.
+    After: 7–8 ms and every key arrived (163/163 and 161/161 in the installed app).
+- **Observe.** The person's own ⌘-Tab, Dock click or Return after a launcher
+  counts as choosing the app. Its windows come to the menu-bar screen and stay;
+  nothing hands them back.
+- **Loose names.** "Godot Engine" opens Godot, and two words of a name are
+  enough. One word of a longer name is only offered back, since "Visual" opened
+  VS Code Insiders in a test. A name that matches nothing answers in words.
+
+**One real model run (Qwen3.5 4B Q8, headed, vision on, installed Bobble).**
+Prompt: TextEdit, then Godot. Result: 23 calls in 86 s, task not done. The
+four findings:
+1. The model wrote `note.txt` instead of using TextEdit, although "Use
+   TextEdit" is one of the forms the `mac` help advertises.
+2. It went to the `godot` command first (headless) and then asked `mac` for
+   "Godot Engine". That launch failed with `open`'s raw error; fixed in
+   18d2f0e0, not yet re-run with the model.
+3. `mac snapshot` with no app took control of the person's front app (a
+   remote-desktop window). It is read-only, but it is the person's app.
+4. Fast commands (`which godot`, `ps aux | grep …`) were moved to the
+   background as if they would never return. That is the bash runner, not
+   computer use.
+
+**The same prompt again on the shipped fix (18d2f0e0).** 27 calls; the task
+was half done:
+- **What worked.** `open -a TextEdit` and `open -a Godot` were both turned into
+  hidden launches. `mac snapshot Godot` read "Godot Engine - Project Manager",
+  and Godot's one steal lasted 17 ms.
+- **What still failed.** The model again wrote a file instead of typing into
+  TextEdit. With no picture (Screen Recording off), it then described Godot's
+  *editor* from memory instead of reading the snapshot text it had.
+- **New: windows land on the person's screen when Bobble quits.** The agent
+  display goes away and macOS moves every window on it to the main screen.
+  Godot and TextEdit sat on the person's screen for 122 s after the probe's
+  Bobble quit. Decide: close what Bobble opened, hide it, or ask.
+- **To check:** System Settings came to the front once during the run, cause
+  unknown (a grant prompt, or the person).
+
+**Left on the Mac:**
+- **By hand:** a real Dock click, a real ⌘-Tab and a Spotlight launch. Every
+  check so far simulated them.
+- **The model side.** "Use TextEdit to write …" still became a file twice out
+  of two runs. Put the pressure at the moment of action: `write` could answer
+  "the user named TextEdit: type it there with `mac type`". With no picture,
+  the snapshot's text needs to be the obvious thing to answer from.
+- **Apps Bobble opened, when Bobble quits** (see the second run above).
+- **A matrix across app types**, each pass or fail with a picture:
+  - apps: an Electron app, Chrome, a game, Finder, System Settings, Office;
+  - acts: click, type, scroll, drag, menu command, a chord.
+- **Clicks in the gap.** Keys typed during the ~30 ms steal are rerouted;
+  clicks are not. They land on the person's own windows (the agent app has
+  none on their screen), but this is not measured.
+- **The same main-screen trap elsewhere.** `NSScreen.main` is the agent display
+  while the controlled app is key there. Five other uses (Accessibility.swift,
+  Capture.swift, Screenshot.swift, Overlay.swift) need checking.
+- **Apps already open on the person's screen** can't be moved off it. Options:
+  Accessibility-only acts, or a relaunch on the agent display with the
+  person's yes.
+- **Screen Recording is off on this Mac**, so the model got no pictures in the
+  run. That is a grant, not a bug, but onboarding should make it one click.
+- **A helper killed with SIGKILL during a launch** leaves the Dock's binding
+  table changed until the next helper start restores it. The next start does
+  restore it, but nothing has measured an app the person opens in between.
+
+**Scaffolding for Windows and Linux: each Mac idea, as far as it holds.**
+
+| Mac idea | Windows | Linux |
+|---|---|---|
+| Born out of sight (Space binding) | A second desktop (`CreateDesktopW`, `STARTUPINFO.lpDesktop`) with its own input queue. Measure capture with `PrintWindow`, since DWM does not compose it. Lighter fallback: `SW_SHOWNOACTIVATE` + `SetWindowPos(HWND_BOTTOM)` | Its own display (`Xvfb :87`); on Wayland, a headless compositor (`weston --backend=headless`, `cage`) with XWayland. Total by construction |
+| Focus guard (hand back + reroute keys) | `LockSetForegroundWindow(LSFW_LOCK)` refuses steals at the source. Keep the watcher as the backstop: `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)`, then `SetForegroundWindow` back, and a `WH_KEYBOARD_LL` hook that re-posts keys to the person's window | Not needed: an app on its own display cannot take the person's focus. Keep the watcher only for apps on the person's display |
+| Observe (the person's own switch) | An Alt-Tab, taskbar click (`Shell_TrayWnd`) or Start launch just before the foreground change counts as choosing. Windows can't move between desktops, so show it in the canvas monitor, or relaunch it on the person's desktop | Same rule for their own switch. Bring it over with `xpra` attach/detach, or show the agent display in the canvas monitor |
+| Input to a background app | UI Automation patterns first; `PostMessageW` to the HWND, no `SendInput`. Raw Input apps need the second desktop or a refusal in words | AT-SPI actions first; XTest on the agent display |
+| Pictures of covered windows | Windows.Graphics.Capture; `PrintWindow(PW_RENDERFULLCONTENT)` | `GetImage` / MIT-SHM on the agent display |
+| Loose app names | Start-menu `.lnk` names and the App Paths registry, same whole-word rule | `.desktop` `Name=` / `GenericName=`, same rule |
+| Honest results (`focusWatch` summary in `frontmost`) | Same keys | Same keys |
+| The measuring tools | Flash detector (`EnumWindows` on the person's desktop, ~1 ms). Focus logger (`GetForegroundWindow`). A typist gated to its own test app. A Grabby test app that forces itself forward (`AllowSetForegroundWindow` tricks) | The same over `_NET_ACTIVE_WINDOW`, with a test client that calls `XSetInputFocus` |
+
+Order: Windows first (the second desktop is the one unmeasured bet), then X11,
+then Wayland. The rest of each per-OS list is in the README.
+
 ## 6. Autonomous fine-tuning / specialising models
 
 **Strictly after 5.** It needs the other hardware and the machine-to-machine
