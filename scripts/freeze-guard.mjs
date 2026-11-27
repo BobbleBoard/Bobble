@@ -67,11 +67,20 @@ async function sh(cmd, args) {
 
 /** The agents' workloads, in the order they are stopped and ended. */
 const TARGETS = [
-  ['model servers', /llama-server|rapid-mlx|dflash|mlx_lm\.server|mlx-dspark|vllm-mlx|omlx|kapitsa/i],
+  [
+    'model servers',
+    /llama-server|rapid-mlx|dflash|mlx_lm\.server|mlx-dspark|vllm-mlx|omlx|kapitsa/i,
+  ],
   // pd-home-: anything under a probe's throwaway HOME (its uv builds Python there, and that
   // job read as "nothing of ours" while it swapped the Mac, 2026-11-25).
-  ['generation workers', /\.cache\/bobble\/.*python|gen-worker|mflux|gen-service\/python\/(worker|qwen21_export)\.py|\/pd-home-[\w-]+\/|ComfyUI\/main\.py|hyperframes|chrome-headless-shell/],
-  ['builds', /swift-frontend|swift-build|swiftc|xcodebuild|vite(\.js)? build|esbuild|electron-builder|tsc( |$)|biome|vitest/],
+  [
+    'generation workers',
+    /\.cache\/bobble\/.*python|gen-worker|mflux|gen-service\/python\/(worker|qwen21_export)\.py|\/pd-home-[\w-]+\/|ComfyUI\/main\.py|hyperframes|chrome-headless-shell/,
+  ],
+  [
+    'builds',
+    /swift-frontend|swift-build|swiftc|xcodebuild|vite(\.js)? build|esbuild|electron-builder|tsc( |$)|biome|vitest/,
+  ],
   ['test apps', /OSS-harness\/node_modules\/\.pnpm\/electron@[^/]+\/node_modules\/electron\/dist/],
   ['agent CLIs', /\/codex( |$)|codex app-server|claude -p/],
   ['probe scripts', /tests\/e2e\/[\w-]+\.mjs|scripts\/with-lock\.mjs/],
@@ -103,7 +112,8 @@ async function workloads(re) {
   return procs.filter((p) => {
     if (p.pid === process.pid || /freeze-guard|oom-watchdog/.test(p.cmd)) return false;
     // The agent sessions themselves (and the app hosting them) are never stopped.
-    if (/Application Support\/Claude\/claude-code|\/Applications\/Claude\.app\//.test(p.cmd)) return false;
+    if (/Application Support\/Claude\/claude-code|\/Applications\/Claude\.app\//.test(p.cmd))
+      return false;
     if (!re.test(p.cmd)) return false;
     const app = nearestApp(p);
     // The person's own apps (an installed app that is not the agent host) are never touched.
@@ -121,11 +131,18 @@ async function reading(prev) {
   const [freePct, level] = sys.trim().split(/\s+/).map(Number);
   const now = Date.now();
   const swap = n('Swapins') + n('Swapouts');
+  const swapOut = n('Swapouts');
   const secs = prev === null ? 1 : Math.max(0.2, (now - prev.at) / 1000);
   return {
     at: now,
     swap,
+    swapOut,
     swapRate: prev === null ? 0 : Math.max(0, Math.round((swap - prev.swap) / secs)),
+    /* Pages pushed OUT: the Mac short of memory. Pages coming back IN are recovery, and
+       a RESUME makes a burst of them. MEASURED 2026-11-27 06:43: free 50%, the render
+       workers just resumed, 23,289 pages/s of swap (nearly all in) for 3 s, and the
+       kill rule ended a 69-minute reconstruction run that was nowhere near a freeze. */
+    swapOutRate: prev === null ? 0 : Math.max(0, Math.round((swapOut - prev.swapOut) / secs)),
     freePct: freePct ?? Number.NaN,
     level: level ?? 1, // 1 normal, 2 warning, 4 critical
     gpu: Number(/"Device Utilization %"=(\d+)/.exec(gpu)?.[1] ?? Number.NaN),
@@ -241,7 +258,9 @@ async function killNewest(why) {
   }
   paused.clear();
   pausedAt = null;
-  say(`KILL newest ${hit.join(' ') || 'nothing'} (kept running: ${kept.join(' ') || 'none'}) — ${why}`);
+  say(
+    `KILL newest ${hit.join(' ') || 'nothing'} (kept running: ${kept.join(' ') || 'none'}) — ${why}`,
+  );
 }
 
 say(
@@ -271,17 +290,17 @@ for (;;) {
      paging things back IN after a job let go: recovery. MEASURED 2026-11-25: 6.8k pages/s
      at 80% free, right after a picture job ended, paused the test app for 12 s. */
   const short = r.freePct < SWAP_FREE_MAX;
-  swapHigh = short && r.swapRate > SWAP_PAUSE ? swapHigh + 1 : 0;
-  swapVeryHigh = short && r.swapRate > SWAP_KILL ? swapVeryHigh + 1 : 0;
+  swapHigh = short && r.swapOutRate > SWAP_PAUSE ? swapHigh + 1 : 0;
+  swapVeryHigh = short && r.swapOutRate > SWAP_KILL ? swapVeryHigh + 1 : 0;
   warnFor = r.level >= 2 ? warnFor + 1 : 0;
   critFor = r.level >= 4 ? critFor + 1 : 0;
   gpuPinned = r.gpu >= 98 ? gpuPinned + 1 : 0;
-  const desc = `swap ${r.swapRate}/s, free ${r.freePct}%, level ${r.level}, gpu ${r.gpu}%, stall ${Math.max(0, lag)}ms`;
-  const close = r.swapRate > SWAP_PAUSE / 2 || r.freePct < FREE_PAUSE + 5 || stalls.length > 0;
+  const desc = `swap ${r.swapRate}/s (out ${r.swapOutRate}/s), free ${r.freePct}%, level ${r.level}, gpu ${r.gpu}%, stall ${Math.max(0, lag)}ms`;
+  const close = r.swapOutRate > SWAP_PAUSE / 2 || r.freePct < FREE_PAUSE + 5 || stalls.length > 0;
 
   let kill = null;
   let newestOnly = false;
-  if (swapVeryHigh >= 3) kill = `swapping ${r.swapRate} pages/s`;
+  if (swapVeryHigh >= 3) kill = `swapping out ${r.swapOutRate} pages/s`;
   else if (r.freePct < FREE_KILL) kill = `only ${r.freePct}% of memory free`;
   else if (critFor >= 2) kill = 'macOS memory pressure CRITICAL';
   else if (pausedAt !== null && Date.now() - pausedAt > PAUSE_MAX_S * 1000 && !(calm >= 10)) {
@@ -290,13 +309,15 @@ for (;;) {
   }
 
   let pause = null;
-  if (swapHigh >= 3) pause = `swapping ${r.swapRate} pages/s`;
+  if (swapHigh >= 3) pause = `swapping out ${r.swapOutRate} pages/s`;
   else if (r.freePct < FREE_PAUSE) pause = `only ${r.freePct}% of memory free`;
   /* WARNING alone is not lag. MEASURED 2026-11-26: macOS held WARNING at 43% free, no
      swapping and 1–2 ms stalls (the person's own apps and compressed memory, not our
      ~3 GB), so pausing ours cleared nothing and the pause limit killed a 49-minute run.
-     The user's rule is "pause at the first lag": WARNING counts with a sign of strain. */
-  else if (warnFor >= 5 && (r.freePct < WARN_FREE_MAX || r.swapRate > 300 || stalls.length > 0))
+     The user's rule is "pause at the first lag": WARNING counts with a sign of strain. */ else if (
+    warnFor >= 5 &&
+    (r.freePct < WARN_FREE_MAX || r.swapOutRate > 300 || stalls.length > 0)
+  )
     pause = 'macOS memory pressure WARNING';
   else if (stalls.length >= 2) pause = `the Mac stalled twice in 10 s (last ${lag} ms)`;
   else if (gpuPinned >= 20 && close) pause = `GPU at ${r.gpu}% for 20 s with memory tight`;
@@ -306,7 +327,13 @@ for (;;) {
   else if (pause !== null) await stopAll(`${pause} (${desc})`);
 
   const isCalm =
-    r.freePct > FREE_RESUME && r.swapRate < 300 && lag < LAG_MS && (r.level < 2 || r.freePct >= WARN_FREE_MAX);
+    r.freePct > FREE_RESUME &&
+    r.swapOutRate < 300 &&
+    lag < LAG_MS &&
+    /* Resuming under WARNING needs a margin over the line that paused. MEASURED
+       2026-11-27 06:35-06:43: free hovering 28-37% paused and resumed a film's render
+       18 times in 8 minutes, each resume paging the workers back in. */
+    (r.level < 2 || r.freePct >= WARN_FREE_MAX + 5);
   calm = isCalm ? calm + 1 : 0;
   if (paused.size > 0 && calm >= 10) resumeAll(`calm for 10 s (${desc})`);
 
