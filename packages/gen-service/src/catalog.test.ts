@@ -53,19 +53,6 @@ describe('image models are phase-1 wired', () => {
     }
   });
 
-  it('exposes the advanced ComfyUI FLUX-GGUF image entry (reserved, no mflux command)', () => {
-    const adv = getModel('flux1-dev-gguf');
-    expect(adv?.modality).toBe('image');
-    expect(adv?.backend).toBe('comfyui');
-    expect(adv?.mflux).toBeUndefined();
-    expect(adv?.comfy?.kind).toBe('comfyui');
-    expect(adv?.reserved).toBe(true);
-    // Correction #8: FLUX.1 [dev] is NON-COMMERCIAL (CC BY-NC), not Apache → gated.
-    expect(adv?.commercialUse).toBe(false);
-    expect(adv?.license).toBe('cc-by-nc-4.0');
-    expect(requiresLicenseGate(adv as ModalityModel)).toBe(true);
-  });
-
   it('the default image model is Qwen-Image 2.1 on MLX, made on this Mac, its research licence said plainly (2026-09-20)', () => {
     const q = defaultImageModel();
     expect(q.id).toBe('qwen-image-2.1');
@@ -124,39 +111,29 @@ describe('image models are phase-1 wired', () => {
     expect(modelsForModality('image')[1]?.id).toBe('flux2-klein-4b');
   });
 
-  it('the 20B Qwen-Image is no longer recommended: superseded by 2.1', () => {
-    expect(getModel('qwen-image-2512')?.recommended).toBe(false);
+  it('keeps only the current image models: Qwen-Image 2.1, FLUX.2 klein and 2.1 Turbo (2026-11-27)', () => {
+    // The user: only the latest models. Z-Image Turbo, Qwen-Image 2512, FLUX.1
+    // schnell and FLUX.1-dev went; klein stays as the fast, commercial-use pick.
+    expect(modelsForModality('image').map((m) => m.id)).toEqual([
+      'qwen-image-2.1',
+      'flux2-klein-4b',
+      'qwen-image-2.1-turbo',
+    ]);
   });
 
-  it('includes the verified fast/smoke model z-image-turbo with its own command', () => {
-    const z = getModel('z-image-turbo');
-    expect(z?.mflux?.command).toBe('mflux-generate-z-image-turbo');
-    // Correction #1: --model now points at the PRE-QUANTIZED 4-bit mflux repo.
-    expect(z?.mflux?.model).toBe('filipstrand/Z-Image-Turbo-mflux-4bit');
-  });
-
-  it('marks the ~24GB quality model heavy (one-at-a-time)', () => {
-    expect(getModel('qwen-image-2512')?.heavy).toBe(true);
-  });
-
-  it('points the pre-quant mflux rows at 4-bit repos and drops on-the-fly quantize (#1)', () => {
+  it('points klein at its pre-quantized 4-bit repo and drops on-the-fly quantize (#1)', () => {
     const klein = getModel('flux2-klein-4b');
     expect(klein?.mflux?.model).toBe('RunPod/FLUX.2-klein-4B-mflux-4bit');
     expect(klein?.defaultQuantize).toBeUndefined();
-    const z = getModel('z-image-turbo');
-    expect(z?.mflux?.model).toBe('filipstrand/Z-Image-Turbo-mflux-4bit');
-    expect(z?.defaultQuantize).toBeUndefined();
   });
 });
 
 describe('license gating', () => {
   it('gates non-commercial weights and passes Apache/MIT through', () => {
     const gated = MODALITY_CATALOG.filter(requiresLicenseGate).map((m) => m.id);
-    // Voxtral (CC BY-NC) + LTX-2 (community) are the NC entries reserved for gating.
-    expect(gated).toContain('voxtral-4b-tts');
-    expect(gated).toContain('ltx-2');
-    // Correction #8: FLUX.1-dev GGUF is NON-COMMERCIAL now → gated.
-    expect(gated).toContain('flux1-dev-gguf');
+    // LTX-2.5 (LTX community licence) and Stable Audio 3 (Stability community) gate.
+    expect(gated).toContain('ltx-2.5-distilled');
+    expect(gated).toContain('stable-audio-3-music');
     // The Apache mflux image models stay ungated; Qwen-Image 2.1 and its
     // Turbo (research licence, non-commercial) are the mflux entries that gate.
     for (const m of modelsForModality('image')) {
@@ -173,20 +150,15 @@ describe('license gating', () => {
   });
 });
 
-describe('reserved future modalities', () => {
-  it('audio/video/3d entries are present but reserved', () => {
-    const reserved: ModalityModel[] = MODALITY_CATALOG.filter((m) => m.reserved === true);
-    const modalities = new Set(reserved.map((m) => m.modality));
-    expect(modalities).toContain('audio');
-    expect(modalities).toContain('video');
-    expect(modalities).toContain('3d');
+describe('nothing listed that cannot run', () => {
+  it('has no reserved rows left: every model offered runs (2026-11-27)', () => {
+    expect(MODALITY_CATALOG.filter((m) => m.reserved === true).map((m) => m.id)).toEqual([]);
   });
 
   it('activeModels excludes reserved + remote-only entries', () => {
     const active = activeModels();
     expect(active.every((m) => m.reserved !== true && m.runsLocally)).toBe(true);
-    expect(active.map((m) => m.id)).not.toContain('ltx-2'); // reserved (ComfyUI backend pending)
-    expect(active.map((m) => m.id)).toContain('z-image-turbo');
+    expect(active.map((m) => m.id)).toContain('qwen-image-2.1');
   });
 });
 
@@ -292,112 +264,46 @@ describe('minUnifiedMemoryGB hint', () => {
   });
 });
 
-describe('TTS is un-reserved (mlx-audio fast-path, active)', () => {
-  it('qwen3-tts / kokoro / voxtral are active mlx-audio entries', () => {
-    for (const id of ['qwen3-tts-1.7b', 'kokoro-82m', 'voxtral-4b-tts']) {
-      const m = getModel(id);
-      expect(m?.backend).toBe('mlx-audio');
-      expect(m?.reserved).not.toBe(true);
-      expect(m?.runsLocally).toBe(true);
+describe('speech: Qwen3-TTS, with MOSS-TTSD for dialogue', () => {
+  it('the mlx-audio rows are Qwen3-TTS 1.7B and 0.6B and MOSS-TTSD 8B, all active', () => {
+    const rows = modelsForModality('audio').filter((m) => m.backend === 'mlx-audio');
+    expect(rows.map((m) => m.id)).toEqual(['qwen3-tts-1.7b', 'qwen3-tts-0.6b', 'moss-ttsd-8b']);
+    for (const m of rows) {
+      expect(m.reserved).not.toBe(true);
+      expect(m.runsLocally).toBe(true);
     }
-    const active = activeModels().map((m) => m.id);
-    expect(active).toContain('qwen3-tts-1.7b');
-    expect(active).toContain('kokoro-82m');
   });
 
-  it('default TTS is Apache; Voxtral is NC-gated', () => {
+  it('the default voice is Apache', () => {
     expect(getModel('qwen3-tts-1.7b')?.commercialUse).toBe(true);
-    expect(requiresLicenseGate(getModel('voxtral-4b-tts') as ModalityModel)).toBe(true);
   });
 });
 
-describe('Music / SFX rows (ComfyUI)', () => {
-  it('ACE-Step is Apache, commercial-OK, heavy, comfyui', () => {
-    const ace = getModel('ace-step');
-    expect(ace?.modality).toBe('audio');
-    expect(ace?.backend).toBe('comfyui');
-    expect(ace?.license).toBe('apache-2.0');
-    expect(ace?.commercialUse).toBe(true);
-    expect(ace?.heavy).toBe(true);
-  });
-
-  it('Stable Audio Open is stability-community + NC-gated', () => {
-    const sa = getModel('stable-audio-open');
-    expect(sa?.backend).toBe('comfyui');
-    expect(sa?.license).toBe('stability-community');
-    expect(sa?.commercialUse).toBe(false);
-    expect(requiresLicenseGate(sa as ModalityModel)).toBe(true);
+describe('music and sound effects: Stable Audio 3 small', () => {
+  it('the ComfyUI audio rows are its music and sound-effect checkpoints only', () => {
+    const rows = modelsForModality('audio').filter((m) => m.backend === 'comfyui');
+    expect(rows.map((m) => m.id)).toEqual(['stable-audio-3-music', 'stable-audio-3-sfx']);
   });
 });
 
-describe('LTX video flip (hyperframes → comfyui, local with tier gating)', () => {
-  it('the default ltx-2 entry is now local ComfyUI (was remote-only hyperframes)', () => {
-    const ltx = getModel('ltx-2');
+describe('video: HyperFrames and LTX-2.5 distilled only (2026-11-27)', () => {
+  it('the one diffusion video model is LTX-2.5 distilled, local on ComfyUI', () => {
+    expect(modelsForModality('video').map((m) => m.id)).toEqual(['hyperframes', 'ltx-2.5-distilled']);
+    const ltx = getModel('ltx-2.5-distilled');
     expect(ltx?.backend).toBe('comfyui');
     expect(ltx?.runsLocally).toBe(true);
-    expect(ltx?.comfy?.kind).toBe('comfyui');
-    expect(ltx?.minUnifiedMemoryGB).toBeGreaterThanOrEqual(24);
-  });
-
-  it('adds the 16GB-safe distilled fast pick and the 64GB/remote 22B quality pick', () => {
-    const fast = getModel('ltx-video-2b-distilled');
-    expect(fast?.backend).toBe('comfyui');
-    expect(fast?.runsLocally).toBe(true);
-    expect(fast?.minUnifiedMemoryGB).toBeLessThanOrEqual(16);
-
-    const quality = getModel('ltx-2-22b');
-    expect(quality?.runsLocally).toBe(false); // routes remote below 64GB
-    expect(quality?.minUnifiedMemoryGB).toBeGreaterThanOrEqual(64);
-  });
-
-  it('all LTX entries stay LTX-2-Community gated', () => {
-    for (const id of ['ltx-2', 'ltx-video-2b-distilled', 'ltx-2-22b']) {
-      const m = getModel(id);
-      expect(m?.license).toBe('ltx-2-community');
-      expect(requiresLicenseGate(m as ModalityModel)).toBe(true);
-    }
+    expect(requiresLicenseGate(ltx as ModalityModel)).toBe(true);
   });
 });
 
-describe('3D backends are direct workers, NOT ComfyUI on Mac', () => {
-  it('TRELLIS.2 stays on its own MLX `trellis` worker with ~15GB weights', () => {
-    const t = getModel('trellis-2-4b');
-    expect(t?.backend).toBe('trellis');
-    expect(t?.backend).not.toBe('comfyui');
-    expect(t?.approxSizeGB).toBeGreaterThanOrEqual(15);
-    expect(t?.notes).toMatch(/NOT ComfyUI/i);
-    // Correction #6: real repo id + the resolvable MLX runner (not dead ports).
-    expect(t?.repo).toBe('microsoft/TRELLIS.2-4B');
-    expect(t?.notes).toMatch(/xocialize\/trellis2-mlx/);
-  });
-
-  it('TripoSR remains the fast/16GB fallback on its own worker', () => {
-    const tri = getModel('triposr');
-    expect(tri?.backend).toBe('triposr');
-    expect(tri?.modality).toBe('3d');
-    expect(tri?.minUnifiedMemoryGB ?? 0).toBeLessThanOrEqual(16);
-  });
-});
-
-describe('the 9 real-test corrections (#3/#6/#7/#8/#9)', () => {
-  it('#3 ace-step repo id is the weights repo, not the 401 org', () => {
-    expect(getModel('ace-step')?.repo).toBe('ACE-Step/ACE-Step-v1-3.5B');
-  });
-
-  it('#7 Kokoro keeps provenance repo but resolves --model to prince-canuma (+ misaki aux)', () => {
-    const k = getModel('kokoro-82m');
-    expect(k?.repo).toBe('hexgrad/Kokoro-82M'); // provenance
-    expect(k?.mlxAudioModel).toBe('prince-canuma/Kokoro-82M'); // resolved --model
-    expect(k?.auxDeps).toContain('misaki[en]');
-  });
-
-  it('#9 both stable-audio rows are stability-community + gated (free <$1M)', () => {
-    for (const id of ['stable-audio-open', 'stable-audio-open-small']) {
-      const m = getModel(id);
-      expect(m?.license).toBe('stability-community');
-      expect(m?.commercialUse).toBe(false);
-      expect(requiresLicenseGate(m as ModalityModel)).toBe(true);
-    }
+describe('3D in this catalog: the ComfyUI graphs (the MLX engine keeps its own)', () => {
+  it('lists TRELLIS.2, Pixal3D and Idol, and no TripoSR', () => {
+    expect(modelsForModality('3d').map((m) => m.id)).toEqual([
+      'trellis2-comfy',
+      'pixal3d-comfy',
+      'idol-comfy',
+    ]);
+    expect(getModel('triposr')).toBeUndefined();
   });
 });
 
@@ -412,15 +318,6 @@ describe('MOSS + new TTS/clone rows (§5.2/§5.3)', () => {
     expect(activeModels().map((x) => x.id)).toContain('moss-ttsd-8b');
   });
 
-  it('MOSS Local 1.7B and Dia 1.6B are present, Apache, mlx-audio', () => {
-    for (const id of ['moss-tts-local-1.7b', 'dia-1.6b']) {
-      const m = getModel(id);
-      expect(m?.backend).toBe('mlx-audio');
-      expect(m?.license).toBe('apache-2.0');
-      expect(m?.commercialUse).toBe(true);
-    }
-  });
-
   it('qwen3-tts-0.6b is the lighter Apache default', () => {
     const m = getModel('qwen3-tts-0.6b');
     expect(m?.backend).toBe('mlx-audio');
@@ -428,36 +325,6 @@ describe('MOSS + new TTS/clone rows (§5.2/§5.3)', () => {
     expect(m?.commercialUse).toBe(true);
   });
 
-  it('Chatterbox introduces the NEW torch-tts backend (MIT, reserved, watermark note)', () => {
-    const c = getModel('chatterbox');
-    expect(c?.backend).toBe('torch-tts');
-    expect(c?.repo).toBe('ResembleAI/chatterbox');
-    expect(c?.license).toBe('mit');
-    expect(c?.commercialUse).toBe(true);
-    expect(c?.reserved).toBe(true);
-    expect(c?.notes).toMatch(/watermark/i);
-  });
-});
-
-describe('new generative rows: Wan2.1 video + Stable Audio Open Small', () => {
-  it('Wan2.1 T2V 1.3B is the Apache, ungated, ComfyUI diffusion-video pick', () => {
-    const w = getModel('wan2.1-t2v-1.3b');
-    expect(w?.modality).toBe('video');
-    expect(w?.backend).toBe('comfyui');
-    expect(w?.repo).toBe('Wan-AI/Wan2.1-T2V-1.3B');
-    expect(w?.license).toBe('apache-2.0');
-    expect(w?.commercialUse).toBe(true);
-    expect(requiresLicenseGate(w as ModalityModel)).toBe(false);
-    expect(w?.comfy?.paramMap.prompt).toBeDefined();
-  });
-
-  it('Stable Audio Open Small is a tiny gated ComfyUI SFX row', () => {
-    const s = getModel('stable-audio-open-small');
-    expect(s?.modality).toBe('audio');
-    expect(s?.backend).toBe('comfyui');
-    expect(s?.approxSizeGB).toBeLessThanOrEqual(2);
-    expect(s?.comfy?.paramMap.prompt).toBeDefined();
-  });
 });
 
 describe('recommended flag (§5.1)', () => {
@@ -467,13 +334,6 @@ describe('recommended flag (§5.1)', () => {
     // The image default + the MOSS dialogue keystone are recommended.
     expect(getModel('flux2-klein-4b')?.recommended).toBe(true);
     expect(getModel('moss-ttsd-8b')?.recommended).toBe(true);
-  });
-
-  it('does NOT recommend the NC-gated, secondary, or reserved-slow rows', () => {
-    expect(getModel('flux1-dev-gguf')?.recommended).not.toBe(true);
-    expect(getModel('voxtral-4b-tts')?.recommended).not.toBe(true);
-    expect(getModel('chatterbox')?.recommended).not.toBe(true);
-    expect(getModel('moss-tts-local-1.7b')?.recommended).not.toBe(true);
   });
 
   it('activeModels() + requiresLicenseGate() still behave after the additions', () => {

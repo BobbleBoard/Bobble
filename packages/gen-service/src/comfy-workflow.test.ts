@@ -21,11 +21,10 @@ function at(graph: unknown, dottedPath: string): unknown {
 
 const LTX_SPEC: ComfyJobSpec = {
   prompt: 'a crane folding paper',
-  modelId: 'ltx-2',
-  workflowTemplate: 'ltx-2-distilled-gguf',
+  modelId: 'ltx-2.5-distilled',
+  workflowTemplate: 'ltx-2.5-distilled-gguf',
   inputs: {
     prompt: 'a crane folding paper',
-    negativePrompt: 'blurry, low quality',
     width: 704,
     height: 480,
     length: 97,
@@ -38,36 +37,37 @@ describe('fillWorkflow', () => {
   it('splices each input at its paramMap node path and stamps the candidate seed', () => {
     const graph = fillWorkflow(LTX_SPEC, 111);
     expect(at(graph, '6.inputs.text')).toBe('a crane folding paper');
-    expect(at(graph, '7.inputs.text')).toBe('blurry, low quality');
     expect(at(graph, '70.inputs.width')).toBe(704);
     expect(at(graph, '70.inputs.height')).toBe(480);
+    // Both halves of the joint latent get the length.
     expect(at(graph, '70.inputs.length')).toBe(97);
-    expect(at(graph, '72.inputs.steps')).toBe(8);
-    expect(at(graph, '73.inputs.noise_seed')).toBe(111);
+    expect(at(graph, '71.inputs.frames_number')).toBe(97);
+    expect(at(graph, '73.inputs.steps')).toBe(8);
+    expect(at(graph, '75.inputs.noise_seed')).toBe(111);
   });
 
   it('produces a distinct seed per candidate without mutating the base template', () => {
     const a = fillWorkflow(LTX_SPEC, 111);
     const b = fillWorkflow(LTX_SPEC, 222);
-    expect(at(a, '73.inputs.noise_seed')).toBe(111);
-    expect(at(b, '73.inputs.noise_seed')).toBe(222);
+    expect(at(a, '75.inputs.noise_seed')).toBe(111);
+    expect(at(b, '75.inputs.noise_seed')).toBe(222);
     // The registry's base template is untouched (deep-cloned per fill).
-    const base = getWorkflowTemplate('ltx-2-distilled-gguf');
-    expect(at(base?.graph, '73.inputs.noise_seed')).toBe(0);
+    const base = getWorkflowTemplate('ltx-2.5-distilled-gguf');
+    expect(at(base?.graph, '75.inputs.noise_seed')).toBe(0);
     expect(at(base?.graph, '6.inputs.text')).toBe('');
   });
 
   it('the per-candidate seed argument wins over any seed present in inputs', () => {
     const spec: ComfyJobSpec = { ...LTX_SPEC, inputs: { ...LTX_SPEC.inputs, seed: 999 } };
     const graph = fillWorkflow(spec, 42);
-    expect(at(graph, '73.inputs.noise_seed')).toBe(42);
+    expect(at(graph, '75.inputs.noise_seed')).toBe(42);
   });
 
   it('preserves untouched nodes (class_type + unrelated inputs stay intact)', () => {
     const graph = fillWorkflow(LTX_SPEC, 111);
-    expect(at(graph, '73.class_type')).toBe('KSamplerSelect');
-    expect(at(graph, '73.inputs.sampler_name')).toBe('euler'); // Euler default preserved
-    expect(at(graph, '9.class_type')).toBe('SaveVideo');
+    expect(at(graph, '74.class_type')).toBe('KSamplerSelect');
+    expect(at(graph, '74.inputs.sampler_name')).toBe('euler_ancestral');
+    expect(at(graph, '79.class_type')).toBe('LTXVAudioVAEDecode');
   });
 
   it('throws on an unknown template id', () => {
@@ -78,22 +78,6 @@ describe('fillWorkflow', () => {
   it('throws when an input has no paramMap binding in the template', () => {
     const spec: ComfyJobSpec = { ...LTX_SPEC, inputs: { ...LTX_SPEC.inputs, bogusParam: 5 } };
     expect(() => fillWorkflow(spec, 1)).toThrow(/no paramMap binding for input "bogusParam"/);
-  });
-
-  it('fills the ACE-Step music template (tags/lyrics/seconds/steps/seed)', () => {
-    const spec: ComfyJobSpec = {
-      prompt: 'lofi hip hop, mellow',
-      modelId: 'ace-step',
-      workflowTemplate: 'ace-step-music',
-      inputs: { prompt: 'lofi hip hop, mellow', lyrics: 'la la la', seconds: 30, steps: 50 },
-      seeds: [7],
-    };
-    const graph = fillWorkflow(spec, 7);
-    expect(at(graph, '14.inputs.tags')).toBe('lofi hip hop, mellow');
-    expect(at(graph, '14.inputs.lyrics')).toBe('la la la');
-    expect(at(graph, '17.inputs.seconds')).toBe(30);
-    expect(at(graph, '3.inputs.steps')).toBe(50);
-    expect(at(graph, '3.inputs.seed')).toBe(7);
   });
 
   it('samples Stable Audio 3 small the way its template does: lcm, cfg 1, the length off the latent', () => {
