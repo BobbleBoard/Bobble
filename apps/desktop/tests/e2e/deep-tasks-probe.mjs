@@ -501,6 +501,21 @@ try {
       }
       log(`   reconstruct: ${task.reference}, the teacher from the first turn`);
     }
+    /* THE PERSON'S OWN FILES (task.assets {from, to}): a brand's logo, a soundtrack, an
+       animation it already has, placed in the home as a person keeps them and named in
+       the request. Without them the 45-second film's teacher drew its own logo and
+       generated a soundtrack (2026-11-27, l8): neither can match the finished piece. */
+    if (task.assets !== undefined) {
+      cpSync(
+        path.join(TRAIN_DIR, 'docs', 'targets', task.assets.from),
+        path.join(home, task.assets.to),
+        {
+          recursive: true,
+          filter: (src) => !/(?:^|\/)vendor(?:\/|$)/.test(src),
+        },
+      );
+      log(`   the person's files: ~/${task.assets.to}`);
+    }
     await page.click('[data-testid="composer-input"]');
     // A picture the request is about, attached as a person attaches one.
     if (task.attach !== undefined) {
