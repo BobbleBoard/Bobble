@@ -66,7 +66,8 @@ def main():
         near = [n for tt, n in frames if s['from_s'] - 0.25 <= tt <= s['to_s'] + 0.25]
         pics = (', '.join(near[:4]) + (f' … ({len(near)})' if len(near) > 4 else '')) if near else ''
         tag = '' if before is None else (' NEW since the last compare' if not any(overlaps(s, b) for b in before) else ' (still there)')
-        print(f"- {s['from_s']:.2f}-{s['to_s']:.2f} s (how different: {s['peak']}){tag}" + (f'; pictures: {pics}' if pics else ''))
+        at = f", worst at {s['where']}" if s.get('where') else ''
+        print(f"- {s['from_s']:.2f}-{s['to_s']:.2f} s (how different: {s['peak']}{at}){tag}" + (f'; pictures: {pics}' if pics else ''))
     if before is not None:
         fixed = [b for b in before if not any(overlaps(b, s) for s in d['spans'])]
         if fixed:

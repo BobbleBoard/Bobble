@@ -67,15 +67,40 @@ def local_defects(orig, ours, threshold=40.0, min_s=0.5):
 
     o, c = frames(orig), frames(ours)
     n, w = min(len(o), len(c)), 3
-    worst = np.array([min(float(np.abs(c[i] - o[j]).reshape(9, 10, 16, 10).mean(axis=(1, 3)).max())
-                          for j in range(max(0, i - w), min(n, i + w + 1))) for i in range(n)])
+    worst, where = [], []
+    for i in range(n):
+        best = None
+        for j in range(max(0, i - w), min(n, i + w + 1)):
+            blocks = np.abs(c[i] - o[j]).reshape(9, 10, 16, 10).mean(axis=(1, 3))
+            if best is None or blocks.max() < best[0]:
+                best = (float(blocks.max()), int(blocks.argmax()))
+        worst.append(best[0])
+        where.append(best[1])
+    worst = np.array(worst)
+
+    def region(block):
+        # Which ninth of the frame the worst block is in (9 rows x 16 columns of blocks).
+        row, col = divmod(block, 16)
+        v = ('top', 'middle', 'bottom')[min(2, row // 3)]
+        h = ('left', 'centre', 'right')[min(2, col * 3 // 16)]
+        return 'the centre' if (v, h) == ('middle', 'centre') else f'the {v} {h}'
+
     spans, start = [], None
     for i, v in enumerate(worst):
         if v > threshold and start is None:
             start = i
         if (v <= threshold or i == n - 1) and start is not None:
             if (i - start) / 8 >= min_s:
-                spans.append({'from_s': round(start / 8, 2), 'to_s': round(i / 8, 2), 'peak': round(float(worst[start:i].max()))})
+                # A long stretch says little (b5-l: "0.50-11.00 s"): pieces of 2 s at most,
+                # each with its own peak and where in the frame it is.
+                for a in range(start, i, 16):
+                    b = min(i, a + 16)
+                    if (b - a) / 8 < 0.25 and spans:
+                        spans[-1]['to_s'] = round(b / 8, 2)
+                        continue
+                    k = a + int(np.argmax(worst[a:b]))
+                    spans.append({'from_s': round(a / 8, 2), 'to_s': round(b / 8, 2), 'peak': round(float(worst[k])),
+                                  'where': region(where[k])})
             start = None
     return {'median_block_diff': round(float(np.median(worst)), 1), 'spans': spans}
 
