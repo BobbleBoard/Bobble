@@ -21,7 +21,7 @@
  *       run's sandbox rewritten to the new chat's.
  */
 import { randomUUID } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -40,8 +40,10 @@ const TOUCHES_REFERENCE = /(?:~|\$HOME|\/)[^\s'"]*\breference\//;
  * formatter writing compositions/nyt-chart.html back) cut every later step, the
  * presented card too — a hidden file copied into the workspace is flagged instead.
  */
-const TMP_PATH = /(?:\/private)?\/tmp\/[^\s'"`;|&()<>\\]+\.(?:png|jpe?g|webp|gif|bmp|tiff?|mp4|mov|webm|html?|css|js|mjs|json|txt|md|svg|py)\b/g;
-const INTO_WORKSPACE = /(?:>{1,2}\s*|\s-o\s+|--out(?:put)?[= ]|\b(?:cp|mv|ln)\s+(?:-\w+\s+)*\S+\s+)(?!\/|~|\$HOME)(?!\/dev\/null)([\w.][^\s'"`;|&()<>]*\.\w{2,5})(?=$|[\s;|&)])/;
+const TMP_PATH =
+  /(?:\/private)?\/tmp\/[^\s'"`;|&()<>\\]+\.(?:png|jpe?g|webp|gif|bmp|tiff?|mp4|mov|webm|html?|css|js|mjs|json|txt|md|svg|py)\b/g;
+const INTO_WORKSPACE =
+  /(?:>{1,2}\s*|\s-o\s+|--out(?:put)?[= ]|\b(?:cp|mv|ln)\s+(?:-\w+\s+)*\S+\s+)(?!\/|~|\$HOME)(?!\/dev\/null)([\w.][^\s'"`;|&()<>]*\.\w{2,5})(?=$|[\s;|&)])/;
 const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function taintPattern(p) {
   const body = escapeRe(p.replace(/^\/private\//, '/'))
@@ -135,7 +137,12 @@ export function analyse(entries) {
   const copiedIn = [];
   for (const e of entries) {
     const m = e.message;
-    if (e.type === 'custom' && e.customType === 'harness/loop' && e.data?.cause === 'reconstruct-too-much') cut.add(e.id);
+    if (
+      e.type === 'custom' &&
+      e.customType === 'harness/loop' &&
+      e.data?.cause === 'reconstruct-too-much'
+    )
+      cut.add(e.id);
     if (!m) continue;
     if (m.role === 'user') {
       const t = textOf(m.content).trim();
@@ -167,8 +174,18 @@ export function analyse(entries) {
         if (into) copiedIn.push({ step: steps.length, target: into[1] });
       }
       const kept = calls.filter((c) => !cutCalls.has(c.id));
-      const th = stripAsides((m.content ?? []).filter((c) => c.type === 'thinking').map((c) => c.thinking).join('\n\n'));
-      const tx = stripAsides((m.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join('\n\n'));
+      const th = stripAsides(
+        (m.content ?? [])
+          .filter((c) => c.type === 'thinking')
+          .map((c) => c.thinking)
+          .join('\n\n'),
+      );
+      const tx = stripAsides(
+        (m.content ?? [])
+          .filter((c) => c.type === 'text')
+          .map((c) => c.text)
+          .join('\n\n'),
+      );
       asides += th.asides + tx.asides;
       const think = th.text;
       const text = tx.text;
@@ -177,7 +194,13 @@ export function analyse(entries) {
         cut.add(e.id);
         continue;
       }
-      steps.push({ id: e.id, think, text, calls: kept.map((c) => ({ id: c.id, name: c.name, arguments: c.arguments })), hadNoCalls: calls.length === 0 });
+      steps.push({
+        id: e.id,
+        think,
+        text,
+        calls: kept.map((c) => ({ id: c.id, name: c.name, arguments: c.arguments })),
+        hadNoCalls: calls.length === 0,
+      });
     }
     if (m.role === 'toolResult' && cutCalls.has(m.toolCallId)) {
       cut.add(e.id);
@@ -191,11 +214,23 @@ export function analyse(entries) {
       const t = s[part];
       if (!t) continue;
       const hits = [...t.matchAll(new RegExp(LEAK.source, 'gi'))].map((h) => h[0]);
-      if (hits.length > 0) leaks.push({ step: i, id: s.id, part, hits: [...new Set(hits.map((h) => h.toLowerCase()))] });
+      if (hits.length > 0)
+        leaks.push({
+          step: i,
+          id: s.id,
+          part,
+          hits: [...new Set(hits.map((h) => h.toLowerCase()))],
+        });
     }
     const a = JSON.stringify(s.calls.map((c) => c.arguments));
     const hits = [...a.matchAll(new RegExp(LEAK.source, 'gi'))].map((h) => h[0]);
-    if (hits.length > 0) leaks.push({ step: i, id: s.id, part: 'calls', hits: [...new Set(hits.map((h) => h.toLowerCase()))] });
+    if (hits.length > 0)
+      leaks.push({
+        step: i,
+        id: s.id,
+        part: 'calls',
+        hits: [...new Set(hits.map((h) => h.toLowerCase()))],
+      });
   }
   return { userPrompt, steps, cut: [...cut], cutCalls: [...cutCalls], leaks, asides, copiedIn };
 }
@@ -235,7 +270,11 @@ export function quality(entries, a) {
       longestSilence = Math.max(longestSilence, sinceMessage);
       const args = JSON.stringify(c.arguments ?? {});
       const r = results.get(c.id);
-      const failed = r?.isError === true || /Command exited with code [1-9]|Error:|not found|No such file/i.test(textOf(r?.content ?? ''));
+      const failed =
+        r?.isError === true ||
+        /Command exited with code [1-9]|Error:|not found|No such file/i.test(
+          textOf(r?.content ?? ''),
+        );
       if (failed) {
         errors += 1;
         if (openError === null) openError = calls;
@@ -247,8 +286,15 @@ export function quality(entries, a) {
       if (/motion (render|look)|snapshot|qlmanage|browser snapshot/.test(args)) renders += 1;
       // Only the file a call writes or the command it runs: a composition's own text
       // mentioning a "preview" is not a home-made tool.
-      const where = String(c.arguments?.path ?? c.arguments?.file_path ?? c.arguments?.command ?? '');
-      if (/(preview|runner|server|harness)[\w-]*\.(html|js|py|mjs)\b|http\.server|npx (serve|http-server)|python3? -m http/.test(where)) homemade.push(where.split('\n')[0].slice(0, 80));
+      const where = String(
+        c.arguments?.path ?? c.arguments?.file_path ?? c.arguments?.command ?? '',
+      );
+      if (
+        /(preview|runner|server|harness)[\w-]*\.(html|js|py|mjs)\b|http\.server|npx (serve|http-server)|python3? -m http/.test(
+          where,
+        )
+      )
+        homemade.push(where.split('\n')[0].slice(0, 80));
       if (/coordinate present/.test(args)) presented = true;
     }
   }
@@ -260,7 +306,9 @@ export function quality(entries, a) {
     callsPerMessage: messages ? +(calls / messages).toFixed(1) : null,
     longestSilence,
     errors,
-    meanFixLatency: fixLatency.length ? +(fixLatency.reduce((x, y) => x + y, 0) / fixLatency.length).toFixed(1) : null,
+    meanFixLatency: fixLatency.length
+      ? +(fixLatency.reduce((x, y) => x + y, 0) / fixLatency.length).toFixed(1)
+      : null,
     unfixedError: openError !== null,
     looks,
     renders,
@@ -277,28 +325,44 @@ if (cmd === 'scan') {
   const a = analyse(entries);
   mkdirSync(out, { recursive: true });
   const resultOf = new Map(
-    entries.filter((e) => e.message?.role === 'toolResult').map((e) => [e.message.toolCallId, textOf(e.message.content)]),
+    entries
+      .filter((e) => e.message?.role === 'toolResult')
+      .map((e) => [e.message.toolCallId, textOf(e.message.content)]),
   );
   for (const [i, s] of a.steps.entries()) {
     if (s.calls.length)
       writeFileSync(
         path.join(out, `${pad(i)}.results.txt`),
-        s.calls.map((c) => `## ${c.name}\n${(resultOf.get(c.id) ?? '(no result)').slice(0, 2000)}`).join('\n\n'),
+        s.calls
+          .map((c) => `## ${c.name}\n${(resultOf.get(c.id) ?? '(no result)').slice(0, 2000)}`)
+          .join('\n\n'),
       );
     if (s.think) writeFileSync(path.join(out, `${pad(i)}.think.md`), s.think);
     if (s.text) writeFileSync(path.join(out, `${pad(i)}.text.md`), s.text);
-    if (s.calls.length) writeFileSync(path.join(out, `${pad(i)}.calls.json`), JSON.stringify(s.calls, null, 1));
+    if (s.calls.length)
+      writeFileSync(path.join(out, `${pad(i)}.calls.json`), JSON.stringify(s.calls, null, 1));
   }
   writeFileSync(path.join(out, 'prompt.md'), a.userPrompt ?? '');
   writeFileSync(path.join(out, 'steps.json'), JSON.stringify(a.steps.map((s) => s.id)));
-  writeFileSync(path.join(out, 'cuts.json'), JSON.stringify({ entries: a.cut, calls: a.cutCalls }, null, 1));
+  writeFileSync(
+    path.join(out, 'cuts.json'),
+    JSON.stringify({ entries: a.cut, calls: a.cutCalls }, null, 1),
+  );
   writeFileSync(path.join(out, 'leaks.json'), JSON.stringify(a.leaks, null, 1));
   const q = quality(entries, a);
   writeFileSync(path.join(out, 'quality.json'), JSON.stringify(q, null, 1));
   console.log(JSON.stringify(q));
   const parts = a.leaks.reduce((n, l) => ({ ...n, [l.part]: (n[l.part] ?? 0) + 1 }), {});
   console.log(
-    JSON.stringify({ steps: a.steps.length, cutEntries: a.cut.length, cutCalls: a.cutCalls.length, asides: a.asides, copiedIn: a.copiedIn, leakyParts: a.leaks.length, byPart: parts }),
+    JSON.stringify({
+      steps: a.steps.length,
+      cutEntries: a.cut.length,
+      cutCalls: a.cutCalls.length,
+      asides: a.asides,
+      copiedIn: a.copiedIn,
+      leakyParts: a.leaks.length,
+      byPart: parts,
+    }),
   );
 }
 
@@ -316,6 +380,48 @@ While working, the agent was secretly given extra material that will NOT be in t
 
 Output only the edited notes, nothing else.`;
 
+/* Has the agent looked at its own output before a step? MEASURED 2026-11-27 (the
+   9-second ad, b1-m): a rewrite of step 1 kept "Indeed at 7.75 s: rank 1 aligns with
+   Your brand… In the final frame…" and the judge called it clean, seeing two earlier
+   steps that showed no render. Without a look at its own work, such a fact came from
+   the hidden pictures. */
+function ownLook(c) {
+  const a = JSON.stringify(c.arguments ?? {});
+  if (/\/reference\//.test(a)) return false;
+  if (c.name === 'bash')
+    return /\bmotion (look|render|check)\b|\bsnapshot\b|\bffmpeg\b|\bqlmanage\b/.test(a);
+  return c.name === 'read' && /\.(png|jpe?g|webp|gif|mp4)"/i.test(a);
+}
+/** The two kept steps before one: what the agent did and saw, as the example shows it. */
+function earlierSteps(out, step) {
+  const read = (f) =>
+    existsSync(path.join(out, f)) ? readFileSync(path.join(out, f), 'utf8') : '';
+  const parts = [];
+  for (const k of [step - 2, step - 1]) {
+    if (k < 0) continue;
+    const calls = read(`${String(k).padStart(3, '0')}.calls.json`);
+    const shown = calls
+      ? JSON.parse(calls)
+          .map((c) => `${c.name} ${JSON.stringify(c.arguments ?? {}).slice(0, 300)}`)
+          .join('\n')
+      : '(no tool calls)';
+    parts.push(
+      `Step ${k}: calls\n${shown}\nresults\n${read(`${String(k).padStart(3, '0')}.results.txt`).slice(0, 1500) || '(none)'}`,
+    );
+  }
+  return parts.join('\n\n') || '(this is the first step)';
+}
+
+function lookedLine(out, step) {
+  for (let k = step - 1; k >= 0; k--) {
+    const f = path.join(out, `${String(k).padStart(3, '0')}.calls.json`);
+    if (existsSync(f) && JSON.parse(readFileSync(f, 'utf8')).some(ownLook)) {
+      return `The agent last looked at its own output at step ${k}.`;
+    }
+  }
+  return 'Before this step the agent has NOT yet rendered or looked at any of its own output.';
+}
+
 const JUDGE_RULES = `You check one step of an AI agent's working notes for a training dataset. The example contains only the person's request and the agent's own work: its files, commands and their output, its renders, snapshots and contact sheets, frames it pulled from its own video, measurements of its own output.
 
 While working, the agent was secretly given extra material that is NOT in the example: a written plan or spec of the piece, its exact values, a finished copy of the source, and pictures of a finished version kept in a folder named "reference".
@@ -324,6 +430,8 @@ Answer LEAK only if the notes
 - mention that material: a reference, the finished / original / target version, a plan, spec, brief or stage given to it, being told or given something, matching or copying something; or
 - describe what the finished version or its pictures look like or contain ("in the reference the glow is wider", "the target tagline is 598 px wide").
 
+- state as already seen or confirmed how the piece looks at a moment ("at 7.75 s rank 1 aligns with…", "in the final frame the labels stay…", "layout confirmed") while the agent has not yet rendered or looked at any of its own output: such facts can only have come from the hidden pictures. Said as the agent's own plan or decision ("rank labels stay put while the rows move down") it is CLEAN.
+
 Everything about the agent's OWN work is CLEAN: looking at or re-rendering its own frames and snapshots, measuring its own render, the values and timings it chose, design judgements ("it should crest as the pieces gather"), plans, and errors its own commands hit. When unsure, answer CLEAN.
 
 Reply with exactly one line: "CLEAN", or "LEAK: <the shortest quote that leaks>".`;
@@ -331,7 +439,10 @@ Reply with exactly one line: "CLEAN", or "LEAK: <the shortest quote that leaks>"
 async function callModel(endpoint, model, key, system, user) {
   const res = await fetch(`${endpoint.replace(/\/$/, '')}/chat/completions`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
+    headers: {
+      'content-type': 'application/json',
+      ...(key ? { authorization: `Bearer ${key}` } : {}),
+    },
     body: JSON.stringify({
       model,
       temperature: 0.2,
@@ -359,31 +470,22 @@ if (cmd === 'edit') {
   /* THE JUDGE: the regex sees words; a leak can be a thought with none of them ("the
      container is scaled up 1.15, so…" said as knowledge). Every thinking and text part
      the regex passed is read by the teacher model, which quotes any leak. */
-  const read = (f) => (existsSync(path.join(out, f)) ? readFileSync(path.join(out, f), 'utf8') : '');
-  /** The two kept steps before this one: what the agent did and saw, as the example shows it. */
-  const earlier = (step) => {
-    const parts = [];
-    for (const k of [step - 2, step - 1]) {
-      if (k < 0) continue;
-      const calls = read(`${pad(k)}.calls.json`);
-      const shown = calls
-        ? JSON.parse(calls)
-            .map((c) => `${c.name} ${JSON.stringify(c.arguments ?? {}).slice(0, 300)}`)
-            .join('\n')
-        : '(no tool calls)';
-      parts.push(`Step ${k}: calls\n${shown}\nresults\n${read(`${pad(k)}.results.txt`).slice(0, 1500) || '(none)'}`);
-    }
-    return parts.join('\n\n') || '(this is the first step)';
-  };
-  const judge = async (step, t) =>
-    callModel(
+  const read = (f) =>
+    existsSync(path.join(out, f)) ? readFileSync(path.join(out, f), 'utf8') : '';
+  const earlier = (step) => earlierSteps(out, step);
+  const judge = async (step, t) => {
+    const looked = lookedLine(out, step);
+    return callModel(
       endpoint,
       model,
       key,
       JUDGE_RULES,
-      `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlier(step)}\n\nThe notes:\n<<<\n${t.slice(0, 12000)}\n>>>`,
+      `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlier(step)}\n\n${looked}\n\nThe notes:\n<<<\n${t.slice(0, 12000)}\n>>>`,
     );
-  for (const f of readdirSync(out).filter((n) => /^\d{3}\.think\.md$/.test(n)).sort()) {
+  };
+  for (const f of readdirSync(out)
+    .filter((n) => /^\d{3}\.think\.md$/.test(n))
+    .sort()) {
     const file = path.join(out, f);
     const t = readFileSync(file, 'utf8');
     if (!PHANTOM.test(t)) continue;
@@ -398,7 +500,9 @@ if (cmd === 'edit') {
   }
   const flagged = new Set(leaks.map((l) => `${l.step}.${l.part}`));
   const judged = [];
-  for (const f of readdirSync(out).filter((n) => /^\d{3}\.(think|text)\.md$/.test(n)).sort()) {
+  for (const f of readdirSync(out)
+    .filter((n) => /^\d{3}\.(think|text)\.md$/.test(n))
+    .sort()) {
     const [stepS, part] = f.split('.');
     const step = Number(stepS);
     if (flagged.has(`${step}.${part}`)) continue;
@@ -429,7 +533,10 @@ if (cmd === 'edit') {
       edited = await callModel(endpoint, model, key, EDIT_RULES, user);
       edited = edited.replace(/^<<<\n?|\n?>>>$/g, '').trim();
       // The words AND the judge: a rewrite can keep a leak in other words.
-      ok = edited.length > 0 && !LEAK.test(edited) && /^CLEAN/i.test((await judge(l.step, edited)).trim());
+      ok =
+        edited.length > 0 &&
+        !LEAK.test(edited) &&
+        /^CLEAN/i.test((await judge(l.step, edited)).trim());
     }
     if (!existsSync(`${file}.orig`)) writeFileSync(`${file}.orig`, original);
     /* Thinking that will not come clean goes: a step may have none, and a leak is worse
@@ -440,24 +547,46 @@ if (cmd === 'edit') {
       log.push({ step: l.step, part: l.part, dropped: true });
     }
     writeFileSync(file, edited);
-    log.push({ step: l.step, part: l.part, before: original.length, after: edited.length, clean: ok });
-    if (!ok) unresolved.push({ ...l, why: 'still flagged after 3 edits', hits: [...edited.matchAll(new RegExp(LEAK.source, 'gi'))].map((h) => h[0]) });
+    log.push({
+      step: l.step,
+      part: l.part,
+      before: original.length,
+      after: edited.length,
+      clean: ok,
+    });
+    if (!ok)
+      unresolved.push({
+        ...l,
+        why: 'still flagged after 3 edits',
+        hits: [...edited.matchAll(new RegExp(LEAK.source, 'gi'))].map((h) => h[0]),
+      });
     process.stdout.write(ok ? '.' : '!');
   }
   writeFileSync(path.join(out, 'edits.json'), JSON.stringify(log, null, 1));
   writeFileSync(path.join(out, 'unresolved.json'), JSON.stringify(unresolved, null, 1));
-  console.log(`\nedited ${log.length}, clean ${log.filter((x) => x.clean).length}, unresolved ${unresolved.length}`);
+  console.log(
+    `\nedited ${log.length}, clean ${log.filter((x) => x.clean).length}, unresolved ${unresolved.length}`,
+  );
 }
 
 /* `judge <out> 012.think 040.text …`: the judge's verdict on named parts, for checking
    the rules on a trace before a full pass. Earlier steps are not shown here. */
 if (cmd === 'judge') {
-  const [, out, ...parts] = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')));
+  const [, out, ...parts] = args.filter(
+    (a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')),
+  );
   const key = opt('--key-file') ? readFileSync(opt('--key-file'), 'utf8').trim() : undefined;
   const prompt = readFileSync(path.join(out, 'prompt.md'), 'utf8');
   for (const p of parts) {
     const t = readFileSync(path.join(out, `${p}.md`), 'utf8');
-    const v = await callModel(opt('--endpoint'), opt('--model'), key, JUDGE_RULES, `The person's request:\n${prompt}\n\nThe notes:\n<<<\n${t.slice(0, 12000)}\n>>>`);
+    const step = Number(p.slice(0, 3));
+    const v = await callModel(
+      opt('--endpoint'),
+      opt('--model'),
+      key,
+      JUDGE_RULES,
+      `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlierSteps(out, step)}\n\n${lookedLine(out, step)}\n\nThe notes:\n<<<\n${t.slice(0, 12000)}\n>>>`,
+    );
     console.log(`${p}\t${v.split('\n')[0].slice(0, 160)}`);
   }
 }
@@ -487,18 +616,22 @@ if (cmd === 'cadence') {
   const keyFile = opt('--key-file');
   const key = keyFile ? readFileSync(keyFile, 'utf8').trim() : undefined;
   const every = Number(opt('--every', '7'));
-  const read = (f) => (existsSync(path.join(out, f)) ? readFileSync(path.join(out, f), 'utf8') : '');
+  const read = (f) =>
+    existsSync(path.join(out, f)) ? readFileSync(path.join(out, f), 'utf8') : '';
   const prompt = read('prompt.md');
   const ids = JSON.parse(read('steps.json'));
-  const callsOf = (i) => (read(`${pad(i)}.calls.json`) ? JSON.parse(read(`${pad(i)}.calls.json`)) : []);
+  const callsOf = (i) =>
+    read(`${pad(i)}.calls.json`) ? JSON.parse(read(`${pad(i)}.calls.json`)) : [];
   const earlier = (step) =>
     [step - 2, step - 1]
       .filter((k) => k >= 0)
       .map(
         (k) =>
-          `Step ${k}: calls\n${callsOf(k)
-            .map((c) => `${c.name} ${JSON.stringify(c.arguments ?? {}).slice(0, 300)}`)
-            .join('\n') || '(none)'}\nresults\n${read(`${pad(k)}.results.txt`).slice(0, 1200) || '(none)'}`,
+          `Step ${k}: calls\n${
+            callsOf(k)
+              .map((c) => `${c.name} ${JSON.stringify(c.arguments ?? {}).slice(0, 300)}`)
+              .join('\n') || '(none)'
+          }\nresults\n${read(`${pad(k)}.results.txt`).slice(0, 1200) || '(none)'}`,
       )
       .join('\n\n');
   const added = [];
@@ -512,7 +645,10 @@ if (cmd === 'cadence') {
     since += calls.length;
     const notes = read(`${pad(i)}.think.md`);
     const acts = calls.some(
-      (c) => c.name === 'edit' || c.name === 'write' || /motion (render|look|check)|coordinate present/.test(JSON.stringify(c.arguments ?? {})),
+      (c) =>
+        c.name === 'edit' ||
+        c.name === 'write' ||
+        /motion (render|look|check)|coordinate present/.test(JSON.stringify(c.arguments ?? {})),
     );
     /* A step whose thinking was dropped (it would not come clean) still gets its line,
        from the earlier steps and the calls it makes now: in one-turn runs a third of the
@@ -538,7 +674,13 @@ if (cmd === 'cadence') {
         JUDGE_RULES,
         `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlier(i)}\n\nThe notes:\n<<<\n${notes.slice(0, 6000)}\n\n${line}\n>>>`,
       );
-      if (line.length > 0 && line.length < 400 && !LEAK.test(line) && /^CLEAN/i.test(verdict.trim())) break;
+      if (
+        line.length > 0 &&
+        line.length < 400 &&
+        !LEAK.test(line) &&
+        /^CLEAN/i.test(verdict.trim())
+      )
+        break;
       line = '';
     }
     if (line === '') continue;
@@ -565,7 +707,8 @@ if (cmd === 'build') {
   const chatRoot = path.join(home, 'Bobble', slug);
   const newCwd = path.join(home, 'Bobble');
   const oldCwd = entries[0]?.cwd;
-  const testHome = oldCwd !== undefined && path.basename(oldCwd) === 'Bobble' ? path.dirname(oldCwd) : undefined;
+  const testHome =
+    oldCwd !== undefined && path.basename(oldCwd) === 'Bobble' ? path.dirname(oldCwd) : undefined;
   const rewrite = (s) => {
     let t = s;
     for (const [from, to] of [
@@ -581,13 +724,25 @@ if (cmd === 'build') {
          lives in the real ~/.cache; a teacher ran `which motion` and cd'd there). A trace
          built for another home names that home instead (lt-clean-bar, 2026-11-26). */
       // (Not for a home inside it: the paths already rewritten above would nest.)
-      [home === os.homedir() || home.startsWith(os.homedir() + path.sep) ? undefined : os.homedir(), home],
+      [
+        home === os.homedir() || home.startsWith(os.homedir() + path.sep)
+          ? undefined
+          : os.homedir(),
+        home,
+      ],
     ]) {
       if (from) t = t.split(from).join(to);
     }
     return t;
   };
-  const fix = (v) => (typeof v === 'string' ? rewrite(v) : Array.isArray(v) ? v.map(fix) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fix(x)])) : v);
+  const fix = (v) =>
+    typeof v === 'string'
+      ? rewrite(v)
+      : Array.isArray(v)
+        ? v.map(fix)
+        : v && typeof v === 'object'
+          ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fix(x)]))
+          : v;
   const idOf = new Map(stepIds.map((id, i) => [id, i]));
   const parentOf = new Map(entries.map((e) => [e.id, e.parentId]));
   const keptParent = (pid) => {
@@ -640,7 +795,13 @@ if (cmd === 'build') {
     }
     outLines.push(fix(x));
   }
-  const sessionsDir = path.join(home, '.pi', 'agent', 'sessions', `--${newCwd.replace(/^\//, '').replace(/\//g, '-')}--`);
+  const sessionsDir = path.join(
+    home,
+    '.pi',
+    'agent',
+    'sessions',
+    `--${newCwd.replace(/^\//, '').replace(/\//g, '-')}--`,
+  );
   mkdirSync(sessionsDir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const target = path.join(sessionsDir, `${stamp}_${newId}.jsonl`);
@@ -653,5 +814,7 @@ if (cmd === 'build') {
   map[target] = chatRoot;
   mkdirSync(path.dirname(mapFile), { recursive: true });
   writeFileSync(mapFile, JSON.stringify(map, null, 2));
-  console.log(JSON.stringify({ session: target, chat: chatRoot, entries: outLines.length, cut: cutSet.size }));
+  console.log(
+    JSON.stringify({ session: target, chat: chatRoot, entries: outLines.length, cut: cutSet.size }),
+  );
 }
