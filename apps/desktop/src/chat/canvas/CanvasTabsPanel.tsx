@@ -17,6 +17,7 @@
 
 import {
   type Artifact,
+  type BackgroundTaskAction,
   CanvasTabs,
   type NewTabKind,
   type SubagentItem,
@@ -38,7 +39,7 @@ import {
   selectCorpNodeAndFocus,
   useCorpCanvasRouting,
 } from './corp-canvas-routing';
-import { openProjectFileTree, useFileTabRefresh } from './file-tabs';
+import { openFileInCanvas, openProjectFileTree, useFileTabRefresh } from './file-tabs';
 import { useMacMonitor } from './mac-monitor';
 import { useNativeSurfaces } from './native-surfaces';
 
@@ -46,7 +47,16 @@ import { useNativeSurfaces } from './native-surfaces';
 const WINDOW_DIALOGS = '[role="dialog"][aria-modal="true"], .pd-settings-enter';
 
 import { createCanvasDragResize } from './resize-collapse';
-import { useSubagentCanvasRouting } from './subagent-routing';
+import {
+  BACKGROUND_TAB_KEY,
+  backgroundTaskCommand,
+  clearFinishedRows,
+  jobIdOf,
+  parseSubagentStatus,
+  refreshBackgroundTab,
+  toSubagentItems,
+  useSubagentCanvasRouting,
+} from './subagent-routing';
 import { useArtifactCanvasRouting } from './tabs-routing';
 import { withViewTransition } from './view-transition';
 
@@ -380,7 +390,7 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
       if (kind === 'terminal') controller.openTab({ kind: 'terminal', title: 'Terminal' });
       else if (kind === 'browser') controller.openTab({ kind: 'browser', title: 'New tab' });
       else if (kind === 'subagent')
-        controller.upsertTab('pi:subagents', { kind: 'subagent', title: 'Subagents' });
+        controller.upsertTab(BACKGROUND_TAB_KEY, { kind: 'subagent', title: 'Background tasks' });
       else if (kind === 'filetree') void openProjectFileTree(controller, cwd);
       setCanvasOpen(true);
     },
@@ -441,8 +451,16 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
         return;
       }
       // Fallback (in-process runner / no live child): the markdown work snapshot.
+      // The Background tasks tab carries rows, not the subagent items, so the
+      // item comes from the harness's own payload when the tab has none.
       const tab = controller.getState().tabs.find((t) => t.id === tabId);
-      const item = tab?.subagents?.find((s) => s.id === subagentId);
+      const item =
+        tab?.subagents?.find((s) => s.id === subagentId) ??
+        toSubagentItems(
+          parseSubagentStatus(usePiStore.getState().extensionStatus['harness-subagents']) ?? {
+            subagents: [],
+          },
+        ).find((s) => s.id === subagentId);
       if (item === undefined) {
         controller.focusTab(tabId);
         setCanvasOpen(true);
@@ -462,6 +480,40 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
       setCanvasOpen(true);
     },
     [controller, setCanvasOpen],
+  );
+
+  /*
+   * A Background tasks row's buttons. A command's Stop and reply go to the
+   * harness as `/harness job …` (pi runs an extension command at once, even
+   * mid-turn); a subagent's Stop goes to the app, which owns its pi; View on a
+   * subagent opens its chat; Open log opens the job's log as a file tab.
+   */
+  const onBackgroundTask = useCallback(
+    (tabId: string, taskId: string, action: BackgroundTaskAction, text?: string) => {
+      const tab = controller.getState().tabs.find((t) => t.id === tabId);
+      const task = tab?.backgroundTasks?.find((t) => t.id === taskId);
+      if (action === 'view') {
+        onSubagentSelect(tabId, taskId);
+        return;
+      }
+      if (action === 'open-log') {
+        if (task?.logPath !== undefined) void openFileInCanvas(controller, task.logPath, cwd);
+        return;
+      }
+      if (action === 'clear-finished') {
+        clearFinishedRows(tab?.backgroundTasks ?? []);
+        refreshBackgroundTab(controller);
+      }
+      if (action === 'stop' && jobIdOf(taskId) === null) {
+        void window.piDesktop?.invoke('pi:child-stop', { childId: taskId }).catch(() => undefined);
+        return;
+      }
+      const command = backgroundTaskCommand(taskId, action, text);
+      if (command !== null) {
+        void window.piDesktop?.invoke('pi:prompt', { message: command }).catch(() => undefined);
+      }
+    },
+    [controller, cwd, onSubagentSelect],
   );
 
   // EXPERIMENTAL production harness: clicking a worker node in the situation room
@@ -521,7 +573,13 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
   // surface with copyable content (round-5 #20/#21).
   const surface = (
     <CanvasTabs
-      handlers={{ ...surfaceHandlers, onSubagentSelect, onSituationNodeSelect, onShowInline }}
+      handlers={{
+        ...surfaceHandlers,
+        onSubagentSelect,
+        onBackgroundTask,
+        onSituationNodeSelect,
+        onShowInline,
+      }}
       onNewTab={onNewTab}
       onMenuOpenChange={setOverlayOpen}
       // No pop-out button: the user (2026-10-17) found no reason for one, and

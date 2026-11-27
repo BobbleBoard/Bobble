@@ -6,6 +6,7 @@ import {
   IconClose,
   IconCopy,
   IconGlobe,
+  IconListBullet,
   IconPlus,
   IconTerminal,
   Spinner,
@@ -29,6 +30,7 @@ import { type CanvasConfig, CanvasConfigContext, defaultCanvasConfig } from '../
 import type { ArtifactContent } from '../model.ts';
 import { defaultSurfaceRegistry, type SurfaceRegistry } from '../registry.ts';
 import { SituationRoomHost } from '../situation/situation-surface.tsx';
+import { BackgroundTasksSurface, subagentsAsTasks } from '../surfaces/background-tasks-surface.tsx';
 import { BrowserSurface } from '../surfaces/browser-surface.tsx';
 import { CodeSurface, rawSourceContent } from '../surfaces/code-surface.tsx';
 import { ComputerUseSurface } from '../surfaces/computer-use-surface.tsx';
@@ -36,15 +38,14 @@ import { FileSurface } from '../surfaces/file-surface.tsx';
 import { MediaPreviewSurface } from '../surfaces/media-preview-surface.tsx';
 import { OfficeSurface } from '../surfaces/office-surface.tsx';
 import { ensureDefaultSurfaces } from '../surfaces/register-builtins.tsx';
-import { SubagentSurface } from '../surfaces/subagent-surface.tsx';
 import { TerminalSurface } from '../surfaces/terminal-surface.tsx';
-import { IconFolder, IconPanelRight, IconPopout, IconSubagent } from '../tab-icons.tsx';
+import { IconFolder, IconPanelRight, IconPopout } from '../tab-icons.tsx';
 import { CanvasOperationBar, hasViewToggle, viewModeDefault } from './canvas-operation-bar.tsx';
 import type { CanvasController } from './controller.ts';
 import { FileTree } from './file-tree.tsx';
 import { inlineTransitionStyle } from './inline-transition.ts';
 import { CANVAS_TAB_KINDS } from './tab-kinds.ts';
-import type { CanvasTab, FileTreeNode, FileViewMode } from './tab-model.ts';
+import type { BackgroundTaskAction, CanvasTab, FileTreeNode, FileViewMode } from './tab-model.ts';
 import { useCanvasTabs } from './use-canvas-tabs.tsx';
 import { useOutsideClose } from './use-outside-close.ts';
 
@@ -103,7 +104,7 @@ const NEW_TAB_ITEMS: ReadonlyArray<{
   { kind: 'filetree', label: 'Files', hint: '⌘P', icon: IconFolder },
   { kind: 'browser', label: 'Browser', hint: '⌘T', icon: IconGlobe },
   { kind: 'terminal', label: 'Terminal', icon: IconTerminal },
-  { kind: 'subagent', label: 'Subagents', icon: IconSubagent },
+  { kind: 'subagent', label: 'Background tasks', icon: IconListBullet },
 ];
 
 /** One entry of {@link NEW_TAB_ITEMS}. */
@@ -169,6 +170,17 @@ export interface CanvasTabsHandlers {
    */
   onShowInline?: (tabId: string) => void;
   onSubagentSelect?: (tabId: string, subagentId: string) => void;
+  /**
+   * A Background tasks row's View / Stop / reply / Open log, or the panel's
+   * "Clear finished" (taskId ''). Without it, a subagent row's View falls back
+   * to `onSubagentSelect`.
+   */
+  onBackgroundTask?: (
+    tabId: string,
+    taskId: string,
+    action: BackgroundTaskAction,
+    text?: string,
+  ) => void;
   /** Situation room — a worker node was clicked (route its live stream into
    * the chat area, with the stylized task-briefing bubble leading it). */
   onSituationNodeSelect?: (tabId: string, node: OrgNodeView) => void;
@@ -652,7 +664,7 @@ export function CanvasTabs({
                 </span>
                 <p className="pd-canvas-empty-title">Nothing on the canvas yet</p>
                 <p className="pd-canvas-empty-sub">
-                  Open a file tree, a browser, a terminal, or your subagents.
+                  Open a file tree, a browser, a terminal, or what is running in the background.
                 </p>
                 <div className="pd-canvas-empty-actions">
                   {NEW_TAB_ITEMS.map((item) => (
@@ -1008,9 +1020,15 @@ function DefaultSurface({
       return <ComputerUseSurface feed={tab.macMonitor} />;
     case 'subagent':
       return (
-        <SubagentSurface
-          subagents={tab.subagents ?? []}
-          onSelect={(subagentId) => handlers?.onSubagentSelect?.(id, subagentId)}
+        <BackgroundTasksSurface
+          tasks={tab.backgroundTasks ?? subagentsAsTasks(tab.subagents ?? [])}
+          onAction={(taskId, action, text) => {
+            if (handlers?.onBackgroundTask !== undefined) {
+              handlers.onBackgroundTask(id, taskId, action, text);
+            } else if (action === 'view') {
+              handlers?.onSubagentSelect?.(id, taskId);
+            }
+          }}
         />
       );
     case 'situation':

@@ -35,6 +35,7 @@ import { appIconSrc, useAppIconStore } from './app-icons';
 // renderer-forbidden barrels (the gotcha); `openFileInCanvas` reads via IPC.
 import { openFileInCanvas } from './canvas/file-tabs';
 import { ChainThumbs, type ChainVisual } from './chain-visuals';
+import { cliCommandLabel } from './cli-command-label';
 import {
   modelReadyStage,
   PREFILL_STATUS_KEY,
@@ -43,6 +44,7 @@ import {
   prefillLabel,
   useHarnessStatus,
 } from './harness-status';
+import { RunInBackground } from './RunInBackground';
 import { chainGroups, useHarnessSteps } from './step-groups';
 
 /** When each live chain stopped being the live one, for the life of the
@@ -146,6 +148,7 @@ export function ThreadActivityChain({
   attachments,
   visuals,
   chainStartedAt,
+  onBackgroundCall,
 }: {
   blocks: ActivityBlock[];
   /** Tool result keyed by tool-call id (owner-scoped by the caller). */
@@ -202,6 +205,12 @@ export function ThreadActivityChain({
   visuals?: readonly ChainVisual[];
   /** When the request that began this chain was sent — its first block's message. */
   chainStartedAt?: number;
+  /**
+   * Move a running command to the background (the person's "Run in background").
+   * Only the chat that owns the pi passes it: a subagent's or a corp role's
+   * command belongs to another process.
+   */
+  onBackgroundCall?: (callId: string) => void;
 }): ReactNode {
   const canvas = useCanvasTabs();
   // The folder the TOOLS resolve a relative path against (the chat's working
@@ -440,6 +449,41 @@ export function ThreadActivityChain({
     return step;
   });
 
+  /*
+   * "RUN IN BACKGROUND" ON THE CHAIN'S LIVE LINE (RunInBackground). While a
+   * command runs, the chain is folded to "Running a command 26s ›", so a button
+   * inside it would never be seen: it stands beside that line instead. A plain
+   * shell command only — Bobble's own (`media generate …`) have their own card
+   * and Cancel — and only in the chat that owns the pi.
+   */
+  const backgroundable =
+    onBackgroundCall === undefined
+      ? undefined
+      : blocks.find(
+          (b): b is Extract<ActivityBlock, { type: 'toolCall' }> =>
+            b.type === 'toolCall' &&
+            b.name === 'bash' &&
+            runningToolCalls.includes(b.id) &&
+            cliCommandLabel(
+              typeof b.arguments?.command === 'string' ? b.arguments.command : undefined,
+            ) === null,
+        );
+  const thumbs =
+    visuals !== undefined && visuals.length > 0 ? <ChainThumbs items={visuals} /> : null;
+  const aside =
+    backgroundable !== undefined && onBackgroundCall !== undefined ? (
+      <>
+        <RunInBackground
+          key={backgroundable.id}
+          callId={backgroundable.id}
+          onBackground={onBackgroundCall}
+        />
+        {thumbs}
+      </>
+    ) : (
+      thumbs
+    );
+
   /* Named steps over these rows (the timeline), unless the person keeps every call. */
   const chainView = useSettingsStore((st) => st.settings.chainView);
   const harnessSteps = useHarnessSteps();
@@ -451,9 +495,7 @@ export function ThreadActivityChain({
       steps={steps.map((s) => s.data)}
       {...(groups !== undefined ? { groups } : {})}
       defaultExpanded={false}
-      {...(visuals !== undefined && visuals.length > 0
-        ? { summaryAside: <ChainThumbs items={visuals} /> }
-        : {})}
+      {...(aside !== null ? { summaryAside: aside } : {})}
       /*
        * EXPANDED WHILE THIS CHAIN IS THE LIVE ONE — not for the whole turn.
        *

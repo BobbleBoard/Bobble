@@ -12947,3 +12947,53 @@ button.pd-qcard-face:hover {
   font-size: var(--pd-font-size-footnote);
   line-height: var(--pd-leading-footnote);
 }
+
+/* ── "Run in background" under a command at work (RunInBackground.tsx) ──────
+ * The user (2026-11-27): "add a dedicated button and let the model keep going".
+ * A quiet outlined button in the row's attachment slot, the height of the panel's
+ * row buttons, that appears after three seconds and fades in. */
+.pd-run-in-bg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--pd-border-default);
+  border-radius: 8px;
+  background: var(--pd-bg-raised);
+  color: var(--pd-text-secondary);
+  font: inherit;
+  font-size: var(--pd-font-size-footnote);
+  line-height: 1;
+  cursor: pointer;
+  animation: pd-run-in-bg-in 180ms var(--pd-easing-standard, ease) both;
+}
+.pd-run-in-bg:hover {
+  border-color: var(--pd-border-strong);
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.pd-run-in-bg:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+@keyframes pd-run-in-bg-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-run-in-bg {
+    animation: none;
+  }
+}
+/* On the chain's live line it follows the clock and chevron, rather than
+   standing at the far right where the chain's picture thumbnails go. */
+.pd-chain-aside:has(> .pd-run-in-bg) {
+  gap: 8px;
+  margin-left: 0;
+}
+.pd-chain-aside > .pd-run-in-bg {
+  height: 24px;
+}

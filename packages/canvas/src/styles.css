@@ -1900,6 +1900,386 @@
   color: var(--pd-text-muted);
 }
 
+/* ── Background tasks (background-tasks-surface.tsx) ─────────────────────
+ * The user (2026-11-27): commands and subagents running in the background, "compact
+ * but with good info and easy stop and view buttons". A row is two lines beside a
+ * 28px kind tile: what it is and how long, then its state, one fact and its last
+ * line. View and Stop are 26px and always there; the row's hover only lifts them. */
+
+.pd-bgt {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 10px 16px;
+}
+
+.pd-bgt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+  padding: 0 6px;
+}
+.pd-bgt-summary {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pd-text-secondary);
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pd-bgt-section {
+  margin-top: 6px;
+}
+.pd-bgt-section + .pd-bgt-section {
+  margin-top: 12px;
+}
+.pd-bgt-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 2px;
+  padding: 0 6px;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+  font-weight: var(--pd-font-weight-medium);
+  line-height: 20px;
+}
+.pd-bgt-section[data-section="needs-you"] .pd-bgt-section-head {
+  color: var(--pd-status-warning-fg);
+}
+.pd-bgt-section-count {
+  font-weight: var(--pd-font-weight-regular);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.pd-bgt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pd-bgt-item {
+  border-radius: 10px;
+}
+.pd-bgt-item[data-open="true"] {
+  background: var(--pd-bg-hover);
+}
+
+.pd-bgt-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 8px;
+  border-radius: 10px;
+}
+.pd-bgt-item:not([data-open="true"]) .pd-bgt-row:hover {
+  background: var(--pd-bg-hover);
+}
+
+/* The kind, with the state as a dot on its corner. */
+.pd-bgt-tile {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--pd-bg-inset);
+  color: var(--pd-text-icon, var(--pd-text-secondary));
+}
+.pd-bgt-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-text-ghost);
+  box-shadow: 0 0 0 2px var(--pd-bg-raised);
+}
+.pd-bgt-item:not([data-open="true"]) .pd-bgt-row:hover .pd-bgt-dot,
+.pd-bgt-item[data-open="true"] .pd-bgt-dot {
+  box-shadow: 0 0 0 2px var(--pd-bg-hover);
+}
+.pd-bgt-dot[data-state="running"] {
+  background: var(--pd-accent-primary);
+}
+.pd-bgt-dot[data-state="waiting"] {
+  background: var(--pd-status-warning-solid);
+}
+.pd-bgt-dot[data-state="done"] {
+  background: var(--pd-status-success-solid);
+}
+.pd-bgt-dot[data-state="error"] {
+  background: var(--pd-status-danger-solid);
+}
+
+.pd-bgt-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pd-bgt-line1 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.pd-bgt-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pd-text-primary);
+  font-size: var(--pd-font-size-body);
+  font-weight: var(--pd-font-weight-medium);
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-bgt-title--code {
+  font-family: var(--pd-font-mono);
+  font-size: var(--pd-font-size-code);
+  font-weight: var(--pd-font-weight-regular);
+}
+.pd-bgt-time {
+  flex: none;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+  font-variant-numeric: tabular-nums;
+}
+.pd-bgt-line2 {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+  line-height: 18px;
+  white-space: nowrap;
+}
+.pd-bgt-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--pd-text-secondary);
+}
+.pd-bgt-item[data-state="waiting"] .pd-bgt-state {
+  color: var(--pd-status-warning-fg);
+}
+.pd-bgt-item[data-state="error"] .pd-bgt-state {
+  color: var(--pd-status-danger-fg);
+}
+.pd-bgt-item[data-state="done"] .pd-bgt-state svg {
+  color: var(--pd-status-success-fg);
+}
+.pd-bgt-fact,
+.pd-bgt-last {
+  min-width: 0;
+}
+.pd-bgt-fact {
+  flex: none;
+}
+.pd-bgt-last {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pd-bgt-item[data-kind="command"] .pd-bgt-last {
+  font-family: var(--pd-font-mono);
+  font-size: calc(var(--pd-font-size-caption) - 1px);
+}
+.pd-bgt-fact::before,
+.pd-bgt-last::before {
+  content: "·";
+  margin: 0 6px;
+  color: var(--pd-text-ghost);
+  font-family: var(--pd-font-sans, inherit);
+}
+
+.pd-bgt-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.pd-bgt-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pd-text-muted);
+  cursor: pointer;
+}
+.pd-bgt-row:hover .pd-bgt-btn,
+.pd-bgt-item[data-open="true"] .pd-bgt-btn {
+  color: var(--pd-text-secondary);
+}
+.pd-bgt-btn:hover,
+.pd-bgt-btn[aria-pressed="true"] {
+  background: var(--pd-bg-active);
+  color: var(--pd-text-primary);
+}
+.pd-bgt-btn--slot {
+  pointer-events: none;
+}
+.pd-bgt-btn--stop:hover {
+  background: var(--pd-status-danger-bg);
+  color: var(--pd-status-danger-fg);
+}
+.pd-bgt-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* A command, unfolded: its recent output, a reply box, the log. Indented to
+   the text column (8 + 28 + 10). */
+.pd-bgt-detail-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 8px 10px 46px;
+}
+.pd-bgt-output {
+  max-height: 240px;
+  margin: 0;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--pd-border-subtle);
+  border-radius: 8px;
+  background: var(--pd-bg-raised);
+  color: var(--pd-text-secondary);
+  font-family: var(--pd-font-mono);
+  font-size: calc(var(--pd-font-size-code) - 0.5px);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pd-bgt-reply {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pd-bgt-reply-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--pd-border-default);
+  border-radius: 8px;
+  background: var(--pd-bg-raised);
+  color: var(--pd-text-primary);
+  font: inherit;
+  font-size: var(--pd-font-size-footnote);
+  outline: none;
+}
+.pd-bgt-reply-input:focus {
+  border-color: var(--pd-accent-primary);
+}
+.pd-bgt-item[data-state="waiting"] .pd-bgt-reply-input {
+  border-color: var(--pd-status-warning-border);
+}
+.pd-bgt-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-caption);
+  line-height: 18px;
+}
+.pd-bgt-facts > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-bgt-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pd-text-link, var(--pd-accent-primary));
+  font: inherit;
+  font-size: var(--pd-font-size-caption);
+  cursor: pointer;
+}
+.pd-bgt-link:hover {
+  text-decoration: underline;
+}
+.pd-bgt-more {
+  margin: 4px 0 0 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pd-text-secondary);
+  font: inherit;
+  font-size: var(--pd-font-size-caption);
+  cursor: pointer;
+}
+.pd-bgt-more:hover {
+  color: var(--pd-text-primary);
+}
+
+.pd-bgt-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 24px;
+  text-align: center;
+}
+.pd-bgt-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  background: var(--pd-bg-inset);
+  color: var(--pd-text-muted);
+}
+.pd-bgt-empty-title {
+  margin: 0;
+  color: var(--pd-text-primary);
+  font-size: var(--pd-font-size-body);
+  font-weight: var(--pd-font-weight-medium);
+}
+.pd-bgt-empty-sub {
+  max-width: 260px;
+  margin: 0;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+}
+
 /* ── File surface ────────────────────────────────────────────────────── */
 
 .pd-file {

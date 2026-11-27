@@ -2,6 +2,7 @@ import {
   IconFile,
   IconGlobe,
   IconImage,
+  IconListBullet,
   type IconProps,
   IconSparkles,
   IconTerminal,
@@ -19,7 +20,6 @@ import {
   IconMarkup,
   IconPdf,
   IconSituation,
-  IconSubagent,
 } from '../tab-icons.tsx';
 import type { CanvasTabKind } from './tab-model.ts';
 
@@ -88,10 +88,12 @@ export const CANVAS_TAB_KINDS: Record<CanvasTabKind, CanvasTabKindMeta> = {
   // Office document preview (docx full render / pptx foundation) via DocSurface.
   doc: { kind: 'doc', label: 'Document', icon: IconDoc, live: false, opensInCanvas: true },
   pdf: { kind: 'pdf', label: 'PDF', icon: IconPdf, live: false, opensInCanvas: true },
+  // Background tasks (the user, 2026-11-27): commands kept running as jobs and
+  // subagents, in one list. The kind keeps its old id; only the words changed.
   subagent: {
     kind: 'subagent',
-    label: 'Subagents',
-    icon: IconSubagent,
+    label: 'Background tasks',
+    icon: IconListBullet,
     live: true,
     opensInCanvas: true,
   },

@@ -105,6 +105,7 @@ export interface PiSessionsDeps<S extends SessionSender> {
 type NonSessionChannel =
   | 'pi:child-spawn'
   | 'pi:child-dispose'
+  | 'pi:child-stop'
   | 'pi:child-list'
   | 'pi:report-active-session'
   | 'pi:resume-continue'

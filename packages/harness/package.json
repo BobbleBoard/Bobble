@@ -22,7 +22,8 @@
     "./tools/syntax-check": "./src/tools/syntax-check.ts",
     "./permissions/forbidden": "./src/permissions/forbidden.ts",
     "./presets/capabilities": "./src/presets/capabilities.ts",
-    "./tools/present": "./src/tools/present.ts"
+    "./tools/present": "./src/tools/present.ts",
+    "./tools/job-names": "./src/tools/job-names.ts"
   },
   "pi": {
     "extensions": [

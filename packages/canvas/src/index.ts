@@ -122,6 +122,18 @@ export {
   mockWorkerStreamFor,
   mockWorkerTranscriptAt,
 } from './situation/worker-streams.ts';
+export type {
+  BackgroundSection,
+  BackgroundSectionId,
+  BackgroundTasksSurfaceProps,
+} from './surfaces/background-tasks-surface.tsx';
+export {
+  BackgroundTasksSurface,
+  elapsedWords,
+  orderBackgroundTasks,
+  subagentsAsTasks,
+  taskSummary,
+} from './surfaces/background-tasks-surface.tsx';
 // Surfaces
 export type { BrowserSurfaceProps } from './surfaces/browser-surface.tsx';
 export { BrowserSurface } from './surfaces/browser-surface.tsx';
@@ -275,6 +287,8 @@ export { ProjectPicker } from './tabs/project-picker.tsx';
 export type { CanvasTabKindMeta } from './tabs/tab-kinds.ts';
 export { CANVAS_TAB_KINDS, kindOpensInCanvas } from './tabs/tab-kinds.ts';
 export type {
+  BackgroundTask,
+  BackgroundTaskAction,
   CanvasState,
   CanvasTab,
   CanvasTabKind,

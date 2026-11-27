@@ -62,6 +62,7 @@ import { isResumePrompt } from '../state/session-stopped';
 import { AssistantGroup } from './AssistantGroup';
 import { AttachedFileCard } from './AttachedFileCard';
 import { baseName, splitAttachedFiles } from './attached-files';
+import { backgroundCallCommand } from './background-job';
 import { ClampedText } from './ClampedText';
 import { reportOpen } from './canvas/open-outcome';
 import { AttachmentCard } from './composer/AttachmentCard';
@@ -527,6 +528,14 @@ export function ChatThread() {
   // — exactly like editing + resending that turn (forkAndReprompt), so the response
   // becomes an alternate the BranchSwitcher surfaces. (Previously it called sendPrompt,
   // which appended a DUPLICATE user message instead of branching.)
+  /* "Run in background" under a running command: pi runs an extension command at
+     once, even mid-turn, so the call comes back as a job and the turn goes on. */
+  const backgroundCall = useCallback((callId: string) => {
+    void window.piDesktop
+      ?.invoke('pi:prompt', { message: backgroundCallCommand(callId) })
+      .catch(() => undefined);
+  }, []);
+
   const retryFrom = (firstAssistantId: string) => {
     const idx = messages.findIndex((m) => m.id === firstAssistantId);
     for (let i = idx - 1; i >= 0; i--) {
@@ -1417,6 +1426,7 @@ export function ChatThread() {
                           : {})}
                         renderRecord={renderRecord}
                         onRetry={() => retryFrom(first.id)}
+                        onBackgroundCall={backgroundCall}
                         /* Its loose cards stand in its own foot (nothing below
                            the live chain — AssistantGroup). */
                         {...(cards !== undefined && cards.length > 0

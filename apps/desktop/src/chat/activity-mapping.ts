@@ -23,6 +23,7 @@ import type {
 // (the renderer-barrel gotcha). Same sanctioned deep-path seam
 // `HarnessStatus.tsx`/`composer-bar-logic.ts` use for harness/src.
 import { connectorIconSvg } from '../../../../packages/mcp-lite/src/connector-icons.ts';
+import { backgroundedJob } from './background-job';
 import { type DetectedArtifact, segmentMessageText } from './canvas/artifacts';
 import { pdFileUrl } from './canvas/file-preview';
 import { chartTypeWord, cliCommandLabel } from './cli-command-label';
@@ -1541,6 +1542,22 @@ function mapToolStepData(
             status,
             argsText: command,
             output: str(result?.text),
+          },
+        };
+      }
+      /* A command that became a background job (bash-jobs.ts) says so in its
+         row, and its output is what it printed — not the model's instructions
+         for managing the job, which follow it in the result. */
+      const job = status === 'running' ? null : backgroundedJob(str(result?.text));
+      if (job !== null) {
+        return {
+          data: {
+            kind,
+            label: `Moved to the background · job ${job.id}`,
+            status,
+            detail: command,
+            command,
+            output: job.printed === '' ? '(no output yet)' : job.printed,
           },
         };
       }

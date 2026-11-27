@@ -82,7 +82,7 @@ describe('CanvasTabs', () => {
     const labels = [...container.querySelectorAll('.pd-canvas-menu-anchor .pd-menu-item')].map(
       (n) => n.textContent,
     );
-    expect(labels).toEqual(['Files⌘P', 'Browser⌘T', 'Terminal', 'Subagents']);
+    expect(labels).toEqual(['Files⌘P', 'Browser⌘T', 'Terminal', 'Background tasks']);
     const browser = [...container.querySelectorAll('.pd-menu-item')].find((n) =>
       n.textContent?.includes('Browser'),
     );
@@ -128,7 +128,7 @@ describe('CanvasTabs', () => {
       'Files⌘P',
       'Browser⌘T',
       'Terminal',
-      'Subagents',
+      'Background tasks',
     ]);
     // No `+` control is needed in the empty state (it stays for the tab strip).
     expect(container.querySelector('.pd-canvas-empty .pd-canvas-newtab')).toBeNull();
@@ -217,7 +217,7 @@ describe('CanvasTabs', () => {
     const c = new CanvasController({ idFactory: () => 'sa' });
     c.openTab({
       kind: 'subagent',
-      title: 'Subagents',
+      title: 'Background tasks',
       subagents: [
         { id: 'w1', name: 'Research', step: 'Reading files…', status: 'running' },
         { id: 'w2', name: 'Refactor', step: 'Done', status: 'done' },
@@ -227,12 +227,13 @@ describe('CanvasTabs', () => {
     const { container } = await render(
       <CanvasTabs controller={c} handlers={{ onSubagentSelect }} />,
     );
-    const rows = [...container.querySelectorAll('.pd-subagent-row')];
-    expect(rows.map((r) => r.querySelector('.pd-subagent-name')?.textContent)).toEqual([
+    // Running first, then finished — the panel's order is by state, not by list order.
+    const rows = [...container.querySelectorAll('.pd-bgt-item')];
+    expect(rows.map((r) => r.querySelector('.pd-bgt-title')?.textContent)).toEqual([
       'Research',
       'Refactor',
     ]);
-    await click(rows[0] ?? null);
+    await click(rows[0]?.querySelector('.pd-bgt-main') ?? null);
     expect(onSubagentSelect).toHaveBeenCalledWith('sa', 'w1');
 
     // Live update: pushing new SubagentItem[] via the controller re-renders rows.
@@ -241,7 +242,7 @@ describe('CanvasTabs', () => {
         subagents: [{ id: 'w1', name: 'Research', step: 'Summarizing…', status: 'running' }],
       });
     });
-    const stepText = container.querySelector('.pd-subagent-step')?.textContent;
+    const stepText = container.querySelector('.pd-bgt-last')?.textContent;
     expect(stepText).toBe('Summarizing…');
   });
 
@@ -250,7 +251,7 @@ describe('CanvasTabs', () => {
     const { container } = await render(<CanvasTabs controller={c} />);
     await click(container.querySelector('.pd-canvas-newtab'));
     const subagents = [...container.querySelectorAll('.pd-menu-item')].find((n) =>
-      n.textContent?.includes('Subagents'),
+      n.textContent?.includes('Background tasks'),
     );
     await click(subagents ?? null);
     expect(c.getState().tabs[3]?.kind).toBe('subagent');

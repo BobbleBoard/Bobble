@@ -206,6 +206,7 @@ export function AssistantGroup({
   onRetry,
   loose,
   checklist,
+  onBackgroundCall,
 }: {
   group: AssistantMsg[];
   resultByCallId: Map<string, ToolResultMsg>;
@@ -258,6 +259,8 @@ export function AssistantGroup({
    * finish shows (TurnProblemCard). Absent where a turn cannot be resent.
    */
   onRetry?: () => void;
+  /** Move a running command to the background (only the chat that owns the pi). */
+  onBackgroundCall?: (callId: string) => void;
 }): ReactNode {
   /*
    * A RECONSTRUCTED TRANSCRIPT HAS NO isStreaming, AND THAT READ AS FINISHED.
@@ -904,6 +907,7 @@ export function AssistantGroup({
               {...(onOpenFile !== undefined ? { onOpenFile } : {})}
               {...(inside.size > 0 ? { attachments: inside } : {})}
               {...(visuals.length > 0 ? { visuals } : {})}
+              {...(onBackgroundCall !== undefined ? { onBackgroundCall } : {})}
             />
           );
           /* Always mounted and box-less (`contents`): its children lay out in this

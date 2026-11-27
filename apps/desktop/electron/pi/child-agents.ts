@@ -65,6 +65,8 @@ interface ChildRecord {
   readonly title: string;
   readonly senderId: number;
   readonly bridge: ChildBridge;
+  /** Stop it before it finishes (the Background tasks panel's Stop). */
+  stop?: () => void;
 }
 
 export interface ChildAgents<S extends SessionSender> {
@@ -83,6 +85,12 @@ export interface ChildAgents<S extends SessionSender> {
     timeoutMs: number,
   ): Promise<{ ok: boolean; summary: string; error?: string }>;
   disposeChild(childId: string): { success: boolean; error?: string };
+  /**
+   * The person pressed Stop on a running subagent: its turn is aborted and, for
+   * one the model is waiting on, the model is told it was stopped — never handed
+   * a half-written answer as if it were the finished one.
+   */
+  stopChild(childId: string): { success: boolean; error?: string };
   list(senderId: number): ChildAgentInfo[];
   /** Reap every child owned by a window (called when its WebContents dies). */
   disposeForSender(senderId: number): void;
@@ -229,6 +237,19 @@ export function createChildAgents<S extends SessionSender>(
       title: req.title,
       senderId: sender.id,
       bridge,
+      stop: () => {
+        if (ended) return;
+        ended = true;
+        void bridge.abort().catch(() => undefined);
+        const sofar = summary.trim();
+        settle({
+          ok: false,
+          summary: '',
+          error:
+            'The person stopped this subagent before it finished.' +
+            (sofar === '' ? '' : ` What it had written so far:\n${sofar}`),
+        });
+      },
     });
 
     try {
@@ -281,6 +302,15 @@ export function createChildAgents<S extends SessionSender>(
     return { success: true };
   }
 
+  function stopChild(childId: string): { success: boolean; error?: string } {
+    const record = children.get(childId);
+    if (record === undefined) return { success: false, error: 'no such child agent' };
+    if (record.stop !== undefined) record.stop();
+    else void record.bridge.abort().catch(() => undefined);
+    deps.log.info('child agent stopped by the person', { childId });
+    return { success: true };
+  }
+
   function list(senderId: number): ChildAgentInfo[] {
     return [...children.values()]
       .filter((r) => r.senderId === senderId && r.bridge.alive)
@@ -301,5 +331,14 @@ export function createChildAgents<S extends SessionSender>(
     return [...children.values()].map((r) => r.bridge);
   }
 
-  return { spawn, spawnAndWait, disposeChild, list, disposeForSender, disposeAll, bridges };
+  return {
+    spawn,
+    spawnAndWait,
+    disposeChild,
+    stopChild,
+    list,
+    disposeForSender,
+    disposeAll,
+    bridges,
+  };
 }

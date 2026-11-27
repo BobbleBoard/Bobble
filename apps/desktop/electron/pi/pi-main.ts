@@ -589,6 +589,10 @@ function registerChildAgentIpc(): void {
     guard(event, 'pi:child-dispose');
     return childAgents.disposeChild(req.childId);
   });
+  ipcMain.handle('pi:child-stop', (event, req: PiInvokeMap['pi:child-stop']['request']) => {
+    guard(event, 'pi:child-stop');
+    return childAgents.stopChild(req.childId);
+  });
   ipcMain.handle('pi:child-list', (event) => {
     guard(event, 'pi:child-list');
     return { children: childAgents.list(event.sender.id) };

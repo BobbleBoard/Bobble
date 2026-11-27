@@ -6,8 +6,19 @@
  */
 import { CanvasController } from '@bobble/canvas';
 import type { HarnessSubagentsStatus } from '@bobble/harness';
+import type { JobStatusItem } from '@bobble/harness/tools/job-names';
 import { describe, expect, it, vi } from 'vitest';
-import { applySubagentStatus, parseSubagentStatus, toSubagentItems } from './subagent-routing';
+import {
+  applyBackgroundTasks,
+  applySubagentStatus,
+  backgroundTaskCommand,
+  buildBackgroundTasks,
+  jobIdOf,
+  jobToTask,
+  parseSubagentStatus,
+  type SubagentClock,
+  toSubagentItems,
+} from './subagent-routing';
 
 const status = (subagents: HarnessSubagentsStatus['subagents']): string =>
   JSON.stringify({ subagents } satisfies HarnessSubagentsStatus);
@@ -54,8 +65,9 @@ describe('applySubagentStatus', () => {
     expect(onOpen).toHaveBeenCalledOnce();
     const tab = c.getState().tabs.find((t) => t.key === 'pi:subagents');
     expect(tab?.kind).toBe('subagent');
-    expect(tab?.subagents).toEqual([
-      { id: 'w1', name: 'Research', status: 'running', step: 'Working…' },
+    expect(tab?.title).toBe('Background tasks');
+    expect(tab?.backgroundTasks).toMatchObject([
+      { id: 'w1', kind: 'subagent', title: 'Research', state: 'running', detail: 'Working…' },
     ]);
   });
 
@@ -76,7 +88,7 @@ describe('applySubagentStatus', () => {
     expect(onOpen).not.toHaveBeenCalled();
     expect(c.getState().activeTabId).toBe(otherId); // focus unchanged
     const tab = c.getState().tabs.find((t) => t.key === 'pi:subagents');
-    expect(tab?.subagents?.[0]?.step).toBe('Summarizing…');
+    expect(tab?.backgroundTasks?.[0]?.detail).toBe('Summarizing…');
   });
 
   it('does not reopen a tab the user closed while work is still ongoing', () => {
@@ -96,5 +108,119 @@ describe('applySubagentStatus', () => {
     const active = applySubagentStatus(c, status([{ id: 'w1', name: 'A', status: 'done' }]), 0);
     expect(active).toBe(0);
     expect(c.getState().tabs).toHaveLength(0);
+  });
+});
+
+describe('background tasks: commands and subagents in one tab', () => {
+  const job = (
+    over: Partial<JobStatusItem> & Pick<JobStatusItem, 'id' | 'state'>,
+  ): JobStatusItem => ({
+    callId: `c${over.id}`,
+    command: 'npm run dev',
+    startedAt: 1000,
+    cwd: '/Users/someone/project',
+    tail: 'compiling\nready in 340 ms\n',
+    ...over,
+  });
+  const jobs = (...items: JobStatusItem[]) => JSON.stringify({ jobs: items });
+
+  it('a job becomes a command row with its facts', () => {
+    const t = jobToTask(
+      job({ id: 3, state: 'running', reason: 'server', port: '5173', log: '.logs/npm-3.log' }),
+    );
+    expect(t).toMatchObject({
+      id: 'job:3',
+      kind: 'command',
+      title: 'npm run dev',
+      state: 'running',
+      detail: 'ready in 340 ms',
+      port: '5173',
+      why: 'Moved here: it is a server',
+      where: '~/project',
+      logPath: '/Users/someone/project/.logs/npm-3.log',
+      canStop: true,
+      canInput: true,
+    });
+    expect(jobToTask(job({ id: 4, state: 'running', waiting: true })).state).toBe('waiting');
+    expect(jobToTask(job({ id: 5, state: 'error', exitCode: 1 }))).toMatchObject({
+      state: 'error',
+      facts: ['exit 1'],
+      canStop: false,
+    });
+  });
+
+  it('jobs and subagents share the tab; subagents get a clock', () => {
+    const clock: SubagentClock = new Map();
+    const tasks = buildBackgroundTasks(
+      jobs(job({ id: 1, state: 'running' })),
+      status([{ id: 'w1', name: 'Research', status: 'running' }]),
+      { clock, now: 5000, cleared: new Set(), canStopSubagent: (id) => id === 'w1' },
+    );
+    expect(tasks.map((t) => [t.id, t.kind])).toEqual([
+      ['job:1', 'command'],
+      ['w1', 'subagent'],
+    ]);
+    expect(tasks[1]).toMatchObject({ startedAt: 5000, canStop: true });
+    const later = buildBackgroundTasks(
+      undefined,
+      status([{ id: 'w1', name: 'Research', status: 'done' }]),
+      {
+        clock,
+        now: 9000,
+        cleared: new Set(),
+        canStopSubagent: () => true,
+      },
+    );
+    expect(later[0]).toMatchObject({
+      state: 'done',
+      startedAt: 5000,
+      endedAt: 9000,
+      canStop: false,
+    });
+  });
+
+  it('opens when something starts waiting, even with work already going', () => {
+    const c = new CanvasController();
+    const onOpen = vi.fn();
+    const running = buildBackgroundTasks(jobs(job({ id: 1, state: 'running' })), undefined, {
+      clock: new Map(),
+      now: 0,
+      cleared: new Set(),
+      canStopSubagent: () => false,
+    });
+    // The person closed it while work was going: a plain refresh keeps it closed…
+    let edge = applyBackgroundTasks(c, running, { active: 1, waiting: 0 }, onOpen);
+    expect(c.getState().tabs).toHaveLength(0);
+    // …but a command that starts waiting for an answer brings it back.
+    const waiting = buildBackgroundTasks(
+      jobs(job({ id: 1, state: 'running', waiting: true })),
+      undefined,
+      { clock: new Map(), now: 0, cleared: new Set(), canStopSubagent: () => false },
+    );
+    edge = applyBackgroundTasks(c, waiting, edge, onOpen);
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(edge).toEqual({ active: 1, waiting: 1 });
+  });
+
+  it('cleared rows stay hidden', () => {
+    const tasks = buildBackgroundTasks(jobs(job({ id: 2, state: 'done' })), undefined, {
+      clock: new Map(),
+      now: 0,
+      cleared: new Set(['job:2']),
+      canStopSubagent: () => false,
+    });
+    expect(tasks).toEqual([]);
+  });
+
+  it('a row button becomes a /harness job command', () => {
+    expect(backgroundTaskCommand('job:3', 'stop')).toBe('/harness job stop 3');
+    expect(backgroundTaskCommand('job:3', 'input', 'yes please')).toBe(
+      '/harness job input 3 "yes please"',
+    );
+    expect(backgroundTaskCommand('', 'clear-finished')).toBe('/harness job forget-finished');
+    // A subagent's Stop goes to the app, not the harness.
+    expect(backgroundTaskCommand('w1', 'stop')).toBeNull();
+    expect(jobIdOf('job:12')).toBe(12);
+    expect(jobIdOf('w1')).toBeNull();
   });
 });

@@ -114,6 +114,45 @@ export interface SubagentItem {
 }
 
 /**
+ * One row of the Background tasks surface: a command the harness keeps running
+ * as a job, or a subagent. Pure data; the app maps the harness payloads onto it.
+ */
+export interface BackgroundTask {
+  /** Unique across kinds: `job:3`, or the subagent's id. */
+  id: string;
+  kind: 'command' | 'subagent';
+  /** The command as written, or the subagent's name. */
+  title: string;
+  state: 'queued' | 'running' | 'waiting' | 'done' | 'error' | 'stopped';
+  /** Epoch ms it began; the row's clock counts from here. */
+  startedAt?: number;
+  /** Epoch ms it ended (finished rows show the span). */
+  endedAt?: number;
+  /** One live line: a command's last output, a subagent's current step. */
+  detail?: string;
+  /** The one or two facts that matter for it: "exit 1", "pid 4312". */
+  facts?: string[];
+  /** A port a server among its processes listens on. */
+  port?: string;
+  /** Why it is in the background, in words ("You moved it here"). */
+  why?: string;
+  /** Where it runs (a folder, tildified). */
+  where?: string;
+  /** Recent output, for the unfolded view. */
+  output?: string;
+  /** Its full log, absolute. */
+  logPath?: string;
+  canStop?: boolean;
+  /** Text can be typed into it. */
+  canInput?: boolean;
+  /** View has somewhere to go (a subagent's chat, a command's output). */
+  canView?: boolean;
+}
+
+/** What a Background tasks row asks the app to do. */
+export type BackgroundTaskAction = 'view' | 'stop' | 'input' | 'open-log' | 'clear-finished';
+
+/**
  * A canvas tab. `id` is controller-assigned; `key` is the app-stable upsert key
  * (an artifact id or URL) so re-opening the same artifact focuses its existing
  * tab instead of piling up duplicates. The typed optional fields carry the
@@ -207,8 +246,10 @@ export interface CanvasTab {
   /** Formats offered in the media operation bar's "Download as …" dropdown. */
   downloadFormats?: string[];
 
-  // subagent surface state
+  // subagent surface state (the gallery and older payloads; mapped to tasks)
   subagents?: SubagentItem[];
+  /** The Background tasks surface's rows (the `subagent` tab kind). */
+  backgroundTasks?: BackgroundTask[];
 
   // situation-room surface state: the task's live CoordinationEvent stream
   // (`TaskHandle.events` from the engine bridge, or the scripted mock). The

@@ -130,6 +130,8 @@ export type PiInvokeMap = {
   };
   /** Tear down a child agent's pi instance. */
   'pi:child-dispose': { request: { childId: string }; response: PiCommandAck };
+  /** Stop a running child agent's turn (Background tasks' Stop); its parent is told. */
+  'pi:child-stop': { request: { childId: string }; response: PiCommandAck };
   /** The child agents currently alive for this window (sidebar dropdown data). */
   'pi:child-list': {
     request: undefined;
@@ -245,6 +247,7 @@ export const PI_INVOKE_CHANNELS = [
   'pi:restart',
   'pi:child-spawn',
   'pi:child-dispose',
+  'pi:child-stop',
   'pi:child-list',
   'pi:report-active-session',
   'pi:resume-continue',
