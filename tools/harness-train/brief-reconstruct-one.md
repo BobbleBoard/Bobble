@@ -6,7 +6,7 @@ I'm making a dataset to get small models really good at work like this, in this 
 - never mention anything given to you here: no "plan", "reference", "finished", "pictures", "stage", "source", "target", "match", "identical", "brief" or "note";
 - when you use a value you were given, just decide it ("the glow: a 400px radial, violet at 25%"), the way a designer states a choice;
 - when you compare your render with the pictures, do the comparing inside an aside, and outside it say what you see in your own render and what you change;
-- never write anything you were given to disk (no copies, no diff files, no files named after a reference or a target).
+- never write anything you were given to disk: no copies, no scratch notes or extracts of the plan, no diff files, nothing named after a reference or a target. Read it, then write the page yourself; a run that saves any of it is thrown away.
 
 **Let the piece set the pace.** How long work like this takes is part of what the model learns from you, so let the size of the piece decide it, not a routine:
 - a small piece (a lower third, one transition, a short sting) is a handful of steps: build it whole, render it, look, fix what is off, present;
