@@ -250,7 +250,7 @@ func handleGuideBoxes(_ params: [String: Any]) -> [String: Any] {
 }
 
 /*
- * ONE TARGET'S LAYERS: a ring around it, and a blue arrow tag that points at it
+ * ONE TARGET'S LAYERS: a ring with a soft glow around it, and a blue arrow tag that points at it
  * and bounces toward it.
  *
  * The user (2026-11-26): "a little blue bouncing |=Click Here=> looking button
@@ -264,7 +264,6 @@ func handleGuideBoxes(_ params: [String: Any]) -> [String: Any] {
 final class GuideBoxLayers {
   enum Dir { case right, left, down }
 
-  let halo = CALayer()
   let ring = CALayer()
   /// Placed every frame; holds the bouncing part.
   let tag = CALayer()
@@ -283,20 +282,24 @@ final class GuideBoxLayers {
     let fill = dark
       ? NSColor(srgbRed: 0.36, green: 0.42, blue: 1.0, alpha: 1)
       : NSColor(srgbRed: 0.255, green: 0.322, blue: 0.961, alpha: 1)
-    halo.borderColor = accent.withAlphaComponent(0.28).cgColor
-    halo.borderWidth = 5
-    halo.cornerRadius = 13
-    let breathe = CABasicAnimation(keyPath: "opacity")
-    breathe.fromValue = 0.35
-    breathe.toValue = 1
-    breathe.duration = 0.8
-    breathe.autoreverses = true
-    breathe.repeatCount = .infinity
-    breathe.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-    halo.add(breathe, forKey: "breathe")
     ring.borderColor = accent.cgColor
     ring.borderWidth = 2
     ring.cornerRadius = 9
+    /* A soft glow of the same blue, not a translucent band: the user (2026-11-26)
+       "remove [the] translucent border or make it a very subtle glow instead".
+       The ring's own shadow, centred, breathing gently. */
+    ring.shadowColor = accent.cgColor
+    ring.shadowOffset = .zero
+    ring.shadowRadius = 6
+    ring.shadowOpacity = 0.3
+    let breathe = CABasicAnimation(keyPath: "shadowOpacity")
+    breathe.fromValue = 0.18
+    breathe.toValue = 0.45
+    breathe.duration = 0.9
+    breathe.autoreverses = true
+    breathe.repeatCount = .infinity
+    breathe.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+    ring.add(breathe, forKey: "breathe")
 
     let font = NSFont.systemFont(ofSize: 13, weight: .semibold)
     let size = (label as NSString).size(withAttributes: [.font: font])
@@ -316,7 +319,7 @@ final class GuideBoxLayers {
     bouncer.addSublayer(shape)
     bouncer.addSublayer(text)
     tag.addSublayer(bouncer)
-    for l in [halo, ring, tag, bouncer, shape, text] {
+    for l in [ring, tag, bouncer, shape, text] {
       l.actions = [
         "position": NSNull(), "bounds": NSNull(), "frame": NSNull(), "hidden": NSNull(),
         "path": NSNull(), "transform": NSNull(),
@@ -325,15 +328,14 @@ final class GuideBoxLayers {
   }
 
   func add(to root: CALayer) {
-    for l in [halo, ring, tag] { root.addSublayer(l) }
+    for l in [ring, tag] { root.addSublayer(l) }
   }
 
   func remove() {
-    for l in [halo, ring, tag] { l.removeFromSuperlayer() }
+    for l in [ring, tag] { l.removeFromSuperlayer() }
   }
 
   func setHidden(_ h: Bool) {
-    halo.isHidden = h
     ring.isHidden = h
     tag.isHidden = h
   }
@@ -341,7 +343,6 @@ final class GuideBoxLayers {
   /// Put the ring on `box` and the tag beside it, in the panel's bottom-left space.
   func layout(box: CGRect, width W: CGFloat) {
     ring.frame = box
-    halo.frame = box.insetBy(dx: -4, dy: -4)
     let gap: CGFloat = 8
     let sideW = bodyW + tip
     let d: Dir
