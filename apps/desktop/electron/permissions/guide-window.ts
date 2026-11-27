@@ -49,9 +49,25 @@ export function closeGuide(id?: PermissionId): void {
 
 export function updateGuide(id: PermissionId, s: { state: PermissionState; step: FlowStep }): void {
   if (current === null || current.id !== id || current.win.isDestroyed()) return;
-  void current.win.webContents
+  const win = current.win;
+  void win.webContents
     .executeJavaScript(`window.__pdGuide && window.__pdGuide.update(${JSON.stringify(s)})`, true)
+    .then(() => fitToContent(win))
     .catch(() => undefined);
+}
+
+/** As tall as what it says (the Restart button comes and goes), its bottom edge kept. */
+async function fitToContent(win: BrowserWindow): Promise<void> {
+  if (win.isDestroyed()) return;
+  const h = Number(
+    await win.webContents
+      .executeJavaScript('document.querySelector(".card").getBoundingClientRect().height', true)
+      .catch(() => H),
+  );
+  if (!Number.isFinite(h) || h <= 0 || win.isDestroyed()) return;
+  const b = win.getBounds();
+  const height = Math.min(Math.ceil(h) + 12, 420);
+  win.setBounds({ x: b.x, y: b.y + b.height - height, width: b.width, height });
 }
 
 export function openGuide(id: PermissionId, state: PermissionState, actions: GuideActions): void {
@@ -106,6 +122,7 @@ export function openGuide(id: PermissionId, state: PermissionState, actions: Gui
     .then(() =>
       win.webContents.executeJavaScript(`window.__pdGuide.setup(${JSON.stringify(setup)})`, true),
     )
+    .then(() => fitToContent(win))
     .then(() => {
       if (!win.isDestroyed()) win.showInactive();
     })
@@ -122,7 +139,7 @@ const GUIDE_HTML = `<!doctype html><html><head><meta charset="utf-8">
 :root{--bg:#ffffff;--text:#1c1c1e;--muted:#6b6b70;--line:rgba(0,0,0,.09);--accent:#4152f5;--accent-soft:#e8eafe;--ok:#4152f5;--btn:#1c1c1e;--btn-text:#ffffff;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#1f1f22;--text:#ececee;--muted:#a1a1a7;--line:rgba(255,255,255,.10);--accent:#8f9aff;--accent-soft:#1b1f45;--ok:#8f9aff;--btn:#ececee;--btn-text:#1c1c1e;color-scheme:dark}}
 *{box-sizing:border-box}html,body{margin:0;background:transparent;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Inter",sans-serif;color:var(--text);-webkit-font-smoothing:antialiased;user-select:none;cursor:default}
-.card{position:absolute;inset:6px;background:var(--bg);border-radius:14px;box-shadow:0 0 0 .5px var(--line),0 8px 28px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.08);padding:14px 16px 12px;display:flex;flex-direction:column;gap:8px}
+.card{position:absolute;left:6px;right:6px;top:6px;background:var(--bg);border-radius:14px;box-shadow:0 0 0 .5px var(--line),0 8px 28px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.08);padding:14px 16px 12px;display:flex;flex-direction:column;gap:8px}
 .top{display:flex;align-items:flex-start;gap:10px}
 .title{font-weight:600;font-size:14px;flex:1}
 .x{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;padding:2px 4px;border-radius:6px}
@@ -135,7 +152,7 @@ ol{margin:0;padding-left:18px;color:var(--muted)}li{margin:1px 0}
 .done .dot{animation:none}
 .check{display:none;width:12px;height:12px;flex:none}
 .done .check{display:block}.done .dot{display:none}
-.row{display:flex;gap:6px;margin-top:auto;align-items:center}
+.row{display:flex;gap:6px;margin-top:2px;align-items:center}
 .link{border:0;background:transparent;color:var(--accent);font:inherit;font-size:12px;padding:3px 6px;border-radius:6px}
 .link:hover{background:var(--accent-soft)}
 .primary{margin-left:auto;border:0;background:var(--btn);color:var(--btn-text);font:inherit;font-weight:600;font-size:12.5px;padding:6px 12px;border-radius:8px}
