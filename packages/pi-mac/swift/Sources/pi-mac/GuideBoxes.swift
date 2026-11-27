@@ -65,8 +65,6 @@ final class GuideBoxesController {
     let v = NSView(frame: CGRect(origin: .zero, size: p.frame.size))
     v.wantsLayer = true
     v.layer = root
-    // Top-left origin, so Accessibility frames map straight onto layers.
-    root.isGeometryFlipped = true
     p.contentView = v
     return p
   }()
@@ -239,8 +237,14 @@ final class GuideBoxesController {
       r.ring.isHidden = !shown
       r.pill.isHidden = !shown
       if !shown { continue }
-      let box = CGRect(x: f.minX - o.x, y: f.minY - o.y, width: f.width, height: f.height)
+      /* Accessibility frames are top-left, global; the layers are the panel's
+         own bottom-left space. MEASURED: relying on isGeometryFlipped put the
+         box ~130 pt below its row, because AppKit resets the flag on a
+         layer-backed view, so the flip is done here, explicitly. */
+      let H = root.bounds.height
+      let top = CGRect(x: f.minX - o.x, y: f.minY - o.y, width: f.width, height: f.height)
         .insetBy(dx: -spec.pad, dy: -spec.pad)
+      let box = CGRect(x: top.minX, y: H - top.maxY, width: top.width, height: top.height)
       r.ring.frame = box
       r.halo.frame = box.insetBy(dx: -4, dy: -4)
       let pw = r.pill.bounds.width
@@ -249,13 +253,14 @@ final class GuideBoxesController {
       if px + pw > W - 8 { px = box.minX - pw - 10 }
       if px < 8 {
         px = max(8, box.minX)
-        py = box.maxY + 8
+        py = box.minY - 8 - 24
       }
       r.pill.frame = CGRect(x: px, y: py, width: pw, height: 24)
       if let log = log {
+        // Logged back in top-left global space, to compare with the element's frame.
         let line = String(
           format: "%.4f %@ %.1f %.1f %.1f %.1f\n", t - started, spec.kind, f.minX, f.minY, box.minX + o.x,
-          box.minY + o.y)
+          (H - box.maxY) + o.y)
         log.write(line.data(using: .utf8)!)
       }
     }
