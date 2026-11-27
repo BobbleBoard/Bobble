@@ -35,6 +35,7 @@ import { type JSX, useCallback, useMemo, useRef } from 'react';
 import { ThreadMedia } from '../chat/ThreadMedia';
 import { ModuleCard } from '../media/ModuleCard';
 import { useGenStore } from '../state/gen-store';
+import { chatOrder } from '../state/studio-runs';
 import { AudioEditor } from './editor/audio/AudioEditor';
 import { RunHeader, StudioJob } from './StudioRun';
 import {
@@ -570,9 +571,6 @@ function AudioSimple(): JSX.Element {
         </>
       }
     >
-      {job !== null ? (
-        <StudioJob job={job} variant="audio" model={model} onRevealed={finishReveal} />
-      ) : null}
       {shown.length === 0 && job === null ? (
         <StudioEmpty
           glyph={<GlyphAudio />}
@@ -593,7 +591,7 @@ function AudioSimple(): JSX.Element {
           starters={starters}
         />
       ) : (
-        shown.map((r) => (
+        chatOrder(shown).map((r) => (
           <section key={r.at} className="pd-studio-run">
             <RunHeader
               run={r}
@@ -606,6 +604,11 @@ function AudioSimple(): JSX.Element {
           </section>
         ))
       )}
+      {/* The job at work comes LAST, by the composer: the newest thing is at the
+          foot, as in a chat (D44). */}
+      {job !== null ? (
+        <StudioJob job={job} variant="audio" model={model} onRevealed={finishReveal} />
+      ) : null}
     </StudioShell>
   );
 }

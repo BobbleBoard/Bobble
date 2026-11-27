@@ -28,6 +28,7 @@ import { ThreadMedia } from '../chat/ThreadMedia';
 import { EDIT_STRENGTHS } from '../media/image-edit';
 import { ModuleCard } from '../media/ModuleCard';
 import { useGenStore } from '../state/gen-store';
+import { chatOrder } from '../state/studio-runs';
 import { ImageEditor } from './editor/ImageEditor';
 import { SHAPES, type Shape, SIZES, STYLES } from './image-options';
 import { aspectOf, RunHeader, StudioJob, widthOf } from './StudioRun';
@@ -517,18 +518,6 @@ function ImageSimple(): JSX.Element {
         </>
       }
     >
-      {job !== null ? (
-        <StudioJob
-          job={job}
-          variant="image"
-          /* The JOB's shape, not the knobs': coming back to a room mid-job,
-             the knobs may say something else by then. */
-          aspect={aspectOf(job.size ?? size)}
-          width={widthOf(job.size ?? size)}
-          model={model}
-          onRevealed={finishReveal}
-        />
-      ) : null}
       {runs.length === 0 && job === null ? (
         <StudioEmpty
           glyph={<GlyphImage />}
@@ -543,7 +532,7 @@ function ImageSimple(): JSX.Element {
           starters={handoff.input === null ? starters : editStarters}
         />
       ) : (
-        runs.map((r) => (
+        chatOrder(runs).map((r) => (
           <section key={r.at} className="pd-studio-run">
             <RunHeader
               run={r}
@@ -560,6 +549,20 @@ function ImageSimple(): JSX.Element {
           </section>
         ))
       )}
+      {/* The job at work comes LAST, by the composer: the newest thing is at the
+          foot, as in a chat (D44). */}
+      {job !== null ? (
+        <StudioJob
+          job={job}
+          variant="image"
+          /* The JOB's shape, not the knobs': coming back to a room mid-job,
+             the knobs may say something else by then. */
+          aspect={aspectOf(job.size ?? size)}
+          width={widthOf(job.size ?? size)}
+          model={model}
+          onRevealed={finishReveal}
+        />
+      ) : null}
     </StudioShell>
   );
 }

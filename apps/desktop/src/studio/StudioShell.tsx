@@ -48,6 +48,7 @@ import {
   type DragEvent,
   type JSX,
   type ReactNode,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -235,6 +236,42 @@ export function StudioShell({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  /*
+   * THE NEWEST IS AT THE FOOT, AND THE VIEW FOLLOWS IT (D44, 2026-11-27).
+   *
+   * The results read like a chat now — oldest at the top, the newest and the
+   * job still running last, by the composer — because newest-first under a
+   * bottom composer read as reversed time: a second picture's "Drafting…" card
+   * sat ABOVE the first one, finished ("second image done while first still
+   * going?"). So the column behaves the way the chat's does: it opens at its
+   * foot, follows whatever grows there while you are parked at the foot, lets
+   * go the moment you scroll up, and a run (like a send) takes you back down.
+   */
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const stick = useRef(true);
+  const toFoot = useCallback(() => {
+    const el = scrollRef.current;
+    if (el !== null) el.scrollTop = el.scrollHeight;
+  }, []);
+  useLayoutEffect(() => {
+    toFoot();
+  }, [toFoot]);
+  useEffect(() => {
+    const results = resultsRef.current;
+    if (results === null || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (stick.current) toFoot();
+    });
+    ro.observe(results);
+    return () => ro.disconnect();
+  }, [toFoot]);
+  useEffect(() => {
+    if (!busy) return;
+    stick.current = true;
+    toFoot();
+  }, [busy, toFoot]);
+
   const canDrop = onDropFiles !== undefined;
   return (
     <div
@@ -289,8 +326,15 @@ export function StudioShell({
         sliding under the panel.
       */}
       <div className="pd-studio-main">
-        <ScrollArea className="pd-studio-canvas">
-          <div className="pd-studio-results" data-testid="studio-results">
+        <ScrollArea
+          ref={scrollRef}
+          className="pd-studio-canvas"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+          }}
+        >
+          <div className="pd-studio-results" data-testid="studio-results" ref={resultsRef}>
             {children}
           </div>
         </ScrollArea>

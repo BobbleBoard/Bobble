@@ -23,6 +23,7 @@ import { type JSX, useCallback, useMemo } from 'react';
 import { ThreadMedia } from '../chat/ThreadMedia';
 import { ModuleCard } from '../media/ModuleCard';
 import { useGenStore } from '../state/gen-store';
+import { chatOrder } from '../state/studio-runs';
 import { VideoEditor } from './editor/video/VideoEditor';
 import { aspectOf, RunHeader, StudioJob, widthOf } from './StudioRun';
 import {
@@ -316,17 +317,6 @@ function VideoSimple(): JSX.Element {
         </>
       }
     >
-      {job !== null ? (
-        <StudioJob
-          job={job}
-          variant="video"
-          /* The JOB's shape, not the knobs' — see ImageStudio. */
-          aspect={aspectOf(job.size ?? size)}
-          width={widthOf(job.size ?? size)}
-          model={model}
-          onRevealed={finishReveal}
-        />
-      ) : null}
       {runs.length === 0 && job === null ? (
         <StudioEmpty
           glyph={<GlyphVideo />}
@@ -335,7 +325,7 @@ function VideoSimple(): JSX.Element {
           starters={starters}
         />
       ) : (
-        runs.map((r) => (
+        chatOrder(runs).map((r) => (
           <section key={r.at} className="pd-studio-run">
             <RunHeader
               run={r}
@@ -348,6 +338,19 @@ function VideoSimple(): JSX.Element {
           </section>
         ))
       )}
+      {/* The job at work comes LAST, by the composer: the newest thing is at the
+          foot, as in a chat (D44). */}
+      {job !== null ? (
+        <StudioJob
+          job={job}
+          variant="video"
+          /* The JOB's shape, not the knobs' — see ImageStudio. */
+          aspect={aspectOf(job.size ?? size)}
+          width={widthOf(job.size ?? size)}
+          model={model}
+          onRevealed={finishReveal}
+        />
+      ) : null}
     </StudioShell>
   );
 }

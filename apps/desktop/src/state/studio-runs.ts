@@ -31,6 +31,16 @@ export const useStudioRuns = create<StudioRunsState>((set) => ({
   clear: (modality) => set((s) => ({ runs: { ...s.runs, [modality]: [] } })),
 }));
 
+/**
+ * THE ORDER A ROOM DRAWS ITS RUNS IN: oldest first, as a chat reads (D44,
+ * 2026-11-27). The store keeps the NEWEST FIRST — the editors' "newest run", the
+ * takes lists and the jobs all read `runs[0]` as the latest — so only the
+ * drawing turns round. Pure.
+ */
+export function chatOrder<T>(runs: readonly T[]): T[] {
+  return [...runs].reverse();
+}
+
 /*
  * E2E hook, on the same `?piE2E` opt-in the other stores use: a probe can put a
  * finished run on screen without spending two minutes of GPU to get one. Looking
