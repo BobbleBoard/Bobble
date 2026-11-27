@@ -37,6 +37,7 @@ import { sayIfRaw } from '@bobble/shared';
 import {
   Checkbox,
   Glyph,
+  IconCheck,
   IconChevronRight,
   IconCopy,
   IconFile,
@@ -115,6 +116,24 @@ export function matchesQuery(node: StorageNode, q: string): boolean {
   if (node.name.toLowerCase().includes(needle)) return true;
   if ((node.meta?.label ?? '').toLowerCase().includes(needle)) return true;
   return (node.children ?? []).some((c) => matchesQuery(c, needle));
+}
+
+/**
+ * A child at its parent's own path is the parent, so its children move up.
+ * Main lists the chat models' folder as Models › LLM › "GGUF", where "GGUF" is
+ * the LLM folder itself. Shown as is, the tree had two rows for one folder, and
+ * the pane's Folder line said "Models › GGUF › …" over a path of Models/LLM/….
+ */
+export function foldSamePath(nodes: readonly StorageNode[]): StorageNode[] {
+  return nodes.map((n) => {
+    if (n.children === undefined) return n;
+    const children: StorageNode[] = [];
+    for (const c of foldSamePath(n.children)) {
+      if (c.path === n.path) children.push(...(c.children ?? []));
+      else children.push(c);
+    }
+    return { ...n, children };
+  });
 }
 
 /** Every path under `node`, itself included — what selecting a folder selects. */
@@ -319,7 +338,7 @@ export function StorageView({
       children: overview.support,
       mtime: overview.support.reduce((m, n) => Math.max(m, n.mtime ?? 0), 0),
     };
-    return [...(overview.library.children ?? []), ...overview.features, tools];
+    return foldSamePath([...(overview.library.children ?? []), ...overview.features, tools]);
   }, [overview]);
   const byPath = useMemo(() => {
     const map = new Map<string, StorageNode>();
@@ -429,6 +448,23 @@ export function StorageView({
     .map((p) => byPath.get(p))
     .filter((n): n is StorageNode => n !== undefined);
 
+  // "Show" on a suggestion: open what holds it (its category; in power mode
+  // every folder above it), pick it, and bring its row into view.
+  const showItem = (item: StorageItem): void => {
+    const p = item.node.path;
+    setOpen((o) => {
+      const next = { ...o, [item.category]: true };
+      for (const at of byPath.keys()) if (p.startsWith(`${at}/`)) next[at] = true;
+      return next;
+    });
+    setSelectedPath(p);
+    requestAnimationFrame(() =>
+      listRef.current
+        ?.querySelector(`[data-path="${CSS.escape(p)}"]`)
+        ?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+    );
+  };
+
   const menu = (key: string, entries: MenuEntry[]) => (
     <RowMenu
       open={menuFor === key}
@@ -445,7 +481,7 @@ export function StorageView({
     return (
       <div
         key={item.node.path}
-        className="pd-st-row pd-row-rest"
+        className="pd-st-row"
         data-selected={selected}
         data-testid={`storage-row-${item.node.kind}`}
         data-path={item.node.path}
@@ -560,7 +596,7 @@ export function StorageView({
     return (
       <div key={node.path} data-depth={depth}>
         <div
-          className="pd-st-row pd-row-rest"
+          className="pd-st-row"
           data-depth={depth}
           data-selected={selected}
           data-testid={`storage-row-${node.kind}`}
@@ -602,9 +638,7 @@ export function StorageView({
             aria-pressed={selected}
             data-testid="storage-name"
           >
-            <span className="pd-st-name min-w-0 flex-1 truncate font-mono text-footnote text-text-primary">
-              {node.name}
-            </span>
+            <span className="pd-st-name min-w-0 flex-1 truncate">{node.name}</span>
             {node.hubLinked ? <span className="pd-st-chip">linked</span> : null}
             {node.bytes === 0 && (node.kind === 'model' || node.kind === 'dir') ? (
               <span className="pd-st-chip">empty</span>
@@ -763,7 +797,6 @@ export function StorageView({
               onClick={() => void reveal(overview.libraryRoot)}
               data-testid="storage-reveal-root"
             >
-              <IconFolderOpen size={14} />
               Show in Finder
             </button>
             <button
@@ -816,6 +849,19 @@ export function StorageView({
                   <span className="pd-st-suggest-title">{s.title}</span>
                   <span className="pd-st-suggest-detail">{s.detail}</span>
                 </span>
+                {s.safe || s.items[0] === undefined ? null : (
+                  <button
+                    type="button"
+                    className="pd-model-btn pd-model-btn--quiet"
+                    onClick={() => {
+                      const it = s.items[0];
+                      if (it !== undefined) showItem(it);
+                    }}
+                    data-testid={`storage-suggest-${s.id}-show`}
+                  >
+                    Show
+                  </button>
+                )}
                 <button
                   type="button"
                   className={cx('pd-model-btn', !s.safe && 'pd-model-btn--quiet')}
@@ -824,20 +870,6 @@ export function StorageView({
                 >
                   {s.safe ? 'Clear' : 'Remove…'}
                 </button>
-                {s.safe ? null : (
-                  <button
-                    type="button"
-                    className="pd-disclose"
-                    onClick={() => {
-                      const it = s.items[0];
-                      if (it === undefined) return;
-                      setOpen((o) => ({ ...o, [it.category]: true }));
-                      setSelectedPath(it.node.path);
-                    }}
-                  >
-                    Show
-                  </button>
-                )}
               </div>
             ))}
           </div>
@@ -926,7 +958,13 @@ export function StorageView({
               </>
             ) : null}
           </div>
-          {power ? sortNodes(roots, sort).map((r) => treeRow(r, 0)) : categories.map(categoryBlock)}
+          {(power ? roots.length > 0 : categories.length > 0 && anyMatch) ? (
+            <div className="pd-st-tree" data-testid="storage-tree">
+              {power
+                ? sortNodes(roots, sort).map((r) => treeRow(r, 0))
+                : categories.map(categoryBlock)}
+            </div>
+          ) : null}
           {categories.length === 0 ? (
             <p className="py-4 text-body text-text-secondary" data-testid="storage-empty">
               Nothing downloaded yet. Models you get from Discover show up here.
@@ -1028,7 +1066,7 @@ function Inspector({
         </div>
       </div>
       <div>
-        <div className="pd-display-s text-text-primary" data-testid="inspector-size">
+        <div className="pd-st-figure" data-testid="inspector-size">
           {bytesLabel(node.bytes)}
         </div>
         <div className="text-footnote text-text-muted">on this Mac’s disk</div>
@@ -1098,9 +1136,7 @@ function Inspector({
           {meta?.quant !== undefined || meta?.params !== undefined ? (
             <>
               <dt>Build</dt>
-              <dd>
-                <code>{[meta?.params, meta?.quant].filter(Boolean).join(' · ')}</code>
-              </dd>
+              <dd>{[meta?.params, meta?.quant].filter(Boolean).join(' · ')}</dd>
             </>
           ) : null}
           {tasks.length > 0 ? (
@@ -1124,16 +1160,11 @@ function Inspector({
           <dt>Folder</dt>
           <dd data-testid="inspector-location">{crumbs.join(' › ')}</dd>
           <dt>Path</dt>
-          <dd>
-            <code>{node.path}</code>{' '}
-            <button
-              type="button"
-              className="pd-disclose"
-              aria-label="Copy path"
-              onClick={() => void navigator.clipboard.writeText(node.path).catch(() => {})}
-            >
-              <IconCopy size={12} />
-            </button>
+          <dd className="pd-pane-path">
+            <code title={node.path} data-testid="inspector-path">
+              {tildify(node.path)}
+            </code>
+            <CopyPath path={node.path} />
           </dd>
           {node.hubLinked ? (
             <>
@@ -1144,6 +1175,34 @@ function Inspector({
         </dl>
       ) : null}
     </div>
+  );
+}
+
+/** The path's copy control: a small square glyph button that says "Copied" for a moment. */
+function CopyPath({ path }: { path: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1400);
+    return () => clearTimeout(t);
+  }, [copied]);
+  return (
+    <button
+      type="button"
+      className="pd-st-dots pd-pane-copy pd-focusable"
+      aria-label={copied ? 'Copied' : 'Copy path'}
+      title={copied ? 'Copied' : 'Copy path'}
+      data-copied={copied}
+      data-testid="inspector-copy-path"
+      onClick={() =>
+        void navigator.clipboard
+          .writeText(path)
+          .then(() => setCopied(true))
+          .catch(() => {})
+      }
+    >
+      {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
+    </button>
   );
 }
 

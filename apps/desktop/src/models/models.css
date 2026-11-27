@@ -599,10 +599,29 @@
   color: var(--pd-text-muted);
 }
 
-/* A category: a header row that opens, and its items under it. */
-.pd-st-cat + .pd-st-cat {
-  margin-top: 4px;
+/* The list sits in the same card as the disk and Free up space (the user,
+   2026-11-27: "some parts look way lower quality than others"). Bare on the page,
+   its rows wore the resting wash and read as a stack of grey slabs beside two
+   white cards. In the card they are bare until hovered, and an inset hairline
+   parts one top-level folder (or category) from the next. */
+.pd-st-tree {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid color-mix(in oklab, var(--pd-text-primary) 12%, var(--pd-bg-raised));
+  border-radius: 14px;
+  background: var(--pd-bg-raised);
 }
+.pd-st-tree > [data-depth="0"] + [data-depth="0"]::before,
+.pd-st-tree > .pd-st-cat + .pd-st-cat::before {
+  content: "";
+  display: block;
+  height: 1px;
+  margin: 2px 12px;
+  background: var(--pd-border-subtle);
+}
+
+/* A category: a header row that opens, and its items under it. */
 .pd-st-cat-head {
   display: flex;
   align-items: center;
@@ -673,6 +692,17 @@
 .pd-st-row[data-depth] {
   min-height: 34px;
 }
+.pd-st-row[data-depth="0"] {
+  min-height: 40px;
+}
+/* A folder's name, in the face every other name on the page uses. */
+.pd-st-name {
+  font-size: var(--pd-font-size-body);
+  color: var(--pd-text-primary);
+}
+.pd-st-row[data-depth="0"] .pd-st-name {
+  font-weight: 500;
+}
 /* The ⋯ — a bare glyph with a hover fill, no box; its menu is the universal .pd-menu. */
 .pd-st-more {
   position: relative;
@@ -726,7 +756,7 @@
   background: var(--pd-bg-inset);
 }
 .pd-st-seg-btn {
-  height: 24px;
+  height: 22px;
   padding: 0 10px;
   border: 0;
   border-radius: var(--pd-radius-full);
@@ -794,10 +824,11 @@
   }
 }
 
-/* Power mode's folder tree keeps the coloured, monospace sizes (sizeTone). */
+/* Power mode's folder tree keeps the coloured sizes (sizeTone, the user's
+   2026-09-13 spec), in the page's own face: in monospace bold they read as a
+   debug print beside everything else. */
 .pd-st-tree-size {
-  font-family: var(--pd-font-mono);
-  font-weight: 700;
+  font-weight: 600;
 }
 .pd-st-tree-size[data-tone="green"] {
   color: var(--pd-status-success-fg);
@@ -807,4 +838,36 @@
 }
 .pd-st-tree-size[data-tone="red"] {
   color: var(--pd-status-danger-fg);
+}
+
+/* The pane's size: a figure, in the system face. Fraunces names things (the
+   design language); a number under a system-face title read as a misprint. */
+.pd-st-figure {
+  font-size: 24px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  font-variant-numeric: tabular-nums;
+  color: var(--pd-text-primary);
+}
+/* The path: one wrapping line of code with its copy control beside it. */
+.pd-pane-facts dd.pd-pane-path {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.pd-pane-facts .pd-pane-path code {
+  flex: 0 1 auto;
+  min-width: 0;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.pd-pane-copy {
+  width: 22px;
+  height: 22px;
+  margin-top: -2px;
+  border-radius: 6px;
+}
+.pd-pane-copy[data-copied="true"] {
+  color: var(--pd-status-success-fg);
 }

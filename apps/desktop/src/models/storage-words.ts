@@ -257,7 +257,12 @@ export function storageSuggestions(
           : leftovers.length === 1
             ? 'An empty folder'
             : `${leftovers.length} empty folders`,
-      detail: `${sizeLabel(bytes)} that nothing uses. Safe to remove.`,
+      // Empty folders weigh nothing, and "0 MB that nothing uses" read as a
+      // measuring fault. Say what they are instead.
+      detail:
+        bytes < 1e6 && unfinished === 0
+          ? `Nothing is in ${leftovers.length === 1 ? 'it' : 'them'}. Safe to remove.`
+          : `${sizeLabel(bytes)} that nothing uses. Safe to remove.`,
       items: leftovers,
       bytes,
       safe: true,

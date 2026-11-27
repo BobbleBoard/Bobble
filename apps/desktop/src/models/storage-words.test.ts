@@ -116,6 +116,28 @@ describe('storage in words', () => {
     expect(s[1]?.title).toMatch(/largest model/);
   });
 
+  it('says empty folders hold nothing, not "0 MB"', () => {
+    const empty: StorageOverview = {
+      ...overview,
+      library: n('Models', LIB, 0, 'root', {
+        children: [
+          n('Unsorted', `${LIB}/Unsorted`, 0, 'modality', {
+            children: [
+              n('old', `${LIB}/Unsorted/old`, 0, 'dir'),
+              n('older', `${LIB}/Unsorted/older`, 0, 'dir'),
+            ],
+          }),
+        ],
+      }),
+    };
+    const [s] = storageSuggestions(storageCategories(empty), size);
+    expect(s?.title).toBe('2 empty folders');
+    expect(s?.detail).toBe('Nothing is in them. Safe to remove.');
+    // With an unfinished download among them, the size is worth saying.
+    const [mixed] = storageSuggestions(storageCategories(overview), size);
+    expect(mixed?.detail).toMatch(/that nothing uses/);
+  });
+
   it('searches by friendly name and by folder name', () => {
     const items = storageCategories(overview).flatMap((c) => c.items);
     expect(items.filter((i) => itemMatches(i, 'gemma')).map((i) => i.name)).toEqual([
