@@ -17,19 +17,18 @@ import {
   type IpcMainInvokeEvent,
   ipcMain,
   Notification,
-  shell,
   type WebContents,
 } from 'electron';
 import { isBackgroundMode } from '../background-mode';
 import type { AppEventMap } from '../ipc-contract';
 import { notifyDecision } from '../notify-gate';
+import { startPermission } from '../permissions/permissions-main';
 import { isTrustedIpcEvent } from '../trusted-senders';
-import {
-  MAC_SCREEN_RECORDING_PANE,
-  type MacMonitorAxScene,
-  type MacMonitorControl,
-  type MacMonitorFramePayload,
-  type MacMonitorState,
+import type {
+  MacMonitorAxScene,
+  MacMonitorControl,
+  MacMonitorFramePayload,
+  MacMonitorState,
 } from './mac-monitor-contract';
 import {
   type AxReader,
@@ -344,7 +343,8 @@ export function registerMacMonitorIpc(): void {
       return { ok: true, granted: true };
     }
     try {
-      await shell.openExternal(MAC_SCREEN_RECORDING_PANE);
+      // System Settings with the guide beside it, watching the switch.
+      await startPermission('screen-recording');
       return { ok: true, granted: false };
     } catch (err) {
       log.warn('could not open the Screen Recording pane', { error: String(err) });

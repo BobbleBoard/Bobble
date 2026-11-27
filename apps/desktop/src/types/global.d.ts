@@ -1,5 +1,6 @@
 import type { CanvasController } from '@bobble/canvas';
 import type { PiDesktopBridge } from '../../electron/ipc-contract';
+import type { usePermissionStore } from '../permissions/permission-store';
 import type { useGenStore } from '../state/gen-store';
 import type { useHfStore } from '../state/hf-store';
 import type { useLlmStore } from '../state/llm-store';
@@ -44,6 +45,8 @@ declare global {
     /** E2E hook: accessor for the inference/llm store (drive download +
      * status). Present only when loaded with ?piE2E=1 (see state/llm-store.ts). */
     __llm_store?: () => typeof useLlmStore;
+    /** E2E hook: the permission sheet's store (?piE2E=1, permissions/permission-store.ts). */
+    __perm_store?: () => typeof usePermissionStore;
     __select_model?: (modelId: string) => Promise<void>;
     /** E2E hook: accessor for the transient model-selection/router store (park a
      * `pendingDownload` to drive the auto-download Dialog). Present only with

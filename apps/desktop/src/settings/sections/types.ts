@@ -23,6 +23,7 @@ export type SettingsSection =
   | 'capabilities'
   | 'computer-use'
   | 'quick-panel'
+  | 'permissions'
   | 'devices'
   | 'design'
   | 'experimental';

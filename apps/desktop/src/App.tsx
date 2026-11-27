@@ -16,6 +16,7 @@ import { IntroCard } from './intro/IntroCard';
 import { appNavAllowList } from './nav-allow';
 import { FirstRunTips, resetFirstRunTips } from './onboarding/FirstRunTips';
 import { OnboardingWizard } from './onboarding/OnboardingWizard';
+import { PermissionSheet } from './permissions/PermissionSheet';
 import { lazyRoute } from './RouteBoundary';
 import { type MainView, type RouteContext, useContentRoute } from './routes';
 import { startTaskRunner } from './scheduled/tasks-store';
@@ -457,6 +458,7 @@ export function App() {
               <OnboardingWizard onComplete={() => setGate('ready')} />
               {/* The hands-on page's "Set up now" opens Google's sheet. */}
               <GoogleSetupDialog />
+              <PermissionSheet />
             </>
           ) : view === 'gallery' ? (
             <div className="flex h-full flex-col">
@@ -481,6 +483,8 @@ export function App() {
               <IntroCard />
               <FeatureTipLayer />
               <GoogleSetupDialog />
+              {/* Every macOS permission asks here first (electron/permissions). */}
+              <PermissionSheet />
               <ImageLightbox />
               <HoverPreview />
               {/* The Model hub renders INSIDE the chat shell so the sidebar and

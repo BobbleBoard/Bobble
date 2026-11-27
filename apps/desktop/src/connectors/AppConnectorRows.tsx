@@ -29,6 +29,7 @@ import type { AppleAppsSettings } from '../../electron/settings/features/apple-a
 import type { GoogleWorkspaceSettings } from '../../electron/settings/features/google-workspace-settings';
 import { useAppIconStore } from '../chat/app-icons';
 import { cx } from '../onboarding/cx';
+import { askForPermission } from '../permissions/permission-store';
 import { useSettingsStore } from '../state/settings-store';
 import {
   APPLE_APP_BUNDLES,
@@ -320,11 +321,13 @@ export function AppleAppsRow({
                     variant="ghost"
                     size="sm"
                     onClick={() =>
-                      void window.piDesktop.invoke('apple:open-pane', { pane: 'full-disk-access' })
+                      askForPermission('full-disk-access', {
+                        context: 'read your Messages history',
+                      })
                     }
                     data-testid="apple-open-fda"
                   >
-                    Open System Settings
+                    Turn on
                   </Button>
                 )
               }

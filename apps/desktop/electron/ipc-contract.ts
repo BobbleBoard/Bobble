@@ -77,6 +77,11 @@ import {
   type OfficeEventMap,
   type OfficeInvokeMap,
 } from './office/office-contract';
+import {
+  PERMISSIONS_INVOKE_CHANNELS,
+  type PermissionsEventMap,
+  type PermissionsInvokeMap,
+} from './permissions/permissions-contract';
 import { PI_INVOKE_CHANNELS, type PiEventMap, type PiInvokeMap } from './pi/contract';
 import { PROJECT_INVOKE_CHANNELS, type ProjectInvokeMap } from './project/project-contract';
 import {
@@ -1350,6 +1355,7 @@ export type AppInvokeMap = CoreInvokeMap &
   BlenderInvokeMap &
   GoogleInvokeMap &
   ExplainInvokeMap &
+  PermissionsInvokeMap &
   SkillsInvokeMap &
   ImportInvokeMap &
   GenCatalogInvokeMap &
@@ -1406,6 +1412,7 @@ export const APP_INVOKE_CHANNELS = [
   ...BLENDER_INVOKE_CHANNELS,
   ...GOOGLE_INVOKE_CHANNELS,
   ...EXPLAIN_INVOKE_CHANNELS,
+  ...PERMISSIONS_INVOKE_CHANNELS,
   ...SKILLS_INVOKE_CHANNELS,
   ...IMPORT_INVOKE_CHANNELS,
   ...GEN_CATALOG_INVOKE_CHANNELS,
@@ -1567,6 +1574,7 @@ export type AppEventMap = {
   PiEventMap &
   MemoryEventMap &
   HelpEventMap &
+  PermissionsEventMap &
   TrainingEventMap &
   DevicesEventMap &
   EditorEventMap &

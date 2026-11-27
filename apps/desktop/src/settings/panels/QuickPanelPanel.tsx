@@ -15,6 +15,7 @@ import {
   type QuickAction,
 } from '../../../electron/quick/hotkeys';
 import type { QuickHotkeyStatus, QuickSystemPane } from '../../../electron/quick/quick-contract';
+import { askForPermission } from '../../permissions/permission-store';
 import { useSettingsStore } from '../../state/settings-store';
 import { SettingGroup, SettingRow, SettingSection } from '../parts';
 import { ShortcutRecorder } from '../ShortcutRecorder';
@@ -207,7 +208,7 @@ export function QuickPanelPanel() {
                     variant="secondary"
                     data-testid={`settings-quick-open-${p.key}`}
                     onClick={() =>
-                      void window.piDesktop.invoke('quick:open-system-settings', { pane: p.pane })
+                      askForPermission(p.key === 'screen' ? 'screen-recording' : 'accessibility')
                     }
                   >
                     Open {p.label}

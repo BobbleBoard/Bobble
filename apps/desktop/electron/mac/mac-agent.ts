@@ -45,6 +45,7 @@ import { createLogger } from '@bobble/shared';
 import { app, globalShortcut, ipcMain, screen, systemPreferences } from 'electron';
 import { resolveBundledPackageAsset } from '../app-paths';
 import { isBackgroundMode } from '../background-mode';
+import { askPermission } from '../permissions/permissions-main';
 import { readSettings } from '../settings/settings-main';
 import { isTrustedIpcEvent } from '../trusted-senders';
 import { createAppIconSource } from './app-icon-source';
@@ -470,8 +471,8 @@ async function launchApp(name: string, background = true): Promise<MacLaunchAck>
     // toggle instead of hunting for the right binary. Once per session.
     if (!promptedTcc) {
       promptedTcc = true;
-      lastAccessibilityPromptAt = Date.now();
-      await askForAccessibility();
+      // Bobble's sheet, not macOS's popup: the person reads what it is first.
+      void askPermission('accessibility', { context: `use ${launchedAs}`, waitMs: 600_000 });
     }
     /* Screen Recording alone is enough to FIND the window: the window server
        lists it. Returning here with no pid meant the phantom, the monitor and
@@ -746,31 +747,6 @@ function brakeRefusal(): string | null {
   return `The user pressed Stop, so Mac control is off. Do not retry: say what you had done to ${named} and ask whether to carry on.`;
 }
 
-/**
- * ASK macOS FOR ACCESSIBILITY, AS THE APP THE PERSON WILL SEE IN THE LIST.
- *
- * The installed Bobble never asked: the only request went through the helper,
- * and a request made by a child process does not put "Bobble" in the Privacy &
- * Security list or raise the system's own dialog (the app and the helper are
- * separate TCC clients). `isTrustedAccessibilityClient(true)` is the app asking
- * for itself — the dialog with its "Open System Settings" button — so the grant
- * is made to the thing named Bobble. The helper is asked too, so it is
- * registered if it needs its own entry.
- */
-async function askForAccessibility(): Promise<void> {
-  try {
-    systemPreferences.isTrustedAccessibilityClient(true);
-  } catch (err) {
-    log.warn('accessibility prompt failed', { error: String(err) });
-  }
-  try {
-    tccCache = null;
-    await getHelper().request('promptGrants');
-  } catch {
-    /* the app's own request above is the one that matters */
-  }
-}
-
 /** The acts macOS drops without a word when Accessibility is not granted. */
 const ACT_METHODS: ReadonlySet<MacAgentMethod> = new Set<MacAgentMethod>([
   'click',
@@ -783,11 +759,6 @@ const ACT_METHODS: ReadonlySet<MacAgentMethod> = new Set<MacAgentMethod>([
   'tabNew',
   'tabClose',
 ]);
-
-/** When the system's own prompt was last put up for a missing Accessibility
- * grant: once a few minutes, not once per refused click. */
-let lastAccessibilityPromptAt = 0;
-const ACCESSIBILITY_PROMPT_EVERY_MS = 5 * 60_000;
 
 /**
  * NO ACCESSIBILITY, NO ACT — SAID OUT LOUD.
@@ -806,7 +777,10 @@ const ACCESSIBILITY_PROMPT_EVERY_MS = 5 * 60_000;
  * refusal: a denied answer is re-read each time, so granting it takes effect on
  * the very next act instead of after the status cache expires.
  */
-async function accessibilityRefusal(method: MacAgentMethod): Promise<string | null> {
+async function accessibilityRefusal(
+  method: MacAgentMethod,
+  params: Record<string, unknown>,
+): Promise<string | null> {
   if (!ACT_METHODS.has(method)) return null;
   let status: MacTccStatus;
   try {
@@ -817,16 +791,60 @@ async function accessibilityRefusal(method: MacAgentMethod): Promise<string | nu
     return null; // cannot tell — do not block the act on a failed probe
   }
   if (status.accessibility) return null;
-  if (Date.now() - lastAccessibilityPromptAt > ACCESSIBILITY_PROMPT_EVERY_MS) {
-    lastAccessibilityPromptAt = Date.now();
-    await askForAccessibility();
+  /*
+   * ASK THE PERSON, IN BOBBLE, BEFORE macOS DOES (electron/permissions).
+   *
+   * The user (2026-11-26): every missing permission was a silent failure or a
+   * macOS popup out of nowhere. Now the sheet says what Accessibility lets
+   * Bobble do and what saying no stops; its Continue raises macOS's own dialog
+   * and opens System Settings with a guide. The act waits for the answer, and
+   * goes ahead the moment the switch is on.
+   */
+  const target = typeof params.app === 'string' && params.app !== '' ? params.app : 'that app';
+  const outcome = await askPermission('accessibility', {
+    context: `click and type in ${target}`,
+    waitMs: 180_000,
+  });
+  if (outcome === 'granted') {
+    tccCache = null;
+    return null;
+  }
+  if (outcome === 'declined') {
+    return (
+      'Nothing was clicked or typed: the user chose not to give Bobble the Accessibility permission ' +
+      'just now, and macOS drops every click and keystroke without it. Do not retry and do not ask ' +
+      'again; looking at the app still works. Say what you would have done, so they can do it ' +
+      'themselves or allow it later in Settings › Permissions.'
+    );
   }
   return (
-    'Nothing was clicked or typed: Bobble does not have the Accessibility permission, and macOS ' +
-    'silently drops every click and keystroke an app without it sends. Do not retry — tell the user ' +
-    'to turn Bobble on under System Settings > Privacy & Security > Accessibility (macOS has just ' +
-    'been asked to show it), then carry on. Looking at the app still works.'
+    'Nothing was clicked or typed: Bobble does not have the Accessibility permission yet. Bobble ' +
+    'has asked the user on screen (a sheet in Bobble explains it and opens System Settings for ' +
+    'them). Do not retry now; tell the user you are waiting for it, and carry on once they say it ' +
+    'is on. Looking at the app still works.'
   );
+}
+
+/*
+ * NO PICTURE WITHOUT SCREEN RECORDING — ASKED ONCE, NOT IN THE WAY.
+ *
+ * A look still works from Accessibility's text, so the act is never held for
+ * it; the sheet comes up beside the work, once a run of Bobble, and says what
+ * the pictures add. A grant counts after a restart, which the sheet offers.
+ */
+let askedForScreen = false;
+async function offerScreenRecording(params: Record<string, unknown>): Promise<void> {
+  if (askedForScreen) return;
+  let status: MacTccStatus;
+  try {
+    status = await tccStatus();
+  } catch {
+    return;
+  }
+  if (status.screenRecording) return;
+  askedForScreen = true;
+  const target = typeof params.app === 'string' && params.app !== '' ? params.app : 'the app';
+  void askPermission('screen-recording', { context: `look at ${target}`, waitMs: 600_000 });
 }
 
 async function dispatch(
@@ -837,7 +855,7 @@ async function dispatch(
   if (!isSupportedPlatform()) throw new Error('mac computer-use is macOS-only');
   const refusal = controlRefusal(method);
   if (refusal !== null) throw new Error(refusal);
-  const noAccess = await accessibilityRefusal(method);
+  const noAccess = await accessibilityRefusal(method, requested);
   if (noAccess !== null) throw new Error(noAccess);
   // Before any await: lines on one connection are handled concurrently, and
   // this session's own `driving:false` must not overtake its registration.
@@ -853,6 +871,7 @@ async function dispatch(
     case 'check':
       return getHelper().request('check');
     case 'snapshot': {
+      void offerScreenRecording(params);
       const snap = await snapshotWithOverlay(params);
       // Bobble was in front and skipped: the look's header says so.
       return behindBobble === true ? { ...snap, behindBobble: true } : snap;

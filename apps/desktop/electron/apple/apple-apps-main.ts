@@ -35,6 +35,7 @@ import {
 } from '@bobble/mac-connectors/tool-names';
 import { createLogger, type IpcHandlers, registerIpcHandlers } from '@bobble/shared';
 import { type IpcMain, shell } from 'electron';
+import { startPermission } from '../permissions/permissions-main';
 import { registerPiEnvContributor } from '../pi/pi-env';
 import { appleAppsEnvValue, appleReadOnlyEnvValue } from '../settings/features/apple-apps-settings';
 import { readSettings } from '../settings/settings-main';
@@ -174,6 +175,12 @@ const handlers: IpcHandlers<AppleInvokeMap> = {
       : { accounts: [], error: r.error };
   },
   'apple:open-pane': async (req) => {
+    // Full Disk Access and Automation go through the guided flow: System
+    // Settings with the guide beside it, watching the switch.
+    if ((req.pane === 'full-disk-access' || req.pane === 'automation') && !underProbe()) {
+      await startPermission(req.pane);
+      return { ok: true };
+    }
     const url = PANE_URLS[req.pane];
     if (url === undefined) return { ok: false };
     if (underProbe()) {

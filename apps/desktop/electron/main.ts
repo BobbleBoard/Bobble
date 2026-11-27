@@ -95,6 +95,7 @@ import { registerMemoryIpc } from './memory/memory-main';
 import { registerStoreIpc } from './model-store/store-main';
 import { notifyDecision } from './notify-gate';
 import { registerOfficeIpc } from './office/office-ipc';
+import { registerPermissionsIpc } from './permissions/permissions-main';
 import { createScheduledRunBridge, registerPiIpc } from './pi/pi-main';
 import { registerProjectIpc } from './project/project-main';
 import { registerQuickPanel } from './quick/quick-main';
@@ -1283,6 +1284,10 @@ function registerAppIpc(): void {
   // "What is this?" beside every permission: the small local model explains
   // one permission from its own facts (explain/explain-topic.ts).
   registerExplainIpc(ipcMain, allowSender);
+  // macOS permissions, one way for every surface: Bobble's sheet (what yes gives,
+  // what no stops), then macOS's own dialog on the person's click, then System
+  // Settings with a guide beside it that watches the switch.
+  registerPermissionsIpc(ipcMain, allowSender, { getWindow: () => mainWindow });
 
   // Skills: bundled catalog + install/remove into ~/.pi/agent/skills (the dir
   // the pi engine auto-discovers skills from); copies from app resources.

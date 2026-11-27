@@ -1,0 +1,191 @@
+/**
+ * THE GUIDE BESIDE SYSTEM SETTINGS.
+ *
+ * When macOS sends the person to System Settings, a small panel sits at the
+ * bottom of the screen (above the Dock, over Settings' lower edge) and stays
+ * until the switch is on:
+ *   - which switch, in the pane's own words, and the steps;
+ *   - a live line: "Waiting for Bobble to be switched on…" → "Bobble is on";
+ *   - "Not in the list?" reveals Bobble.app in Finder, to drag in or pick with +;
+ *   - "On, but still not working?" resets a grant made for an older copy of
+ *     Bobble (it shows as on and does nothing) so macOS asks again;
+ *   - for the grants that count only after a restart, "Restart Bobble".
+ *
+ * A non-activating panel: clicking it never takes the keyboard from System
+ * Settings, where the person may be typing their password. The page is a data
+ * URL with no Node and no preload; it talks back through its title, the same
+ * channel the region picker uses (quick/region-overlay.ts).
+ */
+import { BrowserWindow, screen } from 'electron';
+import { type FlowStep, PERMISSIONS, type PermissionId, type PermissionState } from './catalog';
+
+export interface GuideActions {
+  readonly revealApp: () => void;
+  readonly reset: () => void;
+  readonly restart: () => void;
+}
+
+interface Open {
+  readonly id: PermissionId;
+  readonly win: BrowserWindow;
+}
+
+let current: Open | null = null;
+
+const W = 440;
+const H = 256;
+
+export function guideIsOpen(id?: PermissionId): boolean {
+  if (current === null || current.win.isDestroyed()) return false;
+  return id === undefined || current.id === id;
+}
+
+export function closeGuide(id?: PermissionId): void {
+  if (current === null) return;
+  if (id !== undefined && current.id !== id) return;
+  if (!current.win.isDestroyed()) current.win.destroy();
+  current = null;
+}
+
+export function updateGuide(id: PermissionId, s: { state: PermissionState; step: FlowStep }): void {
+  if (current === null || current.id !== id || current.win.isDestroyed()) return;
+  void current.win.webContents
+    .executeJavaScript(`window.__pdGuide && window.__pdGuide.update(${JSON.stringify(s)})`, true)
+    .catch(() => undefined);
+}
+
+export function openGuide(id: PermissionId, state: PermissionState, actions: GuideActions): void {
+  closeGuide();
+  const area = screen.getPrimaryDisplay().workArea;
+  const win = new BrowserWindow({
+    ...(process.platform === 'darwin' ? { type: 'panel' } : {}),
+    x: Math.round(area.x + (area.width - W) / 2),
+    y: Math.round(area.y + area.height - H - 12),
+    width: W,
+    height: H,
+    show: false,
+    frame: false,
+    transparent: true,
+    hasShadow: true,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    focusable: false,
+    acceptFirstMouse: true,
+    backgroundColor: '#00000000',
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
+  win.setAlwaysOnTop(true, 'floating');
+  win.setVisibleOnAllWorkspaces(true, {
+    visibleOnFullScreen: true,
+    skipTransformProcessType: true,
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.on('page-title-updated', (event, title) => {
+    event.preventDefault();
+    const act = /^act:([a-z-]+):\d+$/.exec(title)?.[1];
+    if (act === 'close') closeGuide();
+    else if (act === 'reveal') actions.revealApp();
+    else if (act === 'reset') actions.reset();
+    else if (act === 'restart') actions.restart();
+  });
+  current = { id, win };
+  const info = PERMISSIONS[id];
+  const setup = {
+    pane: info.pane,
+    steps: info.settingsSteps,
+    needsRestart: info.needsRestart,
+    canReset: info.tccService !== null,
+    state,
+  };
+  void win
+    .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(GUIDE_HTML)}`)
+    .then(() =>
+      win.webContents.executeJavaScript(`window.__pdGuide.setup(${JSON.stringify(setup)})`, true),
+    )
+    .then(() => {
+      if (!win.isDestroyed()) win.showInactive();
+    })
+    .catch(() => undefined);
+}
+
+/*
+ * The page. Bobble's look in miniature: the surface, hairline edge and grounded
+ * shadow of its cards, Inter-or-system text, the accent for links and the
+ * monochrome button for the one thing to do, as in the app's sheet. Light and dark follow the Mac.
+ */
+const GUIDE_HTML = `<!doctype html><html><head><meta charset="utf-8">
+<style>
+:root{--bg:#ffffff;--text:#1c1c1e;--muted:#6b6b70;--line:rgba(0,0,0,.09);--accent:#4152f5;--accent-soft:#e8eafe;--ok:#4152f5;--btn:#1c1c1e;--btn-text:#ffffff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#1f1f22;--text:#ececee;--muted:#a1a1a7;--line:rgba(255,255,255,.10);--accent:#8f9aff;--accent-soft:#1b1f45;--ok:#8f9aff;--btn:#ececee;--btn-text:#1c1c1e;color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0;background:transparent;font:13px/1.45 -apple-system,BlinkMacSystemFont,"Inter",sans-serif;color:var(--text);-webkit-font-smoothing:antialiased;user-select:none;cursor:default}
+.card{position:absolute;inset:6px;background:var(--bg);border-radius:14px;box-shadow:0 0 0 .5px var(--line),0 8px 28px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.08);padding:14px 16px 12px;display:flex;flex-direction:column;gap:8px}
+.top{display:flex;align-items:flex-start;gap:10px}
+.title{font-weight:600;font-size:14px;flex:1}
+.x{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;padding:2px 4px;border-radius:6px}
+.x:hover{background:var(--line);color:var(--text)}
+ol{margin:0;padding-left:18px;color:var(--muted)}li{margin:1px 0}
+.status{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;background:var(--accent-soft);font-weight:500}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+.waiting .dot{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
+.done .dot{animation:none}
+.check{display:none;width:12px;height:12px;flex:none}
+.done .check{display:block}.done .dot{display:none}
+.row{display:flex;gap:6px;margin-top:auto;align-items:center}
+.link{border:0;background:transparent;color:var(--accent);font:inherit;font-size:12px;padding:3px 6px;border-radius:6px}
+.link:hover{background:var(--accent-soft)}
+.primary{margin-left:auto;border:0;background:var(--btn);color:var(--btn-text);font:inherit;font-weight:600;font-size:12.5px;padding:6px 12px;border-radius:8px}
+.primary[hidden],.link[hidden]{display:none}
+.note{color:var(--muted);font-size:12px}
+</style></head><body>
+<div class="card">
+  <div class="top"><div class="title" id="title"></div><button class="x" id="close">Hide</button></div>
+  <ol id="steps"></ol>
+  <div class="status waiting" id="status"><span class="dot"></span><svg class="check" viewBox="0 0 12 12"><path d="M2.5 6.4l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="statusText">Waiting for Bobble to be switched on…</span></div>
+  <div class="row">
+    <button class="link" id="reveal">Bobble not in the list?</button>
+    <button class="link" id="reset">On, but still not working?</button>
+    <button class="primary" id="restart" hidden>Restart Bobble</button>
+  </div>
+</div>
+<script>
+(function(){
+  var n=0, cfg=null;
+  function act(a){ document.title='act:'+a+':'+(++n); }
+  document.getElementById('close').onclick=function(){act('close')};
+  document.getElementById('reveal').onclick=function(){
+    act('reveal');
+    document.getElementById('statusText').textContent='Bobble is selected in Finder: drag it into the list, or click + and choose it.';
+  };
+  document.getElementById('reset').onclick=function(){
+    act('reset');
+    document.getElementById('statusText').textContent='Removed the old entry. macOS will ask again; then switch Bobble on.';
+  };
+  document.getElementById('restart').onclick=function(){act('restart')};
+  function render(state, step){
+    var s=document.getElementById('status'), t=document.getElementById('statusText');
+    var on = state==='granted';
+    s.className='status '+(on?'done':'waiting');
+    s.style.color = on ? 'var(--ok)' : '';
+    if(on && step==='restart'){ t.textContent='Bobble is on. It counts once Bobble restarts.'; }
+    else if(on){ t.textContent='Bobble is on. You can close System Settings.'; }
+    document.getElementById('restart').hidden = !(on && step==='restart');
+    document.getElementById('reveal').hidden = on;
+    document.getElementById('reset').hidden = on || !(cfg && cfg.canReset);
+  }
+  window.__pdGuide={
+    setup:function(c){
+      cfg=c;
+      document.getElementById('title').textContent='Switch on Bobble in '+c.pane;
+      var ol=document.getElementById('steps'); ol.innerHTML='';
+      c.steps.forEach(function(x){var li=document.createElement('li'); li.textContent=x; ol.appendChild(li);});
+      render(c.state, c.state==='granted' ? (c.needsRestart?'restart':'done') : 'settings');
+    },
+    update:function(u){ render(u.state, u.step); }
+  };
+})();
+</script></body></html>`;

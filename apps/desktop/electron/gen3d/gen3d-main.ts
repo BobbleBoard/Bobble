@@ -53,6 +53,7 @@ import { guardRun } from '../gen/guardian-main';
 import { weightsPresent } from '../gen/weights-on-shelf';
 import { tieredSpawn } from '../inference/worker-tier';
 import type { AppEventMap } from '../ipc-contract';
+import { startPermission } from '../permissions/permissions-main';
 import { runLibraryMigration } from '../storage/storage-main';
 import { comfyEngineInstalled } from '../studio/studio-main';
 import { DictationSession, transcribe } from './dictation-main';
@@ -66,8 +67,8 @@ import type {
   Gen3dModelInfo,
   Gen3dResolution,
 } from './gen3d-contract';
-import { type ImageJobResult, ImageJobTracker } from './image-jobs';
 import { idolMeshPlan, runIdolMesher } from './idol-mesh';
+import { type ImageJobResult, ImageJobTracker } from './image-jobs';
 import { installRendererHealth, startMemorySampling, stopMemorySampling } from './renderer-health';
 
 const log = createLogger('desktop:gen3d');
@@ -1244,6 +1245,12 @@ const handlers: IpcHandlers<Gen3dInvokeMap & DictationInvokeMap> = {
       return { ok: true };
     }
     try {
+      // The guided flow: macOS's Allow dialog the first time, else System
+      // Settings with the guide beside it.
+      if (process.platform === 'darwin') {
+        await startPermission('microphone');
+        return { ok: true };
+      }
       await shell.openExternal(MIC_PRIVACY_PANE);
       return { ok: true };
     } catch {

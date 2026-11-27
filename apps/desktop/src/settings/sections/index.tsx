@@ -19,6 +19,7 @@ import { enginesSection, experimentalSection, modelsSection } from './experiment
 import { harnessSection } from './harness';
 import { interfaceSection } from './interface';
 import { memorySection } from './memory';
+import { permissionsSection } from './permissions';
 import { personalizationSection } from './personalization';
 import { quickPanelSection } from './quick-panel';
 import { searchSection } from './search';
@@ -36,6 +37,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
   computerUseSection,
   devicesSection,
   quickPanelSection,
+  permissionsSection,
   searchSection,
   connectorsSection,
   capabilitiesSection,

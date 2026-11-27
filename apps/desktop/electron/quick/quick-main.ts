@@ -67,6 +67,7 @@ import {
 } from 'electron';
 import { isBackgroundMode } from '../background-mode';
 import type { AppEventMap } from '../ipc-contract';
+import { startPermission } from '../permissions/permissions-main';
 import { readSettings, subscribeSettings } from '../settings/settings-main';
 import { registerTrustedSender } from '../trusted-senders';
 import type { QuickContext } from './context';
@@ -961,6 +962,12 @@ const handlers: IpcHandlers<QuickInvokeMap> = {
     return { ok: true };
   },
   'quick:open-system-settings': async (req) => {
+    // The guided flow (electron/permissions): macOS's own dialog when it can
+    // still show one, else System Settings with the guide beside it.
+    if (process.platform === 'darwin' && process.env.PI_E2E !== '1') {
+      await startPermission(req.pane);
+      return { ok: true };
+    }
     const ok = await mac.openSystemSettings(req.pane);
     return { ok };
   },
