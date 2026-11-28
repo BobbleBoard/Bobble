@@ -13,6 +13,7 @@
  * installer must gate and never auto-enable for commercial use.
  */
 import type { Backend, ComfyBackendConfig, Modality } from './protocol.js';
+import type { WorkerEnvId } from './worker-command.js';
 
 /** SPDX-ish license id (the ones the round-13 catalog actually uses). */
 export type License =
@@ -46,23 +47,12 @@ export interface MfluxBackendConfig {
    */
   readonly baseModel?: string;
   /**
-   * A BUNDLED mflux BUILD this model runs on instead of the pinned release:
-   * the file name of a wheel in `python/wheels/` (packages/gen-service, shipped
-   * beside worker.py), handed to `uv run --with` in place of `mflux==<pin>`.
-   *
-   * Qwen-Image 2.1 ran on one (the then-unmerged mflux#736 plus a quantized-
-   * encoder patch, `python/mflux-qwen21/`) until mflux 0.24.0 released it
-   * with editing; no model names a wheel now. A wheel and not a git URL, so a
-   * picture never depends on GitHub, a fork or a build backend being
-   * reachable, and the bytes are the tested ones.
-   */
-  readonly wheel?: string;
-  /**
-   * A NEWER mflux RELEASE this model needs, from PyPI, in place of the pin —
-   * the model's own engine, beside the one every other model runs on. Qwen-
-   * Image 2.1 Turbo's `qwen-image-2.1-turbo` base model landed in mflux 0.23.0
-   * (2026-10-16); moving the pin for everyone to reach it would re-test every
-   * other picture model, which is its own job. See {@link mfluxRequirement}.
+   * The mflux RELEASE this model runs on when it is not the pinned 0.18.0:
+   * what its env's lock (`workerEnv`, python/locks/) installs, lean. Qwen-Image
+   * 2.1 Turbo's `qwen-image-2.1-turbo` base model landed in mflux 0.23.0
+   * (2026-10-16), Qwen-Image 2.1's editing in 0.24.0; moving the pin for
+   * everyone would re-test every other picture model, which is its own job.
+   * The catalog test holds each model's lock to this version.
    */
   readonly version?: string;
   /**
@@ -77,9 +67,9 @@ export interface MfluxBackendConfig {
 }
 
 /**
- * The mflux requirement a model runs on when it is not the pinned release: a
- * PyPI version (`mflux==0.23.0`), or undefined for the pin. A bundled wheel is
- * resolved by its caller, which knows where worker.py lives.
+ * The mflux requirement a model runs on when it is not the pinned release
+ * (`mflux==0.23.0`), or undefined for the pin — the line its env's `.in`
+ * names. Installs read the lock, not this.
  */
 export function mfluxRequirement(mflux: MfluxBackendConfig): string | undefined {
   return mflux.version !== undefined ? `mflux==${mflux.version}` : undefined;
@@ -183,8 +173,14 @@ export interface ModalityModel {
    * serialises heavy jobs (one at a time). Light models may run alongside.
    */
   readonly heavy: boolean;
-  /** Extra `uv --with` deps beyond the base backend package (e.g. codecs). */
-  readonly auxDeps?: readonly string[];
+  /**
+   * The module env this model runs in, when it is not its backend's
+   * (worker-command `defaultWorkerEnv`): `image-qwen21` for Qwen-Image 2.1
+   * (mflux 0.24.0), `image-qwen21-turbo` for its Turbo (mflux 0.23.0),
+   * `audio-kokoro` for Kokoro's G2P (spaCy and its English model). Each env is
+   * one hashed lock (python/locks/).
+   */
+  readonly workerEnv?: WorkerEnvId;
   /** mflux wiring (image phase-1 models only). */
   readonly mflux?: MfluxBackendConfig;
   /** ComfyUI wiring (`comfyui`-backed video / music / advanced-image entries). */
@@ -340,6 +336,8 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     runsLocally: true,
     heavy: true, // serial — see the klein entry
     recommended: true,
+    // The port's own build, lean (python/mflux-qwen21/ + python/locks/image-qwen21).
+    workerEnv: 'image-qwen21',
     mflux: {
       kind: 'mflux',
       // Draws, and with --image-paths edits (see THE BUILD above).
@@ -486,7 +484,7 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     runsLocally: true,
     heavy: true,
     recommended: true,
-    auxDeps: ['pillow>=12.3,<13'],
+    workerEnv: 'image-qwen21-turbo',
     mflux: {
       kind: 'mflux',
       command: 'mflux-generate-qwen-2.1',
@@ -540,8 +538,9 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     label: 'Kokoro-82M',
     backend: 'mlx-audio',
     // Correction #7: provenance card is hexgrad/Kokoro-82M, but the resolved
-    // mlx-audio --model must be prince-canuma/Kokoro-82M (+ the misaki[en] G2P
-    // extra, without which the KokoroPipeline import fails).
+    // mlx-audio --model must be prince-canuma/Kokoro-82M, in the env with the
+    // misaki[en] G2P (without it the KokoroPipeline import fails) and spaCy's
+    // English model, locked (python/locks/audio-kokoro).
     repo: 'hexgrad/Kokoro-82M',
     mlxAudioModel: 'prince-canuma/Kokoro-82M',
     license: 'apache-2.0',
@@ -551,9 +550,9 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     runsLocally: true,
     heavy: false,
     recommended: true,
-    auxDeps: ['misaki[en]'],
+    workerEnv: 'audio-kokoro',
     notes:
-      'Fast TTS: tiny (0.3GB) narration presets (no clone), ~1500 words <1min [measured]. Resolved --model = prince-canuma/Kokoro-82M (+ misaki[en] aux). MLX fast-path, NOT ComfyUI.',
+      'Fast TTS: tiny (0.3GB) narration presets (no clone), ~1500 words <1min [measured]. Resolved --model = prince-canuma/Kokoro-82M (its own env: misaki[en] + en_core_web_sm). MLX fast-path, NOT ComfyUI.',
   },
   {
     id: 'moss-ttsd-8b',
@@ -689,7 +688,6 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
      * renderer now captures deterministic PNG frames through an offscreen
      * BrowserWindow — see apps/desktop/electron/gen/hyperframes-still.ts.
      */
-    auxDeps: [],
     reserved: false,
     recommended: true,
     notes:

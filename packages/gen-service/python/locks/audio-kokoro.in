@@ -1,0 +1,5 @@
+# Kokoro: mlx-audio + its G2P (misaki[en]) + the spaCy model the G2P loads (en_core_web_sm).
+# Without the model in the lock, misaki fetches it at synthesis time with `uv pip install`.
+mlx-audio==0.4.5
+misaki[en]==0.9.4
+en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl

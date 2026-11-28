@@ -45,6 +45,7 @@ export {
   SIDECAR_PROBE_TIMEOUT_MS,
   SIDECAR_PYTHON,
   type SidecarArgsConfig,
+  sidecarLockFile,
   sidecarProbeArgs,
   sidecarUvEnv,
 } from './sidecar';

@@ -36,6 +36,7 @@ import type {
   JobRunner,
   ModalityModel,
   VideoJobSpec,
+  WorkerEnvId,
 } from '@bobble/gen-service';
 import { readPngChunks, readPngHead, stillOfApng } from './apng.js';
 import { FRAMES_DIR, frameFileName, secondsFromPrompt } from './hyperframes-still.js';
@@ -45,9 +46,8 @@ import { looksLikeScene } from './hyperframes-templates.js';
 export interface VideoRunOptions {
   readonly onEvent?: (event: GenEvent) => void;
   readonly signal?: AbortSignal;
-  readonly extraWith?: readonly string[];
-  /** The mflux build for an image job (a bundled wheel's path); the uv arm reads it. */
-  readonly mfluxWith?: string;
+  /** The module env of a uv-worker job; the uv arm reads it. */
+  readonly env?: WorkerEnvId;
 }
 
 /**

@@ -1,6 +1,7 @@
 /**
- * GenServiceClient — the Node half of the generation worker. It launches the uv
- * worker ({@link ./worker-command}), streams the job JSON to its stdin, parses
+ * GenServiceClient — the Node half of the generation worker. It makes the job's
+ * module env ready ({@link ./locked-env}), launches worker.py in it
+ * ({@link ./worker-command}), streams the job JSON to its stdin, parses
  * the worker's NDJSON {@link GenEvent}s, and resolves with the produced outputs.
  *
  * The process runtime is injected structurally (`spawnFn`) so it unit-tests in
@@ -12,13 +13,21 @@
 import { spawn as nodeSpawn } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 import { delimiter, join } from 'node:path';
-import { uvEnvCached } from '@bobble/inference/uv-run';
+import { cacheRoot } from '@bobble/inference/paths';
+import {
+  ensureLockedEnv,
+  type LockedEnv,
+  type LockedEnvDeps,
+  type LockedEnvSpec,
+} from './locked-env.js';
 import { type GenEvent, type GenJob, type GenOutput, NdjsonParser } from './protocol.js';
 import {
-  buildWorkerUvArgs,
+  buildWorkerCommand,
+  defaultWorkerEnv,
   resolveWorkerScript,
-  type WorkerUvArgsOptions,
-  workerUvEnv,
+  type WorkerEnvId,
+  workerEnvSpec,
+  workerProcessEnv,
 } from './worker-command.js';
 
 /** Minimal stdin surface (write the job, then close). */
@@ -85,23 +94,34 @@ async function resolveOnPath(
 }
 
 export interface GenServiceClientOptions {
-  /** The `uv` binary path. When unset it is resolved on PATH at first run. */
+  /** The `uv` binary path, for building an env. When unset it is resolved on PATH at first build. */
   readonly uvPath?: string;
   /** Explicit worker.py path (packaged app). Default = bundled `python/worker.py`. */
   readonly workerScript?: string;
-  /** mflux pin passed to `uv --with` (default {@link MFLUX_PIN}). */
-  readonly mfluxPin?: string;
-  readonly python?: string;
-  /** Injectable spawn (tests / a remote transport). Default: local uv spawn. */
+  /** Where the module envs live (default `<support>/gen/envs`). */
+  readonly envsRoot?: string;
+  /** Injectable spawn (tests / a remote transport). Default: a local spawn. */
   readonly spawnFn?: GenSpawnFn;
   /** Injectable uv resolver (tests). Default: PATH probe. */
   readonly resolveUv?: () => Promise<string>;
+  /**
+   * Make the job's env ready (tests inject a fake). Default: {@link ensureLockedEnv},
+   * which builds it from its hashed lock the first time and whenever the lock changes.
+   */
+  readonly ensureEnv?: (spec: LockedEnvSpec, deps: LockedEnvDeps) => Promise<LockedEnv>;
   /**
    * The worker just spawned for a job — its pid is what the app's memory guard
    * stops in place (SIGSTOP) when the machine is tight, and ends if that does
    * not help. Called once per `run`, before the first event.
    */
   readonly onChild?: (jobId: string, child: GenChildProcess) => void;
+  /**
+   * Environment variables for the worker on top of this process's, read at
+   * each job. The app gives the workers its own Hugging Face cache here
+   * (`HF_HOME`): with none, huggingface_hub writes every repo-id download into
+   * the user's `~/.cache/huggingface`, out of Bobble's sight.
+   */
+  readonly workerEnv?: () => Readonly<Record<string, string>>;
 }
 
 export interface RunJobOptions {
@@ -109,20 +129,22 @@ export interface RunJobOptions {
   readonly onEvent?: (event: GenEvent) => void;
   /** Aborts the job and SIGKILLs the worker. */
   readonly signal?: AbortSignal;
-  /** Extra `uv --with` deps for this job's backend (e.g. `mlx-audio`). */
-  readonly extraWith?: readonly string[];
   /**
-   * The mflux build this job runs on, in place of the client's pin: the
-   * absolute path of the model's bundled wheel (catalog `mflux.wheel`, resolved
-   * against worker.py by {@link bundledWheelPath}).
+   * The env this job runs in (catalog `workerEnv`, via {@link workerEnvFor}).
+   * Default: its backend's ({@link defaultWorkerEnv}).
    */
-  readonly mfluxWith?: string;
+  readonly env?: WorkerEnvId;
+}
+
+/** `<support>/gen/envs`: one folder per module env. */
+export function defaultEnvsRoot(): string {
+  return join(cacheRoot(), 'gen', 'envs');
 }
 
 /**
- * Runs generation jobs by spawning the uv worker. One client can run many jobs
- * (each `run()` spawns its own worker); serialization/concurrency is the
- * JobQueue's concern, not the client's.
+ * Runs generation jobs by spawning the worker in its module's env. One client
+ * can run many jobs (each `run()` spawns its own worker); serialization and
+ * concurrency are the JobQueue's concern, not the client's.
  */
 export class GenServiceClient {
   readonly #opts: GenServiceClientOptions;
@@ -142,7 +164,7 @@ export class GenServiceClient {
     const found = await resolveOnPath('uv', process.env.PATH);
     if (found === undefined) {
       throw new Error(
-        'uv is required to run generation models. Install uv (https://docs.astral.sh/uv/) and retry.',
+        'uv is required to install generation models. Install uv (https://docs.astral.sh/uv/) and retry.',
       );
     }
     this.#uvPath = found;
@@ -155,49 +177,35 @@ export class GenServiceClient {
    */
   async run(job: GenJob, options: RunJobOptions = {}): Promise<GenOutput[]> {
     if (isAborted(options.signal)) throw new GenAbortError();
-    const uvPath = await this.#resolveUvPath();
     const workerScript = resolveWorkerScript(this.#opts.workerScript);
-    const argOpts: WorkerUvArgsOptions = {
-      workerScript,
-      /*
-       * THE JOB'S OWN BACKEND, which this had never passed.
-       *
-       * `buildWorkerUvArgs` defaults `backend` to 'mflux', so EVERY job that
-       * reaches the uv worker got an env with mflux in it and nothing else —
-       * correct for image and wrong for every other backend that runs here.
-       * MEASURED, from the Audio Studio: "No module named 'mlx_audio'", after
-       * the identical argv had been confirmed to work by hand. `baseWorkerWith`
-       * has always known the right dep per backend; nobody was asking it.
-       */
-      backend: job.backend,
-      mfluxPin: this.#opts.mfluxPin,
-      ...(options.mfluxWith !== undefined ? { mfluxWith: options.mfluxWith } : {}),
-      python: this.#opts.python,
-      extraWith: options.extraWith,
-    };
-    const spawnFn = this.#opts.spawnFn ?? defaultGenSpawn;
-    const env = { ...process.env, UV_PYTHON_DOWNLOADS: 'automatic' };
     /*
-     * OFFLINE FIRST. uv re-resolves the `--with` packages against PyPI on every
-     * run once its index cache is ten minutes old, so with no network a job
-     * failed before worker.py started — mflux, the wheel and the env all on
-     * disk. A silent `uv run --offline` probe of the job's own env comes first;
-     * everything cached → the worker launches `--offline`, else online as it
-     * always did (uv-run.ts). The probe goes through `spawnFn`, the transport,
-     * so it asks the uv that will run the job.
+     * THE JOB'S OWN ENV. The backend decides it unless the model names its own
+     * (Qwen-Image 2.1's port, Kokoro's G2P). MEASURED long ago, from the Audio
+     * Studio: a TTS job launched in the image env failed with "No module named
+     * 'mlx_audio'" — the env has always been the job's, never a default.
      */
-    const offline = await uvEnvCached(
-      (args) => spawnFn(uvPath, args, { env }),
-      workerUvEnv(argOpts),
-    );
-    // The probe took a moment; an abort inside it must still stop the job.
+    const envId = options.env ?? defaultWorkerEnv(job.backend);
+    const spec = workerEnvSpec(workerScript, envId);
+    const onLine = (text: string): void =>
+      options.onEvent?.({ event: 'log', jobId: job.id, text: `${text}\n` });
+    const env = await (this.#opts.ensureEnv ?? ensureLockedEnv)(spec, {
+      uvPath: () => this.#resolveUvPath(),
+      root: this.#opts.envsRoot ?? defaultEnvsRoot(),
+      onLine,
+    });
+    // The build took a while; an abort inside it must still stop the job.
     if (isAborted(options.signal)) throw new GenAbortError();
-    const args = buildWorkerUvArgs({ ...argOpts, offline });
+    const spawnFn = this.#opts.spawnFn ?? defaultGenSpawn;
+    const processEnv = workerProcessEnv(env.dir, {
+      ...process.env,
+      ...(this.#opts.workerEnv?.() ?? {}),
+    });
+    const launch = buildWorkerCommand({ envDir: env.dir, workerScript });
 
-    return await new Promise<GenOutput[]>((resolve, reject) => {
+    const outputs = await new Promise<GenOutput[]>((resolve, reject) => {
       let child: GenChildProcess;
       try {
-        child = spawnFn(uvPath, args, { env });
+        child = spawnFn(launch.command, launch.args, { env: processEnv });
       } catch (err) {
         reject(err instanceof Error ? err : new Error(String(err)));
         return;
@@ -298,5 +306,6 @@ export class GenServiceClient {
         settle(() => reject(err instanceof Error ? err : new Error(String(err))));
       }
     });
+    return outputs;
   }
 }

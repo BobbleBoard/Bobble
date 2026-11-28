@@ -54,17 +54,17 @@ describe('makeGenRunner', () => {
     expect(gen.calls.map((j) => j.id)).toEqual(['j-img']);
   });
 
-  it('forwards onEvent / signal / extraWith through to the selected runner', async () => {
+  it('forwards onEvent / signal / env through to the selected runner', async () => {
     const comfy = fakeRunner('comfy');
     const gen = fakeRunner('gen');
     const runner = makeGenRunner({ comfy, gen });
     const controller = new AbortController();
     const onEvent = vi.fn();
 
-    await runner(comfyJob, { onEvent, signal: controller.signal, extraWith: ['x'] });
+    await runner(comfyJob, { onEvent, signal: controller.signal, env: 'audio' });
     expect(comfy.run).toHaveBeenCalledWith(
       comfyJob,
-      expect.objectContaining({ onEvent, signal: controller.signal, extraWith: ['x'] }),
+      expect.objectContaining({ onEvent, signal: controller.signal, env: 'audio' }),
     );
   });
 

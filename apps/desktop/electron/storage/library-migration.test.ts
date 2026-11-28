@@ -67,6 +67,36 @@ describe('where the weights on this Mac go', () => {
     expect(hubShelfFor('someone/unknowable')).toBe('Unsorted');
   });
 
+  it('takes the catalog’s shelf for the image and voice workers’ repos over the name’s guess', () => {
+    // Kokoro names no task: by name alone it is Unsorted.
+    expect(hubShelfFor('prince-canuma/Kokoro-82M')).toBe('Unsorted');
+    const plan = planLibraryMigration(
+      snap({
+        hubEntries: [
+          'models--prince-canuma--Kokoro-82M',
+          'models--RunPod--FLUX.2-klein-4B-mflux-4bit',
+        ],
+        hubShelfByRepo: {
+          'prince-canuma/kokoro-82m': 'Audio/Speech',
+          'runpod/flux.2-klein-4b-mflux-4bit': 'Image/Generation',
+        },
+      }),
+    );
+    expect(plan.moves.map((m) => [m.from, m.to, m.linkBack])).toEqual([
+      [
+        '/c/gen3d/hf/hub/models--prince-canuma--Kokoro-82M',
+        '/L/Audio/Speech/prince-canuma__kokoro-82m',
+        true,
+      ],
+      [
+        '/c/gen3d/hf/hub/models--RunPod--FLUX.2-klein-4B-mflux-4bit',
+        '/L/Image/Generation/runpod__flux.2-klein-4b-mflux-4bit',
+        true,
+      ],
+    ]);
+    expect(plan.unsorted).toEqual([]);
+  });
+
   it('plans every move with the engines’ view kept: hub and 3D repos link back, GGUFs do not', () => {
     const plan = planLibraryMigration(
       snap({

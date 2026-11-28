@@ -1,0 +1,2 @@
+# The mlx-audio speech models (Qwen3-TTS, MOSS-TTSD). 0.4.5 is the release that ships them.
+mlx-audio==0.4.5

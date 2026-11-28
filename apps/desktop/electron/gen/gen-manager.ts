@@ -34,7 +34,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   activeModels,
-  bundledWheelPath,
   ComfyClient,
   default3dModel,
   defaultGenSpawn,
@@ -51,10 +50,9 @@ import {
   MODALITY_CATALOG,
   type ModalityModel,
   type ModelFinish,
-  mfluxRequirement,
   modelsForModality,
   previewCostGB,
-  resolveWorkerScript,
+  workerEnvFor,
 } from '@bobble/gen-service';
 import {
   type ComposeMotionParams,
@@ -75,6 +73,7 @@ import { createLogger, registerIpcHandlers } from '@bobble/shared';
 import { type IpcMain, type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { bobbleDir, GENERATED_DIR, slug, uniqueName } from '../bobble-paths';
 import { tierChild } from '../inference/worker-tier';
+import { holdHubRepos, runLibraryMigration } from '../storage/storage-main';
 import {
   type AssetConsent,
   type EnsureAssetFn,
@@ -85,6 +84,7 @@ import { audioOutputName, buildAudioJob, defaultAudioModel } from './audio-dispa
 import { type ComfyInstallManager, GPL_CONSENT_DISCLOSURE } from './comfy-install';
 import { askDecisionModel, stopDecisionServer, warmDecisionModel } from './decision-model';
 import { surfaceModalityCatalog } from './gen-catalog-dto';
+import { hubReposOf } from './gen-hub-repos';
 import type {
   GenCatalogInvokeMap,
   GenEventMap,
@@ -115,6 +115,7 @@ import {
   makeVideoAwareRunner,
 } from './video-dispatch';
 import { preparedDir } from './weights-on-shelf';
+import { adoptUserHubCopies, genWorkerHfEnv } from './worker-hf';
 
 const log = createLogger('desktop:gen');
 
@@ -424,7 +425,41 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
     onChild: (jobId, child) => {
       if (child.pid !== undefined) workerPids.set(jobId, child.pid);
     },
+    // Bobble's Hugging Face cache, not the user's (worker-hf.ts).
+    workerEnv: () => genWorkerHfEnv(),
   });
+  /*
+   * WHAT A JOB DOWNLOADED GOES ON ITS SHELF when the job ends — the step a
+   * finished 3D download takes (gen3d-main). A repo-id model the worker fetched
+   * lands in the workers' hub cache as a folder; the migration moves it onto
+   * its library shelf and leaves a link behind, so Manage Storage lists it and
+   * the next job reads it through the link. While the job runs its repos are
+   * held, so a migration started by anything else leaves them alone.
+   */
+  const shelvingClient = {
+    run: async (job: GenJob, runOpts: Parameters<GenServiceClient['run']>[1]) => {
+      const modelId = job.image?.modelId ?? job.audio?.modelId;
+      const model = modelId === undefined ? undefined : getModel(modelId);
+      const repos = model === undefined ? [] : hubReposOf(model);
+      const release = holdHubRepos(repos);
+      try {
+        // A copy the old leak left in the user's own cache is cloned in, not fetched again.
+        const adopted = await adoptUserHubCopies(repos, {
+          onSkip: (repo, reason) =>
+            log.info('gen: not cloned from the user’s cache', { repo, reason }),
+        });
+        if (adopted.length > 0) log.info('gen: cloned from the user’s cache', { repos: adopted });
+        return await client.run(job, runOpts);
+      } finally {
+        release();
+        try {
+          runLibraryMigration();
+        } catch (err) {
+          log.warn('gen: could not shelve what the job downloaded', { error: String(err) });
+        }
+      }
+    },
+  };
   // Video routes to a persistent ComfyUI server (LTX/Wan) or the Node HyperFrames
   // runner — never the uv worker. Both default to a clear "not configured" error
   // until their runtimes install; image (mflux) still runs on the uv `client`.
@@ -454,7 +489,7 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
   const extractPoster = opts.extractPosterFrame ?? defaultExtractPosterFrame;
   const jobQueue = new JobQueue({
     maxConcurrent: opts.maxConcurrent ?? 2,
-    runner: makeVideoAwareRunner({ comfy, hyperframes, fallback: client }),
+    runner: makeVideoAwareRunner({ comfy, hyperframes, fallback: shelvingClient }),
     ...(opts.heavyAllowed !== undefined ? { heavyAllowed: opts.heavyAllowed } : {}),
   });
 
@@ -883,23 +918,9 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         heavy: model.heavy,
         footprintGB,
         onEvent,
-        // The model's own mflux build, when it ships one (the Qwen-Image 2.1
-        // port): a wheel beside worker.py, in place of the pinned release — or
-        // the newer PyPI release it needs (Qwen-Image 2.1 Turbo, mflux 0.23).
-        ...(model.mflux?.wheel !== undefined
-          ? {
-              mfluxWith: bundledWheelPath(
-                resolveWorkerScript(opts.workerScript),
-                model.mflux.wheel,
-              ),
-            }
-          : model.mflux !== undefined && mfluxRequirement(model.mflux) !== undefined
-            ? { mfluxWith: mfluxRequirement(model.mflux) as string }
-            : {}),
-        // What that build needs beside it (Turbo: Pillow below 13).
-        ...(model.mflux !== undefined && model.auxDeps !== undefined && model.auxDeps.length > 0
-          ? { extraWith: model.auxDeps }
-          : {}),
+        // The model's own env when it has one (Qwen-Image 2.1 on mflux 0.24,
+        // its Turbo on 0.23), else the image module's (python/locks/).
+        env: workerEnvFor(model.backend, model),
       });
       // Stopped while queued or running: the queue's own cancel.
       stop.addEventListener('abort', () => jobQueue.cancel(jobId), { once: true });
@@ -1025,17 +1046,12 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         footprintGB: jobFootprintGB(model, width * height),
         onEvent,
         /*
-         * THE MODEL'S OWN EXTRA DEPENDENCIES.
-         *
-         * MEASURED: the Audio Studio's first real run died with "mlx-audio TTS
-         * exited with code 1". Kokoro's catalogue entry carries
-         * `auxDeps: ['misaki[en]']` — its G2P front-end, without which the
-         * KokoroPipeline import fails — and nothing was passing it to the uv
-         * env. The queue has taken `extraWith` all along; no caller used it.
+         * THE MODEL'S OWN ENV. MEASURED: the Audio Studio's first real run died
+         * with "mlx-audio TTS exited with code 1" — Kokoro needs its G2P
+         * (misaki[en]), which the plain audio env does not carry. Kokoro names
+         * its env in the catalogue (`workerEnv: 'audio-kokoro'`).
          */
-        ...(model.auxDeps !== undefined && model.auxDeps.length > 0
-          ? { extraWith: model.auxDeps }
-          : {}),
+        env: workerEnvFor(model.backend, model),
       });
       // Stopped while queued or running: the queue's own cancel.
       stop.addEventListener('abort', () => jobQueue.cancel(jobId), { once: true });
@@ -1212,17 +1228,12 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         footprintGB: jobFootprintGB(model),
         onEvent,
         /*
-         * THE MODEL'S OWN EXTRA DEPENDENCIES.
-         *
-         * MEASURED: the Audio Studio's first real run died with "mlx-audio TTS
-         * exited with code 1". Kokoro's catalogue entry carries
-         * `auxDeps: ['misaki[en]']` — its G2P front-end, without which the
-         * KokoroPipeline import fails — and nothing was passing it to the uv
-         * env. The queue has taken `extraWith` all along; no caller used it.
+         * THE MODEL'S OWN ENV. MEASURED: the Audio Studio's first real run died
+         * with "mlx-audio TTS exited with code 1" — Kokoro needs its G2P
+         * (misaki[en]), which the plain audio env does not carry. Kokoro names
+         * its env in the catalogue (`workerEnv: 'audio-kokoro'`).
          */
-        ...(model.auxDeps !== undefined && model.auxDeps.length > 0
-          ? { extraWith: model.auxDeps }
-          : {}),
+        env: workerEnvFor(model.backend, model),
       });
       // Stopped while queued or running: the queue's own cancel.
       stop.addEventListener('abort', () => jobQueue.cancel(jobId), { once: true });

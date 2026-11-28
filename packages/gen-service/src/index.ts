@@ -36,7 +36,7 @@ export type {
   GenWritable,
   RunJobOptions,
 } from './client.js';
-export { defaultGenSpawn, GenAbortError, GenServiceClient } from './client.js';
+export { defaultEnvsRoot, defaultGenSpawn, GenAbortError, GenServiceClient } from './client.js';
 export type {
   ComfyClientDeps,
   ComfyRunOptions,
@@ -75,6 +75,17 @@ export type {
   JobStatus,
 } from './job-queue.js';
 export { JobQueue } from './job-queue.js';
+export type { LockedEnv, LockedEnvDeps, LockedEnvSpec } from './locked-env.js';
+export {
+  ensureLockedEnv,
+  envBuildSteps,
+  envIsCurrent,
+  envPython,
+  envStamp,
+  lockedEnvDir,
+  pruneLockedEnvs,
+  STAMP_FILE,
+} from './locked-env.js';
 // OmniSVG — text/image → SVG through the app's own llama-server. Pure halves:
 // the request/reply shape and the token → SVG decoder (checked byte-for-byte
 // against the authors' decoder). The process that runs the server is the app's.
@@ -135,31 +146,24 @@ export {
   VFIG_FIGURE_PROMPT,
   vfigEditText,
 } from './vfig-request.js';
-export type {
-  EnvWarmOptions,
-  MfluxSaveOptions,
-  WorkerUvArgsOptions,
-} from './worker-command.js';
+export type { MfluxSaveOptions, WorkerEnvId } from './worker-command.js';
 export {
-  backendUvFlags,
-  baseWorkerWith,
-  buildEnvWarmArgs,
-  buildMfluxSaveArgs,
-  buildPreparedScriptArgs,
-  buildWorkerUvArgs,
+  buildMfluxSaveCommand,
+  buildPreparedScriptCommand,
+  buildWorkerCommand,
   bundledMlxVlmWheel,
   bundledWheelPath,
   DEFAULT_PYTHON_VERSION,
+  defaultWorkerEnv,
   GEN_WORKER_PATH_ENV,
-  MFLUX_PILLOW_CEILING,
-  MFLUX_PIN,
-  MLX_AUDIO_PIN,
+  isWorkerEnvId,
+  locksDir,
   MLX_VLM_COMMIT,
   MLX_VLM_RESOLVED_BEFORE,
   MLX_VLM_WHEEL,
-  mfluxPillowCeiling,
-  mfluxSaveUvEnv,
   resolveWorkerScript,
-  warmUvEnv,
-  workerUvEnv,
+  WORKER_ENV_IDS,
+  workerEnvFor,
+  workerEnvSpec,
+  workerProcessEnv,
 } from './worker-command.js';

@@ -3,12 +3,11 @@
  * bound to this Mac: where a module's marker lives, how each one is put there,
  * and how its progress reaches the window.
  *
- *   image  uv (the app's own pinned copy when none is on PATH) + the mflux
- *          environment, warmed by running one line of python through the SAME
- *          `uv run --with …` the worker uses — uv downloads every package first.
- *          Offline first, like every `uv run --with` here (inference uv-run.ts):
- *          an env already in uv's cache warms `--offline`, with no network.
- *   audio  the same, for mlx-audio.
+ *   image  uv (the app's own pinned copy when none is on PATH) + the image
+ *          module's envs, each built from its hashed lock (gen-service
+ *          locked-env.ts, python/locks/) — the very envs the jobs run in.
+ *          Offline first: an env uv's cache can supply installs with no network.
+ *   audio  the same, for the speech models (mlx-audio, and Kokoro's own).
  *   comfy  the ComfyUI engine (inference/engines-main), the thing Settings ›
  *          Engines installs; video, music and sound effects run on it.
  *   3d     the 3D sidecar (gen3d-main), whose first start is its install.
@@ -31,23 +30,24 @@ import {
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
-  buildEnvWarmArgs,
-  buildMfluxSaveArgs,
-  buildPreparedScriptArgs,
-  bundledWheelPath,
+  buildMfluxSaveCommand,
+  buildPreparedScriptCommand,
+  defaultEnvsRoot,
   defaultImageModel,
-  type EnvWarmOptions,
+  ensureLockedEnv,
   getModel,
-  type MfluxSaveOptions,
   MODALITY_CATALOG,
   type ModalityModel,
-  mfluxRequirement,
-  mfluxSaveUvEnv,
+  pruneLockedEnvs,
   resolveWorkerScript,
   type WeightFile,
-  warmUvEnv,
+  WORKER_ENV_IDS,
+  type WorkerEnvId,
+  workerEnvFor,
+  workerEnvSpec,
+  workerProcessEnv,
 } from '@bobble/gen-service';
-import { cacheRoot, uvEnvCached } from '@bobble/inference';
+import { cacheRoot } from '@bobble/inference';
 import {
   downloadRepo,
   readManifest,
@@ -86,6 +86,7 @@ import {
   weightsMeta,
   weightsPresent,
 } from './weights-on-shelf';
+import { genWorkerHfEnv } from './worker-hf';
 
 const log = createLogger('desktop:gen-modules');
 
@@ -157,8 +158,6 @@ async function installPrepared(
     },
   });
 
-  const uv = await ensureUv({});
-  const workerScript = resolveWorkerScript(deps.workerScript);
   const dest = preparedDir(model);
   // A half-written folder from an interrupted save is redone, not trusted. A
   // model's own script writes beside the folder and swaps it in at the end, so
@@ -166,30 +165,31 @@ async function installPrepared(
   if (prepared.script === undefined && existsSync(dest) && !preparedPresent(model))
     rmSync(dest, { recursive: true, force: true });
   mkdirSync(path.dirname(dest), { recursive: true });
+  report('Getting the conversion ready…', 0.95);
+  // The model's own env (its mflux build), the one its pictures run in.
+  const env = await ensureModuleEnv(workerEnvFor(model.backend, model), deps, (line) =>
+    report(line, 0.95),
+  );
   report(`Converting to ${prepared.bits}-bit for MLX — a minute or two, once…`, 0.95);
-  // The mflux the conversion runs under is the one the model runs on: its
-  // bundled wheel, or the PyPI release it names (Qwen-Image 2.1: 0.24.0).
-  const mfluxWith =
-    mflux.wheel !== undefined
-      ? bundledWheelPath(workerScript, mflux.wheel)
-      : mfluxRequirement(mflux);
-  const save: MfluxSaveOptions = {
-    ...(mfluxWith !== undefined ? { mfluxWith } : {}),
-    model: release.dir,
-    ...(mflux.baseModel !== undefined ? { baseModel: mflux.baseModel } : {}),
-    bits: prepared.bits,
-    dest,
-  };
-  const offline = await uvCached(uv.uvPath, mfluxSaveUvEnv(save));
-  const args =
+  // The conversion runs in the model's own env — the mflux its pictures run on
+  // (Qwen-Image 2.1: 0.24.0) — as `mflux-save`, or as the model's own script.
+  const workerScript = resolveWorkerScript(deps.workerScript);
+  const save =
     prepared.script !== undefined
-      ? buildPreparedScriptArgs({
-          ...save,
-          offline,
+      ? buildPreparedScriptCommand(env, {
           script: path.join(path.dirname(workerScript), prepared.script),
+          model: release.dir,
+          dest,
         })
-      : buildMfluxSaveArgs({ ...save, offline });
-  await runUv(uv.uvPath, args, (line) => report(line, 0.97));
+      : buildMfluxSaveCommand(env, {
+          model: release.dir,
+          ...(mflux.baseModel !== undefined ? { baseModel: mflux.baseModel } : {}),
+          bits: prepared.bits,
+          dest,
+        });
+  await runProcess(save.command, save.args, workerProcessEnv(env, hfSpawnEnv()), (line) =>
+    report(line, 0.97),
+  );
   if (!preparedPresent(model)) {
     throw new Error(`the conversion finished but ${dest} is not a complete model`);
   }
@@ -312,65 +312,61 @@ async function installWeights(
 }
 
 /**
- * The envs a uv-worker module warms — for `image`, one per mflux build the
- * catalog's image models run on: the pinned release, and the bundled wheel of
- * any model that ships its own (Qwen-Image 2.1's port). Same packages for the
- * most part; uv hardlinks them, so the second is quick.
+ * The envs a module installs: every env a live (non-reserved) model of the
+ * module runs in — for `image` the lean mflux 0.18.0 env and Qwen-Image 2.1's
+ * port; for `audio` the mlx-audio env and Kokoro's. Built from their locks
+ * (python/locks/), the same envs the jobs run in.
  */
-function warmSpecs(id: 'image' | 'audio', deps: GenModulePortsDeps): EnvWarmOptions[] {
-  if (id === 'audio') return [{ backend: 'mlx-audio' }];
-  const workerScript = resolveWorkerScript(deps.workerScript);
-  const wheels = new Set<string>();
-  // A newer PyPI mflux a model needs (Turbo's 0.23), with what goes beside it:
-  // warmed with the module so its first picture is offline-ready too.
-  const releases = new Map<string, readonly string[]>();
+export function moduleEnvIds(id: 'image' | 'audio'): WorkerEnvId[] {
+  const backend = id === 'image' ? 'mflux' : 'mlx-audio';
+  const ids = new Set<WorkerEnvId>();
   for (const m of MODALITY_CATALOG) {
-    if (m.modality !== 'image' || m.reserved === true || m.mflux === undefined) continue;
-    if (m.mflux.wheel !== undefined) wheels.add(bundledWheelPath(workerScript, m.mflux.wheel));
-    const release = mfluxRequirement(m.mflux);
-    if (release !== undefined) releases.set(release, m.auxDeps ?? []);
+    if (m.backend === backend && m.reserved !== true) ids.add(workerEnvFor(m.backend, m));
   }
-  return [
-    { backend: 'mflux' },
-    ...[...wheels].map((mfluxWith): EnvWarmOptions => ({ backend: 'mflux', mfluxWith })),
-    ...[...releases].map(
-      ([mfluxWith, extraWith]): EnvWarmOptions => ({
-        backend: 'mflux',
-        mfluxWith,
-        ...(extraWith.length > 0 ? { extraWith } : {}),
-      }),
-    ),
-  ];
+  return [...ids];
 }
 
-/** The env every `uv` here runs with — the probe's and the launch's alike. */
+/** The app's env with the workers' Hugging Face cache, as the jobs get it (worker-hf.ts). */
+function hfSpawnEnv(): NodeJS.ProcessEnv {
+  return { ...process.env, ...genWorkerHfEnv() };
+}
+
+/** `uv` itself: the app's env, with uv free to fetch its own CPython. */
 function uvSpawnEnv(): NodeJS.ProcessEnv {
   return { ...process.env, UV_PYTHON_DOWNLOADS: 'automatic' };
 }
 
-/**
- * Is this env already all in uv's cache? A silent `uv run --offline` probe
- * (inference uv-run.ts): yes → the launch runs `--offline` and needs no
- * network; no → online, as before, and uv downloads.
- */
-function uvCached(uvPath: string, env: readonly string[]): Promise<boolean> {
-  return uvEnvCached((args) => spawn(uvPath, args, { env: uvSpawnEnv(), stdio: 'ignore' }), env);
+/** A module env, built from its lock if it is not there yet; resolves its folder. */
+async function ensureModuleEnv(
+  id: WorkerEnvId,
+  deps: GenModulePortsDeps,
+  onLine: (line: string) => void,
+): Promise<string> {
+  const uv = await ensureUv({});
+  const env = await ensureLockedEnv(workerEnvSpec(resolveWorkerScript(deps.workerScript), id), {
+    uvPath: uv.uvPath,
+    root: defaultEnvsRoot(),
+    onLine: (line) => {
+      const detail = uvLineToDetail(line);
+      if (detail !== undefined) onLine(detail);
+    },
+  });
+  return env.dir;
 }
 
 /**
- * Run `uv …` streaming its stderr (uv's resolver/downloader talks there) into
- * the card's detail line. Resolves on exit 0, rejects with uv's last words.
+ * Run a command streaming its output (uv's resolver and downloader, mflux's
+ * progress) into the card's detail line. Resolves on exit 0, rejects with its
+ * last words.
  */
-function runUv(
-  uvPath: string,
+function runProcess(
+  command: string,
   args: string[],
+  env: NodeJS.ProcessEnv,
   report: (detail: string, percent?: number) => void,
 ): Promise<void> {
   return new Promise<void>((resolve, reject) => {
-    const child = spawn(uvPath, args, {
-      env: uvSpawnEnv(),
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const child = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
     let tail = '';
     const onChunk = (chunk: Buffer): void => {
       const text = chunk.toString('utf8');
@@ -384,11 +380,20 @@ function runUv(
     child.on('exit', (code) => {
       if (code === 0) resolve();
       else {
-        const last = uvLineToDetail(tail) ?? `uv exited with code ${code}`;
+        const last = uvLineToDetail(tail) ?? `${path.basename(command)} exited with code ${code}`;
         reject(new Error(last));
       }
     });
   });
+}
+
+/** `uv …`, the same way. */
+function runUv(
+  uvPath: string,
+  args: string[],
+  report: (detail: string, percent?: number) => void,
+): Promise<void> {
+  return runProcess(uvPath, args, uvSpawnEnv(), report);
 }
 
 /** What the recogniser needs to import (audio_worker.py's live path). */
@@ -574,11 +579,13 @@ export function createGenModulePorts(
             },
           });
           log.info('module install: uv ready', { id, source: uv.source, uvPath: uv.uvPath });
-          report('Resolving packages…');
-          for (const warm of warmSpecs(id, deps)) {
-            const offline = await uvCached(uv.uvPath, warmUvEnv(warm));
-            await runUv(uv.uvPath, buildEnvWarmArgs({ ...warm, offline }), report);
-          }
+          report('Installing the locked packages…');
+          for (const env of moduleEnvIds(id))
+            await ensureModuleEnv(env, deps, (line) => report(line));
+          // An env the app no longer has (TripoSR, Chatterbox, a renamed one) goes.
+          const gone = await pruneLockedEnvs(defaultEnvsRoot(), WORKER_ENV_IDS);
+          if (gone.length > 0)
+            log.info('module install: removed envs the app no longer has', { gone });
           writeMarker(id, 'installed');
           /* ONE PROMPT. Image generation is the engine AND its default model;
              a fresh Mac pressing Install should not meet a second card for

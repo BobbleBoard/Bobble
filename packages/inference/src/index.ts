@@ -38,6 +38,7 @@ export * from './reasoning-budget.js';
 export * from './recommender.js';
 export * from './supervisor.js';
 export * from './thermal-pace.js';
+export * from './uv-envs.js';
 export * from './uv-run.js';
 export * from './vision-launch.js';
 export * from './watchdog.js';

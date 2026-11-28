@@ -64,12 +64,12 @@ describe('image models are phase-1 wired', () => {
     // 12 steps come out garbled on the port, 20 slightly broken, 24 clean.
     expect(q.defaultSteps).toBe(24);
     // One command that draws AND edits (mflux 0.24's reference editing), on
-    // that release, and the model's own conversion that keeps the vision
-    // tower: the 33 GB release → 15 GB (4-bit DiT, 8-bit Qwen3-VL encoder).
+    // that release in its own env, and the model's own conversion that keeps
+    // the vision tower: the 33 GB release → 15 GB (4-bit DiT, 8-bit encoder).
     expect(q.mflux?.command).toBe('mflux-generate-qwen-2.1-edit');
     expect(q.mflux?.baseModel).toBe('qwen-image-2.1');
     expect(q.mflux?.version).toBe('0.24.0');
-    expect(q.mflux?.wheel).toBeUndefined();
+    expect(q.workerEnv).toBe('image-qwen21');
     expect(q.mflux?.model).toBeUndefined();
     expect(q.mflux?.prepared).toMatchObject({
       from: 'Qwen/Qwen-Image-2.1',
@@ -285,11 +285,11 @@ describe('speech: Qwen3-TTS, with MOSS-TTSD for dialogue', () => {
     expect(getModel('qwen3-tts-1.7b')?.commercialUse).toBe(true);
   });
 
-  it('Kokoro keeps its provenance repo but loads --model from prince-canuma (+ misaki aux)', () => {
+  it('Kokoro keeps its provenance repo but loads --model from prince-canuma (in its own env)', () => {
     const k = getModel('kokoro-82m');
     expect(k?.repo).toBe('hexgrad/Kokoro-82M');
     expect(k?.mlxAudioModel).toBe('prince-canuma/Kokoro-82M');
-    expect(k?.auxDeps).toContain('misaki[en]');
+    expect(k?.workerEnv).toBe('audio-kokoro'); // misaki[en] + en_core_web_sm
   });
 });
 
@@ -450,8 +450,8 @@ describe('Qwen-Image 2.1 Turbo, on the mflux release it needs', () => {
   it('runs on mflux 0.23.0 from PyPI with Pillow held below 13, not on the pin', () => {
     expect(turbo?.mflux?.version).toBe('0.23.0');
     expect(turbo?.mflux && mfluxRequirement(turbo.mflux)).toBe('mflux==0.23.0');
-    expect(turbo?.auxDeps).toEqual(['pillow>=12.3,<13']);
-    expect(turbo?.mflux?.wheel).toBeUndefined();
+    // Its own env: mflux 0.23 with Pillow below 13 (python/locks/image-qwen21-turbo).
+    expect(turbo?.workerEnv).toBe('image-qwen21-turbo');
   });
 
   it('loads OsaurusAI’s 4-bit mflux save as the turbo base model, 8 steps, no previews', () => {

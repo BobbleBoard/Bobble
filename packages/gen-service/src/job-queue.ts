@@ -16,6 +16,7 @@
  */
 import { GenServiceClient } from './client.js';
 import type { GenEvent, GenJob, GenOutput } from './protocol.js';
+import type { WorkerEnvId } from './worker-command.js';
 
 export type JobStatus = 'queued' | 'running' | 'done' | 'error' | 'canceled';
 
@@ -25,9 +26,8 @@ export type JobRunner = (
   opts: {
     onEvent?: (event: GenEvent) => void;
     signal?: AbortSignal;
-    extraWith?: readonly string[];
-    /** The mflux build for this job (a bundled wheel's path) — see client RunJobOptions. */
-    mfluxWith?: string;
+    /** The module env this job runs in — see client RunJobOptions. */
+    env?: WorkerEnvId;
   },
 ) => Promise<GenOutput[]>;
 
@@ -45,10 +45,8 @@ export interface EnqueueOptions {
   readonly footprintGB?: number;
   /** Serialize this job exclusively (unified-memory budget). From catalog `heavy`. */
   readonly heavy?: boolean;
-  /** Extra `uv --with` deps for the backend. */
-  readonly extraWith?: readonly string[];
-  /** The mflux build for this job, in place of the pin (a bundled wheel's path). */
-  readonly mfluxWith?: string;
+  /** The module env this job runs in (catalog `workerEnv`, via workerEnvFor). */
+  readonly env?: WorkerEnvId;
   /** Per-job worker event stream (progress/candidate/…). */
   readonly onEvent?: (event: GenEvent) => void;
 }
@@ -62,8 +60,7 @@ export interface JobHandle {
 interface Entry {
   readonly job: GenJob;
   readonly heavy: boolean;
-  readonly extraWith?: readonly string[];
-  readonly mfluxWith?: string;
+  readonly env?: WorkerEnvId;
   readonly onEvent?: (event: GenEvent) => void;
   readonly controller: AbortController;
   footprintGB?: number;
@@ -213,8 +210,7 @@ export class JobQueue {
       job,
       heavy: options.heavy === true,
       footprintGB: options.footprintGB,
-      extraWith: options.extraWith,
-      ...(options.mfluxWith !== undefined ? { mfluxWith: options.mfluxWith } : {}),
+      ...(options.env !== undefined ? { env: options.env } : {}),
       onEvent: options.onEvent,
       controller: new AbortController(),
       status: 'queued',
@@ -349,8 +345,7 @@ export class JobQueue {
 
     this.#runner(entry.job, {
       signal: entry.controller.signal,
-      extraWith: entry.extraWith,
-      ...(entry.mfluxWith !== undefined ? { mfluxWith: entry.mfluxWith } : {}),
+      ...(entry.env !== undefined ? { env: entry.env } : {}),
       onEvent: (event) => {
         entry.onEvent?.(event);
         this.#emit({ type: 'event', jobId: entry.job.id, event });

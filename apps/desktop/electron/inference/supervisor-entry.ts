@@ -179,6 +179,7 @@ import type {
 } from './protocol';
 import { loadRemoteModels, probeRemote } from './remote-models';
 import { createServerPacer } from './server-pacer';
+import { keepUvEnv } from './uv-env-keeper';
 
 const parentPort = (process as unknown as { parentPort: UtilityParentPort }).parentPort;
 
@@ -1437,6 +1438,7 @@ async function startMlxServer(
       ...(model.mlxLmPin !== undefined ? { mlxLmPin: model.mlxLmPin } : {}),
       ...(model.transformersPin !== undefined ? { transformersPin: model.transformersPin } : {}),
       ...(model.trustRemoteCode === true ? { trustRemoteCode: true } : {}),
+      onEnvUsed: (start, env) => keepUvEnv('mlx server', start, env),
     });
     supervisor.on((event) => {
       if (event.type === 'metrics') {

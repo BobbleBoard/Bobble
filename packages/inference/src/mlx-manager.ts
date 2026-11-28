@@ -22,7 +22,7 @@
 import { stat } from 'node:fs/promises';
 import { delimiter, join } from 'node:path';
 import { LlamaServerSupervisor } from './supervisor.js';
-import { uvEnvCached, uvRunArgs } from './uv-run.js';
+import { type UvProbeChild, uvEnvCached, uvRunArgs } from './uv-run.js';
 
 /**
  * Pinned `mlx-lm` version passed to uv `--with`. Bump deliberately; the ephemeral
@@ -270,6 +270,11 @@ export interface CreateMlxSupervisorOptions {
    * before the socket answers.
    */
   readonly healthTimeoutMs?: number;
+  /**
+   * Once the server is up: the env it runs in and a uv spawn like its own,
+   * for the app to retire the env it superseded (uv-envs.ts keepOneUvEnv).
+   */
+  readonly onEnvUsed?: (start: (args: string[]) => UvProbeChild, env: readonly string[]) => void;
 }
 
 /**
@@ -299,6 +304,7 @@ export function createMlxSupervisor(
     ...(opts.server !== undefined ? { server: opts.server } : {}),
   });
   let offline = false;
+  let lastRun: ((args: string[]) => UvProbeChild) | undefined;
   const supervisor = new LlamaServerSupervisor({
     serverPath: opts.uvPath,
     modelPath: opts.repo, // unused by buildArgsFn; kept for logging/parity
@@ -311,6 +317,7 @@ export function createMlxSupervisor(
     healthPath: '/v1/models',
     healthTimeoutMs: opts.healthTimeoutMs ?? 180_000,
     beforeSpawn: async (run) => {
+      lastRun = run;
       offline = await uvEnvCached(run, uvEnv);
     },
     buildArgsFn: (port) =>
@@ -331,6 +338,12 @@ export function createMlxSupervisor(
   });
   if (opts.server !== 'mlx-vlm' && opts.livenessEveryMs !== 0) {
     watchMlxLiveness(supervisor, opts.fetchImpl ?? fetch, opts.livenessEveryMs ?? 15_000);
+  }
+  const onEnvUsed = opts.onEnvUsed;
+  if (onEnvUsed !== undefined) {
+    supervisor.on((event) => {
+      if (event.type === 'ready' && lastRun !== undefined) onEnvUsed(lastRun, uvEnv);
+    });
   }
   return supervisor;
 }

@@ -23,7 +23,8 @@ export interface GenRunnerLike {
     opts: {
       onEvent?: (event: import('./protocol.js').GenEvent) => void;
       signal?: AbortSignal;
-      extraWith?: readonly string[];
+      /** The module env (uv-worker jobs only). */
+      env?: import('./worker-command.js').WorkerEnvId;
     },
   ): Promise<GenOutput[]>;
 }

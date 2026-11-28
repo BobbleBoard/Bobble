@@ -33,10 +33,12 @@ import {
   defaultLibraryRoot,
   MODALITY_FOLDERS,
   repoFromHubEntry,
+  type Shelf,
   shelfOf,
 } from '@bobble/model-store';
 import { createLogger, registerIpcHandlers } from '@bobble/shared';
 import { dialog, type IpcMain, shell } from 'electron';
+import { genWorkerHubShelves } from '../gen/gen-hub-repos';
 import { getLoadedModel } from '../inference/llm-main';
 import { readSettings, writeSettingsPatch } from '../settings/settings-main';
 import { relinkAtBoot } from './hub-relink';
@@ -114,6 +116,30 @@ export function applyLibraryEnv(): void {
 }
 
 /**
+ * REPOS A WORKER IS WRITING RIGHT NOW, which a migration leaves where they
+ * are. The image and voice workers download through the same hub cache as the
+ * 3D engine (gen/worker-hf.ts), and each side shelves its downloads when they
+ * finish — so each must see what the other is still writing. Counted: two
+ * jobs on one model hold it twice.
+ */
+const busyHubRepos = new Map<string, number>();
+
+/** Hold `repos` out of every migration until the returned release is called (once). */
+export function holdHubRepos(repos: readonly string[]): () => void {
+  for (const r of repos) busyHubRepos.set(r, (busyHubRepos.get(r) ?? 0) + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    for (const r of repos) {
+      const n = (busyHubRepos.get(r) ?? 0) - 1;
+      if (n > 0) busyHubRepos.set(r, n);
+      else busyHubRepos.delete(r);
+    }
+  };
+}
+
+/**
  * Move the models out of the cache and onto the shelves. Idempotent and fast
  * (renames), so it runs at every boot and adopts anything an engine dropped
  * into a legacy spot since.
@@ -152,11 +178,13 @@ export function runLibraryMigration(opts: { readonly skipRepos?: readonly string
     }
   }
   const cache = cacheRoot();
-  const snapAll = snapshotLegacy(cache, lib);
+  const hubShelfByRepo: Record<string, Shelf> = {};
+  for (const [key, { shelf }] of genWorkerHubShelves()) hubShelfByRepo[key] = shelf;
+  const snapAll = { ...snapshotLegacy(cache, lib), hubShelfByRepo };
   // A repo still being downloaded is left alone: the worker writing it holds
   // its paths, and the moment between the rename and the link is a moment it
   // could miss.
-  const skip = new Set(opts.skipRepos ?? []);
+  const skip = new Set([...(opts.skipRepos ?? []), ...busyHubRepos.keys()]);
   const snap =
     skip.size === 0
       ? snapAll
