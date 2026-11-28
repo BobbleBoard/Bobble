@@ -177,3 +177,18 @@ def test_a_failed_step_drops_nothing():
     _with_fake_mlx(run)
     assert "sparse_structure_flow_model" in p.models
     assert not getattr(p, "weights_released", False)
+
+
+def test_the_shape_cascade_runs_under_its_own_cache_cap():
+    p = _Run()
+    seen = []
+
+    def run():
+        tw.free_mlx_cache_between_steps(p)
+        p.sample_shape_slat_cascade()
+        seen.extend(sys.modules["mlx.core"].limits)
+
+    _with_fake_mlx(run)
+    # set to the cascade's cap for the step, then handed back
+    assert seen == [0, tw.MLX_CAPPED_STEPS["sample_shape_slat_cascade"], 0]
+    assert tw.MLX_CAPPED_STEPS["sample_shape_slat_cascade"] == 2 << 30

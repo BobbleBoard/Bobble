@@ -1299,11 +1299,21 @@ def _drop_spent(pipeline, step_name: str) -> None:
         gc.collect()
 
 
-#: The decoders' sparse convolutions allocate many differently-sized chunks,
-#: so even WITHIN a decode step the cache grows: 7.1 GB on top of 11.2 GB live
-#: for a 512 fox. They run ~2 s in all, so a small cache costs them little.
+#: Steps whose cache grows WITHIN the step, and the cap each runs under.
+#: The decoders' sparse convolutions allocate many differently-sized chunks:
+#: 7.1 GB of cache on top of 11.2 GB live for a 512 fox; they run ~2 s in all,
+#: so 1 GB costs them little. The 1024 shape cascade (sample at 512, upsample
+#: with the shape decoder, sample again at 1024) took a pear's worker to
+#: 17.5 GB inside the step with ~10 GB live, and the memory guard killed it
+#: (MEASURED 2026-11-28); a cap slows a sampler (~30% at 2 GB on the 512
+#: sparse sampler), which beats being killed.
+MLX_CAPPED_STEPS = {
+    "decode_shape_slat": 1 << 30,
+    "decode_tex_slat": 1 << 30,
+    "sample_shape_slat_cascade": 2 << 30,
+}
 MLX_DECODE_STEPS = ("decode_shape_slat", "decode_tex_slat")
-MLX_DECODE_CACHE_BYTES = 1 << 30
+MLX_DECODE_CACHE_BYTES = MLX_CAPPED_STEPS["decode_shape_slat"]
 
 
 def free_mlx_cache_between_steps(pipeline) -> None:
@@ -1322,10 +1332,10 @@ def free_mlx_cache_between_steps(pipeline) -> None:
         fn = getattr(pipeline, name, None)
         if fn is None:
             continue
-        capped = name in MLX_DECODE_STEPS
+        cap = MLX_CAPPED_STEPS.get(name)
 
-        def step(*a, _fn=fn, _capped=capped, _name=name, **k):
-            before = mx.set_cache_limit(MLX_DECODE_CACHE_BYTES) if _capped else None
+        def step(*a, _fn=fn, _cap=cap, _name=name, **k):
+            before = mx.set_cache_limit(_cap) if _cap is not None else None
             ok = False
             try:
                 out = _fn(*a, **k)
