@@ -1,6 +1,0 @@
-# Bobble 3D's image hop and edit_image: the Mage-Flow port, lean (gen3d-engine python/mflux-mageflow/).
-./mflux-0.18.0+bobble.mageflow.859eeec.lean-py3-none-any.whl
-# transformers renders the text encoder's chat template with jinja2 (an optional
-# extra of transformers). torch used to bring it; the lean wheel does not, and
-# FLUX.2 klein failed without it: "apply_chat_template requires jinja2".
-jinja2

@@ -93,7 +93,7 @@ interface Gen3dState {
     faceBudget?: number;
     /** Hi3D between geometry and texture (engine only). */
     refine?: boolean;
-    /** Edit this image instead of generating (Mage-Flow-Edit; imageOnly). */
+    /** Edit this image instead of generating (Qwen-Image 2.1; imageOnly). */
     editFrom?: string;
   }) => Promise<string | null>;
   runStage: (

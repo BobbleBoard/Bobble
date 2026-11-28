@@ -4,7 +4,7 @@
  * and not on the total RAM the rows' fit pills are judged against.
  *
  * The card used to build its own budget out of `memoryGB`: 24 GB on a 24 GB Mac,
- * where Top Recommended decides on 18. So Mage Flow's Quick Download fetched
+ * where Top Recommended decides on 18. So an image family's Quick Download fetched
  * Turbo · bf16, marked Tight on its own row, beside a Top Recommended card
  * offering Turbo · int8. These render the card the way the hub does — 24 GB of
  * RAM for the pills, the 18 GB host for the pick — and read what it offers.
@@ -84,7 +84,7 @@ function card(
 const quickOf = (root: HTMLElement, familyId: string) =>
   root.querySelector<HTMLButtonElement>(`[data-testid="family-quick-${familyId}"]`);
 
-/** "repo · label" — the repo alone is not the variant (Mage Flow's recipes share one). */
+/** "repo · label" — the repo alone is not the variant (a family's recipes can share one). */
 const named = (el: HTMLElement | null): string | undefined =>
   el === null ? undefined : `${el.dataset.repo} · ${el.dataset.variant}`;
 
@@ -131,24 +131,18 @@ describe('FamilyCard — Quick Download', () => {
     }
   });
 
-  it('Mage Flow on the 24 GB Mac: Turbo · int8, not the bf16 its own row marks Tight', async () => {
+  it('FLUX.2 on the 24 GB Mac: Quick Download fetches the pick Top Recommended names', async () => {
     const onDownload = vi.fn();
-    const root = await render(card(family('mage-flow'), HOST, onDownload));
-    const quick = quickOf(root, 'mage-flow');
-    expect(quick?.dataset.variant).toBe('Turbo · int8');
-    // The bf16 row is still there to choose by hand, and it says why it was not picked.
-    const bf16 = root.querySelector(
-      '[data-testid="family-variant-Comfy-Org/Mage-Flow:Turbo · bf16"]',
-    );
-    expect(bf16?.querySelector('[data-testid="fit-tight"]')).not.toBeNull();
-
+    const root = await render(card(family('flux2'), HOST, onDownload));
+    const quick = quickOf(root, 'flux2');
+    const pick = quickPickFor(family('flux2'), HOST)?.variant;
+    expect(quick?.dataset.variant).toBe(pick?.label);
     await act(async () => {
       quick?.click();
     });
     expect(onDownload).toHaveBeenCalledTimes(1);
     const fetched = onDownload.mock.calls[0]?.[0] as RecommendedVariant | undefined;
-    expect(fetched?.label).toBe('Turbo · int8');
-    expect(fetched?.allow).toEqual(quickPickFor(family('mage-flow'), HOST)?.variant.allow);
+    expect(fetched?.label).toBe(pick?.label);
   });
 
   it('offers nothing where the host holds nothing — LTX-2.5’s smallest needs 16 GB', async () => {
@@ -158,7 +152,7 @@ describe('FamilyCard — Quick Download', () => {
   });
 
   it('offers nothing until the machine is known, whatever the RAM says', async () => {
-    const root = await render(card(family('mage-flow'), null));
-    expect(quickOf(root, 'mage-flow')).toBeNull();
+    const root = await render(card(family('flux2'), null));
+    expect(quickOf(root, 'flux2')).toBeNull();
   });
 });

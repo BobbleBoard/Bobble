@@ -51,11 +51,6 @@ def _manager() -> tuple[JobManager, list[list[str]]]:
     m.registry.geometry_tool_dir.return_value = Path("/nonexistent")
     m._publish = MagicMock()
     m._job_dir = MagicMock(return_value=Path("/tmp/pi-gen3d-test"))
-    # kind='text' runs an image hop first; stub it so the text shape exercises
-    # _run_generate's own scope without needing mflux.
-    m._image_worker = MagicMock(
-        return_value=(Path("/nonexistent/python"), Path("image.py"), ["--stub"])
-    )
 
     def capture(job, venv, script, args, **kw):
         calls.append(list(args))
@@ -70,7 +65,6 @@ def _spawned(**kw) -> list[str]:
     m, calls = _manager()
     args: dict = {
         "job": _Job(),
-        "kind": "image",
         "prompt": "",
         "image_paths": ["/tmp/in.png"],
         "resolution": "low",
@@ -104,7 +98,6 @@ def test_every_generate_shape_builds() -> None:
         {"texture": False},
         {"texture_size": 4096},
         {"face_budget": 99_000, "texture_size": 2048},
-        {"kind": "text", "prompt": "a jeep", "image_paths": []},
     ):
         _spawned(**kw)  # raises on a NameError, asserts if nothing spawned
 
@@ -131,7 +124,6 @@ def _all_spawned(pipeline_type: str = "512", **kw) -> list[tuple[str, list[str]]
     m._run_worker = record
     args: dict = {
         "job": _Job(),
-        "kind": "image",
         "prompt": "",
         "image_paths": ["/tmp/in.png"],
         "resolution": "low",
@@ -182,3 +174,12 @@ def test_refine_at_1024_for_finer_geometry() -> None:
     calls = _all_spawned(pipeline_type="1024_cascade", refine=True, resolution="medium")
     hi3d = calls[1][1]
     assert hi3d[hi3d.index("--resolution") + 1] == "1024", hi3d
+
+
+def test_text_is_drawn_by_the_app_not_the_engine() -> None:
+    """The engine has no image model: a text request is refused with the reason,
+    since the app draws the picture (Qwen-Image 2.1) and sends kind 'image'."""
+    m, _ = _manager()
+    m.registry.is_installed.return_value = True
+    res = m.start_generate({"kind": "text", "prompt": "a jeep"})
+    assert res["ok"] is False and "kind 'image'" in res["error"], res

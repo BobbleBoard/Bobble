@@ -32,15 +32,6 @@ from .registry import Registry
 
 WORKERS_DIR = Path(__file__).resolve().parent.parent / "workers"
 
-#: The mflux Mage-Flow port's model config for each checkpoint. A local
-#: directory tells mflux WHERE the weights are but not WHICH model they are, so
-#: `--base-model` names it (steps, guidance, the edit vs text-to-image check).
-MFLUX_BASE_MODELS = {
-    "mageflow": "mage-flow-turbo",
-    "mageflow-edit": "mage-flow-edit-turbo",
-}
-
-
 def _worker_env(registry: Registry) -> dict:
     env = dict(os.environ)
     env["HF_HOME"] = str(registry.hf_home)
@@ -48,9 +39,6 @@ def _worker_env(registry: Registry) -> dict:
     env["PYTORCH_ENABLE_MPS_FALLBACK"] = "1"
     env["ATTN_BACKEND"] = "sdpa"
     env["SPARSE_ATTN_BACKEND"] = "sdpa"
-    # mage_flow's own override: forces the Qwen3-VL text encoder off
-    # flash_attention_2 on machines without flash-attn (i.e. every Mac).
-    env["VF_HF_ATTN_IMPL"] = "sdpa"
     env["PYTHONUNBUFFERED"] = "1"
     # MLX TRELLIS: tell the worker where the (already-cached) TRELLIS.2-4B
     # snapshot lives — its MLX pipeline loads from a directory, not a repo id.
@@ -205,13 +193,10 @@ class JobManager:
         image_paths = list(body.get("imagePaths") or [])
         if not image_paths and body.get("imagePath"):
             image_paths = [body["imagePath"]]
-        # imageOnly stops after the text→image hop (the Image panel's use).
-        image_only = bool(body.get("imageOnly"))
         texture_size = int(body.get("textureSize") or 0)
         # 0 = Adaptive (let the worker size it); anything else caps the mesh the
         # textures are painted onto.
         face_budget = int(body.get("faceBudget") or 0)
-        edit_from = str(body.get("editFrom") or "")
         # What the bake writes: the painted colour alone, or the full PBR
         # material. A grey model is simply `texture` false.
         finish = "color" if body.get("finish") == "color" else "pbr"
@@ -221,42 +206,28 @@ class JobManager:
         refine = bool(body.get("refine")) and self.registry.is_installed("hi3d")
 
         if kind == "text":
-            if not prompt:
-                return {"ok": False, "error": "a prompt is required for text → 3D"}
-            # An edit runs the EDIT model and nothing else. Checking the
-            # generator here refused every edit on an install that had only the
-            # editor, and let one through that had only the generator — to die
-            # inside the worker.
-            if edit_from:
-                if not self.registry.is_installed("mageflow-edit"):
-                    return {"ok": False, "error": "Mage-Flow Edit is not installed yet"}
-            elif not self.registry.is_installed("mageflow"):
-                return {"ok": False, "error": "Mage-Flow is not installed yet"}
-        elif kind == "image":
+            # The picture is the app's own image model's work now (Qwen-Image
+            # 2.1 through gen-manager); the app draws it and sends kind 'image'.
+            return {
+                "ok": False,
+                "error": "text → 3D draws its picture in the app first — send the picture as kind 'image'",
+            }
+        if kind == "image":
             image_paths = [p for p in image_paths if p and Path(p).exists()]
             if not image_paths:
                 return {"ok": False, "error": "input image not found"}
         else:
             return {"ok": False, "error": f"unknown kind: {kind}"}
-        # The geometry model is only needed when we actually reach it.
-        if not image_only and not self.registry.is_installed("trellis2"):
+        if not self.registry.is_installed("trellis2"):
             return {"ok": False, "error": "TRELLIS-2 is not installed yet"}
 
-        if image_only:
-            plan = ["image"]
-        else:
-            plan = (
-                (["image"] if kind == "text" else [])
-                + ["geometry"]
-                + (["refine"] if refine else [])
-                + (["texture"] if texture else [])
-            )
+        plan = ["geometry"] + (["refine"] if refine else []) + (["texture"] if texture else [])
         job = self._new_job(plan)
         threading.Thread(
             target=self._run_generate,
             args=(
-                job, kind, prompt, image_paths, resolution, texture,
-                image_only, texture_size, edit_from, face_budget, finish, refine,
+                job, prompt, image_paths, resolution, texture,
+                texture_size, face_budget, finish, refine,
             ),
             daemon=True,
         ).start()
@@ -318,60 +289,6 @@ class JobManager:
     def _job_dir(self, job: Job) -> Path:
         return self.sandbox_dir / job.job_id
 
-    def _image_worker(
-        self, prompt: str, out: Path, edit_from: str = ""
-    ) -> tuple[Path, Path, list[str], Path]:
-        """(venv_python, script, args, cwd) for text→image — Klein first.
-
-        MEASURED at 1024px, same prompt/steps, every output checked by eye:
-        Mage-Flow-Turbo on PyTorch MPS 71s vs the same model on MLX at 8-bit
-        11s / 14.69 GB — 6.5x, and it also beat FLUX.2 Klein (13s / 17.94 GB).
-        So the MLX path is the default; the MPS worker stays as the fallback for
-        a machine where mflux was never installed.
-        """
-        # The checkpoint DIRECTORY, never a repo id: the release's own repos
-        # (microsoft/Mage-Flow-*) are withdrawn, so a worker left to resolve
-        # an id would try to download from a 401. A complete legacy snapshot
-        # is used as-is; otherwise it is the directory assembled from
-        # Comfy-Org + Qwen (registry.model_dir, catalog `layout`).
-        model_id = "mageflow-edit" if edit_from else "mageflow"
-        weights = self.registry.model_dir(model_id)
-        if weights is None:
-            raise RuntimeError(
-                f"{'the edit model' if edit_from else 'the image model'}'s weights are not "
-                "complete on disk — download it again from Bobble 3D → Image"
-            )
-        klein = self.registry.mflux_cli()
-        if klein.exists():
-            args = ["--prompt", prompt, "--out", str(out), "--cli", str(klein)]
-            # EDIT: change an image the user already has rather than making a new
-            # one. Only the MLX path can do this — the MPS fallback below has no
-            # edit entrypoint — so an edit request without mflux is a hard no
-            # rather than a silent re-generate that throws their image away.
-            if edit_from:
-                args += [
-                    "--edit-from", edit_from,
-                    "--edit-cli", str(self.registry.mflux_edit_cli()),
-                    "--edit-model", str(weights),
-                    "--edit-base-model", MFLUX_BASE_MODELS[model_id],
-                ]
-            else:
-                args += ["--model", str(weights), "--base-model", MFLUX_BASE_MODELS[model_id]]
-            return (
-                self.registry.venv_python("mflux"),
-                WORKERS_DIR / "mlx_image_worker.py",
-                args,
-                self.registry.tool_dir("mflux"),
-            )
-        if edit_from:
-            raise RuntimeError("editing an image needs the MLX image model (mflux)")
-        return (
-            self.registry.venv_python("Mage"),
-            WORKERS_DIR / "mageflow_worker.py",
-            ["--prompt", prompt, "--out", str(out), "--model", str(weights)],
-            self.registry.tool_dir("Mage"),
-        )
-
     def _publish(self, job: Job, stage: str, **fields) -> None:
         stage_index = job.plan.index(stage) if stage in job.plan else 0
         event = {
@@ -388,43 +305,17 @@ class JobManager:
     def _run_generate(
         self,
         job: Job,
-        kind: str,
         prompt: str,
         image_paths: list[str],
         resolution: str,
         texture: bool,
-        image_only: bool = False,
         texture_size: int = 0,
-        edit_from: str = "",
         face_budget: int = 0,
         finish: str = "pbr",
         refine: bool = False,
     ) -> None:
         job_dir = self._job_dir(job)
         try:
-            if kind == "text":
-                self._publish(
-                    job,
-                    "image",
-                    message="Loading the edit model…" if edit_from else "Loading the image model…",
-                )
-                # An edit lands beside its source rather than overwriting it, so
-                # the user can step back through what they tried.
-                image_out = job_dir / ("edited-image.png" if edit_from else "prompt-image.png")
-                self._run_worker(
-                    job,
-                    *self._image_worker(prompt, image_out, edit_from),
-                    default_stage="image",
-                )
-                if job.cancelled.is_set():
-                    raise InterruptedError
-                # The Image panel stops here (the worker already emitted the
-                # image artifact); Make 3D re-enters as a kind='image' job.
-                if image_only:
-                    self._publish(job, "image", message="Image ready", done=True, stageDone=True)
-                    return
-                image_paths = [str(image_out)]
-
             self._publish(job, "geometry", message="Loading TRELLIS-2 pipeline (≈100 s)…")
             # One-or-more unlabeled input images (TRELLIS pools multi-image).
             image_args = [a for p in image_paths for a in ("--image", p)]

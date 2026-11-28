@@ -1,5 +1,5 @@
 /**
- * The edit engines (klein edit, Fill, SeedVR2, the Mage-Flow route) —
+ * The edit engines (klein edit, Fill, SeedVR2) —
  * PLACEHOLDER from the W0-A pre-wire.
  *
  * IMG-04 (lane EDIT, W3) fills this list (deliverables/research/studios-editors.md

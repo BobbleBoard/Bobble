@@ -64,7 +64,12 @@ import type { GenModulesManager } from './gen/gen-modules';
 import { createGenModules } from './gen/gen-modules-main';
 import { pausables, startGuardian } from './gen/guardian-main';
 import { genWorkerCandidates, resolveGenWorkerScript } from './gen/worker-path';
-import { registerGen3dIpc, setComfy3dRunner, setGen3dAdmission } from './gen3d/gen3d-main';
+import {
+  registerGen3dIpc,
+  setComfy3dRunner,
+  setGen3dAdmission,
+  setImageRunner,
+} from './gen3d/gen3d-main';
 import { registerGoogleIpc } from './google/google-main';
 import { registerHelpIpc } from './help/help-main';
 import { registerImportIpc } from './import/import-main';
@@ -934,7 +939,7 @@ function registerAppIpc(): void {
   registerGenCatalogIpc(ipcMain, allowSender);
 
   // Bobble 3D studio engine (gen3d): catalog/downloads/generation for the
-  // TRELLIS-2 / Mage-Flow / Hunyuan Paint / CubePart / AutoRemesher pipeline.
+  // TRELLIS-2 / Hi3D / CubePart / QuadriFlow / rigging pipeline.
   // Currently the honest stub (real sizes, engineReady:false) — the sidecar
   // wave swaps the internals behind the same contract.
   registerGen3dIpc(ipcMain, allowSender, () => mainWindow?.webContents ?? null);
@@ -1211,6 +1216,8 @@ function registerAppIpc(): void {
     genQueueRef = genQueue;
     // Image → 3D on ComfyUI goes through this same queue (gen3d-main runComfy3d).
     setComfy3dRunner(genQueue.run3d);
+    // …and so does every picture the 3D studio draws or edits (Qwen-Image 2.1).
+    setImageRunner(genQueue.runImage);
     // …and the engine's own stages ask the same guardian before they start.
     setGen3dAdmission(
       (gb) => guardian.admit(gb),

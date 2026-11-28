@@ -8,7 +8,7 @@
 # `<env>.lock.txt`, is every package at one exact version with the sha256 of each
 # artifact, the bundled wheel included by its path relative to the lock. The app
 # installs it with `uv pip install --require-hashes --no-deps --no-build`
-# (gen-service locked-env.ts; the 3D engine's envs.py for mflux.lock.txt), so a
+# (gen-service locked-env.ts), so a
 # Mac gets exactly the tested set and checks every byte.
 #
 # Reproducible: the resolution is frozen at LOCKED_BEFORE (`--exclude-newer`), so a
@@ -19,7 +19,6 @@
 set -eu
 LOCKED_BEFORE='2026-11-27T00:00:00Z'
 HERE=$(cd "$(dirname "$0")" && pwd)
-PREBUILT="$HERE/../../../gen3d-engine/prebuilt/darwin-arm64"
 export MACOSX_DEPLOYMENT_TARGET=14.0
 
 lock() { # dir env [extra uv pip compile flags…]
@@ -44,7 +43,6 @@ lock "$HERE" audio-kokoro --exclude-newer "$LOCKED_BEFORE"
 # The design env keeps the instant its resolution was measured at (worker-command
 # MLX_VLM_RESOLVED_BEFORE, python/mlx-vlm-ming/README.md).
 lock "$HERE" design --exclude-newer 2026-09-24T00:00:00Z
-lock "$PREBUILT" mflux --exclude-newer "$LOCKED_BEFORE"
 
 # The 3D sidecar runs under `uv run --with-requirements` (gen3d-engine sidecar.ts),
 # which installs a requirement whose --hash is wrong (tested 2026-11-27): its lock

@@ -26,9 +26,9 @@
  *   - This list HAS an expiry. A family whose newest member has been superseded
  *     is worse than no recommendation, because it is a recommendation. The date
  *     above is the audit stamp; re-run the checks rather than trusting the names.
- *   - The Microsoft Mage-Flow repos our roadmap linked are GONE (404 on the API).
- *     The family lives at Comfy-Org and mage-flow-community now, which is what
- *     these entries point at.
+ *   - A model is replaced by its successor, not kept beside it (the user,
+ *     2026-11-27: "only the latest models"); Mage Flow went when Qwen-Image
+ *     2.1 took over every picture in the app.
  *
  * ORDER IS SMALL → LARGE, per the user, and it is the parameter count that orders
  * them — the same axis the hub's Size column uses, because bytes belong to a
@@ -824,69 +824,6 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
   },
 
   // ── IMAGE ─────────────────────────────────────────────────────────────────
-  {
-    id: 'mage-flow',
-    name: 'Mage Flow',
-    org: 'Comfy-Org',
-    output: 'image',
-    blurb: 'Few-step, so it stays quick on any machine. The default image model.',
-    fast: true,
-    /*
-     * The user's top image pick, and the reason is speed rather than fidelity: "for
-     * any generally 'slow' machine, mage flow models are inevitably going to be
-     * like an order of magnitude faster than any flux 2 klien or even something
-     * like z image is". Our own measurement points the same way — Mage-Flow-Turbo
-     * 11s against FLUX.2 Klein 4B's 13s on MLX, and 71s for the same Mage Flow
-     * on PyTorch — and a few-step model's advantage GROWS as the machine slows.
-     *
-     * SIZES ARE FILE SIZES, read from the Comfy-Org repo tree rather than
-     * estimated: the transformer is 4.16 GB at int8 and 8.23 GB at bf16, the
-     * Qwen3-VL text encoder is 8.88 GB, the VAE 0.35 GB. The encoder is most of
-     * the download, which is why even the int8 kit is 13 GB and why this family
-     * genuinely does not fit an 8 GB machine.
-     */
-    variants: [
-      {
-        repo: 'Comfy-Org/Mage-Flow',
-        label: 'Turbo · int8',
-        note: 'Few-step and quantized. The one to start with.',
-        allow: [
-          'diffusion_models/mage_flow_turbo_int8_convrot.safetensors',
-          'text_encoders/qwen3vl_4b_bf16.safetensors',
-          'vae/mage_flow_vae_bf16.safetensors',
-        ],
-        tasks: ['text-to-image'],
-        approxBytes: 13_390_000_000,
-        minMemoryGB: 12,
-      },
-      {
-        repo: 'Comfy-Org/Mage-Flow',
-        label: 'Edit Turbo · int8',
-        note: 'Edits an existing image from an instruction.',
-        allow: [
-          'diffusion_models/mage_flow_edit_turbo_int8_convrot.safetensors',
-          'text_encoders/qwen3vl_4b_bf16.safetensors',
-          'vae/mage_flow_vae_bf16.safetensors',
-        ],
-        tasks: ['image-to-image'],
-        approxBytes: 13_390_000_000,
-        minMemoryGB: 12,
-      },
-      {
-        repo: 'Comfy-Org/Mage-Flow',
-        label: 'Turbo · bf16',
-        note: 'Full precision, for machines with room.',
-        allow: [
-          'diffusion_models/mage_flow_turbo_bf16.safetensors',
-          'text_encoders/qwen3vl_4b_bf16.safetensors',
-          'vae/mage_flow_vae_bf16.safetensors',
-        ],
-        tasks: ['text-to-image'],
-        approxBytes: 17_460_000_000,
-        minMemoryGB: 20,
-      },
-    ],
-  },
   {
     id: 'flux2',
     name: 'FLUX.2',

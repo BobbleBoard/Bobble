@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hostFor, quickPickFor, recommendAll, recommendFor } from './model-recommender';
 import { DIFFUSION_LADDER, floorApplies, quantForBudget, TEXT_LADDER } from './quant-ladder';
-import { fitFor, RECOMMENDED_FAMILIES, type RecommendedFamily } from './recommended-catalog';
+import { RECOMMENDED_FAMILIES, type RecommendedFamily } from './recommended-catalog';
 
 /**
  * These encode the user's rules directly, because they are judgements rather than
@@ -79,15 +79,15 @@ describe('text', () => {
 });
 
 describe('image', () => {
-  it('leads with Mage Flow, which is the point on a slow machine', () => {
-    // The user: "mage flow models are inevitably going to be like an order of
-    // magnitude faster than any flux 2 klien or even something like z image".
-    expect(recommendFor('image', machine(12, 16))?.family.id).toBe('mage-flow');
-    expect(recommendFor('image', machine(48, 64))?.family.id).toBe('mage-flow');
+  it('picks FLUX.2 klein from the list — Qwen-Image 2.1 comes from the image module', () => {
+    // Mage Flow led here until the 2026-11-27 sweep put every picture in the
+    // app on Qwen-Image 2.1; klein stays as the fast, Apache-licensed pick.
+    expect(recommendFor('image', machine(18, 24))?.family.id).toBe('flux2');
+    expect(recommendFor('image', machine(48, 64))?.family.id).toBe('flux2');
   });
 
-  it('explains itself in terms of speed, not size', () => {
-    expect(recommendFor('image', machine(16))?.reason).toMatch(/few-step/i);
+  it('says what it costs this machine', () => {
+    expect(recommendFor('image', machine(18, 24))?.reason).toMatch(/GB of your 24 GB/);
   });
 });
 
@@ -112,7 +112,7 @@ describe('every modality at once', () => {
   it('answers for a 24 GB Mac', () => {
     const all = recommendAll(machine(18, 24));
     expect(all.text?.family.id).toBe('qwen3.8');
-    expect(all.image?.family.id).toBe('mage-flow');
+    expect(all.image?.family.id).toBe('flux2');
     expect(all.video?.family.id).toBe('ltx');
     expect(all.audio).toBeDefined();
     expect(all['3d']).toBeDefined();
@@ -198,12 +198,8 @@ describe('Quick Download — the same machine as Top Recommended', () => {
     const totalRam = { usableMemoryGB: 24, totalRamGB: 24 };
     const top = recommendAll(host);
 
-    expect(top.image?.variant.label).toBe('Turbo · int8');
-    expect(quickPickFor(family('mage-flow'), host)?.variant).toBe(top.image?.variant);
-    const bf16 = quickPickFor(family('mage-flow'), totalRam)?.variant;
-    expect(bf16?.label).toBe('Turbo · bf16');
-    // …a recipe its own row marks Tight.
-    expect(bf16 === undefined ? undefined : fitFor(bf16, 24)).toBe('tight');
+    expect(quickPickFor(family('flux2'), host)?.variant).toBe(top.image?.variant);
+    expect(quickPickFor(family('flux2'), host)?.needsGB).toBeLessThanOrEqual(18);
 
     expect(top.video?.variant.label).toBe('2.5 22B · Q2');
     expect(quickPickFor(family('ltx'), host)?.variant).toBe(top.video?.variant);
@@ -215,7 +211,8 @@ describe('Quick Download — the same machine as Top Recommended', () => {
   it('on a discrete card the budget is its VRAM, not the RAM beside it', () => {
     // An RTX 3060 in a 32 GB box. Total RAM would have been a 32 GB budget.
     const host = hostFor({ totalRamGB: 32, usableMemoryGB: 12 });
-    expect(quickPickFor(family('mage-flow'), host)?.variant.label).toBe('Turbo · int8');
+    // klein's smallest kit wants 14 GB: nothing on a 12 GB card.
+    expect(quickPickFor(family('flux2'), host)).toBeUndefined();
     // LTX-2.5's smallest kit needs 16 GB: nothing on a 12 GB card.
     expect(quickPickFor(family('ltx'), host)).toBeUndefined();
     for (const f of RECOMMENDED_FAMILIES) {

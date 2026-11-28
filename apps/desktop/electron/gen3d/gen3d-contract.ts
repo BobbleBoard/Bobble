@@ -4,7 +4,8 @@
  * The studio's stages are backed by REAL local models (all offline after
  * download, run by a uv/Python sidecar on Metal/MPS):
  *   geometry  → microsoft/TRELLIS.2-4B (image → 3D structured latents)
- *   image     → microsoft/Mage-Flow-Turbo (text → image, the text→3D first hop)
+ *   image     → the app's Qwen-Image 2.1 Turbo (text → image, the text→3D first hop;
+ *               edits on Qwen-Image 2.1), through gen-manager — not an engine model
  *   texture   → TRELLIS.2 re-bakes from the colour volume it already made
  *   segment   → Roblox/cubepart
  *   retopo    → AutoRemesher (huxingyi, MIT — compiled CLI, no download weight)
@@ -20,8 +21,6 @@
 /** Engine model ids (stable — used in settings, downloads, and the catalog). */
 export type Gen3dModelId =
   | 'trellis2'
-  | 'mageflow'
-  | 'mageflow-edit'
   | 'cubepart'
   | 'autoremesher'
   | 'skintokens'
@@ -228,7 +227,7 @@ export type Gen3dInvokeMap = {
     request: { readonly id: Gen3dModelId };
     response: { readonly ok: boolean };
   };
-  /** Generate a model. kind 'text' runs text→image→3D (Mage-Flow → TRELLIS);
+  /** Generate a model. kind 'text' runs text→image→3D (Qwen-Image 2.1 Turbo → TRELLIS);
    * kind 'image' starts from one or more input images (TRELLIS-2 does arbitrary
    * unlabeled multi-image conditioning — more images improve accuracy).
    * `texture` chains the native texture bake; `imageOnly` stops after the
@@ -276,7 +275,7 @@ export type Gen3dInvokeMap = {
        */
       readonly refine?: boolean;
       /**
-       * EDIT this image instead of generating a new one (Mage-Flow-Edit).
+       * EDIT this image instead of generating a new one (Qwen-Image 2.1).
        * `prompt` becomes the instruction — "make the dinosaur bright blue" —
        * and the result lands beside the source rather than replacing it, so a
        * user can step back through what they tried before committing to 3D.

@@ -16,10 +16,6 @@ launch, nothing unexpected is installed, and nothing is compiled on the Mac.
 | `audio-kokoro` | Kokoro | no `sounddevice`, no `spacy-curated-transformers` / torch; spaCy's `en_core_web_sm` locked in |
 | `design` | the Ming design models (mlx-vlm wheel) | locked as measured (resolution of 2026-09-24) |
 
-`../../../gen3d-engine/prebuilt/darwin-arm64/mflux.lock.txt` is the same thing for
-the 3D engine's Mage-Flow venv (image hop and `edit_image`), installed by its
-`engine/envs.py`.
-
 ## What was taken out, and why it is safe
 
 MEASURED 2026-11-27, each env resolved the old way (`uv pip install` of the old

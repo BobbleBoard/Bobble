@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "GPL-3.0-or-later",
-  "description": "The Bobble 3D generation engine: model catalog + uv/Python sidecar supervisor (TRELLIS.2 on MPS, Mage-Flow, CubePart, Hunyuan Paint, AutoRemesher).",
+  "description": "The Bobble 3D generation engine: model catalog + uv/Python sidecar supervisor (TRELLIS.2 on MLX, Hi3D refine, CubePart, QuadriFlow, rigging and motion).",
   "exports": {
     ".": "./src/index.ts"
   },

@@ -69,7 +69,7 @@ describe('familyMatches — search on Recommended', () => {
     expect(video.length).toBeGreaterThan(0);
     expect(video.every((f) => f.output === 'video')).toBe(true);
     expect(familyMatches(family('kokoro'), 'voice')).toBe(true);
-    expect(familyMatches(family('mage-flow'), 'pictures')).toBe(true);
+    expect(familyMatches(family('flux2'), 'pictures')).toBe(true);
   });
   it('matches a version label and a parameter size', () => {
     expect(familyMatches(family('qwen3.5'), '9b')).toBe(true);

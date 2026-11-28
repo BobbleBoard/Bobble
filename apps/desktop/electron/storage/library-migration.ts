@@ -135,10 +135,6 @@ export function hubShelfFor(repo: string, registryFeature?: string): Shelf {
       return '3D/Rigging';
     case 'ardy-motion':
       return '3D/Motion';
-    case 'mageflow':
-      return 'Image/Generation';
-    case 'mageflow-edit':
-      return 'Image/Editing';
     case 'parakeet-asr':
       return 'Audio/Transcription';
     case 'fluid-1-cleanup':

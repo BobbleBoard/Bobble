@@ -3,9 +3,9 @@
  * CHAT TOOLS, so the text agent can make and revise pictures inline instead of
  * the user having to open the 3D studio's Image panel.
  *
- * Both run on-device through Pi Desktop's gen3d engine (Mage-Flow-Turbo for
- * generation, Mage-Flow-Edit-Turbo for edits, MLX on Metal) via the app bridge —
- * see image-bridge-client.ts for why a socket and not a direct call.
+ * Both run on-device through the app's image model (Qwen-Image 2.1 Turbo draws,
+ * Qwen-Image 2.1 edits, MLX on Metal) via the app bridge — see
+ * image-bridge-client.ts for why a socket and not a direct call.
  *
  * ## How the picture reaches the chat
  * The result's first text line is a `pd-file://` URL for the PNG. That is the
@@ -166,11 +166,11 @@ export function registerImageTools(
     name: GENERATE_IMAGE_TOOL,
     label: 'Generate Image',
     description:
-      'Generate an image from a text prompt, on-device (Mage-Flow-Turbo on Apple-Silicon MLX). ' +
+      'Generate an image from a text prompt, on-device (Qwen-Image 2.1 Turbo on Apple-Silicon MLX). ' +
       'The image is shown INLINE in the chat and the result gives you its path on disk, which ' +
-      'you can pass to edit_image to revise it. Takes roughly 10-20 seconds warm; the first ' +
-      'call of a session also loads the model, which takes longer. Only one generation runs at ' +
-      'a time on this machine.',
+      'you can pass to edit_image to revise it. Takes roughly 40 seconds; the first call ever ' +
+      'also downloads the model, which takes longer. Only one generation runs at a time on ' +
+      'this machine.',
     promptSnippet:
       'generate_image: make an image from a text prompt (on-device); it renders inline in the chat.',
     parameters: GenerateParams,
@@ -190,9 +190,9 @@ export function registerImageTools(
     label: 'Edit Image',
     description:
       'Edit an existing image with a plain-language instruction ("make the jacket red"), ' +
-      'on-device (Mage-Flow-Edit-Turbo on Apple-Silicon MLX). It follows the instruction and ' +
+      'on-device (Qwen-Image 2.1 on Apple-Silicon MLX). It follows the instruction and ' +
       'leaves the rest of the picture alone — no mask, no region, no full re-description. The ' +
-      'edited image is shown INLINE in the chat and saved BESIDE the original, which is left ' +
+      'edited image is shown INLINE in the chat and saved as a NEW file; the original is left ' +
       'untouched, so you can keep iterating. Use the path a previous generate_image or ' +
       'edit_image returned.',
     promptSnippet:

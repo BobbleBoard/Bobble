@@ -7,7 +7,8 @@
  *  - Model: image(s)/text input + geometry settings + AI model + Generate.
  *    Image input takes one-or-more UNLABELED images (TRELLIS-2 pools them —
  *    more improve accuracy).
- *  - Image: text → image (Mage-Flow), then Export / Make 3D on the result.
+ *  - Image: text → image (Qwen-Image 2.1 Turbo; edits on Qwen-Image 2.1), then
+ *    Export / Make 3D on the result.
  *  - Segment (CubePart) / Retopo (QuadriFlow) / Texture (TRELLIS-2 re-bake):
  *    run on the loaded model; each prompts its own model download when missing.
  *  - Animate (SkinTokens rig / ARDY motion): AnimatePanel.
@@ -475,7 +476,8 @@ function ModelPanel(): JSX.Element {
 
   const installed = (id: Gen3dModelId): boolean =>
     models.find((m) => m.id === id)?.installed === true;
-  // Geometry is TRELLIS-2 (image→3D); a text prompt goes through Mage-Flow first.
+  // Geometry is TRELLIS-2 (image→3D); a text prompt is drawn first by the
+  // app's image model (Qwen-Image 2.1 Turbo), which downloads on first use.
   // ComfyUI's native TRELLIS.2 is geometry too — from a picture, with no engine.
   const comfy = useGen3dStore((s) => s.comfy);
   // Pixal3D and Idol are ComfyUI's models only — the engine has no port of
@@ -487,12 +489,11 @@ function ModelPanel(): JSX.Element {
   // run asks for them, and Download continues that same run.
   const comfyGeometry = pixal ? comfy?.runtimeReady === true : comfy?.ready === true;
   const geometryReady = engineGeometry || comfyGeometry;
-  const canRunReal =
-    (inputMode === 'text' ? engineGeometry && installed('mageflow') : geometryReady) === true;
+  const canRunReal = (inputMode === 'text' ? engineGeometry : geometryReady) === true;
   const busy = job !== null && !job.done;
   const startError = useGen3dStore((s) => s.startError);
   /** The first model this run needs and does not have. */
-  const missingModel: Gen3dModelId = !geometryReady ? 'trellis2' : 'mageflow';
+  const missingModel: Gen3dModelId = 'trellis2';
   /** Hi3D runs only on the engine's own TRELLIS path, and only when it is here. */
   const refineAvailable = engineGeometry && installed('hi3d');
   const refineOn = refineAvailable && genRefine;
@@ -508,8 +509,8 @@ function ModelPanel(): JSX.Element {
       openDownload(true, 'trellis2');
       return;
     }
-    if (inputMode === 'text' && (!engineGeometry || !installed('mageflow'))) {
-      openDownload(true, engineGeometry ? 'mageflow' : 'trellis2');
+    if (inputMode === 'text' && !engineGeometry) {
+      openDownload(true, 'trellis2');
       return;
     }
     if (missingInput) return;
@@ -668,7 +669,7 @@ function ModelPanel(): JSX.Element {
         ) : (
           <DownloadCta
             modelId={missingModel}
-            label={missingModel === 'mageflow' ? 'Mage-Flow' : 'TRELLIS-2'}
+            label="TRELLIS-2"
             sizeBytes={models.find((m) => m.id === missingModel)?.sizeBytes ?? 0}
             testid="tp-generate-btn"
           />
@@ -695,14 +696,11 @@ function ImagePanel(): JSX.Element {
   // silently replaced the only copy.
   const imageVersions = useTripoStore((s) => s.imageVersions);
   const imageIndex = useTripoStore((s) => s.imageIndex);
-  const engineReady = useGen3dStore((s) => s.engineReady);
   const models = useGen3dStore((s) => s.models);
   const job = useGen3dStore((s) => s.job);
   const generate = useGen3dStore((s) => s.generate);
   const openDownload = useGen3dStore((s) => s.setDownloadPromptOpen);
 
-  const mageReady = engineReady && models.find((m) => m.id === 'mageflow')?.installed === true;
-  const editReady = engineReady && models.find((m) => m.id === 'mageflow-edit')?.installed === true;
   const trellisInstalled = models.find((m) => m.id === 'trellis2')?.installed === true;
   const busy = job !== null && !job.done;
   const startError = useGen3dStore((s) => s.startError);
@@ -721,10 +719,6 @@ function ImagePanel(): JSX.Element {
 
   const runEdit = () => {
     if (resultImage === null || editPrompt.trim().length === 0) return;
-    if (!editReady) {
-      openDownload(true, 'mageflow-edit');
-      return;
-    }
     void generate({
       kind: 'text',
       prompt: editPrompt.trim(),
@@ -734,8 +728,6 @@ function ImagePanel(): JSX.Element {
       editFrom: resultImage,
     });
   };
-
-  const mageSize = models.find((m) => m.id === 'mageflow')?.sizeBytes ?? 0;
 
   return (
     <>
@@ -832,7 +824,7 @@ function ImagePanel(): JSX.Element {
                 onClick={runEdit}
               >
                 <IcPencil size={14} />
-                {busy ? 'Working…' : editReady ? 'Apply edit' : 'Get the edit model'}
+                {busy ? 'Working…' : 'Apply edit'}
               </button>
             </div>
 
@@ -884,29 +876,22 @@ function ImagePanel(): JSX.Element {
             {sayIfRaw(startError, 'generate')}
           </p>
         ) : null}
-        {mageReady ? (
-          <GenerateButton
-            label={busy ? 'Generating…' : 'Generate Image'}
-            disabled={busy || prompt.trim().length === 0}
-            testid="tp-image-generate-btn"
-            onClick={() =>
-              void generate({
-                kind: 'text',
-                prompt: prompt.trim(),
-                resolution: genResolution,
-                texture: genFinish !== 'grey',
-                imageOnly: true,
-              })
-            }
-          />
-        ) : (
-          <DownloadCta
-            modelId="mageflow"
-            label="Mage-Flow"
-            sizeBytes={mageSize}
-            testid="tp-image-generate-btn"
-          />
-        )}
+        {/* Qwen-Image 2.1 Turbo draws (its weights download on first use,
+            through the same door as the chat's pictures). */}
+        <GenerateButton
+          label={busy ? 'Generating…' : 'Generate Image'}
+          disabled={busy || prompt.trim().length === 0}
+          testid="tp-image-generate-btn"
+          onClick={() =>
+            void generate({
+              kind: 'text',
+              prompt: prompt.trim(),
+              resolution: genResolution,
+              texture: genFinish !== 'grey',
+              imageOnly: true,
+            })
+          }
+        />
       </div>
     </>
   );

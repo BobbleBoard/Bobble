@@ -344,7 +344,47 @@ export interface GenQueueControl {
   readonly reconsider: () => void;
   /** Image → 3D on ComfyUI through this same queue — see {@link Run3dFn}. */
   readonly run3d: Run3dFn;
+  /** One picture through this same queue — see {@link RunImageFn}. */
+  readonly runImage: RunImageFn;
 }
+
+/**
+ * ONE PICTURE, DRAWN OR EDITED, for a caller in main: the 3D studio's Image
+ * panel, the picture hop of text → 3D, and the image tools the harness falls
+ * back to without gen-tools. Same door as the chat's `generate_image`: the
+ * module and weights gates (a missing model downloads, then the job goes on),
+ * the guardian's admission, the queue.
+ *
+ * These ran on Mage-Flow inside the 3D engine until 2026-11-27, a 32 GB model
+ * pair kept for nothing else; the app's image model (Qwen-Image 2.1, and its
+ * 8-step Turbo where speed matters) does both jobs now.
+ */
+export interface RunImageParams {
+  readonly prompt: string;
+  /** Catalog id of an mflux image model (`qwen-image-2.1`, `qwen-image-2.1-turbo`). */
+  readonly model: string;
+  /** EDIT this picture with `prompt` as the instruction instead of drawing. */
+  readonly inputImage?: string;
+  /** `<w>x<h>`; absent = 1024², or the picture's own size for an edit. */
+  readonly size?: string;
+  readonly seed?: number;
+  readonly steps?: number;
+  /** Stops the job, at the gates, queued or running. */
+  readonly signal?: AbortSignal;
+  /**
+   * Progress for a caller that draws its own bar (the 3D studio). With it the
+   * job is tagged as a studio's, so the chat does not also open a card for
+   * it; without it, the chat's card shows the job as for `generate_image`.
+   */
+  readonly onProgress?: (p: {
+    readonly step?: number;
+    readonly total?: number;
+    readonly note?: string;
+  }) => void;
+}
+export type RunImageFn = (
+  params: RunImageParams,
+) => Promise<{ readonly jobId: string; readonly path: string }>;
 
 /**
  * Image → 3D through the same door as every other generation: the module and
@@ -493,9 +533,16 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
     ...(opts.heavyAllowed !== undefined ? { heavyAllowed: opts.heavyAllowed } : {}),
   });
 
+  /** requestId → a main-side caller following that job (see RunImageParams.onProgress). */
+  const surfaceObservers = new Map<string, (payload: GenSurfacePayload) => void>();
   const send = <K extends keyof GenEventMap>(channel: K, payload: GenEventMap[K]): void => {
     const wc = opts.getWindow();
     if (wc !== null && !wc.isDestroyed()) opts.sendEvent(wc, channel, payload);
+    if (channel === 'gen:open' || channel === 'gen:update') {
+      const surface = (payload as { readonly payload?: GenSurfacePayload }).payload;
+      const id = surface?.requestId;
+      if (surface !== undefined && id !== undefined) surfaceObservers.get(id)?.(surface);
+    }
   };
 
   /*
@@ -1796,9 +1843,49 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
     }
   };
 
+  const runImage: RunImageFn = async (params) => {
+    const requestId =
+      params.onProgress !== undefined
+        ? `main-image-${Date.now()}-${randomBytes(3).toString('hex')}`
+        : undefined;
+    if (requestId !== undefined && params.onProgress !== undefined) {
+      const report = params.onProgress;
+      surfaceObservers.set(requestId, (surface) => {
+        report({
+          ...(surface.progress !== undefined
+            ? { step: surface.progress.step, total: surface.progress.total }
+            : {}),
+          ...(surface.note !== undefined ? { note: surface.note } : {}),
+        });
+      });
+    }
+    try {
+      const res = await handleGenerate(
+        {
+          prompt: params.prompt,
+          model: params.model,
+          n: 1,
+          ...(params.size !== undefined ? { size: params.size } : {}),
+          ...(params.seed !== undefined ? { seed: params.seed } : {}),
+          ...(params.steps !== undefined ? { steps: params.steps } : {}),
+          ...(params.inputImage !== undefined ? { inputImage: params.inputImage } : {}),
+        },
+        undefined,
+        requestId,
+        params.signal,
+      );
+      const out = res.outputs[0];
+      if (out === undefined) throw new Error('the image model finished without a picture');
+      return { jobId: res.jobId, path: out.outputPath };
+    } finally {
+      if (requestId !== undefined) surfaceObservers.delete(requestId);
+    }
+  };
+
   return {
     running: () => jobQueue.runningCount > 0,
     run3d,
+    runImage,
     queued: () => jobQueue.queuedCount,
     shedRunning: (reason) => jobQueue.shedRunning(reason),
     reconsider: () => jobQueue.reconsider(),

@@ -170,7 +170,6 @@ const ROLE_BLURB: Record<Gen3dRole, string> = {
  * A role blurb describes a role, so every model sharing a role got the same
  * headline — and three of them were then flatly wrong, each sitting directly
  * above a `note` from the catalog that said the opposite:
- *   Mage-Flow Edit  headline "Generate images from text"  note "Edit a generated image…"
  *   SkinTokens      headline "Fit a HUMANOID skeleton"    note "predicts a skeleton … for any mesh"
  * A download card is the one place a 17 GB commitment gets explained, so it is
  * the worst place to describe the wrong model. The proper home for this is a
@@ -178,7 +177,7 @@ const ROLE_BLURB: Record<Gen3dRole, string> = {
  * override lives here until someone widens it.
  */
 const MODEL_BLURB: Partial<Record<Gen3dModelId, string>> = {
-  'mageflow-edit': 'Change a generated image with an instruction, before it becomes 3D.',
+  hi3d: 'Rebuild a new model’s surface in finer detail from its picture, before it is painted.',
   skintokens: 'Predict a skeleton and skin weights for any mesh, humanoid or not.',
 };
 
@@ -207,7 +206,7 @@ function ModelCard({ id }: { readonly id: Gen3dModelId }): JSX.Element | null {
       data-testid={`tp-dlcard-${id}`}
     >
       {/* No capability loop here. At card size the loops are a near-empty dark
-          rectangle with one dot (TRELLIS) or a small grey square (Mage-Flow) —
+          rectangle with one dot (TRELLIS) or a small grey square (an image model) —
           they read as a failed image rather than as an illustration, and the
           card's name + blurb + note already say what the model does. The loops
           keep the "Runs on <model>" hero in GenPanel, where they have room. */}

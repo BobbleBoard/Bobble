@@ -26,7 +26,6 @@ import {
 const PYTHON_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'python');
 const WORKER = path.join(PYTHON_DIR, 'worker.py');
 /** The 3D engine's prebuilt tree, which locks its Mage-Flow env the same way. */
-const PREBUILT = path.resolve(PYTHON_DIR, '..', '..', 'gen3d-engine', 'prebuilt', 'darwin-arm64');
 
 describe('which env a job runs in', () => {
   it('is its backend’s, unless the model names its own', () => {
@@ -132,7 +131,6 @@ function parseLock(file: string): { req: string; hashes: string[] }[] {
 describe('the shipped locks', () => {
   const locks = [
     ...WORKER_ENV_IDS.map((id) => ({ id, file: workerEnvSpec(WORKER, id).lockFile })),
-    { id: 'mageflow (3D engine)', file: path.join(PREBUILT, 'mflux.lock.txt') },
   ];
 
   it.each(locks)('$id: every package pinned exactly, every artifact hashed', ({ file }) => {
@@ -181,9 +179,6 @@ describe('the shipped locks', () => {
         expect(n, `${id} ${gone}`).not.toContain(gone);
       expect(n).toContain('mlx');
     }
-    const mage = names(path.join(PREBUILT, 'mflux.lock.txt'));
-    for (const gone of ['torch', 'opencv-python', 'matplotlib', 'twine'])
-      expect(mage).not.toContain(gone);
     for (const id of ['audio', 'audio-kokoro'] as const) {
       const n = names(workerEnvSpec(WORKER, id).lockFile);
       expect(n, id).not.toContain('sounddevice');
@@ -200,7 +195,6 @@ describe('the shipped locks', () => {
     for (const file of [
       workerEnvSpec(WORKER, 'image').lockFile,
       workerEnvSpec(WORKER, 'image-qwen21-turbo').lockFile,
-      path.join(PREBUILT, 'mflux.lock.txt'),
     ]) {
       const pillow = parseLock(file).find((r) => r.req.startsWith('pillow=='));
       expect(pillow?.req, file).toMatch(/^pillow==12\./);
