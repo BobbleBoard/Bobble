@@ -192,7 +192,7 @@ let canvasPopoutWindow: BrowserWindow | null = null;
 /** The gen modules manager, once the generation block below has made it. */
 let genModulesRef: GenModulesManager | null = null;
 
-// The "Pi caret" app mark (build/icon.png). Packaged builds get their bundle
+// The app icon, the planet (build/icon.png). Packaged builds get their bundle
 // icon from build/icon.icns (electron-builder mac.icon), but that does not set
 // the RUNTIME dock/window image in dev, so load the PNG here for the dev window
 // + dock. build/ is a sibling of dist-electron (apps/desktop/build) in dev; it
@@ -1397,7 +1397,7 @@ if (!hasSingleInstanceLock) {
           () => false,
         ),
     }).then((r) => log.info('spotlight exclusion', { marker: r }));
-    // Dev dock icon: show the Pi caret mark on macOS (packaged uses the .icns
+    // Dev dock icon: show the app icon on macOS (packaged uses the .icns
     // bundle icon; this covers the unsigned dev/electron-run window).
     if (process.platform === 'darwin' && app.dock !== undefined) {
       const icon = appIconImage();

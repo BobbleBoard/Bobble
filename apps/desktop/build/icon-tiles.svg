@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
+  THE PREVIOUS APP ICON (the three tiles), kept beside icon-classic. Since
+  2026-11-28 the app icon is the planet (L1), drawn per size by
+  scripts/app-icon/build.py into icon.icns + icon.png; this file no longer
+  feeds them.
+
   CANDIDATE (2026-09-12). The user: "temporarily, (candidate, keep old safe) make
   the background 000000 and the squares totally FFFFFF so those are the only
   two colors here, no glow." Two flat fills, nothing else — no base gradient,

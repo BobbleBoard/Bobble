@@ -73,9 +73,9 @@ export type {
 } from './components/chip.tsx';
 export { AttachmentPill, Badge, Chip, FloatingPill, Kbd } from './components/chip.tsx';
 export type { CodeBlockProps, ProseProps } from './components/code-block.tsx';
+export { CodeBlock, Prose } from './components/code-block.tsx';
 export type { CommandRunProps } from './components/command-run.tsx';
 export { CommandRun } from './components/command-run.tsx';
-export { CodeBlock, Prose } from './components/code-block.tsx';
 export type { ComposerProps } from './components/composer.tsx';
 export { Composer, ComposerDivider } from './components/composer.tsx';
 export type { ContextMenuItemProps } from './components/context-menu.tsx';
@@ -222,6 +222,18 @@ export { MessageRow, Thread } from './components/message-row.tsx';
 export type { EffortOption, ModelOption, ModelPickerProps } from './components/model-picker.tsx';
 export { ModelPicker } from './components/model-picker.tsx';
 export * from './components/open-split-button.tsx';
+export type { PlanetLoaderProps } from './components/planet-loader.tsx';
+export { PlanetLoader } from './components/planet-loader.tsx';
+export {
+  ORBIT_PERIOD_MS,
+  orbitLight,
+  PLANET_HOME,
+  paintPlanet,
+  planetCellsFor,
+  planetLattice,
+  planetMarks,
+  planetSpecFor,
+} from './components/planet-model.ts';
 export type { PopoverContentProps } from './components/popover.tsx';
 export {
   Popover,

@@ -102,51 +102,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The mark, working (working-mark.tsx): the icon's sliding-tile puzzle in the
-   line's own ink. Same beat structure as the generation card's loader. */
+/* The mark, working (working-mark.tsx): the app's planet with its light going
+   round, drawn on a canvas in the line's own ink (`color`). */
 .pd-working-mark {
-  --pd-wm-beat: 300ms;
   display: block;
   flex: none;
-  overflow: visible;
   color: var(--pd-text-secondary);
   /* ITS OWN LAYER (MEASURED 2026-11-25, gpu-load-probe.mjs): a working reply kept the
      Mac's GPU at ~67% (17% with no window) because each animation frame repainted a
-     large layer; this one alone held it at ~48%. Promoted (not contained: its tiles
-     may step past the box), the frame repaints only this. */
+     large layer; the loader alone held it at ~48%. Promoted, a frame repaints only
+     this canvas. */
   will-change: transform;
-}
-.pd-working-mark-tile {
-  fill: currentColor;
-  animation: pd-working-slide calc(var(--pd-wm-beat) * 12) cubic-bezier(0.32, 0, 0.15, 1) infinite
-    both;
-}
-@keyframes pd-working-slide {
-  0%,
-  8.333% {
-    transform: translate(var(--pd-wm-x0, 0px), var(--pd-wm-y0, 0px));
-  }
-  11.667%,
-  33.333% {
-    transform: translate(var(--pd-wm-x1, 0px), var(--pd-wm-y1, 0px));
-  }
-  36.667%,
-  58.333% {
-    transform: translate(var(--pd-wm-x2, 0px), var(--pd-wm-y2, 0px));
-  }
-  61.667%,
-  83.333% {
-    transform: translate(var(--pd-wm-x3, 0px), var(--pd-wm-y3, 0px));
-  }
-  86.667%,
-  100% {
-    transform: translate(var(--pd-wm-x0, 0px), var(--pd-wm-y0, 0px));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pd-working-mark-tile {
-    animation: none;
-  }
 }
 
 /* ---- expanded step list ---- */

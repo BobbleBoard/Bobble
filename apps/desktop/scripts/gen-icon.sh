@@ -1,39 +1,21 @@
 #!/usr/bin/env bash
-# Regenerate build/icon.png + build/icon.icns from build/icon.svg.
+# Regenerate build/icon.png + build/icon.icns: the app icon (the planet, L1).
 #
-# THE BUG THIS FIXES. The committed icon.png had an OPAQUE WHITE canvas — alpha
-# at (0,0) was 1 — so macOS drew the full 1024x1024 square and the white showed
-# as a border ring around the dark squircle. The user, with a screenshot: "size the
-# app icon to remove the white border currently present."
+# The icon is drawn per size (the Dock shows the 128 art, drawn on whole pixels
+# of its own 6 px lattice), so it is not one SVG scaled down: the generator is
+# scripts/app-icon/ (dock.py draws every size, r4_l.py holds L1's settings).
+# It writes a transparent canvas with the plate on Apple's 824-on-1024 grid, so
+# macOS masks it the way it masks every other app icon.
 #
-# `-b none` is the whole fix: render the SVG onto TRANSPARENT, so only the
-# squircle is opaque and macOS masks it the way it masks every other app icon.
-# The ~100px inset inside the 1024 canvas is deliberate and correct — it is the
-# Big Sur icon grid, not padding to remove.
+# The previous icon (the three tiles) is build/icon-tiles.svg, and the one
+# before it icon-classic.*.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-SVG=build/icon.svg
-PNG=build/icon.png
-SET=build/icon.iconset
+python3 scripts/app-icon/build.py
 
-command -v rsvg-convert >/dev/null || { echo "need rsvg-convert (brew install librsvg)"; exit 1; }
-
-rsvg-convert -w 1024 -h 1024 -b none "$SVG" -o "$PNG"
-
-# Fail loudly if the background came back opaque — that is the regression.
-alpha=$(magick "$PNG" -format "%[fx:p{0,0}.a]" info:)
+# Fail loudly if the background came back opaque (a white ring round the plate).
+alpha=$(python3 -c "from PIL import Image; print(Image.open('build/icon.png').getpixel((0, 0))[3])")
 if [ "$alpha" != "0" ]; then
-  echo "icon.png corner alpha is $alpha (expected 0) — background is not transparent"; exit 1
+  echo "icon.png corner alpha is $alpha (expected 0): background is not transparent"; exit 1
 fi
-
-rm -rf "$SET"; mkdir -p "$SET"
-for spec in "16 icon_16x16" "32 icon_16x16@2x" "32 icon_32x32" "64 icon_32x32@2x" \
-            "128 icon_128x128" "256 icon_128x128@2x" "256 icon_256x256" \
-            "512 icon_256x256@2x" "512 icon_512x512" "1024 icon_512x512@2x"; do
-  set -- $spec
-  rsvg-convert -w "$1" -h "$1" -b none "$SVG" -o "$SET/$2.png"
-done
-
-iconutil -c icns "$SET" -o build/icon.icns
-rm -rf "$SET"
-echo "wrote $PNG and build/icon.icns (transparent background)"
+echo "wrote build/icon.png and build/icon.icns (transparent background)"

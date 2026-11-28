@@ -1,9 +1,17 @@
 /**
- * THE GENERATION LOADER — the app's own mark, in white, on a canvas.
+ * THE GENERATION LOADER — on a canvas, in white.
  *
- * All the motion lives in bobble-anim.ts, which is pure and tested. This file
- * does one job: given a clock, draw whatever `sceneAt` hands it, and stop when
- * nobody is looking.
+ * Two things play here. An image, video or 3D card fills its frame with the dot
+ * field (dot-field.ts, D46-D48). Everything else — an audio take, the 3D hero,
+ * a stamp — plays the app's mark: the planet (L1, 2026-11-28) with its light
+ * going round, never resting, only slowing as it passes the mark's own pose
+ * (@bobble/ui planet-model.ts, which holds the geometry, the clock and the
+ * tests). The planet replaced the old icon's tile puzzle (the user: "replacing
+ * current icon and loading animation anywhere they appear … don't have it
+ * completely stop, just change speed but always having the rotary motion").
+ *
+ * This file does one job: given a clock, draw the frame, and stop when nobody
+ * is looking.
  *
  * ## Why a canvas and not SVG/CSS
  * The mark's first loader was three `<rect>`s driven by CSS keyframes, which is
@@ -28,20 +36,17 @@
  * permanent 60fps loop behind a collapsed panel is a real cost and buys nothing.
  */
 
-import { type CSSProperties, useEffect, useRef } from 'react';
 import {
-  BOARD,
-  boardFor,
-  EXIT_MS,
-  exitReveal,
-  exitSceneAt,
-  type Field,
-  fieldForBoard,
-  type LoaderVariant,
-  NO_FIELD,
-  type Scene,
-  sceneAt,
-} from './bobble-anim';
+  orbitLight,
+  PLANET_HOME,
+  paintPlanet,
+  planetCellsFor,
+  planetLattice,
+  planetMarks,
+  planetSpecFor,
+} from '@bobble/ui';
+import { type CSSProperties, useEffect, useRef } from 'react';
+import { boardFor, EXIT_MS, exitReveal, type LoaderVariant } from './bobble-anim';
 import {
   type DotGrid,
   dotAlpha,
@@ -53,19 +58,11 @@ import {
   frameFor,
 } from './dot-field';
 
-/** Camera distance for the 3D act, in board units. Far enough that the
- * perspective reads as depth rather than as a fisheye. */
-const CAMERA = 78;
-
 /**
- * How much of a filled frame's short side the square board takes — a range,
- * read off the scene's `spread`. Compressed (0.82) while the four tiles slide
- * and enlarge, out past the edges (1.12) for the dot field and the cascade,
- * whose wave then runs off the card instead of stopping short of it (the user,
- * 2026-09-17: "the cascade especially needs to seem to go off of it"). The
- * frame clips what goes over; that is the point.
+ * The board a filled card would have given the old tile act, in CSS px — the
+ * box's short side × this, capped by `maxBoard`. The dot field does not use it;
+ * the planet takes a share of it, and probes read it as `data-board`.
  */
-const BOARD_FILL_TIGHT = 0.82;
 const BOARD_FILL_WIDE = 1.04;
 
 export interface BobbleLoaderProps {
@@ -125,51 +122,9 @@ export interface BobbleLoaderProps {
   onSweep?: (reveal: number) => void;
 }
 
-/** Draw one rounded square, flat. The 2D path and the 3D top face share it. */
-function roundRect(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  size: number,
-  radius: number,
-): void {
-  const half = size / 2;
-  const r = Math.max(0, Math.min(radius, half));
-  ctx.beginPath();
-  ctx.roundRect(cx - half, cy - half, size, size, r);
-}
-
-/**
- * Project a point on the board (0..BOARD) plus a height into screen space.
- *
- * The board is rotated about its own centre — yaw about the vertical axis,
- * pitch toward the viewer — and then divided through by depth. At yaw 0 and
- * pitch 0 this is the identity, which is the whole reason the 3D act can begin
- * without a cut: the first frame of the reveal projects to exactly the pixels
- * the flat act drew.
- */
-function project(
-  x: number,
-  y: number,
-  lift: number,
-  yaw: number,
-  pitch: number,
-): { x: number; y: number; scale: number } {
-  const ox = x - BOARD / 2;
-  const oy = y - BOARD / 2;
-  const cosY = Math.cos(yaw);
-  const sinY = Math.sin(yaw);
-  // Yaw about the vertical axis: x and depth mix.
-  const rx = ox * cosY;
-  const rz = ox * sinY;
-  // Pitch lays the board back; the lift comes up out of it toward the viewer.
-  const cosP = Math.cos(pitch);
-  const sinP = Math.sin(pitch);
-  const ry = oy * cosP - lift * sinP;
-  const depth = rz + oy * sinP + lift * cosP;
-  const scale = CAMERA / (CAMERA - depth);
-  return { x: BOARD / 2 + rx * scale, y: BOARD / 2 + ry * scale, scale };
-}
+/** The planet's share of a filled card's board: a mark in the middle of the
+ * frame, not a frame-filling field. */
+const PLANET_OF_BOARD = 0.46;
 
 export function BobbleLoader({
   size = 46,
@@ -216,7 +171,7 @@ export function BobbleLoader({
      * gets its own sequence of moves.
      */
     /* Video and 3D cards have their own themes of the same field (D47): film for
-       a clip, solids for a model. Audio keeps its arc. */
+       a clip, solids for a model. Audio, the 3D hero and stamps play the planet. */
     const theme: FieldTheme = variant === 'video' ? 'video' : variant === '3d' ? '3d' : 'image';
     const dots = fill && (variant === 'image' || variant === 'video' || variant === '3d');
     const seed = Math.floor(Math.random() * 1_000_000);
@@ -232,9 +187,6 @@ export function BobbleLoader({
        before its own min-width applied. */
     let boxW = size;
     let boxH = size;
-    /* The grid acts fill the whole box, whatever its shape (the user, 2026-09-23:
-       "not locked to a square aspect ratio"). A stamp keeps the icon's board. */
-    let field: Field = NO_FIELD;
     /* The board at the wide fill, in CSS px — the box's short side × the fill,
        unless `maxBoard` caps it (boardFor). The tight fill is the same ratio. */
     let wideBoard = size * BOARD_FILL_WIDE;
@@ -281,74 +233,45 @@ export function BobbleLoader({
 
     const exitAt = (now: number, from: number): number =>
       reduced ? 1 : Math.min(1, (now - from) / EXIT_MS);
-    const sceneFor = (now: number): Scene =>
-      exitStarted === undefined
-        ? sceneAt(reduced ? 0 : now - started, variant, field)
-        : exitSceneAt(exitAt(now, exitStarted), field);
 
-    const paint = (scene: Scene): void => {
+    /*
+     * THE PLANET. A stamp is the planet at its own size; a filled card gets it at
+     * a share of the board, centred. On the way out it fades with the same number
+     * the card reveals the result by (`exitReveal`), so the two cannot disagree.
+     * The lattice depends only on the size, so it is worked out once per size.
+     */
+    let planet: {
+      css: number;
+      n: number;
+      spec: ReturnType<typeof planetSpecFor>;
+      lattice: ReturnType<typeof planetLattice>;
+    } | null = null;
+    const paintOrbit = (now: number): void => {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      /* One transform for the whole scene: board units in, device pixels out.
-         The board is square and centred, so a wide frame gets a large centred
-         mark rather than a stretched one — and the field's cells, laid out
-         around it on the same pitch, carry the grid acts out to every edge. */
-      const fillNow = fill
-        ? BOARD_FILL_TIGHT + (BOARD_FILL_WIDE - BOARD_FILL_TIGHT) * scene.spread
-        : 1;
-      const board = fill ? wideBoard * (fillNow / BOARD_FILL_WIDE) : Math.min(boxW, boxH);
-      const k = (board * dpr) / BOARD;
-      ctx.setTransform(k, 0, 0, k, ((boxW - board) / 2) * dpr, ((boxH - board) / 2) * dpr);
-      ctx.fillStyle = ink;
-
-      const flat = scene.solidity <= 0.001;
-      if (flat) {
-        for (const b of scene.blocks) {
-          if (b.alpha <= 0.001 || b.size <= 0.001) continue;
-          ctx.globalAlpha = b.alpha;
-          roundRect(ctx, b.cx, b.cy, b.size, b.radius);
-          ctx.fill();
-        }
-      } else {
-        /*
-         * THE SOLID ACT. Each block is a slab: a top face at its own height and
-         * two side walls down to the board. Painted back to front — the cheapest
-         * correct answer for convex boxes that never intersect, and the only one
-         * that does not need a depth buffer.
-         *
-         * The walls are drawn darker than the top by compositing the ink at a
-         * lower alpha, so the solid reads as lit without introducing a second
-         * colour: still "totally white", just less of it on the sides.
-         */
-        const drawn = scene.blocks
-          .map((b) => {
-            const top = project(b.cx, b.cy, b.lift, scene.yaw, scene.pitch);
-            const base = project(b.cx, b.cy, 0, scene.yaw, scene.pitch);
-            return { b, top, base, depth: top.scale };
-          })
-          .sort((p, q) => p.depth - q.depth);
-
-        for (const { b, top, base } of drawn) {
-          if (b.alpha <= 0.001 || b.size <= 0.001) continue;
-          const topSize = b.size * top.scale;
-          const baseSize = b.size * base.scale;
-          // The wall: a quad from the base square's top edge to the top face's.
-          if (b.lift > 0.02) {
-            ctx.globalAlpha = b.alpha * 0.34;
-            ctx.beginPath();
-            ctx.moveTo(base.x - baseSize / 2, base.y);
-            ctx.lineTo(base.x + baseSize / 2, base.y);
-            ctx.lineTo(top.x + topSize / 2, top.y);
-            ctx.lineTo(top.x - topSize / 2, top.y);
-            ctx.closePath();
-            ctx.fill();
-          }
-          ctx.globalAlpha = b.alpha;
-          roundRect(ctx, top.x, top.y, topSize, b.radius * top.scale);
-          ctx.fill();
-        }
+      const css = Math.round(
+        fill ? Math.max(28, Math.min(220, wideBoard * PLANET_OF_BOARD)) : Math.min(boxW, boxH),
+      );
+      if (planet === null || planet.css !== css) {
+        const spec = planetSpecFor(css);
+        const n = planetCellsFor(css, dpr);
+        planet = { css, n, spec, lattice: planetLattice(n, spec) };
       }
-      ctx.globalAlpha = 1;
+      const px = Math.round(css * dpr);
+      const ox = Math.round((boxW * dpr - px) / 2);
+      const oy = Math.round((boxH * dpr - px) / 2);
+      const light = reduced ? PLANET_HOME : orbitLight(now - started);
+      const fade = exitStarted === undefined ? 1 : 1 - exitReveal(exitAt(now, exitStarted));
+      paintPlanet(
+        ctx,
+        px,
+        planet.n,
+        planetMarks(planet.lattice, light, planet.spec),
+        ink,
+        ox,
+        oy,
+        fade,
+      );
     };
     /* Dots in six strengths, one path each: ~2000 rounded squares a frame in six fills. */
     const LEVELS = 6;
@@ -392,7 +315,7 @@ export function BobbleLoader({
     const repaint = (): void => {
       if (last === undefined) return;
       if (dots) paintDots(last);
-      else paint(sceneFor(last));
+      else paintOrbit(last);
     };
 
     const draw = (now: number) => {
@@ -419,7 +342,7 @@ export function BobbleLoader({
       }
       last = now;
       if (dots) paintDots(now);
-      else paint(sceneFor(now));
+      else paintOrbit(now);
       // The sweep runs even under reduced motion — it is how the card hands over,
       // and skipping it would leave the blocks sitting on top of the result.
       if (running && (!reduced || exitStarted !== undefined)) raf = requestAnimationFrame(draw);
@@ -436,7 +359,6 @@ export function BobbleLoader({
         boxW = r.width;
         boxH = r.height;
         wideBoard = boardFor(boxW, boxH, BOARD_FILL_WIDE, maxBoard);
-        field = fieldForBoard(boxW, boxH, wideBoard);
         if (dots && (grid === null || grid.width !== boxW || grid.height !== boxH)) {
           grid = dotGrid(boxW, boxH);
           buf = frameFor(grid);
