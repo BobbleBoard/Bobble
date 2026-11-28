@@ -197,7 +197,7 @@ try {
 
   // ── search on Recommended ────────────────────────────────────────────────
   const familiesBefore = await count('[data-testid^="family-card-"]');
-  await page.fill('[data-testid="models-search"]', 'kokoro');
+  await page.fill('[data-testid="models-search"]', 'qwen3-tts');
   await sleep(700);
   const familiesKokoro = await count('[data-testid^="family-card-"]');
   await shot('03-search-recommended');
@@ -218,7 +218,7 @@ try {
   results.search = { familiesBefore, familiesKokoro, familiesVideo, familiesNone, emptyText };
   check(
     familiesKokoro >= 1 && familiesKokoro < familiesBefore,
-    `search "kokoro" filters Recommended (${familiesBefore} → ${familiesKokoro})`,
+    `search "qwen3-tts" filters Recommended (${familiesBefore} → ${familiesKokoro})`,
   );
   check(
     familiesNone === 0 && emptyText !== null,

@@ -137,8 +137,9 @@ export interface AudioJobSpec {
   readonly modelId: string;
   /**
    * The RESOLVED HF repo id passed to mlx-audio `--model`. This is NOT always the
-   * provenance repo: Kokoro's card is `hexgrad/Kokoro-82M` but mlx-audio loads
-   * `prince-canuma/Kokoro-82M` — the catalog carries the resolved value.
+   * provenance repo: the built-in voices' card is the Qwen CustomVoice repo but
+   * mlx-audio loads mlx-community's 8-bit build — the catalog carries the
+   * resolved value.
    */
   readonly mlxAudioModel: string;
   /** `--voice` preset (a CustomVoice speaker, e.g. `aiden` / `serena`). */

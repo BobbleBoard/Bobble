@@ -126,8 +126,9 @@ export interface ModalityModel {
   readonly repo?: string;
   /**
    * The RESOLVED HF repo id passed to mlx-audio `--model` when it differs from the
-   * provenance {@link repo}. Kokoro's card is `hexgrad/Kokoro-82M` (provenance)
-   * but mlx-audio loads `prince-canuma/Kokoro-82M`. When omitted, the app resolves
+   * provenance {@link repo}. The built-in voices' card is
+   * `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` (provenance) but mlx-audio loads the
+   * 8-bit `mlx-community/…-CustomVoice-8bit`. When omitted, the app resolves
    * `--model` from `repo`. Only meaningful for `mlx-audio` backend entries.
    */
   readonly mlxAudioModel?: string;
@@ -177,7 +178,6 @@ export interface ModalityModel {
    * The module env this model runs in, when it is not its backend's
    * (worker-command `defaultWorkerEnv`): `image-qwen21` for Qwen-Image 2.1
    * (mflux 0.24.0), `image-qwen21-turbo` for its Turbo (mflux 0.23.0),
-   * `audio-kokoro` for Kokoro's G2P (spaCy and its English model),
    * `audio-isolator` for the voice isolator (PyTorch). Each env is one hashed
    * lock (python/locks/).
    */
@@ -537,7 +537,7 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     /*
      * THE BUILT-IN VOICES (2026-11-27). Qwen3-TTS's CustomVoice checkpoint
      * carries nine named speakers and takes a style instruction; the Base rows
-     * above only clone. It replaces Kokoro as the Audio workspace's preset
+     * above only clone. It replaced Kokoro (removed 2026-11-28) as the Audio workspace's preset
      * voices (the user: one current model per kind), on the same mlx-audio
      * path: `--voice <speaker>` picks the speaker, `--instruct` the delivery.
      * 8-bit for a 1.7B (the quant floor: under 4B is Q8).
@@ -585,28 +585,6 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     workerEnv: 'audio-isolator',
     notes:
       'Voice isolation: keeps the speaking voice, removes music, noise and room (Inworld voice-isolator v1, offline model, 64M params, 48 kHz). Apache-2.0. PyTorch on Metal.',
-  },
-  {
-    id: 'kokoro-82m',
-    modality: 'audio',
-    label: 'Kokoro-82M',
-    backend: 'mlx-audio',
-    // Correction #7: provenance card is hexgrad/Kokoro-82M, but the resolved
-    // mlx-audio --model must be prince-canuma/Kokoro-82M, in the env with the
-    // misaki[en] G2P (without it the KokoroPipeline import fails) and spaCy's
-    // English model, locked (python/locks/audio-kokoro).
-    repo: 'hexgrad/Kokoro-82M',
-    mlxAudioModel: 'prince-canuma/Kokoro-82M',
-    license: 'apache-2.0',
-    commercialUse: true,
-    approxSizeGB: 0.3,
-    minUnifiedMemoryGB: 2,
-    runsLocally: true,
-    heavy: false,
-    recommended: true,
-    workerEnv: 'audio-kokoro',
-    notes:
-      'Fast TTS: tiny (0.3GB) narration presets (no clone), ~1500 words <1min [measured]. Resolved --model = prince-canuma/Kokoro-82M (its own env: misaki[en] + en_core_web_sm). MLX fast-path, NOT ComfyUI.',
   },
   {
     id: 'moss-ttsd-8b',

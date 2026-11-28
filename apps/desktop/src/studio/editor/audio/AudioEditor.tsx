@@ -102,7 +102,6 @@ import {
   noteOf,
   partNames,
   progressOf,
-  readsTheSameEveryTime,
   type SoundKind,
   type SoundMeta,
   seconds as secondsLabel,
@@ -266,8 +265,7 @@ export function AudioEditor(): JSX.Element {
   const speechModel = speechModelFor(isCloned, mode === 'speech' ? model : '', catalog);
   const soundModel = mode === 'speech' ? '' : soundModelFor(mode, model, catalog);
   const runModel = mode === 'speech' ? speechModel : soundModel;
-  const oneTake = mode === 'speech' && readsTheSameEveryTime(speechModel);
-  const takes = oneTake ? 1 : Math.max(1, count);
+  const takes = Math.max(1, count);
   const blocked =
     mode === 'speech'
       ? isCloned && speechModel === '' && speechModels.length > 0
@@ -1286,16 +1284,11 @@ export function AudioEditor(): JSX.Element {
         onPace={setSpeed}
         takes={takes}
         onTakes={setCount}
-        takesNote={
-          oneTake
-            ? 'Built-in voices read the same way every time, so they make one take.'
-            : undefined
-        }
         model={model}
         modelLabel={speechOptions.find((o) => o.value === model)?.label ?? labelOf(model)}
         models={speechOptions}
         onModel={setModel}
-        modelHint={`Built-in voices use ${presetLabel}, which reads the same way every time. Your voices use ${cloneLabel}.`}
+        modelHint={`Built-in voices use ${presetLabel}. Your voices use ${cloneLabel}.`}
       />
     ) : kind === 'music' ? (
       <MusicSettingsBody

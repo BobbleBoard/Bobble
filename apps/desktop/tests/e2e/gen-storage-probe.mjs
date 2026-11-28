@@ -7,7 +7,8 @@
  * cache, where Manage Storage cannot see them. And every `uv run --with` env
  * the app ever resolved stayed in uv's cache: 157 of them, 96 GB by `du`.
  *
- * This drives the Image studio (FLUX.2 klein) and the Audio studio (Kokoro)
+ * This drives the Image studio (FLUX.2 klein) and the Audio studio (its
+ * built-in voices — Kokoro until 2026-11-28)
  * with the real engine and the real model library, a throwaway HOME, and
  * checks after each:
  *   - nothing was written under the user's `~/.cache/huggingface`, nor under
@@ -19,7 +20,7 @@
  *     cache gained no `environments-v2` entry for them.
  *
  * HF_HOME is the user's real `~/.cache/huggingface`, as a real launch sees it:
- * klein and Kokoro already sit there from the leak, so the jobs must CLONE them
+ * klein (and Kokoro, before its removal) sat there from the leak, so jobs CLONE them
  * into Bobble's hub (worker-hf's adoptUserHubCopies) rather than download them
  * again — and a worker that lost its own HF_HOME would write there, which the
  * first check catches. The user's copies must still be there afterwards.
@@ -149,7 +150,10 @@ function moduleEnv(id) {
 const uvEnvsBefore = uvEnvLinks();
 /** The repos the old leak left in the user's cache: these must be cloned in, not fetched. */
 const leakedBefore = new Set(
-  ['RunPod/FLUX.2-klein-4B-mflux-4bit', 'prince-canuma/Kokoro-82M'].filter((r) =>
+  [
+    'RunPod/FLUX.2-klein-4B-mflux-4bit',
+    'mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit',
+  ].filter((r) =>
     existsSync(path.join(REAL_HF, 'hub', `models--${r.replace('/', '--')}`, 'snapshots')),
   ),
 );
@@ -264,7 +268,7 @@ try {
   );
   await draw('Qwen-Image 2.1', 'A neon shop sign that reads BOBBLE, rainy night', 3);
 
-  // ── a voice: Kokoro, the other repo that leaked, on an env of its own ─────
+  // ── a voice: the built-in voices (Qwen3-TTS CustomVoice; Kokoro removed) ──
   await page.evaluate(() => window.__modality_store().getState().setView('audio'));
   // Speech is the studio's default mode; the model is a menu, as in the Image studio.
   await page.waitForSelector('[data-testid="audio-model"]', { timeout: 20_000 });
@@ -272,14 +276,14 @@ try {
   check(mode.includes('Speech'), `the Audio studio is in Speech mode (${mode.trim()})`);
   await page.click('[data-testid="audio-model"]', { force: true });
   await sleep(400);
-  const kokoro = await page.evaluate(() => {
+  const voices = await page.evaluate(() => {
     const want = [...document.querySelectorAll('[role="menuitemradio"]')].find((r) =>
-      (r.textContent ?? '').includes('Kokoro'),
+      (r.textContent ?? '').includes('Qwen3-TTS voices'),
     );
     want?.click();
     return want?.textContent?.trim() ?? null;
   });
-  check(kokoro !== null, 'the speech picker has a Kokoro row');
+  check(voices !== null, 'the speech picker has the built-in voices row');
   await sleep(300);
   await page.click('[data-testid="studio-prompt"]');
   await page.keyboard.type('Every model stays on the shelves.');
@@ -290,7 +294,7 @@ try {
   const voice = await waitForResult('voice', t2);
   await sleep(2500);
   await shot('6-voice-after');
-  check(voice.ok, `a Kokoro clip (${voice.why})`);
+  check(voice.ok, `a built-in voice clip (${voice.why})`);
   console.log(
     `voice: ${voice.ok ? 'done' : voice.why} in ${((Date.now() - t2) / 1000).toFixed(0)} s`,
   );
@@ -308,7 +312,7 @@ try {
 
   for (const [repo, shelf] of [
     ['RunPod/FLUX.2-klein-4B-mflux-4bit', 'Image/Generation'],
-    ['prince-canuma/Kokoro-82M', 'Audio/Speech'],
+    ['mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit', 'Audio/Speech'],
   ]) {
     const e = hubEntry(repo);
     console.log(`hub ${repo}: ${JSON.stringify(e)}`);
@@ -330,7 +334,7 @@ try {
   const envs = {
     image: moduleEnv('image'),
     qwen21: moduleEnv('image-qwen21'),
-    kokoro: moduleEnv('audio-kokoro'),
+    audio: moduleEnv('audio'),
   };
   console.log(`module envs: ${JSON.stringify(envs, null, 2)}`);
   for (const [name, e] of Object.entries(envs)) {

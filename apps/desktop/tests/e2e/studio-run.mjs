@@ -28,10 +28,10 @@ try {
   await win.evaluate(() => window.__modality_store?.().getState().setView('audio'));
   await win.waitForTimeout(1200);
   await win.click('[data-testid="audio-mode-speech"]');
-  // Pin Kokoro: it is the one already proved to synthesise standalone, so a
+  // Pin the built-in voices (Qwen3-TTS CustomVoice, proved standalone), so a
   // failure here is the WORKER PLUMBING rather than a model-specific problem.
   await win
-    .selectOption('[data-testid="audio-model"]', process.env.AUDIO_MODEL ?? 'kokoro-82m')
+    .selectOption('[data-testid="audio-model"]', process.env.AUDIO_MODEL ?? 'qwen3-tts-voices')
     .catch(() => {});
   await win.click('[data-testid="studio-prompt"]');
   await win.keyboard.type('The studio can speak.');

@@ -224,14 +224,6 @@ export function speechModelFor(
   return runnable[0]?.id ?? '';
 }
 
-/**
- * A model that reads the same way every time makes copies when asked for
- * takes. Kokoro did; the Qwen3-TTS readers sample, so a second take differs.
- */
-export function readsTheSameEveryTime(model: string): boolean {
-  return model === 'kokoro-82m';
-}
-
 // ── music ─────────────────────────────────────────────────────────────────
 
 export const GENRES = ['Lo-fi', 'Ambient', 'Cinematic', 'Acoustic', 'Electronic', 'Jazz'] as const;

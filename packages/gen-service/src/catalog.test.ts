@@ -265,14 +265,13 @@ describe('minUnifiedMemoryGB hint', () => {
 });
 
 describe('speech: Qwen3-TTS, with MOSS-TTSD for dialogue', () => {
-  it('the mlx-audio rows are Qwen3-TTS (clone + voices), the isolator, Kokoro and MOSS-TTSD 8B', () => {
+  it('the mlx-audio rows are Qwen3-TTS (clone + voices), the isolator and MOSS-TTSD 8B', () => {
     const rows = modelsForModality('audio').filter((m) => m.backend === 'mlx-audio');
     expect(rows.map((m) => m.id)).toEqual([
       'qwen3-tts-1.7b',
       'qwen3-tts-0.6b',
       'qwen3-tts-voices',
       'voice-isolator',
-      'kokoro-82m',
       'moss-ttsd-8b',
     ]);
     for (const m of rows) {
@@ -298,11 +297,11 @@ describe('speech: Qwen3-TTS, with MOSS-TTSD for dialogue', () => {
     expect(v?.commercialUse).toBe(true);
   });
 
-  it('Kokoro keeps its provenance repo but loads --model from prince-canuma (in its own env)', () => {
-    const k = getModel('kokoro-82m');
-    expect(k?.repo).toBe('hexgrad/Kokoro-82M');
-    expect(k?.mlxAudioModel).toBe('prince-canuma/Kokoro-82M');
-    expect(k?.workerEnv).toBe('audio-kokoro'); // misaki[en] + en_core_web_sm
+  it('Kokoro is gone: the built-in voices are Qwen3-TTS CustomVoice (2026-11-28)', () => {
+    expect(getModel('kokoro-82m')).toBeUndefined();
+    const v = getModel('qwen3-tts-voices');
+    expect(v?.repo).toBe('Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice');
+    expect(v?.mlxAudioModel).toBe('mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit');
   });
 });
 

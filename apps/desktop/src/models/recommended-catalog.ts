@@ -941,15 +941,6 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
   },
   // ── AUDIO ─────────────────────────────────────────────────────────────────
   {
-    id: 'kokoro',
-    name: 'Kokoro',
-    org: 'hexgrad',
-    output: 'audio',
-    blurb: '82M parameters of speech that sounds like speech. The default voice.',
-    fast: true,
-    variants: [{ repo: 'hexgrad/Kokoro-82M', label: '82M', paramsB: 0.082, minMemoryGB: 2 }],
-  },
-  {
     id: 'qwen3-tts',
     name: 'Qwen3-TTS',
     org: 'Qwen',

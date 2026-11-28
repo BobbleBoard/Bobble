@@ -20,7 +20,6 @@ import {
   metaFor,
   partNames,
   progressOf,
-  readsTheSameEveryTime,
   rulerTicks,
   settingsLabel,
   soundModelFor,
@@ -107,11 +106,6 @@ describe('voices', () => {
   it('a cloned voice with no model that can clone has none', () => {
     expect(speechModelFor(true, '', [{ id: 'qwen3-tts-voices', backend: 'mlx-audio' }])).toBe('');
   });
-
-  it('the Qwen3-TTS readers sample, so a second take differs', () => {
-    expect(readsTheSameEveryTime('qwen3-tts-voices')).toBe(false);
-    expect(readsTheSameEveryTime('qwen3-tts-1.7b')).toBe(false);
-  });
 });
 
 describe('music tags', () => {
@@ -189,7 +183,7 @@ describe('versions and takes', () => {
     {
       prompt: 'Welcome back.',
       at: 100,
-      model: 'kokoro-82m',
+      model: 'qwen3-tts-voices',
       items: [
         { path: '/g/a.wav', kind: 'audio' },
         { path: '/g/b.wav', kind: 'audio' },

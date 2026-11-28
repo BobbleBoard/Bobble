@@ -94,7 +94,7 @@ const PREFERENCE: Record<OutputModality, readonly string[]> = {
   image: ['flux2'],
   // LTX-2.5 only: MiniMax H3 went with the sweep (2026-11-27).
   video: ['ltx'],
-  audio: ['kokoro', 'qwen3-tts', 'stable-audio'],
+  audio: ['qwen3-tts', 'stable-audio'],
   // TRELLIS first because it is what the 3D Studio actually runs — a
   // recommendation the app cannot then execute is not a recommendation.
   '3d': ['trellis', 'pixal3d'],

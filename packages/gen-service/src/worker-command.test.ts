@@ -42,7 +42,7 @@ describe('which env a job runs in', () => {
     }
   });
 
-  it('every live uv-worker model in the catalog has an env; Kokoro, Qwen-Image 2.1 and its Turbo their own', () => {
+  it('every live uv-worker model in the catalog has an env; Qwen-Image 2.1, its Turbo and the isolator their own', () => {
     const uvWorker = MODALITY_CATALOG.filter(
       (m) => ['mflux', 'mlx-audio', 'mlx-vlm'].includes(m.backend) && m.reserved !== true,
     );
@@ -54,7 +54,7 @@ describe('which env a job runs in', () => {
     };
     expect(env('qwen-image-2.1')).toBe('image-qwen21');
     expect(env('qwen-image-2.1-turbo')).toBe('image-qwen21-turbo');
-    expect(env('kokoro-82m')).toBe('audio-kokoro');
+    expect(env('voice-isolator')).toBe('audio-isolator');
     expect(env('flux2-klein-4b')).toBe('image');
     expect(env('qwen3-tts-1.7b')).toBe('audio');
   });
@@ -179,16 +179,10 @@ describe('the shipped locks', () => {
         expect(n, `${id} ${gone}`).not.toContain(gone);
       expect(n).toContain('mlx');
     }
-    for (const id of ['audio', 'audio-kokoro'] as const) {
-      const n = names(workerEnvSpec(WORKER, id).lockFile);
-      expect(n, id).not.toContain('sounddevice');
-      expect(n, id).not.toContain('torch');
-      expect(n).toContain('mlx-audio');
-    }
-    const kokoro = names(workerEnvSpec(WORKER, 'audio-kokoro').lockFile);
-    expect(kokoro).toContain('misaki');
-    expect(kokoro).toContain('en-core-web-sm');
-    expect(kokoro).not.toContain('spacy-curated-transformers');
+    const audio = names(workerEnvSpec(WORKER, 'audio').lockFile);
+    expect(audio).not.toContain('sounddevice');
+    expect(audio).not.toContain('torch');
+    expect(audio).toContain('mlx-audio');
   });
 
   it('cap Pillow below 13 where mflux imports PIL._typing (13.0.0 broke those releases)', () => {

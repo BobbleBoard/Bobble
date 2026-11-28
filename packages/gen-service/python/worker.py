@@ -22,7 +22,7 @@ The worker is modality-pluggable; `main()` dispatches on the envelope's
   image  -> run_image  : mflux (MLX FLUX.2 / Z-Image on Apple Silicon). We DRIVE
                          the mflux console command (the stable public interface),
                          reading per-step progress from `--stepwise-image-output-dir`.
-  audio  -> run_audio  : mlx-audio TTS (Qwen3-TTS default, Kokoro, Voxtral). We
+  audio  -> run_audio  : mlx-audio TTS (Qwen3-TTS presets and clone, MOSS-TTSD). We
                          drive `python -m mlx_audio.tts.generate` in THIS env
                          (base pkg injected by worker-command's baseWorkerWith).
   3d     -> run_3d      : TripoSR one-shot (image->geometry). TRELLIS.2 (~15GB) is
@@ -39,9 +39,6 @@ Backend-package facts learned by real smoke [measured 2026-07-10, M-series]:
   * mlx-audio 0.4.5 CLI: `python -m mlx_audio.tts.generate --model <repo> --text
     <str> --audio_format <fmt> --file_prefix <p> --output_path <dir>` writes
     `<dir>/<p>_000.<fmt>` (zero-padded 3-digit index suffix).
-  * Kokoro (prince-canuma/Kokoro-82M) additionally needs the optional G2P extra
-    `misaki[en]` (worker-command extraWith / catalog auxDeps) — without it the
-    KokoroPipeline import fails. spaCy `en_core_web_sm` is auto-fetched at run.
 """
 
 import glob
@@ -457,9 +454,9 @@ def run_image(job):
 
 
 # ---------------------------------------------------------------------------
-# AUDIO · TTS (mlx-audio) — Qwen3-TTS (default) / Kokoro / Voxtral.
-# The worker runs in the `audio` env (python/locks/audio.lock.txt); Kokoro in
-# `audio-kokoro`, which adds its G2P (misaki[en]) and spaCy's English model.
+# AUDIO · TTS (mlx-audio) — Qwen3-TTS (presets and clone) / MOSS-TTSD.
+# The worker runs in the `audio` env (python/locks/audio.lock.txt); the voice
+# isolator in `audio-isolator` (PyTorch).
 #
 # `job["audio"]` spec (resolved by the app; the worker stays catalog-free):
 #   prompt        str    text to synthesize                        (REQUIRED)

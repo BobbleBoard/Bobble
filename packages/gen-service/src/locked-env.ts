@@ -33,7 +33,7 @@ import path from 'node:path';
 
 /** What a module's env is made from. */
 export interface LockedEnvSpec {
-  /** The env's name — its folder under the envs root (`image`, `audio-kokoro`). */
+  /** The env's name — its folder under the envs root (`image`, `audio-isolator`). */
   readonly id: string;
   /** The uv-provisioned CPython the venv is made with (`3.12`). */
   readonly python: string;

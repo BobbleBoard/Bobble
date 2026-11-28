@@ -709,9 +709,9 @@ try {
     );
   await clearAll();
   await pickKind('Speech');
-  // A built-in voice: the model is Kokoro and there is one take.
+  // A built-in voice: the model is Qwen3-TTS CustomVoice (Kokoro removed 2026-11-28).
   await page.click('[data-testid="editor-settings-chip"]');
-  await page.click('[data-testid="audio-voice-af_heart"]');
+  await page.click('[data-testid="audio-voice-aiden"]');
   await press('Escape');
 
   // a) generate a reading
@@ -727,11 +727,11 @@ try {
     req?.kind === 'audio' &&
       req.audioKind === 'speech' &&
       req.prompt === WORDS &&
-      req.voice === 'af_heart' &&
+      req.voice === 'aiden' &&
       req.refAudio === undefined &&
-      req.model === 'kokoro-82m' &&
+      req.model === 'qwen3-tts-voices' &&
       req.n === 1,
-    `a reading asks for the words exactly, a built-in voice on Kokoro, one take: ${JSON.stringify(req)}`,
+    `a reading asks for the words exactly, a built-in voice on Qwen3-TTS CustomVoice, one take: ${JSON.stringify(req)}`,
   );
   const enh = await app.evaluate(() => globalThis.__enhReqs.length);
   check(enh === 0, `speech never goes to the enhancer (${enh} calls)`);

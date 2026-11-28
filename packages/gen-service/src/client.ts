@@ -180,7 +180,7 @@ export class GenServiceClient {
     const workerScript = resolveWorkerScript(this.#opts.workerScript);
     /*
      * THE JOB'S OWN ENV. The backend decides it unless the model names its own
-     * (Qwen-Image 2.1's port, Kokoro's G2P). MEASURED long ago, from the Audio
+     * (Qwen-Image 2.1's port, the voice isolator's PyTorch). MEASURED long ago, from the Audio
      * Studio: a TTS job launched in the image env failed with "No module named
      * 'mlx_audio'" — the env has always been the job's, never a default.
      */

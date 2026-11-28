@@ -1155,9 +1155,9 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         onEvent,
         /*
          * THE MODEL'S OWN ENV. MEASURED: the Audio Studio's first real run died
-         * with "mlx-audio TTS exited with code 1" — Kokoro needs its G2P
-         * (misaki[en]), which the plain audio env does not carry. Kokoro names
-         * its env in the catalogue (`workerEnv: 'audio-kokoro'`).
+         * with "mlx-audio TTS exited with code 1" — Kokoro (since removed)
+         * needed a G2P the plain audio env did not carry. A model that needs
+         * more names its env in the catalogue (`workerEnv: 'audio-isolator'`).
          */
         env: workerEnvFor(model.backend, model),
       });
@@ -1347,9 +1347,9 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         onEvent,
         /*
          * THE MODEL'S OWN ENV. MEASURED: the Audio Studio's first real run died
-         * with "mlx-audio TTS exited with code 1" — Kokoro needs its G2P
-         * (misaki[en]), which the plain audio env does not carry. Kokoro names
-         * its env in the catalogue (`workerEnv: 'audio-kokoro'`).
+         * with "mlx-audio TTS exited with code 1" — Kokoro (since removed)
+         * needed a G2P the plain audio env did not carry. A model that needs
+         * more names its env in the catalogue (`workerEnv: 'audio-isolator'`).
          */
         env: workerEnvFor(model.backend, model),
       });
