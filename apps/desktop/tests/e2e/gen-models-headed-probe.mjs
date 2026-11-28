@@ -12,6 +12,8 @@
  *
  *   SECTIONS  comma list (default image,3d,audio)
  *   IMAGE3D   the picture to make 3D from (required for 3d)
+ *   RES3D     low|medium|high for this run (default: the workspace's)
+ *   REFINE3D  1|0 — Hi3D refine for this run (default: the workspace's, off)
  *   MAX_MIN   per-section cap in minutes (default 20)
  *
  * Uses a throwaway home on the REAL model cache. Run `npm run build` first,
@@ -24,6 +26,8 @@ import { launchApp, probeHome } from './harness.mjs';
 const SECTIONS = new Set((process.env.SECTIONS ?? 'image,3d,audio').split(','));
 const CAP_MS = Number(process.env.MAX_MIN ?? 20) * 60_000;
 const IMAGE3D = process.env.IMAGE3D;
+const RES3D = process.env.RES3D;
+const REFINE3D = process.env.REFINE3D;
 
 const home = probeHome('gen-models-headed', { stable: true });
 const outRoot = path.join(home, 'Bobble', 'generated');
@@ -167,8 +171,18 @@ try {
       };
     });
     console.log(`   3D settings (the workspace defaults): ${JSON.stringify(opts)}`);
-    // Refine is opt-in (2026-11-28); this run is the chain, so ask for it.
-    await page.evaluate(() => window.__tripo_store().setState({ genRefine: true }));
+    // RES3D (low|medium|high) and REFINE3D (1|0) override the workspace's
+    // defaults for this run; unset, the run is what a person gets by default.
+    const want = {
+      ...(RES3D !== undefined ? { genResolution: RES3D } : {}),
+      ...(REFINE3D !== undefined ? { genRefine: REFINE3D === '1' } : {}),
+    };
+    await page.evaluate((w) => window.__tripo_store().setState(w), want);
+    const ran = await page.evaluate(() => {
+      const s = window.__tripo_store().getState();
+      return { resolution: s.genResolution, refine: s.genRefine };
+    });
+    console.log(`   3D this run: ${JSON.stringify(ran)}`);
     await page.setInputFiles('[data-testid="tp-image-input"]', IMAGE3D);
     await page.waitForTimeout(800);
     await shot('2-3d-input');
@@ -216,7 +230,7 @@ try {
       `   3D: ${job?.done ? 'done' : 'NOT done'} in ${t(t0)}; stages ${stages.join(' → ')}${job?.error ? `; error: ${job.error}` : ''}`,
     );
     check(job?.done === true && !job?.error, '3D did not finish');
-    check(stages.includes('refine'), 'the job never ran the refine stage');
+    if (ran.refine) check(stages.includes('refine'), 'the job never ran the refine stage');
     await page.waitForTimeout(3000);
     await shot('3-3d-result');
     await leaveStudio();
