@@ -100,6 +100,12 @@ export interface GenerateImageParams {
    * image after step count was unreachable.
    */
   readonly guidance?: number;
+  /**
+   * Read the picture back and redraw it (a new seed, at most twice) when a
+   * quoted word in the prompt is not painted right. On by default for a single
+   * fresh picture; `false` keeps the first draw whatever it says.
+   */
+  readonly textCheck?: boolean;
   readonly negativePrompt?: string;
   /**
    * An existing picture to work FROM, and how far to travel from it (0..1).

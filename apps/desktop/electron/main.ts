@@ -51,6 +51,7 @@ import { registerCorpIpc } from './corp/corp-main';
 import { registerDevicesIpc } from './devices/devices-main';
 import { createStallLog } from './diagnostics/stall-log';
 import { registerEditorIpc } from './editor/editor-main';
+import { macVision } from './editor/mac-vision-main';
 import { registerExplainIpc } from './explain/explain-main';
 import { fsHandlers } from './fs-handlers';
 import { stopDecisionServer } from './gen/decision-model';
@@ -1125,6 +1126,20 @@ function registerAppIpc(): void {
     );
     genModulesRef = genModules;
     const genQueue = registerGenIpc({
+      /*
+       * WORDS IN THE PICTURE, READ BACK (text-check.ts): Apple Vision through
+       * the pi-mac helper, language correction off — a check wants what is
+       * painted, not what the word probably was. No helper, no check.
+       */
+      readPictureText: async (imagePath) => {
+        const vision = macVision();
+        if (!(await vision.available())) return null;
+        const res = await vision.ocr(imagePath, { level: 'accurate', correction: false });
+        return res.lines.map((l) => {
+          const words = (l.words ?? []).map((w) => w.text).filter((t) => t !== '');
+          return words.length > 0 ? words : [l.text];
+        });
+      },
       /*
        * uv, FOUND THE WAY THE REST OF THE APP FINDS IT. The client's own probe
        * is PATH only, and a packaged app launched from Finder has the bare

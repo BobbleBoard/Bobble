@@ -108,6 +108,7 @@ import { generateSvg, omniSvgFiles } from './omnisvg';
 import { omniSvgPictureBase64, vfigFigureBase64 } from './omnisvg-picture';
 import { PendingJobs, unlessStopped } from './pending-jobs';
 import { canEnhance, type EnhancerEndpoint, enhancePrompt } from './prompt-enhancer';
+import { checkAndRedraw, quotedWords, retrySeed, TEXT_CHECK_RETRIES } from './text-check';
 import { parseTqdm } from './tqdm';
 import { generateVfigSvg } from './vfig';
 import {
@@ -144,6 +145,12 @@ function studioTag(requestId: string | undefined): { readonly requestId?: string
 }
 
 export interface GenManagerOptions {
+  /**
+   * Read a picture's words (macOS Vision OCR, language correction off): lines
+   * of recognised words in reading order, or null where nothing can read here.
+   * Drives the words-in-picture check (text-check.ts). Absent: no check.
+   */
+  readonly readPictureText?: (imagePath: string) => Promise<readonly (readonly string[])[] | null>;
   /** Yields the app window to stream surface updates to. */
   readonly getWindow: () => WebContents | null;
   /** Typed main→renderer sender (app wires `createIpcEventSender<AppEventMap>()`). */
@@ -801,10 +808,11 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
       typeof previewsAllowed === 'boolean' ? previewsAllowed : previewsAllowed.ok;
     const footprintGB = stepPreviews ? withPreviews : bare;
 
-    const job: GenJob =
+    // One builder, so a redraw (the text check below) is the same job at a new seed.
+    const buildJob = (id: string, jobSeeds: readonly number[]): GenJob =>
       model.mflux !== undefined
         ? {
-            id: jobId,
+            id,
             modality: 'image',
             backend: 'mflux',
             outputDir,
@@ -820,7 +828,7 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
               width,
               height,
               steps,
-              seeds,
+              seeds: jobSeeds,
               stepPreviews,
               ...(eco.pace > 0 ? { pace: eco.pace } : {}),
               negativePrompt: raw.negativePrompt,
@@ -852,11 +860,12 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
               ...(steps !== undefined ? { steps } : {}),
               ...(raw.negativePrompt !== undefined ? { negativePrompt: raw.negativePrompt } : {}),
               ...(guidance !== undefined ? { guidance } : {}),
-              seeds,
+              seeds: jobSeeds,
             },
-            jobId,
+            id,
             outputDir,
           );
+    const job = buildJob(jobId, seeds);
     if (job.backend === 'comfyui' && raw.inputImage !== undefined && raw.inputImage.length > 0) {
       throw new Error(
         `${model.label} generates from text only here — editing a picture needs an mflux edit model (see edit_image)`,
@@ -976,7 +985,47 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
       });
       // Stopped while queued or running: the queue's own cancel.
       stop.addEventListener('abort', () => jobQueue.cancel(jobId), { once: true });
-      const outputs = await queued.result;
+      let outputs = await queued.result;
+      /*
+       * WORDS IN THE PICTURE, CHECKED (text-check.ts). A single fresh picture
+       * whose prompt quotes words is read back with macOS's own text
+       * recognition and, when the words are wrong, drawn again at a new seed —
+       * at most TEXT_CHECK_RETRIES times. A Mac with no reader keeps the first.
+       */
+      const wanted =
+        n === 1 &&
+        !(raw.inputImage !== undefined && raw.inputImage.length > 0) &&
+        raw.textCheck !== false
+          ? quotedWords(raw.prompt)
+          : [];
+      const read = opts.readPictureText;
+      if (read !== undefined) {
+        outputs = [
+          ...(await checkAndRedraw({
+            wanted,
+            first: outputs,
+            read,
+            stopped: () => stop.aborted,
+            onRedraw: (attempt, reading) => {
+              note = `It reads “${reading}” — drawing it again (${attempt + 1} of ${TEXT_CHECK_RETRIES + 1})`;
+              const c0 = candidates[0];
+              if (c0 !== undefined) candidates[0] = { ...c0, status: 'generating' };
+              send('gen:update', { tabId, payload: payload('generating') });
+            },
+            redraw: async (attempt) => {
+              const retryId = `${jobId}_r${attempt}`;
+              const again = jobQueue.enqueue(buildJob(retryId, [retrySeed(base, attempt)]), {
+                heavy: model.heavy,
+                footprintGB,
+                onEvent,
+                env: workerEnvFor(model.backend, model),
+              });
+              stop.addEventListener('abort', () => jobQueue.cancel(retryId), { once: true });
+              return again.result;
+            },
+          })),
+        ];
+      }
       moduleSucceeded(job.backend);
       progress = undefined;
       send('gen:update', { tabId, payload: payload('done') });
