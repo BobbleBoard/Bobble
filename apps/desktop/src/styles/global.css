@@ -8421,6 +8421,52 @@ body[data-media-expanded="true"] .pd-studio-compose {
   --pd-bobble-scrim: transparent;
 }
 
+/*
+ * …AND A CLIP AND A MODEL THEIRS (D47): the same quiet plate, tinted for what is
+ * being made — a warm amber for film, a cool teal for a solid — with dots in an
+ * ink of the same family. A breath of colour, not a theme park.
+ */
+.pd-media-card--pending[data-kind="video"]:not([data-revealing="true"]) .pd-media-frame {
+  background-color: color-mix(in oklab, #e0a040 7%, #fcfbf9);
+}
+:root[data-mode="dark"]
+  .pd-media-card--pending[data-kind="video"]:not([data-revealing="true"])
+  .pd-media-frame {
+  background-color: color-mix(in oklab, #e0a040 9%, #080706);
+}
+.pd-media-card--pending[data-kind="model"]:not([data-revealing="true"]) .pd-media-frame {
+  background-color: color-mix(in oklab, #1fa0a0 7%, #f9fcfc);
+}
+:root[data-mode="dark"]
+  .pd-media-card--pending[data-kind="model"]:not([data-revealing="true"])
+  .pd-media-frame {
+  background-color: color-mix(in oklab, #1fa0a0 11%, #050808);
+}
+:root:not([data-mode="dark"])
+  .pd-media-card--pending[data-kind="video"]
+  .pd-bobble-loader-host[data-mode="dots"] {
+  --pd-bobble-ink: color-mix(in oklab, #b0701c 40%, #3e3a35);
+  --pd-bobble-scrim: transparent;
+}
+:root[data-mode="dark"]
+  .pd-media-card--pending[data-kind="video"]
+  .pd-bobble-loader-host[data-mode="dots"] {
+  --pd-bobble-ink: color-mix(in oklab, #f0c27a 32%, #ffffff);
+  --pd-bobble-scrim: transparent;
+}
+:root:not([data-mode="dark"])
+  .pd-media-card--pending[data-kind="model"]
+  .pd-bobble-loader-host[data-mode="dots"] {
+  --pd-bobble-ink: color-mix(in oklab, #127373 45%, #33393c);
+  --pd-bobble-scrim: transparent;
+}
+:root[data-mode="dark"]
+  .pd-media-card--pending[data-kind="model"]
+  .pd-bobble-loader-host[data-mode="dots"] {
+  --pd-bobble-ink: color-mix(in oklab, #7ad8d4 30%, #ffffff);
+  --pd-bobble-scrim: transparent;
+}
+
 /* The phase line — top-left inside the frame, over the mark, the thinking
    shimmer (packages/ui shimmer.css) — and the number, bottom-right. The same
    small pill for both, on the card's own ground. The phase goes with the loader

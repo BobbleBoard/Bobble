@@ -146,7 +146,11 @@ function rng(seed: number): () => number {
 
 // ─── the moves ───────────────────────────────────────────────────────────────
 
-export const MOVE_KINDS = [
+/** Which loader a field is: an image card's, a video card's, a 3D card's. */
+export type FieldTheme = 'image' | 'video' | '3d';
+
+/** The image card's moves. */
+export const IMAGE_MOVES = [
   'cascade',
   'ripple',
   'gravity',
@@ -157,7 +161,9 @@ export const MOVE_KINDS = [
   'flow',
   'spiral',
 ] as const;
-export type MoveKind = (typeof MOVE_KINDS)[number];
+/** Kept for callers that mean the image card's set. */
+export const MOVE_KINDS = IMAGE_MOVES;
+export type MoveKind = (typeof IMAGE_MOVES)[number] | ThemedKind;
 export const SHAPES = ['picture', 'sparkle', 'ring', 'diamond'] as const;
 export type ShapeName = (typeof SHAPES)[number];
 
@@ -175,28 +181,30 @@ export interface Move {
 /* The kinds are chosen in order, each one different from the one before, so the
    sequence is a walk and never two of a kind running into each other. Cached:
    move N needs move N-1's kind, and an hour of loader is ~1400 moves. */
-const kindCache = new Map<number, MoveKind[]>();
-function kindsFor(seed: number, upTo: number): MoveKind[] {
-  let list = kindCache.get(seed);
+const kindCache = new Map<string, MoveKind[]>();
+function kindsFor(seed: number, upTo: number, theme: FieldTheme): MoveKind[] {
+  const key = `${theme}:${seed}`;
+  const kinds = THEME_MOVES[theme];
+  let list = kindCache.get(key);
   if (list === undefined) {
-    /* It opens on something that reads at once as "making a picture": the
-       cascade the old loader was known for, from a fresh direction. */
-    list = ['cascade'];
-    kindCache.set(seed, list);
+    /* Each opens on the move that reads at once as its kind of making — an
+       image's cascade, a video's film, a 3D card's turning solid. */
+    list = [OPENERS[theme]];
+    kindCache.set(key, list);
   }
   while (list.length <= upTo) {
     const prev = list[list.length - 1] as MoveKind;
     const r = hash01(seed * 31 + list.length * 977);
-    const step = 1 + Math.floor(r * (MOVE_KINDS.length - 1));
-    list.push(MOVE_KINDS[(MOVE_KINDS.indexOf(prev) + step) % MOVE_KINDS.length] as MoveKind);
+    const step = 1 + Math.floor(r * (kinds.length - 1));
+    list.push(kinds[(kinds.indexOf(prev as never) + step) % kinds.length] as MoveKind);
   }
   return list;
 }
 
-/** Move `index` of the sequence `seed`. Pure. */
-export function moveAt(index: number, seed: number): Move {
+/** Move `index` of the sequence `seed`, in `theme`. Pure. */
+export function moveAt(index: number, seed: number, theme: FieldTheme = 'image'): Move {
   const i = Math.max(0, Math.floor(index));
-  const kind = kindsFor(seed, i)[i] as MoveKind;
+  const kind = kindsFor(seed, i, theme)[i] as MoveKind;
   const r = rng(seed * 7919 + i * 104729 + 17);
   const a = r();
   const b = r();
@@ -262,15 +270,34 @@ function shapeSdf(shape: ShapeName, x: number, y: number): number {
   }
 }
 
-/** What one move does to one dot: a change of radius and a nudge, in pitches. */
-function applyMove(
+/** What a move does to one dot: a change of radius and a nudge, in pitches. */
+export type DotFn = (u: number, v: number, h: number, out: Acc) => void;
+export interface Acc {
+  r: number;
+  dx: number;
+  dy: number;
+}
+
+/**
+ * One move at local time `s`, made ready for the frame: anything that depends
+ * only on the time (a projected cube, a wandering point) is worked out ONCE
+ * here, and the function handed back does the per-dot part.
+ */
+export function prepareMove(m: Move, s: number, grid: DotGrid): DotFn {
+  const own = themedMove(m, s, grid);
+  if (own !== null) return own;
+  return (u, v, h, out) => imageMove(m, s, u, v, h, grid, out);
+}
+
+/** The image theme's moves, per dot (cheap enough not to need preparing). */
+function imageMove(
   m: Move,
   s: number,
   u: number,
   v: number,
   h: number,
   grid: DotGrid,
-  out: { r: number; dx: number; dy: number },
+  out: Acc,
 ): void {
   const { halfU, halfV } = grid;
   const tau = s / SLOT_MS;
@@ -374,7 +401,864 @@ function applyMove(
       out.r += 0.24 * (w > 0 ? w ** 5 : 0) * smooth(d / 2.5);
       return;
     }
+    default:
+      return;
   }
+}
+
+// ─── video and 3D (D47) ──────────────────────────────────────────────────────
+
+/** Distance from (px, py) to the segment a–b. */
+export function segDist(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const len2 = vx * vx + vy * vy;
+  const k = len2 === 0 ? 0 : clamp01(((px - ax) * vx + (py - ay) * vy) / len2);
+  return Math.hypot(px - (ax + vx * k), py - (ay + vy * k));
+}
+
+/** Inside a convex polygon given in either winding (2D, flat array x0,y0,x1,y1…). */
+export function inConvex(px: number, py: number, poly: readonly number[]): boolean {
+  let sign = 0;
+  const n = poly.length / 2;
+  for (let i = 0; i < n; i++) {
+    const ax = poly[i * 2] as number;
+    const ay = poly[i * 2 + 1] as number;
+    const bx = poly[((i + 1) % n) * 2] as number;
+    const by = poly[((i + 1) % n) * 2 + 1] as number;
+    const cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+    if (cross === 0) continue;
+    const sg = cross > 0 ? 1 : -1;
+    if (sign === 0) sign = sg;
+    else if (sg !== sign) return false;
+  }
+  return true;
+}
+
+/**
+ * Signed distance from (px, py) to a convex polygon (flat x0,y0,x1,y1…, either
+ * winding): negative inside. A coverage made from it gives a shape soft edges,
+ * so a dot an edge passes over grows over a few frames instead of popping.
+ */
+export function sdConvex(px: number, py: number, poly: readonly number[]): number {
+  const n = poly.length / 2;
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < n; i++) {
+    cx += poly[i * 2] as number;
+    cy += poly[i * 2 + 1] as number;
+  }
+  cx /= n;
+  cy /= n;
+  let worst = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const ax = poly[i * 2] as number;
+    const ay = poly[i * 2 + 1] as number;
+    const bx = poly[((i + 1) % n) * 2] as number;
+    const by = poly[((i + 1) % n) * 2 + 1] as number;
+    let nx = by - ay;
+    let ny = -(bx - ax);
+    const len = Math.hypot(nx, ny);
+    if (len < 1e-9) continue;
+    nx /= len;
+    ny /= len;
+    // Point the normal outward (away from the centroid).
+    if ((cx - ax) * nx + (cy - ay) * ny > 0) {
+      nx = -nx;
+      ny = -ny;
+    }
+    worst = Math.max(worst, (px - ax) * nx + (py - ay) * ny);
+  }
+  return worst;
+}
+
+/** How much of a dot a shape covers, from its signed distance: soft over ~0.7 pitch. */
+const cover = (sd: number): number => smooth(0.5 - sd / 0.7);
+
+/** A point turned by yaw (about the vertical) then pitch (toward the viewer),
+ * then seen with a gentle perspective: [x, y, depth] in the same units. */
+export function turn(
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  pitch: number,
+  camera = 9,
+): [number, number, number] {
+  const cy = Math.cos(yaw);
+  const sy = Math.sin(yaw);
+  const x1 = x * cy + z * sy;
+  const z1 = -x * sy + z * cy;
+  const cp = Math.cos(pitch);
+  const sp = Math.sin(pitch);
+  const y2 = y * cp - z1 * sp;
+  const z2 = y * sp + z1 * cp;
+  const k = camera / (camera - z2);
+  return [x1 * k, y2 * k, z2];
+}
+
+/** The video and 3D cards' own moves — filled in below the image set. */
+export const VIDEO_MOVES = ['leader', 'walker', 'ball', 'filmstrip', 'clapper', 'onion'] as const;
+export const SOLID_MOVES = ['cube', 'moon', 'voxels', 'torus', 'build'] as const;
+export type ThemedKind = (typeof VIDEO_MOVES)[number] | (typeof SOLID_MOVES)[number];
+
+export const THEME_MOVES: Record<FieldTheme, readonly MoveKind[]> = {
+  image: IMAGE_MOVES,
+  video: VIDEO_MOVES,
+  '3d': SOLID_MOVES,
+};
+/** The move each theme opens on: what says "film" or "solid" in the first second. */
+export const OPENERS: Record<FieldTheme, MoveKind> = {
+  image: 'cascade',
+  video: 'leader',
+  '3d': 'cube',
+};
+
+/** A point (or vector) turned by yaw, then pitch — no perspective. */
+function rotate(
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  pitch: number,
+): [number, number, number] {
+  const cy = Math.cos(yaw);
+  const sy = Math.sin(yaw);
+  const x1 = x * cy + z * sy;
+  const z1 = -x * sy + z * cy;
+  const cp = Math.cos(pitch);
+  const sp = Math.sin(pitch);
+  return [x1, y * cp - z1 * sp, y * sp + z1 * cp];
+}
+
+/** Where the light comes from: top-left, toward the viewer (y is DOWN the card). */
+const LIGHT: [number, number, number] = (() => {
+  const l = Math.hypot(-0.5, -0.75, 0.85);
+  return [-0.5 / l, -0.75 / l, 0.85 / l];
+})();
+const dot3 = (a: readonly number[], b: readonly number[]): number =>
+  (a[0] as number) * (b[0] as number) +
+  (a[1] as number) * (b[1] as number) +
+  (a[2] as number) * (b[2] as number);
+
+/** On, and off, inside a slot: grows in, holds, lets go before the next. */
+const presence = (s: number, inMs = 520, outMs = 520): number =>
+  smooth((s - 60) / inMs) * (1 - smooth((s - SLOT_MS + outMs * 0.4) / outMs));
+
+/** A video or 3D move, prepared for the frame; null for the image set. */
+function themedMove(m: Move, s: number, grid: DotGrid): DotFn | null {
+  switch (m.kind) {
+    case 'leader':
+      return leaderMove(m, s, grid);
+    case 'walker':
+      return walkerMove(m, s, grid);
+    case 'ball':
+      return ballMove(m, s, grid);
+    case 'filmstrip':
+      return filmstripMove(m, s, grid);
+    case 'clapper':
+      return clapperMove(m, s, grid);
+    case 'onion':
+      return onionMove(m, s, grid);
+    case 'cube':
+      return cubeMove(m, s, grid);
+    case 'moon':
+      return moonMove(m, s, grid);
+    case 'voxels':
+      return voxelsMove(m, s, grid);
+    case 'torus':
+      return torusMove(m, s, grid);
+    case 'build':
+      return buildMove(m, s, grid);
+    default:
+      return null;
+  }
+}
+
+// ─── video ───────────────────────────────────────────────────────────────────
+
+/** 3×5 digits for the leader's count. */
+const DIGITS: Record<number, readonly string[]> = {
+  3: ['###', '..#', '###', '..#', '###'],
+  2: ['###', '..#', '###', '#..', '###'],
+  1: ['.#.', '##.', '.#.', '.#.', '###'],
+};
+
+/*
+ * THE LEADER: the countdown at the head of a film reel — two rings and a
+ * crosshair, a wedge sweeping round like a clock hand, and (the first time only:
+ * a count that keeps repeating promises an end that does not come) a big 3, 2, 1.
+ */
+function leaderMove(m: Move, s: number, grid: DotGrid): DotFn {
+  const g = presence(s, 260, 420);
+  const R = Math.min(grid.halfU, grid.halfV) * 0.82;
+  const seg = SLOT_MS / 3;
+  const k = Math.min(2, Math.floor(s / seg));
+  const ph = (s - k * seg) / seg;
+  const sweep = ph * Math.PI * 2;
+  const wedge = 1 - smooth((ph - 0.84) / 0.16);
+  const hx = R * Math.sin(sweep);
+  const hy = -R * Math.cos(sweep);
+  const glyph = m.index === 0 ? DIGITS[3 - k] : undefined;
+  const show = smooth(ph / 0.1) * (1 - smooth((ph - 0.9) / 0.1));
+  const cell = (R * 1.05) / 5;
+  return (u, v, _h, out) => {
+    if (g <= 0.001) return;
+    const d = Math.hypot(u, v);
+    let r = Math.max(0.26 * gauss(d - R, 0.5), 0.14 * gauss(d - R * 0.6, 0.45));
+    if (d < R) {
+      r = Math.max(r, 0.15 * gauss(u, 0.42), 0.15 * gauss(v, 0.42));
+      let ang = Math.atan2(u, -v);
+      if (ang < 0) ang += Math.PI * 2;
+      r += 0.11 * smooth((sweep - ang) / 0.3) * wedge;
+      r = Math.max(r, 0.24 * gauss(segDist(u, v, 0, 0, hx, hy), 0.45));
+    }
+    if (glyph !== undefined) {
+      const gx = Math.floor((u + 1.5 * cell) / cell);
+      const gy = Math.floor((v + 2.5 * cell) / cell);
+      if (gx >= 0 && gx < 3 && gy >= 0 && gy < 5 && glyph[gy]?.[gx] === '#') {
+        r = Math.max(r, 0.34 * show);
+      }
+    }
+    out.r += r * g;
+  };
+}
+
+/*
+ * THE WALKER: a figure walking in place — head, body, arms and legs drawn as
+ * strokes of fuller dots, a bob in its step — while the ground ticks by under it.
+ */
+function walkerMove(m: Move, s: number, grid: DotGrid): DotFn {
+  const H = Math.min(grid.halfV * 1.55, 16);
+  const g = presence(s, 380, 420);
+  const dir = m.a > 0.5 ? 1 : -1;
+  const cx = dir * Math.sin(s / 1700) * 1.2;
+  const phase = (s / 1000) * Math.PI * 2 * 1.4;
+  const ground = H * 0.5;
+  const hipY = ground - H * 0.5 - H * 0.035 * Math.abs(Math.cos(phase));
+  const shoulderY = hipY - H * 0.3;
+  const headR = Math.max(1, H * 0.075);
+  const headY = shoulderY - headR - H * 0.04;
+  const limb = H * 0.25;
+  const segs: number[] = [];
+  const seg = (ax: number, ay: number, bx: number, by: number): void => {
+    segs.push(ax, ay, bx, by);
+  };
+  seg(cx, hipY, cx, shoulderY);
+  for (const side of [1, -1]) {
+    const a = 0.5 * Math.sin(phase) * side;
+    const kneeX = cx + dir * Math.sin(a) * limb;
+    const kneeY = hipY + Math.cos(a) * limb;
+    const bend = 0.6 * Math.max(0, Math.sin(phase * side + 1.2));
+    const footX = kneeX + dir * Math.sin(a - bend) * limb;
+    const footY = Math.min(ground, kneeY + Math.cos(a - bend) * limb);
+    seg(cx, hipY, kneeX, kneeY);
+    seg(kneeX, kneeY, footX, footY);
+    const sw = -0.45 * Math.sin(phase) * side;
+    const elbowX = cx + dir * Math.sin(sw) * limb * 0.78;
+    const elbowY = shoulderY + 0.4 + Math.cos(sw) * limb * 0.78;
+    seg(cx, shoulderY + 0.4, elbowX, elbowY);
+    seg(
+      elbowX,
+      elbowY,
+      elbowX + dir * Math.sin(sw + 0.5) * limb * 0.66,
+      elbowY + Math.cos(sw + 0.5) * limb * 0.66,
+    );
+  }
+  const tick = s * 0.0062 * dir;
+  return (u, v, _h, out) => {
+    if (g <= 0.001) return;
+    let d = Math.max(0, Math.hypot(u - cx, v - headY) - headR);
+    for (let e = 0; e < segs.length; e += 4) {
+      d = Math.min(
+        d,
+        segDist(
+          u,
+          v,
+          segs[e] as number,
+          segs[e + 1] as number,
+          segs[e + 2] as number,
+          segs[e + 3] as number,
+        ),
+      );
+    }
+    out.r += 0.28 * gauss(d, 0.6) * g;
+    if (Math.abs(v - (ground + 1)) < 0.5) {
+      const dash = (((u + tick) % 3.2) + 3.2) % 3.2 < 1.6;
+      out.r += (dash ? 0.12 : 0.02) * g * smooth(1 - Math.abs(u) / (grid.halfU * 1.05));
+    }
+  };
+}
+
+/*
+ * THE BALL: a ball bouncing across — squashing as it lands and stretching as it
+ * leaves (the same area either way), a short trail, a ground line that dents
+ * under it, and a shadow that tightens as it comes down.
+ */
+function ballMove(m: Move, s: number, grid: DotGrid): DotFn {
+  const g = presence(s, 300, 420);
+  const dir = m.a > 0.5 ? 1 : -1;
+  const span = grid.halfU * 0.8;
+  const ground = grid.halfV * 0.62;
+  const rb = Math.min(grid.halfV * 0.26, 3.6);
+  const lift = grid.halfV * 1.0;
+  const bounces = 3;
+  const at = (tau: number): [number, number, number, number, number] => {
+    const p = clamp01(tau);
+    const x = dir * lerp(-span, span, p);
+    const b = (p * bounces) % 1;
+    const hgt = 4 * b * (1 - b);
+    const impact = gauss(Math.min(b, 1 - b), 0.07);
+    const sy = 1 - 0.34 * impact + 0.14 * (1 - impact) * Math.abs(1 - 2 * b);
+    return [x, ground - rb * sy - hgt * lift, 1 / sy, sy, impact];
+  };
+  const tau = s / SLOT_MS;
+  const now = at(tau);
+  const trail = [0.025, 0.05, 0.075].map((k) => at(tau - k));
+  return (u, v, _h, out) => {
+    if (g <= 0.001) return;
+    const [bx, by, sx, sy, impact] = now;
+    const e = Math.hypot((u - bx) / (rb * sx), (v - by) / (rb * sy));
+    out.r += 0.29 * smooth((1.05 - e) / 0.25) * g;
+    trail.forEach(([tx, ty], i) => {
+      out.r += 0.11 * (1 - i / 3) * gauss(Math.hypot(u - tx, v - ty) / rb, 0.55) * g;
+    });
+    // The ground: a line of fuller dots that dents where the ball lands.
+    if (Math.abs(v - ground - 0.5) < 0.6) {
+      out.r += 0.08 * g;
+      out.dy += 0.3 * impact * gauss(u - bx, 2.2) * g;
+    }
+    const height = clamp01((ground - rb - by) / lift);
+    const sw = rb * (1.2 + 0.8 * height);
+    out.r +=
+      0.1 * (1 - 0.6 * height) * gauss((u - bx) / sw, 0.7) * gauss(v - ground - 0.5, 0.5) * g;
+  };
+}
+
+/*
+ * THE FILM STRIP: a band of film running sideways — sprocket holes along both
+ * edges, frames with gaps between them, and in each frame a ball a little
+ * further along than in the last, so the strip itself is a tiny animation.
+ */
+function filmstripMove(m: Move, s: number, grid: DotGrid): DotFn {
+  const half = Math.min(grid.halfV * 0.8, 10);
+  const g = presence(s, 420, 480);
+  const dir = m.a > 0.5 ? 1 : -1;
+  const off = dir * s * 0.0045;
+  const rim = 2.1; // the film's edge, where the sprocket holes are
+  const inner = half - rim;
+  const FRAME = 2 * inner * 1.3; // a frame, a little wider than tall
+  const PITCH = FRAME + 1.4;
+  const mod = (x: number, n: number): number => ((x % n) + n) % n;
+  return (u, v, _h, out) => {
+    if (g <= 0.001) return;
+    const av = Math.abs(v);
+    if (av > half + 0.5) return;
+    const x = u + off;
+    if (av > inner - 0.35) {
+      // The edge: solid film, holes punched in it at an even pace (soft-edged, so
+      // a hole sliding past a dot opens over a few frames, not in one).
+      const hx = mod(x, 2.4);
+      const across = smooth((0.55 - Math.abs(av - (half - rim / 2))) / 0.3 + 0.5);
+      const along = smooth((Math.min(hx, 1.1 - hx) + 0.15) / 0.3);
+      const hole = across * (hx < 1.25 ? along : 0);
+      const film = smooth((av - inner) / 0.5 + 0.5) * smooth((half + 0.5 - av) / 0.6);
+      out.r += (0.21 - 0.33 * hole) * film * g;
+      if (av > inner) return;
+    }
+    const k = Math.floor(x / PITCH);
+    const fx = x - k * PITCH;
+    const bar = smooth((fx - FRAME) / 0.45 + 0.5) + smooth(-fx / 0.45 + 0.5);
+    if (bar > 0.02) out.r += 0.21 * Math.min(1, bar) * g; // the bar between two frames
+    if (fx > FRAME) return;
+    // A frame is a window; in it, a ball one step further on than in the last.
+    const step = mod(k, 6) / 5;
+    const bx = 1.8 + step * (FRAME - 3.6);
+    const by = inner * 0.5 * Math.cos(step * Math.PI);
+    const d = Math.hypot(fx - bx, v - by);
+    out.r += (-0.05 + 0.3 * smooth((1.9 - d) / 0.8)) * g;
+  };
+}
+
+/*
+ * THE CLAPPERBOARD: a slate whose striped arm lifts, holds, and snaps shut —
+ * the one object that only ever means "film" — and the snap sends a ring out.
+ */
+function clapperMove(_m: Move, s: number, grid: DotGrid): DotFn {
+  const g = presence(s, 340, 420);
+  const W = Math.min(grid.halfU * 1.2, grid.halfV * 2.1, 14);
+  const Hb = W * 0.56;
+  const left = -W / 2;
+  const top = -Hb * 0.3;
+  const bottom = top + Hb;
+  const band = Hb * 0.22;
+  const lift = -0.42;
+  let ang: number;
+  if (s < 900) ang = lift * (1 - (1 - s / 900) ** 3);
+  else if (s < 1500) ang = lift;
+  else ang = lift * (1 - smooth((s - 1500) / 140));
+  if (s > 1640) ang += 0.04 * Math.sin((s - 1640) / 45) * Math.exp(-(s - 1640) / 110);
+  const clap = s - 1640;
+  const ca = Math.cos(-ang);
+  const sa = Math.sin(-ang);
+  // A stripe pattern with soft edges: a triangle wave through a smoothstep.
+  const stripe = (a: number): number => {
+    const tri = Math.abs(((((a / 3.4) % 1) + 1) % 1) - 0.5) * 2; // 0..1
+    return 0.06 + 0.24 * smooth((tri - 0.5) / 0.25 + 0.5);
+  };
+  return (u, v, _h, out) => {
+    if (g <= 0.001) return;
+    let r = 0;
+    // The slate: an outline, two written lines, a light fill.
+    if (u > left && u < left + W && v > top + band && v < bottom) {
+      const edge = Math.min(u - left, left + W - u, v - top - band, bottom - v);
+      r = edge < 1.05 ? 0.24 : 0.06;
+      for (const line of [0.45, 0.72]) {
+        if (Math.abs(v - (top + band + (Hb - band) * line)) < 0.55 && u < left + W * 0.7) {
+          r = Math.max(r, 0.16);
+        }
+      }
+    }
+    // The lower stick, fixed, its stripes one way.
+    if (u > left && u < left + W && v > top && v <= top + band) r = stripe(u + (v - top));
+    // The arm, hinged at the top-left, its stripes the other way.
+    const dx = u - left;
+    const dy = v - top;
+    const ua = dx * ca - dy * sa;
+    const va = dx * sa + dy * ca;
+    const inArm =
+      smooth(ua / 0.5 + 0.5) *
+      smooth((W - ua) / 0.5 + 0.5) *
+      smooth((va + band) / 0.5 + 0.5) *
+      smooth(-va / 0.5 + 0.5);
+    if (inArm > 0.01) r = Math.max(r, stripe(ua - va) * inArm);
+    if (clap > 0 && clap < 520) {
+      const d = Math.hypot(u - (left + W * 0.85), v - top);
+      r += 0.2 * gauss(d - clap * 0.022, 0.9) * (1 - clap / 520);
+    }
+    out.r += r * g;
+  };
+}
+
+/*
+ * ONION SKIN: a ball tracing a lazy figure-eight with fainter, smaller copies of
+ * itself behind — the animator's way of seeing motion.
+ */
+function onionMove(m: Move, s: number, grid: DotGrid): DotFn {
+  const g = presence(s, 380, 460);
+  const A = grid.halfU * 0.6;
+  const B = grid.halfV * 0.48;
+  const w = (Math.PI * 2) / SLOT_MS;
+  const o = m.a * 6;
+  const at = (t: number): [number, number] => [
+    A * Math.sin(w * t + o),
+    B * Math.sin(2 * (w * t + o)),
+  ];
+  const rb = Math.min(grid.halfV * 0.2, 2.7);
+  const ghosts = [0, 1, 2, 3, 4, 5].map((k) => ({ p: at(s - k * 75), k }));
+  return (u, v, _h, out) => {
+    if (g <= 0.001) return;
+    let r = 0;
+    for (const { p, k } of ghosts) {
+      const rr = rb * 0.86 ** k;
+      r = Math.max(r, 0.3 * 0.7 ** k * smooth((rr - Math.hypot(u - p[0], v - p[1])) / 0.8 + 0.5));
+    }
+    out.r += r * g;
+  };
+}
+
+// ─── 3D ──────────────────────────────────────────────────────────────────────
+
+/*
+ * THE CUBE: a cube tumbling slowly — its edges a line of fuller dots, bolder
+ * the nearer they are, the hidden ones behind a faint line, and its faces shaded
+ * a little by how much they face the light.
+ */
+const CUBE_FACES: readonly [number, number, number, readonly number[]][] = [
+  [1, 0, 0, [1, 3, 7, 5]],
+  [-1, 0, 0, [0, 4, 6, 2]],
+  [0, 1, 0, [2, 6, 7, 3]],
+  [0, -1, 0, [0, 1, 5, 4]],
+  [0, 0, 1, [4, 5, 7, 6]],
+  [0, 0, -1, [0, 2, 3, 1]],
+];
+function cubeMove(m: Move, s: number, grid: DotGrid): DotFn {
+  const size = Math.min(grid.halfU, grid.halfV) * 0.5 * presence(s);
+  const dir = m.b > 0.5 ? 1 : -1;
+  const yaw = m.a * Math.PI * 2 + dir * s * 0.0006;
+  const pitch = 0.5 + 0.14 * Math.sin(s / 1400 + m.c * 6);
+  const pts: [number, number, number][] = [];
+  for (let i = 0; i < 8; i++) {
+    const [x, y, z] = turn(i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1, yaw, pitch, 7);
+    pts.push([x * size, y * size, z]);
+  }
+  const faces: { poly: number[]; light: number }[] = [];
+  const front = new Set<string>();
+  for (const [nx, ny, nz, idx] of CUBE_FACES) {
+    const n = rotate(nx, ny, nz, yaw, pitch);
+    if (n[2] <= 0.02) continue;
+    faces.push({
+      poly: idx.flatMap((k) => {
+        const p = pts[k] as [number, number, number];
+        return [p[0], p[1]];
+      }),
+      light: clamp01(dot3(n, LIGHT)),
+    });
+    for (let e = 0; e < 4; e++) {
+      const p = idx[e] as number;
+      const q = idx[(e + 1) % 4] as number;
+      front.add(p < q ? `${p}-${q}` : `${q}-${p}`);
+    }
+  }
+  const lines: { e: [number, number, number, number]; w: number }[] = [];
+  for (let p = 0; p < 8; p++) {
+    for (const bit of [1, 2, 4]) {
+      const q = p | bit;
+      if (q === p) continue;
+      const [ax, ay, az] = pts[p] as [number, number, number];
+      const [bx, by, bz] = pts[q] as [number, number, number];
+      const near = clamp01(((az + bz) / 2 + 1.7) / 3.4);
+      lines.push({
+        e: [ax, ay, bx, by],
+        w: front.has(`${p}-${q}`) ? 0.18 + 0.12 * near : 0.06,
+      });
+    }
+  }
+  const on = size > 0.05;
+  return (u, v, _h, out) => {
+    if (!on) return;
+    let face = 0;
+    for (const f of faces) {
+      face = Math.max(face, cover(sdConvex(u, v, f.poly)) * (0.015 + 0.13 * f.light));
+    }
+    out.r += face;
+    let best = 0;
+    for (const { e, w } of lines) {
+      best = Math.max(best, w * gauss(segDist(u, v, e[0], e[1], e[2], e[3]), 0.5));
+    }
+    out.r += best;
+  };
+}
+
+/*
+ * THE MOON: a ball whose light circles it, so the line between lit and dark
+ * glides across like the phases of the moon, with a small highlight riding the
+ * lit side and faint latitude lines for its roundness.
+ */
+function moonMove(m: Move, s: number, grid: DotGrid): DotFn {
+  const R = Math.min(grid.halfU, grid.halfV) * 0.7 * presence(s, 600);
+  const th = m.a * Math.PI * 2 + s * 0.0019 * (m.b > 0.5 ? 1 : -1);
+  const L = (() => {
+    const x = Math.sin(th);
+    const y = -0.35;
+    const z = Math.cos(th);
+    const l = Math.hypot(x, y, z);
+    return [x / l, y / l, z / l];
+  })();
+  const H = (() => {
+    const x = L[0] as number;
+    const y = L[1] as number;
+    const z = (L[2] as number) + 1;
+    const l = Math.hypot(x, y, z) || 1;
+    return [x / l, y / l, z / l];
+  })();
+  return (u, v, _h, out) => {
+    if (R < 0.2) return;
+    const d = Math.hypot(u, v);
+    const rim = cover(d - R);
+    if (d > R + 0.6) {
+      out.r += 0.05 * gauss(d - R, 0.5);
+      return;
+    }
+    const k = Math.min(d, R * 0.999) / Math.max(d, 1e-6);
+    const n = [(u * k) / R, (v * k) / R, Math.sqrt(Math.max(0, 1 - ((d * k) / R) ** 2))];
+    const lit = clamp01(dot3(n, L));
+    const spec = clamp01(dot3(n, H)) ** 14;
+    const lat = gauss(Math.sin(Math.asin(n[1] as number) * 3), 0.12);
+    out.r +=
+      rim * (0.02 + 0.3 * lit ** 0.9 + 0.12 * spec + 0.05 * lat * (0.3 + lit)) +
+      (1 - rim) * 0.05 * gauss(d - R, 0.5);
+  };
+}
+
+/*
+ * THE VOXEL STACK: cubes dropping in one at a time with a little bounce,
+ * building a stepped block — seen from the classic three-quarter view, the top
+ * faces lightest, a seam between every face.
+ */
+/* A stepped stack: a 2×2 base, two on the back row, one on top — few enough
+   that each cube is several dots wide on the small 3D card (SEEN with ten: a
+   scatter). Centred on the origin. */
+const VOXELS: readonly [number, number, number][] = [
+  [-0.5, 0, -0.5],
+  [0.5, 0, -0.5],
+  [-0.5, 0, 0.5],
+  [0.5, 0, 0.5],
+  [-0.5, 1, -0.5],
+  [0.5, 1, -0.5],
+  [-0.5, 2, -0.5],
+];
+const easeOutBack = (x: number): number => {
+  const c = 1.6;
+  const t = clamp01(x) - 1;
+  return 1 + (c + 1) * t * t * t + c * t * t;
+};
+function voxelsMove(m: Move, s: number, grid: DotGrid): DotFn {
+  // Big enough that a face is several dots across (SEEN at 0.26: two dots, all seam).
+  const e = Math.min(grid.halfU, grid.halfV) * 0.42;
+  const yaw = Math.PI / 4 + 0.2 * Math.sin(s / 1600 + m.a * 6);
+  /* Looked at from ABOVE (a negative tilt): with a positive one the camera sat
+     under the stack and every top face pointed away (SEEN: a scatter of dots). */
+  const pitch = -0.62;
+  const leave = smooth((s - SLOT_MS + 260) / 420);
+  type Face = { poly: number[]; light: number; edges: number[] };
+  const cubes: { depth: number; faces: Face[] }[] = [];
+  VOXELS.forEach(([x, y, z], k) => {
+    const drop = easeOutBack((s - 120 - k * 200) / 360);
+    if (drop <= 0.001) return;
+    const lift = (1 - drop) * 5 + leave * 7;
+    const cx = x;
+    const cy = -(y + 0.5) - lift; // up is -y on the card
+    const cz = z;
+    const corner = (i: number): [number, number] => {
+      const [px, py] = rotate(
+        cx + (i & 1 ? 0.5 : -0.5),
+        cy + (i & 2 ? 0.5 : -0.5),
+        cz + (i & 4 ? 0.5 : -0.5),
+        yaw,
+        pitch,
+      );
+      return [px * e, (py + 1.1) * e];
+    };
+    const pts = Array.from({ length: 8 }, (_, i) => corner(i));
+    const faces: Face[] = [];
+    for (const [nx, ny, nz, idx] of CUBE_FACES) {
+      const n = rotate(nx, ny, nz, yaw, pitch);
+      if (n[2] <= 0.02) continue;
+      const poly = idx.flatMap((i) => pts[i] as [number, number]);
+      faces.push({ poly, light: clamp01(dot3(n, LIGHT)), edges: poly });
+    }
+    cubes.push({ depth: rotate(cx, cy, cz, yaw, pitch)[2], faces });
+  });
+  cubes.sort((a, b) => b.depth - a.depth); // nearest first
+  return (u, v, _h, out) => {
+    // The nearest cube that covers the dot paints it, in one of three tones —
+    // top, lit side, shade side — which is what tells the faces apart.
+    for (const c of cubes) {
+      for (const f of c.faces) {
+        const sd = sdConvex(u, v, f.poly);
+        if (sd > 0.35) continue;
+        out.r += cover(sd) * (0.07 + 0.27 * f.light);
+        return;
+      }
+    }
+  };
+}
+
+/*
+ * THE TORUS: a ring doughnut tumbling, its hole opening and closing as it turns
+ * — the one shape whose silhouette can only mean rotation. Shaded by marching a
+ * ray per dot into its distance field.
+ */
+function torusMove(m: Move, s: number, grid: DotGrid): DotFn {
+  const S = Math.min(grid.halfU, grid.halfV) * 0.95 * presence(s, 560);
+  const R1 = 0.56 * S;
+  const r2 = 0.25 * S;
+  const ax = m.a * 6 + s * 0.0011;
+  const az = 0.4 * ax + m.b * 2;
+  // Object = Rz(az)·Rx(ax); a view ray goes into object space by the inverse.
+  const cx = Math.cos(ax);
+  const sx = Math.sin(ax);
+  const cz = Math.cos(az);
+  const sz = Math.sin(az);
+  const toObj = (x: number, y: number, z: number): [number, number, number] => {
+    // Rz(-az)
+    const x1 = x * cz + y * sz;
+    const y1 = -x * sz + y * cz;
+    // Rx(-ax)
+    return [x1, y1 * cx + z * sx, -y1 * sx + z * cx];
+  };
+  const dir = toObj(0, 0, -1);
+  const light = toObj(LIGHT[0], LIGHT[1], LIGHT[2]);
+  const sdf = (x: number, y: number, z: number): number =>
+    Math.hypot(Math.hypot(x, z) - R1, y) - r2;
+  const reach = R1 + r2 + 0.8;
+  return (u, v, _h, out) => {
+    if (S < 0.3 || Math.abs(u) > reach || Math.abs(v) > reach) return;
+    const o = toObj(u, v, S * 2);
+    let t = 0;
+    let closest = Infinity;
+    for (let i = 0; i < 28; i++) {
+      const x = o[0] + dir[0] * t;
+      const y = o[1] + dir[1] * t;
+      const z = o[2] + dir[2] * t;
+      const d = sdf(x, y, z);
+      if (d < 0.02) {
+        const k = 0.05;
+        const n = [
+          sdf(x + k, y, z) - sdf(x - k, y, z),
+          sdf(x, y + k, z) - sdf(x, y - k, z),
+          sdf(x, y, z + k) - sdf(x, y, z - k),
+        ];
+        const nl = Math.hypot(n[0] as number, n[1] as number, n[2] as number) || 1;
+        const lit = clamp01(dot3(n, light) / nl);
+        out.r += 0.04 + 0.3 * (0.2 + 0.8 * lit) ** 0.9;
+        return;
+      }
+      closest = Math.min(closest, d);
+      t += d;
+      if (t > S * 4) break;
+    }
+    // A ray that grazes the ring: a softer dot, so the silhouette has no stair.
+    out.r += 0.16 * smooth(1 - closest / 0.6);
+  };
+}
+
+/*
+ * THE BUILD: an octahedron drawn edge by edge by a bright pen as it turns, its
+ * faces flooding in with light once the last edge closes — geometry being made.
+ */
+const OCTA_V: readonly [number, number, number][] = [
+  [1, 0, 0],
+  [-1, 0, 0],
+  [0, 1, 0],
+  [0, -1, 0],
+  [0, 0, 1],
+  [0, 0, -1],
+];
+const OCTA_E: readonly [number, number][] = [
+  [0, 2],
+  [2, 1],
+  [1, 3],
+  [3, 0],
+  [0, 4],
+  [4, 1],
+  [1, 5],
+  [5, 0],
+  [2, 4],
+  [4, 3],
+  [3, 5],
+  [5, 2],
+];
+function buildMove(m: Move, s: number, grid: DotGrid): DotFn {
+  const S = Math.min(grid.halfU, grid.halfV) * 0.68 * (1 - smooth((s - SLOT_MS + 200) / 500));
+  const yaw = m.a * 6 + s * 0.0008;
+  const pitch = 0.45;
+  const P = OCTA_V.map(([x, y, z]) => {
+    const [px, py, pz] = turn(x, y, z, yaw, pitch, 7);
+    return [px * S, py * S, pz] as [number, number, number];
+  });
+  const drawn = OCTA_E.map(([a, b], k) => {
+    const p = clamp01((s - 80 - k * 95) / 150);
+    const A = P[a] as [number, number, number];
+    const B = P[b] as [number, number, number];
+    return { ax: A[0], ay: A[1], bx: A[0] + (B[0] - A[0]) * p, by: A[1] + (B[1] - A[1]) * p, p };
+  });
+  const flood = smooth((s - 1420) / 520);
+  const faces: { poly: number[]; light: number }[] = [];
+  for (const sx of [1, -1]) {
+    for (const sy of [1, -1]) {
+      for (const sz of [1, -1]) {
+        const n = rotate(sx, sy, sz, yaw, pitch);
+        if (n[2] <= 0.02) continue;
+        const ids = [sx > 0 ? 0 : 1, sy > 0 ? 2 : 3, sz > 0 ? 4 : 5];
+        faces.push({
+          poly: ids.flatMap((i) => {
+            const q = P[i] as [number, number, number];
+            return [q[0], q[1]];
+          }),
+          light: clamp01(dot3(n, LIGHT) / Math.sqrt(3)),
+        });
+      }
+    }
+  }
+  return (u, v, _h, out) => {
+    if (S < 0.3) return;
+    let r = 0;
+    for (const e of drawn) {
+      if (e.p <= 0) continue;
+      r = Math.max(r, 0.25 * gauss(segDist(u, v, e.ax, e.ay, e.bx, e.by), 0.48));
+      if (e.p < 1) r = Math.max(r, 0.36 * smooth((1 - Math.hypot(u - e.bx, v - e.by)) / 0.5));
+    }
+    if (flood > 0) {
+      let face = 0;
+      for (const f of faces) {
+        face = Math.max(face, cover(sdConvex(u, v, f.poly)) * (0.03 + 0.22 * f.light));
+      }
+      r += face * flood;
+    }
+    out.r += r;
+  };
+}
+
+/**
+ * What lies under every move.
+ *  image  the field breathes; one faint point wanders through it
+ *  video  the whole frame weaves a little, as film does in a projector, and a
+ *         soft band rolls slowly down it
+ *  3d     a floor in perspective below a horizon, its grid turning slowly,
+ *         fading into the distance
+ * Reduce Motion is one soft swell in the middle, still.
+ */
+function prepareBase(
+  theme: FieldTheme,
+  t: number,
+  grid: DotGrid,
+  seed: number,
+  still: boolean,
+): DotFn {
+  if (still) {
+    const w = Math.min(grid.halfU, grid.halfV) * 0.55;
+    return (u, v, _h, out) => {
+      out.r += 0.16 * gauss(Math.hypot(u, v), w);
+    };
+  }
+  const k = t / 1000;
+  if (theme === 'video') {
+    const wx = 0.07 * Math.sin(t / 730) * Math.sin(t / 2300 + 1);
+    const wy = 0.06 * Math.sin(t / 910 + 1.3);
+    const span = grid.halfV * 2 + 8;
+    const pos = -grid.halfV - 4 + ((t % 5200) / 5200) * span;
+    return (u, v, _h, out) => {
+      out.dx += wx;
+      out.dy += wy;
+      out.r += 0.035 * gauss(v - pos, 1.6) + 0.015 * Math.sin(0.3 * u + k);
+    };
+  }
+  if (theme === '3d') {
+    const horizon = -grid.halfV * 0.05;
+    const F = grid.halfV * 1.4;
+    const spin = (t / 24_000) * Math.PI * 2;
+    const cs = Math.cos(spin);
+    const sn = Math.sin(spin);
+    return (u, v, _h, out) => {
+      if (v <= horizon + 0.6) {
+        out.r -= 0.025 * smooth((horizon - v) / grid.halfV); // above it: a touch of depth
+        return;
+      }
+      const z = F / (v - horizon);
+      const X = (u * z) / F;
+      const xr = X * cs - z * sn;
+      const zr = X * sn + z * cs;
+      const lx = Math.abs(((((xr / 1.5) % 1) + 1.5) % 1) - 0.5) * 1.5;
+      const lz = Math.abs(((((zr / 1.5) % 1) + 1.5) % 1) - 0.5) * 1.5;
+      const near = Math.min(lx, lz) * (F / z);
+      out.r += 0.06 * gauss(near, 0.45) * Math.exp(-z / 7);
+    };
+  }
+  const [lu, lv] = wander(t * 0.7 + seed * 13, grid.halfU, grid.halfV, 7);
+  return (u, v, _h, out) => {
+    out.r +=
+      0.025 * Math.sin(0.31 * u + k * 0.8) * Math.sin(0.27 * v - k * 0.6) +
+      0.07 * gauss(Math.hypot(u - lu, v - lv), 4);
+  };
 }
 
 export interface DotFrame {
@@ -410,36 +1294,37 @@ export function dotFieldAt(
   seed: number,
   into: { r: Float32Array; dx: Float32Array; dy: Float32Array } = frameFor(grid),
   still = false,
+  theme: FieldTheme = 'image',
 ): DotFrame {
   const cur = Math.max(0, Math.floor(t / SLOT_MS));
-  const moves: { m: Move; w: number; s: number }[] = [];
+  const moves: { m: Move; w: number; fn: DotFn }[] = [];
   if (!still) {
     for (const i of [cur - 1, cur]) {
       if (i < 0) continue;
       const w = moveWeight(i, t);
-      if (w > 0.001) moves.push({ m: moveAt(i, seed), w, s: t - i * SLOT_MS });
+      if (w <= 0.001) continue;
+      const m = moveAt(i, seed, theme);
+      moves.push({ m, w, fn: prepareMove(m, t - i * SLOT_MS, grid) });
     }
   }
-  const [lu, lv] = wander(t * 0.7 + seed * 13, grid.halfU, grid.halfV, 7);
-  const k = t / 1000;
-  const acc = { r: 0, dx: 0, dy: 0 };
+  const base = prepareBase(theme, t, grid, seed, still);
+  const acc: Acc = { r: 0, dx: 0, dy: 0 };
   for (let i = 0; i < grid.count; i++) {
     const u = grid.us[i] as number;
     const v = grid.vs[i] as number;
     const h = grid.hash[i] as number;
-    // The field breathes, and one faint point wanders through it.
-    let r = still
-      ? R_REST + 0.16 * gauss(Math.hypot(u, v), Math.min(grid.halfU, grid.halfV) * 0.55)
-      : R_REST +
-        0.025 * Math.sin(0.31 * u + k * 0.8) * Math.sin(0.27 * v - k * 0.6) +
-        0.07 * gauss(Math.hypot(u - lu, v - lv), 4);
-    let dx = 0;
-    let dy = 0;
-    for (const { m, w, s } of moves) {
+    acc.r = 0;
+    acc.dx = 0;
+    acc.dy = 0;
+    base(u, v, h, acc);
+    let r = R_REST + acc.r;
+    let dx = acc.dx;
+    let dy = acc.dy;
+    for (const { w, fn } of moves) {
       acc.r = 0;
       acc.dx = 0;
       acc.dy = 0;
-      applyMove(m, s, u, v, h, grid, acc);
+      fn(u, v, h, acc);
       r += acc.r * w;
       dx += acc.dx * w;
       dy += acc.dy * w;
@@ -453,7 +1338,7 @@ export function dotFieldAt(
     into.dx[i] = dx;
     into.dy[i] = dy;
   }
-  let top: MoveKind = 'cascade';
+  let top: MoveKind = OPENERS[theme];
   let best = -1;
   for (const { m, w } of moves) {
     if (w > best) {

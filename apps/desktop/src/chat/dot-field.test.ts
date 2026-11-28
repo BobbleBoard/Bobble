@@ -12,11 +12,13 @@ import {
   type MoveKind,
   moveAt,
   moveWeight,
+  OPENERS,
   PULL_MAX,
   R_MAX,
   R_MIN,
   R_REST,
   SLOT_MS,
+  THEME_MOVES,
 } from './dot-field';
 
 /*
@@ -205,5 +207,110 @@ describe('the handover', () => {
       for (const i of prevGone) expect(gone.has(i)).toBe(true);
       prevGone = gone;
     }
+  });
+});
+
+/*
+ * D47 (the user, 2026-11-27): video and 3D get "their own things, themed … none
+ * of these should be generic at all". The same invariants, per theme, on each
+ * card's own size (a 16:9 clip; the 3D card's fixed 330×240).
+ */
+describe('themes: video and 3D', () => {
+  const cards = { video: dotGrid(480, 270), '3d': dotGrid(330, 240) } as const;
+
+  for (const theme of ['video', '3d'] as const) {
+    const g = cards[theme];
+    it(`${theme}: opens on its signature move, walks its own set, never repeats back to back`, () => {
+      expect(moveAt(0, 9, theme).kind).toBe(OPENERS[theme]);
+      const seen = new Set<string>();
+      for (let i = 0; i < 60; i++) {
+        const k = moveAt(i, 9, theme).kind;
+        expect(THEME_MOVES[theme]).toContain(k);
+        seen.add(k);
+        if (i > 0) expect(k).not.toBe(moveAt(i - 1, 9, theme).kind);
+      }
+      expect([...seen].sort()).toEqual([...THEME_MOVES[theme]].sort());
+    });
+
+    it(`${theme}: stays in range`, () => {
+      const f = frameFor(g);
+      for (let t = 0; t < 20 * SLOT_MS; t += 113) {
+        const fr = dotFieldAt(t, g, 4, f, false, theme);
+        for (let i = 0; i < g.count; i += 5) {
+          expect(fr.r[i]).toBeGreaterThanOrEqual(R_MIN - 1e-6);
+          expect(fr.r[i]).toBeLessThanOrEqual(R_MAX + 1e-6);
+          expect(Math.hypot(fr.dx[i] as number, fr.dy[i] as number)).toBeLessThanOrEqual(
+            PULL_MAX + 1e-6,
+          );
+        }
+      }
+    });
+
+    it(`${theme}: never cuts — between two 60fps frames only a few dots change sharply`, () => {
+      // Motion on a dot grid moves a few dots quickly along an edge; a cut flips a
+      // whole shape at once. So: the share of dots changing by >0.12 pitch.
+      const a = frameFor(g);
+      const b = frameFor(g);
+      let worst = 0;
+      for (let t = 0; t < 24 * SLOT_MS; t += 53) {
+        dotFieldAt(t, g, 2, a, false, theme);
+        dotFieldAt(t + 16.7, g, 2, b, false, theme);
+        let n = 0;
+        for (let i = 0; i < g.count; i++) {
+          const c = Math.max(
+            Math.abs((a.r[i] as number) - (b.r[i] as number)),
+            Math.abs((a.dx[i] as number) - (b.dx[i] as number)),
+            Math.abs((a.dy[i] as number) - (b.dy[i] as number)),
+          );
+          if (c > 0.12) n++;
+        }
+        worst = Math.max(worst, n / g.count);
+      }
+      expect(worst).toBeLessThan(0.1);
+    });
+
+    it(`${theme}: every move draws something you can see`, () => {
+      const f = frameFor(g);
+      for (const kind of THEME_MOVES[theme]) {
+        let index = 0;
+        while (moveAt(index, 21, theme).kind !== kind) index++;
+        let most = 0;
+        for (const frac of [0.3, 0.5, 0.7]) {
+          const fr = dotFieldAt((index + frac) * SLOT_MS, g, 21, f, false, theme);
+          let big = 0;
+          for (let i = 0; i < g.count; i++) {
+            const moved = Math.hypot(fr.dx[i] as number, fr.dy[i] as number);
+            if ((fr.r[i] as number) > R_REST + 0.14 || moved > 0.2) big++;
+          }
+          most = Math.max(most, big);
+        }
+        expect(most, `${theme}:${kind}`).toBeGreaterThan(g.count * 0.02);
+      }
+    });
+
+    it(`${theme}: Reduce Motion is one still frame`, () => {
+      const a = Array.from(dotFieldAt(0, g, 1, frameFor(g), true, theme).r);
+      const b = Array.from(dotFieldAt(77_000, g, 1, frameFor(g), true, theme).r);
+      expect(a).toEqual(b);
+    });
+  }
+
+  it('the leader counts 3-2-1 the first time only — a count that repeats promises an end', () => {
+    const g = cards.video;
+    const f = frameFor(g);
+    const glyphDots = (index: number): number => {
+      // Mid-slot, once the move has faded fully in (the digit then is "2").
+      const fr = dotFieldAt((index + 0.42) * SLOT_MS, g, 9, f, false, 'video');
+      let n = 0;
+      for (let i = 0; i < g.count; i++) {
+        if (Math.abs(g.us[i] as number) < 2.5 && Math.abs(g.vs[i] as number) < 4) {
+          if ((fr.r[i] as number) > 0.38) n++;
+        }
+      }
+      return n;
+    };
+    let later = 1;
+    while (moveAt(later, 9, 'video').kind !== 'leader') later++;
+    expect(glyphDots(0)).toBeGreaterThan(glyphDots(later) + 4);
   });
 });

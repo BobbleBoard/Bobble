@@ -42,7 +42,15 @@ import {
   type Scene,
   sceneAt,
 } from './bobble-anim';
-import { type DotGrid, dotAlpha, dotExitAt, dotFieldAt, dotGrid, frameFor } from './dot-field';
+import {
+  type DotGrid,
+  dotAlpha,
+  dotExitAt,
+  dotFieldAt,
+  dotGrid,
+  type FieldTheme,
+  frameFor,
+} from './dot-field';
 
 /** Camera distance for the 3D act, in board units. Far enough that the
  * perspective reads as depth rather than as a fisheye. */
@@ -206,7 +214,10 @@ export function BobbleLoader({
      * things with the sizing". The other modalities keep the arc below. Each card
      * gets its own sequence of moves.
      */
-    const dots = variant === 'image' && fill;
+    /* Video and 3D cards have their own themes of the same field (D47): film for
+       a clip, solids for a model. Audio keeps its arc. */
+    const theme: FieldTheme = variant === 'video' ? 'video' : variant === '3d' ? '3d' : 'image';
+    const dots = fill && (variant === 'image' || variant === 'video' || variant === '3d');
     const seed = Math.floor(Math.random() * 1_000_000);
     let grid: DotGrid | null = null;
     let buf: ReturnType<typeof frameFor> | null = null;
@@ -344,7 +355,7 @@ export function BobbleLoader({
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (grid === null || buf === null) return;
-      const fr = dotFieldAt(reduced ? 0 : now - started, grid, seed, buf, reduced);
+      const fr = dotFieldAt(reduced ? 0 : now - started, grid, seed, buf, reduced, theme);
       if (exitStarted !== undefined) dotExitAt(exitReveal(exitAt(now, exitStarted)), grid, fr);
       if (fr.move !== shownMove) {
         shownMove = fr.move;
@@ -512,7 +523,11 @@ export function BobbleLoader({
       className="pd-bobble-loader-host"
       data-variant={variant}
       data-fill={fill ? 'true' : undefined}
-      data-mode={variant === 'image' && fill ? 'dots' : undefined}
+      data-mode={
+        fill && (variant === 'image' || variant === 'video' || variant === '3d')
+          ? 'dots'
+          : undefined
+      }
       data-exiting={exit ? 'true' : undefined}
       data-testid="bobble-loader"
       style={{ '--pd-bobble-size': `${size}px` } as CSSProperties}

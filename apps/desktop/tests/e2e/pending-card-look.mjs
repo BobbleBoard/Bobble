@@ -135,7 +135,16 @@ try {
     warm.pill !== null && warm.pill.visible === '0',
     'no number before the first step (the phase says warming up)',
   );
-  check(/rgb\(0, 0, 0\)/.test(warm.ground ?? ''), `the waiting card is black (${warm.ground})`);
+  /* Near-black, not black: since D46 (2026-11-27) an image card's ground carries
+     a breath of the accent ("distinct … but not anything crazy"). */
+  const groundL = (() => {
+    const g = warm.ground ?? '';
+    const ok = /oklab\(([\d.]+)/.exec(g);
+    if (ok !== null) return Number(ok[1]);
+    const rgb = /rgba?\((\d+), (\d+), (\d+)/.exec(g);
+    return rgb === null ? 1 : (Number(rgb[1]) + Number(rgb[2]) + Number(rgb[3])) / 765;
+  })();
+  check(groundL < 0.25, `the waiting card is dark (${warm.ground})`);
   check(
     /rgba\(0, 0, 0, 0\)|transparent/.test(warm.border ?? ''),
     `…with no border (${warm.border})`,
