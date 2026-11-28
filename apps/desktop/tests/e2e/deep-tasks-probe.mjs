@@ -400,7 +400,7 @@ if (process.env.REMOTE_MODELS !== undefined) {
 if (process.env.HF_MODELS !== undefined) {
   copyFileSync(process.env.HF_MODELS, path.join(home, '.bobble', 'hf-models.json'));
 }
-const { app, page, shot, check, finish } = await launchApp('deep-tasks', {
+const { app, page: firstPage, shot: firstShot, check, finish } = await launchApp('deep-tasks', {
   realCache: true,
   env: {
     HOME: home,
@@ -415,6 +415,37 @@ const { app, page, shot, check, finish } = await launchApp('deep-tasks', {
   },
   timeout: 120_000,
 });
+/* THE PAGE CAN BE FOUND AGAIN. MEASURED 2026-11-28 (b5-l, b8-l, b12-l, b13-l): 45-70
+   minutes into a long film chat Playwright's page closed while the app, its main process
+   and its window carried on (the app's own hooks logged no close, navigation, crash or
+   hang), and the run was thrown away at that moment. When the page closes and the app is
+   alive, the live window is looked up again and the run goes on with it. */
+let page = firstPage;
+/** A screenshot of whichever page is live (the harness's own helper holds the first). */
+const shot = async (label) => {
+  if (page === firstPage) return firstShot(label);
+  const file = path.join(SHOT_DIR, `${label}.png`);
+  writeFileSync(file, await page.screenshot());
+  return file;
+};
+const rebindPage = async () => {
+  for (let i = 0; i < 15; i++) {
+    const live = [...app.windows(), ...app.context().pages()].find((p) => !p.isClosed());
+    if (live !== undefined) {
+      page = live;
+      page.on('close', () => {
+        lifeLine('page close (rebound page)');
+        void windowsNow('after the rebound page closed');
+      });
+      page.on('crash', () => lifeLine('page crash (rebound page)'));
+      lifeLine(`page rebound to the live window (${app.windows().length} window(s) known)`);
+      return true;
+    }
+    await sleep(2000);
+  }
+  lifeLine(`no live window to rebind (${app.windows().length} known): the connection is gone`);
+  return false;
+};
 const mainLog = path.join(SHOT_DIR, 'main.log');
 /* If the window goes, say how, and keep the transcripts: the home is removed at the end. */
 const lifeLine = (line) =>
@@ -451,11 +482,33 @@ await app
     };
     BrowserWindow.getAllWindows().forEach(watch);
     electronApp.on('browser-window-created', (_e, w) => watch(w));
-    log(`watching ${BrowserWindow.getAllWindows().length} window(s)`);
+    log(
+      `watching ${BrowserWindow.getAllWindows().length} window(s): ${BrowserWindow.getAllWindows()
+        .map((w) => `#${w.id} renderer pid ${w.webContents.getOSProcessId()}`)
+        .join(', ')}`,
+    );
   })
   .catch((err) => lifeLine(`window hooks failed: ${err}`));
+/* What the app's main sees when the page goes: each window, whether it is gone, its
+   renderer's pid (a pid that differs from the one at launch means the renderer was
+   swapped under the page) and its address. */
+const windowsNow = (why) =>
+  app
+    .evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().map((w) => ({
+        id: w.id,
+        destroyed: w.isDestroyed(),
+        visible: !w.isDestroyed() && w.isVisible(),
+        pid: w.isDestroyed() ? null : w.webContents.getOSProcessId(),
+        crashed: w.isDestroyed() ? null : w.webContents.isCrashed(),
+        url: w.isDestroyed() ? null : w.webContents.getURL().slice(0, 80),
+      })),
+    )
+    .then((ws) => lifeLine(`${why}: main sees ${JSON.stringify(ws)}`))
+    .catch((err) => lifeLine(`${why}: asking main failed: ${err}`));
 page.on('close', () => {
   lifeLine('page close');
+  void windowsNow('after the page closed');
   try {
     cpSync(path.join(home, '.pi'), path.join(SHOT_DIR, 'kept-pi'), { recursive: true });
     cpSync(path.join(home, '.bobble'), path.join(SHOT_DIR, 'kept-bobble'), {
@@ -793,7 +846,16 @@ try {
       await page.keyboard.press('Enter');
       await sleep(3000);
     }
-    const turnEndOnce = (from, ms) =>
+    const turnEndOnce = async (from, ms) => {
+      const until = Date.now() + ms;
+      for (;;) {
+        const ok = await waitOnce(from, Math.max(1000, until - Date.now()));
+        if (ok) return true;
+        if (page.isClosed() && Date.now() < until && (await rebindPage())) continue;
+        return false;
+      }
+    };
+    const waitOnce = (from, ms) =>
       page
         .waitForFunction(
           (k) => {
