@@ -1,5 +1,0 @@
-# sounddevice: as in audio.overrides.txt.
-# spacy-curated-transformers (and the torch it pulls) serves spaCy's transformer models;
-# misaki loads en_core_web_sm (tok2vec + tagger), never en_core_web_trf.
-sounddevice ; sys_platform == 'never'
-spacy-curated-transformers ; sys_platform == 'never'

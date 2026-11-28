@@ -37,7 +37,6 @@ lock() { # dir env [extra uv pip compile flags…]
 
 lock "$HERE" image --exclude-newer "$LOCKED_BEFORE"
 lock "$HERE" image-qwen21 --exclude-newer "$LOCKED_BEFORE"
-lock "$HERE" image-qwen21-turbo --exclude-newer "$LOCKED_BEFORE"
 lock "$HERE" audio --exclude-newer "$LOCKED_BEFORE"
 lock "$HERE" audio-isolator --exclude-newer "$LOCKED_BEFORE"
 # The design env keeps the instant its resolution was measured at (worker-command

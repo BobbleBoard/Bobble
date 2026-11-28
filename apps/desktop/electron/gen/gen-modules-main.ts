@@ -129,7 +129,8 @@ function weightsModel(id: GenModuleId): ModalityModel | undefined {
  * Pro 24 GB): the conversion itself is 12 s; the fetch is the wait.
  *
  * The saved folder gets a manifest so Model management lists it as what it
- * is: a conversion of Qwen/Qwen-Image-2.1, made here, not a download.
+ * is: a conversion of the release (Qwen/Qwen-Image-2.1 or its Turbo), made
+ * here, not a download.
  */
 async function installPrepared(
   model: ModalityModel,
@@ -217,7 +218,10 @@ async function preparedManifest(model: ModalityModel, dir: string): Promise<Stor
     name: `${model.label} (MLX ${prepared.bits}-bit, 8-bit encoder)`,
     org: prepared.from.split('/')[0] ?? '',
     kind: storeKind(model),
-    tasks: prepared.script !== undefined ? ['text-to-image', 'image-to-image'] : ['text-to-image'],
+    // Edits where its command does (the default's `…-edit`; Turbo only draws).
+    tasks: model.mflux?.command.endsWith('-edit')
+      ? ['text-to-image', 'image-to-image']
+      : ['text-to-image'],
     backend: 'mflux',
     dir,
     files,

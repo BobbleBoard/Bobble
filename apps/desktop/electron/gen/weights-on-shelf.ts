@@ -75,26 +75,41 @@ export function preparedDir(model: ModalityModel): string {
  */
 export const PREPARED_COMPONENTS = ['transformer', 'text_encoder', 'vae'] as const;
 
-/** Every file a complete conversion has, relative to its folder. */
-function preparedFiles(model: ModalityModel): string[] {
-  const files = PREPARED_COMPONENTS.flatMap((c) => [
-    `${c}/model.safetensors.index.json`,
-    `${c}/0.safetensors`,
+/**
+ * The vision processor's config, in either layout a release ships: the 2.1
+ * release's `preprocessor_config.json`, or the newer combined
+ * `processor_config.json` the 2.1 Turbo release has instead (the conversion
+ * copies the release's processor folder as it is).
+ */
+const PROCESSOR_CONFIGS = ['processor/preprocessor_config.json', 'processor/processor_config.json'];
+
+/**
+ * What a complete conversion has, relative to its folder: each entry is met
+ * when ANY of its paths exists.
+ */
+function preparedRequirements(model: ModalityModel): string[][] {
+  const reqs = PREPARED_COMPONENTS.flatMap((c) => [
+    [`${c}/model.safetensors.index.json`],
+    [`${c}/0.safetensors`],
   ]);
-  files.push('processor/tokenizer.json');
+  reqs.push(['processor/tokenizer.json']);
   // A model's own conversion (qwen21_export.py) also writes what its loader
   // checks first: each component's config and the vision processor's.
   if (model.mflux?.prepared?.script !== undefined) {
-    files.push(...PREPARED_COMPONENTS.map((c) => `${c}/config.json`));
-    files.push('processor/preprocessor_config.json');
+    reqs.push(...PREPARED_COMPONENTS.map((c) => [`${c}/config.json`]));
+    reqs.push(PROCESSOR_CONFIGS);
   }
-  return files;
+  return reqs;
+}
+
+function met(dir: string, req: readonly string[]): boolean {
+  return req.some((f) => existsSync(path.join(dir, f)));
 }
 
 export function preparedPresent(model: ModalityModel): boolean {
   if (model.mflux?.prepared === undefined) return false;
   const dir = preparedDir(model);
-  return preparedFiles(model).every((f) => existsSync(path.join(dir, f)));
+  return preparedRequirements(model).every((r) => met(dir, r));
 }
 
 /**
@@ -108,9 +123,9 @@ export function preparedPartial(model: ModalityModel): boolean {
   if (model.mflux?.prepared === undefined) return false;
   const dir = preparedDir(model);
   if (!existsSync(dir)) return false;
-  const files = preparedFiles(model);
-  const have = files.filter((f) => existsSync(path.join(dir, f))).length;
-  return have > 0 && have < files.length;
+  const reqs = preparedRequirements(model);
+  const have = reqs.filter((r) => met(dir, r)).length;
+  return have > 0 && have < reqs.length;
 }
 
 /** Every listed file present — or, for a model made here, the conversion. */

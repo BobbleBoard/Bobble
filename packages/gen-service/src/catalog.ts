@@ -177,7 +177,7 @@ export interface ModalityModel {
   /**
    * The module env this model runs in, when it is not its backend's
    * (worker-command `defaultWorkerEnv`): `image-qwen21` for Qwen-Image 2.1
-   * (mflux 0.24.0), `image-qwen21-turbo` for its Turbo (mflux 0.23.0),
+   * (mflux 0.24.0) and its Turbo,
    * `audio-isolator` for the voice isolator (PyTorch). Each env is one hashed
    * lock (python/locks/).
    */
@@ -458,18 +458,22 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
   },
   {
     /*
-     * QWEN-IMAGE 2.1 TURBO — the same model, distilled to 8 steps.
+     * QWEN-IMAGE 2.1 TURBO — the same model, distilled to 8 steps, made on this
+     * Mac the way the default is: the official release converted by
+     * qwen21_export.py (the DiT at 4 bits, the Qwen3-VL encoder at 8) in the
+     * default's own env (mflux 0.24.0), whose `qwen-image-2.1-turbo` base model
+     * reads the release's 8-node sigma schedule from model_index.json.
      *
-     * MEASURED 2026-10-16 (M5 Pro 24 GB, mflux 0.23.0, OsaurusAI's 4-bit mflux
-     * save, 1024², seed 7, the neon-sign/chalkboard prompt): 40 s at 8 steps
-     * with the sign's words exact, against the default's 95 s at 24. mflux's
-     * own `qwen-image-2.1-turbo` base model is new in 0.23.0, so this runs on
-     * that release (`version`), with Pillow held below 13: Pillow 13's lazy
-     * imports break mflux's `numbers._IntegralLike` use on Python 3.12–3.14.
+     * Why this build (the user, 2026-11-28): it spells as well as the default.
+     * MEASURED on 13 quoted-word prompts at 1024² (M5 Pro 24 GB, --low-ram,
+     * deliverables/image-text-2026-11-27): 12 of 13 first draws right by eye,
+     * 13 of 13 after the check-and-redraw loop, 38 s a draw at 6.0 GB of the
+     * machine. The OsaurusAI 4-bit save it replaces (4-bit encoder, mflux 0.23)
+     * also got 12 of 13 first, but painted "FOREAST" at all three seeds of one
+     * prompt — a systematic miss no redraw fixes.
      *
-     * As the worker runs it (`--low-ram`): 37 s at 1024², 6.5 GB of the
-     * machine — against the default's 97 s and 7.4 GB. Whether it becomes the
-     * default is the user's call; it is offered and recommended.
+     * The cost is the install: the 32.5 GB release is fetched once, converted
+     * (~13 GB kept) and removed, where the Osaurus save was a 12 GB download.
      */
     id: 'qwen-image-2.1-turbo',
     modality: 'image',
@@ -478,26 +482,44 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     repo: 'Qwen/Qwen-Image-2.1-Turbo',
     license: 'research-nc',
     commercialUse: false,
-    approxSizeGB: 10.6,
+    // What stays on disk after the conversion; the 32.5 GB fetched is transient.
+    approxSizeGB: 13,
     minUnifiedMemoryGB: 16,
     residentFloorGB: TURBO_FLOOR_GB,
     peakResidentGB: TURBO_PEAK_GB,
     runsLocally: true,
     heavy: true,
     recommended: true,
-    workerEnv: 'image-qwen21-turbo',
+    // The default's env: the same port and build (python/locks/image-qwen21).
+    workerEnv: 'image-qwen21',
     mflux: {
       kind: 'mflux',
+      // Draws only: the Turbo release is distilled for text-to-image.
       command: 'mflux-generate-qwen-2.1',
-      model: 'OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit',
       baseModel: 'qwen-image-2.1-turbo',
-      version: '0.23.0',
+      version: '0.24.0',
+      prepared: {
+        from: 'Qwen/Qwen-Image-2.1-Turbo',
+        patterns: [
+          'transformer/*',
+          'text_encoder/*',
+          'vae/*',
+          'processor/*',
+          'model_index.json',
+          'scheduler/*',
+        ],
+        folder: 'qwen-image-2.1-turbo-mflux-4bit-te8',
+        bits: 4,
+        script: 'qwen21_export.py',
+        downloadGB: 33,
+        sizeGB: 13,
+      },
     },
     defaultSteps: 8,
     // The same 64-channel VAE as the default: a decode per step is its cost again.
     previews: false,
     notes:
-      'Qwen-Image 2.1 distilled to 8 steps (OsaurusAI 4-bit mflux save) on mflux 0.23.0: 37 s/1024² with words in the picture exact, ~6.5 GB of the machine, against the default’s 97 s (MEASURED 2026-10-17, M5 Pro 24GB, --low-ram). Research licence: non-commercial.',
+      'Qwen-Image 2.1 distilled to 8 steps, converted on this Mac from the official release like the default (DiT 4-bit, Qwen3-VL encoder 8-bit, mflux 0.24): 38 s/1024², ~6 GB of the machine, 13 of 13 quoted-word prompts right after the redraw check (MEASURED 2026-11-28, M5 Pro 24GB, --low-ram). Research licence: non-commercial.',
   },
 
   // ---- AUDIO · TTS (mlx-audio fast-path: active, NOT ComfyUI) ------------

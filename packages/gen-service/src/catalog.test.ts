@@ -456,19 +456,29 @@ describe('previewCostGB', () => {
   });
 });
 
-describe('Qwen-Image 2.1 Turbo, on the mflux release it needs', () => {
+describe('Qwen-Image 2.1 Turbo, made on this Mac like the default', () => {
   const turbo = getModel('qwen-image-2.1-turbo');
+  const qwen = getModel('qwen-image-2.1');
 
-  it('runs on mflux 0.23.0 from PyPI with Pillow held below 13, not on the pin', () => {
-    expect(turbo?.mflux?.version).toBe('0.23.0');
-    expect(turbo?.mflux && mfluxRequirement(turbo.mflux)).toBe('mflux==0.23.0');
-    // Its own env: mflux 0.23 with Pillow below 13 (python/locks/image-qwen21-turbo).
-    expect(turbo?.workerEnv).toBe('image-qwen21-turbo');
+  it('runs in the default’s env on mflux 0.24.0', () => {
+    expect(turbo?.mflux?.version).toBe('0.24.0');
+    expect(turbo?.workerEnv).toBe('image-qwen21');
+    expect(turbo?.workerEnv).toBe(qwen?.workerEnv);
   });
 
-  it('loads OsaurusAI’s 4-bit mflux save as the turbo base model, 8 steps, no previews', () => {
+  it('is converted from the official release with the default’s recipe (te8: DiT 4-bit, encoder 8-bit)', () => {
+    const prepared = turbo?.mflux?.prepared;
+    expect(prepared?.from).toBe('Qwen/Qwen-Image-2.1-Turbo');
+    expect(prepared?.script).toBe(qwen?.mflux?.prepared?.script);
+    expect(prepared?.bits).toBe(4);
+    expect(prepared?.folder).toBe('qwen-image-2.1-turbo-mflux-4bit-te8');
+    expect(prepared?.patterns).toEqual(qwen?.mflux?.prepared?.patterns);
+    // A made model loads from its folder, not a repo.
+    expect(turbo?.mflux?.model).toBeUndefined();
+  });
+
+  it('draws with the turbo base model, 8 steps, no previews', () => {
     expect(turbo?.mflux?.command).toBe('mflux-generate-qwen-2.1');
-    expect(turbo?.mflux?.model).toBe('OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit');
     expect(turbo?.mflux?.baseModel).toBe('qwen-image-2.1-turbo');
     expect(turbo?.defaultSteps).toBe(8);
     expect(turbo?.previews).toBe(false);
@@ -477,7 +487,7 @@ describe('Qwen-Image 2.1 Turbo, on the mflux release it needs', () => {
 
   it('leaves every other mflux model on the pin', () => {
     for (const m of modelsForModality('image')) {
-      // Turbo needs 0.23; the default needs 0.24 for its editing.
+      // Both Qwen-Image 2.1 rows need 0.24 (the default for its editing).
       if (m.mflux !== undefined && m.id !== 'qwen-image-2.1-turbo' && m.id !== 'qwen-image-2.1') {
         expect(mfluxRequirement(m.mflux)).toBeUndefined();
       }

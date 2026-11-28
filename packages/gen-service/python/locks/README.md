@@ -10,8 +10,7 @@ launch, nothing unexpected is installed, and nothing is compiled on the Mac.
 | env | runs | lean what |
 | --- | --- | --- |
 | `image` | FLUX.2 klein | mflux 0.18.0 rebuilt by `../mflux-lean/` |
-| `image-qwen21` | Qwen-Image 2.1 (draws and edits), and `qwen21_export.py` converting it | mflux 0.24.0, same lean step; Pillow 13 (0.24 requires it) |
-| `image-qwen21-turbo` | Qwen-Image 2.1 Turbo | mflux 0.23.0, same lean step |
+| `image-qwen21` | Qwen-Image 2.1 and its Turbo (draws, edits), and `qwen21_export.py` converting both | mflux 0.24.0, same lean step; Pillow 13 (0.24 requires it) |
 | `audio` | Qwen3-TTS, MOSS-TTSD (mlx-audio 0.4.5) | no `sounddevice` |
 | `audio-isolator` | the voice isolator (inworld-voice-isolation 1.0.0) | PyTorch kept: it is the isolator's runtime |
 | `design` | the Ming design models (mlx-vlm wheel) | locked as measured (resolution of 2026-09-24) |
@@ -25,7 +24,6 @@ requirements) and from its lock:
 | --- | --- | --- |
 | image | 72 packages, 1129 MB | 43, 330 MB |
 | image-qwen21 (mflux 0.24.0) | 60, 1144 MB | 43, 407 MB |
-| image-qwen21-turbo (mflux 0.23.0) | 60, 1199 MB | 43, 407 MB |
 | Mage-Flow (3D engine) | 72, 1130 MB | 43, 331 MB |
 | audio | 44, 448 MB | 43, 446 MB |
 | design | 54, 577 MB | 54, 577 MB |

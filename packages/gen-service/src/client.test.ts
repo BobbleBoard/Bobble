@@ -260,10 +260,10 @@ describe('the job’s env', () => {
   it('is the model’s own when the job names one (Kokoro, Qwen-Image 2.1)', async () => {
     const child = new FakeChild();
     const { client, envs, spawnFn } = clientWith(child);
-    const p = client.run({ ...IMAGE_JOB, backend: 'mlx-audio' }, { env: 'audio-kokoro' });
+    const p = client.run({ ...IMAGE_JOB, backend: 'mlx-audio' }, { env: 'audio-isolator' });
     await flush();
-    expect(envs.asked[0]?.id).toBe('audio-kokoro');
-    expect(spawns(spawnFn)[0]?.[0]).toBe('/envs/audio-kokoro/bin/python');
+    expect(envs.asked[0]?.id).toBe('audio-isolator');
+    expect(spawns(spawnFn)[0]?.[0]).toBe('/envs/audio-isolator/bin/python');
     done(child);
     await p;
   });

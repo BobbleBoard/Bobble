@@ -53,7 +53,7 @@ describe('which env a job runs in', () => {
       return m === undefined ? undefined : workerEnvFor(m.backend, m);
     };
     expect(env('qwen-image-2.1')).toBe('image-qwen21');
-    expect(env('qwen-image-2.1-turbo')).toBe('image-qwen21-turbo');
+    expect(env('qwen-image-2.1-turbo')).toBe('image-qwen21');
     expect(env('voice-isolator')).toBe('audio-isolator');
     expect(env('flux2-klein-4b')).toBe('image');
     expect(env('qwen3-tts-1.7b')).toBe('audio');
@@ -129,9 +129,7 @@ function parseLock(file: string): { req: string; hashes: string[] }[] {
 }
 
 describe('the shipped locks', () => {
-  const locks = [
-    ...WORKER_ENV_IDS.map((id) => ({ id, file: workerEnvSpec(WORKER, id).lockFile })),
-  ];
+  const locks = [...WORKER_ENV_IDS.map((id) => ({ id, file: workerEnvSpec(WORKER, id).lockFile }))];
 
   it.each(locks)('$id: every package pinned exactly, every artifact hashed', ({ file }) => {
     const reqs = parseLock(file);
@@ -166,7 +164,7 @@ describe('the shipped locks', () => {
   it('carry none of the weight Bobble does not run', () => {
     const names = (file: string) =>
       parseLock(file).map((r) => r.req.split(/[=@ []/)[0]?.toLowerCase());
-    for (const id of ['image', 'image-qwen21', 'image-qwen21-turbo'] as const) {
+    for (const id of ['image', 'image-qwen21'] as const) {
       const n = names(workerEnvSpec(WORKER, id).lockFile);
       for (const gone of [
         'torch',
@@ -186,10 +184,7 @@ describe('the shipped locks', () => {
   });
 
   it('cap Pillow below 13 where mflux imports PIL._typing (13.0.0 broke those releases)', () => {
-    for (const file of [
-      workerEnvSpec(WORKER, 'image').lockFile,
-      workerEnvSpec(WORKER, 'image-qwen21-turbo').lockFile,
-    ]) {
+    for (const file of [workerEnvSpec(WORKER, 'image').lockFile]) {
       const pillow = parseLock(file).find((r) => r.req.startsWith('pillow=='));
       expect(pillow?.req, file).toMatch(/^pillow==12\./);
     }
