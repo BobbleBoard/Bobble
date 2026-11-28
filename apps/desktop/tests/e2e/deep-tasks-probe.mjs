@@ -443,6 +443,11 @@ await app
       w.on('closed', () => log(`window closed #${w.id}`));
       w.webContents.on('destroyed', () => log(`webContents destroyed #${w.id}`));
       w.webContents.on('render-process-gone', (_e, d) => log(`render gone #${w.id} ${d.reason} ${d.exitCode}`));
+      // A reload (⌘R, ⌘⇧R, the crash card's button) or a navigation also ends the page.
+      w.webContents.on('did-start-navigation', (d) => {
+        if (d.isMainFrame && !d.isSameDocument) log(`navigation #${w.id} ${String(d.url).slice(0, 100)}`);
+      });
+      w.webContents.on('unresponsive', () => log(`unresponsive #${w.id}`));
     };
     BrowserWindow.getAllWindows().forEach(watch);
     electronApp.on('browser-window-created', (_e, w) => watch(w));
