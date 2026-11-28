@@ -331,6 +331,10 @@ class JobManager:
                     # REFINED mesh afterwards, so TRELLIS's own bake of the
                     # coarse one would be thrown away: skip it.
                     "--texture" if texture and not refine else "--no-texture",
+                    # ...but keep TRELLIS's colour volume, unbaked: the texture
+                    # pass falls back to it when the refined surface is too big
+                    # to paint from the picture (a hollow mug, on 24 GB).
+                    *(["--keep-colours"] if texture and refine else []),
                     *(["--texture-size", str(texture_size)] if texture_size > 0 else []),
                     # The UI's Face limit control. Without this the worker fell
                     # back to its own default for EVERY generation, so the
@@ -420,6 +424,8 @@ class JobManager:
                 # The ORIGINAL picture: the texture worker mattes it itself.
                 "--image", image_paths[0],
                 "--out-dir", str(job_dir),
+                # The geometry stage's colours, for a surface too big to paint.
+                "--voxels", str(job_dir / "voxels.npz"),
                 "--finish", finish,
                 "--pipeline-type", self.registry.pipeline_type(resolution),
                 *(["--texture-size", str(texture_size)] if texture_size > 0 else []),

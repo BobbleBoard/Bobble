@@ -156,11 +156,17 @@ def test_refine_runs_hi3d_between_geometry_and_texture() -> None:
     assert paint[paint.index("--mesh") + 1].endswith("refined.glb"), paint
     assert paint[paint.index("--image") + 1] == "/tmp/in.png", paint
     assert paint[paint.index("--bake-faces") + 1] == "50000", paint
+    # TRELLIS's colours are kept unbaked, and the paint pass is pointed at them
+    # for a surface too big to paint from the picture.
+    assert "--keep-colours" in geometry, geometry
+    assert paint[paint.index("--voxels") + 1].endswith("voxels.npz"), paint
 
 
 def test_refine_without_texture_stops_after_hi3d() -> None:
     calls = _all_spawned(refine=True, texture=False)
     assert [c[0] for c in calls] == ["trellis_worker.py", "hi3d_worker.py"]
+    # a grey model keeps no colours
+    assert "--keep-colours" not in calls[0][1]
 
 
 def test_no_refine_is_the_old_single_pass() -> None:

@@ -918,6 +918,26 @@ def texture_from_image(args) -> None:
         # moved the astronaut from 697,472 voxels to 993,180, because a remesh's
         # open edges add surface rather than remove it. A little over still
         # runs (the guard has the swap to watch).
+        fallback = Path(args.voxels) if getattr(args, "voxels", None) else None
+        if fallback is not None and fallback.exists():
+            # TRELLIS'S OWN COLOURS INSTEAD. In the refine chain the geometry
+            # stage kept its colour volume (--keep-colours). Over the budget the
+            # encode swaps, and with the memory guard on a swapping stage is a
+            # killed stage (MEASURED 2026-11-28: a refined pear at 1.5x was
+            # killed at 4% free; a mug — inner wall, outer wall, handle — came
+            # to 1,670,369 voxels against ~411,840). Baking the generation's
+            # colours onto the refined surface is what the unrefined model
+            # would have had anyway.
+            progress(
+                STAGE_TEXTURE,
+                f"This surface is {over:.1f}x too big to paint from the picture on this Mac — "
+                "using the colours TRELLIS made with it instead",
+            )
+            del pipeline
+            gc.collect()
+            empty_cache()
+            bake_mesh_from_volume(args, fallback, Path(args.out_dir))
+            return
         if over > 1.5:
             msg = (
                 f"This model's surface is {over:.1f}x what this Mac can encode for "
@@ -1286,6 +1306,35 @@ def free_mlx_cache_between_steps(pipeline) -> None:
         setattr(pipeline, name, step)
 
 
+def release_pipeline_weights(pipeline) -> None:
+    """Free the MLX pipeline's models before a bake; a served worker reloads them.
+
+    The bake runs in this same process after sampling, and the models' ~10 GB
+    stayed resident through it: a 512 mug's 4096² bake climbed past 16 GB and
+    the memory guard killed it (MEASURED 2026-11-28). On MLX the weights load
+    lazily in ~6 s, so dropping them costs a served worker 6 s on its next job.
+    The PyTorch pipeline (82 s to load) is left alone.
+    """
+    if not os.environ.get("PI_GEN3D_MLX_WEIGHTS"):
+        return
+    models = getattr(pipeline, "models", None)
+    if models is None:
+        return
+    models.clear()
+    for attr in ("image_cond_model", "rembg_model"):
+        if hasattr(pipeline, attr):
+            setattr(pipeline, attr, None)
+    pipeline.weights_released = True
+    gc.collect()
+    try:
+        import mlx.core as mx
+
+        mx.clear_cache()
+    except Exception:  # noqa: BLE001 — freeing is best-effort
+        pass
+    empty_cache()
+
+
 def load_pipeline():
     """Load TRELLIS-2 — MLX when this checkout provides it, else PyTorch MPS.
 
@@ -1342,8 +1391,6 @@ def run_bake_only(args) -> None:
     own output. An imported mesh has no colours to sample and says so, rather
     than emitting an untextured GLB and calling it done.
     """
-    import trimesh
-
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     ROUTER.default_stage = "texture"
@@ -1363,6 +1410,13 @@ def run_bake_only(args) -> None:
         )
         emit(event="error", message=msg)
         raise WorkerFailure(msg)
+
+    bake_mesh_from_volume(args, voxels, out_dir)
+
+
+def bake_mesh_from_volume(args, voxels: Path, out_dir: Path) -> None:
+    """Bake `args.mesh` (a GLB in this app's Y-up frame) from a saved colour volume."""
+    import trimesh
 
     progress("texture", "Loading colours…")
     volume = load_voxels(voxels)
@@ -1429,7 +1483,9 @@ def run_one(pipeline, args) -> None:
     imgs = [PILImage.open(p) for p in args.image]
     if len(imgs) > 1:
         progress("geometry", f"Conditioning on {len(imgs)} images…")
-    tex_params = {} if args.texture else {"steps": 1}
+    # Full colour sampling also when the colours are only KEPT (a refine stage
+    # follows and may need them): 11 more steps, ~3 s at 512.
+    tex_params = {} if (args.texture or args.keep_colours) else {"steps": 1}
     t_gen = time.time()
     # THE CUT-OUT, KEPT. The refine stage (Hi3D) conditions on the same picture
     # and does no background removal of its own, and the texture stage paints
@@ -1494,6 +1550,11 @@ def run_one(pipeline, args) -> None:
         f"Geometry done — {n_verts:,} vertices / {n_faces:,} triangles in {time.time() - t_gen:.0f}s",
     )
 
+    if args.keep_colours and not args.texture and getattr(mesh_out, "attrs", None) is not None:
+        # Kept, not baked: the refine stage's texture pass falls back to these
+        # when the refined surface is too big to paint from the picture.
+        save_voxels(mesh_out, out_dir / "voxels.npz")
+
     if args.texture and getattr(mesh_out, "attrs", None) is not None:
         # Bake-time tqdm loops (simplify/xatlas inside o_voxel) carry no
         # recognizable desc — route them to the texture stage from here on so
@@ -1503,6 +1564,7 @@ def run_one(pipeline, args) -> None:
         # Keep the colour field beside the result so the Texture stage can
         # re-bake this asset later without regenerating it.
         save_voxels(mesh_out, out_dir / "voxels.npz")
+        release_pipeline_weights(pipeline)
         bake_textures(
             volume_of(mesh_out), clean_verts, clean_faces, model_path,
             args.texture_size, args.bake_faces, args.finish,
@@ -1539,6 +1601,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     ap.add_argument("--mesh")
     ap.add_argument("--voxels")
+    # Geometry without a bake, but with TRELLIS's colour volume saved beside it
+    # (voxels.npz) for a later stage to fall back to.
+    ap.add_argument("--keep-colours", action="store_true")
     ap.add_argument("--bake-faces", type=int, default=0)
     # What the bake writes: the painted colour alone, or the full PBR material.
     ap.add_argument("--finish", choices=["color", "pbr"], default="pbr")
@@ -1566,6 +1631,8 @@ def _serve(ap: argparse.ArgumentParser) -> None:
             emit(event="error", message=f"bad request: {err}")
             emit(event="job-done")
             continue
+        if getattr(pipeline, "weights_released", False):
+            pipeline = load_pipeline()
         try:
             run_one(pipeline, args)
         except WorkerFailure:
