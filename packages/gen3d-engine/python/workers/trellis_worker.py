@@ -1263,10 +1263,46 @@ MLX_STEPS = (
     "get_cond",
     "sample_sparse_structure",
     "sample_shape_slat",
+    "sample_shape_slat_cascade",
     "sample_tex_slat",
     "decode_shape_slat",
     "decode_tex_slat",
 )
+
+#: What a job no longer needs once a step has run (upstream `run` conditions at
+#: every resolution before the first sampler, and each flow model serves one
+#: step). The decoders stay: the cascade upsamples with the shape decoder and
+#: the final decode needs both. MEASURED 2026-11-28, pear at 1024 cascade: the
+#: spent models held ~6 GB through texture sampling and the mesh clean-up, and
+#: the worker reached 20.4 GB.
+MLX_SPENT_AFTER = {
+    "sample_sparse_structure": (
+        "sparse_structure_flow_model",
+        "sparse_structure_decoder",
+        "image_cond_model",
+    ),
+    "sample_shape_slat": ("shape_slat_flow_model_512", "shape_slat_flow_model_1024"),
+    "sample_shape_slat_cascade": ("shape_slat_flow_model_512", "shape_slat_flow_model_1024"),
+    "sample_tex_slat": ("tex_slat_flow_model_512", "tex_slat_flow_model_1024"),
+}
+
+
+def _drop_spent(pipeline, step_name: str) -> None:
+    """Release what `step_name` was the last user of; a served worker reloads."""
+    spent = MLX_SPENT_AFTER.get(step_name, ())
+    models = getattr(pipeline, "models", None)
+    dropped = False
+    for name in spent:
+        if name == "image_cond_model":
+            if getattr(pipeline, name, None) is not None:
+                setattr(pipeline, name, None)
+                dropped = True
+        elif models is not None and name in models:
+            del models[name]
+            dropped = True
+    if dropped:
+        pipeline.weights_released = True
+        gc.collect()
 
 
 #: The decoders' sparse convolutions allocate many differently-sized chunks,
@@ -1294,13 +1330,18 @@ def free_mlx_cache_between_steps(pipeline) -> None:
             continue
         capped = name in MLX_DECODE_STEPS
 
-        def step(*a, _fn=fn, _capped=capped, **k):
+        def step(*a, _fn=fn, _capped=capped, _name=name, **k):
             before = mx.set_cache_limit(MLX_DECODE_CACHE_BYTES) if _capped else None
+            ok = False
             try:
-                return _fn(*a, **k)
+                out = _fn(*a, **k)
+                ok = True
+                return out
             finally:
                 if before is not None:
                     mx.set_cache_limit(before)
+                if ok:
+                    _drop_spent(pipeline, _name)
                 mx.clear_cache()
 
         setattr(pipeline, name, step)
@@ -1521,6 +1562,10 @@ def run_one(pipeline, args) -> None:
             raise WorkerFailure(WATCHDOG_HELP) from err
         raise
     mesh_out = outputs[0] if isinstance(outputs, list) else outputs
+    # The rest of this job is CPU work on the mesh (weld, preview, bake): the
+    # MLX models are done. MEASURED at 1024 cascade: 12.7 GB of them stayed
+    # resident while the clean-up and preview took the worker to 20.4 GB.
+    release_pipeline_weights(pipeline)
 
     # Weld + de-speck ONCE, then hand the same surface to every consumer. Doing
     # it per-export cost a MEASURED 87s on a 512 run (206s vs 119s) for three

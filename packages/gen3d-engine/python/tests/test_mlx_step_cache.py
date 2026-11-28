@@ -102,3 +102,78 @@ def test_a_failing_step_still_clears_and_raises():
     cleared = _with_fake_mlx(run)
     assert raised == ["boom"]
     assert len(cleared) == 1
+
+
+class _Run:
+    """A pipeline shaped like upstream's: models dict, an image encoder, steps."""
+
+    def __init__(self):
+        self.models = {
+            n: object()
+            for n in (
+                "sparse_structure_flow_model",
+                "sparse_structure_decoder",
+                "shape_slat_flow_model_512",
+                "shape_slat_flow_model_1024",
+                "tex_slat_flow_model_1024",
+                "shape_slat_decoder",
+                "tex_slat_decoder",
+            )
+        }
+        self.image_cond_model = object()
+
+    def sample_sparse_structure(self):
+        return "coords"
+
+    def sample_shape_slat_cascade(self):
+        return "shape"
+
+    def sample_tex_slat(self):
+        return "tex"
+
+    def decode_shape_slat(self):
+        assert "shape_slat_decoder" in self.models
+        return "mesh"
+
+
+def test_each_model_goes_once_its_step_is_done_and_the_decoders_stay():
+    p = _Run()
+
+    def run():
+        tw.free_mlx_cache_between_steps(p)
+        p.sample_sparse_structure()
+        assert "sparse_structure_flow_model" not in p.models
+        assert "sparse_structure_decoder" not in p.models
+        assert p.image_cond_model is None
+        assert "shape_slat_flow_model_1024" in p.models  # not used yet
+        p.sample_shape_slat_cascade()
+        assert "shape_slat_flow_model_512" not in p.models
+        assert "shape_slat_flow_model_1024" not in p.models
+        p.sample_tex_slat()
+        assert "tex_slat_flow_model_1024" not in p.models
+        assert p.decode_shape_slat() == "mesh"
+
+    _with_fake_mlx(run)
+    assert set(p.models) == {"shape_slat_decoder", "tex_slat_decoder"}
+    # a served worker sees it must reload before its next job
+    assert p.weights_released is True
+
+
+def test_a_failed_step_drops_nothing():
+    p = _Run()
+
+    def boom():
+        raise RuntimeError("boom")
+
+    p.sample_sparse_structure = boom
+
+    def run():
+        tw.free_mlx_cache_between_steps(p)
+        try:
+            p.sample_sparse_structure()
+        except RuntimeError:
+            pass
+
+    _with_fake_mlx(run)
+    assert "sparse_structure_flow_model" in p.models
+    assert not getattr(p, "weights_released", False)
