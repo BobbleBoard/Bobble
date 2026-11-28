@@ -70,6 +70,7 @@ import type {
   Gen3dModelInfo,
   Gen3dResolution,
 } from './gen3d-contract';
+import { generatePeakGB } from './gen3d-peaks';
 import { idolMeshPlan, runIdolMesher } from './idol-mesh';
 import { type ImageJobResult, ImageJobTracker } from './image-jobs';
 import { installRendererHealth, startMemorySampling, stopMemorySampling } from './renderer-health';
@@ -881,7 +882,10 @@ const comfyJobs = new Map<string, AbortController>();
  * ends the job in its own words), and a job is admitted only when the
  * guardian says its footprint fits beside the reserve.
  */
-type Admit = (footprintGB?: number) => { ok: boolean; reason?: string; never?: boolean };
+type Admit = (
+  footprintGB?: number,
+  opts?: { readonly measuredPeak?: boolean },
+) => { ok: boolean; reason?: string; never?: boolean };
 let admitFn: Admit | null = null;
 /** Take a fresh reading — the guard's idle cadence is 15 s, and a stage waiting
  * at the door for the last one's memory to come back should not wait on that. */
@@ -987,15 +991,19 @@ async function admitSidecarJob(
   op: string,
   resolution?: string,
   prompt?: string,
+  refine = false,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (admitFn === null) return { ok: true };
-  const footprint = sidecarFootprintGB(op, resolution, prompt);
+  // The generate chain admits on its measured peak; every other op on its estimate.
+  const peak = op === 'generate' ? generatePeakGB(resolution, refine) : null;
+  const footprint = peak ?? sidecarFootprintGB(op, resolution, prompt);
+  const how = peak !== null ? { measuredPeak: true } : undefined;
   const deadline = Date.now() + ADMISSION_WAIT_MS;
-  let verdict = admitFn(footprint);
+  let verdict = admitFn(footprint, how);
   while (!verdict.ok && verdict.never !== true && Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, ADMISSION_POLL_MS));
     if (refreshFn !== null) await refreshFn().catch(() => undefined);
-    verdict = admitFn(footprint);
+    verdict = admitFn(footprint, how);
   }
   if (verdict.ok) return { ok: true };
   return {
@@ -1203,7 +1211,7 @@ function startTextJob(
         done: false,
       });
       if (stop.signal.aborted) throw new Error('cancelled');
-      const admitted = await admitSidecarJob('generate', req.resolution);
+      const admitted = await admitSidecarJob('generate', req.resolution, undefined, refine);
       if (!admitted.ok) throw new Error(admitted.error);
       const res = await sidecarPost<{ ok: boolean; jobId?: string; error?: string }>('/generate', {
         kind: 'image',
@@ -1579,6 +1587,8 @@ const handlers: IpcHandlers<Gen3dInvokeMap & DictationInvokeMap> = {
     const admitted = await admitSidecarJob(
       req.imageOnly === true ? 'image' : 'generate',
       req.resolution,
+      undefined,
+      refine,
     );
     if (!admitted.ok) return { ok: false, error: admitted.error };
     startMemorySampling(`generate:${req.kind}:${req.resolution}`);

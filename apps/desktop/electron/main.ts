@@ -1235,7 +1235,7 @@ function registerAppIpc(): void {
     setImageRunner(genQueue.runImage);
     // …and the engine's own stages ask the same guardian before they start.
     setGen3dAdmission(
-      (gb) => guardian.admit(gb),
+      (gb, how) => guardian.admit(gb, how),
       () => guardian.refresh(),
     );
     log.info('experimental generation stack wired (gen bridge live)');

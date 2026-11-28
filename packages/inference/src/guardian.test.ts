@@ -211,6 +211,35 @@ describe('settle', () => {
 });
 
 describe('fits', () => {
+  it('admits a measured peak as it is: no headroom, and no reserve when none is kept', () => {
+    // The 3D chain at 512 (8.4 GB measured) on a 24 GB Mac with 11.3 GB free —
+    // refused before (19.4 GB asked for 16), admitted on its measured peak.
+    const at512 = fits({
+      footprintGB: 8.4,
+      totalGB: 24,
+      freeFraction: 11.3 / 24,
+      reserveGB: 0,
+      measuredPeak: true,
+    });
+    expect(at512.ok).toBe(true);
+    // The 1024 chain (15.2 GB) waits for memory on the same Mac, and says so
+    // without promising a reserve it does not keep.
+    const at1024 = fits({
+      footprintGB: 15.2,
+      totalGB: 24,
+      freeFraction: 11.3 / 24,
+      reserveGB: 0,
+      measuredPeak: true,
+    });
+    expect(at1024.ok).toBe(false);
+    expect(at1024.reason).toContain('needs about 15.2 GB');
+    expect(at1024.reason).not.toContain('keeping');
+    // Without the flag the same number still gets its headroom.
+    expect(
+      fits({ footprintGB: 8.4, totalGB: 24, freeFraction: 11.3 / 24, reserveGB: 0 }).reason,
+    ).toContain('10.7 GB needed');
+  });
+
   it('admits a job with room to spare and names the numbers', () => {
     const r = fits({ footprintGB: 5.2, totalGB: 24, freeFraction: 0.66, reserveGB: 6 });
     expect(r.ok).toBe(true);
