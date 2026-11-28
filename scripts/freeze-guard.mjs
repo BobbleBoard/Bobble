@@ -79,11 +79,11 @@ const TARGETS = [
   ],
   [
     'builds',
-    /swift-frontend|swift-build|swiftc|xcodebuild|vite(\.js)? build|esbuild|electron-builder|tsc( |$)|biome|vitest/,
+    /swift-frontend|swift-build|swiftc|xcodebuild|vite(\.js)? build|esbuild|electron-builder|tsc( |$)|\bbiome(\.js)?( |$)|@biomejs|vitest/,
   ],
   ['test apps', /OSS-harness\/node_modules\/\.pnpm\/electron@[^/]+\/node_modules\/electron\/dist/],
   ['agent CLIs', /\/codex( |$)|codex app-server|claude -p/],
-  ['probe scripts', /tests\/e2e\/[\w-]+\.mjs|scripts\/with-lock\.mjs/],
+  ['probe scripts', /tests\/e2e\/[\w-]+\.mjs/],
 ];
 const INSTALLED_APP = /^\/Applications\/[^/]+\.app\//;
 const appOf = (cmd) => /^\/Applications\/[^/]+\.app/.exec(cmd)?.[0] ?? null;
@@ -111,6 +111,14 @@ async function workloads(re) {
     nearestApp(byPid.get(process.pid)) ?? process.env.GUARD_HOST_APP ?? '/Applications/Claude.app';
   return procs.filter((p) => {
     if (p.pid === process.pid || /freeze-guard|oom-watchdog/.test(p.cmd)) return false;
+    /* A with-lock wrapper is never a workload: while it waits it runs nothing (MEASURED
+       2026-11-28 01:45: the guard KILLED b9-l's wrapper as a "probe script" while it still
+       queued for the lock, throwing the queued run away), and once its job runs, the job
+       itself is matched by its own command. Its arguments name the job, so without this the
+       wrapper also read as a "generation worker". */
+    if (/scripts\/with-lock\.mjs/.test(p.cmd)) return false;
+    // macOS's own daemons are never ours (`biome` matched /usr/libexec/biomesyncd, 01:17Z).
+    if (/^\/(usr\/libexec|usr\/sbin|sbin|System)\//.test(p.cmd)) return false;
     // The agent sessions themselves (and the app hosting them) are never stopped.
     if (/Application Support\/Claude\/claude-code|\/Applications\/Claude\.app\//.test(p.cmd))
       return false;
@@ -189,6 +197,21 @@ function resumeAll(why) {
   pausedAt = null;
   say(`RESUME ${back.join(' ')} — ${why}`);
 }
+
+/* A guard that goes away never leaves anything stopped. MEASURED 2026-11-28 02:18: the
+   guard restarted (SIGTERM) while it held a film run's app and its render workers paused,
+   and they stayed frozen in state T until resumed by hand; the new guard knew nothing of
+   them. */
+for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+  process.on(sig, () => {
+    resumeAll(`the guard is stopping (${sig})`);
+    process.exit(0);
+  });
+}
+process.on('uncaughtException', (e) => {
+  resumeAll(`the guard failed (${e?.message ?? e})`);
+  process.exit(1);
+});
 
 async function killAll(why) {
   const hit = [];
