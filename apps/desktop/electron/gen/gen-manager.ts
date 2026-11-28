@@ -108,7 +108,13 @@ import { generateSvg, omniSvgFiles } from './omnisvg';
 import { omniSvgPictureBase64, vfigFigureBase64 } from './omnisvg-picture';
 import { PendingJobs, unlessStopped } from './pending-jobs';
 import { canEnhance, type EnhancerEndpoint, enhancePrompt } from './prompt-enhancer';
-import { checkAndRedraw, quotedWords, retrySeed, TEXT_CHECK_RETRIES } from './text-check';
+import {
+  checkAndRedraw,
+  quotedWords,
+  retrySeed,
+  TEXT_CHECK_MODELS,
+  TEXT_CHECK_RETRIES,
+} from './text-check';
 import { parseTqdm } from './tqdm';
 import { generateVfigSvg } from './vfig';
 import {
@@ -988,12 +994,13 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
       let outputs = await queued.result;
       /*
        * WORDS IN THE PICTURE, CHECKED (text-check.ts). A single fresh picture
-       * whose prompt quotes words is read back with macOS's own text
+       * from a fast model (TEXT_CHECK_MODELS) whose prompt quotes words is read back with macOS's own text
        * recognition and, when the words are wrong, drawn again at a new seed —
        * at most TEXT_CHECK_RETRIES times. A Mac with no reader keeps the first.
        */
       const wanted =
         n === 1 &&
+        TEXT_CHECK_MODELS.has(model.id) &&
         !(raw.inputImage !== undefined && raw.inputImage.length > 0) &&
         raw.textCheck !== false
           ? quotedWords(raw.prompt)

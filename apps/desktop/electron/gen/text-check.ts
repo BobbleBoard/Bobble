@@ -14,6 +14,18 @@
 /** Redraws after the first picture, at most (the user's cap). */
 export const TEXT_CHECK_RETRIES = 2;
 
+/**
+ * The models the check redraws for: where a redraw is cheap enough to pay.
+ * MEASURED 2026-11-28, 13 quoted-word prompts, 1024², M5 Pro:
+ * - Qwen-Image 2.1 Turbo (8 steps): ~38–41 s a draw; with the check, 13 of 13
+ *   right by eye, a mean of 44 s per prompt including redraws.
+ * - Qwen-Image 2.1 (24 steps): ~112 s a draw; its stylised lettering (curved
+ *   type, serifs) fooled the reader on 3 of 13 RIGHT pictures (BREW read
+ *   PREW, QUIET read OUTET) — each false alarm two needless 112 s redraws.
+ * The user's rule: a fix loop pays only on a model at least ~2x faster.
+ */
+export const TEXT_CHECK_MODELS: ReadonlySet<string> = new Set(['qwen-image-2.1-turbo']);
+
 /** A seed far from the first, so a redraw is a different picture, not a neighbour. */
 export function retrySeed(base: number, attempt: number): number {
   return (base + attempt * 7_919_311) % 1_000_000_000;

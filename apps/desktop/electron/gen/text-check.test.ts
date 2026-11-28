@@ -6,6 +6,7 @@ import {
   quotedWords,
   readingSummary,
   retrySeed,
+  TEXT_CHECK_MODELS,
   TEXT_CHECK_RETRIES,
   unreadable,
 } from './text-check';
@@ -72,6 +73,11 @@ describe('whether a reading has the words', () => {
 });
 
 describe('the loop', () => {
+  it('redraws only on the fast model, where a redraw pays', () => {
+    expect(TEXT_CHECK_MODELS.has('qwen-image-2.1-turbo')).toBe(true);
+    expect(TEXT_CHECK_MODELS.has('qwen-image-2.1')).toBe(false);
+  });
+
   it('redraws at most twice, each time at a different seed', () => {
     expect(TEXT_CHECK_RETRIES).toBe(2);
     const seeds = [0, 1, 2].map((a) => retrySeed(132276796, a));
