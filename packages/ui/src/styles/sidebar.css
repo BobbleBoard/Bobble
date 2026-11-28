@@ -344,14 +344,14 @@
 }
 
 /* A line across the sidebar above the footer: the list ends here. The 1px line
-   ends 5px over the account button, the same 5px the row's margin leaves under
+   ends 10px over the account button, the same 10px the row's margin leaves under
    it, so the button is centred in its band (the user 2026-11-27: "center bottom
-   left button vertically"; at -8px, left over from the row's old 8px margin, it
-   had 7px over and 5px under). */
+   left button vertically"; 2026-11-28: "add more vertical buffer space between
+   the button and the ---- and bottom of window" — 5px each way was tight). */
 .pd-sidebar-footer-row::before {
   content: "";
   position: absolute;
-  top: -6px;
+  top: -11px;
   right: 0;
   left: 0;
   height: 1px;
@@ -388,7 +388,8 @@
   display: flex;
   align-items: center;
   flex: none;
-  margin: 5px 8px;
+  /* 10px over (to the line) and 10px under (to the window's edge): see above. */
+  margin: 10px 8px;
 }
 .pd-sidebar-footer-slot {
   display: flex;
