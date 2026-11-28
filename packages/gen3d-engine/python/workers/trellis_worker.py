@@ -1215,8 +1215,81 @@ def quantize_flow_models(pipeline, bits: int) -> None:
     progress("geometry", f"Flow models quantised to {bits}-bit")
 
 
-def load_pipeline():
+# The flow models each pipeline type never touches (upstream
+# Trellis2ImageTo3DPipeline.run picks them by type). Each is a 1.3B bf16 DiT,
+# ~2.6 GB: a 512 job holding the two 1024 ones peaked at 19.4 GB of the
+# process tree on a 24 GB Mac (MEASURED 2026-11-27) and the memory guard
+# killed it twice.
+UNUSED_FLOW_MODELS = {
+    "512": ("shape_slat_flow_model_1024", "tex_slat_flow_model_1024"),
+    "1024": ("shape_slat_flow_model_512", "tex_slat_flow_model_512"),
+    "1024_cascade": ("tex_slat_flow_model_512",),
+    "1536_cascade": ("tex_slat_flow_model_512",),
+}
+
+
+def _mlx_model_loader():
+    """Load one named model the way create_mlx_pipeline does: (name) -> model."""
+    from mlx_backend import pipeline as mlx_pipeline
+
+    weights = os.environ.get("PI_GEN3D_MLX_WEIGHTS", "")
+    with open(os.path.join(weights, "pipeline.json")) as f:
+        rel_paths = json.load(f)["args"]["models"]
+
+    def load(name):
+        path = mlx_pipeline._resolve_model_path(weights, rel_paths[name])
+        with open(f"{path}.json") as f:
+            config = json.load(f)
+        return mlx_pipeline._get_loader(name, config)(path, config)
+
+    return load, tuple(rel_paths)
+
+
+def fit_models_to_job(pipeline, pipeline_type, load_model=None, all_names=None) -> None:
+    """Hold exactly the models this job's type uses.
+
+    Drops the flow models the type never touches and loads any a previous job
+    on this (served) worker dropped. MLX only: the PyTorch pipeline keeps
+    everything, as before.
+    """
+    models = getattr(pipeline, "models", None)
+    if models is None or not os.environ.get("PI_GEN3D_MLX_WEIGHTS"):
+        return
+    unused = set(UNUSED_FLOW_MODELS.get(str(pipeline_type), ()))
+    dropped = [n for n in list(models) if n in unused]
+    for name in dropped:
+        del models[name]
+    if load_model is None:
+        load_model, all_names = _mlx_model_loader()
+    missing = [n for n in (all_names or ()) if n not in models and n not in unused]
+    for name in missing:
+        progress("geometry", f"Loading {name}…")
+        models[name] = load_model(name)
+    if missing:
+        quantize_flow_models(_Only(models, missing), int(os.environ.get("PI_GEN3D_DIT_BITS") or 0))
+    if dropped:
+        gc.collect()
+        try:
+            import mlx.core as mx
+
+            mx.clear_cache()
+        except Exception:  # noqa: BLE001 — freeing is best-effort
+            pass
+
+
+class _Only:
+    """A pipeline stand-in exposing only some models (to quantise just those)."""
+
+    def __init__(self, models, names):
+        self.models = {n: models[n] for n in names}
+
+
+def load_pipeline(pipeline_type=None):
     """Load TRELLIS-2 — MLX when this checkout provides it, else PyTorch MPS.
+
+    `pipeline_type` given: the flow models that type never uses are not loaded
+    at all (UNUSED_FLOW_MODELS); fit_models_to_job brings them in if a later
+    served job needs them.
 
     MEASURED on the same image at 512, output meshes rendered and compared
     side by side (visually indistinguishable — same turret, barrel, wheels):
@@ -1231,9 +1304,21 @@ def load_pipeline():
     mlx_pipeline = os.environ.get("PI_GEN3D_MLX_WEIGHTS", "")
     if mlx_pipeline:
         progress("geometry", "Loading TRELLIS-2 (MLX)…")
-        from mlx_backend.pipeline import create_mlx_pipeline
+        from mlx_backend import pipeline as mlx_backend_pipeline
 
-        pipeline = create_mlx_pipeline(weights_path=mlx_pipeline)
+        skip = set(UNUSED_FLOW_MODELS.get(str(pipeline_type), ()))
+        real_loader = mlx_backend_pipeline._get_loader
+        # create_mlx_pipeline loads every model in pipeline.json; a skipped one
+        # gets a placeholder that is removed right after.
+        mlx_backend_pipeline._get_loader = lambda name, config: (
+            (lambda *_a: None) if name in skip else real_loader(name, config)
+        )
+        try:
+            pipeline = mlx_backend_pipeline.create_mlx_pipeline(weights_path=mlx_pipeline)
+        finally:
+            mlx_backend_pipeline._get_loader = real_loader
+        for name in [n for n, m in pipeline.models.items() if m is None]:
+            del pipeline.models[name]
         quantize_flow_models(pipeline, int(os.environ.get("PI_GEN3D_DIT_BITS") or 0))
         # BiRefNet ships fp16 weights while the preprocessing transform yields
         # fp32 — the conv then dies with "Input type (float) and bias type
@@ -1344,6 +1429,7 @@ def run_one(pipeline, args) -> None:
     # early progress would be misrouted to 'texture'.
     ROUTER.default_stage = "geometry"
 
+    fit_models_to_job(pipeline, args.pipeline_type)
     imgs = [PILImage.open(p) for p in args.image]
     if len(imgs) > 1:
         progress("geometry", f"Conditioning on {len(imgs)} images…")
@@ -1472,7 +1558,10 @@ def _serve(ap: argparse.ArgumentParser) -> None:
     as an `error` event WITHOUT exiting, so one bad job never costs the 82s
     reload for the next.
     """
-    pipeline = load_pipeline()
+    # Resident between jobs: the 512 set (the lighter one). A 1024 job swaps
+    # its flow models in (fit_models_to_job, a few seconds on MLX) and the next
+    # 512 job swaps them back out.
+    pipeline = load_pipeline("512")
     emit(event="ready")
     for line in sys.stdin:
         line = line.strip()
@@ -1518,7 +1607,7 @@ def main() -> None:
     if not args.image or not args.out_dir:
         ap.error("--image and --out-dir are required")
     try:
-        run_one(load_pipeline(), args)
+        run_one(load_pipeline(args.pipeline_type), args)
     except WorkerFailure:
         sys.exit(2)  # error already emitted; jobs.py surfaces the non-zero exit
 
