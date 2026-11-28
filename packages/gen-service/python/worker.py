@@ -22,7 +22,7 @@ The worker is modality-pluggable; `main()` dispatches on the envelope's
   image  -> run_image  : mflux (MLX FLUX.2 / Z-Image on Apple Silicon). We DRIVE
                          the mflux console command (the stable public interface),
                          reading per-step progress from `--stepwise-image-output-dir`.
-  audio  -> run_audio  : mlx-audio TTS (Qwen3-TTS default, Kokoro, Voxtral). We
+  audio  -> run_audio  : mlx-audio TTS (Qwen3-TTS presets and clone, MOSS-TTSD). We
                          drive `python -m mlx_audio.tts.generate` in THIS env
                          (base pkg injected by worker-command's baseWorkerWith).
   3d     -> run_3d      : TripoSR one-shot (image->geometry). TRELLIS.2 (~15GB) is
@@ -39,9 +39,6 @@ Backend-package facts learned by real smoke [measured 2026-07-10, M-series]:
   * mlx-audio 0.4.5 CLI: `python -m mlx_audio.tts.generate --model <repo> --text
     <str> --audio_format <fmt> --file_prefix <p> --output_path <dir>` writes
     `<dir>/<p>_000.<fmt>` (zero-padded 3-digit index suffix).
-  * Kokoro (prince-canuma/Kokoro-82M) additionally needs the optional G2P extra
-    `misaki[en]` (worker-command extraWith / catalog auxDeps) — without it the
-    KokoroPipeline import fails. spaCy `en_core_web_sm` is auto-fetched at run.
 """
 
 import glob
@@ -457,15 +454,16 @@ def run_image(job):
 
 
 # ---------------------------------------------------------------------------
-# AUDIO · TTS (mlx-audio) — Qwen3-TTS (default) / Kokoro / Voxtral.
-# The worker runs in the `audio` env (python/locks/audio.lock.txt); Kokoro in
-# `audio-kokoro`, which adds its G2P (misaki[en]) and spaCy's English model.
+# AUDIO · TTS (mlx-audio) — Qwen3-TTS (presets and clone) / MOSS-TTSD.
+# The worker runs in the `audio` env (python/locks/audio.lock.txt); the voice
+# isolator in `audio-isolator` (PyTorch).
 #
 # `job["audio"]` spec (resolved by the app; the worker stays catalog-free):
 #   prompt        str    text to synthesize                        (REQUIRED)
 #   modelId       str    catalog id — output FOOTNOTE stamp
 #   mlxAudioModel str    HF repo id passed to --model              (REQUIRED)
-#   voice         str?   --voice (e.g. af_heart / Chelsie)
+#   voice         str?   --voice (e.g. aiden / serena — CustomVoice speakers)
+#   instruct      str?   --instruct (delivery, CustomVoice only)
 #   speed         num?   --speed
 #   lang          str?   --lang_code (e.g. "a" = American English)
 #   steps         int?   --steps (model-specific diffusion steps)
@@ -505,6 +503,10 @@ def build_audio_cmd(spec, prefix, out_dir, fmt):
     ]
     if spec.get("voice"):
         cmd += ["--voice", str(spec["voice"])]
+    # How the line is delivered ("calm, a little amused") — the CustomVoice
+    # checkpoint's style instruction; the Base (clone) checkpoints refuse it.
+    if spec.get("instruct"):
+        cmd += ["--instruct", str(spec["instruct"])]
     if spec.get("speed") is not None:
         cmd += ["--speed", str(spec["speed"])]
     if spec.get("lang"):
@@ -599,12 +601,63 @@ def synthesize_audio(job_id, spec, seed, cand_idx, out_dir):
     return out_path
 
 
+def isolate_voice(spec, out_dir):
+    """Keep the voice in `spec["isolateFrom"]`, remove everything else.
+
+    Inworld's voice isolator (Apache-2.0, 64M parameters, the offline two-sided
+    model): it works at 48 kHz mono and hands the clean voice back at the
+    input's own rate, which is the rate the file is written at. PyTorch on Metal when the installed torch's FFT matches
+    the CPU's (the package checks), else the CPU. Its weights come from the hub
+    under this worker's HF_HOME, like every other model here.
+    """
+    from inworld import voice_isolation
+
+    src = str(spec["isolateFrom"])
+    isolator = voice_isolation.VoiceIsolator.load(
+        str(spec.get("mlxAudioModel") or "inworld/voice-isolator"), mode="offline"
+    )
+    wav, sr = voice_isolation.load_audio(src)
+    # isolate() answers at the INPUT rate unless told otherwise; the model's
+    # own 48 kHz is only its working rate. Writing these samples with a 48 kHz
+    # header played them twice as fast at half the length (MEASURED 2026-11-28:
+    # a 14.16 s clip came back 7.08 s and transcribed at 27-80% word error).
+    voice = isolator.isolate(wav, sr)
+    stem = os.path.splitext(os.path.basename(src))[0] or "audio"
+    out_path = os.path.join(out_dir, f"{stem}-voice.wav")
+    voice_isolation.save_audio(out_path, voice, sr, subtype="PCM_16")
+    return out_path
+
+
+def run_isolate(job, spec):
+    job_id = job["id"]
+    out_dir = job["outputDir"]
+    os.makedirs(out_dir, exist_ok=True)
+    if not os.path.isfile(str(spec.get("isolateFrom") or "")):
+        emit({"event": "error", "jobId": job_id, "message": f"no audio at {spec.get('isolateFrom')}"})
+        return 1
+    emit({"event": "start", "jobId": job_id, "total": 1, "candidates": 1})
+    out_path = isolate_voice(spec, out_dir)
+    emit({"event": "progress", "jobId": job_id, "candidate": 0, "step": 1, "total": 1})
+    output = {
+        "outputPath": out_path,
+        "modality": "audio",
+        "model": spec.get("modelId") or "voice-isolator",
+        "seed": 0,
+    }
+    emit({"event": "candidate", "jobId": job_id, "index": 0, "output": output})
+    emit({"event": "done", "jobId": job_id, "outputs": [output]})
+    return 0
+
+
 def run_audio(job):
     job_id = job["id"]
     spec = job.get("audio")
     if not spec:
         emit({"event": "error", "jobId": job_id, "message": "audio job missing `audio` spec"})
         return 1
+    # Cleaning a recording, not reading text: the voice isolator's job.
+    if spec.get("isolateFrom"):
+        return run_isolate(job, spec)
     if not spec.get("prompt"):
         emit({"event": "error", "jobId": job_id, "message": "audio job missing `prompt` text"})
         return 1

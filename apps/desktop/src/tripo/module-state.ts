@@ -27,13 +27,13 @@ import type {
  *
  * Deliberately NOT every model in the catalog. A machine with geometry but no
  * motion model can still generate, retopologise, segment and rig — calling that
- * "not installed" would hide a working studio behind a 40GB wall. These four are
- * the spine: an image hop, geometry, quad retopology, and the local rigger.
+ * "not installed" would hide a working studio behind a 40GB wall. These three are
+ * the spine: geometry, quad retopology, and the local rigger. (The picture for
+ * text → 3D is the app's own image model's, which downloads on first use.)
  * Everything else (motion, learned rig, edit, audio) is an optional extra with
  * its own in-panel download.
  */
 export const CORE_MODULE_MODELS: readonly Gen3dModelId[] = [
-  'mageflow',
   'trellis2',
   'autoremesher',
   'humanoid-rig',

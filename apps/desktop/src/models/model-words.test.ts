@@ -57,23 +57,23 @@ describe('fit and task words', () => {
 
 describe('familyMatches — search on Recommended', () => {
   it('matches everything on an empty query', () => {
-    expect(familyMatches(family('kokoro'), '')).toBe(true);
-    expect(familyMatches(family('kokoro'), '   ')).toBe(true);
+    expect(familyMatches(family('qwen3-tts'), '')).toBe(true);
+    expect(familyMatches(family('qwen3-tts'), '   ')).toBe(true);
   });
   it('matches by name, case-insensitively', () => {
-    expect(familyMatches(family('kokoro'), 'Kokoro')).toBe(true);
-    expect(familyMatches(family('qwen3.5'), 'kokoro')).toBe(false);
+    expect(familyMatches(family('qwen3-tts'), 'QWEN3-tts')).toBe(true);
+    expect(familyMatches(family('qwen3.5'), 'tts')).toBe(false);
   });
   it('matches what a model makes, in everyday words', () => {
     const video = recommendedFamilies().filter((f) => familyMatches(f, 'video'));
     expect(video.length).toBeGreaterThan(0);
     expect(video.every((f) => f.output === 'video')).toBe(true);
-    expect(familyMatches(family('kokoro'), 'voice')).toBe(true);
-    expect(familyMatches(family('mage-flow'), 'pictures')).toBe(true);
+    expect(familyMatches(family('qwen3-tts'), 'voice')).toBe(true);
+    expect(familyMatches(family('flux2'), 'pictures')).toBe(true);
   });
   it('matches a version label and a parameter size', () => {
     expect(familyMatches(family('qwen3.5'), '9b')).toBe(true);
-    expect(familyMatches(family('kokoro'), '9b')).toBe(false);
+    expect(familyMatches(family('qwen3-tts'), '9b')).toBe(false);
   });
   it('needs every word to land', () => {
     expect(familyMatches(family('qwen3.5'), 'qwen 9b')).toBe(true);

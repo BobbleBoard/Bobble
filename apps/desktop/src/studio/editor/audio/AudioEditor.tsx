@@ -102,7 +102,6 @@ import {
   noteOf,
   partNames,
   progressOf,
-  readsTheSameEveryTime,
   type SoundKind,
   type SoundMeta,
   seconds as secondsLabel,
@@ -266,8 +265,7 @@ export function AudioEditor(): JSX.Element {
   const speechModel = speechModelFor(isCloned, mode === 'speech' ? model : '', catalog);
   const soundModel = mode === 'speech' ? '' : soundModelFor(mode, model, catalog);
   const runModel = mode === 'speech' ? speechModel : soundModel;
-  const oneTake = mode === 'speech' && readsTheSameEveryTime(speechModel);
-  const takes = oneTake ? 1 : Math.max(1, count);
+  const takes = Math.max(1, count);
   const blocked =
     mode === 'speech'
       ? isCloned && speechModel === '' && speechModels.length > 0
@@ -931,6 +929,29 @@ export function AudioEditor(): JSX.Element {
     setToolError(null);
     if (id !== 'pin') setPinned(null);
     if (id !== 'trim') setTrim(null);
+    if (id === 'isolate') {
+      // One action, not a mode: clean the take, keep the result as its next version.
+      setTool('select');
+      if (current === null || meta === null) return;
+      const from = current.path;
+      const keepMeta = meta;
+      void withTool(async () => {
+        const res = await window.piDesktop.invoke('gen:generate', {
+          kind: 'audio',
+          audioKind: 'speech',
+          prompt: '',
+          isolateFrom: from,
+          n: 1,
+          // Tagged as the room's own, so the chat does not open a card for it.
+          requestId: `voice-isolate-${Date.now().toString(36)}`,
+        });
+        if (res.error !== undefined && res.error !== '') throw new Error(res.error);
+        const path = res.outputs[0]?.path;
+        if (path === undefined) throw new Error('The voice isolator finished without a file.');
+        addVersion({ path, label: 'Voice isolated', at: Date.now(), kind: 'tool' }, keepMeta);
+      });
+      return;
+    }
     if (id === 'pin') {
       if (kind !== 'speech') {
         setNotYet({
@@ -1263,16 +1284,11 @@ export function AudioEditor(): JSX.Element {
         onPace={setSpeed}
         takes={takes}
         onTakes={setCount}
-        takesNote={
-          oneTake
-            ? 'Built-in voices read the same way every time, so they make one take.'
-            : undefined
-        }
         model={model}
         modelLabel={speechOptions.find((o) => o.value === model)?.label ?? labelOf(model)}
         models={speechOptions}
         onModel={setModel}
-        modelHint={`Built-in voices use ${presetLabel}, which reads the same way every time. Your voices use ${cloneLabel}.`}
+        modelHint={`Built-in voices use ${presetLabel}. Your voices use ${cloneLabel}.`}
       />
     ) : kind === 'music' ? (
       <MusicSettingsBody

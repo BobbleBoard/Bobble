@@ -1,8 +1,8 @@
 /**
  * gen3d main-process handlers — the REAL engine implementation behind the
  * contract: a uv/Python sidecar (packages/gen3d-engine) owns downloads, disk
- * truth and worker subprocesses (TRELLIS.2-on-MPS, Mage-Flow, CubePart,
- * Hunyuan Paint, AutoRemesher); this file supervises it lazily and translates
+ * truth and worker subprocesses (TRELLIS.2 on MLX, Hi3D, CubePart,
+ * QuadriFlow, the riggers); this file supervises it lazily and translates
  * its NDJSON event stream into `gen3d:*` broadcasts.
  *
  * Honesty rules preserved from the stub: before the sidecar is up (or if uv /
@@ -14,7 +14,7 @@
  * pd-file fence — while model weights live in ~/.cache/pi-desktop/gen3d/.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import * as path from 'node:path';
 import { default3dModel, type GenEvent, getModel } from '@bobble/gen-service';
@@ -49,7 +49,7 @@ import {
 } from '@bobble/shared';
 import { ensureUv } from '@bobble/web-tools';
 import { app, BrowserWindow, type IpcMain, shell, type WebContents } from 'electron';
-import type { Run3dFn } from '../gen/gen-manager';
+import type { Run3dFn, RunImageFn } from '../gen/gen-manager';
 import { GenModuleMissingError, moduleMissingMessage } from '../gen/gen-modules';
 import { guardRun } from '../gen/guardian-main';
 import { weightsPresent } from '../gen/weights-on-shelf';
@@ -70,6 +70,7 @@ import type {
   Gen3dModelInfo,
   Gen3dResolution,
 } from './gen3d-contract';
+import { generatePeakGB } from './gen3d-peaks';
 import { idolMeshPlan, runIdolMesher } from './idol-mesh';
 import { type ImageJobResult, ImageJobTracker } from './image-jobs';
 import { installRendererHealth, startMemorySampling, stopMemorySampling } from './renderer-health';
@@ -474,16 +475,29 @@ function handleSidecarEvent(value: unknown): void {
     return;
   }
   if (event.type === 'job') {
-    const jobId = String(event.jobId);
+    const sidecarId = String(event.jobId);
+    // The engine half of a text → 3D job reports under the job the studio
+    // knows (its picture was drawn first, as stage 0 of the same plan).
+    const alias = sidecarAliases.get(sidecarId);
+    const jobId = alias?.publicId ?? sidecarId;
     const plan = jobPlans.get(jobId) ?? planGenerate('image', true);
-    const update: JobUpdate = mapJobEvent(plan, event as unknown as SidecarJobEvent);
+    const raw = event as unknown as SidecarJobEvent;
+    const update: JobUpdate = mapJobEvent(
+      plan,
+      alias === undefined ? raw : { ...raw, jobId, stageIndex: raw.stageIndex + alias.offset },
+    );
+    if (alias !== undefined && update.done) {
+      sidecarAliases.delete(sidecarId);
+      textJobs.delete(jobId);
+    }
     // Feed the chat's image tools, which AWAIT a specific job (the studio's
     // panels just watch the broadcast below).
     imageJobs.note(update);
     if (update.done) {
       jobPlans.delete(jobId);
-      guardedJobs.get(jobId)?.();
-      guardedJobs.delete(jobId);
+      // The guard watches the ENGINE's job, by the engine's id.
+      guardedJobs.get(sidecarId)?.();
+      guardedJobs.delete(sidecarId);
       stopMemorySampling();
     }
     broadcast('gen3d:job', {
@@ -608,17 +622,29 @@ const IMAGE_JOB_TIMEOUT_MS = 15 * 60_000;
 
 const imageJobs = new ImageJobTracker();
 
-const MODEL_LABELS: Record<string, string> = {
-  mageflow: 'Mage-Flow-Turbo (the image model)',
-  'mageflow-edit': 'Mage-Flow-Edit-Turbo (the image-editing model)',
-};
+/**
+ * WHICH MODEL MAKES THE PICTURE. The 3D studio drew with Mage-Flow inside the
+ * engine until 2026-11-27 — a 32 GB pair kept for nothing else. The app's
+ * image model does it now, through gen-manager's queue (`runImage`):
+ * Qwen-Image 2.1 Turbo draws (8 steps, MEASURED 37 s at 1024² with the words
+ * in a picture exact — speed matters on the way to a model), and Qwen-Image
+ * 2.1 edits (the one model here that takes a picture plus an instruction).
+ */
+export const PICTURE_MODEL = 'qwen-image-2.1-turbo';
+export const EDIT_MODEL = 'qwen-image-2.1';
+
+let imageRunner: RunImageFn | null = null;
+/** Wired at boot beside the ComfyUI 3D runner (main.ts). */
+export function setImageRunner(fn: RunImageFn): void {
+  imageRunner = fn;
+}
 
 /**
  * Generate — or edit — ONE image and resolve with its path on disk.
  *
- * Every failure mode returns a reason rather than hanging: no engine runtime,
- * the model not downloaded, a missing source image, another job already
- * occupying the machine, an engine-side error, or the timeout.
+ * Every failure mode returns a reason rather than hanging: no image runtime,
+ * a missing source image, an engine-side error, the asker giving up, or the
+ * timeout. The job shows in the chat as any `generate_image` does.
  */
 export async function runImageJob(
   req: ImageJobRequest,
@@ -635,53 +661,23 @@ export async function runImageJob(
     }
     if (!existsSync(editFrom)) return { ok: false, error: `no image at ${editFrom}` };
   }
-
-  // Model gate FIRST, from the stamp files — a clear "download it" beats an
-  // engine-side failure ten seconds in. (The sidecar only checks `mageflow`,
-  // so an edit without the edit weights would otherwise die inside the worker.)
-  const needed = editing ? 'mageflow-edit' : 'mageflow';
-  const installed = detectInstalled(existsSync, cacheRoot());
-  if (installed[needed] !== true) {
-    return {
-      ok: false,
-      error: `${MODEL_LABELS[needed] ?? needed} is not downloaded yet. Open Bobble 3D → Image and download it first.`,
-    };
+  const runner = imageRunner;
+  if (runner === null) return { ok: false, error: 'image generation is not available here' };
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const signal = req.signal === undefined ? timeout : AbortSignal.any([req.signal, timeout]);
+  try {
+    const { path: picture } = await runner({
+      prompt,
+      model: editing ? EDIT_MODEL : PICTURE_MODEL,
+      ...(editing ? { inputImage: editFrom } : {}),
+      signal,
+    });
+    return { ok: true, path: picture };
+  } catch (err) {
+    if (req.signal?.aborted === true) return { ok: false, error: 'cancelled' };
+    if (timeout.aborted) return { ok: false, error: 'the picture took too long and was stopped' };
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
-
-  // One heavy job at a time on a 24 GB machine. `jobPlans` holds every job this
-  // process started — studio panels included — so this also refuses to pile on
-  // top of a generation the user kicked off in the 3D studio.
-  if (jobPlans.size > 0) {
-    return {
-      ok: false,
-      error:
-        'the generation engine is already running a job — only one runs at a time on this machine. Try again once it finishes.',
-    };
-  }
-
-  startMemorySampling(editing ? 'chat:edit-image' : 'chat:generate-image');
-  const res = await sidecarPost<{ ok: boolean; jobId?: string; error?: string }>('/generate', {
-    kind: 'text',
-    prompt,
-    resolution: 'medium',
-    texture: false,
-    imageOnly: true,
-    ...(editing ? { editFrom } : {}),
-  });
-  if (res === null) {
-    stopMemorySampling();
-    return { ok: false, error: ENGINE_DOWN };
-  }
-  if (!res.ok || res.jobId === undefined) {
-    stopMemorySampling();
-    return { ok: false, error: res.error ?? 'the engine refused the request' };
-  }
-  jobPlans.set(res.jobId, planGenerate('text', false));
-  guardSidecarJob(res.jobId, 'the picture');
-  if (req.signal?.aborted === true) return dropJob(res.jobId);
-  noteAgentJob(res.jobId, req.agent);
-  const jobId = res.jobId;
-  return waitUnlessAbandoned(jobId, req.signal, () => imageJobs.wait(jobId, timeoutMs));
 }
 
 /**
@@ -886,7 +882,10 @@ const comfyJobs = new Map<string, AbortController>();
  * ends the job in its own words), and a job is admitted only when the
  * guardian says its footprint fits beside the reserve.
  */
-type Admit = (footprintGB?: number) => { ok: boolean; reason?: string; never?: boolean };
+type Admit = (
+  footprintGB?: number,
+  opts?: { readonly measuredPeak?: boolean },
+) => { ok: boolean; reason?: string; never?: boolean };
 let admitFn: Admit | null = null;
 /** Take a fresh reading — the guard's idle cadence is 15 s, and a stage waiting
  * at the door for the last one's memory to come back should not wait on that. */
@@ -971,7 +970,8 @@ function guardSidecarJob(jobId: string, label: string): void {
       // stays up for the next stage.
       spareDepth: 1,
       cancel: async (reason) => {
-        endedBy.set(jobId, reason);
+        // Told under the id the asker waits on (a text job's, when aliased).
+        endedBy.set(sidecarAliases.get(jobId)?.publicId ?? jobId, reason);
         await sidecarPost<{ ok: boolean }>('/cancel', { jobId });
       },
     }),
@@ -991,15 +991,19 @@ async function admitSidecarJob(
   op: string,
   resolution?: string,
   prompt?: string,
+  refine = false,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (admitFn === null) return { ok: true };
-  const footprint = sidecarFootprintGB(op, resolution, prompt);
+  // The generate chain admits on its measured peak; every other op on its estimate.
+  const peak = op === 'generate' ? generatePeakGB(resolution, refine) : null;
+  const footprint = peak ?? sidecarFootprintGB(op, resolution, prompt);
+  const how = peak !== null ? { measuredPeak: true } : undefined;
   const deadline = Date.now() + ADMISSION_WAIT_MS;
-  let verdict = admitFn(footprint);
+  let verdict = admitFn(footprint, how);
   while (!verdict.ok && verdict.never !== true && Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, ADMISSION_POLL_MS));
     if (refreshFn !== null) await refreshFn().catch(() => undefined);
-    verdict = admitFn(footprint);
+    verdict = admitFn(footprint, how);
   }
   if (verdict.ok) return { ok: true };
   return {
@@ -1074,6 +1078,164 @@ function comfy3dPhases(
 ): readonly { label: string; steps: number }[] {
   if (model === 'idol') return [{ label: 'Splat', steps: 20 }];
   return finish === 'grey' ? COMFY_3D_PHASES.slice(0, 2) : COMFY_3D_PHASES;
+}
+
+/** A text → 3D job (or an Image-panel draw/edit) by the id the studio knows. */
+const textJobs = new Map<string, { readonly stop: AbortController; sidecarId?: string }>();
+/** Engine job id → the text job it continues, and how many stages came first. */
+const sidecarAliases = new Map<string, { readonly publicId: string; readonly offset: number }>();
+
+/**
+ * TEXT → PICTURE → 3D, ONE JOB. The picture is the app's own (Qwen-Image 2.1
+ * Turbo, or 2.1 for an edit — see PICTURE_MODEL), drawn through the same queue
+ * as the chat's; it is copied into this job's sandbox folder, where the studio
+ * can read it, and handed to the engine as an image → 3D job whose events are
+ * re-told under this id with the picture as stage 0. `imageOnly` (the Image
+ * panel's Generate / Edit) stops after the picture.
+ */
+function startTextJob(
+  req: Gen3dInvokeMap['gen3d:generate']['request'],
+  finish: Gen3dFinish,
+  refine: boolean,
+): { ok: boolean; jobId?: string; error?: string } {
+  const runner = imageRunner;
+  if (runner === null) return { ok: false, error: 'image generation is not available here' };
+  const prompt = req.prompt?.trim() ?? '';
+  if (prompt === '') return { ok: false, error: 'a prompt is required for text → 3D' };
+  const editFrom = req.editFrom?.trim() ?? '';
+  const editing = editFrom !== '';
+  if (editing && !existsSync(editFrom)) return { ok: false, error: `no image at ${editFrom}` };
+  const imageOnly = req.imageOnly === true;
+  const texture = finish !== 'grey';
+  const plan = imageOnly
+    ? ([{ stage: 'image', weight: 1 }] as const)
+    : planGenerate('text', texture, refine);
+  const jobId = `t3d_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const outputDir = path.join(gen3dSandboxDir(homedir()), jobId);
+  const stop = new AbortController();
+  jobPlans.set(jobId, plan);
+  textJobs.set(jobId, { stop });
+  const imageWeight = plan[0]?.weight ?? 1;
+  const tell = (update: JobUpdate): void => {
+    imageJobs.note(update);
+    broadcast('gen3d:job', {
+      jobId: update.jobId,
+      stage: update.stage,
+      message: update.message,
+      stagePercent: update.stagePercent,
+      overallPercent: update.overallPercent,
+      ...(update.artifact !== undefined ? { artifact: update.artifact } : {}),
+      done: update.done,
+      ...(update.error !== undefined ? { error: update.error } : {}),
+    });
+  };
+  const fail = (message: string): void => {
+    jobPlans.delete(jobId);
+    textJobs.delete(jobId);
+    stopMemorySampling();
+    tell({
+      jobId,
+      stage: 'image',
+      message: stop.signal.aborted ? 'Cancelled' : 'Generation failed',
+      stagePercent: 0,
+      overallPercent: 0,
+      done: true,
+      error: stop.signal.aborted ? 'cancelled' : message,
+    });
+  };
+  const verb = editing ? 'Editing the picture' : 'Drawing the picture';
+  startMemorySampling(editing ? 'studio:edit-image' : 'studio:text-image');
+  tell({
+    jobId,
+    stage: 'image',
+    message: `${verb}…`,
+    stagePercent: 0,
+    overallPercent: 0,
+    done: false,
+  });
+  void (async () => {
+    try {
+      const { path: drawn } = await runner({
+        prompt,
+        model: editing ? EDIT_MODEL : PICTURE_MODEL,
+        ...(editing ? { inputImage: editFrom } : {}),
+        signal: stop.signal,
+        onProgress: ({ step, total, note }) => {
+          const fraction =
+            step !== undefined && total !== undefined && total > 0 ? step / total : 0;
+          tell({
+            jobId,
+            stage: 'image',
+            message:
+              step !== undefined && total !== undefined
+                ? `${verb} (step ${step}/${total})…`
+                : (note ?? `${verb}…`),
+            stagePercent: Math.round(fraction * 100),
+            overallPercent: Math.round(fraction * imageWeight * 100),
+            done: false,
+          });
+        },
+      });
+      // Into the job's own folder: the studio reads only inside the sandbox
+      // fence, and an edit lands beside its source rather than over it.
+      mkdirSync(outputDir, { recursive: true });
+      const picture = path.join(outputDir, editing ? 'edited-image.png' : 'prompt-image.png');
+      copyFileSync(drawn, picture);
+      const artifact = {
+        kind: 'image' as const,
+        path: picture,
+        label: editing ? 'Edited image' : 'Generated image',
+      };
+      if (imageOnly) {
+        jobPlans.delete(jobId);
+        textJobs.delete(jobId);
+        stopMemorySampling();
+        tell({
+          jobId,
+          stage: 'image',
+          message: 'Image ready',
+          stagePercent: 100,
+          overallPercent: 100,
+          artifact,
+          done: true,
+        });
+        return;
+      }
+      tell({
+        jobId,
+        stage: 'image',
+        message: 'Picture ready — modelling it',
+        stagePercent: 100,
+        overallPercent: Math.round(imageWeight * 100),
+        artifact,
+        done: false,
+      });
+      if (stop.signal.aborted) throw new Error('cancelled');
+      const admitted = await admitSidecarJob('generate', req.resolution, undefined, refine);
+      if (!admitted.ok) throw new Error(admitted.error);
+      const res = await sidecarPost<{ ok: boolean; jobId?: string; error?: string }>('/generate', {
+        kind: 'image',
+        imagePaths: [picture],
+        resolution: req.resolution,
+        texture,
+        finish,
+        refine,
+        ...(req.textureSize !== undefined ? { textureSize: req.textureSize } : {}),
+        ...(req.faceBudget !== undefined ? { faceBudget: req.faceBudget } : {}),
+      });
+      if (res === null) throw new Error(ENGINE_DOWN);
+      if (!res.ok || res.jobId === undefined) throw new Error(res.error ?? 'the engine refused');
+      sidecarAliases.set(res.jobId, { publicId: jobId, offset: 1 });
+      const entry = textJobs.get(jobId);
+      if (entry !== undefined) entry.sidecarId = res.jobId;
+      guardSidecarJob(res.jobId, 'the 3D model');
+      // Stopped while the engine was being asked: stop what it started.
+      if (stop.signal.aborted) await sidecarPost<{ ok: boolean }>('/cancel', { jobId: res.jobId });
+    } catch (err) {
+      fail(err instanceof Error ? err.message : String(err));
+    }
+  })();
+  return { ok: true, jobId };
 }
 
 function runComfy3d(req: Gen3dInvokeMap['gen3d:generate']['request']): {
@@ -1387,6 +1549,11 @@ const handlers: IpcHandlers<Gen3dInvokeMap & DictationInvokeMap> = {
     return res ?? { ok: false };
   },
   'gen3d:generate': async (req) => {
+    // A picture alone (the Image panel's Generate / Edit) is the app's image
+    // model's work, not the 3D engine's: it needs neither engine to be here.
+    if (req.kind === 'text' && req.imageOnly === true) {
+      return startTextJob(req, req.finish ?? (req.texture ? 'pbr' : 'grey'), false);
+    }
     /*
      * WHICH ENGINE. The Bobble 3D engine when its core set is on disk (or asked
      * for by name); ComfyUI otherwise — a fresh Mac's first model comes out of
@@ -1401,10 +1568,27 @@ const handlers: IpcHandlers<Gen3dInvokeMap & DictationInvokeMap> = {
     if (useComfy) return runComfy3d(req);
     // A grey finish is an untextured run; colour/PBR decide what the bake writes.
     const finish: Gen3dFinish = req.finish ?? (req.texture ? 'pbr' : 'grey');
-    const body = { ...req, texture: finish !== 'grey', finish };
+    /*
+     * Hi3D between geometry and texture (TRELLIS.2 → Hi3D → texturing) — ASKED
+     * FOR, not the default. Judged by renders on 2026-11-28 (five objects,
+     * seven views, 512 and 1024): a small gain on a pear, none on a jeep, worse
+     * on a fox, and it ruined a mug (contour-line ridges over the sealed
+     * surface), for 1.5–3x the time. Only when Hi3D is on disk: a missing
+     * refiner costs polish, never the model. The sidecar applies the same
+     * rule, so the plan below matches the stages it will actually run.
+     */
+    const refine =
+      req.imageOnly !== true &&
+      req.refine === true &&
+      detectInstalled(existsSync, cacheRoot()).hi3d === true;
+    const body = { ...req, texture: finish !== 'grey', finish, refine };
+    // A prompt (or the Image panel) draws its picture in the app first.
+    if (req.kind === 'text') return startTextJob(req, finish, refine);
     const admitted = await admitSidecarJob(
       req.imageOnly === true ? 'image' : 'generate',
       req.resolution,
+      undefined,
+      refine,
     );
     if (!admitted.ok) return { ok: false, error: admitted.error };
     startMemorySampling(`generate:${req.kind}:${req.resolution}`);
@@ -1414,7 +1598,7 @@ const handlers: IpcHandlers<Gen3dInvokeMap & DictationInvokeMap> = {
     );
     if (res === null) return { ok: false, error: ENGINE_DOWN };
     if (res.ok && res.jobId !== undefined) {
-      jobPlans.set(res.jobId, planGenerate(req.kind, body.texture));
+      jobPlans.set(res.jobId, planGenerate(req.kind, body.texture, refine));
       guardSidecarJob(res.jobId, req.imageOnly === true ? 'the picture' : 'the 3D model');
     }
     return res;
@@ -1458,6 +1642,15 @@ async function cancelGen3dJob(jobId: string): Promise<{ ok: boolean }> {
     return { ok: true };
   }
   if (jobId.startsWith('c3d_')) return { ok: false }; // already over
+  const text = textJobs.get(jobId);
+  if (text !== undefined) {
+    text.stop.abort();
+    if (text.sidecarId !== undefined) {
+      await sidecarPost<{ ok: boolean }>('/cancel', { jobId: text.sidecarId });
+    }
+    return { ok: true };
+  }
+  if (jobId.startsWith('t3d_')) return { ok: false }; // already over
   const res = await sidecarPost<{ ok: boolean }>('/cancel', { jobId });
   return res ?? { ok: false };
 }

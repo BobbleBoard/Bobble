@@ -133,16 +133,19 @@ export interface ImageJobSpec {
 export interface AudioJobSpec {
   /** Text to synthesize. */
   readonly prompt: string;
-  /** Catalog id — stamped as the output FOOTNOTE (e.g. `kokoro-82m`). */
+  /** Catalog id — stamped as the output FOOTNOTE (e.g. `qwen3-tts-voices`). */
   readonly modelId: string;
   /**
    * The RESOLVED HF repo id passed to mlx-audio `--model`. This is NOT always the
-   * provenance repo: Kokoro's card is `hexgrad/Kokoro-82M` but mlx-audio loads
-   * `prince-canuma/Kokoro-82M` — the catalog carries the resolved value.
+   * provenance repo: the built-in voices' card is the Qwen CustomVoice repo but
+   * mlx-audio loads mlx-community's 8-bit build — the catalog carries the
+   * resolved value.
    */
   readonly mlxAudioModel: string;
-  /** `--voice` preset (e.g. `af_heart` / `Chelsie`). */
+  /** `--voice` preset (a CustomVoice speaker, e.g. `aiden` / `serena`). */
   readonly voice?: string;
+  /** `--instruct`: how the line is delivered (CustomVoice only). */
+  readonly instruct?: string;
   /** `--speed`. */
   readonly speed?: number;
   /** `--lang_code` (e.g. `a` = American English). */
@@ -163,6 +166,12 @@ export interface AudioJobSpec {
    * reference text alongside the reference clip. Only meaningful with `refAudio`.
    */
   readonly refText?: string;
+  /**
+   * CLEAN A RECORDING instead of reading text: the path of a clip whose voice
+   * the voice isolator keeps and whose background it removes. `prompt` is
+   * unused then (send '').
+   */
+  readonly isolateFrom?: string;
   /**
    * One seed per candidate; the TTS CLI has no seed knob, so length drives the
    * candidate COUNT + the output stamp.

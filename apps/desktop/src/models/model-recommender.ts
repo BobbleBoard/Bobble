@@ -21,13 +21,10 @@
  * 27B at Q2 is worse than a 9B at Q5 on every axis anyone notices, and slower.
  * See quant-ladder.ts.
  *
- * IMAGE — Mage Flow first on anything modest. The user: "for any generally 'slow'
- * machine, mage flow models are inevitably going to be like an order of
- * magnitude faster than any flux 2 klien or even something like z image is, so
- * those are my top pick". Our own measurement agrees on the direction:
- * Mage-Flow-Turbo 11s against FLUX.2 Klein 4B's 13s on MLX, and 71s for the same
- * Mage Flow on the PyTorch path — the family is fast because it is few-step, and
- * that advantage grows as the machine gets slower.
+ * IMAGE — FLUX.2 klein from this list. The default, Qwen-Image 2.1 (and its
+ * 8-step Turbo), is made by the image module rather than downloaded from here;
+ * Mage Flow, once the few-step pick, went with the 2026-11-27 sweep when
+ * Qwen-Image 2.1 took over the 3D studio's pictures and edits too.
  *
  * VIDEO — LTX-2.5. The user first: "ltx 2.5 is significantly faster however and
  * it's really a style choice in my opinion … so favor ltx"; then (2026-11-27)
@@ -91,13 +88,13 @@ export interface ModelRecommendation {
 const PREFERENCE: Record<OutputModality, readonly string[]> = {
   // Qwen3.8 27B always when it fits; then the best of what does.
   text: ['qwen3.8', 'qwen3.6', 'gemma4', 'qwen3-vl', 'qwen3.5', 'lfm2.5'],
-  // Mage Flow leads because few-step wins by more the slower the machine is.
   // Qwen-Image 2.1 (the default) is made by the image module, not downloaded
-  // from this list; Z-Image, Krea 2 and Qwen-Image 2512 went (2026-11-27).
-  image: ['mage-flow', 'flux2'],
+  // from this list; Mage Flow, Z-Image, Krea 2 and Qwen-Image 2512 went
+  // (2026-11-27).
+  image: ['flux2'],
   // LTX-2.5 only: MiniMax H3 went with the sweep (2026-11-27).
   video: ['ltx'],
-  audio: ['kokoro', 'qwen3-tts', 'stable-audio'],
+  audio: ['qwen3-tts', 'stable-audio'],
   // TRELLIS first because it is what the 3D Studio actually runs — a
   // recommendation the app cannot then execute is not a recommendation.
   '3d': ['trellis', 'pixal3d'],
@@ -194,9 +191,6 @@ function reasonFor(
   const q = choice.quant === undefined ? '' : ` at ${choice.quant.rung.quant}`;
   if (family.id === 'qwen3.8') {
     return `The strongest open model that fits here. ${size}${q}.`;
-  }
-  if (family.id === 'mage-flow') {
-    return `Few-step, so it stays quick on any machine. ${size}.`;
   }
   if (family.id === 'ltx') {
     return `The fastest good video model, and the difference is hard to see. ${size}.`;

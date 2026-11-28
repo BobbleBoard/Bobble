@@ -4,7 +4,7 @@ installed-state checks against them.
 
 Layout under the cache root (~/.cache/bobble/gen3d):
   hf/         HF_HOME for every weight download (standard hub cache)
-  src/        cloned tool repos + their venvs (trellis-mac, Mage, cube, ...)
+  src/        cloned tool repos + their venvs (trellis2-apple, cube, hi3d, ...)
   bin/        the AutoRemesher .app
   installed/  <model-id>.json stamps written after weights+env verification
   assembled/  checkpoint dirs built from other repos' files (a model's
@@ -52,10 +52,6 @@ TOOL_REPOS = {
         # decorators that bind at import time). An upstream change to any of
         # those needs the shims re-checked, so this must not drift silently.
         "273b691d35989d71cd17ff2895fdc735097b92d1",
-    ),
-    "Mage": (
-        "https://github.com/microsoft/Mage.git",
-        "df7f84d9f8fc991d189d929f03cff623b430a4a2",
     ),
     "cube": (
         "https://github.com/Roblox/cube.git",
@@ -130,25 +126,6 @@ class Registry:
     def autoremesher_cli(self) -> Path:
         return self.bin_dir / "autoremesher.app" / "Contents" / "MacOS" / "autoremesher"
 
-    def mflux_cli(self) -> Path:
-        """Mage-Flow-Turbo via mflux (MIT) — the FAST image path.
-
-        MEASURED, all outputs checked by eye: Mage-Flow-Turbo on PyTorch MPS
-        71s; FLUX.2 Klein 4B on MLX 13s / 17.94 GB; Mage-Flow-Turbo on MLX
-        **11s / 14.69 GB** at 8-bit — fastest, lightest, and the best image.
-        (4-bit Mage-Flow renders NOISE while exiting 0 — see mlx_image_worker.)
-        """
-        return self.tool_dir("mflux") / ".venv" / "bin" / "mflux-generate-mage-flow"
-
-    def mflux_edit_cli(self) -> Path:
-        """Mage-Flow-Edit-Turbo — edit an existing image from a text instruction.
-
-        MEASURED: 9s for a 1024px edit at 4 steps, 14.76 GB peak, on the same
-        mflux venv as generation. Its transformer is a separate download from
-        the generator's; the text encoder and VAE are the same files.
-        """
-        return self.tool_dir("mflux") / ".venv" / "bin" / "mflux-generate-mage-flow-edit"
-
     def quadriflow_cli(self) -> Path:
         """QuadriFlow (MIT) — the PRIMARY quad remesher.
 
@@ -213,6 +190,16 @@ class Registry:
 
     def meshtools_python(self) -> Path:
         return self.tool_dir("meshtools") / ".venv" / "bin" / "python"
+
+    def hi3d_dir(self) -> Path:
+        """Hi3D's tool dir: its venv and the pinned runtime sources."""
+        return self.tool_dir("hi3d")
+
+    def hi3d_runtime_dir(self) -> Path:
+        return self.hi3d_dir() / "runtime"
+
+    def hi3d_python(self) -> Path:
+        return self.hi3d_dir() / ".venv" / "bin" / "python"
 
     # ---- hub cache --------------------------------------------------------------
     def hub_repo_dir(self, repo: str) -> Path:
@@ -390,8 +377,6 @@ class Registry:
                 self.venv_python("trellis2-apple").exists()
                 or self.venv_python("trellis-mac").exists()
             )
-        if env == "mageflow":
-            return self.venv_python("Mage").exists()
         if env == "cubepart":
             # CubePart lives in the 'cube' checkout; this env check serves it.
             return self.venv_python("cube").exists()
@@ -405,6 +390,12 @@ class Registry:
             # The humanoid rigger runs entirely inside the mesh-prep venv —
             # nothing to download, so "installed" == the venv is usable.
             return self.meshtools_python().exists()
+        if env == "mageflow":
+            # A registry written by an app from before 2026-11-27, when the
+            # engine still had an image model: never installed here now.
+            return False
+        if env == "hi3d":
+            return self.hi3d_python().exists() and (self.hi3d_runtime_dir() / "src").is_dir()
         if env in ("ardy", "audio"):
             # Both are plain venvs under their own tool dir, named after the env.
             return self.venv_python(env).exists()

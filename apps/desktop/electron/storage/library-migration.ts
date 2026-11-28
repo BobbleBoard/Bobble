@@ -128,16 +128,13 @@ export function hubShelfFor(repo: string, registryFeature?: string): Shelf {
   switch (registryFeature) {
     case 'trellis2':
     case 'cubepart':
+    case 'hi3d':
       return '3D/Generation';
     case 'skintokens':
     case 'humanoid-rig':
       return '3D/Rigging';
     case 'ardy-motion':
       return '3D/Motion';
-    case 'mageflow':
-      return 'Image/Generation';
-    case 'mageflow-edit':
-      return 'Image/Editing';
     case 'parakeet-asr':
       return 'Audio/Transcription';
     case 'fluid-1-cleanup':
@@ -148,7 +145,7 @@ export function hubShelfFor(repo: string, registryFeature?: string): Shelf {
     default:
       break;
   }
-  if (/trellis|cubepart|hunyuan3d|pixal3d|triposr|sam-3d/.test(r)) return '3D/Generation';
+  if (/trellis|cubepart|hunyuan3d|pixal3d|triposr|sam-3d|hi3d/.test(r)) return '3D/Generation';
   if (/skintoken/.test(r)) return '3D/Rigging';
   if (/ardy|motion/.test(r)) return '3D/Motion';
   if (/mage-flow-edit|kontext|image-edit/.test(r)) return 'Image/Editing';

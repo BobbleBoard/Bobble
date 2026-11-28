@@ -18,20 +18,16 @@
  *    tencent/Hunyuan3D-2.1 (6.9 GB), not the whole 14.9 GB repo.
  *  - AutoRemesher is the official 1.0.0 arm64 release binary (17 MB), driven
  *    headlessly via its CLI — no weights.
- *  - Mage-Flow's `microsoft/*` repos were WITHDRAWN (401 to everyone, checked
- *    2026-09-23). Both Mage-Flow checkpoints now come from Comfy-Org/Mage-Flow
- *    (transformer + VAE) and Qwen/Qwen3-VL-4B-Instruct (the text encoder),
- *    byte-identical to the release, and the sidecar assembles the diffusers
- *    directory the workers load — see mage-flow-release.ts.
+ *  - Pictures are not the engine's: text → 3D draws its picture (and the
+ *    studio's Image panel draws and edits) with the app's image model,
+ *    Qwen-Image 2.1, through gen-manager. Mage-Flow, which did it here until
+ *    2026-11-27, is gone from the catalog.
  */
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { mageFlowSource } from './mage-flow-release';
 
 export type Gen3dModelId =
   | 'trellis2'
-  | 'mageflow'
-  | 'mageflow-edit'
   | 'cubepart'
   | 'autoremesher'
   | 'skintokens'
@@ -40,10 +36,14 @@ export type Gen3dModelId =
   | 'dasheng-sfx'
   | 'fluid-1-cleanup'
   | 'ardy-motion'
-  | 'humanoid-rig';
+  | 'humanoid-rig'
+  | 'hi3d';
 export type Gen3dRole =
   | 'geometry'
   | 'image'
+  /** Geometry -> the same shape with a finer, cleaner surface (Hi3D), between
+   * the geometry and texture stages of a generation. */
+  | 'refine'
   | 'texture'
   | 'segment'
   | 'retopo'
@@ -77,8 +77,8 @@ export interface Gen3dRepoSpec {
   /**
    * The large files, pinned by content. With these the sidecar (a) judges the
    * repo complete from exactly these blobs, (b) counts download progress from
-   * them alone — a repo two models share (Comfy-Org/Mage-Flow) must not read as
-   * done because the OTHER model's 8 GB is already there — and (c) refuses a
+   * them alone — a repo two models share must not read as done because the
+   * OTHER model's files are already there — and (c) refuses a
    * download whose bytes differ, so a repo that changes its weights fails
    * loudly instead of loading something else.
    */
@@ -115,7 +115,7 @@ export interface Gen3dModelSpec {
   /**
    * Where this model USED to download from. A complete copy of one of these on
    * disk still counts as installed and is what the workers load; they are never
-   * fetched (Mage-Flow's withdrawn `microsoft/*` repos).
+   * fetched (a withdrawn release whose bytes now come from elsewhere).
    */
   readonly legacyRepos?: readonly Gen3dRepoSpec[];
   /**
@@ -125,7 +125,6 @@ export interface Gen3dModelSpec {
    */
   readonly env:
     | 'trellis'
-    | 'mageflow'
     | 'cubepart'
     | 'paint'
     | 'binary'
@@ -134,7 +133,9 @@ export interface Gen3dModelSpec {
     /** ARDY's own venv: it pins transformers==5.8.1 for the LLM2Vec text
      * encoder it vendors, and the audio stack runs 5.12. */
     | 'ardy'
-    | 'audio';
+    | 'audio'
+    /** Hi3D's MLX runtime: Python 3.12 with its own mlx/torch/transformers pins. */
+    | 'hi3d';
 }
 
 /**
@@ -189,11 +190,156 @@ export const AUTOREMESHER_DMG_BYTES = 17_259_387;
  * disk-only check) and the renderer judge the module by the same list.
  */
 export const CORE_MODULE_MODELS: readonly Gen3dModelId[] = [
-  'mageflow',
   'trellis2',
   'autoremesher',
   'humanoid-rig',
 ];
+
+/** Which Hi3D weights a chip runs. `w8a8` (native int8 GEMMs, signed-H64)
+ * runs only on the M5 family — the runtime refuses anything else — and is the
+ * M5's fastest; `int8` (affine 8-bit weights, fp16 compute) runs on every
+ * Apple Silicon chip. Pure, so the choice is testable without the chip. */
+export function hi3dVariantFor(cpuModel: string): 'w8a8' | 'int8' {
+  return /\bApple M5\b/.test(cpuModel) ? 'w8a8' : 'int8';
+}
+
+/** The CPU brand of the Mac this process runs on ("Apple M5 Pro"). */
+function hostCpuModel(): string {
+  try {
+    return typeof os.cpus === 'function' ? (os.cpus()[0]?.model ?? '') : '';
+  } catch {
+    return '';
+  }
+}
+
+const HI3D_SHARED_REPO = 'devin-lai/Hi3Dv1.0-mlx-shared';
+const HI3D_VARIANTS = {
+  w8a8: {
+    repo: 'devin-lai/Hi3Dv1.0-mlx-w8a8',
+    bytes: 4_358_605_644,
+    t512: {
+      bytes: 2_179_285_776,
+      sha256: '0300f90a68cc2ee32092a5a20b56a8009b710909ed460e0729b4f145494408d7',
+    },
+    t1024: {
+      bytes: 2_179_285_776,
+      sha256: '25945ae51791ea7044d981d35ca558095c0c75423b590b87e10337827be0ba6a',
+    },
+  },
+  int8: {
+    repo: 'devin-lai/Hi3Dv1.0-mlx-int8',
+    bytes: 4_152_051_723,
+    t512: {
+      bytes: 2_076_009_137,
+      sha256: '5d9a2d2cfd6ddcf00f5a2e6a68bb08247c5834eab3d825c8638b658694af720d',
+    },
+    t1024: {
+      bytes: 2_076_009_137,
+      sha256: '3be84f0c4161deac49f06be0bde0e7907d47c1d8bdedbfd9bcb08e6b36cad4c3',
+    },
+  },
+} as const;
+
+/**
+ * Hi3D v1.0 (Sparc3D refiner), devin-lai's MLX port — the DEFAULT middle stage
+ * of image → 3D: TRELLIS.2 geometry → Hi3D → TRELLIS texturing (the user,
+ * 2026-11-27). Weights only here; the runtime code is fetched at its pinned
+ * commit by the provisioner (python/engine/envs.py `_provision_hi3d`).
+ *
+ * The assembled folder is exactly the layout the runtime's `--model-dir`
+ * expects: the shared VAE/configs at the root, the chosen variant's two
+ * transformers under `models/<variant>/`. The two image encoders are the
+ * revisions the runtime pins — today those ARE their repos' `main`, which is
+ * what the downloader fetches; the runtime looks them up by revision in the hub.
+ */
+export function hi3dSpec(variant: 'w8a8' | 'int8'): Gen3dModelSpec {
+  const v = HI3D_VARIANTS[variant];
+  const shared = (path: string) =>
+    ({ kind: 'file', path, repo: HI3D_SHARED_REPO, source: path }) as const;
+  return {
+    id: 'hi3d',
+    label: 'Hi3D (surface refine)',
+    role: 'refine',
+    note: `Refines a model's surface from the same picture before it is painted (Hi3D v1.0, MLX ${variant}; Hi3D Open License)`,
+    env: 'hi3d',
+    repos: [
+      {
+        repo: HI3D_SHARED_REPO,
+        allowPatterns: [
+          'model_index.json',
+          'scheduler/scheduler_config.json',
+          'vae/config.json',
+          'vae/model.safetensors',
+          'transformer_512/config.json',
+          'transformer_1024/config.json',
+          'LICENSE',
+          'NOTICE',
+        ],
+        bytes: 376_662_870,
+        pinned: [
+          {
+            path: 'vae/model.safetensors',
+            bytes: 376_629_712,
+            sha256: '605d207c77f8db0b33c567a5861252f0090cf3c3604dfda1cfee09e8f0b53f3e',
+          },
+        ],
+      },
+      {
+        repo: v.repo,
+        allowPatterns: [`models/${variant}/*`, 'LICENSE', 'NOTICE'],
+        bytes: v.bytes,
+        pinned: [
+          { path: `models/${variant}/transformer_512.safetensors`, ...v.t512 },
+          { path: `models/${variant}/transformer_1024.safetensors`, ...v.t1024 },
+        ],
+      },
+      {
+        repo: 'facebook/dinov2-large',
+        allowPatterns: ['config.json', 'model.safetensors', 'preprocessor_config.json'],
+        bytes: 1_217_523_873,
+        pinned: [
+          {
+            path: 'model.safetensors',
+            bytes: 1_217_522_888,
+            sha256: '399fba97a95f22c36834418bc69373364a99af3a1153da1c0fb31db567c92e23',
+          },
+        ],
+      },
+      {
+        repo: 'openai/clip-vit-large-patch14',
+        allowPatterns: ['config.json', 'model.safetensors', 'preprocessor_config.json'],
+        bytes: 1_710_545_415,
+        pinned: [
+          {
+            path: 'model.safetensors',
+            bytes: 1_710_540_580,
+            sha256: 'a2bf730a0c7debf160f7a6b50b3aaf3703e7e88ac73de7a314903141db026dcb',
+          },
+        ],
+      },
+    ],
+    layout: [
+      shared('model_index.json'),
+      shared('scheduler/scheduler_config.json'),
+      shared('vae/config.json'),
+      shared('vae/model.safetensors'),
+      shared('transformer_512/config.json'),
+      shared('transformer_1024/config.json'),
+      {
+        kind: 'file',
+        path: `models/${variant}/transformer_512.safetensors`,
+        repo: v.repo,
+        source: `models/${variant}/transformer_512.safetensors`,
+      },
+      {
+        kind: 'file',
+        path: `models/${variant}/transformer_1024.safetensors`,
+        repo: v.repo,
+        source: `models/${variant}/transformer_1024.safetensors`,
+      },
+    ],
+  };
+}
 
 export const GEN3D_MODEL_SPECS: readonly Gen3dModelSpec[] = [
   {
@@ -219,29 +365,6 @@ export const GEN3D_MODEL_SPECS: readonly Gen3dModelSpec[] = [
         bytes: 444_566_195,
       },
     ],
-  },
-  {
-    id: 'mageflow',
-    label: 'Mage-Flow Turbo',
-    role: 'image',
-    // The card's attribution line (tp-dlcard-note): Microsoft's model, MIT —
-    // still true, whichever repo the bytes now come from.
-    note: 'Text → image in 4 steps, the first hop of text → 3D (microsoft/Mage-Flow-Turbo, MIT)',
-    env: 'mageflow',
-    // The withdrawn microsoft/Mage-Flow-Turbo, rebuilt from Comfy-Org + Qwen
-    // byte for byte (mage-flow-release.ts). 17.46 GB alone; the text encoder
-    // and VAE (9.2 GB) are shared with the editor, the encoder with CubePart.
-    ...mageFlowSource('turbo'),
-  },
-  {
-    id: 'mageflow-edit',
-    label: 'Mage-Flow Edit',
-    role: 'image',
-    note: 'Edit a generated image from an instruction before turning it into 3D (9s per edit on MLX)',
-    env: 'mageflow',
-    // Same pieces as the generator but its own transformer, so beside it the
-    // editor is an 8.2 GB download rather than 17.5.
-    ...mageFlowSource('edit-turbo'),
   },
   {
     id: 'cubepart',
@@ -412,6 +535,8 @@ export const GEN3D_MODEL_SPECS: readonly Gen3dModelSpec[] = [
     env: 'meshtools',
     repos: [],
   },
+  // The weights this Mac's chip runs (see hi3dVariantFor).
+  hi3dSpec(hi3dVariantFor(hostCpuModel())),
 ];
 
 /** What a hub repo on disk is, for Manage Storage's card. */
@@ -424,11 +549,9 @@ export interface Gen3dRepoAttribution {
 
 /**
  * Which model a downloaded repo belongs to — or, for a repo several models
- * share, that it is shared. Qwen3-VL-4B-Instruct is CubePart's prompt encoder
- * AND both Mage-Flow text encoders, Comfy-Org/Mage-Flow holds both Mage-Flow
- * transformers: naming the first model that lists one would tell a CubePart
- * user that their encoder is "Mage-Flow Turbo". A legacy repo (Mage-Flow's old
- * `microsoft/*` copies) still belongs to its model.
+ * share, that it is shared: naming the first model that lists a shared repo
+ * would tell one model's user that it belongs to another. A legacy repo (a
+ * model's old source, see `legacyRepos`) still belongs to its model.
  */
 export function repoAttribution(repo: string): Gen3dRepoAttribution | undefined {
   const users = GEN3D_MODEL_SPECS.filter((m) =>

@@ -26,10 +26,27 @@ describe('planGenerate', () => {
   it('every plan variant sums to 1', () => {
     for (const kind of ['text', 'image'] as const) {
       for (const texture of [true, false]) {
-        const total = planGenerate(kind, texture).reduce((a, s) => a + s.weight, 0);
-        expect(total).toBeCloseTo(1);
+        for (const refine of [true, false]) {
+          const total = planGenerate(kind, texture, refine).reduce((a, s) => a + s.weight, 0);
+          expect(total).toBeCloseTo(1);
+        }
       }
     }
+  });
+
+  it('refine puts Hi3D between geometry and texture, after the picture hop', () => {
+    expect(planGenerate('image', true, true).map((s) => s.stage)).toEqual([
+      'geometry',
+      'refine',
+      'texture',
+    ]);
+    expect(planGenerate('text', true, true).map((s) => s.stage)).toEqual([
+      'image',
+      'geometry',
+      'refine',
+      'texture',
+    ]);
+    expect(planGenerate('image', false, true).map((s) => s.stage)).toEqual(['geometry', 'refine']);
   });
 
   it('stage ops are single full-weight stages', () => {

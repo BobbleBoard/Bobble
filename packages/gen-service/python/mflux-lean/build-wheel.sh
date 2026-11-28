@@ -7,7 +7,7 @@
 #
 #   sh packages/gen-service/python/mflux-lean/build-wheel.sh 0.18.0   # image (klein, Z-Image, 2512, schnell)
 #   sh packages/gen-service/python/mflux-lean/build-wheel.sh 0.24.0   # image-qwen21 (Qwen-Image 2.1)
-#   sh packages/gen-service/python/mflux-lean/build-wheel.sh 0.23.0   # image-qwen21-turbo
+#   sh packages/gen-service/python/mflux-lean/build-wheel.sh 0.23.0   # (Turbo's env until 2026-11-28)
 #
 # Needs `uv`, python3 and the network (the sdist, its build backend). Reproducible: the
 # same sdist and lean.py give the same wheel contents. Re-lock after a rebuild

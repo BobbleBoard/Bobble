@@ -454,6 +454,14 @@ export interface FitInput {
   readonly freeFraction: number | undefined;
   /** GB the app promises never to take. */
   readonly reserveGB: number;
+  /**
+   * The footprint is the MEASURED peak of the whole job — its process tree,
+   * activations and all — not a model's resident size, so no headroom is
+   * added to it. The 3D chain admits this way (the user, 2026-11-28), with no
+   * reserve of its own: the guardian's live pause and shed still protect the
+   * machine while it runs.
+   */
+  readonly measuredPeak?: boolean;
 }
 
 /**
@@ -475,7 +483,10 @@ export const HEADROOM_GB = 1;
  * beside it. Its KV cache is anonymous and does count, as it should.
  */
 export function fits(input: FitInput): { ok: boolean; reason: string; never?: boolean } {
-  const needGB = input.footprintGB * HEADROOM_FACTOR + HEADROOM_GB;
+  const needGB =
+    input.measuredPeak === true
+      ? input.footprintGB
+      : input.footprintGB * HEADROOM_FACTOR + HEADROOM_GB;
   const r = (n: number): string => (Math.round(n * 10) / 10).toFixed(1);
   /*
    * NEVER, NOT LATER. A job that would not fit with every other program closed
@@ -504,7 +515,7 @@ export function fits(input: FitInput): { ok: boolean; reason: string; never?: bo
   }
   return {
     ok: false,
-    reason: `needs about ${r(needGB)} GB and only ${r(availableGB)} GB is available (keeping ${input.reserveGB} GB for you)`,
+    reason: `needs about ${r(needGB)} GB and only ${r(availableGB)} GB is available${input.reserveGB > 0 ? ` (keeping ${input.reserveGB} GB for you)` : ''}`,
   };
 }
 

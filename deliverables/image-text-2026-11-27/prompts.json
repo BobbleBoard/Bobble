@@ -1,0 +1,15 @@
+[
+  {"id": "bobble-132276796", "seed": 132276796, "words": ["BOBBLE"], "prompt": "A neon shop sign that reads \"BOBBLE\", rainy night, reflections on wet pavement, cinematic"},
+  {"id": "bobble-7", "seed": 7, "words": ["BOBBLE"], "prompt": "A neon shop sign that reads \"BOBBLE\", rainy night, reflections on wet pavement, cinematic"},
+  {"id": "bobble-42", "seed": 42, "words": ["BOBBLE"], "prompt": "A neon shop sign that reads \"BOBBLE\", rainy night, reflections on wet pavement, cinematic"},
+  {"id": "kyoto", "seed": 111872424, "words": ["VISIT KYOTO"], "prompt": "A vintage travel poster of a red pagoda at sunset with cherry blossoms, the words \"VISIT KYOTO\" in large letters at the top"},
+  {"id": "soup", "seed": 7, "words": ["SOUP OF THE DAY"], "prompt": "A chalkboard menu outside a small cafe that reads \"SOUP OF THE DAY\" in white chalk lettering"},
+  {"id": "lifeguard", "seed": 7, "words": ["NO LIFEGUARD"], "prompt": "A weathered wooden sign on a sandy beach that says \"NO LIFEGUARD\", bright midday sun"},
+  {"id": "cake", "seed": 7, "words": ["HAPPY 30TH"], "prompt": "A birthday cake on a table with blue icing that spells \"HAPPY 30TH\", candles, warm light"},
+  {"id": "brew", "seed": 7, "words": ["MORNING BREW"], "prompt": "A white paper coffee cup on a counter with the logo \"MORNING BREW\" printed on it, soft focus background"},
+  {"id": "maple", "seed": 7, "words": ["MAPLE AVE"], "prompt": "A green street sign on a pole that reads \"MAPLE AVE\", autumn trees behind it"},
+  {"id": "forest", "seed": 7, "words": ["THE QUIET FOREST"], "prompt": "A hardcover book lying on a wooden desk, its cover titled \"THE QUIET FOREST\" in gold letters"},
+  {"id": "bread", "seed": 7, "words": ["FRESH BREAD DAILY"], "prompt": "A bakery storefront with a red awning that reads \"FRESH BREAD DAILY\", morning street scene"},
+  {"id": "launch", "seed": 7, "words": ["LAUNCH"], "prompt": "A black T-shirt laid flat, printed with the word \"LAUNCH\" in bold white letters"},
+  {"id": "drive", "seed": 7, "words": ["DRIVE SAFE"], "prompt": "A highway billboard against a blue sky that reads \"DRIVE SAFE\" in huge letters"}
+]

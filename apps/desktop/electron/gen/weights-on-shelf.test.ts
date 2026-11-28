@@ -73,6 +73,28 @@ describe('prepared weights on the shelf', () => {
     expect(weightsPresent(qwen)).toBe(true);
   });
 
+  it('makes the Turbo the same way, complete with its release’s newer processor config', () => {
+    const turbo = getModel('qwen-image-2.1-turbo') as ModalityModel;
+    const dir = preparedDir(turbo);
+    expect(dir).toBe(
+      path.join(library, 'Image', 'Generation', 'qwen-image-2.1-turbo-mflux-4bit-te8'),
+    );
+    for (const c of PREPARED_COMPONENTS) {
+      mkdirSync(path.join(dir, c), { recursive: true });
+      writeFileSync(path.join(dir, c, '0.safetensors'), '');
+      writeFileSync(path.join(dir, c, 'model.safetensors.index.json'), '{}');
+      writeFileSync(path.join(dir, c, 'config.json'), '{}');
+    }
+    mkdirSync(path.join(dir, 'processor'), { recursive: true });
+    writeFileSync(path.join(dir, 'processor', 'tokenizer.json'), '{}');
+    expect(preparedPresent(turbo)).toBe(false);
+    expect(preparedPartial(turbo)).toBe(true);
+    // The Turbo release ships `processor_config.json`, not `preprocessor_config.json`.
+    writeFileSync(path.join(dir, 'processor', 'processor_config.json'), '{}');
+    expect(preparedPresent(turbo)).toBe(true);
+    expect(preparedPartial(turbo)).toBe(false);
+  });
+
   it('says what the button fetches and what stays', () => {
     const meta = weightsMeta(qwen);
     expect(meta.label).toBe('Qwen-Image 2.1 weights');
@@ -92,8 +114,14 @@ describe('prepared weights on the shelf', () => {
       'checkpoints/stable_audio_3_small_sfx.safetensors',
       'text_encoders/t5gemma_b_b_ul2.safetensors',
     ]);
-    expect(weightsMeta(sfx)).toMatchObject({ ask: 'Install sound effect generation?', action: 'Install' });
-    expect(weightsMeta(music)).toMatchObject({ ask: 'Install music generation?', action: 'Install' });
+    expect(weightsMeta(sfx)).toMatchObject({
+      ask: 'Install sound effect generation?',
+      action: 'Install',
+    });
+    expect(weightsMeta(music)).toMatchObject({
+      ask: 'Install music generation?',
+      action: 'Install',
+    });
   });
 
   it('a model that prepares nothing throws rather than inventing a folder', () => {

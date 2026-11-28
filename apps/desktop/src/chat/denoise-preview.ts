@@ -3,9 +3,9 @@
  * continuous `resolve` value the animation can read on every rAF tick.
  *
  * ## Why a reducer and not just an event handler
- * A 4-step Mage-Flow-Turbo run gives the UI FIVE frames over about five
- * seconds, after roughly eleven seconds of silent model loading (MEASURED — see
- * mlx_image_worker's PREVIEW_MAX_PX block). Painting only what arrives would be
+ * A 4-step image run gives the UI FIVE frames over about five seconds, after
+ * roughly eleven seconds of silent model loading (MEASURED on the 4-step model
+ * the 3D engine drew with until 2026-11-27). Painting only what arrives would be
  * a card that sits perfectly still for eleven seconds, then twitches five times.
  * So the frames are the truth and {@link resolveAt} is the tween BETWEEN them:
  * it extrapolates from the cadence measured so far, which is what lets blur,

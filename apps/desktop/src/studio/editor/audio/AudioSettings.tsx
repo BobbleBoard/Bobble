@@ -130,7 +130,6 @@ export function VoiceSettingsBody({
   onPace,
   takes,
   onTakes,
-  takesNote,
   model,
   modelLabel,
   models,
@@ -148,8 +147,6 @@ export function VoiceSettingsBody({
   onPace: (v: number) => void;
   takes: number;
   onTakes: (n: number) => void;
-  /** Set when takes cannot differ (a built-in voice). */
-  takesNote: string | undefined;
   model: string;
   modelLabel: string;
   models: readonly ModelOption[];
@@ -207,16 +204,12 @@ export function VoiceSettingsBody({
             options={PACES.map((p) => ({ value: p.value, label: p.label }))}
           />
         </Row>
-        <Row label="Takes" {...(takesNote !== undefined ? { hint: takesNote } : {})}>
+        <Row label="Takes">
           <Segmented
             testid="audio-takes"
-            value={takesNote !== undefined ? 1 : takes}
+            value={takes}
             onChange={onTakes}
-            options={[1, 2, 3].map((n) => ({
-              value: n,
-              label: String(n),
-              ...(takesNote !== undefined && n > 1 ? { disabled: true, hint: takesNote } : {}),
-            }))}
+            options={[1, 2, 3].map((n) => ({ value: n, label: String(n) }))}
           />
         </Row>
         <Row label="Model" hint={modelHint}>

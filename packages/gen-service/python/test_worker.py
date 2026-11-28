@@ -194,6 +194,101 @@ class RunAudioTest(unittest.TestCase):
         self.assertIn("prompt", events[0]["message"])
 
 
+class RunIsolateTest(unittest.TestCase):
+    """A clip to clean goes to the voice isolator, not to the TTS reader."""
+
+    def test_isolate_from_routes_to_the_isolator(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "noisy.wav")
+            open(src, "wb").close()
+
+            def fake_isolate(spec, out_dir):
+                p = os.path.join(out_dir, "noisy-voice.wav")
+                open(p, "wb").close()
+                return p
+
+            def never(*_a, **_k):
+                raise AssertionError("an isolation must not synthesize speech")
+
+            job = {
+                "id": "i1",
+                "modality": "audio",
+                "outputDir": d,
+                "audio": {
+                    "prompt": "",
+                    "modelId": "voice-isolator",
+                    "mlxAudioModel": "inworld/voice-isolator",
+                    "isolateFrom": src,
+                    "seeds": [0],
+                },
+            }
+            with patched(isolate_voice=fake_isolate, synthesize_audio=never):
+                with capture_events() as events:
+                    rc = worker.run_audio(job)
+        self.assertEqual(rc, 0)
+        self.assertEqual(kinds(events), ["start", "progress", "candidate", "done"])
+        self.assertTrue(events[2]["output"]["outputPath"].endswith("noisy-voice.wav"))
+        self.assertEqual(events[2]["output"]["model"], "voice-isolator")
+
+    def test_a_missing_clip_is_an_error_in_words(self):
+        with tempfile.TemporaryDirectory() as d:
+            job = {
+                "id": "i2",
+                "modality": "audio",
+                "outputDir": d,
+                "audio": {"prompt": "", "modelId": "voice-isolator",
+                          "isolateFrom": os.path.join(d, "gone.wav"), "seeds": [0]},
+            }
+            with capture_events() as events:
+                rc = worker.run_audio(job)
+        self.assertEqual(rc, 1)
+        self.assertIn("no audio at", events[-1]["message"])
+
+
+class IsolateVoiceRateTest(unittest.TestCase):
+    """The cleaned clip is written at the rate its samples are in.
+
+    The isolator works at 48 kHz but answers at the input's rate; a 48 kHz
+    header on 24 kHz samples played the voice twice as fast at half the length.
+    """
+
+    def test_written_at_the_input_rate(self):
+        import types
+
+        saved = {}
+
+        class FakeIsolator:
+            sample_rate = 48000
+
+            @classmethod
+            def load(cls, *_a, **_k):
+                return cls()
+
+            def isolate(self, wav, sr, output_sample_rate=None):
+                return wav
+
+        vi = types.SimpleNamespace(
+            VoiceIsolator=FakeIsolator,
+            load_audio=lambda _p: ([0.0] * 24000, 24000),
+            save_audio=lambda path, y, sr, subtype=None: saved.update(path=path, sr=sr, n=len(y)),
+        )
+        pkg = types.ModuleType("inworld")
+        pkg.voice_isolation = vi
+        old = sys.modules.get("inworld")
+        sys.modules["inworld"] = pkg
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                out = worker.isolate_voice({"isolateFrom": os.path.join(d, "take.wav")}, d)
+        finally:
+            if old is None:
+                sys.modules.pop("inworld", None)
+            else:
+                sys.modules["inworld"] = old
+        self.assertTrue(out.endswith("take-voice.wav"))
+        self.assertEqual(saved["sr"], 24000)
+        self.assertEqual(saved["n"], 24000)
+
+
 class BuildMfluxImg2ImgTest(unittest.TestCase):
     """The one place in the app where `strength` is turned upside down.
 

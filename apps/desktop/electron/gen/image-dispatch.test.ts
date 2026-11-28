@@ -95,8 +95,8 @@ describe('buildComfyImageJob', () => {
     expect(() =>
       buildComfyImageJob(klein, { prompt: 'x', width: 1, height: 1, seeds: [1] }, 'g', '/o'),
     ).toThrow(/no ComfyUI workflow/);
-    const tts = getModel('kokoro-82m');
-    if (tts === undefined) throw new Error('catalog lost kokoro');
+    const tts = getModel('qwen3-tts-voices');
+    if (tts === undefined) throw new Error('catalog lost the built-in voices');
     expect(() =>
       buildComfyImageJob(tts, { prompt: 'x', width: 1, height: 1, seeds: [1] }, 'g', '/o'),
     ).toThrow(/not an image model/);

@@ -26,7 +26,6 @@ import {
 const PYTHON_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'python');
 const WORKER = path.join(PYTHON_DIR, 'worker.py');
 /** The 3D engine's prebuilt tree, which locks its Mage-Flow env the same way. */
-const PREBUILT = path.resolve(PYTHON_DIR, '..', '..', 'gen3d-engine', 'prebuilt', 'darwin-arm64');
 
 describe('which env a job runs in', () => {
   it('is its backend’s, unless the model names its own', () => {
@@ -43,7 +42,7 @@ describe('which env a job runs in', () => {
     }
   });
 
-  it('every live uv-worker model in the catalog has an env; Kokoro, Qwen-Image 2.1 and its Turbo their own', () => {
+  it('every live uv-worker model in the catalog has an env; Qwen-Image 2.1, its Turbo and the isolator their own', () => {
     const uvWorker = MODALITY_CATALOG.filter(
       (m) => ['mflux', 'mlx-audio', 'mlx-vlm'].includes(m.backend) && m.reserved !== true,
     );
@@ -54,8 +53,8 @@ describe('which env a job runs in', () => {
       return m === undefined ? undefined : workerEnvFor(m.backend, m);
     };
     expect(env('qwen-image-2.1')).toBe('image-qwen21');
-    expect(env('qwen-image-2.1-turbo')).toBe('image-qwen21-turbo');
-    expect(env('kokoro-82m')).toBe('audio-kokoro');
+    expect(env('qwen-image-2.1-turbo')).toBe('image-qwen21');
+    expect(env('voice-isolator')).toBe('audio-isolator');
     expect(env('flux2-klein-4b')).toBe('image');
     expect(env('qwen3-tts-1.7b')).toBe('audio');
   });
@@ -130,10 +129,7 @@ function parseLock(file: string): { req: string; hashes: string[] }[] {
 }
 
 describe('the shipped locks', () => {
-  const locks = [
-    ...WORKER_ENV_IDS.map((id) => ({ id, file: workerEnvSpec(WORKER, id).lockFile })),
-    { id: 'mageflow (3D engine)', file: path.join(PREBUILT, 'mflux.lock.txt') },
-  ];
+  const locks = [...WORKER_ENV_IDS.map((id) => ({ id, file: workerEnvSpec(WORKER, id).lockFile }))];
 
   it.each(locks)('$id: every package pinned exactly, every artifact hashed', ({ file }) => {
     const reqs = parseLock(file);
@@ -168,7 +164,7 @@ describe('the shipped locks', () => {
   it('carry none of the weight Bobble does not run', () => {
     const names = (file: string) =>
       parseLock(file).map((r) => r.req.split(/[=@ []/)[0]?.toLowerCase());
-    for (const id of ['image', 'image-qwen21', 'image-qwen21-turbo'] as const) {
+    for (const id of ['image', 'image-qwen21'] as const) {
       const n = names(workerEnvSpec(WORKER, id).lockFile);
       for (const gone of [
         'torch',
@@ -181,27 +177,14 @@ describe('the shipped locks', () => {
         expect(n, `${id} ${gone}`).not.toContain(gone);
       expect(n).toContain('mlx');
     }
-    const mage = names(path.join(PREBUILT, 'mflux.lock.txt'));
-    for (const gone of ['torch', 'opencv-python', 'matplotlib', 'twine'])
-      expect(mage).not.toContain(gone);
-    for (const id of ['audio', 'audio-kokoro'] as const) {
-      const n = names(workerEnvSpec(WORKER, id).lockFile);
-      expect(n, id).not.toContain('sounddevice');
-      expect(n, id).not.toContain('torch');
-      expect(n).toContain('mlx-audio');
-    }
-    const kokoro = names(workerEnvSpec(WORKER, 'audio-kokoro').lockFile);
-    expect(kokoro).toContain('misaki');
-    expect(kokoro).toContain('en-core-web-sm');
-    expect(kokoro).not.toContain('spacy-curated-transformers');
+    const audio = names(workerEnvSpec(WORKER, 'audio').lockFile);
+    expect(audio).not.toContain('sounddevice');
+    expect(audio).not.toContain('torch');
+    expect(audio).toContain('mlx-audio');
   });
 
   it('cap Pillow below 13 where mflux imports PIL._typing (13.0.0 broke those releases)', () => {
-    for (const file of [
-      workerEnvSpec(WORKER, 'image').lockFile,
-      workerEnvSpec(WORKER, 'image-qwen21-turbo').lockFile,
-      path.join(PREBUILT, 'mflux.lock.txt'),
-    ]) {
+    for (const file of [workerEnvSpec(WORKER, 'image').lockFile]) {
       const pillow = parseLock(file).find((r) => r.req.startsWith('pillow=='));
       expect(pillow?.req, file).toMatch(/^pillow==12\./);
     }

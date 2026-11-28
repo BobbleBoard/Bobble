@@ -55,6 +55,7 @@ import { useTripoStore } from './store';
 const STAGE_WORD: Record<Gen3dRole, { readonly doing: string; readonly done: string }> = {
   image: { doing: 'Drawing', done: 'Drawn' },
   geometry: { doing: 'Modeling', done: 'Modeled' },
+  refine: { doing: 'Refining', done: 'Refined' },
   texture: { doing: 'Texturing', done: 'Textured' },
   segment: { doing: 'Segmenting', done: 'Segmented' },
   retopo: { doing: 'Remeshing', done: 'Remeshed' },
@@ -69,6 +70,7 @@ const TICKS = { hero: 7, slim: 5 } as const;
 const STAGE_TITLE: Record<Gen3dRole, string> = {
   image: 'Generating the source image',
   geometry: 'Building geometry',
+  refine: 'Refining the surface',
   texture: 'Painting texture',
   segment: 'Segmenting parts',
   retopo: 'Rebuilding topology',
@@ -84,6 +86,7 @@ const STAGE_TITLE: Record<Gen3dRole, string> = {
 const STAGE_HINT: Record<Gen3dRole, string> = {
   image: 'Turning your prompt into a reference image.',
   geometry: 'Reconstructing a 3D surface from your image.',
+  refine: 'Rebuilding the surface in finer detail from your image.',
   texture: 'Generating and baking PBR maps onto the mesh.',
   segment: 'Splitting the mesh into semantic parts.',
   retopo: 'Rebuilding the surface as clean quad topology.',

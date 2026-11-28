@@ -7,7 +7,7 @@
  *          module's envs, each built from its hashed lock (gen-service
  *          locked-env.ts, python/locks/) — the very envs the jobs run in.
  *          Offline first: an env uv's cache can supply installs with no network.
- *   audio  the same, for the speech models (mlx-audio, and Kokoro's own).
+ *   audio  the same, for the speech models (mlx-audio, and the isolator's).
  *   comfy  the ComfyUI engine (inference/engines-main), the thing Settings ›
  *          Engines installs; video, music and sound effects run on it.
  *   3d     the 3D sidecar (gen3d-main), whose first start is its install.
@@ -129,7 +129,8 @@ function weightsModel(id: GenModuleId): ModalityModel | undefined {
  * Pro 24 GB): the conversion itself is 12 s; the fetch is the wait.
  *
  * The saved folder gets a manifest so Model management lists it as what it
- * is: a conversion of Qwen/Qwen-Image-2.1, made here, not a download.
+ * is: a conversion of the release (Qwen/Qwen-Image-2.1 or its Turbo), made
+ * here, not a download.
  */
 async function installPrepared(
   model: ModalityModel,
@@ -217,7 +218,10 @@ async function preparedManifest(model: ModalityModel, dir: string): Promise<Stor
     name: `${model.label} (MLX ${prepared.bits}-bit, 8-bit encoder)`,
     org: prepared.from.split('/')[0] ?? '',
     kind: storeKind(model),
-    tasks: prepared.script !== undefined ? ['text-to-image', 'image-to-image'] : ['text-to-image'],
+    // Edits where its command does (the default's `…-edit`; Turbo only draws).
+    tasks: model.mflux?.command.endsWith('-edit')
+      ? ['text-to-image', 'image-to-image']
+      : ['text-to-image'],
     backend: 'mflux',
     dir,
     files,
@@ -314,7 +318,7 @@ async function installWeights(
 /**
  * The envs a module installs: every env a live (non-reserved) model of the
  * module runs in — for `image` the lean mflux 0.18.0 env and Qwen-Image 2.1's
- * port; for `audio` the mlx-audio env and Kokoro's. Built from their locks
+ * port; for `audio` the mlx-audio env and the voice isolator's. Built from their locks
  * (python/locks/), the same envs the jobs run in.
  */
 export function moduleEnvIds(id: 'image' | 'audio'): WorkerEnvId[] {

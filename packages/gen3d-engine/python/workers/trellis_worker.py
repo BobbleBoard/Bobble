@@ -331,6 +331,12 @@ MIN_TEXELS_PER_FACE = 64
 # cheap-and-soft end of the trade is one click away instead of mandatory.
 BAKE_FACE_BUDGET = 300_000
 
+#: The longest an unwrap may take before the per-triangle atlas (normal: 14-44 s).
+UNWRAP_SECONDS = float(os.environ.get("PI_GEN3D_UNWRAP_SECONDS") or 120)
+
+#: Texels sampled per pass in bake_atlas_front_facing (~0.6 GB of working arrays).
+BAKE_CHUNK_TEXELS = 1_000_000
+
 #: Faces handed to the texturing pipeline's shape ENCODER. Far below the bake
 #: budget on purpose — see texture_from_image for the measurement.
 ENCODE_FACE_BUDGET = 150_000
@@ -526,20 +532,23 @@ def uv_unwrap_padded(vertices, faces, size, padding=4):
     atlas size xatlas picked for itself rather than the one we are about to bake.
     """
     import numpy as np
-    import xatlas
 
-    atlas = xatlas.Atlas()
-    atlas.add_mesh(
-        np.ascontiguousarray(vertices.astype(np.float32)),
-        np.ascontiguousarray(faces.astype(np.uint32)),
+    from _unwrap import per_triangle_atlas, xatlas_unwrap_limited
+
+    # xatlas in a child under a time limit (_unwrap.py: a shattered refined
+    # mug hung here for 17 minutes); past it, a per-triangle atlas.
+    got = xatlas_unwrap_limited(vertices, faces, size, padding, UNWRAP_SECONDS)
+    if got is not None:
+        vmapping, indices, uvs = got
+        return vertices[vmapping], indices.reshape(-1, 3), uvs, vmapping
+    progress(
+        ROUTER.default_stage,
+        f"Unwrapping took over {UNWRAP_SECONDS:.0f}s — giving each triangle its own "
+        "patch of the texture instead",
     )
-    pack = xatlas.PackOptions()
-    pack.padding = padding
-    pack.resolution = int(size)
-    pack.bilinear = True
-    atlas.generate(pack_options=pack)
-    vmapping, indices, uvs = atlas[0]
-    return vertices[vmapping], indices.reshape(-1, 3), uvs, vmapping
+    uvs, indices = per_triangle_atlas(len(faces), size, padding)
+    vmapping = np.asarray(faces).reshape(-1)
+    return vertices[vmapping], indices, uvs, vmapping
 
 
 def bake_atlas_front_facing(verts, faces, uvs, coords, attrs, origin, voxel_size, size):
@@ -581,7 +590,7 @@ def bake_atlas_front_facing(verts, faces, uvs, coords, attrs, origin, voxel_size
     import trimesh
     from scipy.spatial import cKDTree
 
-    from backends.texture_baker import _rasterize_uv_triangles
+    from _uvraster import rasterize_uv_triangles as _rasterize_uv_triangles
 
     positions, cover = _rasterize_uv_triangles(verts, faces, uvs, size)
     vn = trimesh.Trimesh(vertices=verts, faces=faces, process=False).vertex_normals
@@ -598,28 +607,40 @@ def bake_atlas_front_facing(verts, faces, uvs, coords, attrs, origin, voxel_size
     N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
 
     voxel_world = coords.astype(np.float32) * voxel_size + origin + voxel_size * 0.5
-    dist, idx = cKDTree(voxel_world).query(P, k=8, workers=-1)
-    offs = voxel_world[idx] - P[:, None, :]
-    ahead = np.einsum("mkc,mc->mk", offs, N)
+    tree = cKDTree(voxel_world)
+    sampled = np.empty((len(P), attrs.shape[1]), dtype=np.float64)
+    n_blind = 0
+    # IN CHUNKS OF TEXELS. A 4096² atlas covers ~10M texels; with 8 neighbours
+    # each, the distance/index/offset/weight arrays and the gathered colours
+    # were ~7 GB at once — on top of everything else the stage held (MEASURED
+    # 2026-11-28, refined 512 fox). Per chunk the same arithmetic, bounded.
+    for lo in range(0, len(P), BAKE_CHUNK_TEXELS):
+        p = P[lo : lo + BAKE_CHUNK_TEXELS]
+        n = N[lo : lo + BAKE_CHUNK_TEXELS]
+        dist, idx = tree.query(p, k=8, workers=-1)
+        offs = voxel_world[idx] - p[:, None, :]
+        ahead = np.einsum("mkc,mc->mk", offs, n)
 
-    weights = 1.0 / (dist + voxel_size * 0.1)
-    weights[dist > voxel_size * 3.0] = 0.0
-    # BEHIND THE SURFACE — the other face of a thin panel. Half a voxel of slack
-    # keeps the shell's own voxels, which straddle the surface they describe.
-    weights[ahead < -voxel_size * 0.5] = 0.0
-    total = weights.sum(axis=1, keepdims=True)
-    blind = total[:, 0] <= 0
-    if blind.any():
-        weights[blind] = 0.0
-        weights[blind, 0] = 1.0
-        total[blind] = 1.0
-    sampled = (attrs[idx] * (weights / total)[..., None]).sum(axis=1)
+        weights = 1.0 / (dist + voxel_size * 0.1)
+        weights[dist > voxel_size * 3.0] = 0.0
+        # BEHIND THE SURFACE — the other face of a thin panel. Half a voxel of
+        # slack keeps the shell's own voxels, which straddle the surface they
+        # describe.
+        weights[ahead < -voxel_size * 0.5] = 0.0
+        total = weights.sum(axis=1, keepdims=True)
+        blind = total[:, 0] <= 0
+        if blind.any():
+            weights[blind] = 0.0
+            weights[blind, 0] = 1.0
+            total[blind] = 1.0
+        n_blind += int(blind.sum())
+        sampled[lo : lo + len(p)] = (attrs[idx] * (weights / total)[..., None]).sum(axis=1)
 
     base[ys, xs] = (np.clip(sampled[:, 0:3], 0, 1) * 255).astype(np.uint8)
     # glTF metallic-roughness packing: G roughness, B metallic.
     mr[ys, xs, 1] = (np.clip(sampled[:, 4], 0, 1) * 255).astype(np.uint8)
     mr[ys, xs, 2] = (np.clip(sampled[:, 3], 0, 1) * 255).astype(np.uint8)
-    progress("texture", f"Sampled {len(ys):,} texels ({int(blind.sum()):,} with nothing in front)")
+    progress("texture", f"Sampled {len(ys):,} texels ({n_blind:,} with nothing in front)")
     return base, mr, cover
 
 
@@ -891,6 +912,26 @@ def texture_from_image(args) -> None:
         # moved the astronaut from 697,472 voxels to 993,180, because a remesh's
         # open edges add surface rather than remove it. A little over still
         # runs (the guard has the swap to watch).
+        fallback = Path(args.voxels) if getattr(args, "voxels", None) else None
+        if fallback is not None and fallback.exists():
+            # TRELLIS'S OWN COLOURS INSTEAD. In the refine chain the geometry
+            # stage kept its colour volume (--keep-colours). Over the budget the
+            # encode swaps, and with the memory guard on a swapping stage is a
+            # killed stage (MEASURED 2026-11-28: a refined pear at 1.5x was
+            # killed at 4% free; a mug — inner wall, outer wall, handle — came
+            # to 1,670,369 voxels against ~411,840). Baking the generation's
+            # colours onto the refined surface is what the unrefined model
+            # would have had anyway.
+            progress(
+                STAGE_TEXTURE,
+                f"This surface is {over:.1f}x too big to paint from the picture on this Mac — "
+                "using the colours TRELLIS made with it instead",
+            )
+            del pipeline
+            gc.collect()
+            empty_cache()
+            bake_mesh_from_volume(args, fallback, Path(args.out_dir))
+            return
         if over > 1.5:
             msg = (
                 f"This model's surface is {over:.1f}x what this Mac can encode for "
@@ -979,6 +1020,16 @@ def texture_from_image(args) -> None:
     bake_prepared = pipeline.preprocess_mesh(bake_mesh)
     verts = np.asarray(bake_prepared.vertices, dtype=np.float32)
     faces = np.asarray(bake_prepared.faces, dtype=np.int64)
+
+    # LET THE PIPELINE GO BEFORE BAKING. Everything the bake needs is now in
+    # numpy (the colour volume, the prepared mesh). The pipeline's weights,
+    # moved off the GPU above, still sat in unified memory — 14.4 GB of the
+    # worker — when the unwrap and bake added ~7 GB more, and the memory guard
+    # killed the stage at 21.4 GB (MEASURED 2026-11-28, refined 512 fox).
+    del pipeline, pbr, tex_slat, bake_prepared
+    gc.collect()
+    empty_cache()
+
     size = atlas_size_for(len(faces), args.texture_size)
     new_verts, new_faces, uvs, _ = uv_unwrap_padded(verts, faces, size)
     base_color_img, mr_img, cover = bake_atlas_front_facing(
@@ -999,8 +1050,6 @@ def texture_from_image(args) -> None:
     export_glb_pbr(
         out_verts, new_faces, export_uvs, base_color_img, mr_img, out_path, args.finish
     )
-    del pipeline
-    empty_cache()
     progress(STAGE_TEXTURE, f"Painted in {time.time() - t1:.0f}s")
     artifact(STAGE_TEXTURE, "model-glb", str(out_path), "Textured model")
     stage_done(STAGE_TEXTURE, "Texturing done")
@@ -1177,6 +1226,160 @@ def bake_textures(
     )
 
 
+def quantize_flow_models(pipeline, bits: int) -> None:
+    """Quantise the MLX flow DiTs' linear layers in place (8 or 4 bits; 0 = off).
+
+    The four 1.3B flow transformers ship bf16. MLX can run their linears as
+    group-quantised matmuls instead; whether that is faster on a given chip,
+    and whether the shapes survive it, is measured rather than assumed
+    (PI_GEN3D_DIT_BITS is the experiment's switch).
+    """
+    if bits not in (4, 8):
+        return
+    import mlx.nn as mnn
+
+    for name, model in list(getattr(pipeline, "models", {}).items()):
+        inner = getattr(model, "_mlx", None)
+        if inner is None or "flow_model" not in name:
+            continue
+        mnn.quantize(
+            inner,
+            group_size=64,
+            bits=bits,
+            class_predicate=lambda _p, m: isinstance(m, mnn.Linear)
+            and m.weight.shape[-1] % 64 == 0,
+        )
+    progress("geometry", f"Flow models quantised to {bits}-bit")
+
+
+#: The pipeline steps whose MLX buffers the next step cannot reuse.
+MLX_STEPS = (
+    "get_cond",
+    "sample_sparse_structure",
+    "sample_shape_slat",
+    "sample_shape_slat_cascade",
+    "sample_tex_slat",
+    "decode_shape_slat",
+    "decode_tex_slat",
+)
+
+#: What a job no longer needs once a step has run (upstream `run` conditions at
+#: every resolution before the first sampler, and each flow model serves one
+#: step). The decoders stay: the cascade upsamples with the shape decoder and
+#: the final decode needs both. MEASURED 2026-11-28, pear at 1024 cascade: the
+#: spent models held ~6 GB through texture sampling and the mesh clean-up, and
+#: the worker reached 20.4 GB.
+MLX_SPENT_AFTER = {
+    "sample_sparse_structure": (
+        "sparse_structure_flow_model",
+        "sparse_structure_decoder",
+        "image_cond_model",
+    ),
+    "sample_shape_slat": ("shape_slat_flow_model_512", "shape_slat_flow_model_1024"),
+    "sample_shape_slat_cascade": ("shape_slat_flow_model_512", "shape_slat_flow_model_1024"),
+    "sample_tex_slat": ("tex_slat_flow_model_512", "tex_slat_flow_model_1024"),
+}
+
+
+def _drop_spent(pipeline, step_name: str) -> None:
+    """Release what `step_name` was the last user of; a served worker reloads."""
+    spent = MLX_SPENT_AFTER.get(step_name, ())
+    models = getattr(pipeline, "models", None)
+    dropped = False
+    for name in spent:
+        if name == "image_cond_model":
+            if getattr(pipeline, name, None) is not None:
+                setattr(pipeline, name, None)
+                dropped = True
+        elif models is not None and name in models:
+            del models[name]
+            dropped = True
+    if dropped:
+        pipeline.weights_released = True
+        gc.collect()
+
+
+#: Steps whose cache grows WITHIN the step, and the cap each runs under.
+#: The decoders' sparse convolutions allocate many differently-sized chunks:
+#: 7.1 GB of cache on top of 11.2 GB live for a 512 fox; they run ~2 s in all,
+#: so 1 GB costs them little. The 1024 shape cascade (sample at 512, upsample
+#: with the shape decoder, sample again at 1024) took a pear's worker to
+#: 17.5 GB inside the step with ~10 GB live, and the memory guard killed it
+#: (MEASURED 2026-11-28); a cap slows a sampler (~30% at 2 GB on the 512
+#: sparse sampler), which beats being killed.
+MLX_CAPPED_STEPS = {
+    "decode_shape_slat": 1 << 30,
+    "decode_tex_slat": 1 << 30,
+    "sample_shape_slat_cascade": 2 << 30,
+}
+MLX_DECODE_STEPS = ("decode_shape_slat", "decode_tex_slat")
+MLX_DECODE_CACHE_BYTES = MLX_CAPPED_STEPS["decode_shape_slat"]
+
+
+def free_mlx_cache_between_steps(pipeline) -> None:
+    """Empty MLX's buffer cache after each pipeline step (and cap it in the decoders).
+
+    MLX keeps freed buffers for reuse; across TRELLIS's steps the shapes
+    change, so the cache only grows: a 512 geometry run peaked at 19.3 GB with
+    10.3 GB of live arrays, and the memory guard killed it (MEASURED
+    2026-11-28, trellis_memtrace.py). A hard cache limit for the whole run
+    bounds it but slows the samplers (sparse structure 24 s -> 41 s at 0 GB,
+    ~32 s at 2 GB); clearing at step boundaries keeps each sampler's own reuse.
+    """
+    import mlx.core as mx
+
+    for name in MLX_STEPS:
+        fn = getattr(pipeline, name, None)
+        if fn is None:
+            continue
+        cap = MLX_CAPPED_STEPS.get(name)
+
+        def step(*a, _fn=fn, _cap=cap, _name=name, **k):
+            before = mx.set_cache_limit(_cap) if _cap is not None else None
+            ok = False
+            try:
+                out = _fn(*a, **k)
+                ok = True
+                return out
+            finally:
+                if before is not None:
+                    mx.set_cache_limit(before)
+                if ok:
+                    _drop_spent(pipeline, _name)
+                mx.clear_cache()
+
+        setattr(pipeline, name, step)
+
+
+def release_pipeline_weights(pipeline) -> None:
+    """Free the MLX pipeline's models before a bake; a served worker reloads them.
+
+    The bake runs in this same process after sampling, and the models' ~10 GB
+    stayed resident through it: a 512 mug's 4096² bake climbed past 16 GB and
+    the memory guard killed it (MEASURED 2026-11-28). On MLX the weights load
+    lazily in ~6 s, so dropping them costs a served worker 6 s on its next job.
+    The PyTorch pipeline (82 s to load) is left alone.
+    """
+    if not os.environ.get("PI_GEN3D_MLX_WEIGHTS"):
+        return
+    models = getattr(pipeline, "models", None)
+    if models is None:
+        return
+    models.clear()
+    for attr in ("image_cond_model", "rembg_model"):
+        if hasattr(pipeline, attr):
+            setattr(pipeline, attr, None)
+    pipeline.weights_released = True
+    gc.collect()
+    try:
+        import mlx.core as mx
+
+        mx.clear_cache()
+    except Exception:  # noqa: BLE001 — freeing is best-effort
+        pass
+    empty_cache()
+
+
 def load_pipeline():
     """Load TRELLIS-2 — MLX when this checkout provides it, else PyTorch MPS.
 
@@ -1196,6 +1399,8 @@ def load_pipeline():
         from mlx_backend.pipeline import create_mlx_pipeline
 
         pipeline = create_mlx_pipeline(weights_path=mlx_pipeline)
+        quantize_flow_models(pipeline, int(os.environ.get("PI_GEN3D_DIT_BITS") or 0))
+        free_mlx_cache_between_steps(pipeline)
         # BiRefNet ships fp16 weights while the preprocessing transform yields
         # fp32 — the conv then dies with "Input type (float) and bias type
         # (c10::Half) should be the same". It is tiny next to the 4B pipeline,
@@ -1231,8 +1436,6 @@ def run_bake_only(args) -> None:
     own output. An imported mesh has no colours to sample and says so, rather
     than emitting an untextured GLB and calling it done.
     """
-    import trimesh
-
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     ROUTER.default_stage = "texture"
@@ -1253,6 +1456,13 @@ def run_bake_only(args) -> None:
         emit(event="error", message=msg)
         raise WorkerFailure(msg)
 
+    bake_mesh_from_volume(args, voxels, out_dir)
+
+
+def bake_mesh_from_volume(args, voxels: Path, out_dir: Path) -> None:
+    """Bake `args.mesh` (a GLB in this app's Y-up frame) from a saved colour volume."""
+    import trimesh
+
     progress("texture", "Loading colours…")
     volume = load_voxels(voxels)
     tm = trimesh.load(args.mesh, force="mesh", process=False)
@@ -1265,6 +1475,43 @@ def run_bake_only(args) -> None:
     )
     artifact("texture", "model-glb", str(model_path), "Textured model")
     stage_done("texture", "Texturing done")
+
+
+def cut_out(pipeline, image):
+    """The object on a transparent background, as TRELLIS's preprocess would
+    matte it (same downscale, same BiRefNet) but with the alpha kept.
+
+    An image that already carries transparency is the cut-out itself.
+    """
+    import numpy as np
+    from PIL import Image as PILImage
+
+    if image.mode == "RGBA" and not np.all(np.asarray(image)[:, :, 3] == 255):
+        return image
+    scale = min(1, 1024 / max(image.size))
+    if scale < 1:
+        image = image.resize(
+            (int(image.width * scale), int(image.height * scale)), PILImage.Resampling.LANCZOS
+        )
+    rgb = image.convert("RGB")
+    import torch
+
+    # ON THE GPU, THEN GIVEN BACK. The MLX pipeline's torch device is the CPU,
+    # where BiRefNet's fp32 pass at 1024² took 7.1 s and left the worker
+    # holding 8.3 GB afterwards (macOS keeps freed large blocks cached) — the
+    # first half of a 19.3 GB geometry peak the memory guard killed. On MPS:
+    # 1.3 s, and 2.2 GB once its cache is emptied (MEASURED 2026-11-28, M5 Pro,
+    # cutout_mem.py). The model goes back to the device it came from.
+    model = pipeline.rembg_model
+    home = getattr(model, "_device", "cpu")
+    device = "mps" if torch.backends.mps.is_available() else str(pipeline.device)
+    model.to(device)
+    try:
+        return model(rgb)
+    finally:
+        model.to(home)
+        if device == "mps":
+            torch.mps.empty_cache()
 
 
 def run_one(pipeline, args) -> None:
@@ -1281,8 +1528,21 @@ def run_one(pipeline, args) -> None:
     imgs = [PILImage.open(p) for p in args.image]
     if len(imgs) > 1:
         progress("geometry", f"Conditioning on {len(imgs)} images…")
-    tex_params = {} if args.texture else {"steps": 1}
+    # Full colour sampling also when the colours are only KEPT (a refine stage
+    # follows and may need them): 11 more steps, ~3 s at 512.
+    tex_params = {} if (args.texture or args.keep_colours) else {"steps": 1}
     t_gen = time.time()
+    # THE CUT-OUT, KEPT. The refine stage (Hi3D) conditions on the same picture
+    # and does no background removal of its own, and the texture stage paints
+    # from it — so the object as TRELLIS saw it is saved beside the mesh, WITH
+    # its alpha (Hi3D frames by the alpha and composites over white; TRELLIS's
+    # own preprocess flattens onto black). The single-image run is handed that
+    # RGBA cut, which `preprocess_image` takes as-is instead of matting again.
+    cutout = cut_out(pipeline, imgs[0])
+    try:
+        cutout.save(out_dir / "cutout.png")
+    except Exception as err:  # noqa: BLE001 — a missing cut-out is not a failed run
+        progress("geometry", f"could not save the cut-out ({err})")
     try:
         # Multiple images → multi-image conditioning when the pipeline supports
         # it (upstream `run_multi_image`); otherwise fall back to the first view.
@@ -1295,7 +1555,7 @@ def run_one(pipeline, args) -> None:
             )
         else:
             outputs = pipeline.run(
-                imgs[0],
+                cutout,
                 seed=args.seed,
                 pipeline_type=args.pipeline_type,
                 tex_slat_sampler_params=tex_params,
@@ -1306,6 +1566,10 @@ def run_one(pipeline, args) -> None:
             raise WorkerFailure(WATCHDOG_HELP) from err
         raise
     mesh_out = outputs[0] if isinstance(outputs, list) else outputs
+    # The rest of this job is CPU work on the mesh (weld, preview, bake): the
+    # MLX models are done. MEASURED at 1024 cascade: 12.7 GB of them stayed
+    # resident while the clean-up and preview took the worker to 20.4 GB.
+    release_pipeline_weights(pipeline)
 
     # Weld + de-speck ONCE, then hand the same surface to every consumer. Doing
     # it per-export cost a MEASURED 87s on a 512 run (206s vs 119s) for three
@@ -1335,6 +1599,11 @@ def run_one(pipeline, args) -> None:
         f"Geometry done — {n_verts:,} vertices / {n_faces:,} triangles in {time.time() - t_gen:.0f}s",
     )
 
+    if args.keep_colours and not args.texture and getattr(mesh_out, "attrs", None) is not None:
+        # Kept, not baked: the refine stage's texture pass falls back to these
+        # when the refined surface is too big to paint from the picture.
+        save_voxels(mesh_out, out_dir / "voxels.npz")
+
     if args.texture and getattr(mesh_out, "attrs", None) is not None:
         # Bake-time tqdm loops (simplify/xatlas inside o_voxel) carry no
         # recognizable desc — route them to the texture stage from here on so
@@ -1344,6 +1613,7 @@ def run_one(pipeline, args) -> None:
         # Keep the colour field beside the result so the Texture stage can
         # re-bake this asset later without regenerating it.
         save_voxels(mesh_out, out_dir / "voxels.npz")
+        release_pipeline_weights(pipeline)
         bake_textures(
             volume_of(mesh_out), clean_verts, clean_faces, model_path,
             args.texture_size, args.bake_faces, args.finish,
@@ -1380,6 +1650,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     ap.add_argument("--mesh")
     ap.add_argument("--voxels")
+    # Geometry without a bake, but with TRELLIS's colour volume saved beside it
+    # (voxels.npz) for a later stage to fall back to.
+    ap.add_argument("--keep-colours", action="store_true")
     ap.add_argument("--bake-faces", type=int, default=0)
     # What the bake writes: the painted colour alone, or the full PBR material.
     ap.add_argument("--finish", choices=["color", "pbr"], default="pbr")
@@ -1407,6 +1680,8 @@ def _serve(ap: argparse.ArgumentParser) -> None:
             emit(event="error", message=f"bad request: {err}")
             emit(event="job-done")
             continue
+        if getattr(pipeline, "weights_released", False):
+            pipeline = load_pipeline()
         try:
             run_one(pipeline, args)
         except WorkerFailure:

@@ -54,6 +54,8 @@ export interface AudioJobParams {
   readonly refAudio?: string;
   /** Transcript of {@link refAudio}, for clone models that want it. */
   readonly refText?: string;
+  /** A recording to clean (the voice isolator), instead of text to read. */
+  readonly isolateFrom?: string;
   /** One per candidate. */
   readonly seeds: readonly number[];
 }
@@ -104,8 +106,8 @@ export function buildAudioJob(
   if (model.backend === 'mlx-audio') {
     /*
      * SPEECH. `mlxAudioModel` is the RESOLVED repo, which is not always the
-     * provenance repo — Kokoro's card is `hexgrad/Kokoro-82M` while mlx-audio
-     * must load `prince-canuma/Kokoro-82M`. Falling back to `repo` when the
+     * provenance repo — CustomVoice's card is `Qwen/Qwen3-TTS-12Hz-1.7B-
+     * CustomVoice` while mlx-audio loads mlx-community's 8-bit conversion. Falling back to `repo` when the
      * catalogue has not resolved one keeps entries that happen to agree working,
      * without inventing a value for the ones that do not.
      */
@@ -119,7 +121,11 @@ export function buildAudioJob(
       mlxAudioModel: resolved,
       seeds: params.seeds,
       audioFormat: 'wav',
-      ...(params.voice !== undefined ? { voice: params.voice } : {}),
+      ...(params.voice !== undefined
+        ? { voice: params.voice }
+        : params.refAudio === undefined && DEFAULT_SPEAKER[model.id] !== undefined
+          ? { voice: DEFAULT_SPEAKER[model.id] }
+          : {}),
       ...(params.speed !== undefined ? { speed: params.speed } : {}),
       ...(params.lang !== undefined ? { lang: params.lang } : {}),
       ...(params.steps !== undefined ? { steps: params.steps } : {}),
@@ -129,6 +135,7 @@ export function buildAudioJob(
       ...(params.refAudio !== undefined && params.refText !== undefined
         ? { refText: params.refText }
         : {}),
+      ...(params.isolateFrom !== undefined ? { isolateFrom: params.isolateFrom } : {}),
     };
     return {
       id: jobId,
@@ -184,14 +191,38 @@ export function audioOutputName(kind: AudioKind, prompt: string): string {
   return base.length > 0 ? base : fallback;
 }
 
-/** The default catalogue model for a kind, from the models actually present. */
+/** Speech models that copy a voice from a clip, best first. */
+export const CLONE_SPEECH_MODELS = ['qwen3-tts-1.7b', 'qwen3-tts-0.6b', 'moss-ttsd-8b'] as const;
+/** The model the named, built-in voices belong to (Qwen3-TTS CustomVoice). */
+export const PRESET_SPEECH_MODEL = 'qwen3-tts-voices';
+/** Cleans a recording (keeps the voice); not a reader, so never a speech default. */
+export const VOICE_ISOLATOR_MODEL = 'voice-isolator';
+/**
+ * The speaker a preset model reads in when none was asked for. CustomVoice
+ * refuses a request without one; Aiden is its native American English voice.
+ */
+const DEFAULT_SPEAKER: Readonly<Record<string, string>> = { [PRESET_SPEECH_MODEL]: 'aiden' };
+
+/**
+ * The default catalogue model for a kind, from the models actually present.
+ * Speech follows the voice: a clip to copy needs a model that clones (the
+ * Base checkpoints, which read nothing else well), anything else is read by
+ * the built-in voices' model.
+ */
 export function defaultAudioModel(
   kind: AudioKind,
   models: readonly ModalityModel[],
+  opts: { readonly cloning?: boolean } = {},
 ): ModalityModel | undefined {
   const audio = models.filter((m) => m.modality === 'audio');
   if (kind === 'speech') {
-    const speech = audio.filter((m) => m.backend === 'mlx-audio');
+    const speech = audio.filter((m) => m.backend === 'mlx-audio' && m.id !== VOICE_ISOLATOR_MODEL);
+    const order: readonly string[] =
+      opts.cloning === true ? CLONE_SPEECH_MODELS : [PRESET_SPEECH_MODEL, ...CLONE_SPEECH_MODELS];
+    for (const id of order) {
+      const hit = speech.find((m) => m.id === id);
+      if (hit !== undefined) return hit;
+    }
     return speech.find((m) => m.recommended === true) ?? speech[0];
   }
   /*

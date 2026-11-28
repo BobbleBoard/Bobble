@@ -10,15 +10,10 @@ launch, nothing unexpected is installed, and nothing is compiled on the Mac.
 | env | runs | lean what |
 | --- | --- | --- |
 | `image` | FLUX.2 klein | mflux 0.18.0 rebuilt by `../mflux-lean/` |
-| `image-qwen21` | Qwen-Image 2.1 (draws and edits), and `qwen21_export.py` converting it | mflux 0.24.0, same lean step; Pillow 13 (0.24 requires it) |
-| `image-qwen21-turbo` | Qwen-Image 2.1 Turbo | mflux 0.23.0, same lean step |
+| `image-qwen21` | Qwen-Image 2.1 and its Turbo (draws, edits), and `qwen21_export.py` converting both | mflux 0.24.0, same lean step; Pillow 13 (0.24 requires it) |
 | `audio` | Qwen3-TTS, MOSS-TTSD (mlx-audio 0.4.5) | no `sounddevice` |
-| `audio-kokoro` | Kokoro | no `sounddevice`, no `spacy-curated-transformers` / torch; spaCy's `en_core_web_sm` locked in |
+| `audio-isolator` | the voice isolator (inworld-voice-isolation 1.0.0) | PyTorch kept: it is the isolator's runtime |
 | `design` | the Ming design models (mlx-vlm wheel) | locked as measured (resolution of 2026-09-24) |
-
-`../../../gen3d-engine/prebuilt/darwin-arm64/mflux.lock.txt` is the same thing for
-the 3D engine's Mage-Flow venv (image hop and `edit_image`), installed by its
-`engine/envs.py`.
 
 ## What was taken out, and why it is safe
 
@@ -29,10 +24,8 @@ requirements) and from its lock:
 | --- | --- | --- |
 | image | 72 packages, 1129 MB | 43, 330 MB |
 | image-qwen21 (mflux 0.24.0) | 60, 1144 MB | 43, 407 MB |
-| image-qwen21-turbo (mflux 0.23.0) | 60, 1199 MB | 43, 407 MB |
 | Mage-Flow (3D engine) | 72, 1130 MB | 43, 331 MB |
 | audio | 44, 448 MB | 43, 446 MB |
-| audio-kokoro | 97, 1192 MB | 89, 584 MB |
 | design | 54, 577 MB | 54, 577 MB |
 | 3D sidecar (`uv run`) | 13, 16 MB, only huggingface_hub pinned | 13, 16 MB, every package pinned |
 
@@ -71,5 +64,5 @@ requirements) and from its lock:
   checks the imports, not the version.
 - **sounddevice** (PortAudio) is only for `--play`; worker.py's
   `_without_playback` satisfies mlx-audio's import with a stand-in.
-- **spacy-curated-transformers** serves spaCy's transformer pipelines and pulls
-  torch; Kokoro's G2P loads `en_core_web_sm` (tok2vec + tagger).
+- **spacy-curated-transformers** (Kokoro's env, removed 2026-11-28 with Kokoro
+  itself) served spaCy's transformer pipelines and pulled torch.

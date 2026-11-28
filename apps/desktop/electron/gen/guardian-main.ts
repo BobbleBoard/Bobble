@@ -120,7 +120,12 @@ export interface GuardianMainOptions {
 
 export interface GuardianMain {
   /** Admission: may a heavy job of this footprint start right now? */
-  readonly admit: (footprintGB?: number) => { ok: boolean; reason?: string; never?: boolean };
+  /** `measuredPeak`: the footprint is a job's measured peak — admitted on it
+   * alone, without headroom or the reserve (the 3D chain; see `fits`). */
+  readonly admit: (
+    footprintGB?: number,
+    opts?: { readonly measuredPeak?: boolean },
+  ) => { ok: boolean; reason?: string; never?: boolean };
   readonly verdict: () => GuardianVerdict;
   readonly stop: () => void;
   /** For diagnostics and the probe: the last reading's free fraction. */
@@ -369,13 +374,20 @@ export function startGuardian(opts: GuardianMainOptions): GuardianMain {
   guardian.start();
 
   return {
-    admit: (footprintGB) => {
+    admit: (footprintGB, how) => {
       const verdict = guardian.verdict();
-      const reserveGB = opts.reserveGB() ?? defaultReserveGB(TOTAL_GB);
+      const measuredPeak = how?.measuredPeak === true;
+      const reserveGB = measuredPeak ? 0 : (opts.reserveGB() ?? defaultReserveGB(TOTAL_GB));
       // A job that could not fit on this Mac at all is refused before any
       // reading is consulted — that answer does not depend on one.
       if (footprintGB !== undefined) {
-        const ever = fits({ footprintGB, totalGB: TOTAL_GB, freeFraction: undefined, reserveGB });
+        const ever = fits({
+          footprintGB,
+          totalGB: TOTAL_GB,
+          freeFraction: undefined,
+          reserveGB,
+          measuredPeak,
+        });
         if (ever.never === true) return { ok: false, reason: ever.reason, never: true };
       }
       // At the wall nothing starts, whatever its size — and nothing while
@@ -393,6 +405,7 @@ export function startGuardian(opts: GuardianMainOptions): GuardianMain {
         totalGB: TOTAL_GB,
         freeFraction: reading?.memoryFree,
         reserveGB,
+        measuredPeak,
       });
       if (fit.ok) return { ok: true };
       return { ok: false, reason: fit.reason, ...(fit.never === true ? { never: true } : {}) };

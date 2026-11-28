@@ -10,11 +10,9 @@
  *
  * WHICH ENGINE. The same `gen:generate` the Image Studio's Edit runs — the
  * picture as `inputImage`, the typed words as the prompt, a named strength —
- * rather than the agent's `edit_image` (Mage-Flow-Edit on the Bobble 3D
- * engine). That engine is an optional module most Macs do not have (this one
- * does not: its install stamps are empty), while the image module is the one
- * the studio already needs, and it streams step progress into the same waiting
- * card. One edit in the app, with one queue, one heavy gate and one cancel.
+ * — Qwen-Image 2.1, the same model the agents' `edit_image` and the 3D
+ * studio's Image panel edit with since 2026-11-27 — and it streams step
+ * progress into the same waiting card. One edit in the app, with one queue, one heavy gate and one cancel.
  */
 import { create } from 'zustand';
 import type { GenSurfacePayload } from '../../electron/gen/gen-ipc-contract';

@@ -40,6 +40,8 @@ def test_env_present_covers_every_env():
         "meshtools_python",
         "autoremesher_cli",
         "has_skintokens",
+        "hi3d_python",
+        "hi3d_runtime_dir",
     ):
         setattr(r, name, MagicMock(return_value=MagicMock(exists=lambda: False)))
     r.has_skintokens = MagicMock(return_value=False)

@@ -265,14 +265,13 @@ describe('minUnifiedMemoryGB hint', () => {
 });
 
 describe('speech: Qwen3-TTS, with MOSS-TTSD for dialogue', () => {
-  it('the mlx-audio rows are Qwen3-TTS 1.7B and 0.6B, Kokoro and MOSS-TTSD 8B, all active', () => {
-    // Kokoro stays for now: the Audio studio's built-in voices are Kokoro's, and
-    // the Qwen3-TTS rows here are the Base models, which only clone a voice.
+  it('the mlx-audio rows are Qwen3-TTS (clone + voices), the isolator and MOSS-TTSD 8B', () => {
     const rows = modelsForModality('audio').filter((m) => m.backend === 'mlx-audio');
     expect(rows.map((m) => m.id)).toEqual([
       'qwen3-tts-1.7b',
       'qwen3-tts-0.6b',
-      'kokoro-82m',
+      'qwen3-tts-voices',
+      'voice-isolator',
       'moss-ttsd-8b',
     ]);
     for (const m of rows) {
@@ -285,11 +284,24 @@ describe('speech: Qwen3-TTS, with MOSS-TTSD for dialogue', () => {
     expect(getModel('qwen3-tts-1.7b')?.commercialUse).toBe(true);
   });
 
-  it('Kokoro keeps its provenance repo but loads --model from prince-canuma (in its own env)', () => {
-    const k = getModel('kokoro-82m');
-    expect(k?.repo).toBe('hexgrad/Kokoro-82M');
-    expect(k?.mlxAudioModel).toBe('prince-canuma/Kokoro-82M');
-    expect(k?.workerEnv).toBe('audio-kokoro'); // misaki[en] + en_core_web_sm
+  it('the voice isolator runs in its own locked env, Apache, on the audio worker', () => {
+    const v = getModel('voice-isolator');
+    expect(v?.workerEnv).toBe('audio-isolator');
+    expect(v?.license).toBe('apache-2.0');
+  });
+
+  it('the built-in voices load the 8-bit CustomVoice conversion (Q8 under 4B)', () => {
+    const v = getModel('qwen3-tts-voices');
+    expect(v?.repo).toBe('Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice');
+    expect(v?.mlxAudioModel).toBe('mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit');
+    expect(v?.commercialUse).toBe(true);
+  });
+
+  it('Kokoro is gone: the built-in voices are Qwen3-TTS CustomVoice (2026-11-28)', () => {
+    expect(getModel('kokoro-82m')).toBeUndefined();
+    const v = getModel('qwen3-tts-voices');
+    expect(v?.repo).toBe('Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice');
+    expect(v?.mlxAudioModel).toBe('mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit');
   });
 });
 
@@ -444,19 +456,29 @@ describe('previewCostGB', () => {
   });
 });
 
-describe('Qwen-Image 2.1 Turbo, on the mflux release it needs', () => {
+describe('Qwen-Image 2.1 Turbo, made on this Mac like the default', () => {
   const turbo = getModel('qwen-image-2.1-turbo');
+  const qwen = getModel('qwen-image-2.1');
 
-  it('runs on mflux 0.23.0 from PyPI with Pillow held below 13, not on the pin', () => {
-    expect(turbo?.mflux?.version).toBe('0.23.0');
-    expect(turbo?.mflux && mfluxRequirement(turbo.mflux)).toBe('mflux==0.23.0');
-    // Its own env: mflux 0.23 with Pillow below 13 (python/locks/image-qwen21-turbo).
-    expect(turbo?.workerEnv).toBe('image-qwen21-turbo');
+  it('runs in the default’s env on mflux 0.24.0', () => {
+    expect(turbo?.mflux?.version).toBe('0.24.0');
+    expect(turbo?.workerEnv).toBe('image-qwen21');
+    expect(turbo?.workerEnv).toBe(qwen?.workerEnv);
   });
 
-  it('loads OsaurusAI’s 4-bit mflux save as the turbo base model, 8 steps, no previews', () => {
+  it('is converted from the official release with the default’s recipe (te8: DiT 4-bit, encoder 8-bit)', () => {
+    const prepared = turbo?.mflux?.prepared;
+    expect(prepared?.from).toBe('Qwen/Qwen-Image-2.1-Turbo');
+    expect(prepared?.script).toBe(qwen?.mflux?.prepared?.script);
+    expect(prepared?.bits).toBe(4);
+    expect(prepared?.folder).toBe('qwen-image-2.1-turbo-mflux-4bit-te8');
+    expect(prepared?.patterns).toEqual(qwen?.mflux?.prepared?.patterns);
+    // A made model loads from its folder, not a repo.
+    expect(turbo?.mflux?.model).toBeUndefined();
+  });
+
+  it('draws with the turbo base model, 8 steps, no previews', () => {
     expect(turbo?.mflux?.command).toBe('mflux-generate-qwen-2.1');
-    expect(turbo?.mflux?.model).toBe('OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit');
     expect(turbo?.mflux?.baseModel).toBe('qwen-image-2.1-turbo');
     expect(turbo?.defaultSteps).toBe(8);
     expect(turbo?.previews).toBe(false);
@@ -465,7 +487,7 @@ describe('Qwen-Image 2.1 Turbo, on the mflux release it needs', () => {
 
   it('leaves every other mflux model on the pin', () => {
     for (const m of modelsForModality('image')) {
-      // Turbo needs 0.23; the default needs 0.24 for its editing.
+      // Both Qwen-Image 2.1 rows need 0.24 (the default for its editing).
       if (m.mflux !== undefined && m.id !== 'qwen-image-2.1-turbo' && m.id !== 'qwen-image-2.1') {
         expect(mfluxRequirement(m.mflux)).toBeUndefined();
       }

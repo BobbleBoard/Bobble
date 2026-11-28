@@ -10,7 +10,7 @@
  *
  * WHAT IS REAL, decided from what electron/gen can do today:
  *
- *   real      speech (built-in voices on Kokoro, cloned voices on a clone
+ *   real      speech (built-in voices on Qwen3-TTS CustomVoice, cloned voices on a clone
  *             model, pace, takes) · music and effects (Stable Audio, length,
  *             takes, the enhancer) · re-reading one sentence (one run for
  *             that sentence, spliced in) · words added at the end (read and
@@ -46,7 +46,7 @@ export function settingsLabel(kind: SoundKind): string {
 
 // ── the rail ──────────────────────────────────────────────────────────────
 
-export type AudioToolId = 'select' | 'pin' | 'trim' | 'split' | 'presets';
+export type AudioToolId = 'select' | 'pin' | 'trim' | 'split' | 'isolate' | 'presets';
 
 export interface AudioRailTool {
   readonly id: AudioToolId;
@@ -54,12 +54,18 @@ export interface AudioRailTool {
   readonly key: string;
 }
 
-/** Five tools: four that work on the take, then the air, then Presets. */
+/**
+ * Six tools: five that work on the take, then the air, then Presets. Isolate
+ * voice (the user, 2026-11-27: the voice isolator "needs to be a tool in the
+ * audio workspace") keeps the speaking voice and removes everything else, as
+ * a new version of the take.
+ */
 export const AUDIO_RAIL: readonly (AudioRailTool | 'gap')[] = [
   { id: 'select', label: 'Select', key: 'V' },
   { id: 'pin', label: 'Pin a change', key: 'C' },
   { id: 'trim', label: 'Trim', key: 'R' },
   { id: 'split', label: 'Split', key: 'S' },
+  { id: 'isolate', label: 'Isolate voice', key: 'I' },
   'gap',
   { id: 'presets', label: 'Presets', key: 'P' },
 ];
@@ -149,13 +155,22 @@ export interface Voice {
   readonly clip?: string;
 }
 
-/** The Kokoro voices the design lists, with what each sounds like. */
+/**
+ * The built-in voices: Qwen3-TTS CustomVoice's named speakers, with what each
+ * sounds like (the model card's words) and the language each speaks natively.
+ * Every one can read any of the model's ten languages; English listeners will
+ * hear Ryan and Aiden as native.
+ */
 export const BUILT_IN_VOICES: readonly Voice[] = [
-  { id: 'af_heart', name: 'Heart', note: 'Warm, American' },
-  { id: 'af_bella', name: 'Bella', note: 'Bright, American' },
-  { id: 'am_michael', name: 'Michael', note: 'Calm, American' },
-  { id: 'bf_emma', name: 'Emma', note: 'British' },
-  { id: 'bm_george', name: 'George', note: 'British' },
+  { id: 'aiden', name: 'Aiden', note: 'Sunny, American' },
+  { id: 'ryan', name: 'Ryan', note: 'Dynamic, rhythmic' },
+  { id: 'serena', name: 'Serena', note: 'Warm, gentle' },
+  { id: 'vivian', name: 'Vivian', note: 'Bright, a little edgy' },
+  { id: 'sohee', name: 'Sohee', note: 'Warm, Korean' },
+  { id: 'ono_anna', name: 'Ono Anna', note: 'Playful, Japanese' },
+  { id: 'uncle_fu', name: 'Uncle Fu', note: 'Low, mellow' },
+  { id: 'dylan', name: 'Dylan', note: 'Clear, Beijing' },
+  { id: 'eric', name: 'Eric', note: 'Husky, Chengdu' },
 ];
 
 export const PACES = [
@@ -168,11 +183,11 @@ export function paceLabel(speed: number): string {
   return `${PACES.find((p) => p.value === speed)?.label ?? 'Normal'} pace`;
 }
 
-/** Speech models that copy a voice from a clip, best first. */
+/** Speech models that copy a voice from a clip, best first (audio-dispatch's order). */
 export const CLONE_MODELS = ['qwen3-tts-1.7b', 'qwen3-tts-0.6b', 'moss-ttsd-8b'] as const;
 
-/** The model the built-in voices belong to. */
-export const PRESET_VOICE_MODEL = 'kokoro-82m';
+/** The model the built-in voices belong to (Qwen3-TTS CustomVoice). */
+export const PRESET_VOICE_MODEL = 'qwen3-tts-voices';
 
 interface CatalogLike {
   readonly id: string;
@@ -180,12 +195,17 @@ interface CatalogLike {
   readonly reserved?: boolean;
 }
 
+/** Cleans a recording rather than reading text: never a speech model. */
+export const VOICE_ISOLATOR_MODEL = 'voice-isolator';
+
 function speechModels(catalog: readonly CatalogLike[]): CatalogLike[] {
-  return catalog.filter((m) => m.backend === 'mlx-audio' && m.reserved !== true);
+  return catalog.filter(
+    (m) => m.backend === 'mlx-audio' && m.reserved !== true && m.id !== VOICE_ISOLATOR_MODEL,
+  );
 }
 
 /**
- * THE MODEL FOLLOWS THE VOICE. A built-in voice is Kokoro's; one of Your
+ * THE MODEL FOLLOWS THE VOICE. A built-in voice is CustomVoice's; one of Your
  * voices needs a model that can clone. A model the person chose wins. Empty
  * when nothing here can read that voice.
  */
@@ -202,11 +222,6 @@ export function speechModelFor(
   }
   if (runnable.some((m) => m.id === PRESET_VOICE_MODEL)) return PRESET_VOICE_MODEL;
   return runnable[0]?.id ?? '';
-}
-
-/** Kokoro reads the same way every time, so asking it for takes makes copies. */
-export function readsTheSameEveryTime(model: string): boolean {
-  return model === PRESET_VOICE_MODEL;
 }
 
 // ── music ─────────────────────────────────────────────────────────────────

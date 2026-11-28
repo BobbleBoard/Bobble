@@ -42,9 +42,8 @@ def preview(stage: str, data_uri: str, step: int, total: int, width: int, height
     it off disk is what makes that guarantee cheap to hold: there is no file for
     anything downstream to find.
 
-    Sized for that role — see mlx_image_worker's PREVIEW_MAX_PX: a 256px JPEG
-    frame MEASURED at 12-17 KB (~23 KB base64), against 1.4-2.1 MB for the
-    full-resolution PNG of the same step.
+    Sized for that role: a 256px JPEG frame MEASURED at 12-17 KB (~23 KB
+    base64), against 1.4-2.1 MB for the full-resolution PNG of the same step.
     """
     emit(
         event="preview",

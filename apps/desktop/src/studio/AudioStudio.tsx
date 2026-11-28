@@ -37,6 +37,7 @@ import { ModuleCard } from '../media/ModuleCard';
 import { useGenStore } from '../state/gen-store';
 import { chatOrder } from '../state/studio-runs';
 import { AudioEditor } from './editor/audio/AudioEditor';
+import { BUILT_IN_VOICES } from './editor/audio/audio-model';
 import { RunHeader, StudioJob } from './StudioRun';
 import {
   Knob,
@@ -76,13 +77,7 @@ const MODES: readonly { id: Mode; label: string }[] = [
  */
 const VOICES = [
   { value: '', label: 'Default' },
-  { value: 'af_heart', label: 'Heart (warm)' },
-  { value: 'af_bella', label: 'Bella' },
-  { value: 'af_nicole', label: 'Nicole (soft)' },
-  { value: 'am_michael', label: 'Michael' },
-  { value: 'am_adam', label: 'Adam' },
-  { value: 'bf_emma', label: 'Emma (British)' },
-  { value: 'bm_george', label: 'George (British)' },
+  ...BUILT_IN_VOICES.map((v) => ({ value: v.id, label: `${v.name} (${v.note.toLowerCase()})` })),
 ] as const;
 
 const LENGTHS_MUSIC = [
@@ -259,7 +254,7 @@ function AudioSimple(): JSX.Element {
   };
 
   /* Takes from another mode under this mode's composer are somebody else's work:
-     Kokoro's reading is not a candidate door slam. The list filters with the
+     a reading is not a candidate door slam. The list filters with the
      mode rather than carrying everything forever. */
   const shown = useMemo(() => runs.filter((r) => r.items.length > 0), [runs]);
 
@@ -398,8 +393,8 @@ function AudioSimple(): JSX.Element {
               value={mode}
               onChange={(next) => {
                 setMode(next);
-                // A model chosen for one mode cannot serve another — Kokoro is
-                // not going to make a door slam — so the pick resets with the
+                // A model chosen for one mode cannot serve another — a voice
+                // model is not going to make a door slam — so the pick resets with the
                 // mode rather than silently failing on the next run.
                 setModel('');
                 setSeconds(undefined);

@@ -764,7 +764,12 @@ export function registerAudioTools(pi: ExtensionAPI, options: GenToolsOptions): 
       `narration, dialogue and read-alouds. Available models: ${SPEECH_MODEL_IDS.join(', ')}.`,
     'Read text aloud on-device, optionally cloning a voice',
     {
-      voice: Type.Optional(Type.String({ description: 'Preset voice id (e.g. "af_heart").' })),
+      voice: Type.Optional(
+        Type.String({
+          description:
+            'Built-in voice: aiden, ryan (English), serena, vivian, uncle_fu, dylan, eric (Chinese), ono_anna (Japanese), sohee (Korean). Each reads any language.',
+        }),
+      ),
       speed: Type.Optional(Type.Number({ description: 'Speaking rate. 1.0 is normal.' })),
       lang: Type.Optional(
         Type.String({ description: 'Language code (e.g. "a" = American English).' }),

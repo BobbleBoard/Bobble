@@ -100,6 +100,12 @@ export interface GenerateImageParams {
    * image after step count was unreachable.
    */
   readonly guidance?: number;
+  /**
+   * Read the picture back and redraw it (a new seed, at most twice) when a
+   * quoted word in the prompt is not painted right. On by default for a single
+   * fresh picture; `false` keeps the first draw whatever it says.
+   */
+  readonly textCheck?: boolean;
   readonly negativePrompt?: string;
   /**
    * An existing picture to work FROM, and how far to travel from it (0..1).
@@ -177,7 +183,7 @@ export interface GenerateAudioParams {
   readonly seconds?: number;
   /** Diffusion steps, where the model has them. */
   readonly steps?: number;
-  /** Preset voice, speech only (e.g. `af_heart`). */
+  /** Built-in voice, speech only (a CustomVoice speaker, e.g. `aiden`). */
   readonly voice?: string;
   /** Speaking rate, speech only. */
   readonly speed?: number;
@@ -191,6 +197,12 @@ export interface GenerateAudioParams {
   readonly refAudio?: string;
   /** Transcript of {@link refAudio}, for clone models that want it. */
   readonly refText?: string;
+  /**
+   * Absolute path of a RECORDING TO CLEAN: the voice isolator keeps its voice
+   * and removes everything else, and `prompt` is unused (send ''). Implies the
+   * `voice-isolator` model.
+   */
+  readonly isolateFrom?: string;
   /** Base RNG seed. */
   readonly seed?: number;
   /** How many candidates to produce (distinct seeds). Default 1. */

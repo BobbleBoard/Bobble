@@ -9,11 +9,10 @@
  * engine's cache is recreated (a reset engine, a deleted `~/.cache/bobble/gen3d`
  * — The user's Mac since 2026-09-20), every byte is still on the shelves but the
  * engine sees none of it. Every 3D model reads "not downloaded", and Download
- * fetches again what is already on disk. For Mage-Flow it is worse: the old
- * `microsoft/Mage-Flow-*` copies on the shelves (35 GB on the user's Mac) come
- * from repos that were withdrawn, so without the link they are weights nobody
- * can use and nobody can download again (see gen3d-engine's
- * mage-flow-release.ts, whose `legacyRepos` honour those copies on disk).
+ * fetches again what is already on disk. A model whose release was withdrawn
+ * is worse off still: without the link its copy on the shelf is weights nobody
+ * can use and nobody can download again (the catalog's `legacyRepos` honour
+ * such copies on disk).
  *
  * So at boot, beside the migration, and for every repo the 3D engine's catalog
  * names — its current sources and the legacy ones it still honours:

@@ -53,7 +53,12 @@ const catalog = [
 const store = [
   stored({ id: 'gemma', source: 'llm', kind: 'text', dir: '/Users/user/Bobble/Models/LLM/gemma' }),
   stored({ id: 'mage', repo: 'Comfy-Org/Mage-Flow', name: 'Mage-Flow Turbo', kind: 'image' }),
-  stored({ id: 'kokoro', repo: 'hexgrad/Kokoro-82M', name: 'hexgrad--kokoro', kind: 'audio' }),
+  stored({
+    id: 'voices',
+    repo: 'Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice',
+    name: 'qwen--qwen3-tts-12hz-1.7b-customvoice',
+    kind: 'audio',
+  }),
   stored({ id: 't5', repo: 'city96/t5', name: 't5', kind: 'video', notes: 'Needed by LTX 2B' }),
   stored({ id: 'half', repo: 'org/half', kind: 'video', incomplete: true }),
 ];
@@ -66,7 +71,7 @@ describe('macModels', () => {
       'Qwen3.5 4B',
       'Gemma 4 E4B',
       'Mage-Flow Turbo',
-      'Kokoro',
+      'Qwen3-TTS 1.7B',
     ]);
   });
 
@@ -94,6 +99,6 @@ describe('macModels', () => {
     ).toEqual(['gemma']);
     expect(
       list.filter((m) => macMatches(m, 'audio', KIND_WORDS[m.kind])).map((m) => m.key),
-    ).toEqual(['kokoro']);
+    ).toEqual(['voices']);
   });
 });

@@ -126,8 +126,9 @@ export interface ModalityModel {
   readonly repo?: string;
   /**
    * The RESOLVED HF repo id passed to mlx-audio `--model` when it differs from the
-   * provenance {@link repo}. Kokoro's card is `hexgrad/Kokoro-82M` (provenance)
-   * but mlx-audio loads `prince-canuma/Kokoro-82M`. When omitted, the app resolves
+   * provenance {@link repo}. The built-in voices' card is
+   * `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` (provenance) but mlx-audio loads the
+   * 8-bit `mlx-community/…-CustomVoice-8bit`. When omitted, the app resolves
    * `--model` from `repo`. Only meaningful for `mlx-audio` backend entries.
    */
   readonly mlxAudioModel?: string;
@@ -176,9 +177,9 @@ export interface ModalityModel {
   /**
    * The module env this model runs in, when it is not its backend's
    * (worker-command `defaultWorkerEnv`): `image-qwen21` for Qwen-Image 2.1
-   * (mflux 0.24.0), `image-qwen21-turbo` for its Turbo (mflux 0.23.0),
-   * `audio-kokoro` for Kokoro's G2P (spaCy and its English model). Each env is
-   * one hashed lock (python/locks/).
+   * (mflux 0.24.0) and its Turbo,
+   * `audio-isolator` for the voice isolator (PyTorch). Each env is one hashed
+   * lock (python/locks/).
    */
   readonly workerEnv?: WorkerEnvId;
   /** mflux wiring (image phase-1 models only). */
@@ -457,18 +458,22 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
   },
   {
     /*
-     * QWEN-IMAGE 2.1 TURBO — the same model, distilled to 8 steps.
+     * QWEN-IMAGE 2.1 TURBO — the same model, distilled to 8 steps, made on this
+     * Mac the way the default is: the official release converted by
+     * qwen21_export.py (the DiT at 4 bits, the Qwen3-VL encoder at 8) in the
+     * default's own env (mflux 0.24.0), whose `qwen-image-2.1-turbo` base model
+     * reads the release's 8-node sigma schedule from model_index.json.
      *
-     * MEASURED 2026-10-16 (M5 Pro 24 GB, mflux 0.23.0, OsaurusAI's 4-bit mflux
-     * save, 1024², seed 7, the neon-sign/chalkboard prompt): 40 s at 8 steps
-     * with the sign's words exact, against the default's 95 s at 24. mflux's
-     * own `qwen-image-2.1-turbo` base model is new in 0.23.0, so this runs on
-     * that release (`version`), with Pillow held below 13: Pillow 13's lazy
-     * imports break mflux's `numbers._IntegralLike` use on Python 3.12–3.14.
+     * Why this build (the user, 2026-11-28): it spells as well as the default.
+     * MEASURED on 13 quoted-word prompts at 1024² (M5 Pro 24 GB, --low-ram,
+     * deliverables/image-text-2026-11-27): 12 of 13 first draws right by eye,
+     * 13 of 13 after the check-and-redraw loop, 38 s a draw at 6.0 GB of the
+     * machine. The OsaurusAI 4-bit save it replaces (4-bit encoder, mflux 0.23)
+     * also got 12 of 13 first, but painted "FOREAST" at all three seeds of one
+     * prompt — a systematic miss no redraw fixes.
      *
-     * As the worker runs it (`--low-ram`): 37 s at 1024², 6.5 GB of the
-     * machine — against the default's 97 s and 7.4 GB. Whether it becomes the
-     * default is the user's call; it is offered and recommended.
+     * The cost is the install: the 32.5 GB release is fetched once, converted
+     * (~13 GB kept) and removed, where the Osaurus save was a 12 GB download.
      */
     id: 'qwen-image-2.1-turbo',
     modality: 'image',
@@ -477,26 +482,44 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     repo: 'Qwen/Qwen-Image-2.1-Turbo',
     license: 'research-nc',
     commercialUse: false,
-    approxSizeGB: 10.6,
+    // What stays on disk after the conversion; the 32.5 GB fetched is transient.
+    approxSizeGB: 13,
     minUnifiedMemoryGB: 16,
     residentFloorGB: TURBO_FLOOR_GB,
     peakResidentGB: TURBO_PEAK_GB,
     runsLocally: true,
     heavy: true,
     recommended: true,
-    workerEnv: 'image-qwen21-turbo',
+    // The default's env: the same port and build (python/locks/image-qwen21).
+    workerEnv: 'image-qwen21',
     mflux: {
       kind: 'mflux',
+      // Draws only: the Turbo release is distilled for text-to-image.
       command: 'mflux-generate-qwen-2.1',
-      model: 'OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit',
       baseModel: 'qwen-image-2.1-turbo',
-      version: '0.23.0',
+      version: '0.24.0',
+      prepared: {
+        from: 'Qwen/Qwen-Image-2.1-Turbo',
+        patterns: [
+          'transformer/*',
+          'text_encoder/*',
+          'vae/*',
+          'processor/*',
+          'model_index.json',
+          'scheduler/*',
+        ],
+        folder: 'qwen-image-2.1-turbo-mflux-4bit-te8',
+        bits: 4,
+        script: 'qwen21_export.py',
+        downloadGB: 33,
+        sizeGB: 13,
+      },
     },
     defaultSteps: 8,
     // The same 64-channel VAE as the default: a decode per step is its cost again.
     previews: false,
     notes:
-      'Qwen-Image 2.1 distilled to 8 steps (OsaurusAI 4-bit mflux save) on mflux 0.23.0: 37 s/1024² with words in the picture exact, ~6.5 GB of the machine, against the default’s 97 s (MEASURED 2026-10-17, M5 Pro 24GB, --low-ram). Research licence: non-commercial.',
+      'Qwen-Image 2.1 distilled to 8 steps, converted on this Mac from the official release like the default (DiT 4-bit, Qwen3-VL encoder 8-bit, mflux 0.24): 38 s/1024², ~6 GB of the machine, 13 of 13 quoted-word prompts right after the redraw check (MEASURED 2026-11-28, M5 Pro 24GB, --low-ram). Research licence: non-commercial.',
   },
 
   // ---- AUDIO · TTS (mlx-audio fast-path: active, NOT ComfyUI) ------------
@@ -533,26 +556,57 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
       'Lighter default TTS: Apache, self-contained codec, 3s zero-shot voice clone (--ref_audio). MLX fast-path (mlx-audio 0.4.5 run_audio), NOT ComfyUI.',
   },
   {
-    id: 'kokoro-82m',
+    /*
+     * THE BUILT-IN VOICES (2026-11-27). Qwen3-TTS's CustomVoice checkpoint
+     * carries nine named speakers and takes a style instruction; the Base rows
+     * above only clone. It replaced Kokoro (removed 2026-11-28) as the Audio workspace's preset
+     * voices (the user: one current model per kind), on the same mlx-audio
+     * path: `--voice <speaker>` picks the speaker, `--instruct` the delivery.
+     * 8-bit for a 1.7B (the quant floor: under 4B is Q8).
+     */
+    id: 'qwen3-tts-voices',
     modality: 'audio',
-    label: 'Kokoro-82M',
+    label: 'Qwen3-TTS voices (1.7B)',
     backend: 'mlx-audio',
-    // Correction #7: provenance card is hexgrad/Kokoro-82M, but the resolved
-    // mlx-audio --model must be prince-canuma/Kokoro-82M, in the env with the
-    // misaki[en] G2P (without it the KokoroPipeline import fails) and spaCy's
-    // English model, locked (python/locks/audio-kokoro).
-    repo: 'hexgrad/Kokoro-82M',
-    mlxAudioModel: 'prince-canuma/Kokoro-82M',
+    repo: 'Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice',
+    mlxAudioModel: 'mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit',
     license: 'apache-2.0',
     commercialUse: true,
-    approxSizeGB: 0.3,
+    approxSizeGB: 3.1,
+    minUnifiedMemoryGB: 6,
+    runsLocally: true,
+    heavy: false,
+    recommended: true,
+    notes:
+      'Built-in voices: nine named speakers (Ryan, Aiden: English; Vivian, Serena, Uncle Fu, Dylan, Eric: Chinese; Ono Anna: Japanese; Sohee: Korean), each able to read any of its ten languages, plus a style instruction. Apache. MLX 8-bit (mlx-community), mlx-audio fast path.',
+  },
+  {
+    /*
+     * THE VOICE ISOLATOR (the user, 2026-11-27: "complete black magic… needs to
+     * be a tool in the audio workspace"). Inworld's model keeps the foreground
+     * voice and removes everything else — music, rooms, crowds, hum. Apache,
+     * 64M parameters, 48 kHz; PyTorch (Metal where torch's FFT matches the
+     * CPU's). It runs on the audio module's worker in an env of its own
+     * (`audio-isolator`, the one audio env with torch), so it needs no module
+     * of its own. Not a reader: the speech pickers leave it out (audio-dispatch
+     * VOICE_ISOLATOR_MODEL).
+     */
+    id: 'voice-isolator',
+    modality: 'audio',
+    label: 'Voice isolator',
+    backend: 'mlx-audio',
+    repo: 'inworld/voice-isolator',
+    mlxAudioModel: 'inworld/voice-isolator',
+    license: 'apache-2.0',
+    commercialUse: true,
+    approxSizeGB: 0.5,
     minUnifiedMemoryGB: 2,
     runsLocally: true,
     heavy: false,
     recommended: true,
-    workerEnv: 'audio-kokoro',
+    workerEnv: 'audio-isolator',
     notes:
-      'Fast TTS: tiny (0.3GB) narration presets (no clone), ~1500 words <1min [measured]. Resolved --model = prince-canuma/Kokoro-82M (its own env: misaki[en] + en_core_web_sm). MLX fast-path, NOT ComfyUI.',
+      'Voice isolation: keeps the speaking voice, removes music, noise and room (Inworld voice-isolator v1, offline model, 64M params, 48 kHz). Apache-2.0. PyTorch on Metal.',
   },
   {
     id: 'moss-ttsd-8b',

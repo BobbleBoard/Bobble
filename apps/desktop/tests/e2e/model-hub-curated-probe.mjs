@@ -350,12 +350,13 @@ try {
   await win.waitForTimeout(300);
   await win.click('[data-testid="filter-output-audio"]');
   await win.waitForTimeout(500);
-  // Kokoro is a one-build family too, so the row's own Quick Download is the
-  // control that starts it — the same bar, in the header rather than a child.
-  await win.click('[data-testid="family-quick-kokoro"]');
+  // The row's own Quick Download starts a family's default build — the same
+  // bar, in the header rather than a child (Kokoro, the old one-build example,
+  // was removed 2026-11-28).
+  await win.click('[data-testid="family-quick-qwen3-tts"]');
   await win.waitForTimeout(2500);
-  const rowBar = await box('[data-testid="family-quick-progress-kokoro"]');
-  const rowX = await box('[data-testid="family-quick-progress-kokoro-cancel"]');
+  const rowBar = await box('[data-testid="family-quick-progress-qwen3-tts"]');
+  const rowX = await box('[data-testid="family-quick-progress-qwen3-tts-cancel"]');
   const topBar = await box('[data-testid="topbar-downloads"]');
   console.log('row bar:', JSON.stringify(rowBar), 'row X:', JSON.stringify(rowX));
   console.log('top bar while a repo downloads:', JSON.stringify(topBar));

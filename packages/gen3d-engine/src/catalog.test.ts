@@ -3,6 +3,8 @@ import {
   autoremesherCli,
   detectInstalled,
   GEN3D_MODEL_SPECS,
+  hi3dSpec,
+  hi3dVariantFor,
   installStampPath,
   repoAttribution,
   specTotalBytes,
@@ -26,9 +28,8 @@ describe('catalog', () => {
       'cubepart',
       'dasheng-sfx',
       'fluid-1-cleanup',
+      'hi3d',
       'humanoid-rig',
-      'mageflow',
-      'mageflow-edit',
       'parakeet-asr',
       'qwen3-tts',
       'skintokens',
@@ -65,7 +66,7 @@ describe('catalog', () => {
     const present = new Set([installStampPath(cache, 'trellis2'), autoremesherCli(cache)]);
     const installed = detectInstalled((p) => present.has(p), cache);
     expect(installed.trellis2).toBe(true);
-    expect(installed.mageflow).toBe(false);
+    expect(installed.hi3d).toBe(false);
     expect(installed.cubepart).toBe(false);
     // Tools with nothing to download earn no stamp — probe what they need.
     expect(installed.autoremesher).toBe(true);
@@ -79,14 +80,14 @@ describe('catalog', () => {
 
   it('sidecar registry carries repos, mirrors and pipeline types', () => {
     const registry = toSidecarRegistry();
-    expect(registry.models).toHaveLength(12); // cube3d removed
+    // cube3d removed; hi3d added; both Mage-Flow models removed (2026-11-27).
+    expect(registry.models).toHaveLength(11);
     expect(registry.gatedMirrors['facebook/dinov3-vitl16-pretrain-lvd1689m']).toContain(
       'camenduru',
     );
     expect(registry.pipelineTypes.high).toBe('1536_cascade');
-    const mageflow = registry.models.find((m) => m.id === 'mageflow');
-    // Comfy-Org's transformer + VAE (8,576,589,816) + Qwen3-VL-4B (8,887,284,080).
-    expect(mageflow?.totalBytes).toBe(17_463_873_896);
+    // Pictures are the app's image model's now: no image model in the engine.
+    expect(registry.models.some((m) => m.id.startsWith('mageflow'))).toBe(false);
   });
 
   it('attributes a repo to its one model, and a shared one to nobody in particular', () => {
@@ -96,19 +97,12 @@ describe('catalog', () => {
       blurb: GEN3D_MODEL_SPECS.find((s) => s.id === 'trellis2')?.note,
       roles: ['geometry'],
     });
-    // The Mage-Flow text encoder is CubePart's prompt encoder too: a CubePart
-    // user must not be told it is "Mage-Flow Turbo".
-    expect(repoAttribution('Qwen/Qwen3-VL-4B-Instruct')).toEqual({
-      blurb: 'Shared by Mage-Flow Turbo, Mage-Flow Edit and CubePart.',
-      roles: ['image', 'segment'],
-    });
-    expect(repoAttribution('Comfy-Org/Mage-Flow')?.blurb).toBe(
-      'Shared by Mage-Flow Turbo and Mage-Flow Edit.',
-    );
-    expect(repoAttribution('Comfy-Org/Mage-Flow')?.label).toBeUndefined();
-    // The old microsoft/* copies on a shelf are still that model's weights.
-    expect(repoAttribution('microsoft/Mage-Flow-Edit-Turbo')?.label).toBe('Mage-Flow Edit');
-    expect(repoAttribution('microsoft/Mage-Flow-Turbo')?.label).toBe('Mage-Flow Turbo');
+    // A repo two models list is attributed to both: Hi3D and nothing else
+    // shares an encoder today, so a one-user repo keeps its model's card.
+    expect(repoAttribution('Qwen/Qwen3-VL-4B-Instruct')?.label).toBe('CubePart');
+    expect(repoAttribution('facebook/dinov2-large')?.label).toBe('Hi3D (surface refine)');
+    // Mage-Flow's repos belong to nothing in the engine any more.
+    expect(repoAttribution('Comfy-Org/Mage-Flow')).toBeUndefined();
     expect(repoAttribution('someone/unrelated')).toBeUndefined();
   });
 
@@ -116,7 +110,7 @@ describe('catalog', () => {
     // The sidecar JSON of every other model must not change shape (keys only
     // appear when set), or a Python side reading it strictly would break.
     const registry = toSidecarRegistry();
-    for (const m of registry.models.filter((x) => !x.id.startsWith('mageflow'))) {
+    for (const m of registry.models.filter((x) => x.id !== 'hi3d')) {
       expect(Object.keys(m).sort()).toEqual(['env', 'id', 'repos', 'totalBytes']);
       for (const r of m.repos) {
         expect(Object.keys(r).every((k) => ['repo', 'allowPatterns', 'bytes'].includes(k))).toBe(
@@ -124,5 +118,43 @@ describe('catalog', () => {
         );
       }
     }
+  });
+
+  it('gives Hi3D the w8a8 weights on the M5 family and int8 everywhere else', () => {
+    expect(hi3dVariantFor('Apple M5 Pro')).toBe('w8a8');
+    expect(hi3dVariantFor('Apple M5')).toBe('w8a8');
+    expect(hi3dVariantFor('Apple M4 Max')).toBe('int8');
+    expect(hi3dVariantFor('Apple M1')).toBe('int8');
+    expect(hi3dVariantFor('')).toBe('int8');
+  });
+
+  it('assembles exactly the folder the Hi3D runtime loads, from pinned blobs', () => {
+    for (const variant of ['w8a8', 'int8'] as const) {
+      const spec = hi3dSpec(variant);
+      expect(spec.role).toBe('refine');
+      expect(spec.env).toBe('hi3d');
+      const paths = (spec.layout ?? []).map((e) => e.path).sort();
+      expect(paths).toEqual(
+        [
+          'model_index.json',
+          `models/${variant}/transformer_1024.safetensors`,
+          `models/${variant}/transformer_512.safetensors`,
+          'scheduler/scheduler_config.json',
+          'transformer_1024/config.json',
+          'transformer_512/config.json',
+          'vae/config.json',
+          'vae/model.safetensors',
+        ].sort(),
+      );
+      // Every big file is pinned by content, so a changed upload fails loudly.
+      const pinned = spec.repos.flatMap((r) => (r.pinned ?? []).map((p) => p.path));
+      expect(pinned).toContain(`models/${variant}/transformer_512.safetensors`);
+      expect(pinned).toContain('vae/model.safetensors');
+      // The variant repo is the only one that differs between chips.
+      expect(spec.repos.map((r) => r.repo)).toContain(`devin-lai/Hi3Dv1.0-mlx-${variant}`);
+    }
+    // ~7.7 GB on an M5 (w8a8), ~7.5 GB elsewhere: encoders + VAE + two transformers.
+    expect(specTotalBytes(hi3dSpec('w8a8'))).toBe(7_663_337_802);
+    expect(specTotalBytes(hi3dSpec('int8'))).toBe(7_456_783_881);
   });
 });

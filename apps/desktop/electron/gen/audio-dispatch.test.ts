@@ -20,8 +20,8 @@ const seeds = [7];
 
 describe('speech jobs (the uv worker arm)', () => {
   it('fills the audio arm, not the comfy arm', () => {
-    const model = getModel('kokoro-82m');
-    if (model === undefined) throw new Error('kokoro-82m is missing from the catalogue');
+    const model = getModel('qwen3-tts-voices');
+    if (model === undefined) throw new Error('qwen3-tts-voices is missing from the catalogue');
     const job = buildAudioJob(
       model,
       { prompt: 'hello there', kind: 'speech', seeds },
@@ -36,14 +36,14 @@ describe('speech jobs (the uv worker arm)', () => {
 
   it('passes the RESOLVED mlx-audio repo, not the provenance one', () => {
     /*
-     * The catalogue's own correction: Kokoro's model card is hexgrad/Kokoro-82M
-     * but mlx-audio can only load prince-canuma/Kokoro-82M. Sending the card's
-     * repo is a load failure several seconds into the worker.
+     * The built-in voices' card is Qwen's CustomVoice repo; mlx-audio loads
+     * mlx-community's 8-bit build. Sending the card's repo would load the
+     * full-precision weights (or fail) several seconds into the worker.
      */
-    const model = getModel('kokoro-82m');
-    if (model === undefined) throw new Error('kokoro-82m is missing from the catalogue');
+    const model = getModel('qwen3-tts-voices');
+    if (model === undefined) throw new Error('qwen3-tts-voices is missing from the catalogue');
     const job = buildAudioJob(model, { prompt: 'x', kind: 'speech', seeds }, 'j', '/out');
-    expect(job.audio?.mlxAudioModel).toBe('prince-canuma/Kokoro-82M');
+    expect(job.audio?.mlxAudioModel).toBe('mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit');
     expect(job.audio?.mlxAudioModel).not.toBe(model.repo);
   });
 
@@ -74,8 +74,8 @@ describe('speech jobs (the uv worker arm)', () => {
   });
 
   it('seeds drive the candidate count', () => {
-    const model = getModel('kokoro-82m');
-    if (model === undefined) throw new Error('kokoro-82m is missing from the catalogue');
+    const model = getModel('qwen3-tts-voices');
+    if (model === undefined) throw new Error('qwen3-tts-voices is missing from the catalogue');
     const job = buildAudioJob(model, { prompt: 'x', kind: 'speech', seeds: [1, 2, 3] }, 'j', '/o');
     expect(job.audio?.seeds).toEqual([1, 2, 3]);
   });

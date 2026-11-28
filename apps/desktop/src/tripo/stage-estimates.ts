@@ -11,7 +11,7 @@
  * this machine (M5 Pro, 24 GB unified) rather than a guess, taken while
  * building and verifying each stage:
  *
- *   image (Mage-Flow, MLX 8-bit)         11 s
+ *   image (Qwen-Image 2.1 Turbo, 8 st.)  37 s   at 1024², the 4-bit mflux save
  *   generate 512  (geometry + texture)  204 s
  *   generate 1024 (geometry + texture)  462 s   (352 s geometry + 110 s bake)
  *   texture, re-bake from voxels        120 s   at a 4096 atlas
@@ -36,7 +36,7 @@
 
 /** Seconds, measured on the reference machine — see the file docstring. */
 const BASELINE_SECONDS: Readonly<Record<string, number>> = {
-  image: 11,
+  image: 37,
   'generate:low': 204,
   'generate:medium': 462,
   'generate:high': 1800,
