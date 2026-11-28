@@ -290,18 +290,17 @@ describe('speech: Qwen3-TTS, with MOSS-TTSD for dialogue', () => {
     expect(v?.license).toBe('apache-2.0');
   });
 
-  it('the built-in voices load the 8-bit CustomVoice conversion (Q8 under 4B)', () => {
+  it('the built-in voices load the 0.6B CustomVoice, 8-bit (the user’s pick; Q8 under 4B)', () => {
     const v = getModel('qwen3-tts-voices');
-    expect(v?.repo).toBe('Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice');
-    expect(v?.mlxAudioModel).toBe('mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit');
+    expect(v?.repo).toBe('Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice');
+    expect(v?.mlxAudioModel).toBe('mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit');
+    expect(v?.label).toContain('0.6B');
     expect(v?.commercialUse).toBe(true);
   });
 
   it('Kokoro is gone: the built-in voices are Qwen3-TTS CustomVoice (2026-11-28)', () => {
     expect(getModel('kokoro-82m')).toBeUndefined();
-    const v = getModel('qwen3-tts-voices');
-    expect(v?.repo).toBe('Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice');
-    expect(v?.mlxAudioModel).toBe('mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit');
+    expect(getModel('qwen3-tts-voices')?.repo).toContain('CustomVoice');
   });
 });
 

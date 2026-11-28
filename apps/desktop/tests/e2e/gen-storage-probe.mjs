@@ -152,7 +152,7 @@ const uvEnvsBefore = uvEnvLinks();
 const leakedBefore = new Set(
   [
     'RunPod/FLUX.2-klein-4B-mflux-4bit',
-    'mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit',
+    'mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit',
   ].filter((r) =>
     existsSync(path.join(REAL_HF, 'hub', `models--${r.replace('/', '--')}`, 'snapshots')),
   ),
@@ -312,7 +312,7 @@ try {
 
   for (const [repo, shelf] of [
     ['RunPod/FLUX.2-klein-4B-mflux-4bit', 'Image/Generation'],
-    ['mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit', 'Audio/Speech'],
+    ['mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit', 'Audio/Speech'],
   ]) {
     const e = hubEntry(repo);
     console.log(`hub ${repo}: ${JSON.stringify(e)}`);

@@ -17,8 +17,8 @@ describe('hubReposOf', () => {
     ]);
     expect(hubReposOf(model('qwen3-tts-1.7b'))).toEqual(['Qwen/Qwen3-TTS-12Hz-1.7B-Base']);
     expect(hubReposOf(model('qwen3-tts-voices'))).toEqual([
-      'mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit',
-      'Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice',
+      'mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit',
+      'Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice',
     ]);
   });
 
@@ -32,7 +32,7 @@ describe('hubReposOf', () => {
 describe('genWorkerHubShelves', () => {
   it('puts every voice repo on Audio/Speech, including the ones whose names say nothing', () => {
     const shelves = genWorkerHubShelves();
-    expect(shelves.get('mlx-community/qwen3-tts-12hz-1.7b-customvoice-8bit')?.shelf).toBe(
+    expect(shelves.get('mlx-community/qwen3-tts-12hz-0.6b-customvoice-8bit')?.shelf).toBe(
       'Audio/Speech',
     );
     expect(shelves.get('mlx-community/moss-tts-8b-8bit')?.shelf).toBe('Audio/Speech');

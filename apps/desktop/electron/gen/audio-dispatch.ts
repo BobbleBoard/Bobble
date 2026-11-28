@@ -106,7 +106,7 @@ export function buildAudioJob(
   if (model.backend === 'mlx-audio') {
     /*
      * SPEECH. `mlxAudioModel` is the RESOLVED repo, which is not always the
-     * provenance repo — CustomVoice's card is `Qwen/Qwen3-TTS-12Hz-1.7B-
+     * provenance repo — CustomVoice's card is `Qwen/Qwen3-TTS-12Hz-0.6B-
      * CustomVoice` while mlx-audio loads mlx-community's 8-bit conversion. Falling back to `repo` when the
      * catalogue has not resolved one keeps entries that happen to agree working,
      * without inventing a value for the ones that do not.
