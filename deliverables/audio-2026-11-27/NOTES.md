@@ -70,8 +70,14 @@ transcript is given (with it, mlx-audio skips its Whisper pass).
 - Higgs Audio 4B: non-commercial licence.
 - The Reddit thread could not be read (blocked to automated fetches).
 
+## In the app (headed, 2026-11-28)
+
+The Audio studio's default built-in voice (Qwen3-TTS 1.7B CustomVoice, 8-bit)
+read the test line in the app: 4.6 s of audio, transcribed word for word by
+Parakeet. Kokoro is removed (commit 66dee27b): catalogue row, locked env,
+recommended family.
+
 ## Open
 
-- Kokoro's removal waits for the CustomVoice presets to be heard in the app
-  itself (a headed run).
-- 0.6B vs 1.7B CustomVoice for the presets: a listening call.
+- 0.6B vs 1.7B CustomVoice for the presets: a listening call
+  (`listen/cv06-*` against `listen/cv17-*`).

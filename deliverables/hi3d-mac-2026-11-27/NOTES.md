@@ -70,3 +70,17 @@ against 37.2 s. Nothing gained; left off.
   inside the step): pear 1024 geometry peak 15.2 GB, end to end.
 - The unwrap runs under a 120 s limit, then a per-triangle atlas (the refined
   mug hung xatlas for 17 minutes).
+
+## In the app (headed, 2026-11-28)
+
+`apps/desktop/tests/e2e/gen-models-headed-probe.mjs`, the real cache, the
+window shown and never focused. The Bobble 3D workspace took the pear at its
+defaults (1024, PBR, Refine) and the app's memory admission refused to start
+it: "needs about 19.4 GB and only 11.3 GB is available (keeping 4 GB for
+you)". With nothing of this batch running the Mac had ~12 GB free plus 3.7 GB
+inactive, and the app itself had started its chat model. The engine's
+estimate for medium (16 GB plus the margin) matches the measured 1024 peak
+(15.2 GB), so the estimate is right and the chain needs a quieter machine —
+or a looser reserve, which is the user's policy, not changed here. The same
+run's image (Qwen-Image 2.1 Turbo, the BOBBLE sign, 45 s) and speech (the
+built-in voice) passed.
