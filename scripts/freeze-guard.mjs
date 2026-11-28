@@ -160,9 +160,19 @@ async function reading(prev) {
 const paused = new Map(); // pid -> label
 let pausedAt = null;
 
+/* What a PAUSE leaves running: the test app and its driver. MEASURED 2026-11-28 (b11-l):
+   the guard paused and resumed a film run's app every 11-13 s for minutes under memory
+   pressure from its render workers; at 19:47:57 the page closed while the app's main
+   process sat in state T, and the run was lost 71 minutes in. Stopping the app relieves
+   nothing (its memory is not what grows; the workers and model servers are, and they are
+   still paused), and a stopped Electron app or probe loses its page. A KILL still takes
+   them. */
+const NEVER_PAUSED = new Set(['test apps', 'probe scripts']);
+
 async function stopAll(why) {
   const hit = [];
   for (const [label, re] of TARGETS) {
+    if (NEVER_PAUSED.has(label)) continue;
     for (const p of await workloads(re)) {
       if (paused.has(p.pid)) continue;
       try {
