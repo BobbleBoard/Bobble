@@ -12,9 +12,10 @@
  * the probe. Two things change here, both the picture queue's rules already
  * (gen/make-room.ts):
  *
- *   COUNTED  the guardian counts a chat model on its way in (guardian-main's
- *            `chatLoading`), and while one is loading the job waits for it to
- *            land rather than being refused after the usual twenty seconds.
+ *   WAITED   nothing heavy starts while a chat model is loading or settling
+ *            (guardian-main's `chatLoading`); the job waits it out rather than
+ *            being refused after the usual twenty seconds, then is admitted on
+ *            a reading that holds the model.
  *   ROOM     when the job does not fit beside the chat model, the chat model —
  *            idle while the person is in the studio — is parked for it (never
  *            mid-request) and brought back when the last 3D job ends. On this
@@ -136,11 +137,24 @@ export function createGen3dAdmission(deps: Gen3dAdmissionDeps): Gen3dAdmission {
   return {
     async admit(footprintGB, how) {
       const id = `gen3d-admit:${++seq}`;
+      // A current reading, not the guardian's idle cadence (15 s): SEEN
+      // 2026-11-28, a first look on a stale reading is how a job got in
+      // beside a chat model that had started loading since.
+      await deps.refresh?.().catch(() => undefined);
       let verdict = deps.admit(footprintGB, how);
       if (verdict.ok) return admitted(id);
       if (verdict.never === true) return { ok: false, reason: verdict.reason, never: true };
       waiting.add(id);
-      keeper?.held(id);
+      // The keeper hears of the hold only once it is about ROOM: while a chat
+      // model is loading or settling it cannot be parked, and parking one that
+      // has just landed — for a job that may fit beside it — costs a reload.
+      let told = false;
+      const tell = (): void => {
+        if (told || deps.chatComingUp?.() === true) return;
+        told = true;
+        keeper?.held(id);
+      };
+      tell();
       const start = now();
       let deadline = start + waitMs;
       try {
@@ -162,6 +176,7 @@ export function createGen3dAdmission(deps: Gen3dAdmissionDeps): Gen3dAdmission {
             return admitted(id);
           }
           if (verdict.never === true) break;
+          tell();
         }
         waiting.delete(id);
         keeper?.finished(id);

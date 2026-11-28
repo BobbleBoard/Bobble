@@ -48,7 +48,6 @@ import {
   type CatalogFile,
   type CatalogModel,
   cacheRoot,
-  chatLaunchEstimateGB,
   chatTemplatePath,
   chatTemplateSupported,
   chooseContextCap,
@@ -618,21 +617,9 @@ let parkedReason: ParkReason = 'room';
  * Set as each launch begins (and again when a crashed server is brought back),
  * reported only while `phase` is `starting`.
  */
-let loading: LlmStatus['loading'];
-function beginLoading(model: CatalogModel, file: CatalogFile): void {
-  /* What it will hold once up — a heavy job admitted while it loads counts
-     this (LlmStatus.loading.estimatedGB). A model served by another computer
-     takes nothing here. */
-  const estimatedGB =
-    model.remote !== undefined
-      ? 0
-      : chatLaunchEstimateGB(file.bytes + (model.mmproj?.bytes ?? 0), model.contextWindow);
-  loading = {
-    modelId: model.id,
-    displayName: model.displayName,
-    since: Date.now(),
-    ...(estimatedGB !== undefined ? { estimatedGB } : {}),
-  };
+let loading: { modelId: string; displayName: string; since: number } | undefined;
+function beginLoading(model: CatalogModel): void {
+  loading = { modelId: model.id, displayName: model.displayName, since: Date.now() };
 }
 
 function status(): LlmStatus {
@@ -1401,7 +1388,7 @@ async function startMlxServer(
   if (!isMlxSupported()) {
     return { success: false, error: 'MLX models require Apple Silicon (darwin/arm64)' };
   }
-  beginLoading(model, file);
+  beginLoading(model);
   phase = 'starting';
   lastError = undefined;
   metrics = null;
@@ -1424,7 +1411,7 @@ async function startMlxServer(
         if (!fetched.success) {
           throw new Error(fetched.error ?? `${model.displayName} did not download`);
         }
-        beginLoading(model, file);
+        beginLoading(model);
         phase = 'starting';
         emitStatus();
       }
@@ -1467,7 +1454,7 @@ async function startMlxServer(
            the chat. */
         console.warn(`[mlx-server] ${event.text.trim().slice(0, 4000)}`);
       } else if (event.type === 'crash' || event.type === 'restart') {
-        beginLoading(model, file);
+        beginLoading(model);
         phase = 'starting';
         emitStatus();
       } else if (event.type === 'exit' && event.reason === 'failed') {
@@ -2067,7 +2054,7 @@ async function startExternalEngine(
     return { success: true, baseUrl: current.baseUrl };
   }
 
-  beginLoading(model, file);
+  beginLoading(model);
   phase = 'starting';
   lastError = undefined;
   metrics = null;
@@ -2937,7 +2924,7 @@ async function startRemote(
     await current.supervisor.dispose();
     current = null;
   }
-  beginLoading(model, file);
+  beginLoading(model);
   phase = 'starting';
   emitStatus();
   const probe = await probeRemote(model);
@@ -3193,7 +3180,7 @@ async function startServerExclusive(
     return { success: false, error: fit.reason };
   }
 
-  beginLoading(model, file);
+  beginLoading(model);
   phase = 'starting';
   lastError = undefined;
   metrics = null;
@@ -3606,7 +3593,7 @@ async function startServerExclusive(
           if (PROMPT_CACHE_LINE.test(line)) noteCacheLine(line);
         }
       } else if (event.type === 'crash' || event.type === 'restart') {
-        beginLoading(model, file);
+        beginLoading(model);
         phase = 'starting';
         emitStatus();
       } else if (event.type === 'exit' && event.reason === 'failed') {

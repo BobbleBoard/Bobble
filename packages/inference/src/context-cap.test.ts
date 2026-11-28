@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   CONTEXT_CEILING,
   CONTEXT_FLOOR,
-  chatLaunchEstimateGB,
   chooseContextCap,
   estimateLaunchRamGB,
   maxFittingContext,
@@ -156,20 +155,5 @@ describe('chooseContextCap — with the KV cost the model file states', () => {
     expect(
       chooseContextCap({ modelBytes: sparkBytes, modelMaxContext: 1_048_576, totalRamGB: 24 }),
     ).toBe(65_536);
-  });
-});
-
-describe('chatLaunchEstimateGB', () => {
-  it('sizes a loading chat model at the automatic 32k window', () => {
-    // The 27B's UD-Q3_K_XL file (13.1 GB, 12.2 GiB): 15.7 GiB at a 32k window.
-    expect(chatLaunchEstimateGB(13_146_393_504, 262_144)).toBe(15.7);
-    // A model whose own window is smaller is sized at its own.
-    expect(chatLaunchEstimateGB(4 * GiB, 8_192)).toBe(
-      Math.round(estimateLaunchRamGB(4 * GiB, 8_192) * 10) / 10,
-    );
-  });
-
-  it('says nothing when the file size is unknown', () => {
-    expect(chatLaunchEstimateGB(0, 65_536)).toBeUndefined();
   });
 });

@@ -473,18 +473,7 @@ export interface LlmStatus {
    * so it reads null until the new one is up — and the task tray's Loading row
    * (The user, 2026-09-24) has to name the thing it is timing.
    */
-  loading?: {
-    modelId: string;
-    displayName: string;
-    since: number;
-    /**
-     * What the launch will hold once up, GB (weights + window + overhead,
-     * `estimateLaunchRamGB`); absent when the file's size is not known. A heavy
-     * job admitted while the model loads counts this — the reading cannot
-     * show memory the load has not taken yet (gen/guardian-main.ts).
-     */
-    estimatedGB?: number;
-  };
+  loading?: { modelId: string; displayName: string; since: number };
   /**
    * The server's process is stopped ON PURPOSE to make room for a generation
    * and comes back on the same URL when it finishes. `serverRunning` stays

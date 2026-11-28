@@ -37,7 +37,7 @@ import type {
 } from '../ipc-contract';
 import { readSettings } from '../settings/settings-main';
 import { spaceRefusal } from '../storage/storage-main';
-import { type PendingChatLoad, pendingChatLoad } from './chat-load-pending';
+import { CHAT_LOAD_SETTLE_MS, type PendingChatLoad, pendingChatLoad } from './chat-load-pending';
 import { searchDatasets } from './dataset-search-main';
 import { ensureEngines, installEngine, listEngines, uninstallEngine } from './engines-main';
 import { mlxModelFillsGpu } from './gpu-hold';
@@ -83,9 +83,9 @@ export function chatReadyForMs(): number | undefined {
 }
 
 /**
- * A CHAT MODEL COMING UP, for heavy-job admission (inference/chat-load-pending.ts).
- * Requests that bring a model into memory, counted while unanswered; and each
- * model's last launch estimate, so a resume knows what it brings back.
+ * A CHAT MODEL COMING UP, for heavy-job admission (inference/chat-load-pending.ts):
+ * the requests that bring a model into memory, counted while unanswered, and
+ * when the last load landed (its memory still arrives for a settle window).
  */
 const LOAD_REQUESTS: ReadonlySet<string> = new Set([
   'start-server',
@@ -94,15 +94,16 @@ const LOAD_REQUESTS: ReadonlySet<string> = new Set([
   'use-profile',
 ]);
 let loadsInFlight = 0;
-const launchEstimates = new Map<string, number>();
-/** Is a chat model loading (or about to), and how much will it take? See pendingChatLoad. */
+let landedAt: number | undefined;
+/** Is a chat model on its way into memory? See pendingChatLoad. */
 export function chatLoadPending(): PendingChatLoad | null {
-  return pendingChatLoad(lastStatus, loadsInFlight, launchEstimates);
+  return pendingChatLoad(lastStatus, loadsInFlight, landedAt, Date.now());
 }
 const loadSettledListeners = new Set<() => void>();
-let wasLoading = false;
+let loading = false;
+let settleTimer: ReturnType<typeof setTimeout> | null = null;
 /**
- * Called when a chat load has landed (up, failed or parked): the reading now
+ * Called once a chat load has landed AND settled (or failed): the reading now
  * holds what it took, and a heavy job held for it should look again rather
  * than wait out the guardian's idle cadence.
  */
@@ -110,10 +111,26 @@ export function onChatLoadSettled(handler: () => void): () => void {
   loadSettledListeners.add(handler);
   return () => loadSettledListeners.delete(handler);
 }
-function loadSettled(): void {
-  if (!wasLoading) return;
-  wasLoading = false;
-  for (const h of loadSettledListeners) h();
+/** Re-read after every status and every answered load request. */
+function noteLoadState(): void {
+  const coming =
+    lastStatus?.phase === 'starting' || (loadsInFlight > 0 && lastStatus?.phase !== 'downloading');
+  if (coming) {
+    loading = true;
+    landedAt = undefined;
+    if (settleTimer !== null) clearTimeout(settleTimer);
+    settleTimer = null;
+    return;
+  }
+  if (!loading) return;
+  loading = false;
+  landedAt = Date.now();
+  if (settleTimer !== null) clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => {
+    settleTimer = null;
+    for (const h of loadSettledListeners) h();
+  }, CHAT_LOAD_SETTLE_MS);
+  settleTimer.unref?.();
 }
 /** The last park written to the engine-state file; null = not written yet this run. */
 let lastParked: string | undefined | null = null;
@@ -466,10 +483,7 @@ function ensureChild(): UtilityProcess {
       }
       const heldBefore = chatEngineHoldsGpu();
       lastStatus = message.status;
-      const est = message.status.loading;
-      if (est?.estimatedGB !== undefined) launchEstimates.set(est.modelId, est.estimatedGB);
-      if (chatLoadPending() !== null) wasLoading = true;
-      else loadSettled();
+      noteLoadState();
       if (!heldBefore && chatEngineHoldsGpu()) for (const h of gpuHoldListeners) h();
       if (
         message.status.launchMode !== before ||
@@ -717,7 +731,7 @@ function request<T>(req: LlmRequestBody): Promise<T> {
   const loads = LOAD_REQUESTS.has(req.type);
   if (loads) {
     loadsInFlight += 1;
-    wasLoading = true;
+    noteLoadState();
   }
   const sent = new Promise<T>((resolve, reject) => {
     pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
@@ -726,7 +740,7 @@ function request<T>(req: LlmRequestBody): Promise<T> {
   if (!loads) return sent;
   return sent.finally(() => {
     loadsInFlight = Math.max(0, loadsInFlight - 1);
-    if (pendingChatLoad(lastStatus, loadsInFlight, launchEstimates) === null) loadSettled();
+    noteLoadState();
   });
 }
 

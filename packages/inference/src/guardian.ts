@@ -462,13 +462,6 @@ export interface FitInput {
    * machine while it runs.
    */
   readonly measuredPeak?: boolean;
-  /**
-   * GB a chat model that is LOADING right now will still take — memory the
-   * reading does not show yet. MEASURED 2026-11-28 (24 GB M5 Pro): the 3D
-   * chain at 512 was admitted at 50% free while the app's 27B was coming up
-   * beside it; the two took the Mac to 11% and the freeze guard killed both.
-   */
-  readonly loadingGB?: number;
 }
 
 /**
@@ -513,24 +506,16 @@ export function fits(input: FitInput): { ok: boolean; reason: string; never?: bo
     return { ok: true, reason: 'memory not measured; not holding the job on a guess' };
   }
   const availableGB = input.totalGB * input.freeFraction;
-  const loadingGB = Math.max(0, input.loadingGB ?? 0);
-  const leftGB = availableGB - loadingGB - needGB;
-  const keeping = input.reserveGB > 0 ? ` (keeping ${input.reserveGB} GB for you)` : '';
+  const leftGB = availableGB - needGB;
   if (leftGB >= input.reserveGB) {
     return {
       ok: true,
-      reason: `${r(needGB)} GB needed, ${r(availableGB)} GB available${loadingGB > 0 ? ` (${r(loadingGB)} GB of it for the chat model that is loading)` : ''}, ${r(leftGB)} GB left over`,
-    };
-  }
-  if (loadingGB > 0) {
-    return {
-      ok: false,
-      reason: `needs about ${r(needGB)} GB, and the chat model that is loading will take ${r(loadingGB)} GB of the ${r(availableGB)} GB available${keeping}`,
+      reason: `${r(needGB)} GB needed, ${r(availableGB)} GB available, ${r(leftGB)} GB left over`,
     };
   }
   return {
     ok: false,
-    reason: `needs about ${r(needGB)} GB and only ${r(availableGB)} GB is available${keeping}`,
+    reason: `needs about ${r(needGB)} GB and only ${r(availableGB)} GB is available${input.reserveGB > 0 ? ` (keeping ${input.reserveGB} GB for you)` : ''}`,
   };
 }
 

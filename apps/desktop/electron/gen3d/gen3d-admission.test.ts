@@ -98,22 +98,32 @@ describe('the 3D door', () => {
   });
 
   it('waits out a chat model that is loading instead of refusing after twenty seconds', async () => {
-    // The 27B loads for 45 s; until it is up it cannot be parked. Then it is,
-    // and the job goes in.
+    // The 27B loads for 45 s. The keeper is not asked to park it meanwhile;
+    // once it has landed it is, and the job goes in.
     let parked = false;
     const r = rig({
       verdicts: [() => (parked ? fits() : fitsNot())],
       chatComingUp: () => r.now() < 45_000,
       park: async () => {
-        if (r.now() < 45_000) return { ok: false, reason: 'server is starting' };
         parked = true;
         return { ok: true };
       },
     });
     const a = await r.admission.admit(8.4, { measuredPeak: true });
     expect(a.ok).toBe(true);
-    expect(r.now()).toBeGreaterThan(45_000);
+    expect(r.parks.length).toBe(1);
+    expect(r.parks[0]).toBeGreaterThanOrEqual(45_000);
     expect(r.now()).toBeLessThan(60_000);
+  });
+
+  it('admits beside a chat model that fits once it has landed, parking nothing', async () => {
+    const r = rig({
+      verdicts: [() => (r.now() < 30_000 ? fitsNot() : fits())],
+      chatComingUp: () => r.now() < 30_000,
+    });
+    const a = await r.admission.admit(8.4, { measuredPeak: true });
+    expect(a.ok).toBe(true);
+    expect(r.parks).toEqual([]);
   });
 
   it('refuses with the reason when room cannot be made in time', async () => {

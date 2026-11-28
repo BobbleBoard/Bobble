@@ -1051,8 +1051,8 @@ function registerAppIpc(): void {
         chatActivity.snapshot().busy ||
         (idleUnloadRef !== null && idleUnloadRef.state().idleForMs < idleUnloadMs()),
       chatReadyForMs,
-      // A chat model on its way in is counted at admission: a reading taken
-      // while it loads cannot show the memory it is about to take.
+      // A chat model on its way in (loading, or just landed and settling):
+      // nothing heavy starts until the reading can show what it took.
       chatLoading: () => chatLoadPending(),
       announce: (event) => {
         const wc = mainWindow?.webContents ?? null;
@@ -1061,8 +1061,8 @@ function registerAppIpc(): void {
       log: (line) => log.info('guardian', { line }),
     });
     app.on('before-quit', () => guardian.stop());
-    // …and once it has landed, a job held for it looks again on a fresh
-    // reading instead of waiting out the guardian's 15 s idle cadence.
+    // …and once it has landed and settled, a job held for it looks again on
+    // a fresh reading instead of waiting out the guardian's 15 s idle cadence.
     onChatLoadSettled(() => {
       void guardian.refresh().then(() => genQueueRef?.reconsider());
     });
@@ -1204,6 +1204,7 @@ function registerAppIpc(): void {
         refresh: () => guardian.refresh(),
         // Not back while a 3D job runs or waits for the same room.
         busy: () => gen3dHoldsRoom(),
+        chatLoading: () => chatLoadPending() !== null,
       },
       /*
        * MAKE ROOM FIRST, THEN READ. The decision model (d1-2B, ~2.5 GB of GPU)

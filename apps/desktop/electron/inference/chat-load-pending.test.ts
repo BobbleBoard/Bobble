@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LlmStatus } from '../ipc-contract';
-import { pendingChatLoad } from './chat-load-pending';
+import { CHAT_LOAD_SETTLE_MS, pendingChatLoad } from './chat-load-pending';
 
 const base: LlmStatus = {
   phase: 'idle',
@@ -10,65 +10,61 @@ const base: LlmStatus = {
   metrics: null,
   downloadedModelIds: [],
 };
-const model = {
-  id: 'qwen3.8-27b-mtp',
-  displayName: 'Qwen 3.8 27B',
-  quant: 'UD-Q3_K_XL',
-  contextWindow: 16_384,
-} as unknown as NonNullable<LlmStatus['model']>;
-const none = new Map<string, number>();
+const model = (id: string) =>
+  ({
+    id,
+    displayName: id,
+    quant: 'MLX-6bit',
+    contextWindow: 16_384,
+  }) as unknown as NonNullable<LlmStatus['model']>;
+const ready = (id: string): LlmStatus => ({
+  ...base,
+  phase: 'ready',
+  serverRunning: true,
+  model: model(id),
+});
+const T = 1_000_000;
 
 describe('pendingChatLoad', () => {
   it('is nothing when no model is coming up', () => {
-    expect(pendingChatLoad(base, 0, none)).toBeNull();
-    expect(
-      pendingChatLoad({ ...base, phase: 'ready', serverRunning: true, model }, 0, none),
-    ).toBeNull();
+    expect(pendingChatLoad(base, 0, undefined, T)).toBeNull();
+    expect(pendingChatLoad(ready('sensenova-loop-9b'), 0, undefined, T)).toBeNull();
   });
 
-  it('carries the launch estimate while the supervisor says starting', () => {
+  it('is a load while the supervisor says starting', () => {
     const starting: LlmStatus = {
       ...base,
       phase: 'starting',
-      loading: { modelId: model.id, displayName: 'Qwen 3.8 27B', since: 1, estimatedGB: 16.8 },
+      loading: { modelId: 'sensenova-loop-9b', displayName: 'SenseNova', since: 1 },
     };
-    expect(pendingChatLoad(starting, 0, none)).toEqual({ gb: 16.8, modelId: model.id });
+    expect(pendingChatLoad(starting, 0, undefined, T)).toEqual({ modelId: 'sensenova-loop-9b' });
   });
 
-  it('falls back to what the model took last time, else says the size is unknown', () => {
-    const starting: LlmStatus = {
+  it('is a load while main waits on a start or a resume it asked for', () => {
+    expect(pendingChatLoad(base, 1, undefined, T)).toEqual({});
+    const parked: LlmStatus = { ...ready('qwen3.8-27b-mtp'), parked: 'Paused to make room' };
+    expect(pendingChatLoad(parked, 1, undefined, T)).toEqual({ modelId: 'qwen3.8-27b-mtp' });
+    expect(pendingChatLoad(parked, 0, undefined, T)).toBeNull();
+  });
+
+  it('keeps counting for the settle window after the model reports ready', () => {
+    // MLX reports ready two seconds in and pages its weights in on the warm-up.
+    const st = ready('sensenova-loop-9b');
+    expect(pendingChatLoad(st, 0, T - 2_000, T)).toEqual({
+      modelId: 'sensenova-loop-9b',
+      settling: true,
+    });
+    expect(pendingChatLoad(st, 0, T - CHAT_LOAD_SETTLE_MS, T)).toBeNull();
+  });
+
+  it('does not count a download, or a model another computer serves', () => {
+    expect(pendingChatLoad({ ...base, phase: 'downloading' }, 1, undefined, T)).toBeNull();
+    const remoteStarting: LlmStatus = {
       ...base,
       phase: 'starting',
-      loading: { modelId: 'mlx-27b', displayName: 'MLX 27B', since: 1 },
+      loading: { modelId: 'remote:box-inkling', displayName: 'Inkling', since: 1 },
     };
-    expect(pendingChatLoad(starting, 0, new Map([['mlx-27b', 15]]))).toEqual({
-      gb: 15,
-      modelId: 'mlx-27b',
-    });
-    expect(pendingChatLoad(starting, 0, none)).toEqual({ modelId: 'mlx-27b' });
-  });
-
-  it('counts a start main asked for before the supervisor reports it, size unknown', () => {
-    expect(pendingChatLoad(base, 1, none)).toEqual({});
-  });
-
-  it('counts a resume as the parked model coming back at its own size', () => {
-    const parked: LlmStatus = {
-      ...base,
-      phase: 'ready',
-      serverRunning: true,
-      model,
-      parked: 'Paused to make room',
-    };
-    expect(pendingChatLoad(parked, 1, new Map([[model.id, 16.8]]))).toEqual({
-      gb: 16.8,
-      modelId: model.id,
-    });
-    // Parked and nobody asking: nothing is coming.
-    expect(pendingChatLoad(parked, 0, new Map([[model.id, 16.8]]))).toBeNull();
-  });
-
-  it('does not count a download as memory', () => {
-    expect(pendingChatLoad({ ...base, phase: 'downloading' }, 1, none)).toBeNull();
+    expect(pendingChatLoad(remoteStarting, 0, undefined, T)).toBeNull();
+    expect(pendingChatLoad(ready('remote:box-inkling'), 1, T - 1_000, T)).toBeNull();
   });
 });
