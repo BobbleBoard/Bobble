@@ -40,7 +40,7 @@ const newFiles = (re) =>
     })
     .filter((f) => re.test(f));
 
-const { page, shot, check, finish, shotDir } = await launchApp('gen-models-headed', {
+const { app, page, shot, check, finish, shotDir } = await launchApp('gen-models-headed', {
   env: { HOME: home, BOBBLE_GEN: '1' },
   realCache: true,
   args: ['--', '--piE2E=1'],
@@ -48,6 +48,14 @@ const { page, shot, check, finish, shotDir } = await launchApp('gen-models-heade
 });
 
 const t = (t0) => `${((Date.now() - t0) / 1000).toFixed(0)}s`;
+/* The app's own output, kept beside the shots: a job that never starts says
+   why only there. */
+{
+  const { createWriteStream } = await import('node:fs');
+  const out = createWriteStream(path.join(shotDir, 'app.log'));
+  app.process().stdout?.on('data', (d) => out.write(d));
+  app.process().stderr?.on('data', (d) => out.write(d));
+}
 const openStudio = async (view) => {
   await page.evaluate((v) => window.__modality_store().getState().setView(v), view);
 };
@@ -123,7 +131,8 @@ try {
     });
     check(picked !== null, 'the image model picker has no Qwen-Image Turbo row');
     console.log(`   image model: ${picked}`);
-    await page.keyboard.press('Escape');
+    // the menu closes on a pick; Escape here would leave the studio
+    await page.waitForTimeout(300);
     await page.fill(
       '[data-testid="studio-prompt"]',
       'A neon shop sign that reads "BOBBLE", rainy night, reflections on wet pavement, cinematic',
@@ -158,23 +167,38 @@ try {
       };
     });
     console.log(`   3D settings (the workspace defaults): ${JSON.stringify(opts)}`);
-    check(opts.refine === true, 'Hi3D refine is not on by default');
+    // Refine is opt-in (2026-11-28); this run is the chain, so ask for it.
+    await page.evaluate(() => window.__tripo_store().setState({ genRefine: true }));
     await page.setInputFiles('[data-testid="tp-image-input"]', IMAGE3D);
     await page.waitForTimeout(800);
     await shot('2-3d-input');
     const t0 = Date.now();
-    await page.click('[data-testid="tp-genmodel-btn"]');
+    await page.click('[data-testid="tp-generate-btn"]');
     let last = '';
     let job = null;
     const stages = [];
+    let lastBeat = 0;
+    let shotTaken = false;
     while (Date.now() - t0 < CAP_MS) {
       job = await page.evaluate(() => {
-        const j = window.__gen3d_store().getState().job;
-        const err = window.__gen3d_store().getState().startError;
+        const g = window.__gen3d_store().getState();
+        const j = g.job;
         return j === null
-          ? { startError: err }
+          ? {
+              startError: g.startError,
+              downloadPrompt: g.downloadPromptOpen,
+              engineReady: g.engineReady,
+            }
           : { stage: j.stage, message: j.message, done: j.done, error: j.error ?? null };
       });
+      if (Date.now() - lastBeat > 10_000) {
+        lastBeat = Date.now();
+        console.log(`   [3d ${t(t0)}] state ${JSON.stringify(job)}`);
+      }
+      if (!shotTaken && Date.now() - t0 > 20_000) {
+        shotTaken = true;
+        await shot('2b-3d-after-click');
+      }
       if (job.startError) {
         check(false, `3D refused to start: ${job.startError}`);
         break;
