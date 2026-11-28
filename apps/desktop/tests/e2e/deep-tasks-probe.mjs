@@ -421,6 +421,34 @@ const lifeLine = (line) =>
   appendFileSync(path.join(SHOT_DIR, 'life.log'), `${new Date().toISOString()} probe: ${line}\n`);
 app.process().on('exit', (code, signal) => lifeLine(`app exit code ${code} signal ${signal}`));
 page.on('crash', () => lifeLine('page crash'));
+/* WHO CLOSED THE WINDOW. MEASURED 2026-11-28 (b12-l, and b5-l/b8-l before it): the page
+   closed 47 minutes in while the app's main process kept running, with no crash, no
+   render-process-gone, no quit and no guard event, and free memory jumped 13% (the
+   renderer gone). A window closed on its own, by hand or by code, is the one way left,
+   and the app logs nothing for it: these hooks, in the app's main process, do. */
+await app
+  .evaluate(({ app: electronApp, BrowserWindow }) => {
+    const fs = process.getBuiltinModule('fs');
+    const file = process.env.BOBBLE_E2E_LIFE_LOG;
+    const log = (l) => {
+      try {
+        if (file) fs.appendFileSync(file, `${new Date().toISOString()} main: ${l}\n`);
+      } catch {}
+    };
+    const watch = (w) => {
+      const name = () => `#${w.id} "${w.isDestroyed() ? '' : w.getTitle()}"`;
+      w.on('close', () =>
+        log(`window close ${name()} focused=${w.isFocused()} ${(new Error().stack ?? '').split('\n').slice(2, 6).join(' | ')}`),
+      );
+      w.on('closed', () => log(`window closed #${w.id}`));
+      w.webContents.on('destroyed', () => log(`webContents destroyed #${w.id}`));
+      w.webContents.on('render-process-gone', (_e, d) => log(`render gone #${w.id} ${d.reason} ${d.exitCode}`));
+    };
+    BrowserWindow.getAllWindows().forEach(watch);
+    electronApp.on('browser-window-created', (_e, w) => watch(w));
+    log(`watching ${BrowserWindow.getAllWindows().length} window(s)`);
+  })
+  .catch((err) => lifeLine(`window hooks failed: ${err}`));
 page.on('close', () => {
   lifeLine('page close');
   try {
