@@ -609,7 +609,7 @@ def isolate_voice(spec, out_dir):
 
     Inworld's voice isolator (Apache-2.0, 64M parameters, the offline two-sided
     model): it works at 48 kHz mono and hands the clean voice back at the
-    input's own rate. PyTorch on Metal when the installed torch's FFT matches
+    input's own rate, which is the rate the file is written at. PyTorch on Metal when the installed torch's FFT matches
     the CPU's (the package checks), else the CPU. Its weights come from the hub
     under this worker's HF_HOME, like every other model here.
     """
@@ -620,10 +620,14 @@ def isolate_voice(spec, out_dir):
         str(spec.get("mlxAudioModel") or "inworld/voice-isolator"), mode="offline"
     )
     wav, sr = voice_isolation.load_audio(src)
+    # isolate() answers at the INPUT rate unless told otherwise; the model's
+    # own 48 kHz is only its working rate. Writing these samples with a 48 kHz
+    # header played them twice as fast at half the length (MEASURED 2026-11-28:
+    # a 14.16 s clip came back 7.08 s and transcribed at 27-80% word error).
     voice = isolator.isolate(wav, sr)
     stem = os.path.splitext(os.path.basename(src))[0] or "audio"
     out_path = os.path.join(out_dir, f"{stem}-voice.wav")
-    voice_isolation.save_audio(out_path, voice, isolator.sample_rate, subtype="PCM_16")
+    voice_isolation.save_audio(out_path, voice, sr, subtype="PCM_16")
     return out_path
 
 
