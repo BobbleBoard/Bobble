@@ -206,6 +206,12 @@ export interface GenManagerOptions {
     readonly park: () => Promise<{ ok: boolean; reason?: string }>;
     readonly resume: () => Promise<{ ok: boolean; reason?: string }>;
     readonly refresh: () => Promise<unknown>;
+    /**
+     * Heavy work OUTSIDE this queue that the same parked chat model is making
+     * room for (the 3D engine's jobs, gen3d-admission.ts): the chat does not
+     * come back under it when this queue drains.
+     */
+    readonly busy?: () => boolean;
   };
   /**
    * A fresh pressure reading, awaited before a heavy job is offered to the
@@ -592,7 +598,8 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
             jobQueue.reconsider();
           },
           graceMs: 6_000,
-          busy: () => jobQueue.runningCount > 0 || jobQueue.queuedCount > 0,
+          busy: () =>
+            jobQueue.runningCount > 0 || jobQueue.queuedCount > 0 || room.busy?.() === true,
           log: (message, extra) => log.info(`make room: ${message}`, extra ?? {}),
         });
   /*

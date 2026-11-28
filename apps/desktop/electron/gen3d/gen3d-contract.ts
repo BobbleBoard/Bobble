@@ -388,6 +388,12 @@ export type Gen3dEventMap = {
   /** Catalog changed (a download finished / the sidecar came up). */
   'gen3d:catalog-changed': { readonly at: number };
   /**
+   * A 3D job waiting at the memory guard's door, and why (null once none is):
+   * a chat model still loading, or not enough free. Generate has no job yet
+   * while it waits, so nothing else would say so (gen3d-admission.ts).
+   */
+  'gen3d:waiting': { readonly reason: string | null };
+  /**
    * A live dictation session: the transcript so far, growing as you speak.
    *
    * An EVENT rather than the reply to a chunk because the recogniser does not

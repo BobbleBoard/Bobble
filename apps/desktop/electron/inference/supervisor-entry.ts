@@ -48,6 +48,7 @@ import {
   type CatalogFile,
   type CatalogModel,
   cacheRoot,
+  chatLaunchEstimateGB,
   chatTemplatePath,
   chatTemplateSupported,
   chooseContextCap,
@@ -617,9 +618,21 @@ let parkedReason: ParkReason = 'room';
  * Set as each launch begins (and again when a crashed server is brought back),
  * reported only while `phase` is `starting`.
  */
-let loading: { modelId: string; displayName: string; since: number } | undefined;
-function beginLoading(model: CatalogModel): void {
-  loading = { modelId: model.id, displayName: model.displayName, since: Date.now() };
+let loading: LlmStatus['loading'];
+function beginLoading(model: CatalogModel, file: CatalogFile): void {
+  /* What it will hold once up — a heavy job admitted while it loads counts
+     this (LlmStatus.loading.estimatedGB). A model served by another computer
+     takes nothing here. */
+  const estimatedGB =
+    model.remote !== undefined
+      ? 0
+      : chatLaunchEstimateGB(file.bytes + (model.mmproj?.bytes ?? 0), model.contextWindow);
+  loading = {
+    modelId: model.id,
+    displayName: model.displayName,
+    since: Date.now(),
+    ...(estimatedGB !== undefined ? { estimatedGB } : {}),
+  };
 }
 
 function status(): LlmStatus {
@@ -1388,7 +1401,7 @@ async function startMlxServer(
   if (!isMlxSupported()) {
     return { success: false, error: 'MLX models require Apple Silicon (darwin/arm64)' };
   }
-  beginLoading(model);
+  beginLoading(model, file);
   phase = 'starting';
   lastError = undefined;
   metrics = null;
@@ -1411,7 +1424,7 @@ async function startMlxServer(
         if (!fetched.success) {
           throw new Error(fetched.error ?? `${model.displayName} did not download`);
         }
-        beginLoading(model);
+        beginLoading(model, file);
         phase = 'starting';
         emitStatus();
       }
@@ -1454,7 +1467,7 @@ async function startMlxServer(
            the chat. */
         console.warn(`[mlx-server] ${event.text.trim().slice(0, 4000)}`);
       } else if (event.type === 'crash' || event.type === 'restart') {
-        beginLoading(model);
+        beginLoading(model, file);
         phase = 'starting';
         emitStatus();
       } else if (event.type === 'exit' && event.reason === 'failed') {
@@ -2054,7 +2067,7 @@ async function startExternalEngine(
     return { success: true, baseUrl: current.baseUrl };
   }
 
-  beginLoading(model);
+  beginLoading(model, file);
   phase = 'starting';
   lastError = undefined;
   metrics = null;
@@ -2924,7 +2937,7 @@ async function startRemote(
     await current.supervisor.dispose();
     current = null;
   }
-  beginLoading(model);
+  beginLoading(model, file);
   phase = 'starting';
   emitStatus();
   const probe = await probeRemote(model);
@@ -3180,7 +3193,7 @@ async function startServerExclusive(
     return { success: false, error: fit.reason };
   }
 
-  beginLoading(model);
+  beginLoading(model, file);
   phase = 'starting';
   lastError = undefined;
   metrics = null;
@@ -3593,7 +3606,7 @@ async function startServerExclusive(
           if (PROMPT_CACHE_LINE.test(line)) noteCacheLine(line);
         }
       } else if (event.type === 'crash' || event.type === 'restart') {
-        beginLoading(model);
+        beginLoading(model, file);
         phase = 'starting';
         emitStatus();
       } else if (event.type === 'exit' && event.reason === 'failed') {
@@ -3693,9 +3706,10 @@ async function stopServer(): Promise<{ success: boolean }> {
  *   It has no `/slots`; asking only there read every rapid-mlx server as busy,
  *   so it could never be parked — MEASURED by the idle-unload probe: forty
  *   refusals in a row with nothing running.
- * - Anything else cannot say. A park to make room treats that as busy (parking
- *   on a guess would cut a turn); an idle park trusts main, which has already
- *   seen that no turn, run or generation is going (idle-unload.ts).
+ * - Anything else cannot say (Kapitsa among them). A park to make room treats
+ *   that as busy (parking on a guess would cut a turn) unless main has seen that
+ *   nothing is using the model (`idleKnown`); an idle park trusts main, which
+ *   has already seen that no turn, run or generation is going (idle-unload.ts).
  */
 async function serverBusy(baseUrl: string, assumeIdleWhenUnknown = false): Promise<boolean> {
   const origin = baseUrl.replace(/\/v1\/?$/, '');
@@ -3729,6 +3743,7 @@ async function serverBusy(baseUrl: string, assumeIdleWhenUnknown = false): Promi
  */
 async function parkServer(
   why: ParkReason = 'room',
+  idleKnown = false,
 ): Promise<{ ok: boolean; reason?: string; bytes?: number }> {
   serverPacer.release();
   if (current === null) return { ok: false, reason: 'no server' };
@@ -3741,7 +3756,7 @@ async function parkServer(
     return { ok: true, bytes: current.file.bytes };
   }
   if (phase !== 'ready') return { ok: false, reason: `server is ${phase}` };
-  if (await serverBusy(current.baseUrl, why === 'idle')) {
+  if (await serverBusy(current.baseUrl, why === 'idle' || idleKnown)) {
     return { ok: false, reason: 'a request is in flight' };
   }
   parkedReason = why;
@@ -3822,7 +3837,7 @@ async function handle(req: LlmRequest): Promise<unknown> {
     case 'list-local-ggufs':
       return { files: listLocalGgufs() };
     case 'park-server':
-      return parkServer(req.reason);
+      return parkServer(req.reason, req.idleKnown === true);
     case 'resume-server':
       return resumeServer(req.onlyIf);
     case 'set-context-overrides': {

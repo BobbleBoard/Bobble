@@ -104,6 +104,14 @@ export interface GuardianMainOptions {
    * does not park it; the system's own critical pressure still does.
    */
   readonly chatReadyForMs?: () => number | undefined;
+  /**
+   * A chat model loading (or about to): how much it will take, `{}` when that
+   * is not known yet, null when nothing is coming (inference/chat-load-pending.ts).
+   * Admission counts it — the reading cannot show memory a load has not taken
+   * yet. MEASURED 2026-11-28: the 3D chain went in at 50% free beside the 27B's
+   * boot preload, and the two took the Mac to 11%.
+   */
+  readonly chatLoading?: () => { readonly gb?: number } | null;
   /** Tell the app. Every change of verdict, and every shed. */
   readonly announce: (event: {
     verdict: GuardianVerdict;
@@ -393,10 +401,19 @@ export function startGuardian(opts: GuardianMainOptions): GuardianMain {
       // At the wall nothing starts, whatever its size — and nothing while
       // what is running is stopped in place.
       if (verdict === 'shed' || verdict === 'pause') return { ok: false, reason: lastReason };
+      // A chat model on its way in: a load of unknown size is waited out (the
+      // next reading will hold it); a known one is counted with the job.
+      const loading = opts.chatLoading?.() ?? null;
+      if (loading !== null && loading.gb === undefined) {
+        return { ok: false, reason: 'the chat model is loading — waiting to see what it takes' };
+      }
       // A job of unknown size is admitted only on a calm machine; one of known
       // size is admitted on the numbers, which is what makes a hold
       // proportionate — small things still go through.
       if (footprintGB === undefined) {
+        if (loading !== null) {
+          return { ok: false, reason: 'the chat model is loading — waiting for it to finish' };
+        }
         return verdict === 'calm' ? { ok: true } : { ok: false, reason: lastReason };
       }
       const reading = guardian.last();
@@ -406,6 +423,7 @@ export function startGuardian(opts: GuardianMainOptions): GuardianMain {
         freeFraction: reading?.memoryFree,
         reserveGB,
         measuredPeak,
+        ...(loading?.gb !== undefined ? { loadingGB: loading.gb } : {}),
       });
       if (fit.ok) return { ok: true };
       return { ok: false, reason: fit.reason, ...(fit.never === true ? { never: true } : {}) };

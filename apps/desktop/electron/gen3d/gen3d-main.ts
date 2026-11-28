@@ -60,6 +60,12 @@ import { startPermission } from '../permissions/permissions-main';
 import { holdHubRepos, runLibraryMigration } from '../storage/storage-main';
 import { comfyEngineInstalled } from '../studio/studio-main';
 import { DictationSession, transcribe } from './dictation-main';
+import {
+  type AdmitFn,
+  createGen3dAdmission,
+  type Gen3dAdmission,
+  type Gen3dRoomDeps,
+} from './gen3d-admission';
 import type {
   Comfy3dInfo,
   DictationInvokeMap,
@@ -882,17 +888,35 @@ const comfyJobs = new Map<string, AbortController>();
  * ends the job in its own words), and a job is admitted only when the
  * guardian says its footprint fits beside the reserve.
  */
-type Admit = (
-  footprintGB?: number,
-  opts?: { readonly measuredPeak?: boolean },
-) => { ok: boolean; reason?: string; never?: boolean };
-let admitFn: Admit | null = null;
-/** Take a fresh reading — the guard's idle cadence is 15 s, and a stage waiting
- * at the door for the last one's memory to come back should not wait on that. */
-let refreshFn: (() => Promise<unknown>) | null = null;
-export function setGen3dAdmission(fn: Admit, refresh?: () => Promise<unknown>): void {
-  admitFn = fn;
-  refreshFn = refresh ?? null;
+let admission: Gen3dAdmission | null = null;
+/**
+ * Wire the engine's door to the guardian. `room` lets a job that does not fit
+ * beside the chat model park it (gen3d-admission.ts); `chatComingUp` says a
+ * chat model is loading, which a job waits out rather than being refused.
+ */
+export function setGen3dAdmission(
+  fn: AdmitFn,
+  refresh?: () => Promise<unknown>,
+  extra: {
+    readonly room?: Gen3dRoomDeps;
+    readonly chatComingUp?: () => boolean;
+    readonly log?: (message: string, extra?: Record<string, unknown>) => void;
+  } = {},
+): void {
+  admission?.dispose();
+  admission = createGen3dAdmission({
+    admit: fn,
+    ...(refresh !== undefined ? { refresh } : {}),
+    ...(extra.room !== undefined ? { room: extra.room } : {}),
+    ...(extra.chatComingUp !== undefined ? { chatComingUp: extra.chatComingUp } : {}),
+    ...(extra.log !== undefined ? { log: extra.log } : {}),
+    // The studio says why Generate has not started yet.
+    onWait: (reason) => broadcast('gen3d:waiting', { reason }),
+  });
+}
+/** A 3D job is running or waiting for memory: the chat model stays parked. */
+export function gen3dHoldsRoom(): boolean {
+  return admission?.busy() ?? false;
 }
 const guardedJobs = new Map<string, () => void>();
 
@@ -954,58 +978,47 @@ function withEndReason(jobId: string, res: ImageJobResult): ImageJobResult {
   return res;
 }
 
-function guardSidecarJob(jobId: string, label: string): void {
+function guardSidecarJob(jobId: string, label: string, release?: () => void): void {
   guardedJobs.get(jobId)?.();
-  guardedJobs.set(
-    jobId,
-    guardRun({
-      id: `gen3d:${jobId}`,
-      label,
-      kind: 'gen3d',
-      pid: () => sidecar?.pid,
-      // The sidecar is the server the stage runs under, not the stage: a
-      // pause stops the whole tree (harmless — its HTTP waits with it), but
-      // a termination ends the worker through /cancel and then only the
-      // tree BELOW the server (uv → python server → worker), so the server
-      // stays up for the next stage.
-      spareDepth: 1,
-      cancel: async (reason) => {
-        // Told under the id the asker waits on (a text job's, when aliased).
-        endedBy.set(sidecarAliases.get(jobId)?.publicId ?? jobId, reason);
-        await sidecarPost<{ ok: boolean }>('/cancel', { jobId });
-      },
-    }),
-  );
+  const off = guardRun({
+    id: `gen3d:${jobId}`,
+    label,
+    kind: 'gen3d',
+    pid: () => sidecar?.pid,
+    // The sidecar is the server the stage runs under, not the stage: a
+    // pause stops the whole tree (harmless — its HTTP waits with it), but
+    // a termination ends the worker through /cancel and then only the
+    // tree BELOW the server (uv → python server → worker), so the server
+    // stays up for the next stage.
+    spareDepth: 1,
+    cancel: async (reason) => {
+      // Told under the id the asker waits on (a text job's, when aliased).
+      endedBy.set(sidecarAliases.get(jobId)?.publicId ?? jobId, reason);
+      await sidecarPost<{ ok: boolean }>('/cancel', { jobId });
+    },
+  });
+  // Ended — done, failed, cancelled, or its engine gone: off the guard, and
+  // its claim on the room let go (the chat model comes back when nothing
+  // heavy is left).
+  guardedJobs.set(jobId, () => {
+    off();
+    release?.();
+  });
 }
-
-/** How long a stage waits at the door for memory to come back before it is
- * refused. The seconds after a big stage ends are the common case: its worker
- * is gone but the kernel is still reclaiming (MEASURED, motion right after a
- * part split: "needs about 12.5 GB and only 13.9 GB is available" — twenty
- * seconds later there was plenty). A job that could never fit is refused at
- * once. */
-const ADMISSION_WAIT_MS = 20_000;
-const ADMISSION_POLL_MS = 1_000;
 
 async function admitSidecarJob(
   op: string,
   resolution?: string,
   prompt?: string,
   refine = false,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (admitFn === null) return { ok: true };
+): Promise<{ ok: true; release: () => void } | { ok: false; error: string }> {
+  if (admission === null) return { ok: true, release: () => {} };
   // The generate chain admits on its measured peak; every other op on its estimate.
   const peak = op === 'generate' ? generatePeakGB(resolution, refine) : null;
   const footprint = peak ?? sidecarFootprintGB(op, resolution, prompt);
   const how = peak !== null ? { measuredPeak: true } : undefined;
-  const deadline = Date.now() + ADMISSION_WAIT_MS;
-  let verdict = admitFn(footprint, how);
-  while (!verdict.ok && verdict.never !== true && Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, ADMISSION_POLL_MS));
-    if (refreshFn !== null) await refreshFn().catch(() => undefined);
-    verdict = admitFn(footprint, how);
-  }
-  if (verdict.ok) return { ok: true };
+  const verdict = await admission.admit(footprint, how);
+  if (verdict.ok) return { ok: true, release: verdict.release };
   return {
     ok: false,
     error: `Not enough memory free right now — ${verdict.reason ?? 'the machine is under pressure'}. Close something or wait a moment and try again.`,
@@ -1222,13 +1235,17 @@ function startTextJob(
         refine,
         ...(req.textureSize !== undefined ? { textureSize: req.textureSize } : {}),
         ...(req.faceBudget !== undefined ? { faceBudget: req.faceBudget } : {}),
+      }).catch((err: unknown) => {
+        admitted.release();
+        throw err;
       });
+      if (res === null || !res.ok || res.jobId === undefined) admitted.release();
       if (res === null) throw new Error(ENGINE_DOWN);
       if (!res.ok || res.jobId === undefined) throw new Error(res.error ?? 'the engine refused');
       sidecarAliases.set(res.jobId, { publicId: jobId, offset: 1 });
       const entry = textJobs.get(jobId);
       if (entry !== undefined) entry.sidecarId = res.jobId;
-      guardSidecarJob(res.jobId, 'the 3D model');
+      guardSidecarJob(res.jobId, 'the 3D model', admitted.release);
       // Stopped while the engine was being asked: stop what it started.
       if (stop.signal.aborted) await sidecarPost<{ ok: boolean }>('/cancel', { jobId: res.jobId });
     } catch (err) {
@@ -1595,11 +1612,23 @@ const handlers: IpcHandlers<Gen3dInvokeMap & DictationInvokeMap> = {
     const res = await sidecarPost<{ ok: boolean; jobId?: string; error?: string }>(
       '/generate',
       body,
-    );
-    if (res === null) return { ok: false, error: ENGINE_DOWN };
+    ).catch((err: unknown) => {
+      admitted.release();
+      throw err;
+    });
+    if (res === null) {
+      admitted.release();
+      return { ok: false, error: ENGINE_DOWN };
+    }
     if (res.ok && res.jobId !== undefined) {
       jobPlans.set(res.jobId, planGenerate(req.kind, body.texture, refine));
-      guardSidecarJob(res.jobId, req.imageOnly === true ? 'the picture' : 'the 3D model');
+      guardSidecarJob(
+        res.jobId,
+        req.imageOnly === true ? 'the picture' : 'the 3D model',
+        admitted.release,
+      );
+    } else {
+      admitted.release();
     }
     return res;
   },
@@ -1607,7 +1636,14 @@ const handlers: IpcHandlers<Gen3dInvokeMap & DictationInvokeMap> = {
     const admitted = await admitSidecarJob(req.op, req.resolution, req.prompt);
     if (!admitted.ok) return { ok: false, error: admitted.error };
     startMemorySampling(`stage:${req.op}`);
-    const res = await sidecarPost<{ ok: boolean; jobId?: string; error?: string }>('/stage', req);
+    const res = await sidecarPost<{ ok: boolean; jobId?: string; error?: string }>(
+      '/stage',
+      req,
+    ).catch((err: unknown) => {
+      admitted.release();
+      throw err;
+    });
+    if (res === null || !res.ok || res.jobId === undefined) admitted.release();
     if (res === null) return { ok: false, error: ENGINE_DOWN };
     if (res.ok && res.jobId !== undefined) {
       jobPlans.set(res.jobId, planStageOp(req.op));
@@ -1622,6 +1658,7 @@ const handlers: IpcHandlers<Gen3dInvokeMap & DictationInvokeMap> = {
               : req.op === 'rig'
                 ? 'the rig'
                 : 'the motion clip',
+        admitted.release,
       );
     }
     return res;

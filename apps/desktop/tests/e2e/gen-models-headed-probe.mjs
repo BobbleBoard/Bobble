@@ -10,6 +10,10 @@
  *   audio  Audio studio, Speech with the default built-in voice (Qwen3-TTS
  *          CustomVoice), one line.
  *
+ * The app's chat model comes up as it always does (its boot preload), so the
+ * 3D job meets it: it waits out the load, parks the model if the chain does
+ * not fit beside it, and the probe checks the model comes back after.
+ *
  *   SECTIONS  comma list (default image,3d,audio)
  *   IMAGE3D   the picture to make 3D from (required for 3d)
  *   RES3D     low|medium|high for this run (default: the workspace's)
@@ -52,6 +56,17 @@ const { app, page, shot, check, finish, shotDir } = await launchApp('gen-models-
 });
 
 const t = (t0) => `${((Date.now() - t0) / 1000).toFixed(0)}s`;
+/** The chat model's state as the app sees it — loading, parked, or up. */
+const chatState = () =>
+  page
+    .evaluate(() => window.piDesktop.invoke('llm:get-status', undefined))
+    .then((st) => ({
+      phase: st.phase,
+      model: st.model?.id ?? st.loading?.modelId ?? null,
+      ...(st.loading?.estimatedGB !== undefined ? { loadingGB: st.loading.estimatedGB } : {}),
+      ...(st.parked !== undefined ? { parked: st.parkedReason ?? true } : {}),
+    }))
+    .catch((e) => ({ error: String(e).slice(0, 120) }));
 /* The app's own output, kept beside the shots: a job that never starts says
    why only there. */
 {
@@ -193,6 +208,8 @@ try {
     const stages = [];
     let lastBeat = 0;
     let shotTaken = false;
+    let chatParkedDuring = false;
+    console.log(`   chat model at the click: ${JSON.stringify(await chatState())}`);
     while (Date.now() - t0 < CAP_MS) {
       job = await page.evaluate(() => {
         const g = window.__gen3d_store().getState();
@@ -200,6 +217,7 @@ try {
         return j === null
           ? {
               startError: g.startError,
+              waiting: g.waiting ?? null,
               downloadPrompt: g.downloadPromptOpen,
               engineReady: g.engineReady,
             }
@@ -207,7 +225,9 @@ try {
       });
       if (Date.now() - lastBeat > 10_000) {
         lastBeat = Date.now();
-        console.log(`   [3d ${t(t0)}] state ${JSON.stringify(job)}`);
+        const chat = await chatState();
+        if (chat?.parked) chatParkedDuring = true;
+        console.log(`   [3d ${t(t0)}] state ${JSON.stringify(job)} chat ${JSON.stringify(chat)}`);
       }
       if (!shotTaken && Date.now() - t0 > 20_000) {
         shotTaken = true;
@@ -230,6 +250,22 @@ try {
       `   3D: ${job?.done ? 'done' : 'NOT done'} in ${t(t0)}; stages ${stages.join(' → ')}${job?.error ? `; error: ${job.error}` : ''}`,
     );
     check(job?.done === true && !job?.error, '3D did not finish');
+    /* The chat model a 3D job parked to make room comes back when the job
+       ends (gen3d-admission.ts) — on the same URL, ready to answer. */
+    {
+      const tBack = Date.now();
+      let chat = await chatState();
+      if (chat?.parked) chatParkedDuring = true;
+      while (chatParkedDuring && chat?.parked && Date.now() - tBack < 180_000) {
+        await page.waitForTimeout(2000);
+        chat = await chatState();
+      }
+      console.log(
+        `   chat model after the job: ${JSON.stringify(chat)}${chatParkedDuring ? ` (parked during the run; back in ${t(tBack)})` : ''}`,
+      );
+      if (chatParkedDuring)
+        check(!chat?.parked && chat?.phase === 'ready', 'the chat model did not come back');
+    }
     if (ran.refine) check(stages.includes('refine'), 'the job never ran the refine stage');
     await page.waitForTimeout(3000);
     await shot('3-3d-result');

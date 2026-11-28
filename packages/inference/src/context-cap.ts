@@ -51,6 +51,30 @@ export function estimateLaunchRamGB(sizeBytes: number, contextWindow: number, sl
 }
 
 /**
+ * WHAT A CHAT LAUNCH WILL HOLD ONCE UP, GB — said while it is still loading,
+ * so a heavy job admitted in those seconds counts memory the reading cannot
+ * show yet (gen/guardian-main.ts). The window is taken at the automatic
+ * launch's unconditional size (32k, or less when the model's own is), which is
+ * what nearly every launch gets. Undefined when the file's size is unknown
+ * (an MLX folder catalogued at 0 bytes): the caller waits for the load to land
+ * and reads the machine instead. Units are GiB, as the guardian's are. The
+ * 27B's 13.1 GB file (12.2 GiB) gives 15.7 here; Kapitsa was MEASURED at
+ * 16.7 once up (2026-11-02), so this reads about one low for it — on a 24 GB
+ * Mac beside the 3D chain's 8.4 the answer is the same either way.
+ */
+export function chatLaunchEstimateGB(
+  sizeBytes: number,
+  modelMaxContext: number,
+): number | undefined {
+  if (!(sizeBytes > 0)) return undefined;
+  const ctx = Math.min(
+    modelMaxContext > 0 ? modelMaxContext : AUTO_UNCONDITIONAL,
+    AUTO_UNCONDITIONAL,
+  );
+  return Math.round(estimateLaunchRamGB(sizeBytes, ctx) * 10) / 10;
+}
+
+/**
  * PAST 64k, WHEN THE MODEL FILE SAYS WHAT A TOKEN COSTS (kv-cost.ts).
  *
  * The ladder above stops at the user's original 64k target because the

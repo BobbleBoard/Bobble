@@ -37,6 +37,7 @@ import type {
 } from '../ipc-contract';
 import { readSettings } from '../settings/settings-main';
 import { spaceRefusal } from '../storage/storage-main';
+import { type PendingChatLoad, pendingChatLoad } from './chat-load-pending';
 import { searchDatasets } from './dataset-search-main';
 import { ensureEngines, installEngine, listEngines, uninstallEngine } from './engines-main';
 import { mlxModelFillsGpu } from './gpu-hold';
@@ -79,6 +80,40 @@ let readySince: number | undefined;
  */
 export function chatReadyForMs(): number | undefined {
   return readySince === undefined ? undefined : Date.now() - readySince;
+}
+
+/**
+ * A CHAT MODEL COMING UP, for heavy-job admission (inference/chat-load-pending.ts).
+ * Requests that bring a model into memory, counted while unanswered; and each
+ * model's last launch estimate, so a resume knows what it brings back.
+ */
+const LOAD_REQUESTS: ReadonlySet<string> = new Set([
+  'start-server',
+  'resume-server',
+  'relaunch',
+  'use-profile',
+]);
+let loadsInFlight = 0;
+const launchEstimates = new Map<string, number>();
+/** Is a chat model loading (or about to), and how much will it take? See pendingChatLoad. */
+export function chatLoadPending(): PendingChatLoad | null {
+  return pendingChatLoad(lastStatus, loadsInFlight, launchEstimates);
+}
+const loadSettledListeners = new Set<() => void>();
+let wasLoading = false;
+/**
+ * Called when a chat load has landed (up, failed or parked): the reading now
+ * holds what it took, and a heavy job held for it should look again rather
+ * than wait out the guardian's idle cadence.
+ */
+export function onChatLoadSettled(handler: () => void): () => void {
+  loadSettledListeners.add(handler);
+  return () => loadSettledListeners.delete(handler);
+}
+function loadSettled(): void {
+  if (!wasLoading) return;
+  wasLoading = false;
+  for (const h of loadSettledListeners) h();
 }
 /** The last park written to the engine-state file; null = not written yet this run. */
 let lastParked: string | undefined | null = null;
@@ -431,6 +466,10 @@ function ensureChild(): UtilityProcess {
       }
       const heldBefore = chatEngineHoldsGpu();
       lastStatus = message.status;
+      const est = message.status.loading;
+      if (est?.estimatedGB !== undefined) launchEstimates.set(est.modelId, est.estimatedGB);
+      if (chatLoadPending() !== null) wasLoading = true;
+      else loadSettled();
       if (!heldBefore && chatEngineHoldsGpu()) for (const h of gpuHoldListeners) h();
       if (
         message.status.launchMode !== before ||
@@ -620,11 +659,13 @@ export function onInputActivity(handler: () => void): void {
  */
 export async function parkChatModel(
   why: ParkReason = 'room',
+  opts: { readonly idleKnown?: boolean } = {},
 ): Promise<{ ok: boolean; reason?: string }> {
   try {
     const r = await request<{ ok: boolean; reason?: string; bytes?: number }>({
       type: 'park-server',
       reason: why,
+      ...(opts.idleKnown === true ? { idleKnown: true } : {}),
     });
     log.info('park chat model', { ok: r.ok, reason: r.reason, bytes: r.bytes });
     return r;
@@ -673,9 +714,19 @@ export function setHeavyJobEco(eco: HeavyJobEco): void {
 function request<T>(req: LlmRequestBody): Promise<T> {
   const proc = ensureChild();
   const id = ++nextId;
-  return new Promise<T>((resolve, reject) => {
+  const loads = LOAD_REQUESTS.has(req.type);
+  if (loads) {
+    loadsInFlight += 1;
+    wasLoading = true;
+  }
+  const sent = new Promise<T>((resolve, reject) => {
     pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
     proc.postMessage({ ...req, id });
+  });
+  if (!loads) return sent;
+  return sent.finally(() => {
+    loadsInFlight = Math.max(0, loadsInFlight - 1);
+    if (pendingChatLoad(lastStatus, loadsInFlight, launchEstimates) === null) loadSettled();
   });
 }
 

@@ -240,6 +240,53 @@ describe('fits', () => {
     ).toContain('10.7 GB needed');
   });
 
+  it('counts a chat model that is still loading against what is free', () => {
+    // MEASURED 2026-11-28: 50% free on a 24 GB Mac while the 27B (~16.8 GB at
+    // launch) was coming up. Alone the 512 chain fits; beside the load it does not.
+    const alone = fits({
+      footprintGB: 8.4,
+      totalGB: 24,
+      freeFraction: 0.5,
+      reserveGB: 0,
+      measuredPeak: true,
+    });
+    expect(alone.ok).toBe(true);
+    const beside = fits({
+      footprintGB: 8.4,
+      totalGB: 24,
+      freeFraction: 0.5,
+      reserveGB: 0,
+      measuredPeak: true,
+      loadingGB: 16.8,
+    });
+    expect(beside.ok).toBe(false);
+    expect(beside.reason).toBe(
+      'needs about 8.4 GB, and the chat model that is loading will take 16.8 GB of the 12.0 GB available',
+    );
+    // A small chat model loading still leaves room, and the reason says where it went.
+    const small = fits({
+      footprintGB: 8.4,
+      totalGB: 24,
+      freeFraction: 0.75,
+      reserveGB: 0,
+      measuredPeak: true,
+      loadingGB: 6.2,
+    });
+    expect(small.ok).toBe(true);
+    expect(small.reason).toContain('6.2 GB of it for the chat model that is loading');
+    // Never is about the machine, not the moment: a load never makes a job impossible.
+    expect(
+      fits({
+        footprintGB: 8.4,
+        totalGB: 24,
+        freeFraction: undefined,
+        reserveGB: 0,
+        measuredPeak: true,
+        loadingGB: 16.8,
+      }).ok,
+    ).toBe(true);
+  });
+
   it('admits a job with room to spare and names the numbers', () => {
     const r = fits({ footprintGB: 5.2, totalGB: 24, freeFraction: 0.66, reserveGB: 6 });
     expect(r.ok).toBe(true);

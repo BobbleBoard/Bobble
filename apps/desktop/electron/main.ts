@@ -66,6 +66,7 @@ import { createGenModules } from './gen/gen-modules-main';
 import { pausables, startGuardian } from './gen/guardian-main';
 import { genWorkerCandidates, resolveGenWorkerScript } from './gen/worker-path';
 import {
+  gen3dHoldsRoom,
   registerGen3dIpc,
   setComfy3dRunner,
   setGen3dAdmission,
@@ -77,10 +78,12 @@ import { registerImportIpc } from './import/import-main';
 import { idleUnloadMs, startIdleUnload } from './inference/idle-unload';
 import {
   chatDecodeTps,
+  chatLoadPending,
   chatReadyForMs,
   getInferenceUtility,
   getLoadedModel,
   heavyJobEco,
+  onChatLoadSettled,
   onInputActivity,
   parkChatModel,
   pushContextOverrides,
@@ -1024,6 +1027,14 @@ function registerAppIpc(): void {
      * guardian's levers close over the queue.
      */
     let genQueueRef: GenQueueControl | null = null;
+    /**
+     * Nothing is using the chat model: no turn, subagent, scheduled run, prime,
+     * help turn or workflow step (a generation's own mark is not the model's).
+     * Told to a park for room, which an engine that cannot report its slots
+     * (Kapitsa) would otherwise refuse as busy every time.
+     */
+    const chatModelIdle = (): boolean =>
+      !chatActivity.snapshot().active.some((mark) => mark.kind !== 'gen');
     /** Set just below; read by the guardian's `chatInUse`. */
     let idleUnloadRef: { state(): { idleForMs: number } } | null = null;
     const guardian = startGuardian({
@@ -1040,6 +1051,9 @@ function registerAppIpc(): void {
         chatActivity.snapshot().busy ||
         (idleUnloadRef !== null && idleUnloadRef.state().idleForMs < idleUnloadMs()),
       chatReadyForMs,
+      // A chat model on its way in is counted at admission: a reading taken
+      // while it loads cannot show the memory it is about to take.
+      chatLoading: () => chatLoadPending(),
       announce: (event) => {
         const wc = mainWindow?.webContents ?? null;
         if (wc !== null && !wc.isDestroyed()) events.send(wc, 'gen:guardian', event);
@@ -1047,6 +1061,11 @@ function registerAppIpc(): void {
       log: (line) => log.info('guardian', { line }),
     });
     app.on('before-quit', () => guardian.stop());
+    // …and once it has landed, a job held for it looks again on a fresh
+    // reading instead of waiting out the guardian's 15 s idle cadence.
+    onChatLoadSettled(() => {
+      void guardian.refresh().then(() => genQueueRef?.reconsider());
+    });
 
     /*
      * IDLE UNLOAD — see inference/idle-unload.ts. Five minutes with no input
@@ -1180,9 +1199,11 @@ function registerAppIpc(): void {
        * back on the same URL before the caller hears the result.
        */
       room: {
-        park: () => parkChatModel(),
+        park: () => parkChatModel('room', { idleKnown: chatModelIdle() }),
         resume: () => resumeChatModel(),
         refresh: () => guardian.refresh(),
+        // Not back while a 3D job runs or waits for the same room.
+        busy: () => gen3dHoldsRoom(),
       },
       /*
        * MAKE ROOM FIRST, THEN READ. The decision model (d1-2B, ~2.5 GB of GPU)
@@ -1237,6 +1258,23 @@ function registerAppIpc(): void {
     setGen3dAdmission(
       (gb, how) => guardian.admit(gb, how),
       () => guardian.refresh(),
+      {
+        /*
+         * …counting the chat model, loading or loaded (gen3d-admission.ts): a
+         * job waits out a load, and one that does not fit beside the model
+         * parks it — idle while the person is in the studio — and brings it
+         * back when the last 3D job ends. MEASURED 2026-11-28: the 512 chain
+         * and the 27B do not fit together on a 24 GB Mac.
+         */
+        room: {
+          park: () => parkChatModel('room', { idleKnown: chatModelIdle() }),
+          resume: () => resumeChatModel(),
+          busyElsewhere: () =>
+            genQueueRef !== null && (genQueueRef.running() || genQueueRef.queued() > 0),
+        },
+        chatComingUp: () => chatLoadPending() !== null,
+        log: (message, extra) => log.info(`gen3d admission: ${message}`, extra ?? {}),
+      },
     );
     log.info('experimental generation stack wired (gen bridge live)');
   }

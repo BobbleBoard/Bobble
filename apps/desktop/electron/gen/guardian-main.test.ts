@@ -8,6 +8,7 @@
  * the chat model rather than letting the Mac hit the wall. With the guard
  * switched off, nothing is touched.
  */
+import { totalmem } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 
 // A machine we control: the sampler is a queue of readings.
@@ -355,6 +356,53 @@ describe('a chat alone is not paused', () => {
       offChat();
       pausables.resumeAll();
       kill.mockRestore();
+      g.stop();
+    }
+  });
+});
+
+describe('admission counts a chat model on its way in', () => {
+  it('waits out a load of unknown size, and counts a known one with the job', async () => {
+    let loading: { gb?: number } | null = null;
+    const g = startGuardian({
+      queue: () => null,
+      mode: () => 'auto',
+      reserveGB: () => undefined,
+      chatLoading: () => loading,
+      announce: () => {},
+      log: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    const total = totalmem() / 1024 ** 3;
+    try {
+      // Plenty free, nothing loading: the 3D chain's measured peak goes in.
+      readings.push({ memoryFree: 0.9 });
+      await g.refresh();
+      expect(g.admit(2, { measuredPeak: true }).ok).toBe(true);
+
+      // A load whose size is not known yet: nothing goes in on this reading,
+      // known size or not.
+      loading = {};
+      const unknown = g.admit(2, { measuredPeak: true });
+      expect(unknown.ok).toBe(false);
+      expect(unknown.reason).toMatch(/chat model is loading/);
+      expect(g.admit().ok).toBe(false);
+
+      // A known load larger than what is free beside the job: held, and said so.
+      loading = { gb: total * 0.9 };
+      const beside = g.admit(2, { measuredPeak: true });
+      expect(beside.ok).toBe(false);
+      expect(beside.never).toBeUndefined();
+      expect(beside.reason).toMatch(/the chat model that is loading will take/);
+
+      // A small one leaves room.
+      loading = { gb: 0.5 };
+      expect(g.admit(2, { measuredPeak: true }).ok).toBe(true);
+
+      // Landed: the reading holds it from here on.
+      loading = null;
+      expect(g.admit(2, { measuredPeak: true }).ok).toBe(true);
+    } finally {
       g.stop();
     }
   });
