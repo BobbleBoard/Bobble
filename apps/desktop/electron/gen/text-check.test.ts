@@ -7,6 +7,7 @@ import {
   readingSummary,
   retrySeed,
   TEXT_CHECK_RETRIES,
+  unreadable,
 } from './text-check';
 
 describe('what a prompt asks to see', () => {
@@ -36,6 +37,21 @@ describe('whether a reading has the words', () => {
     expect(missingWords(['BOBBLE'], [['BOBBBLE']])).toEqual(['BOBBLE']);
     expect(missingWords(['BOBBLE'], [['BOBBLES']])).toEqual(['BOBBLE']);
     expect(missingWords(['VISIT KYOTO'], [['VISIT']])).toEqual(['VISIT KYOTO']);
+  });
+
+  it('passes a title read out of line order, but not a misspelt word in it', () => {
+    expect(missingWords(['THE QUIET FOREST'], [['QUIET'], ['THE'], ['FÖREST']])).toEqual([]);
+    expect(missingWords(['THE QUIET FOREST'], [['QUIET'], ['THE'], ['FOREEST']])).toEqual([
+      'THE QUIET FOREST',
+    ]);
+  });
+
+  it('calls a reading in another script unreadable, not wrong, for Latin words', () => {
+    expect(unreadable(['HAPPY 30TH'], [['HAPPY'], ['ЗОм']])).toBe(true);
+    expect(unreadable(['BOBBLE'], [['BOBBBLE']])).toBe(false);
+    expect(unreadable(['Café 24/7!'], [['Café', '24/7!']])).toBe(false);
+    // a prompt that asks for another script is judged as usual
+    expect(unreadable(['京都'], [['京都']])).toBe(false);
   });
 
   it('judges letters and digits only', () => {
@@ -103,6 +119,18 @@ describe('checkAndRedraw', () => {
     });
     expect(redraws).toBe(2);
     expect(kept).toEqual(out('r2.png'));
+  });
+
+  it('keeps a picture its reader could not read instead of redrawing it', async () => {
+    const kept = await checkAndRedraw({
+      wanted: ['HAPPY 30TH'],
+      first: out('cake.png'),
+      read: async () => [['HAPPY'], ['ЗОм']],
+      redraw: async () => {
+        throw new Error('no redraw expected');
+      },
+    });
+    expect(kept).toEqual(out('cake.png'));
   });
 
   it('keeps the first draw unchecked where nothing can read pictures', async () => {

@@ -65,8 +65,44 @@ export function missingWords(
         if (run === target) return false;
       }
     }
+    // OUT OF READING ORDER. A title set over several lines comes back in the
+    // order the recogniser found the lines, not the order they read ("QUIET",
+    // "THE", "FOREST" for a cover whose small THE sits above QUIET — MEASURED
+    // 2026-11-28). Every word of the phrase painted exactly, each matched to a
+    // word of its own, is the same answer; a misspelt word still fails.
+    const parts = phrase
+      .split(/\s+/)
+      .map(normalise)
+      .filter((w) => w !== '');
+    if (parts.length > 1) {
+      const pool = [...words];
+      const all = parts.every((part) => {
+        const at = pool.indexOf(part);
+        if (at < 0) return false;
+        pool.splice(at, 1);
+        return true;
+      });
+      if (all) return false;
+    }
     return true;
   });
+}
+
+/**
+ * A reading that cannot judge the picture: the prompt asks for plain Latin
+ * text and the recogniser answered with letters of another script. MEASURED
+ * 2026-11-28: a cake's "HAPPY 30TH" with a raised TH read as Cyrillic "ЗОм",
+ * "З0ш", "З ОтH" in three pictures that were all right, with English forced
+ * or not and at 0.5x or 2x — two needless redraws each time. The real misses
+ * in the same run (BOBBBLE, FOREEST) read back in Latin letters, so those are
+ * still caught.
+ */
+export function unreadable(
+  wanted: readonly string[],
+  lines: readonly (readonly string[])[],
+): boolean {
+  if (!wanted.every((w) => /^[\x20-\x7e]*$/.test(w))) return false;
+  return lines.some((l) => l.some((w) => /[^\p{Script=Latin}\p{N}\p{P}\p{S}\s]/u.test(w)));
 }
 
 /** What a reading said, for the line the user sees ("the sign reads “BOBBBLE”"). */
@@ -83,7 +119,8 @@ export function readingSummary(lines: readonly (readonly string[])[], max = 40):
  * Read the picture; while the words are wrong, redraw (at most `retries`
  * times) and read again. Resolves with the outputs to keep: the first that
  * reads right, else the last drawn. `read` resolving null means nothing can
- * read pictures here — the first draw stands, unchecked.
+ * read pictures here — the first draw stands, unchecked; so does a picture
+ * whose reading is `unreadable`.
  */
 export async function checkAndRedraw<O extends { readonly outputPath: string }>(args: {
   readonly wanted: readonly string[];
@@ -102,6 +139,7 @@ export async function checkAndRedraw<O extends { readonly outputPath: string }>(
     if (shown === undefined || args.stopped?.() === true) break;
     const lines = await args.read(shown.outputPath).catch(() => null);
     if (lines === null || missingWords(args.wanted, lines).length === 0) break;
+    if (unreadable(args.wanted, lines)) break;
     args.onRedraw?.(attempt, readingSummary(lines));
     outputs = await args.redraw(attempt);
   }
