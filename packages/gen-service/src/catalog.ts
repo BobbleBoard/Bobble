@@ -127,7 +127,7 @@ export interface ModalityModel {
   /**
    * The RESOLVED HF repo id passed to mlx-audio `--model` when it differs from the
    * provenance {@link repo}. The built-in voices' card is
-   * `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` (provenance) but mlx-audio loads the
+   * `Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice` (provenance) but mlx-audio loads the
    * 8-bit `mlx-community/…-CustomVoice-8bit`. When omitted, the app resolves
    * `--model` from `repo`. Only meaningful for `mlx-audio` backend entries.
    */
@@ -562,23 +562,28 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
      * above only clone. It replaced Kokoro (removed 2026-11-28) as the Audio workspace's preset
      * voices (the user: one current model per kind), on the same mlx-audio
      * path: `--voice <speaker>` picks the speaker, `--instruct` the delivery.
-     * 8-bit for a 1.7B (the quant floor: under 4B is Q8).
+     *
+     * THE 0.6B (the user, 2026-11-28, after listening to both: deliverables/
+     * audio-2026-11-27/listen/cv06-* against cv17-*). 8-bit (the quant floor:
+     * under 4B is Q8). MEASURED, M5 Pro 24 GB: an 18 s read in 5.4 s (RTF
+     * 0.30) at ~11.9 GB of the machine, against the 1.7B's RTF 0.38 at
+     * ~12.2 GB; about 2 GB on disk (1.3 GB model, 0.7 GB speech tokenizer).
      */
     id: 'qwen3-tts-voices',
     modality: 'audio',
-    label: 'Qwen3-TTS voices (1.7B)',
+    label: 'Qwen3-TTS voices (0.6B)',
     backend: 'mlx-audio',
-    repo: 'Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice',
-    mlxAudioModel: 'mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit',
+    repo: 'Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice',
+    mlxAudioModel: 'mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit',
     license: 'apache-2.0',
     commercialUse: true,
-    approxSizeGB: 3.1,
+    approxSizeGB: 2,
     minUnifiedMemoryGB: 6,
     runsLocally: true,
     heavy: false,
     recommended: true,
     notes:
-      'Built-in voices: nine named speakers (Ryan, Aiden: English; Vivian, Serena, Uncle Fu, Dylan, Eric: Chinese; Ono Anna: Japanese; Sohee: Korean), each able to read any of its ten languages, plus a style instruction. Apache. MLX 8-bit (mlx-community), mlx-audio fast path.',
+      'Built-in voices on the 0.6B: nine named speakers (Ryan, Aiden: English; Vivian, Serena, Uncle Fu, Dylan, Eric: Chinese; Ono Anna: Japanese; Sohee: Korean), each able to read any of its ten languages, plus a style instruction. RTF 0.30 on an M5 Pro. Apache. MLX 8-bit (mlx-community), mlx-audio fast path.',
   },
   {
     /*

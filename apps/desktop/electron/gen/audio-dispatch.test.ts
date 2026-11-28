@@ -43,7 +43,7 @@ describe('speech jobs (the uv worker arm)', () => {
     const model = getModel('qwen3-tts-voices');
     if (model === undefined) throw new Error('qwen3-tts-voices is missing from the catalogue');
     const job = buildAudioJob(model, { prompt: 'x', kind: 'speech', seeds }, 'j', '/out');
-    expect(job.audio?.mlxAudioModel).toBe('mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit');
+    expect(job.audio?.mlxAudioModel).toBe('mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit');
     expect(job.audio?.mlxAudioModel).not.toBe(model.repo);
   });
 

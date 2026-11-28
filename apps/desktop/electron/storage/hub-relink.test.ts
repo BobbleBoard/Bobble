@@ -73,7 +73,7 @@ describe('the image and voice workers’ repos', () => {
     for (const r of gen3dHubRepos()) expect(repos).toContain(r);
     expect(repos).toContain('RunPod/FLUX.2-klein-4B-mflux-4bit');
     expect(repos).toContain('Qwen/Qwen3-TTS-12Hz-1.7B-Base');
-    expect(repos).toContain('mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit');
+    expect(repos).toContain('mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit');
     expect(new Set(repos).size).toBe(repos.length);
   });
 });
