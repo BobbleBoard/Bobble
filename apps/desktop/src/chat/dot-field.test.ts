@@ -4,6 +4,7 @@ import {
   dotExitAt,
   dotFieldAt,
   dotGrid,
+  dotShape,
   EXIT_BAND,
   exitEdge,
   FADE_MS,
@@ -312,5 +313,22 @@ describe('themes: video and 3D', () => {
     let later = 1;
     while (moveAt(later, 9, 'video').kind !== 'leader') later++;
     expect(glyphDots(0)).toBeGreaterThan(glyphDots(later) + 4);
+  });
+});
+
+describe('the shape a dot is drawn as (rounded squares, like the cascade)', () => {
+  it('a resting dot is round; a grown one is a rounded square in the icon proportion', () => {
+    const rest = dotShape(R_REST);
+    expect(rest.corner).toBeCloseTo(rest.half, 6); // corners eat it: a dot
+    const big = dotShape(R_MAX);
+    expect(big.corner / (2 * big.half)).toBeCloseTo(0.28, 2); // the icon's 3.5 / 12.5
+  });
+
+  it('never a corner wider than its square, never two squares touching', () => {
+    for (let r = 0; r <= R_MAX; r += 0.01) {
+      const { half, corner } = dotShape(r);
+      expect(corner).toBeLessThanOrEqual(half + 1e-9);
+      expect(2 * half).toBeLessThan(0.9); // a gap to the next dot, one pitch on
+    }
   });
 });

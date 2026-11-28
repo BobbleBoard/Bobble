@@ -35,7 +35,7 @@
  * dots and the picture cannot disagree about where the edge is.
  */
 
-import { clamp01, smooth } from './bobble-anim';
+import { clamp01, ICON_ROUND, smooth } from './bobble-anim';
 
 /** CSS px between dot centres. */
 export const DOT_PITCH = 11;
@@ -1377,6 +1377,23 @@ export function dotExitAt(reveal: number, grid: DotGrid, frame: DotFrame): DotFr
     frame.r[i] = (r + (R_MAX * 0.96 - r) * near) * smooth(ahead / 0.03);
   }
   return frame;
+}
+
+/**
+ * THE SHAPE A DOT IS DRAWN AS — a rounded square, the old cascade's block (the
+ * user, 2026-11-27: "try instead of circles the rounded corner squares like from
+ * the cascade animation"). The same rule the cascade used: a small one is a dot
+ * (its corners have eaten it, radius = half its side) and a large one takes the
+ * app icon's corner (ICON_ROUND), blended as a FRACTION of its own side so a
+ * corner can never be wider than the square. 0.92 keeps the largest squares a
+ * hair apart, as the cascade's blocks were (its 12.5 on a 14 pitch).
+ *
+ * `r` in pitches; returns the half-side and the corner radius, in pitches.
+ */
+export function dotShape(r: number): { half: number; corner: number } {
+  const half = Math.max(0, r) * 0.92;
+  const heat = clamp01((r - R_REST) / (R_MAX - R_REST));
+  return { half, corner: 2 * half * (0.5 + (ICON_ROUND - 0.5) * heat) };
 }
 
 /** How bright a dot of radius `r` (pitches) is drawn: the larger, the stronger. */

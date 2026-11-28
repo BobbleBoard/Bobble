@@ -48,6 +48,7 @@ import {
   dotExitAt,
   dotFieldAt,
   dotGrid,
+  dotShape,
   type FieldTheme,
   frameFor,
 } from './dot-field';
@@ -349,7 +350,7 @@ export function BobbleLoader({
       }
       ctx.globalAlpha = 1;
     };
-    /* Dots in six strengths, one path each: ~2000 arcs a frame in six fills. */
+    /* Dots in six strengths, one path each: ~2000 rounded squares a frame in six fills. */
     const LEVELS = 6;
     const paintDots = (now: number): void => {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -374,9 +375,10 @@ export function BobbleLoader({
           if (Math.min(LEVELS - 1, Math.floor(((a - 0.42) / 0.58) * LEVELS)) !== level) continue;
           const x = (grid.xs[i] as number) + (fr.dx[i] as number) * pitch;
           const y = (grid.ys[i] as number) + (fr.dy[i] as number) * pitch;
-          const rad = r * pitch;
-          ctx.moveTo(x + rad, y);
-          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          // A rounded square: a dot when small, the icon's corner when grown.
+          const { half, corner } = dotShape(r);
+          const hp = half * pitch;
+          ctx.roundRect(x - hp, y - hp, hp * 2, hp * 2, corner * pitch);
           any = true;
         }
         if (!any) continue;
