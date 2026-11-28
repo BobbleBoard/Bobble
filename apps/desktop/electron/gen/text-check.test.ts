@@ -54,6 +54,18 @@ describe('whether a reading has the words', () => {
     expect(unreadable(['京都'], [['京都']])).toBe(false);
   });
 
+  it('keeps a misspelling a misspelling when junk in another script sits beside it', () => {
+    const cover = [['QUIET'], ['THE'], ['FOREAST'], ['HTГEІ']];
+    expect(missingWords(['THE QUIET FOREST'], cover)).toEqual(['THE QUIET FOREST']);
+    expect(unreadable(['THE QUIET FOREST'], cover)).toBe(false);
+  });
+
+  it('treats O and 0, I and 1 as the same painted letter', () => {
+    expect(missingWords(['HAPPY 30TH'], [['HAPPY'], ['3OTH']])).toEqual([]);
+    expect(missingWords(['LIFEGUARD'], [['L1FEGUARD']])).toEqual([]);
+    expect(missingWords(['BOBBLE'], [['B0BBBLE']])).toEqual(['BOBBLE']);
+  });
+
   it('judges letters and digits only', () => {
     expect(normalise('Café 24/7!')).toBe('CAFE247');
   });

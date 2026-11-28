@@ -51,13 +51,23 @@ export function normalise(s: string): string {
  *
  * `lines` is the recognised text as lines of words, in reading order.
  */
+/**
+ * Letters a painted font does not tell apart, made one: O and 0, I and 1.
+ * MEASURED 2026-11-28: Vision read a cake's correct "30TH" as "3OTH" — a
+ * false alarm and a needless redraw. Applied to both sides, so a real
+ * misspelling still differs.
+ */
+export function fold(s: string): string {
+  return s.replace(/O/g, '0').replace(/I/g, '1');
+}
+
 export function missingWords(
   wanted: readonly string[],
   lines: readonly (readonly string[])[],
 ): string[] {
-  const words = lines.flatMap((l) => l.map(normalise).filter((w) => w !== ''));
+  const words = lines.flatMap((l) => l.map((w) => fold(normalise(w))).filter((w) => w !== ''));
   return wanted.filter((phrase) => {
-    const target = normalise(phrase);
+    const target = fold(normalise(phrase));
     for (let i = 0; i < words.length; i++) {
       let run = '';
       for (let j = i; j < words.length && run.length < target.length; j++) {
@@ -72,7 +82,7 @@ export function missingWords(
     // word of its own, is the same answer; a misspelt word still fails.
     const parts = phrase
       .split(/\s+/)
-      .map(normalise)
+      .map((w) => fold(normalise(w)))
       .filter((w) => w !== '');
     if (parts.length > 1) {
       const pool = [...words];
@@ -88,21 +98,53 @@ export function missingWords(
   });
 }
 
+/** Edits (insert, delete, substitute) between two short words. */
+function editDistance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0] ?? 0;
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const here = row[j] ?? 0;
+      row[j] = Math.min(here + 1, (row[j - 1] ?? 0) + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = here;
+    }
+  }
+  return row[b.length] ?? 0;
+}
+
 /**
  * A reading that cannot judge the picture: the prompt asks for plain Latin
- * text and the recogniser answered with letters of another script. MEASURED
- * 2026-11-28: a cake's "HAPPY 30TH" with a raised TH read as Cyrillic "ЗОм",
- * "З0ш", "З ОтH" in three pictures that were all right, with English forced
- * or not and at 0.5x or 2x — two needless redraws each time. The real misses
- * in the same run (BOBBBLE, FOREEST) read back in Latin letters, so those are
- * still caught.
+ * text, a wanted word is missing, the recogniser answered with letters of
+ * another script, and no Latin word it read comes close to the missing one.
+ * MEASURED 2026-11-28: a cake's "HAPPY 30TH" with a raised TH read as
+ * Cyrillic "ЗОм", "З0ш", "ЗОТH" in pictures that were all right, with English
+ * forced or not and at 0.5x or 2x — two needless redraws each time.
+ *
+ * The near-miss test is what keeps a real misspelling a misspelling: a cover
+ * that really said "THE QUIET FOREAST" read as FOREAST plus a garbled
+ * Cyrillic token elsewhere, and an earlier version of this rule kept it.
  */
 export function unreadable(
   wanted: readonly string[],
   lines: readonly (readonly string[])[],
 ): boolean {
   if (!wanted.every((w) => /^[\x20-\x7e]*$/.test(w))) return false;
-  return lines.some((l) => l.some((w) => /[^\p{Script=Latin}\p{N}\p{P}\p{S}\s]/u.test(w)));
+  const read = lines.flat();
+  const foreign = (w: string) => /[^\p{Script=Latin}\p{N}\p{P}\p{S}\s]/u.test(w);
+  if (!read.some(foreign)) return false;
+  const latin = read
+    .filter((w) => !foreign(w))
+    .map((w) => fold(normalise(w)))
+    .filter((w) => w !== '');
+  for (const phrase of missingWords(wanted, lines)) {
+    for (const part of phrase.split(/\s+/).map((w) => fold(normalise(w)))) {
+      if (part === '' || latin.includes(part)) continue;
+      const near = Math.max(1, Math.floor(part.length / 4));
+      if (latin.some((w) => editDistance(w, part) <= near)) return false;
+    }
+  }
+  return true;
 }
 
 /** What a reading said, for the line the user sees ("the sign reads “BOBBBLE”"). */

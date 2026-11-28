@@ -70,12 +70,17 @@ def normalise(s: str) -> str:
     return "".join(ch for ch in s if ch.isalnum())
 
 
+def fold(s: str) -> str:
+    """O and 0, I and 1 are one painted letter (the app's rule, text-check.ts)."""
+    return s.replace("O", "0").replace("I", "1")
+
+
 def missing(wanted: list[str], lines: list[list[str]]) -> list[str]:
-    words = [normalise(w) for line in lines for w in line]
+    words = [fold(normalise(w)) for line in lines for w in line]
     words = [w for w in words if w]
     out = []
     for phrase in wanted:
-        target = normalise(phrase)
+        target = fold(normalise(phrase))
         found = False
         for i in range(len(words)):
             run = ""
@@ -92,7 +97,7 @@ def missing(wanted: list[str], lines: list[list[str]]) -> list[str]:
             # Out of reading order (the app's rule, text-check.ts): a title over
             # several lines can come back line-shuffled; every word of the
             # phrase painted exactly, each matched once, is the same answer.
-            parts = [normalise(w) for w in phrase.split()]
+            parts = [fold(normalise(w)) for w in phrase.split()]
             parts = [w for w in parts if w]
             if len(parts) > 1:
                 pool = list(words)
@@ -109,16 +114,39 @@ def missing(wanted: list[str], lines: list[list[str]]) -> list[str]:
     return out
 
 
+def _edits(a: str, b: str) -> int:
+    row = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        prev, row[0] = row[0], i
+        for j in range(1, len(b) + 1):
+            here = row[j]
+            row[j] = min(here + 1, row[j - 1] + 1, prev + (a[i - 1] != b[j - 1]))
+            prev = here
+    return row[len(b)]
+
+
 def unreadable(wanted: list[str], lines: list[list[str]]) -> bool:
-    """The app's rule (text-check.ts): Latin words asked for, another script read back."""
+    """The app's rule (text-check.ts): Latin words asked for, another script read
+    back, and no Latin word read close to a missing one (that would be a misspelling)."""
     if not all(all(0x20 <= ord(c) <= 0x7E for c in w) for w in wanted):
         return False
-    for line in lines:
-        for w in line:
-            for ch in w:
-                if ch.isalpha() and not ("LATIN" in unicodedata.name(ch, "")):
-                    return True
-    return False
+
+    def foreign(w: str) -> bool:
+        return any(ch.isalpha() and "LATIN" not in unicodedata.name(ch, "") for ch in w)
+
+    read = [w for line in lines for w in line]
+    if not any(foreign(w) for w in read):
+        return False
+    latin = [fold(normalise(w)) for w in read if not foreign(w)]
+    latin = [w for w in latin if w]
+    for phrase in missing(wanted, lines):
+        for part in (fold(normalise(w)) for w in phrase.split()):
+            if not part or part in latin:
+                continue
+            near = max(1, len(part) // 4)
+            if any(_edits(w, part) <= near for w in latin):
+                return False
+    return True
 
 
 def ocr(helper: str, image: str) -> tuple[list[list[str]], float]:
