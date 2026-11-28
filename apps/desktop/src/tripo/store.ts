@@ -229,6 +229,12 @@ interface TripoState {
    * what "off" meant, and the other two say what "on" writes.
    */
   genFinish: TripoFinish;
+  /**
+   * Refine the surface with Hi3D between geometry and texture — the user's
+   * default chain (2026-11-27: TRELLIS.2 → Hi3D → TRELLIS texturing). On by
+   * default; only takes effect when Hi3D is installed and the engine runs.
+   */
+  genRefine: boolean;
   /** Picked input images for image→3D (1 = single image, more = multi-image
    * conditioning; unlabeled, TRELLIS pools them — more improve accuracy). */
   genImages: readonly PickedImage[];
@@ -412,6 +418,7 @@ export const useTripoStore = create<TripoState>((set, get) => ({
   hasSkeleton: false,
   genTextureSize: 2048,
   genFinish: 'pbr',
+  genRefine: true,
   genImages: [],
 
   skeleton: false,

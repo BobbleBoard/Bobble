@@ -215,6 +215,10 @@ class JobManager:
         # What the bake writes: the painted colour alone, or the full PBR
         # material. A grey model is simply `texture` false.
         finish = "color" if body.get("finish") == "color" else "pbr"
+        # Hi3D between geometry and texture: the default chain when its model is
+        # here, skipped when the user turned it off or it was never downloaded
+        # (a missing refiner never blocks a generation — it only costs polish).
+        refine = bool(body.get("refine")) and self.registry.is_installed("hi3d")
 
         if kind == "text":
             if not prompt:
@@ -244,6 +248,7 @@ class JobManager:
             plan = (
                 (["image"] if kind == "text" else [])
                 + ["geometry"]
+                + (["refine"] if refine else [])
                 + (["texture"] if texture else [])
             )
         job = self._new_job(plan)
@@ -251,7 +256,7 @@ class JobManager:
             target=self._run_generate,
             args=(
                 job, kind, prompt, image_paths, resolution, texture,
-                image_only, texture_size, edit_from, face_budget, finish,
+                image_only, texture_size, edit_from, face_budget, finish, refine,
             ),
             daemon=True,
         ).start()
@@ -393,6 +398,7 @@ class JobManager:
         edit_from: str = "",
         face_budget: int = 0,
         finish: str = "pbr",
+        refine: bool = False,
     ) -> None:
         job_dir = self._job_dir(job)
         try:
@@ -430,7 +436,10 @@ class JobManager:
                     *image_args,
                     "--out-dir", str(job_dir),
                     "--pipeline-type", self.registry.pipeline_type(resolution),
-                    "--texture" if texture else "--no-texture",
+                    # With a refine stage the colours are painted onto the
+                    # REFINED mesh afterwards, so TRELLIS's own bake of the
+                    # coarse one would be thrown away: skip it.
+                    "--texture" if texture and not refine else "--no-texture",
                     *(["--texture-size", str(texture_size)] if texture_size > 0 else []),
                     # The UI's Face limit control. Without this the worker fell
                     # back to its own default for EVERY generation, so the
@@ -449,13 +458,85 @@ class JobManager:
             )
             if job.cancelled.is_set():
                 raise InterruptedError
-            final_stage = "texture" if texture else "geometry"
+            if refine:
+                self._refine_and_paint(job, job_dir, image_paths, resolution, texture,
+                                       texture_size, face_budget, finish)
+            final_stage = "texture" if texture else ("refine" if refine else "geometry")
             self._publish(job, final_stage, message="Done", done=True, stageDone=True)
         except InterruptedError:
             self._publish(job, job.plan[0], message="Cancelled", done=True, error="cancelled")
         except Exception as err:  # noqa: BLE001
             stage = job.plan[-1]
             self._publish(job, stage, message=str(err), done=True, error=str(err))
+
+    def _refine_and_paint(
+        self,
+        job: Job,
+        job_dir: Path,
+        image_paths: list[str],
+        resolution: str,
+        texture: bool,
+        texture_size: int,
+        face_budget: int,
+        finish: str,
+    ) -> None:
+        """geometry.glb → Hi3D → (texture) on the refined mesh, in this job.
+
+        Each stage is its own process, so TRELLIS's weights leave memory before
+        Hi3D's load and Hi3D's before the texturing pipeline's (the 24 GB rule).
+        """
+        coarse = job_dir / "geometry.glb"
+        if not coarse.exists():
+            raise RuntimeError("the geometry stage left no mesh to refine")
+        model_dir = self.registry.model_dir("hi3d")
+        if model_dir is None:
+            raise RuntimeError("Hi3D's weights are not complete on disk — download it again")
+        # The cut-out TRELLIS conditioned on (alpha kept); the original picture
+        # when an older geometry worker left none.
+        cut = job_dir / "cutout.png"
+        picture = str(cut) if cut.exists() else image_paths[0]
+        self._publish(job, "refine", message="Loading Hi3D…")
+        self._run_worker(
+            job,
+            self.registry.hi3d_python(),
+            WORKERS_DIR / "hi3d_worker.py",
+            [
+                "--mesh", str(coarse),
+                "--image", picture,
+                "--out-dir", str(job_dir),
+                "--model-dir", str(model_dir),
+                # Same detail level the geometry was made at: 512 refines a
+                # 512 model, anything finer refines at 1024 (1536 is too heavy
+                # for a 24 GB Mac, as it is for TRELLIS).
+                "--resolution", "512" if self.registry.pipeline_type(resolution) == "512" else "1024",
+            ],
+            cwd=self.registry.hi3d_dir(),
+            default_stage="refine",
+        )
+        if job.cancelled.is_set():
+            raise InterruptedError
+        if not texture:
+            return
+        refined = job_dir / "refined.glb"
+        self._publish(job, "texture", message="Loading the texturing pipeline…")
+        self._run_worker(
+            job,
+            self.registry.geometry_python(),
+            WORKERS_DIR / "trellis_worker.py",
+            [
+                "--texture-from-image",
+                "--mesh", str(refined),
+                # The ORIGINAL picture: the texture worker mattes it itself.
+                "--image", image_paths[0],
+                "--out-dir", str(job_dir),
+                "--finish", finish,
+                "--pipeline-type", self.registry.pipeline_type(resolution),
+                *(["--texture-size", str(texture_size)] if texture_size > 0 else []),
+                *(["--bake-faces", str(face_budget)] if face_budget > 0 else []),
+            ],
+            cwd=self.registry.geometry_tool_dir(),
+            default_stage="texture",
+        )
 
     def _run_stage(
         self, job: Job, op: str, model_path: str, prompt: str, options: dict | None = None

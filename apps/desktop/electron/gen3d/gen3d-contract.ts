@@ -30,12 +30,16 @@ export type Gen3dModelId =
   | 'parakeet-asr'
   | 'dasheng-sfx'
   | 'fluid-1-cleanup'
-  | 'ardy-motion';
+  | 'ardy-motion'
+  | 'hi3d';
 
 /** Which studio stage a model backs. */
 export type Gen3dRole =
   | 'geometry'
   | 'image'
+  /** Hi3D: the same shape with a finer, cleaner surface, between geometry and
+   * texture in the default image → 3D chain. */
+  | 'refine'
   | 'texture'
   | 'segment'
   | 'retopo'
@@ -264,6 +268,13 @@ export type Gen3dInvokeMap = {
        * the worker's built-in budget.
        */
       readonly faceBudget?: number;
+      /**
+       * Refine the surface with Hi3D between geometry and texture — the
+       * default chain (TRELLIS.2 → Hi3D → TRELLIS texturing). Absent = on
+       * when Hi3D is installed; `false` skips it. Engine only: ComfyUI's
+       * paths have no refine stage.
+       */
+      readonly refine?: boolean;
       /**
        * EDIT this image instead of generating a new one (Mage-Flow-Edit).
        * `prompt` becomes the instruction — "make the dinosaur bright blue" —

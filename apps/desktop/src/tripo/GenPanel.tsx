@@ -460,6 +460,7 @@ function ModelPanel(): JSX.Element {
   const genImages = useTripoStore((s) => s.genImages);
   const genResolution = useTripoStore((s) => s.genResolution);
   const genFinish = useTripoStore((s) => s.genFinish);
+  const genRefine = useTripoStore((s) => s.genRefine);
   const genTextureSize = useTripoStore((s) => s.genTextureSize);
   const genModel = useTripoStore((s) => s.genModel);
   const faceLimit = useTripoStore((s) => s.faceLimit);
@@ -492,6 +493,10 @@ function ModelPanel(): JSX.Element {
   const startError = useGen3dStore((s) => s.startError);
   /** The first model this run needs and does not have. */
   const missingModel: Gen3dModelId = !geometryReady ? 'trellis2' : 'mageflow';
+  /** Hi3D runs only on the engine's own TRELLIS path, and only when it is here. */
+  const refineAvailable = engineGeometry && installed('hi3d');
+  const refineOn = refineAvailable && genRefine;
+  const hi3dBytes = models.find((m) => m.id === 'hi3d')?.sizeBytes ?? 0;
   const missingInput =
     (inputMode === 'text' && prompt.trim().length === 0) ||
     (inputMode === 'image' && genImages.length === 0);
@@ -522,6 +527,8 @@ function ModelPanel(): JSX.Element {
       // Face limit, in thousands; the top of the slider means Adaptive (0 →
       // worker default). Read by the panel and now actually sent.
       faceBudget: faceLimit >= 100 ? 0 : faceLimit * 1000,
+      // Hi3D between geometry and texture: the engine's default chain.
+      refine: refineOn,
     });
   };
 
@@ -582,6 +589,41 @@ function ModelPanel(): JSX.Element {
             onChange={(v) => set('genFinish', v)}
           />
         </div>
+        {/* Hi3D between geometry and texture — the default chain (the user,
+            2026-11-27). It sharpens the SURFACE from the same picture; it does
+            not repair a wrong shape, so it can be switched off per model. */}
+        {engineGeometry ? (
+          <div className="tp-field-row">
+            <span className="tp-field-label">Surface</span>
+            {refineAvailable ? (
+              <Segmented
+                size="sm"
+                testid="tp-refine"
+                options={[
+                  {
+                    id: 'refine',
+                    label: 'Refine',
+                    hint: 'Hi3D rebuilds the surface in finer detail before painting.',
+                  },
+                  { id: 'raw', label: 'As made', hint: 'TRELLIS’s surface, quicker.' },
+                ]}
+                value={genRefine ? 'refine' : 'raw'}
+                onChange={(v) => set('genRefine', v === 'refine')}
+              />
+            ) : (
+              <button
+                type="button"
+                className="tp-btn-tonal tp-btn-inline"
+                data-testid="tp-refine-download"
+                onClick={() => openDownload(true, 'hi3d')}
+              >
+                <IcDownload size={14} />
+                Hi3D refine
+                {hi3dBytes > 0 ? ` · ${formatGb(hi3dBytes)}` : ''}
+              </button>
+            )}
+          </div>
+        ) : null}
         {genFinish !== 'grey' ? (
           <div className="tp-field-row">
             <span className="tp-field-label">Texture size</span>

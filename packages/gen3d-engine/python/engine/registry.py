@@ -214,6 +214,16 @@ class Registry:
     def meshtools_python(self) -> Path:
         return self.tool_dir("meshtools") / ".venv" / "bin" / "python"
 
+    def hi3d_dir(self) -> Path:
+        """Hi3D's tool dir: its venv and the pinned runtime sources."""
+        return self.tool_dir("hi3d")
+
+    def hi3d_runtime_dir(self) -> Path:
+        return self.hi3d_dir() / "runtime"
+
+    def hi3d_python(self) -> Path:
+        return self.hi3d_dir() / ".venv" / "bin" / "python"
+
     # ---- hub cache --------------------------------------------------------------
     def hub_repo_dir(self, repo: str) -> Path:
         """`models--org--name` in the hub cache (a symlink to its library shelf
@@ -405,6 +415,8 @@ class Registry:
             # The humanoid rigger runs entirely inside the mesh-prep venv —
             # nothing to download, so "installed" == the venv is usable.
             return self.meshtools_python().exists()
+        if env == "hi3d":
+            return self.hi3d_python().exists() and (self.hi3d_runtime_dir() / "src").is_dir()
         if env in ("ardy", "audio"):
             # Both are plain venvs under their own tool dir, named after the env.
             return self.venv_python(env).exists()

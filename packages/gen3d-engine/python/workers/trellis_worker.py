@@ -537,7 +537,19 @@ def uv_unwrap_padded(vertices, faces, size, padding=4):
     pack.padding = padding
     pack.resolution = int(size)
     pack.bilinear = True
-    atlas.generate(pack_options=pack)
+    # CAP EACH CHART'S AREA. A SMOOTH surface (Hi3D's refined mesh) grows a few
+    # enormous charts, and flattening those is where xatlas spends its time:
+    # MEASURED on a refined fox at 300k faces, the default ran past 9 minutes
+    # (the texture stage never finished); with every chart capped at 1/300 of
+    # the surface it unwrapped in 14.6s at the same packing (82% of the
+    # sheet used). TRELLIS's stair-stepped surface makes small charts anyway
+    # and still gains a little (222k faces: 43.8s -> 39.2s, same 80%).
+    tri = vertices[faces]
+    area = float(np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1).sum()) / 2
+    chart = xatlas.ChartOptions()
+    if area > 0:
+        chart.max_chart_area = area / 300.0
+    atlas.generate(chart_options=chart, pack_options=pack)
     vmapping, indices, uvs = atlas[0]
     return vertices[vmapping], indices.reshape(-1, 3), uvs, vmapping
 
@@ -581,7 +593,7 @@ def bake_atlas_front_facing(verts, faces, uvs, coords, attrs, origin, voxel_size
     import trimesh
     from scipy.spatial import cKDTree
 
-    from backends.texture_baker import _rasterize_uv_triangles
+    from _uvraster import rasterize_uv_triangles as _rasterize_uv_triangles
 
     positions, cover = _rasterize_uv_triangles(verts, faces, uvs, size)
     vn = trimesh.Trimesh(vertices=verts, faces=faces, process=False).vertex_normals
@@ -1177,6 +1189,32 @@ def bake_textures(
     )
 
 
+def quantize_flow_models(pipeline, bits: int) -> None:
+    """Quantise the MLX flow DiTs' linear layers in place (8 or 4 bits; 0 = off).
+
+    The four 1.3B flow transformers ship bf16. MLX can run their linears as
+    group-quantised matmuls instead; whether that is faster on a given chip,
+    and whether the shapes survive it, is measured rather than assumed
+    (PI_GEN3D_DIT_BITS is the experiment's switch).
+    """
+    if bits not in (4, 8):
+        return
+    import mlx.nn as mnn
+
+    for name, model in list(getattr(pipeline, "models", {}).items()):
+        inner = getattr(model, "_mlx", None)
+        if inner is None or "flow_model" not in name:
+            continue
+        mnn.quantize(
+            inner,
+            group_size=64,
+            bits=bits,
+            class_predicate=lambda _p, m: isinstance(m, mnn.Linear)
+            and m.weight.shape[-1] % 64 == 0,
+        )
+    progress("geometry", f"Flow models quantised to {bits}-bit")
+
+
 def load_pipeline():
     """Load TRELLIS-2 — MLX when this checkout provides it, else PyTorch MPS.
 
@@ -1196,6 +1234,7 @@ def load_pipeline():
         from mlx_backend.pipeline import create_mlx_pipeline
 
         pipeline = create_mlx_pipeline(weights_path=mlx_pipeline)
+        quantize_flow_models(pipeline, int(os.environ.get("PI_GEN3D_DIT_BITS") or 0))
         # BiRefNet ships fp16 weights while the preprocessing transform yields
         # fp32 — the conv then dies with "Input type (float) and bias type
         # (c10::Half) should be the same". It is tiny next to the 4B pipeline,
@@ -1267,6 +1306,33 @@ def run_bake_only(args) -> None:
     stage_done("texture", "Texturing done")
 
 
+def cut_out(pipeline, image):
+    """The object on a transparent background, as TRELLIS's preprocess would
+    matte it (same downscale, same BiRefNet) but with the alpha kept.
+
+    An image that already carries transparency is the cut-out itself.
+    """
+    import numpy as np
+    from PIL import Image as PILImage
+
+    if image.mode == "RGBA" and not np.all(np.asarray(image)[:, :, 3] == 255):
+        return image
+    scale = min(1, 1024 / max(image.size))
+    if scale < 1:
+        image = image.resize(
+            (int(image.width * scale), int(image.height * scale)), PILImage.Resampling.LANCZOS
+        )
+    rgb = image.convert("RGB")
+    low_vram = bool(getattr(pipeline, "low_vram", False))
+    if low_vram:
+        pipeline.rembg_model.to(pipeline.device)
+    try:
+        return pipeline.rembg_model(rgb)
+    finally:
+        if low_vram:
+            pipeline.rembg_model.cpu()
+
+
 def run_one(pipeline, args) -> None:
     """One generation against an already-loaded pipeline."""
     from PIL import Image as PILImage
@@ -1283,6 +1349,17 @@ def run_one(pipeline, args) -> None:
         progress("geometry", f"Conditioning on {len(imgs)} images…")
     tex_params = {} if args.texture else {"steps": 1}
     t_gen = time.time()
+    # THE CUT-OUT, KEPT. The refine stage (Hi3D) conditions on the same picture
+    # and does no background removal of its own, and the texture stage paints
+    # from it — so the object as TRELLIS saw it is saved beside the mesh, WITH
+    # its alpha (Hi3D frames by the alpha and composites over white; TRELLIS's
+    # own preprocess flattens onto black). The single-image run is handed that
+    # RGBA cut, which `preprocess_image` takes as-is instead of matting again.
+    cutout = cut_out(pipeline, imgs[0])
+    try:
+        cutout.save(out_dir / "cutout.png")
+    except Exception as err:  # noqa: BLE001 — a missing cut-out is not a failed run
+        progress("geometry", f"could not save the cut-out ({err})")
     try:
         # Multiple images → multi-image conditioning when the pipeline supports
         # it (upstream `run_multi_image`); otherwise fall back to the first view.
@@ -1295,7 +1372,7 @@ def run_one(pipeline, args) -> None:
             )
         else:
             outputs = pipeline.run(
-                imgs[0],
+                cutout,
                 seed=args.seed,
                 pipeline_type=args.pipeline_type,
                 tex_slat_sampler_params=tex_params,

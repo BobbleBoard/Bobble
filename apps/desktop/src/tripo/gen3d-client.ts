@@ -91,6 +91,8 @@ interface Gen3dState {
     textureSize?: number;
     /** Triangle cap for the textured mesh; 0/undefined = Adaptive. */
     faceBudget?: number;
+    /** Hi3D between geometry and texture (engine only). */
+    refine?: boolean;
     /** Edit this image instead of generating (Mage-Flow-Edit; imageOnly). */
     editFrom?: string;
   }) => Promise<string | null>;
@@ -191,6 +193,7 @@ export const useGen3dStore = create<Gen3dState>((set, get) => ({
         ...(req.imageOnly === true ? { imageOnly: true } : {}),
         ...(req.textureSize !== undefined ? { textureSize: req.textureSize } : {}),
         ...(req.faceBudget !== undefined ? { faceBudget: req.faceBudget } : {}),
+        ...(req.refine !== undefined ? { refine: req.refine } : {}),
         ...(req.editFrom !== undefined ? { editFrom: req.editFrom } : {}),
       })
       .catch(() => null);
@@ -361,9 +364,11 @@ function plannedStages(req: {
   readonly kind: 'text' | 'image';
   readonly texture: boolean;
   readonly imageOnly?: boolean;
+  readonly refine?: boolean;
 }): readonly Gen3dRole[] {
   if (req.imageOnly === true) return ['image'];
   const stages: Gen3dRole[] = req.kind === 'text' ? ['image', 'geometry'] : ['geometry'];
+  if (req.refine === true) stages.push('refine');
   if (req.texture) stages.push('texture');
   return stages;
 }

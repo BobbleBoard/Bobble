@@ -15,6 +15,8 @@ export {
   type Gen3dResolution,
   type Gen3dRole,
   gen3dSandboxDir,
+  hi3dSpec,
+  hi3dVariantFor,
   installStampPath,
   repoAttribution,
   specTotalBytes,
@@ -32,6 +34,7 @@ export {
   mapJobEvent,
   planGenerate,
   planStageOp,
+  REFINE_PLAN,
   type SidecarJobEvent,
   type StagePlan,
 } from './progress';

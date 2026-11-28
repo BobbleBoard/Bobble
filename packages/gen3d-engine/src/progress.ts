@@ -11,6 +11,8 @@
 export type Gen3dStage =
   | 'image'
   | 'geometry'
+  /** Hi3D between geometry and texture (the default image → 3D chain). */
+  | 'refine'
   | 'texture'
   | 'segment'
   | 'retopo'
@@ -28,8 +30,24 @@ export interface StagePlan {
 
 /** Weights are tuned from measured runs on this hardware class (M-series,
  * 24 GB): Mage-Flow Turbo 4-step ≈ tens of seconds; TRELLIS geometry dominates;
- * the tex-SLAT + Metal bake is roughly half of geometry time. */
-export function planGenerate(kind: 'text' | 'image', texture: boolean): readonly StagePlan[] {
+ * the tex-SLAT + Metal bake is roughly half of geometry time. With `refine`
+ * (Hi3D between geometry and texture) the weights come from the chain's own
+ * measured stage times — see REFINE_PLAN. */
+export function planGenerate(
+  kind: 'text' | 'image',
+  texture: boolean,
+  refine = false,
+): readonly StagePlan[] {
+  if (refine) {
+    const chain = texture ? REFINE_PLAN.textured : REFINE_PLAN.grey;
+    if (kind !== 'text') return chain;
+    // The picture hop takes its share off the front; the rest keep their ratios.
+    const image = 0.1;
+    return [
+      { stage: 'image', weight: image },
+      ...chain.map((p) => ({ stage: p.stage, weight: p.weight * (1 - image) })),
+    ];
+  }
   if (kind === 'text') {
     return texture
       ? [
@@ -49,6 +67,22 @@ export function planGenerate(kind: 'text' | 'image', texture: boolean): readonly
       ]
     : [{ stage: 'geometry', weight: 1 }];
 }
+
+/** Stage shares of the geometry → Hi3D → texture chain (image input). */
+export const REFINE_PLAN: {
+  readonly textured: readonly StagePlan[];
+  readonly grey: readonly StagePlan[];
+} = {
+  textured: [
+    { stage: 'geometry', weight: 0.3 },
+    { stage: 'refine', weight: 0.4 },
+    { stage: 'texture', weight: 0.3 },
+  ],
+  grey: [
+    { stage: 'geometry', weight: 0.4 },
+    { stage: 'refine', weight: 0.6 },
+  ],
+};
 
 export function planStageOp(
   op: 'segment' | 'retopo' | 'texture' | 'rig' | 'motion',

@@ -1401,7 +1401,18 @@ const handlers: IpcHandlers<Gen3dInvokeMap & DictationInvokeMap> = {
     if (useComfy) return runComfy3d(req);
     // A grey finish is an untextured run; colour/PBR decide what the bake writes.
     const finish: Gen3dFinish = req.finish ?? (req.texture ? 'pbr' : 'grey');
-    const body = { ...req, texture: finish !== 'grey', finish };
+    /*
+     * Hi3D between geometry and texture — the default chain (the user,
+     * 2026-11-27: TRELLIS.2 → Hi3D → TRELLIS texturing). On unless the request
+     * says `refine: false`, and only when Hi3D is on disk: a missing refiner
+     * costs polish, never the model. The sidecar applies the same rule, so the
+     * plan below matches the stages it will actually run.
+     */
+    const refine =
+      req.imageOnly !== true &&
+      req.refine !== false &&
+      detectInstalled(existsSync, cacheRoot()).hi3d === true;
+    const body = { ...req, texture: finish !== 'grey', finish, refine };
     const admitted = await admitSidecarJob(
       req.imageOnly === true ? 'image' : 'generate',
       req.resolution,
@@ -1414,7 +1425,7 @@ const handlers: IpcHandlers<Gen3dInvokeMap & DictationInvokeMap> = {
     );
     if (res === null) return { ok: false, error: ENGINE_DOWN };
     if (res.ok && res.jobId !== undefined) {
-      jobPlans.set(res.jobId, planGenerate(req.kind, body.texture));
+      jobPlans.set(res.jobId, planGenerate(req.kind, body.texture, refine));
       guardSidecarJob(res.jobId, req.imageOnly === true ? 'the picture' : 'the 3D model');
     }
     return res;

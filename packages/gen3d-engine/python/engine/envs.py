@@ -66,6 +66,8 @@ def provision(registry: Registry, model: dict, log, cancelled: threading.Event) 
         _provision_audio(registry, log)
     elif env_kind == "ardy":
         _provision_ardy(registry, log)
+    elif env_kind == "hi3d":
+        _provision_hi3d(registry, log)
     else:
         raise RuntimeError(f"unknown env kind: {env_kind}")
 
@@ -691,6 +693,96 @@ def _provision_meshtools(registry: Registry, log) -> None:
         return
     log("Installing meshtools dependencies (trimesh + repair stack)…")
     _run([uv, "pip", "install", "--python", str(python), *MESHTOOLS_PACKAGES], meshtools, log)
+
+
+#: Hi3D's MLX runtime (devin-lai/Hi3Dv1.0-mlx, the Hi3D Open License v1.0):
+#: inference code only, pinned to the v1.0.0 release commit. It is a model
+#: repo on the hub rather than a GitHub tool, so it comes down with
+#: huggingface_hub at that exact commit instead of `ensure_tool_clone`.
+HI3D_RUNTIME_REPO = "devin-lai/Hi3Dv1.0-mlx"
+HI3D_RUNTIME_REVISION = "4f5566176a163c9223f7aaaf8919a1ef4e9b1e8d"
+#: What the runtime needs from that repo: the package sources and the
+#: licence/attribution files that must travel with them. Not the examples,
+#: tests or the evidence images.
+HI3D_RUNTIME_FILES = (
+    "src/**",
+    "pyproject.toml",
+    "LICENSE",
+    "NOTICE",
+    "AUTHORS",
+    "THIRD_PARTY_LICENSES.md",
+    "MODIFICATIONS.md",
+)
+#: The runtime's own pins (its pyproject, verified by its author on the M5
+#: family) plus scikit-image, which the worker's watertight hand-off needs for
+#: trimesh's marching cubes. Python 3.12 exactly: the package says <3.13.
+HI3D_PACKAGES = (
+    "mlx==0.32.4",
+    "mlx-metal==0.32.4",
+    "torch==2.14.1",
+    "torchvision==0.29.1",
+    "numpy==2.5.4",
+    "transformers==4.57.6",
+    "huggingface-hub==0.36.2",
+    "safetensors==0.8.0",
+    "pillow==13.0.0",
+    "trimesh==4.12.2",
+    "pyfqmr==0.5.0",
+    "scipy==1.18.1",
+    "psutil==7.2.2",
+    "scikit-image==0.26.0",
+)
+HI3D_IMPORTS = ("mlx.core", "torch", "trimesh", "pyfqmr", "skimage", "hi3d_mlx", "sparc3d")
+
+
+def _provision_hi3d(registry: Registry, log) -> None:
+    """Hi3D's MLX runtime: its own Python 3.12 venv, the pinned sources on the
+    path, nothing built.
+
+    Its own venv because its pins (mlx 0.32.4, torch 2.14.1, transformers
+    4.57.6) disagree with the TRELLIS tree's (torch 2.13, transformers 5.14),
+    and a stage is a separate process anyway — the 24 GB rule runs one model
+    at a time. The sources are put on the path with a `.pth` rather than
+    installed: the package is plain Python, and a `.pth` never runs a build.
+    """
+    uv = registry.uv_path
+    tool = registry.hi3d_dir()
+    runtime = registry.hi3d_runtime_dir()
+    python = registry.hi3d_python()
+    tool.mkdir(parents=True, exist_ok=True)
+    pin_file = runtime / ".bobble-pin"
+    if not (pin_file.exists() and pin_file.read_text().strip() == HI3D_RUNTIME_REVISION):
+        log("Fetching the Hi3D runtime…")
+        from huggingface_hub import snapshot_download
+
+        if runtime.exists():
+            shutil.rmtree(runtime)
+        snapshot_download(
+            HI3D_RUNTIME_REPO,
+            revision=HI3D_RUNTIME_REVISION,
+            allow_patterns=list(HI3D_RUNTIME_FILES),
+            local_dir=str(runtime),
+        )
+        pin_file.write_text(HI3D_RUNTIME_REVISION + "\n")
+    if not python.exists():
+        log("Creating the Hi3D environment (Python 3.12)…")
+        _run([uv, "venv", str(tool / ".venv"), "--python", "3.12"], tool, log)
+    probe = subprocess.run(
+        [str(python), "-c", "import " + ", ".join(HI3D_IMPORTS)],
+        capture_output=True,
+        text=True,
+    )
+    if probe.returncode == 0:
+        return
+    log("Installing the Hi3D requirements (MLX + mesh tools)…")
+    _run([uv, "pip", "install", "--python", str(python), *HI3D_PACKAGES], tool, log)
+    site = subprocess.run(
+        [str(python), "-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    (Path(site) / "bobble-hi3d.pth").write_text(str(runtime / "src") + "\n")
 
 
 def write_registry_note(path: Path, payload: dict) -> None:
