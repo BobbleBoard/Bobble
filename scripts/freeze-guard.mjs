@@ -368,7 +368,14 @@ for (;;) {
        18 times in 8 minutes, each resume paging the workers back in. */
     (r.level < 2 || r.freePct >= WARN_FREE_MAX + 5);
   calm = isCalm ? calm + 1 : 0;
-  if (paused.size > 0 && calm >= 10) resumeAll(`calm for 10 s (${desc})`);
+  if (paused.size > 0 && calm >= 10) {
+    resumeAll(`calm for 10 s (${desc})`);
+    /* A resume starts the count afresh. MEASURED 2026-11-28 (D57, the UI session's
+       freeze report): warnFor kept counting through the pause, so the guard paused again
+       1-3 s after every resume and flapped every 11-13 s for minutes. */
+    warnFor = 0;
+    swapHigh = 0;
+  }
 
   if (tick - lastLine >= 10_000) {
     say(`SAMPLE ${desc}${paused.size > 0 ? ` · paused ${paused.size}` : ''}`);
