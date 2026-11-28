@@ -9,6 +9,7 @@ import {
   IconCheck,
   IconCopy,
   IconGauge,
+  IconInfo,
   IconMore,
   IconPencil,
   IconReadAloud,
@@ -70,6 +71,12 @@ export interface MessageActionsProps extends HTMLAttributes<HTMLDivElement> {
   tokensPerSecond?: number;
   /** Prefix the speed value with "~" (default true). */
   approxSpeed?: boolean;
+  /**
+   * What the reply cost, as label/value rows — shown on hover of an info button
+   * in the bar (D50, the user 2026-11-27: "remove tok/s in favor of an info
+   * button that shows on hover some info"). No rows, no button.
+   */
+  stats?: readonly { label: string; value: string }[];
   /** Extra rows for the "…" overflow menu (DropdownMenuItem elements). */
   overflow?: ReactNode;
 }
@@ -100,6 +107,7 @@ export const MessageActions = forwardRef<HTMLDivElement, MessageActionsProps>(
       onContext,
       tokensPerSecond,
       approxSpeed = true,
+      stats,
       overflow,
       className,
       ...rest
@@ -211,6 +219,32 @@ export const MessageActions = forwardRef<HTMLDivElement, MessageActionsProps>(
               {approxSpeed ? '~' : ''}
               {Math.round(tokensPerSecond)} tok/s
             </span>
+          </Tooltip>
+        ) : null}
+        {stats !== undefined && stats.length > 0 ? (
+          <Tooltip
+            label={
+              <dl className="pd-msg-stats" data-testid="msg-stats-card">
+                {stats.map((r) => (
+                  <div key={r.label} className="pd-msg-stats-row">
+                    <dt>{r.label}</dt>
+                    <dd>{r.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            }
+            side="top"
+            align="start"
+            className="pd-msg-stats-tip"
+          >
+            <IconButton
+              size="sm"
+              variant="ghostMuted"
+              aria-label="About this reply"
+              data-testid="msg-stats"
+            >
+              <IconInfo size={BAR_ICON} />
+            </IconButton>
           </Tooltip>
         ) : null}
         {tokenCount !== undefined ? (

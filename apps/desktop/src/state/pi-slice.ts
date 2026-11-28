@@ -40,6 +40,11 @@ export interface PiAgentStatus {
   agentStartedAt: number | null;
   model: { id: string; name: string; provider: string } | null;
   thinkingLevel: ThinkingLevel;
+  /**
+   * When each compaction finished (ms), newest last — so a reply's info can say
+   * how many happened while it was being written (D50, the message bar's info).
+   */
+  compactedAt: readonly number[];
 }
 
 /**
@@ -269,6 +274,7 @@ interface PiSliceState {
 const initialAgent: PiAgentStatus = {
   isStreaming: false,
   isCompacting: false,
+  compactedAt: [],
   pendingMessageCount: 0,
   retry: null,
   agentStartedAt: null,
@@ -706,6 +712,11 @@ export function createPiSink(
           ...s.agent,
           ...(patch.isStreaming !== undefined && { isStreaming: patch.isStreaming }),
           ...(patch.isCompacting !== undefined && { isCompacting: patch.isCompacting }),
+          // A compaction that just finished: remember when (the last fifty).
+          ...(patch.isCompacting === false &&
+            s.agent.isCompacting && {
+              compactedAt: [...(s.agent.compactedAt ?? []), Date.now()].slice(-50),
+            }),
           ...(patch.pendingMessageCount !== undefined && {
             pendingMessageCount: patch.pendingMessageCount,
           }),

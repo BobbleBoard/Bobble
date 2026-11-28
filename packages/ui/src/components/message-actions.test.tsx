@@ -60,3 +60,26 @@ describe('MessageActions bar (Wave B)', () => {
     expect(html.indexOf('pd-msg-speed')).toBeLessThan(html.indexOf('pd-msg-context'));
   });
 });
+
+/*
+ * D50 (the user, 2026-11-27): "remove tok/s in favor of an info button that shows
+ * on hover some info".
+ */
+describe('the reply info button', () => {
+  it('shows an info button when there are rows, and none without', () => {
+    const html = render(
+      <MessageActions
+        onCopy={noop}
+        stats={[
+          { label: 'Prefill', value: '1667 tok/s' },
+          { label: 'Decode', value: '53 tok/s' },
+        ]}
+      />,
+    );
+    expect(html).toContain('data-testid="msg-stats"');
+    expect(html).toContain('aria-label="About this reply"');
+    expect(html).not.toContain('tok/s</span>'); // no speed chip in the bar itself
+    expect(render(<MessageActions onCopy={noop} stats={[]} />)).not.toContain('msg-stats');
+    expect(render(<MessageActions onCopy={noop} />)).not.toContain('msg-stats');
+  });
+});

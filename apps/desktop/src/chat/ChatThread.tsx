@@ -83,7 +83,7 @@ import { MessageErrorBoundary } from './MessageErrorBoundary';
 import { ArrivingPresentCard, PresentedInline } from './PresentedInline';
 import { type RewindAsk, RewindDialog } from './RewindDialog';
 import { canReadAloud, stopReading, toggleReadAloud, useReadAloud } from './read-aloud';
-import { replyTokensPerSecond } from './reply-speed';
+import { replyStatRows, replyStats, replyTokensPerSecond } from './reply-speed';
 import { refillFrom } from './rewind-refill';
 import { awaitingReplyAfterLatestTurn, sentAttachmentsPrefilling } from './sent-prefill';
 import { ThreadMedia } from './ThreadMedia';
@@ -145,6 +145,16 @@ function groupPlainText(group: AssistantMsg[]): string {
 }
 
 /** When a reply was written: its last step's time (a long turn ends well after it starts). */
+/** When the person's message before item `index` was sent — where a reply's clock starts. */
+function precedingUserAt(items: readonly RenderItem[], index: number): number | undefined {
+  for (let i = index - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it?.kind === 'user') return it.message.timestamp > 0 ? it.message.timestamp : undefined;
+    if (it?.kind === 'assistant') return undefined;
+  }
+  return undefined;
+}
+
 function replyTime(group: AssistantMsg[]): number {
   return group.at(-1)?.timestamp ?? group[0]?.timestamp ?? 0;
 }
@@ -1403,13 +1413,24 @@ export function ChatThread() {
                          keep the copy reload and toks/s". It was also the least
                          trustworthy number on the row — a whole-conversation
                          total rendered under every individual message. */
-                        /* THIS reply's speed: its tokens over its own decode
-                           time (reply-speed.ts) — not the server's running
-                           average, which read "~0 tok/s" after an idle stretch. */
-                        tokensPerSecond={
-                          streaming ? undefined : plausibleTps(replyTokensPerSecond(group))
-                        }
-                        approxSpeed={false}
+                        /* WHAT THIS REPLY COST, behind an info button (D50, the user
+                           2026-11-27: "remove tok/s in favor of an info button that
+                           shows on hover some info"): prefill and decode speed, time
+                           per step and in all, tokens, compactions — measured from
+                           this reply's own steps (reply-speed.ts). */
+                        {...(streaming
+                          ? {}
+                          : {
+                              stats: replyStatRows({
+                                ...replyStats(group, {
+                                  startAt: precedingUserAt(items, itemIndex),
+                                  resultAt: (id) => resultByCallId.get(id)?.timestamp,
+                                  compactedAt: usePiStore.getState().agent.compactedAt,
+                                }),
+                                // The decode figure keeps its sanity bound.
+                                decodeTps: plausibleTps(replyTokensPerSecond(group)),
+                              }),
+                            })}
                       />
                     }
                   >

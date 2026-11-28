@@ -74,8 +74,10 @@
   padding: 0 6px;
   color: var(--pd-text-muted);
   font-family: var(--pd-font-sans);
-  font-size: var(--pd-font-size-body);
-  line-height: var(--pd-leading-body);
+  /* Smaller than the controls beside it (the user, 2026-11-27: "make the 1
+     minute ago smaller"): it is a footnote to the row, not one of its actions. */
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   cursor: default;
@@ -210,4 +212,34 @@
 .pd-branch-count {
   min-width: 2.5em;
   text-align: center;
+}
+
+/*
+ * THE REPLY'S INFO CARD (D50): what it cost, on hover of the info button — two
+ * columns, the label muted, the figure in tabular numbers.
+ */
+.pd-msg-stats {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 3px 14px;
+  margin: 2px 0;
+  font-size: var(--pd-font-size-caption);
+  line-height: var(--pd-leading-caption);
+}
+.pd-msg-stats-row {
+  display: contents;
+}
+.pd-msg-stats dt {
+  /* The tooltip sets the ink (light on its dark ground); the label is that ink,
+     quieter. */
+  opacity: 0.66;
+}
+.pd-msg-stats dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap; /* one line a figure (SEEN: the Tokens row wrapped) */
+}
+.pd-msg-stats-tip {
+  max-width: none;
 }
