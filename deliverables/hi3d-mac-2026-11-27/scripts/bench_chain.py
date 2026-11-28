@@ -60,6 +60,7 @@ class Bus:
     def __init__(self) -> None:
         self.events: list[dict] = []
         self.stage = "start"
+        self.last_msg = ""
         self.done = threading.Event()
 
     def publish(self, ev: dict) -> None:
@@ -68,6 +69,11 @@ class Bus:
         if ev.get("type") == "job":
             self.stage = ev.get("stage") or self.stage
             msg = ev.get("message") or ""
+            # Every new message, as it happens (a guard kill leaves no summary):
+            # the trace says which step was running when the memory moved.
+            if msg and msg != self.last_msg:
+                self.last_msg = msg
+                print(f"[{time.strftime('%H:%M:%S')}] {self.stage}: {msg[:160]}", flush=True)
             if ev.get("stageDone") or ev.get("artifact") or ev.get("error"):
                 print(f"[{time.strftime('%H:%M:%S')}] {self.stage}: {msg} {ev.get('artifact') or ''} "
                       f"{ev.get('error') or ''}", flush=True)
@@ -92,6 +98,8 @@ def sample() -> None:
         for child in me.children(recursive=True):
             total += footprint(child.pid)
         stage = bus.stage
+        if total > peaks.get(stage, 0) + 512 * 1024**2 or (total > peaks.get(stage, 0) and total > 12 * 1024**3):
+            print(f"[{time.strftime('%H:%M:%S')}] MEM {total / 1024**3:.2f} GB in {stage} after: {bus.last_msg[:120]}", flush=True)
         peaks[stage] = max(peaks.get(stage, 0), total)
         time.sleep(0.1)
 
@@ -131,3 +139,6 @@ result = {"image": IMAGE, "resolution": RES, "texture": TEXTURE == "1", "refine"
           "errors": errors, "job_id": res.get("jobId")}
 Path(OUT).write_text(json.dumps(result, indent=2) + "\n")
 print(json.dumps(result, indent=2), flush=True)
+# A job that reported errors is a failed run, whatever the event bus did.
+if errors or not artifacts:
+    sys.exit(3)

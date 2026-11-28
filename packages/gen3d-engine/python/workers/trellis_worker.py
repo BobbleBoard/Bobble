@@ -1215,6 +1215,54 @@ def quantize_flow_models(pipeline, bits: int) -> None:
     progress("geometry", f"Flow models quantised to {bits}-bit")
 
 
+#: The pipeline steps whose MLX buffers the next step cannot reuse.
+MLX_STEPS = (
+    "get_cond",
+    "sample_sparse_structure",
+    "sample_shape_slat",
+    "sample_tex_slat",
+    "decode_shape_slat",
+    "decode_tex_slat",
+)
+
+
+#: The decoders' sparse convolutions allocate many differently-sized chunks,
+#: so even WITHIN a decode step the cache grows: 7.1 GB on top of 11.2 GB live
+#: for a 512 fox. They run ~2 s in all, so a small cache costs them little.
+MLX_DECODE_STEPS = ("decode_shape_slat", "decode_tex_slat")
+MLX_DECODE_CACHE_BYTES = 1 << 30
+
+
+def free_mlx_cache_between_steps(pipeline) -> None:
+    """Empty MLX's buffer cache after each pipeline step (and cap it in the decoders).
+
+    MLX keeps freed buffers for reuse; across TRELLIS's steps the shapes
+    change, so the cache only grows: a 512 geometry run peaked at 19.3 GB with
+    10.3 GB of live arrays, and the memory guard killed it (MEASURED
+    2026-11-28, trellis_memtrace.py). A hard cache limit for the whole run
+    bounds it but slows the samplers (sparse structure 24 s -> 41 s at 0 GB,
+    ~32 s at 2 GB); clearing at step boundaries keeps each sampler's own reuse.
+    """
+    import mlx.core as mx
+
+    for name in MLX_STEPS:
+        fn = getattr(pipeline, name, None)
+        if fn is None:
+            continue
+        capped = name in MLX_DECODE_STEPS
+
+        def step(*a, _fn=fn, _capped=capped, **k):
+            before = mx.set_cache_limit(MLX_DECODE_CACHE_BYTES) if _capped else None
+            try:
+                return _fn(*a, **k)
+            finally:
+                if before is not None:
+                    mx.set_cache_limit(before)
+                mx.clear_cache()
+
+        setattr(pipeline, name, step)
+
+
 def load_pipeline():
     """Load TRELLIS-2 — MLX when this checkout provides it, else PyTorch MPS.
 
@@ -1235,6 +1283,7 @@ def load_pipeline():
 
         pipeline = create_mlx_pipeline(weights_path=mlx_pipeline)
         quantize_flow_models(pipeline, int(os.environ.get("PI_GEN3D_DIT_BITS") or 0))
+        free_mlx_cache_between_steps(pipeline)
         # BiRefNet ships fp16 weights while the preprocessing transform yields
         # fp32 — the conv then dies with "Input type (float) and bias type
         # (c10::Half) should be the same". It is tiny next to the 4B pipeline,
@@ -1323,14 +1372,24 @@ def cut_out(pipeline, image):
             (int(image.width * scale), int(image.height * scale)), PILImage.Resampling.LANCZOS
         )
     rgb = image.convert("RGB")
-    low_vram = bool(getattr(pipeline, "low_vram", False))
-    if low_vram:
-        pipeline.rembg_model.to(pipeline.device)
+    import torch
+
+    # ON THE GPU, THEN GIVEN BACK. The MLX pipeline's torch device is the CPU,
+    # where BiRefNet's fp32 pass at 1024² took 7.1 s and left the worker
+    # holding 8.3 GB afterwards (macOS keeps freed large blocks cached) — the
+    # first half of a 19.3 GB geometry peak the memory guard killed. On MPS:
+    # 1.3 s, and 2.2 GB once its cache is emptied (MEASURED 2026-11-28, M5 Pro,
+    # cutout_mem.py). The model goes back to the device it came from.
+    model = pipeline.rembg_model
+    home = getattr(model, "_device", "cpu")
+    device = "mps" if torch.backends.mps.is_available() else str(pipeline.device)
+    model.to(device)
     try:
-        return pipeline.rembg_model(rgb)
+        return model(rgb)
     finally:
-        if low_vram:
-            pipeline.rembg_model.cpu()
+        model.to(home)
+        if device == "mps":
+            torch.mps.empty_cache()
 
 
 def run_one(pipeline, args) -> None:
