@@ -67,18 +67,21 @@ def local_defects(orig, ours, threshold=40.0, min_s=0.5):
 
     o, c = frames(orig), frames(ours)
     n, w = min(len(o), len(c)), 3
-    worst, where, cover, shade = [], [], [], []
+    worst, where, cover, shade, local = [], [], [], [], []
     for i in range(n):
         best = None
         for j in range(max(0, i - w), min(n, i + w + 1)):
+            signed = (c[i] - o[j]).reshape(9, 10, 16, 10).mean(axis=(1, 3))
             blocks = np.abs(c[i] - o[j]).reshape(9, 10, 16, 10).mean(axis=(1, 3))
             if best is None or blocks.max() < best[0]:
-                best = (float(blocks.max()), int(blocks.argmax()), float((blocks > 10).mean()),
-                        float(c[i].mean() - o[j].mean()))
+                k = int(blocks.argmax())
+                best = (float(blocks.max()), k, float((blocks > 10).mean()),
+                        float(c[i].mean() - o[j].mean()), float(signed.flat[k]))
         worst.append(best[0])
         where.append(best[1])
         cover.append(best[2])
         shade.append(best[3])
+        local.append(best[4])
     worst = np.array(worst)
 
     def region(block):
@@ -111,8 +114,15 @@ def local_defects(orig, ours, threshold=40.0, min_s=0.5):
                     tone = float(np.mean(shade[a:b]))
                     whole = ('darker overall' if tone < 0 else 'brighter overall') if abs(tone) > 4 else ''
                     place = 'most of the frame (the background?)' if wide else region(where[k])
+                    # Which way the worst block is off. MEASURED 2026-11-28 (b10-l): the word
+                    # "Inspector" was a dim grey where the original's is cream for 3-11 s; told
+                    # only "worst at the centre" for two hours, the teacher moved things.
+                    there = float(np.mean(local[a:b]))
+                    lit = ('darker there' if there < 0 else 'brighter there') if abs(there) > 8 and not wide else ''
+                    note = '; '.join(x for x in (f'yours is {whole} ({abs(tone):.0f} levels)' if whole else '',
+                                                  f'yours is {lit} ({abs(there):.0f} levels)' if lit else '') if x)
                     spans.append({'from_s': round(a / 8, 2), 'to_s': round(b / 8, 2), 'peak': round(float(worst[k])),
-                                  'where': place + (f'; yours is {whole} ({abs(tone):.0f} levels)' if whole else '')})
+                                  'where': place + (f'; {note}' if note else '')})
             start = None
     return {'median_block_diff': round(float(np.median(worst)), 1), 'spans': spans}
 
