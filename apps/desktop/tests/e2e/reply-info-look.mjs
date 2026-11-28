@@ -126,11 +126,27 @@ try {
   await png('1-bar', '[data-testid="msg-stats"]', 120);
   const bar = await page.evaluate(() => {
     const btn = document.querySelector('[data-testid="msg-stats"]');
-    const time = document.querySelector('.pd-msg-time');
+    // the time in the SAME bar (a user message's time sits higher up)
+    const time = btn?.closest('.pd-msg-action-bar')?.querySelector('.pd-msg-time') ?? null;
+    // Where the time's TEXT sits against the icons' centre (D52: "vertically
+    // centered with other buttons"): the glyphs' own box, not the element's.
+    let offset = null;
+    const svg = btn?.querySelector('svg')?.getBoundingClientRect();
+    if (time !== null && svg !== undefined) {
+      const range = document.createRange();
+      range.selectNodeContents(time);
+      const r = range.getBoundingClientRect();
+      // x-height middle: the text box's middle sits above the visual centre of
+      // lowercase letters by about a fifth of the font size
+      const fs = Number.parseFloat(getComputedStyle(time).fontSize);
+      const ink = r.top + r.height / 2 + fs * 0.12;
+      offset = Math.round((ink - (svg.top + svg.height / 2)) * 10) / 10;
+    }
     return {
       button: btn !== null,
       speedChip: document.querySelector('[data-testid="msg-speed"]') !== null,
       timeSize: time === null ? null : getComputedStyle(time).fontSize,
+      offset,
     };
   });
   // A real pointer path onto the button (Radix opens on pointermove), then wait
@@ -153,8 +169,12 @@ try {
   console.log('bar', JSON.stringify(bar), 'card', card);
   check(bar.button && !bar.speedChip, `an info button, no tok/s chip (${JSON.stringify(bar)})`);
   check(
-    bar.timeSize !== null && Number.parseFloat(bar.timeSize) <= 12.5,
+    bar.timeSize !== null && Number.parseFloat(bar.timeSize) <= 11.5,
     `the time is small (${bar.timeSize})`,
+  );
+  check(
+    bar.offset !== null && Math.abs(bar.offset) <= 0.6,
+    `the time sits on the icons' centre line (${bar.offset} px)`,
   );
   for (const want of ['Prefill', 'Decode', 'Per step', 'Total', 'Tokens', 'Compacted']) {
     check(card.includes(want), `the card says ${want} (${card})`);

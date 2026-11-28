@@ -75,9 +75,14 @@
   color: var(--pd-text-muted);
   font-family: var(--pd-font-sans);
   /* Smaller than the controls beside it (the user, 2026-11-27: "make the 1
-     minute ago smaller"): it is a footnote to the row, not one of its actions. */
-  font-size: var(--pd-font-size-caption);
-  line-height: var(--pd-leading-caption);
+     minute ago smaller", then "still a bit smaller"): a footnote to the row,
+     not one of its actions. */
+  font-size: calc(var(--pd-font-size-caption) - 1px);
+  /* ON THE ICONS' CENTRE LINE ("vertically centered with other buttons"): the
+     box was centred, but lowercase text sits low in its line box — MEASURED 1.4
+     px under the glyphs' centre — so the line box is tight and lifted. */
+  line-height: 1;
+  padding-bottom: 2px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   cursor: default;
