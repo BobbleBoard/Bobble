@@ -194,6 +194,57 @@ class RunAudioTest(unittest.TestCase):
         self.assertIn("prompt", events[0]["message"])
 
 
+class RunIsolateTest(unittest.TestCase):
+    """A clip to clean goes to the voice isolator, not to the TTS reader."""
+
+    def test_isolate_from_routes_to_the_isolator(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = os.path.join(d, "noisy.wav")
+            open(src, "wb").close()
+
+            def fake_isolate(spec, out_dir):
+                p = os.path.join(out_dir, "noisy-voice.wav")
+                open(p, "wb").close()
+                return p
+
+            def never(*_a, **_k):
+                raise AssertionError("an isolation must not synthesize speech")
+
+            job = {
+                "id": "i1",
+                "modality": "audio",
+                "outputDir": d,
+                "audio": {
+                    "prompt": "",
+                    "modelId": "voice-isolator",
+                    "mlxAudioModel": "inworld/voice-isolator",
+                    "isolateFrom": src,
+                    "seeds": [0],
+                },
+            }
+            with patched(isolate_voice=fake_isolate, synthesize_audio=never):
+                with capture_events() as events:
+                    rc = worker.run_audio(job)
+        self.assertEqual(rc, 0)
+        self.assertEqual(kinds(events), ["start", "progress", "candidate", "done"])
+        self.assertTrue(events[2]["output"]["outputPath"].endswith("noisy-voice.wav"))
+        self.assertEqual(events[2]["output"]["model"], "voice-isolator")
+
+    def test_a_missing_clip_is_an_error_in_words(self):
+        with tempfile.TemporaryDirectory() as d:
+            job = {
+                "id": "i2",
+                "modality": "audio",
+                "outputDir": d,
+                "audio": {"prompt": "", "modelId": "voice-isolator",
+                          "isolateFrom": os.path.join(d, "gone.wav"), "seeds": [0]},
+            }
+            with capture_events() as events:
+                rc = worker.run_audio(job)
+        self.assertEqual(rc, 1)
+        self.assertIn("no audio at", events[-1]["message"])
+
+
 class BuildMfluxImg2ImgTest(unittest.TestCase):
     """The one place in the app where `strength` is turned upside down.
 

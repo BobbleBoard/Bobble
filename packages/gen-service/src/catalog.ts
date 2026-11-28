@@ -558,6 +558,33 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
       'Built-in voices: nine named speakers (Ryan, Aiden: English; Vivian, Serena, Uncle Fu, Dylan, Eric: Chinese; Ono Anna: Japanese; Sohee: Korean), each able to read any of its ten languages, plus a style instruction. Apache. MLX 8-bit (mlx-community), mlx-audio fast path.',
   },
   {
+    /*
+     * THE VOICE ISOLATOR (the user, 2026-11-27: "complete black magic… needs to
+     * be a tool in the audio workspace"). Inworld's model keeps the foreground
+     * voice and removes everything else — music, rooms, crowds, hum. Apache,
+     * 64M parameters, 48 kHz; PyTorch (Metal where torch's FFT matches the
+     * CPU's). It runs on the audio module's worker with its own package beside
+     * mlx-audio, so it needs no module of its own. Not a reader: the speech
+     * pickers leave it out (audio-dispatch VOICE_ISOLATOR_MODEL).
+     */
+    id: 'voice-isolator',
+    modality: 'audio',
+    label: 'Voice isolator',
+    backend: 'mlx-audio',
+    repo: 'inworld/voice-isolator',
+    mlxAudioModel: 'inworld/voice-isolator',
+    license: 'apache-2.0',
+    commercialUse: true,
+    approxSizeGB: 0.5,
+    minUnifiedMemoryGB: 2,
+    runsLocally: true,
+    heavy: false,
+    recommended: true,
+    auxDeps: ['inworld-voice-isolation==1.0.0'],
+    notes:
+      'Voice isolation: keeps the speaking voice, removes music, noise and room (Inworld voice-isolator v1, offline model, 64M params, 48 kHz). Apache-2.0. PyTorch on Metal.',
+  },
+  {
     id: 'kokoro-82m',
     modality: 'audio',
     label: 'Kokoro-82M',

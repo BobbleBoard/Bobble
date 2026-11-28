@@ -931,6 +931,29 @@ export function AudioEditor(): JSX.Element {
     setToolError(null);
     if (id !== 'pin') setPinned(null);
     if (id !== 'trim') setTrim(null);
+    if (id === 'isolate') {
+      // One action, not a mode: clean the take, keep the result as its next version.
+      setTool('select');
+      if (current === null || meta === null) return;
+      const from = current.path;
+      const keepMeta = meta;
+      void withTool(async () => {
+        const res = await window.piDesktop.invoke('gen:generate', {
+          kind: 'audio',
+          audioKind: 'speech',
+          prompt: '',
+          isolateFrom: from,
+          n: 1,
+          // Tagged as the room's own, so the chat does not open a card for it.
+          requestId: `voice-isolate-${Date.now().toString(36)}`,
+        });
+        if (res.error !== undefined && res.error !== '') throw new Error(res.error);
+        const path = res.outputs[0]?.path;
+        if (path === undefined) throw new Error('The voice isolator finished without a file.');
+        addVersion({ path, label: 'Voice isolated', at: Date.now(), kind: 'tool' }, keepMeta);
+      });
+      return;
+    }
     if (id === 'pin') {
       if (kind !== 'speech') {
         setNotYet({

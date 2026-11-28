@@ -265,12 +265,13 @@ describe('minUnifiedMemoryGB hint', () => {
 });
 
 describe('speech: Qwen3-TTS, with MOSS-TTSD for dialogue', () => {
-  it('the mlx-audio rows are Qwen3-TTS (clone + voices), Kokoro and MOSS-TTSD 8B, all active', () => {
+  it('the mlx-audio rows are Qwen3-TTS (clone + voices), the isolator, Kokoro and MOSS-TTSD 8B', () => {
     const rows = modelsForModality('audio').filter((m) => m.backend === 'mlx-audio');
     expect(rows.map((m) => m.id)).toEqual([
       'qwen3-tts-1.7b',
       'qwen3-tts-0.6b',
       'qwen3-tts-voices',
+      'voice-isolator',
       'kokoro-82m',
       'moss-ttsd-8b',
     ]);
@@ -282,6 +283,12 @@ describe('speech: Qwen3-TTS, with MOSS-TTSD for dialogue', () => {
 
   it('the default voice is Apache', () => {
     expect(getModel('qwen3-tts-1.7b')?.commercialUse).toBe(true);
+  });
+
+  it('the voice isolator brings its own package, Apache, on the audio worker', () => {
+    const v = getModel('voice-isolator');
+    expect(v?.auxDeps).toEqual(['inworld-voice-isolation==1.0.0']);
+    expect(v?.license).toBe('apache-2.0');
   });
 
   it('the built-in voices load the 8-bit CustomVoice conversion (Q8 under 4B)', () => {

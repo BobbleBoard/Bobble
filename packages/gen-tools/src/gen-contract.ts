@@ -191,6 +191,12 @@ export interface GenerateAudioParams {
   readonly refAudio?: string;
   /** Transcript of {@link refAudio}, for clone models that want it. */
   readonly refText?: string;
+  /**
+   * Absolute path of a RECORDING TO CLEAN: the voice isolator keeps its voice
+   * and removes everything else, and `prompt` is unused (send ''). Implies the
+   * `voice-isolator` model.
+   */
+  readonly isolateFrom?: string;
   /** Base RNG seed. */
   readonly seed?: number;
   /** How many candidates to produce (distinct seeds). Default 1. */

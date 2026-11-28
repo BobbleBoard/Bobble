@@ -46,7 +46,7 @@ export function settingsLabel(kind: SoundKind): string {
 
 // ── the rail ──────────────────────────────────────────────────────────────
 
-export type AudioToolId = 'select' | 'pin' | 'trim' | 'split' | 'presets';
+export type AudioToolId = 'select' | 'pin' | 'trim' | 'split' | 'isolate' | 'presets';
 
 export interface AudioRailTool {
   readonly id: AudioToolId;
@@ -54,12 +54,18 @@ export interface AudioRailTool {
   readonly key: string;
 }
 
-/** Five tools: four that work on the take, then the air, then Presets. */
+/**
+ * Six tools: five that work on the take, then the air, then Presets. Isolate
+ * voice (the user, 2026-11-27: the voice isolator "needs to be a tool in the
+ * audio workspace") keeps the speaking voice and removes everything else, as
+ * a new version of the take.
+ */
 export const AUDIO_RAIL: readonly (AudioRailTool | 'gap')[] = [
   { id: 'select', label: 'Select', key: 'V' },
   { id: 'pin', label: 'Pin a change', key: 'C' },
   { id: 'trim', label: 'Trim', key: 'R' },
   { id: 'split', label: 'Split', key: 'S' },
+  { id: 'isolate', label: 'Isolate voice', key: 'I' },
   'gap',
   { id: 'presets', label: 'Presets', key: 'P' },
 ];
@@ -189,8 +195,13 @@ interface CatalogLike {
   readonly reserved?: boolean;
 }
 
+/** Cleans a recording rather than reading text: never a speech model. */
+export const VOICE_ISOLATOR_MODEL = 'voice-isolator';
+
 function speechModels(catalog: readonly CatalogLike[]): CatalogLike[] {
-  return catalog.filter((m) => m.backend === 'mlx-audio' && m.reserved !== true);
+  return catalog.filter(
+    (m) => m.backend === 'mlx-audio' && m.reserved !== true && m.id !== VOICE_ISOLATOR_MODEL,
+  );
 }
 
 /**

@@ -604,12 +604,59 @@ def synthesize_audio(job_id, spec, seed, cand_idx, out_dir):
     return out_path
 
 
+def isolate_voice(spec, out_dir):
+    """Keep the voice in `spec["isolateFrom"]`, remove everything else.
+
+    Inworld's voice isolator (Apache-2.0, 64M parameters, the offline two-sided
+    model): it works at 48 kHz mono and hands the clean voice back at the
+    input's own rate. PyTorch on Metal when the installed torch's FFT matches
+    the CPU's (the package checks), else the CPU. Its weights come from the hub
+    under this worker's HF_HOME, like every other model here.
+    """
+    from inworld import voice_isolation
+
+    src = str(spec["isolateFrom"])
+    isolator = voice_isolation.VoiceIsolator.load(
+        str(spec.get("mlxAudioModel") or "inworld/voice-isolator"), mode="offline"
+    )
+    wav, sr = voice_isolation.load_audio(src)
+    voice = isolator.isolate(wav, sr)
+    stem = os.path.splitext(os.path.basename(src))[0] or "audio"
+    out_path = os.path.join(out_dir, f"{stem}-voice.wav")
+    voice_isolation.save_audio(out_path, voice, isolator.sample_rate, subtype="PCM_16")
+    return out_path
+
+
+def run_isolate(job, spec):
+    job_id = job["id"]
+    out_dir = job["outputDir"]
+    os.makedirs(out_dir, exist_ok=True)
+    if not os.path.isfile(str(spec.get("isolateFrom") or "")):
+        emit({"event": "error", "jobId": job_id, "message": f"no audio at {spec.get('isolateFrom')}"})
+        return 1
+    emit({"event": "start", "jobId": job_id, "total": 1, "candidates": 1})
+    out_path = isolate_voice(spec, out_dir)
+    emit({"event": "progress", "jobId": job_id, "candidate": 0, "step": 1, "total": 1})
+    output = {
+        "outputPath": out_path,
+        "modality": "audio",
+        "model": spec.get("modelId") or "voice-isolator",
+        "seed": 0,
+    }
+    emit({"event": "candidate", "jobId": job_id, "index": 0, "output": output})
+    emit({"event": "done", "jobId": job_id, "outputs": [output]})
+    return 0
+
+
 def run_audio(job):
     job_id = job["id"]
     spec = job.get("audio")
     if not spec:
         emit({"event": "error", "jobId": job_id, "message": "audio job missing `audio` spec"})
         return 1
+    # Cleaning a recording, not reading text: the voice isolator's job.
+    if spec.get("isolateFrom"):
+        return run_isolate(job, spec)
     if not spec.get("prompt"):
         emit({"event": "error", "jobId": job_id, "message": "audio job missing `prompt` text"})
         return 1

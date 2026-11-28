@@ -80,7 +80,12 @@ import {
   type GenAssetNeed,
   makeComfyAssetGate,
 } from './asset-gate';
-import { audioOutputName, buildAudioJob, defaultAudioModel } from './audio-dispatch';
+import {
+  audioOutputName,
+  buildAudioJob,
+  defaultAudioModel,
+  VOICE_ISOLATOR_MODEL,
+} from './audio-dispatch';
 import { type ComfyInstallManager, GPL_CONSENT_DISCLOSURE } from './comfy-install';
 import { askDecisionModel, stopDecisionServer, warmDecisionModel } from './decision-model';
 import { surfaceModalityCatalog } from './gen-catalog-dto';
@@ -1144,10 +1149,12 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
     signal?: AbortSignal,
   ): Promise<GenerateAudioResult> {
     const kind = raw.kind ?? 'speech';
+    // A recording to clean is the voice isolator's, whatever else was asked.
+    const isolating = raw.isolateFrom !== undefined && raw.isolateFrom !== '';
     const fallback = defaultAudioModel(kind, activeModels(), {
       cloning: raw.refAudio !== undefined && raw.refAudio !== '',
     });
-    const requested = raw.model ?? fallback?.id ?? '';
+    const requested = isolating ? VOICE_ISOLATOR_MODEL : (raw.model ?? fallback?.id ?? '');
     const model = getModel(requested);
     if (model === undefined || model.modality !== 'audio') {
       /*
@@ -1173,7 +1180,12 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
     const jobId = `gen_${Date.now()}_${randomBytes(3).toString('hex')}`;
     const outputDir = path.join(
       outputRoot,
-      uniqueName(outputRoot, slug(raw.prompt, audioOutputName(kind, raw.prompt))),
+      uniqueName(
+        outputRoot,
+        isolating
+          ? `${slug(path.basename(raw.isolateFrom ?? '').replace(/\.[^.]+$/, ''), 'audio')}-voice`
+          : slug(raw.prompt, audioOutputName(kind, raw.prompt)),
+      ),
     );
     await mkdir(outputDir, { recursive: true });
 
@@ -1194,6 +1206,7 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         ...(raw.lang !== undefined ? { lang: raw.lang } : {}),
         ...(raw.refAudio !== undefined ? { refAudio: raw.refAudio } : {}),
         ...(raw.refText !== undefined ? { refText: raw.refText } : {}),
+        ...(isolating ? { isolateFrom: raw.isolateFrom } : {}),
       },
       jobId,
       outputDir,
@@ -1607,6 +1620,7 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
               ...(req.lang !== undefined ? { lang: req.lang } : {}),
               ...(req.refAudio !== undefined ? { refAudio: req.refAudio } : {}),
               ...(req.refText !== undefined ? { refText: req.refText } : {}),
+              ...(req.isolateFrom !== undefined ? { isolateFrom: req.isolateFrom } : {}),
               ...(req.seed !== undefined ? { seed: req.seed } : {}),
               ...(req.n !== undefined ? { count: req.n } : {}),
             },

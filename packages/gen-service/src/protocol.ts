@@ -166,6 +166,12 @@ export interface AudioJobSpec {
    */
   readonly refText?: string;
   /**
+   * CLEAN A RECORDING instead of reading text: the path of a clip whose voice
+   * the voice isolator keeps and whose background it removes. `prompt` is
+   * unused then (send '').
+   */
+  readonly isolateFrom?: string;
+  /**
    * One seed per candidate; the TTS CLI has no seed knob, so length drives the
    * candidate COUNT + the output stamp.
    */

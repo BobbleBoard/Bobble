@@ -54,6 +54,8 @@ export interface AudioJobParams {
   readonly refAudio?: string;
   /** Transcript of {@link refAudio}, for clone models that want it. */
   readonly refText?: string;
+  /** A recording to clean (the voice isolator), instead of text to read. */
+  readonly isolateFrom?: string;
   /** One per candidate. */
   readonly seeds: readonly number[];
 }
@@ -133,6 +135,7 @@ export function buildAudioJob(
       ...(params.refAudio !== undefined && params.refText !== undefined
         ? { refText: params.refText }
         : {}),
+      ...(params.isolateFrom !== undefined ? { isolateFrom: params.isolateFrom } : {}),
     };
     return {
       id: jobId,
@@ -192,6 +195,8 @@ export function audioOutputName(kind: AudioKind, prompt: string): string {
 export const CLONE_SPEECH_MODELS = ['qwen3-tts-1.7b', 'qwen3-tts-0.6b', 'moss-ttsd-8b'] as const;
 /** The model the named, built-in voices belong to (Qwen3-TTS CustomVoice). */
 export const PRESET_SPEECH_MODEL = 'qwen3-tts-voices';
+/** Cleans a recording (keeps the voice); not a reader, so never a speech default. */
+export const VOICE_ISOLATOR_MODEL = 'voice-isolator';
 /**
  * The speaker a preset model reads in when none was asked for. CustomVoice
  * refuses a request without one; Aiden is its native American English voice.
@@ -211,7 +216,7 @@ export function defaultAudioModel(
 ): ModalityModel | undefined {
   const audio = models.filter((m) => m.modality === 'audio');
   if (kind === 'speech') {
-    const speech = audio.filter((m) => m.backend === 'mlx-audio');
+    const speech = audio.filter((m) => m.backend === 'mlx-audio' && m.id !== VOICE_ISOLATOR_MODEL);
     const order: readonly string[] =
       opts.cloning === true ? CLONE_SPEECH_MODELS : [PRESET_SPEECH_MODEL, ...CLONE_SPEECH_MODELS];
     for (const id of order) {

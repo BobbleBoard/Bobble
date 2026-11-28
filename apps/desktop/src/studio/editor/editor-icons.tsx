@@ -108,6 +108,8 @@ export function audioToolIcon(id: string, size = 18): JSX.Element {
       return <Glyph name="expand" size={size} />;
     case 'split':
       return <IconScissors size={size} />;
+    case 'isolate':
+      return <IconMic size={size} />;
     default:
       return <Glyph name="presets" size={size} />;
   }

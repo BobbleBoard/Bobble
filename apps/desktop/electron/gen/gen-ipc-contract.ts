@@ -257,6 +257,8 @@ export type GenInvokeMap = {
       lang?: string;
       refAudio?: string;
       refText?: string;
+      /** audio: a recording to clean (the voice isolator keeps its voice). */
+      isolateFrom?: string;
       /** shared */
       steps?: number;
       seed?: number;
