@@ -177,7 +177,7 @@ export interface GenerateAudioParams {
   readonly seconds?: number;
   /** Diffusion steps, where the model has them. */
   readonly steps?: number;
-  /** Preset voice, speech only (e.g. `af_heart`). */
+  /** Built-in voice, speech only (a CustomVoice speaker, e.g. `aiden`). */
   readonly voice?: string;
   /** Speaking rate, speech only. */
   readonly speed?: number;

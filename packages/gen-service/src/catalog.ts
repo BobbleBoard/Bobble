@@ -533,6 +533,31 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
       'Lighter default TTS: Apache, self-contained codec, 3s zero-shot voice clone (--ref_audio). MLX fast-path (mlx-audio 0.4.5 run_audio), NOT ComfyUI.',
   },
   {
+    /*
+     * THE BUILT-IN VOICES (2026-11-27). Qwen3-TTS's CustomVoice checkpoint
+     * carries nine named speakers and takes a style instruction; the Base rows
+     * above only clone. It replaces Kokoro as the Audio workspace's preset
+     * voices (the user: one current model per kind), on the same mlx-audio
+     * path: `--voice <speaker>` picks the speaker, `--instruct` the delivery.
+     * 8-bit for a 1.7B (the quant floor: under 4B is Q8).
+     */
+    id: 'qwen3-tts-voices',
+    modality: 'audio',
+    label: 'Qwen3-TTS voices (1.7B)',
+    backend: 'mlx-audio',
+    repo: 'Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice',
+    mlxAudioModel: 'mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit',
+    license: 'apache-2.0',
+    commercialUse: true,
+    approxSizeGB: 3.1,
+    minUnifiedMemoryGB: 6,
+    runsLocally: true,
+    heavy: false,
+    recommended: true,
+    notes:
+      'Built-in voices: nine named speakers (Ryan, Aiden: English; Vivian, Serena, Uncle Fu, Dylan, Eric: Chinese; Ono Anna: Japanese; Sohee: Korean), each able to read any of its ten languages, plus a style instruction. Apache. MLX 8-bit (mlx-community), mlx-audio fast path.',
+  },
+  {
     id: 'kokoro-82m',
     modality: 'audio',
     label: 'Kokoro-82M',

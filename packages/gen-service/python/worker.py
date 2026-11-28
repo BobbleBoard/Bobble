@@ -465,7 +465,8 @@ def run_image(job):
 #   prompt        str    text to synthesize                        (REQUIRED)
 #   modelId       str    catalog id — output FOOTNOTE stamp
 #   mlxAudioModel str    HF repo id passed to --model              (REQUIRED)
-#   voice         str?   --voice (e.g. af_heart / Chelsie)
+#   voice         str?   --voice (e.g. aiden / serena — CustomVoice speakers)
+#   instruct      str?   --instruct (delivery, CustomVoice only)
 #   speed         num?   --speed
 #   lang          str?   --lang_code (e.g. "a" = American English)
 #   steps         int?   --steps (model-specific diffusion steps)
@@ -505,6 +506,10 @@ def build_audio_cmd(spec, prefix, out_dir, fmt):
     ]
     if spec.get("voice"):
         cmd += ["--voice", str(spec["voice"])]
+    # How the line is delivered ("calm, a little amused") — the CustomVoice
+    # checkpoint's style instruction; the Base (clone) checkpoints refuse it.
+    if spec.get("instruct"):
+        cmd += ["--instruct", str(spec["instruct"])]
     if spec.get("speed") is not None:
         cmd += ["--speed", str(spec["speed"])]
     if spec.get("lang"):

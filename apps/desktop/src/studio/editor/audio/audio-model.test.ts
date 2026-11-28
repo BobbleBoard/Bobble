@@ -5,6 +5,7 @@ import {
   audioSendKind,
   audioToolForKey,
   audioWaitingLine,
+  BUILT_IN_VOICES,
   barTimes,
   bpmOf,
   type Clip,
@@ -86,23 +87,29 @@ describe('the rail', () => {
 describe('voices', () => {
   const catalog = [
     { id: 'qwen3-tts-1.7b', backend: 'mlx-audio' },
-    { id: 'kokoro-82m', backend: 'mlx-audio' },
+    { id: 'qwen3-tts-voices', backend: 'mlx-audio' },
     { id: 'chatterbox', backend: 'torch-tts', reserved: true },
     { id: 'stable-audio-3-music', backend: 'comfyui' },
   ];
 
   it('the model follows the voice', () => {
-    expect(speechModelFor(false, '', catalog)).toBe('kokoro-82m');
+    // A built-in voice is CustomVoice's; a clip to copy needs a Base model.
+    expect(speechModelFor(false, '', catalog)).toBe('qwen3-tts-voices');
     expect(speechModelFor(true, '', catalog)).toBe('qwen3-tts-1.7b');
     expect(speechModelFor(true, 'dia-1.6b', catalog)).toBe('dia-1.6b');
   });
 
-  it('a cloned voice with no model that can clone has none', () => {
-    expect(speechModelFor(true, '', [{ id: 'kokoro-82m', backend: 'mlx-audio' }])).toBe('');
+  it('the built-in voices are CustomVoice speakers', () => {
+    expect(BUILT_IN_VOICES.map((v) => v.id)).toContain('aiden');
+    expect(BUILT_IN_VOICES.some((v) => v.id.startsWith('af_'))).toBe(false);
   });
 
-  it('Kokoro reads the same way every time', () => {
-    expect(readsTheSameEveryTime('kokoro-82m')).toBe(true);
+  it('a cloned voice with no model that can clone has none', () => {
+    expect(speechModelFor(true, '', [{ id: 'qwen3-tts-voices', backend: 'mlx-audio' }])).toBe('');
+  });
+
+  it('the Qwen3-TTS readers sample, so a second take differs', () => {
+    expect(readsTheSameEveryTime('qwen3-tts-voices')).toBe(false);
     expect(readsTheSameEveryTime('qwen3-tts-1.7b')).toBe(false);
   });
 });

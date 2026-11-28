@@ -1144,7 +1144,9 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
     signal?: AbortSignal,
   ): Promise<GenerateAudioResult> {
     const kind = raw.kind ?? 'speech';
-    const fallback = defaultAudioModel(kind, activeModels());
+    const fallback = defaultAudioModel(kind, activeModels(), {
+      cloning: raw.refAudio !== undefined && raw.refAudio !== '',
+    });
     const requested = raw.model ?? fallback?.id ?? '';
     const model = getModel(requested);
     if (model === undefined || model.modality !== 'audio') {

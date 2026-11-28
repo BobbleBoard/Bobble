@@ -133,7 +133,7 @@ export interface ImageJobSpec {
 export interface AudioJobSpec {
   /** Text to synthesize. */
   readonly prompt: string;
-  /** Catalog id — stamped as the output FOOTNOTE (e.g. `kokoro-82m`). */
+  /** Catalog id — stamped as the output FOOTNOTE (e.g. `qwen3-tts-voices`). */
   readonly modelId: string;
   /**
    * The RESOLVED HF repo id passed to mlx-audio `--model`. This is NOT always the
@@ -141,8 +141,10 @@ export interface AudioJobSpec {
    * `prince-canuma/Kokoro-82M` — the catalog carries the resolved value.
    */
   readonly mlxAudioModel: string;
-  /** `--voice` preset (e.g. `af_heart` / `Chelsie`). */
+  /** `--voice` preset (a CustomVoice speaker, e.g. `aiden` / `serena`). */
   readonly voice?: string;
+  /** `--instruct`: how the line is delivered (CustomVoice only). */
+  readonly instruct?: string;
   /** `--speed`. */
   readonly speed?: number;
   /** `--lang_code` (e.g. `a` = American English). */
