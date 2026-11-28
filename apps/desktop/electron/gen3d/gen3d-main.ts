@@ -1561,15 +1561,17 @@ const handlers: IpcHandlers<Gen3dInvokeMap & DictationInvokeMap> = {
     // A grey finish is an untextured run; colour/PBR decide what the bake writes.
     const finish: Gen3dFinish = req.finish ?? (req.texture ? 'pbr' : 'grey');
     /*
-     * Hi3D between geometry and texture — the default chain (the user,
-     * 2026-11-27: TRELLIS.2 → Hi3D → TRELLIS texturing). On unless the request
-     * says `refine: false`, and only when Hi3D is on disk: a missing refiner
-     * costs polish, never the model. The sidecar applies the same rule, so the
-     * plan below matches the stages it will actually run.
+     * Hi3D between geometry and texture (TRELLIS.2 → Hi3D → texturing) — ASKED
+     * FOR, not the default. Judged by renders on 2026-11-28 (five objects,
+     * seven views, 512 and 1024): a small gain on a pear, none on a jeep, worse
+     * on a fox, and it ruined a mug (contour-line ridges over the sealed
+     * surface), for 1.5–3x the time. Only when Hi3D is on disk: a missing
+     * refiner costs polish, never the model. The sidecar applies the same
+     * rule, so the plan below matches the stages it will actually run.
      */
     const refine =
       req.imageOnly !== true &&
-      req.refine !== false &&
+      req.refine === true &&
       detectInstalled(existsSync, cacheRoot()).hi3d === true;
     const body = { ...req, texture: finish !== 'grey', finish, refine };
     // A prompt (or the Image panel) draws its picture in the app first.

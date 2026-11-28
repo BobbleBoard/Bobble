@@ -528,7 +528,7 @@ function ModelPanel(): JSX.Element {
       // Face limit, in thousands; the top of the slider means Adaptive (0 →
       // worker default). Read by the panel and now actually sent.
       faceBudget: faceLimit >= 100 ? 0 : faceLimit * 1000,
-      // Hi3D between geometry and texture: the engine's default chain.
+      // Hi3D between geometry and texture, when the person turns it on.
       refine: refineOn,
     });
   };
@@ -590,9 +590,10 @@ function ModelPanel(): JSX.Element {
             onChange={(v) => set('genFinish', v)}
           />
         </div>
-        {/* Hi3D between geometry and texture — the default chain (the user,
-            2026-11-27). It sharpens the SURFACE from the same picture; it does
-            not repair a wrong shape, so it can be switched off per model. */}
+        {/* Hi3D between geometry and texture — opt-in since the 2026-11-28
+            renders. It sharpens the SURFACE from the same picture; it does not
+            repair a wrong shape, and it ruins hollow ones (a mug), so it is a
+            choice per model, off by default. */}
         {engineGeometry ? (
           <div className="tp-field-row">
             <span className="tp-field-label">Surface</span>

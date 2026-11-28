@@ -23,29 +23,36 @@ Not the cause: the unused 1024 flow models (MLX loads lazily; a commit that
 dropped them changed nothing and was reverted). A whole-run MLX cache limit
 was measured and slows the samplers (sparse structure 24 s → 41 s at 0 GB).
 
-## 512, by object (`low`)
+## Runs, after the memory work (cold workers, model loads included)
 
-| object | TRELLIS alone | chain (TRELLIS → Hi3D → texture) | Hi3D step | texture path |
-|---|---|---|---|---|
-| fox | 67.5 s, 15.7 GB | 124.5 s, 14.4 GB | 18 s, 4.5 GB (seal came back hollow → refined the original) | painted from the picture |
-| pear | 247.9 s*, 15.8 GB | Hi3D 42 s, 5.5 GB; texture killed (1.5x over budget, before the fallback) | | rerun queued |
-| jeep | killed (GPU timeout under a guard pause, then killed) | 458 s*, 16.3 GB | 103 s, 6.5 GB (sealed, watertight) | TRELLIS's colours (5.0x over budget) |
-| mug | killed twice in its 4096² bake | geometry + Hi3D ran (98 s, 6.3 GB); texture refused (4.1x) | | rerun queued with the fallback |
+| object | size | TRELLIS alone | chain: TRELLIS → Hi3D → texture | Hi3D step | texture path |
+|---|---|---|---|---|---|
+| fox | 512 | 67.5 s, 15.7 GB* | 124.5 s, 14.4 GB* | 18 s, 4.5 GB (seal came back hollow → refined as made) | painted from the picture |
+| pear | 512 | 247.9 s†, 15.8 GB* | 183.2 s, geometry 8.4 GB, texture 11.4 GB | 47 s, 5.5 GB | TRELLIS's colours (1.5x over budget) |
+| jeep | 512 | killed (GPU timeout under a guard pause)* | 458 s†, 16.3 GB* | 103 s, 6.5 GB (sealed) | TRELLIS's colours (5.0x) |
+| mug | 512 | 121.8 s, geometry 8.4 GB, texture 4.7 GB | 362.7 s, 11.4 GB | 93 s, 6.4 GB (sealed) | TRELLIS's colours (4.1x); unwrap hit the 120 s limit → per-triangle atlas |
+| fox | 1024 cascade | — | 291.5 s, 21.8 GB* | 47 s, 5.5 GB | TRELLIS's colours (1.5x) |
+| pear | 1024 cascade | — | 523.0 s, geometry 15.2 GB | 233 s, 6.5 GB (two passes) | TRELLIS's colours (6.0x) |
 
-\* includes time paused by the memory guard.
+\* measured before the later memory fixes (model drops, cascade cap); the
+pear and mug rows are after them. † includes time paused by the memory guard.
 
 ## By eye (`sheets/`, clay and textured, seven views incl. 2x and 4x zoom)
 
-- **Pear:** Hi3D clears TRELLIS's specks of tiny pits and keeps the dimpled
-  skin — cleaner at 2x/4x. Modest gain.
-- **Jeep:** nearly identical; the gun barrel is rounder and cleaner at 4x.
-  The fallback texture (TRELLIS's colours on the refined surface) is clean.
-- **Fox:** TRELLIS makes this picture as flat sheets at 512; Hi3D cannot fix
-  shape and adds ridged striping to the sheets; its texture is smeared. Worse.
-- **Mug:** pending the rerun.
+- **Pear (512, 1024):** Hi3D clears TRELLIS's specks of tiny pits and keeps
+  the dimpled skin. A small gain.
+- **Jeep:** nearly identical; the gun barrel rounder at 4x.
+- **Fox (512, 1024):** TRELLIS makes this picture as flat sheets on the Mac at
+  both sizes; Hi3D adds ridged striping to the sheets. Worse.
+- **Mug:** ruined — the sealed surface comes back covered in contour-line
+  ridges (wood grain), and the texture follows them. TRELLIS alone is a clean
+  blue mug.
 
-At 512 on a 24 GB Mac, Hi3D is a surface cleanup, not a shape fix, for 1.5–3x
-the time. 1024 chains: queued.
+**Verdict:** a surface cleanup on smooth organic shapes, neutral on hard
+surfaces, harmful on thin and hollow ones, for 1.5–3x the time (and at 1024
+the picture almost never fits the paint budget, so the chain falls back to
+TRELLIS's colours anyway). **Refine is therefore opt-in (off by default)** in
+the 3D workspace and in the main process; one click turns it on per model.
 
 ## TRELLIS flow DiTs at 8 and 4 bits (`PI_GEN3D_DIT_BITS`) — not used
 
@@ -54,6 +61,12 @@ Same fox at 512, traced: live MLX memory after decode 10.21 GB (8-bit) and
 further) — and the run took 44.7 s and 42.7 s
 against 37.2 s. Nothing gained; left off.
 
-## Pending in this batch
+## Memory, the later fixes
 
-1024 chains (fox, pear), mug and pear reruns, the headed in-app run.
+- Every MLX model is dropped once its step is done (flow models, the image
+  encoder after conditioning, everything after `run`); a served worker
+  reloads them (~6 s). Pear at 1024: 20.4 GB → step peaks of 11.8 GB.
+- The 1024 shape cascade runs under a 2 GB MLX cache (it reached 17.5 GB
+  inside the step): pear 1024 geometry peak 15.2 GB, end to end.
+- The unwrap runs under a 120 s limit, then a per-triangle atlas (the refined
+  mug hung xatlas for 17 minutes).
