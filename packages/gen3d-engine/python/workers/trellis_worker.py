@@ -331,6 +331,9 @@ MIN_TEXELS_PER_FACE = 64
 # cheap-and-soft end of the trade is one click away instead of mandatory.
 BAKE_FACE_BUDGET = 300_000
 
+#: Texels sampled per pass in bake_atlas_front_facing (~0.6 GB of working arrays).
+BAKE_CHUNK_TEXELS = 1_000_000
+
 #: Faces handed to the texturing pipeline's shape ENCODER. Far below the bake
 #: budget on purpose — see texture_from_image for the measurement.
 ENCODE_FACE_BUDGET = 150_000
@@ -610,28 +613,40 @@ def bake_atlas_front_facing(verts, faces, uvs, coords, attrs, origin, voxel_size
     N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
 
     voxel_world = coords.astype(np.float32) * voxel_size + origin + voxel_size * 0.5
-    dist, idx = cKDTree(voxel_world).query(P, k=8, workers=-1)
-    offs = voxel_world[idx] - P[:, None, :]
-    ahead = np.einsum("mkc,mc->mk", offs, N)
+    tree = cKDTree(voxel_world)
+    sampled = np.empty((len(P), attrs.shape[1]), dtype=np.float64)
+    n_blind = 0
+    # IN CHUNKS OF TEXELS. A 4096² atlas covers ~10M texels; with 8 neighbours
+    # each, the distance/index/offset/weight arrays and the gathered colours
+    # were ~7 GB at once — on top of everything else the stage held (MEASURED
+    # 2026-11-28, refined 512 fox). Per chunk the same arithmetic, bounded.
+    for lo in range(0, len(P), BAKE_CHUNK_TEXELS):
+        p = P[lo : lo + BAKE_CHUNK_TEXELS]
+        n = N[lo : lo + BAKE_CHUNK_TEXELS]
+        dist, idx = tree.query(p, k=8, workers=-1)
+        offs = voxel_world[idx] - p[:, None, :]
+        ahead = np.einsum("mkc,mc->mk", offs, n)
 
-    weights = 1.0 / (dist + voxel_size * 0.1)
-    weights[dist > voxel_size * 3.0] = 0.0
-    # BEHIND THE SURFACE — the other face of a thin panel. Half a voxel of slack
-    # keeps the shell's own voxels, which straddle the surface they describe.
-    weights[ahead < -voxel_size * 0.5] = 0.0
-    total = weights.sum(axis=1, keepdims=True)
-    blind = total[:, 0] <= 0
-    if blind.any():
-        weights[blind] = 0.0
-        weights[blind, 0] = 1.0
-        total[blind] = 1.0
-    sampled = (attrs[idx] * (weights / total)[..., None]).sum(axis=1)
+        weights = 1.0 / (dist + voxel_size * 0.1)
+        weights[dist > voxel_size * 3.0] = 0.0
+        # BEHIND THE SURFACE — the other face of a thin panel. Half a voxel of
+        # slack keeps the shell's own voxels, which straddle the surface they
+        # describe.
+        weights[ahead < -voxel_size * 0.5] = 0.0
+        total = weights.sum(axis=1, keepdims=True)
+        blind = total[:, 0] <= 0
+        if blind.any():
+            weights[blind] = 0.0
+            weights[blind, 0] = 1.0
+            total[blind] = 1.0
+        n_blind += int(blind.sum())
+        sampled[lo : lo + len(p)] = (attrs[idx] * (weights / total)[..., None]).sum(axis=1)
 
     base[ys, xs] = (np.clip(sampled[:, 0:3], 0, 1) * 255).astype(np.uint8)
     # glTF metallic-roughness packing: G roughness, B metallic.
     mr[ys, xs, 1] = (np.clip(sampled[:, 4], 0, 1) * 255).astype(np.uint8)
     mr[ys, xs, 2] = (np.clip(sampled[:, 3], 0, 1) * 255).astype(np.uint8)
-    progress("texture", f"Sampled {len(ys):,} texels ({int(blind.sum()):,} with nothing in front)")
+    progress("texture", f"Sampled {len(ys):,} texels ({n_blind:,} with nothing in front)")
     return base, mr, cover
 
 
@@ -991,6 +1006,16 @@ def texture_from_image(args) -> None:
     bake_prepared = pipeline.preprocess_mesh(bake_mesh)
     verts = np.asarray(bake_prepared.vertices, dtype=np.float32)
     faces = np.asarray(bake_prepared.faces, dtype=np.int64)
+
+    # LET THE PIPELINE GO BEFORE BAKING. Everything the bake needs is now in
+    # numpy (the colour volume, the prepared mesh). The pipeline's weights,
+    # moved off the GPU above, still sat in unified memory — 14.4 GB of the
+    # worker — when the unwrap and bake added ~7 GB more, and the memory guard
+    # killed the stage at 21.4 GB (MEASURED 2026-11-28, refined 512 fox).
+    del pipeline, pbr, tex_slat, bake_prepared
+    gc.collect()
+    empty_cache()
+
     size = atlas_size_for(len(faces), args.texture_size)
     new_verts, new_faces, uvs, _ = uv_unwrap_padded(verts, faces, size)
     base_color_img, mr_img, cover = bake_atlas_front_facing(
@@ -1011,8 +1036,6 @@ def texture_from_image(args) -> None:
     export_glb_pbr(
         out_verts, new_faces, export_uvs, base_color_img, mr_img, out_path, args.finish
     )
-    del pipeline
-    empty_cache()
     progress(STAGE_TEXTURE, f"Painted in {time.time() - t1:.0f}s")
     artifact(STAGE_TEXTURE, "model-glb", str(out_path), "Textured model")
     stage_done(STAGE_TEXTURE, "Texturing done")
