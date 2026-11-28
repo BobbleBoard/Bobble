@@ -138,6 +138,8 @@ beforeEach(() => {
       clearRect: () => painted.set(this, 0),
       beginPath: () => {},
       roundRect: () => {},
+      // The image loader's dot field (dot-field.ts) draws circles.
+      arc: () => {},
       moveTo: () => {},
       lineTo: () => {},
       closePath: () => {},

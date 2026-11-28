@@ -42,6 +42,7 @@ import {
   type Scene,
   sceneAt,
 } from './bobble-anim';
+import { type DotGrid, dotAlpha, dotExitAt, dotFieldAt, dotGrid, frameFor } from './dot-field';
 
 /** Camera distance for the 3D act, in board units. Far enough that the
  * perspective reads as depth rather than as a fisheye. */
@@ -199,6 +200,18 @@ export function BobbleLoader({
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    /*
+     * AN IMAGE CARD PLAYS THE DOT FIELD (dot-field.ts, D46): a fine grid of dots
+     * animated by size — the user (2026-11-27): "more simple, more dots, doing
+     * things with the sizing". The other modalities keep the arc below. Each card
+     * gets its own sequence of moves.
+     */
+    const dots = variant === 'image' && fill;
+    const seed = Math.floor(Math.random() * 1_000_000);
+    let grid: DotGrid | null = null;
+    let buf: ReturnType<typeof frameFor> | null = null;
+    let shownMove = '';
+
     // Device pixels, so the rounded corners are not soft on a retina panel.
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     /* The box: fixed for a stamp, measured for a card. Measured rather than read
@@ -325,10 +338,48 @@ export function BobbleLoader({
       }
       ctx.globalAlpha = 1;
     };
+    /* Dots in six strengths, one path each: ~2000 arcs a frame in six fills. */
+    const LEVELS = 6;
+    const paintDots = (now: number): void => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (grid === null || buf === null) return;
+      const fr = dotFieldAt(reduced ? 0 : now - started, grid, seed, buf, reduced);
+      if (exitStarted !== undefined) dotExitAt(exitReveal(exitAt(now, exitStarted)), grid, fr);
+      if (fr.move !== shownMove) {
+        shownMove = fr.move;
+        host.dataset.move = fr.move; // for a probe: which move is on screen
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = ink;
+      const pitch = grid.pitch;
+      for (let level = 0; level < LEVELS; level++) {
+        ctx.beginPath();
+        let any = false;
+        for (let i = 0; i < grid.count; i++) {
+          const r = fr.r[i] as number;
+          if (r <= 0.005) continue;
+          const a = dotAlpha(r);
+          if (Math.min(LEVELS - 1, Math.floor(((a - 0.42) / 0.58) * LEVELS)) !== level) continue;
+          const x = (grid.xs[i] as number) + (fr.dx[i] as number) * pitch;
+          const y = (grid.ys[i] as number) + (fr.dy[i] as number) * pitch;
+          const rad = r * pitch;
+          ctx.moveTo(x + rad, y);
+          ctx.arc(x, y, rad, 0, Math.PI * 2);
+          any = true;
+        }
+        if (!any) continue;
+        ctx.globalAlpha = 0.42 + (0.58 * (level + 0.5)) / LEVELS;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    };
     /* The frame on the canvas again, as it was: no clock moves, no sweep is
        reported. For when the canvas was cleared or its ink changed under it. */
     const repaint = (): void => {
-      if (last !== undefined) paint(sceneFor(last));
+      if (last === undefined) return;
+      if (dots) paintDots(last);
+      else paint(sceneFor(last));
     };
 
     const draw = (now: number) => {
@@ -354,7 +405,8 @@ export function BobbleLoader({
         }
       }
       last = now;
-      paint(sceneFor(now));
+      if (dots) paintDots(now);
+      else paint(sceneFor(now));
       // The sweep runs even under reduced motion — it is how the card hands over,
       // and skipping it would leave the blocks sitting on top of the result.
       if (running && (!reduced || exitStarted !== undefined)) raf = requestAnimationFrame(draw);
@@ -372,6 +424,10 @@ export function BobbleLoader({
         boxH = r.height;
         wideBoard = boardFor(boxW, boxH, BOARD_FILL_WIDE, maxBoard);
         field = fieldForBoard(boxW, boxH, wideBoard);
+        if (dots && (grid === null || grid.width !== boxW || grid.height !== boxH)) {
+          grid = dotGrid(boxW, boxH);
+          buf = frameFor(grid);
+        }
         // For a probe: the board it settled on, in CSS px.
         host.dataset.board = String(Math.round(wideBoard));
         /* Whether the field's columns land whole inside the frame too (a square
@@ -456,6 +512,7 @@ export function BobbleLoader({
       className="pd-bobble-loader-host"
       data-variant={variant}
       data-fill={fill ? 'true' : undefined}
+      data-mode={variant === 'image' && fill ? 'dots' : undefined}
       data-exiting={exit ? 'true' : undefined}
       data-testid="bobble-loader"
       style={{ '--pd-bobble-size': `${size}px` } as CSSProperties}

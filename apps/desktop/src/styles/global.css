@@ -8304,9 +8304,11 @@ body[data-media-expanded="true"] .pd-studio-compose {
 .pd-media-card--pending .pd-media-frame {
   border-color: transparent;
   background-color: #fff;
+  /* The user (2026-11-27): "a way more subtle fade on the border … and a much
+     more subtle shadow". A whisper of a halo and a short, faint drop. */
   box-shadow:
-    0 0 14px 3px rgb(0 0 0 / 6%),
-    0 12px 28px -10px rgb(0 0 0 / 14%);
+    0 0 4px 0 rgb(0 0 0 / 3%),
+    0 6px 14px -8px rgb(0 0 0 / 8%);
   transition:
     aspect-ratio 380ms var(--pd-easing-standard, ease),
     width 380ms var(--pd-easing-standard, ease),
@@ -8322,8 +8324,8 @@ body[data-media-expanded="true"] .pd-studio-compose {
     rgb(255 255 255 / 0%) 62%
   );
   box-shadow:
-    0 0 14px 4px rgb(0 0 0 / 62%),
-    0 14px 34px -10px rgb(0 0 0 / 70%);
+    0 0 6px 1px rgb(0 0 0 / 30%),
+    0 8px 18px -10px rgb(0 0 0 / 40%);
 }
 /* A sound's strip keeps no plate: it is the transport's own box, and a black
    bar under a waveform would be a second, heavier strip. */
@@ -8372,19 +8374,50 @@ body[data-media-expanded="true"] .pd-studio-compose {
    ground, so a block is never cut by the frame or its rounded corner — a narrow
    feather now that the card, not the loader, is what meets the chat. */
 .pd-media-card--pending .pd-bobble-loader-host[data-fill="true"] {
+  /* A narrow feather (the user, 2026-11-27: "a way more subtle fade on the
+     border"): the fine dots meet the edge almost as they are. */
   -webkit-mask-image:
-    linear-gradient(to right, transparent, #000 8%, #000 92%, transparent),
-    linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent);
+    linear-gradient(to right, transparent, #000 3%, #000 97%, transparent),
+    linear-gradient(to bottom, transparent, #000 3.5%, #000 96.5%, transparent);
   -webkit-mask-composite: source-in;
   mask-image:
-    linear-gradient(to right, transparent, #000 8%, #000 92%, transparent),
-    linear-gradient(to bottom, transparent, #000 9%, #000 91%, transparent);
+    linear-gradient(to right, transparent, #000 3%, #000 97%, transparent),
+    linear-gradient(to bottom, transparent, #000 3.5%, #000 96.5%, transparent);
   mask-composite: intersect;
 }
 /* With no plate under them, white blocks on a light chat would be invisible:
    on the light theme the ink is the text's own colour, softened. */
 :root:not([data-mode="dark"]) .pd-media-card--pending .pd-bobble-loader-host[data-fill="true"] {
   --pd-bobble-ink: color-mix(in srgb, var(--pd-text-primary) 82%, transparent);
+  --pd-bobble-scrim: transparent;
+}
+
+/*
+ * AN IMAGE CARD'S DOT FIELD (D46) HAS A GROUND OF ITS OWN — the user
+ * (2026-11-27): "make the background color of the dot grid distinct also, but
+ * not anything crazy". A breath of the accent in the plate, light and dark, and
+ * dots in an ink that belongs to it: a cool slate on the pale ground, a cool
+ * white on the deep one. No scrim: the ground is the plate.
+ */
+/* Not while revealing: the finished card's own ground takes over then. */
+.pd-media-card--pending[data-kind="image"]:not([data-revealing="true"]) .pd-media-frame {
+  background-color: color-mix(in oklab, var(--pd-accent-primary) 6%, #fbfbfd);
+}
+:root[data-mode="dark"]
+  .pd-media-card--pending[data-kind="image"]:not([data-revealing="true"])
+  .pd-media-frame {
+  background-color: color-mix(in oklab, var(--pd-accent-primary) 13%, #060609);
+}
+:root:not([data-mode="dark"])
+  .pd-media-card--pending[data-kind="image"]
+  .pd-bobble-loader-host[data-mode="dots"] {
+  --pd-bobble-ink: color-mix(in oklab, var(--pd-accent-primary) 46%, #3c4052);
+  --pd-bobble-scrim: transparent;
+}
+:root[data-mode="dark"]
+  .pd-media-card--pending[data-kind="image"]
+  .pd-bobble-loader-host[data-mode="dots"] {
+  --pd-bobble-ink: color-mix(in oklab, var(--pd-accent-primary) 26%, #ffffff);
   --pd-bobble-scrim: transparent;
 }
 
