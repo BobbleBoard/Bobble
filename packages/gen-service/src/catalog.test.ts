@@ -285,9 +285,9 @@ describe('speech: Qwen3-TTS, with MOSS-TTSD for dialogue', () => {
     expect(getModel('qwen3-tts-1.7b')?.commercialUse).toBe(true);
   });
 
-  it('the voice isolator brings its own package, Apache, on the audio worker', () => {
+  it('the voice isolator runs in its own locked env, Apache, on the audio worker', () => {
     const v = getModel('voice-isolator');
-    expect(v?.auxDeps).toEqual(['inworld-voice-isolation==1.0.0']);
+    expect(v?.workerEnv).toBe('audio-isolator');
     expect(v?.license).toBe('apache-2.0');
   });
 

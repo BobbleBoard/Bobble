@@ -177,8 +177,9 @@ export interface ModalityModel {
    * The module env this model runs in, when it is not its backend's
    * (worker-command `defaultWorkerEnv`): `image-qwen21` for Qwen-Image 2.1
    * (mflux 0.24.0), `image-qwen21-turbo` for its Turbo (mflux 0.23.0),
-   * `audio-kokoro` for Kokoro's G2P (spaCy and its English model). Each env is
-   * one hashed lock (python/locks/).
+   * `audio-kokoro` for Kokoro's G2P (spaCy and its English model),
+   * `audio-isolator` for the voice isolator (PyTorch). Each env is one hashed
+   * lock (python/locks/).
    */
   readonly workerEnv?: WorkerEnvId;
   /** mflux wiring (image phase-1 models only). */
@@ -563,9 +564,10 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
      * be a tool in the audio workspace"). Inworld's model keeps the foreground
      * voice and removes everything else — music, rooms, crowds, hum. Apache,
      * 64M parameters, 48 kHz; PyTorch (Metal where torch's FFT matches the
-     * CPU's). It runs on the audio module's worker with its own package beside
-     * mlx-audio, so it needs no module of its own. Not a reader: the speech
-     * pickers leave it out (audio-dispatch VOICE_ISOLATOR_MODEL).
+     * CPU's). It runs on the audio module's worker in an env of its own
+     * (`audio-isolator`, the one audio env with torch), so it needs no module
+     * of its own. Not a reader: the speech pickers leave it out (audio-dispatch
+     * VOICE_ISOLATOR_MODEL).
      */
     id: 'voice-isolator',
     modality: 'audio',
@@ -580,7 +582,7 @@ export const MODALITY_CATALOG: readonly ModalityModel[] = [
     runsLocally: true,
     heavy: false,
     recommended: true,
-    auxDeps: ['inworld-voice-isolation==1.0.0'],
+    workerEnv: 'audio-isolator',
     notes:
       'Voice isolation: keeps the speaking voice, removes music, noise and room (Inworld voice-isolator v1, offline model, 64M params, 48 kHz). Apache-2.0. PyTorch on Metal.',
   },

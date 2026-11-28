@@ -57,7 +57,8 @@ export function bundledMlxVlmWheel(workerScript: string): string {
  * Qwen-Image 2.1 — drawing, editing and its conversion (mflux 0.24.0, lean);
  * `image-qwen21-turbo` Qwen-Image 2.1 Turbo (mflux 0.23.0, lean); `audio` the
  * mlx-audio speech models; `audio-kokoro` Kokoro, whose G2P adds spaCy and
- * its English model; `design` the Ming design models (mlx-vlm wheel).
+ * its English model; `audio-isolator` the voice isolator, the one audio model
+ * that runs on PyTorch; `design` the Ming design models (mlx-vlm wheel).
  */
 export const WORKER_ENV_IDS = [
   'image',
@@ -65,6 +66,7 @@ export const WORKER_ENV_IDS = [
   'image-qwen21-turbo',
   'audio',
   'audio-kokoro',
+  'audio-isolator',
   'design',
 ] as const;
 export type WorkerEnvId = (typeof WORKER_ENV_IDS)[number];

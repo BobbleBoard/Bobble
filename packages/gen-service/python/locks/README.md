@@ -14,6 +14,7 @@ launch, nothing unexpected is installed, and nothing is compiled on the Mac.
 | `image-qwen21-turbo` | Qwen-Image 2.1 Turbo | mflux 0.23.0, same lean step |
 | `audio` | Qwen3-TTS, MOSS-TTSD (mlx-audio 0.4.5) | no `sounddevice` |
 | `audio-kokoro` | Kokoro | no `sounddevice`, no `spacy-curated-transformers` / torch; spaCy's `en_core_web_sm` locked in |
+| `audio-isolator` | the voice isolator (inworld-voice-isolation 1.0.0) | PyTorch kept: it is the isolator's runtime |
 | `design` | the Ming design models (mlx-vlm wheel) | locked as measured (resolution of 2026-09-24) |
 
 ## What was taken out, and why it is safe

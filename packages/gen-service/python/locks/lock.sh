@@ -40,6 +40,7 @@ lock "$HERE" image-qwen21 --exclude-newer "$LOCKED_BEFORE"
 lock "$HERE" image-qwen21-turbo --exclude-newer "$LOCKED_BEFORE"
 lock "$HERE" audio --exclude-newer "$LOCKED_BEFORE"
 lock "$HERE" audio-kokoro --exclude-newer "$LOCKED_BEFORE"
+lock "$HERE" audio-isolator --exclude-newer "$LOCKED_BEFORE"
 # The design env keeps the instant its resolution was measured at (worker-command
 # MLX_VLM_RESOLVED_BEFORE, python/mlx-vlm-ming/README.md).
 lock "$HERE" design --exclude-newer 2026-09-24T00:00:00Z

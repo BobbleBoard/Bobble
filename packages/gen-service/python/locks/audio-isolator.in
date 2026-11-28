@@ -1,0 +1,4 @@
+# Inworld's voice isolator (Apache-2.0): keeps the speaking voice, removes the rest.
+# PyTorch is its runtime (Metal where torch's FFT matches the CPU's), which is why
+# it has an env of its own rather than joining the lean mlx-audio one.
+inworld-voice-isolation==1.0.0
