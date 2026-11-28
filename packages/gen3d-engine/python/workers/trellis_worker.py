@@ -331,6 +331,9 @@ MIN_TEXELS_PER_FACE = 64
 # cheap-and-soft end of the trade is one click away instead of mandatory.
 BAKE_FACE_BUDGET = 300_000
 
+#: The longest an unwrap may take before the per-triangle atlas (normal: 14-44 s).
+UNWRAP_SECONDS = float(os.environ.get("PI_GEN3D_UNWRAP_SECONDS") or 120)
+
 #: Texels sampled per pass in bake_atlas_front_facing (~0.6 GB of working arrays).
 BAKE_CHUNK_TEXELS = 1_000_000
 
@@ -529,32 +532,23 @@ def uv_unwrap_padded(vertices, faces, size, padding=4):
     atlas size xatlas picked for itself rather than the one we are about to bake.
     """
     import numpy as np
-    import xatlas
 
-    atlas = xatlas.Atlas()
-    atlas.add_mesh(
-        np.ascontiguousarray(vertices.astype(np.float32)),
-        np.ascontiguousarray(faces.astype(np.uint32)),
+    from _unwrap import per_triangle_atlas, xatlas_unwrap_limited
+
+    # xatlas in a child under a time limit (_unwrap.py: a shattered refined
+    # mug hung here for 17 minutes); past it, a per-triangle atlas.
+    got = xatlas_unwrap_limited(vertices, faces, size, padding, UNWRAP_SECONDS)
+    if got is not None:
+        vmapping, indices, uvs = got
+        return vertices[vmapping], indices.reshape(-1, 3), uvs, vmapping
+    progress(
+        ROUTER.default_stage,
+        f"Unwrapping took over {UNWRAP_SECONDS:.0f}s — giving each triangle its own "
+        "patch of the texture instead",
     )
-    pack = xatlas.PackOptions()
-    pack.padding = padding
-    pack.resolution = int(size)
-    pack.bilinear = True
-    # CAP EACH CHART'S AREA. A SMOOTH surface (Hi3D's refined mesh) grows a few
-    # enormous charts, and flattening those is where xatlas spends its time:
-    # MEASURED on a refined fox at 300k faces, the default ran past 9 minutes
-    # (the texture stage never finished); with every chart capped at 1/300 of
-    # the surface it unwrapped in 14.6s at the same packing (82% of the
-    # sheet used). TRELLIS's stair-stepped surface makes small charts anyway
-    # and still gains a little (222k faces: 43.8s -> 39.2s, same 80%).
-    tri = vertices[faces]
-    area = float(np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1).sum()) / 2
-    chart = xatlas.ChartOptions()
-    if area > 0:
-        chart.max_chart_area = area / 300.0
-    atlas.generate(chart_options=chart, pack_options=pack)
-    vmapping, indices, uvs = atlas[0]
-    return vertices[vmapping], indices.reshape(-1, 3), uvs, vmapping
+    uvs, indices = per_triangle_atlas(len(faces), size, padding)
+    vmapping = np.asarray(faces).reshape(-1)
+    return vertices[vmapping], indices, uvs, vmapping
 
 
 def bake_atlas_front_facing(verts, faces, uvs, coords, attrs, origin, voxel_size, size):
