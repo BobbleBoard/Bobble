@@ -81,11 +81,28 @@ export function ModelSurface({ src, testid, view: given }: ModelSurfaceProps): J
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    // No panning and no zooming past the model: a card is a turntable, not a
-    // workspace, and a viewer you can lose the subject in is worse than a still.
-    controls.enablePan = false;
+    /*
+     * RIGHT-DRAG PANS (the user, 2026-11-29: the 3D viewer "should have right
+     * click drag pan"). It was off — "a card is a turntable, not a workspace" —
+     * and the worry behind that, losing the subject, is handled by a leash
+     * instead: the point the camera orbits may wander PAN_LEASH from the
+     * model's middle and no further (see the clamp in the frame loop), so the
+     * model can be moved aside to look past it but never off the card. No
+     * zooming past the model, as before.
+     */
+    controls.enablePan = true;
+    controls.screenSpacePanning = true;
+    controls.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.PAN,
+    };
     controls.minDistance = 1.2;
     controls.maxDistance = 9;
+    /** Where the orbit point belongs (the model's middle, once it is framed). */
+    const panHome = new THREE.Vector3(0, 0, 0);
+    const PAN_LEASH = 1.1;
+    const leashed = new THREE.Vector3();
 
     // The studio's rig, minus its shadows: hemisphere fill, warm key, cool rim.
     scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, 0.5));
@@ -199,6 +216,7 @@ export function ModelSurface({ src, testid, view: given }: ModelSurfaceProps): J
          * feel like turning an object rather than swinging past one.
          */
         controls.target.set(0, half, 0);
+        panHome.set(0, half, 0);
         /*
          * Distance chosen from the frustum rather than by eye: at fov 38° the
          * visible height is 2·d·tan(19°) ≈ 0.69·d, so d ≈ 3.5 puts a 1.6-unit
@@ -337,6 +355,14 @@ export function ModelSurface({ src, testid, view: given }: ModelSurfaceProps): J
 
     let raf = 0;
     const tick = (): void => {
+      // The pan's leash: past it, target and camera move back together, so the
+      // view stops rather than jumps.
+      leashed.copy(controls.target).sub(panHome);
+      if (leashed.length() > PAN_LEASH) {
+        leashed.setLength(PAN_LEASH).add(panHome).sub(controls.target);
+        controls.target.add(leashed);
+        camera.position.add(leashed);
+      }
       controls.update();
       // Explode eases rather than snaps: the parts are seen to come apart, so
       // what moved from where is legible.

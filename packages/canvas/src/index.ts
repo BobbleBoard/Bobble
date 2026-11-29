@@ -287,6 +287,8 @@ export { ProjectPicker } from './tabs/project-picker.tsx';
 export type { CanvasTabKindMeta } from './tabs/tab-kinds.ts';
 export { CANVAS_TAB_KINDS, kindOpensInCanvas } from './tabs/tab-kinds.ts';
 export type {
+  BackgroundGen,
+  BackgroundGenOutput,
   BackgroundTask,
   BackgroundTaskAction,
   CanvasState,

@@ -27,6 +27,7 @@ import {
 import type { OrgNodeView, ProductPeek } from '@bobble/coordination';
 import { IconButton, IconClose } from '@bobble/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { runsDuring, useBackgroundGen } from '../../state/background-gen';
 import { openCanvasFor, useCanvasStore } from '../../state/canvas-store';
 import { useChildAgentStore } from '../../state/child-agent-store';
 import { useCorpStore } from '../../state/corp-store';
@@ -42,6 +43,7 @@ import {
   useCorpCanvasRouting,
 } from './corp-canvas-routing';
 import { openFileInCanvas, openProjectFileTree, useFileTabRefresh } from './file-tabs';
+import { GenTaskPreview, GenTaskView } from './GenTaskView';
 import { useMacMonitor } from './mac-monitor';
 import { useNativeSurfaces } from './native-surfaces';
 
@@ -509,6 +511,19 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
         clearFinishedRows(tab?.backgroundTasks ?? []);
         refreshBackgroundTab(controller);
       }
+      /* A generation's Stop also stops the engine run inside it: killing the
+         command ends the call, and the engine must not go on for minutes after. */
+      if (action === 'stop' && task?.kind === 'generation' && task.startedAt !== undefined) {
+        const running = runsDuring(
+          useBackgroundGen.getState().runs,
+          { startedAt: task.startedAt },
+          usePiStore.getState().session?.sessionFile ?? null,
+        ).filter((r) => r.status === 'running');
+        for (const r of running) {
+          const channel = r.engine === 'gen3d' ? 'gen3d:cancel' : 'gen:cancel';
+          void window.piDesktop?.invoke(channel, { jobId: r.jobId }).catch(() => undefined);
+        }
+      }
       if (action === 'stop' && jobIdOf(taskId) === null) {
         void window.piDesktop?.invoke('pi:child-stop', { childId: taskId }).catch(() => undefined);
         return;
@@ -522,9 +537,20 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
   );
 
   /* A subagent's chat, compact, in the panel under its Back bar (the eye). */
+  /* …and a generation's: everything it has made, in order (GenTaskView). */
   const renderBackgroundTaskView = useCallback(
     (_tabId: string, task: BackgroundTask) =>
-      task.kind === 'subagent' ? <ChildChatView childId={task.id} embedded /> : null,
+      task.kind === 'subagent' ? (
+        <ChildChatView childId={task.id} embedded />
+      ) : task.kind === 'generation' ? (
+        <GenTaskView task={task} />
+      ) : null,
+    [],
+  );
+  /* A generation's latest output, small, in its unfolded row. */
+  const renderBackgroundTaskPreview = useCallback(
+    (_tabId: string, task: BackgroundTask) =>
+      task.kind === 'generation' ? <GenTaskPreview task={task} /> : null,
     [],
   );
 
@@ -590,6 +616,7 @@ export function CanvasTabsPanel({ suppressed = false }: { suppressed?: boolean }
         onSubagentSelect,
         onBackgroundTask,
         renderBackgroundTaskView,
+        renderBackgroundTaskPreview,
         onSituationNodeSelect,
         onShowInline,
       }}

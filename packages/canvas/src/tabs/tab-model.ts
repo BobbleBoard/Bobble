@@ -117,10 +117,43 @@ export interface SubagentItem {
  * One row of the Background tasks surface: a command the harness keeps running
  * as a job, or a subagent. Pure data; the app maps the harness payloads onto it.
  */
+/** One thing a generation has made, in the order it was made. */
+export interface BackgroundGenOutput {
+  /** Absolute path on disk. */
+  readonly path: string;
+  readonly kind: 'model' | 'image' | 'video' | 'audio';
+  /** The file's name, for a caption. */
+  readonly name: string;
+  /** Still being made: the latest stage of the generation in progress. */
+  readonly live?: boolean;
+  /** What this one was asked to be (a job can make several, each from its own prompt). */
+  readonly prompt?: string;
+}
+
+/**
+ * A FIRST-PARTY GENERATION running as a background job (the user, 2026-11-29:
+ * "background tasks can't show first party tools we have like 3d gen … as generic
+ * terminal tools … showing the latest and a % on progress if possible, show
+ * models in 3d viewer … all in sequence as they're made").
+ */
+export interface BackgroundGen {
+  readonly what: '3d' | 'image' | 'video' | 'audio';
+  /** What it was asked to make. */
+  readonly prompt?: string;
+  /** The engine's own count, 0–100, while one is running. */
+  readonly percent?: number;
+  /** The engine's own line for what it is doing ("Geometry done — texturing…"). */
+  readonly stage?: string;
+  /** Everything it has made so far, oldest first. */
+  readonly outputs: readonly BackgroundGenOutput[];
+}
+
 export interface BackgroundTask {
   /** Unique across kinds: `job:3`, or the subagent's id. */
   id: string;
-  kind: 'command' | 'subagent';
+  kind: 'command' | 'subagent' | 'generation';
+  /** A generation's own facts (kind 'generation'). */
+  gen?: BackgroundGen;
   /** The command as written, or the subagent's name. */
   title: string;
   /**

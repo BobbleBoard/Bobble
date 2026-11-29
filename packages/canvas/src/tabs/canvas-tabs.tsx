@@ -193,6 +193,8 @@ export interface CanvasTabsHandlers {
    * eye is `onBackgroundTask(…, 'view')`.
    */
   renderBackgroundTaskView?: (tabId: string, task: BackgroundTask) => ReactNode;
+  /** A generation's latest output, small, for its unfolded Background tasks row. */
+  renderBackgroundTaskPreview?: (tabId: string, task: BackgroundTask) => ReactNode;
   /** Situation room — a worker node was clicked (route its live stream into
    * the chat area, with the stylized task-briefing bubble leading it). */
   onSituationNodeSelect?: (tabId: string, node: OrgNodeView) => void;
@@ -1038,6 +1040,12 @@ function DefaultSurface({
             ? {
                 renderTaskView: (task: BackgroundTask) =>
                   handlers.renderBackgroundTaskView?.(id, task) ?? null,
+              }
+            : {})}
+          {...(handlers?.renderBackgroundTaskPreview !== undefined
+            ? {
+                renderTaskPreview: (task: BackgroundTask) =>
+                  handlers.renderBackgroundTaskPreview?.(id, task) ?? null,
               }
             : {})}
           onAction={(taskId, action, text) => {

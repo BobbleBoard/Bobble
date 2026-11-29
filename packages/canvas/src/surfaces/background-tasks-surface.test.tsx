@@ -169,3 +169,65 @@ describe('a row', () => {
     expect(detail?.querySelector('.pd-bgt-step')?.textContent).toContain('Reading plugins.md');
   });
 });
+
+/* The user, 2026-11-29: a first-party generation is not a terminal command — its
+   row says what it makes and how far, and its eye shows what it has made. */
+describe('a generation', () => {
+  const gen = t({
+    id: 'job:7',
+    kind: 'generation',
+    state: 'running',
+    title: '3d generate --prompt="a tank"',
+    command: '3d generate --prompt="a tank"',
+    label: 'Making a 3D model',
+    startedAt: Date.now() - 65_000,
+    canStop: true,
+    canView: true,
+    gen: {
+      what: '3d',
+      prompt: 'a tank',
+      percent: 42.4,
+      stage: 'Shaping the geometry…',
+      outputs: [{ path: '/w/jeep.glb', kind: 'model', name: 'jeep.glb' }],
+    },
+  });
+
+  it("its row reads as what it makes, with the engine's percentage", async () => {
+    const { container } = await render(<BackgroundTasksSurface tasks={[gen]} />);
+    const row = container.querySelector('[data-testid="bg-task-job:7"]');
+    expect(row?.getAttribute('data-kind')).toBe('generation');
+    expect(row?.querySelector('.pd-bgt-title')?.textContent).toBe('Making a 3D model');
+    // Words, not a command in a code face.
+    expect(row?.querySelector('.pd-bgt-title--code')).toBeNull();
+    expect(container.querySelector('[data-testid="bg-task-pct-job:7"]')?.textContent).toBe('42%');
+  });
+
+  it('unfolds to its prompt, its stage and bar, and the latest thing it made', async () => {
+    const renderTaskPreview = vi.fn(() => <div data-testid="latest">viewer</div>);
+    const { container } = await render(
+      <BackgroundTasksSurface tasks={[gen]} renderTaskPreview={renderTaskPreview} />,
+    );
+    await click(container.querySelector('[data-testid="bg-task-toggle-job:7"]'));
+    const detail = container.querySelector('[data-testid="bg-task-detail-job:7"]');
+    expect(detail?.querySelector('.pd-bgt-goal')?.textContent).toBe('a tank');
+    expect(detail?.querySelector('.pd-bgt-step')?.textContent).toContain('Shaping the geometry');
+    expect(detail?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('42');
+    expect(detail?.querySelector('[data-testid="latest"]')).not.toBeNull();
+    expect(detail?.textContent).toContain('1 made');
+    // No terminal block.
+    expect(detail?.querySelector('.pd-cmdrun-code')).toBeNull();
+  });
+
+  it('its eye opens everything it made here, not a terminal tab', async () => {
+    const onAction = vi.fn();
+    const renderTaskView = vi.fn((task: BackgroundTask) => (
+      <div data-testid="made">{task.gen?.outputs.length} made</div>
+    ));
+    const { container } = await render(
+      <BackgroundTasksSurface tasks={[gen]} onAction={onAction} renderTaskView={renderTaskView} />,
+    );
+    await click(container.querySelector('[data-testid="bg-task-view-job:7"]'));
+    expect(container.querySelector('[data-testid="made"]')?.textContent).toBe('1 made');
+    expect(onAction).not.toHaveBeenCalledWith('job:7', 'view');
+  });
+});

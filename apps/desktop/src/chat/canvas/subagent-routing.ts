@@ -21,6 +21,7 @@
  * moment it was first seen at work, and the moment it stopped.
  */
 import type {
+  BackgroundGenOutput,
   BackgroundTask,
   BackgroundTaskAction,
   CanvasController,
@@ -30,11 +31,18 @@ import type { ChatMsg } from '@bobble/engine';
 import type { HarnessSubagentsStatus } from '@bobble/harness';
 import type { HarnessJobsStatus, JobReason, JobStatusItem } from '@bobble/harness/tools/job-names';
 import { useEffect, useRef } from 'react';
+import {
+  type BgGenRun,
+  type BgGenRuns,
+  runsDuring,
+  useBackgroundGen,
+} from '../../state/background-gen';
 import { openCanvasFor } from '../../state/canvas-store';
 import { useChildAgentStore } from '../../state/child-agent-store';
 import { useCorpStore } from '../../state/corp-store';
 import { usePiStore } from '../../state/pi-slice';
 import { mirrorCommandText, shortCommandTitle } from './agent-surfaces';
+import { type GenCommand, genCommandOf, genTitle, savedPaths } from './gen-command';
 
 /** Mirror of `HARNESS_SUBAGENTS_STATUS_KEY` (type-only dependency on the harness). */
 const SUBAGENTS_STATUS_KEY = 'harness-subagents';
@@ -135,6 +143,97 @@ export function jobToTask(j: JobStatusItem): BackgroundTask {
   };
 }
 
+/** A file's name, for a caption. */
+const baseName = (p: string): string => p.split('/').pop() ?? p;
+
+const OUTPUT_KIND: Record<string, BackgroundGenOutput['kind']> = {
+  glb: 'model',
+  gltf: 'model',
+  obj: 'model',
+  png: 'image',
+  jpg: 'image',
+  jpeg: 'image',
+  webp: 'image',
+  mp4: 'video',
+  webm: 'video',
+  mov: 'video',
+  wav: 'audio',
+  mp3: 'audio',
+  m4a: 'audio',
+  flac: 'audio',
+  ogg: 'audio',
+};
+
+/**
+ * What one run shows: a 3D run its newest model (the textured copy replaces the
+ * geometry it was painted on), or, before there is a mesh, the picture it is
+ * building from; anything else every file it made. Pure.
+ */
+export function runOutputs(run: BgGenRun): BackgroundGenOutput[] {
+  const live = run.status === 'running';
+  if (run.what === '3d') {
+    const model = [...run.artifacts].reverse().find((a) => a.kind === 'model');
+    const shown = model ?? [...run.artifacts].reverse().find((a) => a.kind === 'image');
+    if (shown === undefined) return [];
+    const path = shown.kind === 'model' ? (shown.previewPath ?? shown.path) : shown.path;
+    return [
+      {
+        path,
+        kind: shown.kind,
+        name: baseName(shown.path),
+        ...(live ? { live } : {}),
+        ...(run.prompt !== undefined ? { prompt: run.prompt } : {}),
+      },
+    ];
+  }
+  return run.artifacts.map((a) => ({
+    path: a.path,
+    kind: a.kind,
+    name: baseName(a.path),
+    ...(run.prompt !== undefined ? { prompt: run.prompt } : {}),
+  }));
+}
+
+/**
+ * A background job that is one of our generations, as a generation row: what it
+ * makes, the engine's stage and percentage for the one in flight, and every file
+ * the runs inside it made, oldest first. When the engine's runs are not to hand
+ * (a reload), the files the command's own output names stand in. Pure.
+ */
+export function genJobToTask(
+  j: JobStatusItem,
+  g: GenCommand,
+  runs: readonly BgGenRun[],
+): BackgroundTask {
+  const base = jobToTask(j);
+  const live = runs.filter((r) => r.status === 'running').at(-1);
+  let outputs = runs.flatMap(runOutputs);
+  if (outputs.length === 0) {
+    outputs = savedPaths(j.tail).map((p) => ({
+      path: p,
+      kind: OUTPUT_KIND[p.split('.').pop()?.toLowerCase() ?? ''] ?? 'image',
+      name: baseName(p),
+    }));
+  }
+  const running = base.state === 'running';
+  const made = outputs.filter((o) => o.live !== true).length;
+  const prompt = g.prompt ?? live?.prompt ?? runs.at(-1)?.prompt;
+  return {
+    ...base,
+    kind: 'generation',
+    label: genTitle(g, running, made),
+    ...(running && live?.stage !== undefined ? { detail: live.stage } : {}),
+    gen: {
+      what: g.what,
+      ...(prompt !== undefined ? { prompt } : {}),
+      ...(running && live?.percent !== undefined ? { percent: live.percent } : {}),
+      ...(running && live?.stage !== undefined ? { stage: live.stage } : {}),
+      outputs,
+    },
+    canView: true,
+  };
+}
+
 /** When each subagent was first seen at work, and when it stopped. */
 export type SubagentClock = Map<string, { startedAt?: number; endedAt?: number }>;
 
@@ -179,12 +278,26 @@ export function buildBackgroundTasks(
     canStopSubagent: (id: string) => boolean;
     /** What a subagent was asked (its child's opening message), when the app has it. */
     goalOf?: (id: string) => string | undefined;
+    /** The generations agents started (background-gen.ts), to join to their jobs. */
+    genRuns?: BgGenRuns;
+    /** The chat these jobs belong to (its session file), for that join. */
+    owner?: string | null;
   },
 ): BackgroundTask[] {
   const jobs = parseJobStatus(jobsRaw)?.jobs ?? [];
   const subagents = parseSubagentStatus(subagentsRaw)?.subagents ?? [];
+  const asTask = (j: JobStatusItem): BackgroundTask => {
+    const g = genCommandOf(j.command);
+    if (g === null) return jobToTask(j);
+    const runs = runsDuring(
+      opts.genRuns ?? {},
+      { startedAt: j.startedAt, ...(j.endedAt !== undefined ? { endedAt: j.endedAt } : {}) },
+      opts.owner ?? null,
+    );
+    return genJobToTask(j, g, runs);
+  };
   return [
-    ...jobs.map(jobToTask),
+    ...jobs.map(asTask),
     ...subagents.map((s) =>
       subagentToTask(s, opts.clock, opts.now, opts.canStopSubagent, opts.goalOf),
     ),
@@ -338,6 +451,8 @@ export function useSubagentCanvasRouting(controller: CanvasController): void {
   // A chat streaming in the BACKGROUND publishes to the global extensionStatus;
   // don't pop its tasks into the chat being viewed.
   const bgStreaming = usePiStore((s) => s.bgRun?.streaming === true);
+  const genRuns = useBackgroundGen((s) => s.runs);
+  const owner = usePiStore((s) => s.session?.sessionFile ?? null);
   const prev = useRef<BackgroundEdge>({ active: 0 });
 
   useEffect(() => {
@@ -348,13 +463,15 @@ export function useSubagentCanvasRouting(controller: CanvasController): void {
       cleared: CLEARED,
       canStopSubagent: (id) => children[id] !== undefined,
       goalOf: (id) => childGoal(children[id]?.messages),
+      genRuns,
+      owner,
     });
     prev.current = applyBackgroundTasks(controller, tasks, prev.current, () =>
       // The rail follows the work only when the person asked it to.
       openCanvasFor('work'),
     );
     syncJobTerminalTabs(controller, tasks);
-  }, [jobsRaw, subagentsRaw, children, controller, corpActive, bgStreaming]);
+  }, [jobsRaw, subagentsRaw, children, controller, corpActive, bgStreaming, genRuns, owner]);
 }
 
 /** Re-run the routing after a local change (Clear finished). */
@@ -369,6 +486,8 @@ export function refreshBackgroundTab(controller: CanvasController): void {
       cleared: CLEARED,
       canStopSubagent: (id) => useChildAgentStore.getState().children[id] !== undefined,
       goalOf: (id) => childGoal(useChildAgentStore.getState().children[id]?.messages),
+      genRuns: useBackgroundGen.getState().runs,
+      owner: st.session?.sessionFile ?? null,
     },
   );
   const tab = controller.getState().tabs.find((t) => t.key === BACKGROUND_TAB_KEY);

@@ -27,6 +27,13 @@
  * the app renders it (`renderTaskView`), since only the app has the transcript.
  * A command's View opens a terminal tab with it running (the app does that).
  *
+ * A GENERATION is its own kind (2026-11-29, the user: "background tasks can't show
+ * first party tools we have like 3d gen … as generic terminal tools … showing the
+ * latest and a % on progress if possible, show models in 3d viewer … all in
+ * sequence as they're made"): its tile is what it makes, its row carries the
+ * engine's own percentage, unfolded it shows the stage, a bar and the latest
+ * output, and its eye opens everything it has made, in order, here.
+ *
  * Pure and props-driven, like the other surfaces: the app maps the harness's job
  * and subagent payloads onto {@link BackgroundTask} and handles the actions.
  */
@@ -34,10 +41,14 @@ import {
   CommandRun,
   IconChevronLeft,
   IconChevronRight,
+  IconCube,
   IconExternal,
   IconEye,
+  IconImage,
   IconStopSolid,
   IconTerminal,
+  IconVideo,
+  IconWaveform,
   ShimmerText,
 } from '@bobble/ui';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -55,6 +66,11 @@ export interface BackgroundTasksSurfaceProps {
    * `onAction(id, 'view')`.
    */
   renderTaskView?: (task: BackgroundTask) => ReactNode;
+  /**
+   * A generation's latest output, small, for its unfolded row (a 3D model in a
+   * viewer, a picture, a clip). Without it the row lists the files.
+   */
+  renderTaskPreview?: (task: BackgroundTask) => ReactNode;
   className?: string;
 }
 
@@ -135,10 +151,31 @@ export function subagentsAsTasks(items: readonly SubagentItem[]): BackgroundTask
   }));
 }
 
+/** A generation's tile: what it makes. */
+function GenGlyph({ what }: { what: NonNullable<BackgroundTask['gen']>['what'] }) {
+  if (what === '3d') return <IconCube size={13} />;
+  if (what === 'video') return <IconVideo size={13} />;
+  if (what === 'audio') return <IconWaveform size={13} />;
+  return <IconImage size={13} />;
+}
+
+/** "42%", or null when the engine has not counted yet (or it is over). Pure. */
+export function genPercentWords(task: BackgroundTask): string | null {
+  const p = task.gen?.percent;
+  if (task.kind !== 'generation' || !isLive(task) || p === undefined) return null;
+  return `${Math.max(0, Math.min(100, Math.round(p)))}%`;
+}
+
 function Tile({ task }: { task: BackgroundTask }) {
   return (
     <span className="pd-bgt-tile" aria-hidden="true">
-      {task.kind === 'command' ? <IconTerminal size={13} /> : <IconSubagent size={13} />}
+      {task.kind === 'generation' && task.gen !== undefined ? (
+        <GenGlyph what={task.gen.what} />
+      ) : task.kind === 'command' ? (
+        <IconTerminal size={13} />
+      ) : (
+        <IconSubagent size={13} />
+      )}
       <span className="pd-bgt-dot" data-state={task.state === 'waiting' ? 'running' : task.state} />
     </span>
   );
@@ -152,9 +189,11 @@ function Facts({
   onAction?: BackgroundTasksSurfaceProps['onAction'];
 }) {
   const { state, facts } = taskSummary(task);
+  const made = genMadeWords(task);
   return (
     <div className="pd-bgt-facts">
       <span className="pd-bgt-facts-state">{state}</span>
+      {made !== null ? <span>{made}</span> : null}
       {facts.map((f) => (
         <span key={f}>{f}</span>
       ))}
@@ -179,17 +218,81 @@ function Facts({
   );
 }
 
+/** A generation, unfolded: the stage, the bar, and the latest thing it made. */
+function GenDetail({
+  task,
+  renderPreview,
+}: {
+  task: BackgroundTask;
+  renderPreview?: BackgroundTasksSurfaceProps['renderTaskPreview'];
+}) {
+  const gen = task.gen;
+  if (gen === undefined) return null;
+  const live = isLive(task);
+  const pct = genPercentWords(task);
+  const preview = renderPreview?.(task) ?? null;
+  return (
+    <div className="pd-bgt-gen">
+      {gen.prompt !== undefined && gen.prompt !== '' ? (
+        <p className="pd-bgt-goal">{gen.prompt}</p>
+      ) : null}
+      {live ? (
+        <div className="pd-bgt-gen-progress">
+          <p className="pd-bgt-step">
+            <ShimmerText>{gen.stage ?? 'Starting…'}</ShimmerText>
+          </p>
+          <div
+            className="pd-bgt-gen-bar"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            {...(gen.percent !== undefined ? { 'aria-valuenow': Math.round(gen.percent) } : {})}
+            data-indeterminate={gen.percent === undefined ? 'true' : undefined}
+          >
+            <span style={{ width: `${Math.max(2, Math.min(100, gen.percent ?? 0))}%` }} />
+          </div>
+          {pct !== null ? <span className="pd-bgt-gen-pct">{pct}</span> : null}
+        </div>
+      ) : null}
+      {preview !== null ? (
+        <div className="pd-bgt-gen-preview" data-testid={`bg-task-preview-${task.id}`}>
+          {preview}
+        </div>
+      ) : gen.outputs.length > 0 ? (
+        <ul className="pd-bgt-gen-files">
+          {gen.outputs.map((o) => (
+            <li key={o.path} title={o.path}>
+              {o.name}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/** "3 made" — the count a generation's facts lead with. Pure. */
+export function genMadeWords(task: BackgroundTask): string | null {
+  const done = (task.gen?.outputs ?? []).filter((o) => o.live !== true).length;
+  if (task.kind !== 'generation' || done === 0) return null;
+  return `${done} made`;
+}
+
 /** The unfolded row: the command and its live output, or a subagent's brief. */
 function Detail({
   task,
   onAction,
+  renderPreview,
 }: {
   task: BackgroundTask;
   onAction?: BackgroundTasksSurfaceProps['onAction'];
+  renderPreview?: BackgroundTasksSurfaceProps['renderTaskPreview'];
 }) {
   return (
     <div className="pd-bgt-detail" data-testid={`bg-task-detail-${task.id}`}>
-      {task.kind === 'command' ? (
+      {task.kind === 'generation' ? (
+        <GenDetail task={task} renderPreview={renderPreview} />
+      ) : task.kind === 'command' ? (
         <CommandRun
           command={task.command ?? task.title}
           output={task.output}
@@ -216,6 +319,14 @@ function Detail({
   );
 }
 
+/** What the eye does, in words. Pure. */
+export const viewWords = (task: BackgroundTask): string =>
+  task.kind === 'command'
+    ? 'Open in a terminal tab'
+    : task.kind === 'generation'
+      ? 'See everything it made'
+      : 'Open its chat';
+
 function TaskRow({
   task,
   now,
@@ -223,6 +334,7 @@ function TaskRow({
   onToggle,
   onView,
   onAction,
+  renderPreview,
 }: {
   task: BackgroundTask;
   now: number;
@@ -230,6 +342,7 @@ function TaskRow({
   onToggle: () => void;
   onView: () => void;
   onAction?: BackgroundTasksSurfaceProps['onAction'];
+  renderPreview?: BackgroundTasksSurfaceProps['renderTaskPreview'];
 }) {
   const live = isLive(task);
   const ms =
@@ -268,6 +381,11 @@ function TaskRow({
               {title}
             </span>
           )}
+          {genPercentWords(task) !== null ? (
+            <span className="pd-bgt-pct" data-testid={`bg-task-pct-${task.id}`}>
+              {genPercentWords(task)}
+            </span>
+          ) : null}
           {ms !== undefined ? (
             <span className="pd-bgt-time" data-testid={`bg-task-time-${task.id}`}>
               {elapsedWords(ms)}
@@ -278,8 +396,8 @@ function TaskRow({
           <button
             type="button"
             className="pd-bgt-btn"
-            title={task.kind === 'command' ? 'Open in a terminal tab' : 'Open its chat'}
-            aria-label={task.kind === 'command' ? 'Open in a terminal tab' : 'Open its chat'}
+            title={viewWords(task)}
+            aria-label={viewWords(task)}
             onClick={onView}
             data-testid={`bg-task-view-${task.id}`}
           >
@@ -302,7 +420,7 @@ function TaskRow({
           )}
         </span>
       </div>
-      {open ? <Detail task={task} onAction={onAction} /> : null}
+      {open ? <Detail task={task} onAction={onAction} renderPreview={renderPreview} /> : null}
     </li>
   );
 }
@@ -344,6 +462,9 @@ function TaskView({
         <span className="pd-bgt-title" title={task.title}>
           {rowTitle(task)}
         </span>
+        {genPercentWords(task) !== null ? (
+          <span className="pd-bgt-pct">{genPercentWords(task)}</span>
+        ) : null}
         {ms !== undefined ? <span className="pd-bgt-time">{elapsedWords(ms)}</span> : null}
         {canStop ? (
           <button
@@ -370,6 +491,7 @@ export function BackgroundTasksSurface({
   tasks,
   onAction,
   renderTaskView,
+  renderTaskPreview,
   className,
 }: BackgroundTasksSurfaceProps) {
   const sections = useMemo(() => orderBackgroundTasks(tasks), [tasks]);
@@ -392,8 +514,9 @@ export function BackgroundTasksSurface({
       return next;
     });
   const view = (t: BackgroundTask) => {
-    if (t.kind === 'subagent' && renderTaskView !== undefined) setViewing(t.id);
-    else onAction?.(t.id, 'view');
+    if ((t.kind === 'subagent' || t.kind === 'generation') && renderTaskView !== undefined) {
+      setViewing(t.id);
+    } else onAction?.(t.id, 'view');
   };
 
   const rootClass = ['pd-bgt', 'pd-scroll', className].filter(Boolean).join(' ');
@@ -478,6 +601,7 @@ export function BackgroundTasksSurface({
                   onToggle={() => toggle(t.id)}
                   onView={() => view(t)}
                   onAction={onAction}
+                  renderPreview={renderTaskPreview}
                 />
               ))}
             </ul>

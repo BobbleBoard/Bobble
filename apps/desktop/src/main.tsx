@@ -8,8 +8,9 @@ import { CrashSeam } from './crash-seam';
 import { watchLongTasks } from './diagnostics/long-tasks';
 import { registerFeatures } from './features';
 import { connectQuickMainActions } from './quick/main-actions';
-import { connectChatJobs } from './state/chat-jobs';
-import { connectChildAgents } from './state/child-agent-store';
+import { connectBackgroundGen } from './state/background-gen';
+import { connectChatJobs, ownerOfJob } from './state/chat-jobs';
+import { connectChildAgents, useChildAgentStore } from './state/child-agent-store';
 import { connectGen } from './state/gen-store';
 import { connectHf } from './state/hf-store';
 import { startIdleReturnWatch } from './state/idle-return';
@@ -21,6 +22,8 @@ import { connectStudioJobs } from './state/studio-jobs';
 import { connectTaskTray } from './state/task-tray';
 import { connectLoadTimer } from './state/tray-transfers';
 import './styles/global.css';
+import { isStudioPayload, jobFromPayload } from './chat/gen-stream';
+import { usePiStore } from './state/pi-slice';
 
 /*
  * Focus-ring modality, before React mounts so the very first paint is already
@@ -53,6 +56,21 @@ if (!IS_QUICK_PANEL && !new URLSearchParams(window.location.search).has('canvasP
   connectChildAgents();
   // Which chat started which generation — a deleted chat's jobs are stopped.
   connectChatJobs();
+  // …and what each one made, for the Background tasks panel (state/background-gen.ts).
+  connectBackgroundGen({
+    ownerNow: (agent) => {
+      const pi = usePiStore.getState();
+      return ownerOfJob({
+        agent,
+        childParent:
+          agent !== undefined ? useChildAgentStore.getState().children[agent]?.parentId : undefined,
+        bgRun: pi.bgRun,
+        viewed: pi.session?.sessionFile ?? null,
+      });
+    },
+    jobFromPayload: jobFromPayload as never,
+    isStudioPayload: isStudioPayload as never,
+  });
   // A studio's job is followed here, not in the room — leaving the room must
   // not lose it (state/studio-jobs.ts).
   connectStudioJobs();
