@@ -22,13 +22,30 @@
  * has none of its own, the worker is pointed at the user's. An `HF_TOKEN` or
  * `HF_TOKEN_PATH` already in the environment is inherited and wins, as before.
  */
-import { execFile } from 'node:child_process';
 import { existsSync, lstatSync } from 'node:fs';
-import { copyFile, cp, mkdir, readdir, readlink, realpath, rename, rm } from 'node:fs/promises';
+import { mkdir, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { cacheRoot } from '@bobble/inference';
 import { hubEntryName } from '@bobble/model-store';
+import {
+  type CloneFile,
+  type CloneTree,
+  cloneTree,
+  materializeOutsideLinks,
+} from '../storage/repo-links';
+
+export type { CloneFile, CloneTree };
+
+/**
+ * EVERY REPO HOLDS ITS OWN FILES. huggingface_hub 1.x otherwise keeps one copy
+ * of each file for the whole cache (`hub/blobs/xx/<hash>`) and links repos to
+ * it with relative links, which point at nothing once the library migration
+ * moves a repo onto a shelf (storage/repo-links.ts). Set for every worker here,
+ * and in the app's own environment at startup (main.ts) so each Python it
+ * starts — the 3D engine, dictation, the chat engines — inherits it.
+ */
+export const HF_NO_SHARED_BLOBS = { HF_HUB_DISABLE_SHARED_BLOBS: '1' } as const;
 
 /** `<support>/gen3d/hf` — the HF_HOME every Bobble Python worker shares. */
 export function workersHfHome(root: string = cacheRoot()): string {
@@ -62,87 +79,13 @@ export function genWorkerHfEnv(
   const env = deps.env ?? process.env;
   const exists = deps.exists ?? existsSync;
   const hfHome = deps.hfHome ?? workersHfHome();
-  const out: Record<string, string> = { HF_HOME: hfHome };
+  const out: Record<string, string> = { HF_HOME: hfHome, ...HF_NO_SHARED_BLOBS };
   const inherited = env.HF_TOKEN_PATH;
   if (inherited !== undefined && inherited.length > 0) return out;
   if (exists(path.join(hfHome, 'token'))) return out;
   const theirs = path.join(userHfHome(env, deps.home), 'token');
   if (theirs !== path.join(hfHome, 'token') && exists(theirs)) out.HF_TOKEN_PATH = theirs;
   return out;
-}
-
-/** Copies a directory tree, links as links; the default clones each file where the disk can (APFS), else copies it. */
-export type CloneTree = (src: string, dest: string) => Promise<void>;
-/** Copies one file the same way. */
-export type CloneFile = (src: string, dest: string) => Promise<void>;
-
-function runCp(args: readonly string[]): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    execFile('/bin/cp', [...args], (err, _out, stderr) => {
-      if (err === null) resolve();
-      else reject(new Error(stderr.trim().length > 0 ? stderr.trim() : err.message));
-    });
-  });
-}
-
-/*
- * macOS `cp -c` clones through clonefile(2) and falls back to a copy where it
- * cannot (another volume). Node's COPYFILE_FICLONE does NOT clone on macOS —
- * MEASURED 2026-11-27 on APFS, Node 26: an 800 MB file took 800 MB of free
- * space through `fs.copyFile(…, COPYFILE_FICLONE)` and none through `cp -c` —
- * and FICLONE_FORCE is ENOSYS. `-R` keeps links as links.
- */
-const cloneTree: CloneTree = async (src, dest) => {
-  if (process.platform !== 'darwin') {
-    await cp(src, dest, {
-      recursive: true,
-      verbatimSymlinks: true,
-      errorOnExist: true,
-      force: false,
-    });
-    return;
-  }
-  await runCp(['-cR', src, dest]);
-};
-
-const cloneFile: CloneFile = async (src, dest) => {
-  if (process.platform !== 'darwin') {
-    await copyFile(src, dest);
-    return;
-  }
-  await runCp(['-c', src, dest]);
-};
-
-/*
- * A REPO'S LINKS MAY LEAVE THE REPO. huggingface_hub links `snapshots/<rev>/…`
- * to `../../blobs/<sha>` inside the repo, but a cache that was deduplicated
- * keeps the bytes once for the whole hub — SEEN 2026-11-27 in the user's
- * cache: `models--…/blobs/<sha>` → `../../blobs/2b/<sha>`, a store at
- * `hub/blobs/` shared by every repo. Cloned as links, those point at nothing
- * in Bobble's hub, and the first job failed to open `vae/0.safetensors`. So
- * every link in the clone that reached outside the source repo is replaced by
- * a clone of the file it reached. One the user's own cache cannot resolve
- * either is dropped, and the job fetches that file.
- */
-async function bringOutsideLinksIn(src: string, dest: string, file: CloneFile): Promise<void> {
-  const inside = (p: string) => p === src || p.startsWith(`${src}${path.sep}`);
-  const walk = async (rel: string): Promise<void> => {
-    for (const ent of await readdir(path.join(dest, rel), { withFileTypes: true })) {
-      const r = path.join(rel, ent.name);
-      if (ent.isDirectory()) {
-        await walk(r);
-        continue;
-      }
-      if (!ent.isSymbolicLink()) continue;
-      const link = path.join(dest, r);
-      const target = path.resolve(path.dirname(path.join(src, r)), await readlink(link));
-      if (inside(target)) continue;
-      await rm(link);
-      const real = await realpath(target).catch(() => null);
-      if (real !== null) await file(real, link);
-    }
-  };
-  await walk('');
 }
 
 function lstatOrNull(p: string): ReturnType<typeof lstatSync> | null {
@@ -195,7 +138,12 @@ export async function adoptUserHubCopies(
       await mkdir(hub, { recursive: true });
       await rm(tmp, { recursive: true, force: true });
       await clone(src, tmp);
-      await bringOutsideLinksIn(src, tmp, deps.cloneFile ?? cloneFile);
+      // huggingface_hub 1.x links a repo's blobs into a store shared by the
+      // whole hub (repo-links.ts): those links are made real files here, or
+      // they would point at nothing in Bobble's hub.
+      await materializeOutsideLinks(tmp, src, {
+        ...(deps.cloneFile !== undefined ? { clone: deps.cloneFile } : {}),
+      });
       await rename(tmp, dest);
       adopted.push(repo);
     } catch (err) {

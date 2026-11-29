@@ -86,7 +86,7 @@ import {
   weightsMeta,
   weightsPresent,
 } from './weights-on-shelf';
-import { genWorkerHfEnv } from './worker-hf';
+import { genWorkerHfEnv, HF_NO_SHARED_BLOBS } from './worker-hf';
 
 const log = createLogger('desktop:gen-modules');
 
@@ -487,7 +487,14 @@ async function installDictation(report: (detail: string, percent?: number) => vo
             p.repo,
           ],
           {
-            env: { ...process.env, HF_HOME: p.hfHome, HF_HUB_DISABLE_PROGRESS_BARS: '1' },
+            env: {
+              ...process.env,
+              HF_HOME: p.hfHome,
+              HF_HUB_DISABLE_PROGRESS_BARS: '1',
+              // Real files in the repo, not links into a hub-wide store the
+              // library migration would leave behind (storage/repo-links.ts).
+              ...HF_NO_SHARED_BLOBS,
+            },
             stdio: ['ignore', 'ignore', 'pipe'],
           },
         );

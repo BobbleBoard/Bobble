@@ -24,9 +24,18 @@ describe('the gen workers’ Hugging Face cache', () => {
     expect(workersHfHome('/support')).toBe(path.join('/support', 'gen3d', 'hf'));
   });
 
+  it('every repo holds its own files: huggingface_hub’s shared blob store is off', () => {
+    // Its relative links into hub/blobs/ point at nothing once a repo is shelved.
+    expect(
+      genWorkerHfEnv({ env: {}, home: HOME, hfHome: OURS, exists: () => false }),
+    ).toMatchObject({
+      HF_HUB_DISABLE_SHARED_BLOBS: '1',
+    });
+  });
+
   it('sets HF_HOME to it, never leaving the user’s ~/.cache/huggingface as the default', () => {
     const env = genWorkerHfEnv({ env: {}, home: HOME, hfHome: OURS, exists: () => false });
-    expect(env).toEqual({ HF_HOME: OURS });
+    expect(env).toEqual({ HF_HOME: OURS, HF_HUB_DISABLE_SHARED_BLOBS: '1' });
   });
 });
 
@@ -44,7 +53,7 @@ describe('the token', () => {
   it('otherwise points at the token the user saved with `hf auth login`', () => {
     const theirs = `${HOME}/.cache/huggingface/token`;
     const env = genWorkerHfEnv({ env: {}, home: HOME, hfHome: OURS, exists: (p) => p === theirs });
-    expect(env).toEqual({ HF_HOME: OURS, HF_TOKEN_PATH: theirs });
+    expect(env).toEqual({ HF_HOME: OURS, HF_HUB_DISABLE_SHARED_BLOBS: '1', HF_TOKEN_PATH: theirs });
   });
 
   it('follows the user’s own HF_HOME, or XDG_CACHE_HOME, to find it', () => {
@@ -68,12 +77,13 @@ describe('the token', () => {
       hfHome: OURS,
       exists: () => true,
     });
-    expect(env).toEqual({ HF_HOME: OURS });
+    expect(env).toEqual({ HF_HOME: OURS, HF_HUB_DISABLE_SHARED_BLOBS: '1' });
   });
 
   it('with no token anywhere, sets none', () => {
     expect(genWorkerHfEnv({ env: {}, home: HOME, hfHome: OURS, exists: () => false })).toEqual({
       HF_HOME: OURS,
+      HF_HUB_DISABLE_SHARED_BLOBS: '1',
     });
   });
 });
