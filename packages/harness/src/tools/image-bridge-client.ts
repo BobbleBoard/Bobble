@@ -40,15 +40,32 @@ export type ImageBridgeResult =
     }
   | { readonly ok: false; readonly error: string };
 
+/**
+ * A line about the job while it runs, sent by the app ahead of its reply
+ * (gen3d-bridge's BridgeNote). `wait`: the machine is holding it for memory.
+ */
+export interface BridgeNote {
+  readonly text: string;
+  readonly wait?: boolean;
+  /** Which step is held: a 3D job's picture, or its 3D stage. */
+  readonly stage?: 'picture' | '3d';
+}
+export type BridgeNoteFn = (note: BridgeNote) => void;
+
 /** A preview travels only while it is small (a ~384 px JPEG is tens of KB). */
 const MAX_PREVIEW_CHARS = 256 * 1024;
 
 export interface ImageBridge {
-  generateImage(prompt: string, signal?: AbortSignal): Promise<ImageBridgeResult>;
+  generateImage(
+    prompt: string,
+    signal?: AbortSignal,
+    onNote?: BridgeNoteFn,
+  ): Promise<ImageBridgeResult>;
   editImage(
     imagePath: string,
     instruction: string,
     signal?: AbortSignal,
+    onNote?: BridgeNoteFn,
   ): Promise<ImageBridgeResult>;
   /**
    * Any other method the app's bridge answers with a path — the 3D tools
@@ -61,6 +78,7 @@ export interface ImageBridge {
     method: string,
     params: Record<string, unknown>,
     signal?: AbortSignal,
+    onNote?: BridgeNoteFn,
   ): Promise<ImageBridgeResult>;
 }
 
@@ -76,6 +94,7 @@ function request(
   signal: AbortSignal | undefined,
   replyTimeoutMs: number = REPLY_TIMEOUT_MS,
   agent?: string,
+  onNote?: BridgeNoteFn,
 ): Promise<ImageBridgeResult> {
   return new Promise<ImageBridgeResult>((resolve) => {
     const socket = net.connect(socketPath);
@@ -110,17 +129,26 @@ function request(
         `${JSON.stringify({ id: 1, token, method, params, ...(agent !== undefined ? { agent } : {}) })}\n`,
       );
     });
-    socket.on('data', (chunk: string) => {
-      buffer += chunk;
-      const nl = buffer.indexOf('\n');
-      if (nl === -1) return;
+    /* One line: a note while the job runs (`{note, wait?}`, no `ok`), or the reply. */
+    const take = (line: string): void => {
       try {
-        const res = JSON.parse(buffer.slice(0, nl)) as {
+        const res = JSON.parse(line) as {
           ok?: boolean;
           path?: string;
           error?: string;
+          note?: unknown;
+          wait?: unknown;
+          stage?: unknown;
           preview?: { data?: unknown; mimeType?: unknown };
         };
+        if (res.ok === undefined && typeof res.note === 'string') {
+          onNote?.({
+            text: res.note,
+            ...(res.wait === true ? { wait: true } : {}),
+            ...(res.stage === 'picture' || res.stage === '3d' ? { stage: res.stage } : {}),
+          });
+          return;
+        }
         if (res.ok === true && typeof res.path === 'string' && res.path.length > 0) {
           const p = res.preview;
           const preview =
@@ -138,6 +166,14 @@ function request(
         done(failed(res.error ?? 'the image engine returned no image'));
       } catch {
         done(failed('bad image bridge response'));
+      }
+    };
+    socket.on('data', (chunk: string) => {
+      buffer += chunk;
+      for (let nl = buffer.indexOf('\n'); nl !== -1 && !settled; nl = buffer.indexOf('\n')) {
+        const line = buffer.slice(0, nl);
+        buffer = buffer.slice(nl + 1);
+        if (line.trim() !== '') take(line);
       }
     });
     socket.on('error', (e) => done(failed(`image engine bridge error: ${String(e)}`)));
@@ -157,9 +193,18 @@ export function imageBridgeFromEnv(env: NodeJS.ProcessEnv = process.env): ImageB
   const named = env[AGENT_ENV];
   const agent = named !== undefined && named !== '' ? named : undefined;
   return {
-    generateImage: (prompt, signal) =>
-      request(socketPath, token, 'generate_image', { prompt }, signal, REPLY_TIMEOUT_MS, agent),
-    editImage: (imagePath, instruction, signal) =>
+    generateImage: (prompt, signal, onNote) =>
+      request(
+        socketPath,
+        token,
+        'generate_image',
+        { prompt },
+        signal,
+        REPLY_TIMEOUT_MS,
+        agent,
+        onNote,
+      ),
+    editImage: (imagePath, instruction, signal, onNote) =>
       request(
         socketPath,
         token,
@@ -168,8 +213,9 @@ export function imageBridgeFromEnv(env: NodeJS.ProcessEnv = process.env): ImageB
         signal,
         REPLY_TIMEOUT_MS,
         agent,
+        onNote,
       ),
-    call: (method, params, signal) =>
+    call: (method, params, signal, onNote) =>
       request(
         socketPath,
         token,
@@ -178,6 +224,7 @@ export function imageBridgeFromEnv(env: NodeJS.ProcessEnv = process.env): ImageB
         signal,
         method.endsWith('_3d') ? MODEL_REPLY_TIMEOUT_MS : REPLY_TIMEOUT_MS,
         agent,
+        onNote,
       ),
   };
 }

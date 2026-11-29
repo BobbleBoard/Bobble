@@ -25,6 +25,19 @@ import type { ImageJobResult } from './image-jobs';
 
 const log = createLogger('desktop:gen3d-bridge');
 
+/**
+ * A line about a job while it runs, sent to the asker ahead of the reply.
+ * `wait`: the machine is holding it for memory (wait-notes.ts) — the tool shows
+ * it to the model, and the model is not left waiting blind.
+ */
+export interface BridgeNote {
+  readonly text: string;
+  readonly wait?: boolean;
+  /** Which step is held: a 3D job's picture, or its 3D stage (their levers differ). */
+  readonly stage?: 'picture' | '3d';
+}
+export type NoteFn = (note: BridgeNote) => void;
+
 /** Runs one image job. Injected (gen3d-main's `runImageJob` in the app) so this
  * module stays electron-free and testable over a real socket. */
 export type RunImageJob = (req: {
@@ -34,6 +47,8 @@ export type RunImageJob = (req: {
   agent?: string;
   /** Aborted when the tool that asked hangs up before the reply (see handleLine). */
   signal?: AbortSignal;
+  /** Lines for the asker while the job runs (see BridgeNote). */
+  onNote?: NoteFn;
 }) => Promise<ImageJobResult>;
 /** The 3D side (gen3d-main run3dJob / runStage3dJob), wired beside the image runner. */
 export interface ModelRunners {
@@ -44,6 +59,7 @@ export interface ModelRunners {
     resolution?: 'low' | 'medium' | 'high';
     agent?: string;
     signal?: AbortSignal;
+    onNote?: NoteFn;
   }) => Promise<ImageJobResult>;
   readonly stage: (req: {
     op: 'texture' | 'segment' | 'rig' | 'retopo';
@@ -51,6 +67,7 @@ export interface ModelRunners {
     prompt?: string;
     agent?: string;
     signal?: AbortSignal;
+    onNote?: NoteFn;
   }) => Promise<ImageJobResult>;
 }
 
@@ -121,12 +138,14 @@ export async function handleMethod(
   agent?: string,
   preview: ImagePreviewer | null = previewImage,
   signal?: AbortSignal,
+  onNote?: NoteFn,
 ): Promise<ImageJobResult> {
   /* Who asked travels with the job, so the chat that owns it can stop it —
      and so does whether they are still there to receive it. */
   const who = {
     ...(agent !== undefined && agent !== '' ? { agent } : {}),
     ...(signal !== undefined ? { signal } : {}),
+    ...(onNote !== undefined ? { onNote } : {}),
   };
   /* THE 3D METHODS — the connector's tools (harness model-tools.ts). */
   if (method === 'generate_3d') {
@@ -169,6 +188,9 @@ export async function handleMethod(
   }
   return fail(`unknown method: ${method}`);
 }
+
+/** How often a memory wait for the same reason is told again (see handleLine). */
+export const NOTE_REPEAT_MS = 60_000;
 
 function defaultSocketPath(): string {
   return path.join(tmpdir(), `pi-gen3d-${process.pid}-${randomBytes(4).toString('hex')}.sock`);
@@ -227,6 +249,30 @@ async function handleLine(
   }
   const asker = new AbortController();
   unanswered.add(asker);
+  /*
+   * NOTES AHEAD OF THE REPLY: `{id, note, wait?, stage?}` lines, then the one
+   * reply. A hold repeats every second with its numbers moving ("only 5.1 GB"
+   * → "5.2 GB"). A wait goes out when its REASON changes; the same reason, with
+   * whatever numbers, is told again only after NOTE_REPEAT_MS, as a reminder.
+   * SEEN 2026-11-29 (headed, Spark 4B): repeated every 20 s, one reason filled
+   * the job's output with the same line for minutes.
+   */
+  let lastShape = '';
+  let lastWaitAt = 0;
+  const onNote: NoteFn = (note) => {
+    if (note.wait === true) {
+      const shape = note.text.replace(/\d+(\.\d+)?/g, '#');
+      const now = Date.now();
+      if (shape === lastShape && now - lastWaitAt < NOTE_REPEAT_MS) return;
+      lastShape = shape;
+      lastWaitAt = now;
+    }
+    respond({
+      note: note.text,
+      ...(note.wait === true ? { wait: true } : {}),
+      ...(note.stage !== undefined ? { stage: note.stage } : {}),
+    });
+  };
   try {
     const res = await handleMethod(
       req.method,
@@ -236,6 +282,7 @@ async function handleLine(
       req.agent,
       previewImage,
       asker.signal,
+      onNote,
     );
     unanswered.delete(asker);
     respond(res);

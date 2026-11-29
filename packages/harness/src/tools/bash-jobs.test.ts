@@ -60,11 +60,14 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-function bashWith(reg: JobRegistry, cli = true) {
+function bashWith(reg: JobRegistry, cli = true, own?: (command: string) => boolean) {
   const base = createBashToolDefinition(dir, {
     operations: createJobBashOperations(reg, () => ({ shell: '/bin/bash', args: ['-c'] })),
   });
-  return withJobs(base as never, reg, { cli: () => cli }) as unknown as {
+  return withJobs(base as never, reg, {
+    cli: () => cli,
+    ...(own !== undefined ? { own } : {}),
+  }) as unknown as {
     parameters: { properties: Record<string, unknown> };
     execute: (
       id: string,
@@ -172,6 +175,36 @@ describe('a command stuck reading input, with no prompt', () => {
     const back = await runJobAction(reg, 'input', { id: 1, text: 'hello there' }, undefined);
     expect(back).toContain('hello there');
     await stopJobById(reg, 1);
+  });
+});
+
+describe('one of our own commands waiting for memory', () => {
+  // MEASURED 2026-11-29: `3d generate` held for memory kept the model in its
+  // call, or showed "nothing new" in the background, for ten minutes.
+  it('is handed back at once with the reason, and keeps running', async () => {
+    const reg = new JobRegistry({ timings: FAST });
+    const bash = bashWith(reg, true, (c) => c.includes('waiting-tool'));
+    const r = await bash.execute('c1', {
+      command:
+        'echo waiting-tool >/dev/null; echo "Waiting for memory — needs about 8.3 GB and only 5.1 GB is available."; sleep 5',
+    });
+    expect(reg.get(1)?.reason).toBe('waiting');
+    const text = textOf(r);
+    expect(text).toContain('Waiting for memory — needs about 8.3 GB');
+    expect(text).toContain('It is waiting for memory and starts by itself when there is room');
+    expect(text).toContain('background job 1, still running');
+    expect(reg.get(1)?.state).toBe('running');
+    await stopJobById(reg, 1);
+  });
+
+  it('a command of the person’s own that prints the same words is left alone', async () => {
+    const reg = new JobRegistry({ timings: FAST });
+    const bash = bashWith(reg, true, () => false);
+    const r = await bash.execute('c1', {
+      command: 'echo "Waiting for memory — not ours"; sleep 0.3',
+    });
+    expect(textOf(r)).toContain('not ours');
+    expect(reg.list()).toHaveLength(0);
   });
 });
 

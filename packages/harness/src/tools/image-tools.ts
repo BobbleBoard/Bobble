@@ -22,10 +22,15 @@
  */
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
-import type { AgentToolResult, ExtensionAPI } from '@mariozechner/pi-coding-agent';
+import type {
+  AgentToolResult,
+  AgentToolUpdateCallback,
+  ExtensionAPI,
+} from '@mariozechner/pi-coding-agent';
 import { Type } from '@sinclair/typebox';
-import type { ImageBridge, ImageBridgeResult } from './image-bridge-client.js';
+import type { BridgeNoteFn, ImageBridge, ImageBridgeResult } from './image-bridge-client.js';
 import { imageBridgeFromEnv } from './image-bridge-client.js';
+import { memoryWaitLine } from './memory-wait.js';
 
 export const GENERATE_IMAGE_TOOL = 'generate_image';
 export const EDIT_IMAGE_TOOL = 'edit_image';
@@ -52,6 +57,20 @@ export function pdFileUrl(absPath: string): string {
  * tools: the reasons here are all actionable by the user, so they belong in the
  * conversation instead of in a stack trace.
  */
+/** A held picture, told to the model as it waits (memory-wait.ts; model-tools' twin). */
+function waitUpdates(
+  onUpdate: AgentToolUpdateCallback<ImageToolDetails> | undefined,
+): BridgeNoteFn | undefined {
+  if (onUpdate === undefined) return undefined;
+  return (note) => {
+    if (note.wait !== true) return;
+    onUpdate({
+      content: [{ type: 'text', text: memoryWaitLine(note.text, 'picture') }],
+      details: { ok: true, waiting: true },
+    });
+  };
+}
+
 function errorResult(tool: string, message: string): AgentToolResult<ImageToolDetails> {
   return {
     content: [{ type: 'text', text: `${tool} failed: ${message}` }],
@@ -174,13 +193,18 @@ export function registerImageTools(
     promptSnippet:
       'generate_image: make an image from a text prompt (on-device); it renders inline in the chat.',
     parameters: GenerateParams,
-    async execute(_toolCallId, params, signal): Promise<AgentToolResult<ImageToolDetails>> {
+    async execute(
+      _toolCallId,
+      params,
+      signal,
+      onUpdate,
+    ): Promise<AgentToolResult<ImageToolDetails>> {
       const prompt = params.prompt.trim();
       if (prompt === '') return errorResult(GENERATE_IMAGE_TOOL, 'prompt is empty');
       return imageToolResult(
         GENERATE_IMAGE_TOOL,
         'Generated image saved at',
-        await bridge.generateImage(prompt, signal),
+        await bridge.generateImage(prompt, signal, waitUpdates(onUpdate)),
       );
     },
   });
@@ -198,7 +222,12 @@ export function registerImageTools(
     promptSnippet:
       'edit_image: change an existing image from a plain-language instruction; renders inline in the chat.',
     parameters: EditParams,
-    async execute(_toolCallId, params, signal): Promise<AgentToolResult<ImageToolDetails>> {
+    async execute(
+      _toolCallId,
+      params,
+      signal,
+      onUpdate,
+    ): Promise<AgentToolResult<ImageToolDetails>> {
       const raw = params.image_path.trim();
       const instruction = params.instruction.trim();
       if (raw === '') return errorResult(EDIT_IMAGE_TOOL, 'image_path is empty');
@@ -214,7 +243,7 @@ export function registerImageTools(
       return imageToolResult(
         EDIT_IMAGE_TOOL,
         'Edited image saved at',
-        await bridge.editImage(imagePath, instruction, signal),
+        await bridge.editImage(imagePath, instruction, signal, waitUpdates(onUpdate)),
       );
     },
   });

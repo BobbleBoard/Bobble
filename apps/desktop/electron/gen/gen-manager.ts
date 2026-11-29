@@ -131,6 +131,7 @@ import {
   HyperFramesRunner,
   makeVideoAwareRunner,
 } from './video-dispatch';
+import { waitingNote } from './wait-notes';
 import { preparedDir } from './weights-on-shelf';
 import { adoptUserHubCopies, genWorkerHfEnv } from './worker-hf';
 
@@ -633,7 +634,7 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
           : 'the picture';
   jobQueue.on((e) => {
     if (e.type === 'held') {
-      noteSinks.get(e.jobId)?.(`Waiting for memory — ${e.reason}`);
+      noteSinks.get(e.jobId)?.(waitingNote(e.reason));
       if (room?.chatLoading?.() !== true) keeper?.held(e.jobId);
     } else if (e.type === 'status' && e.status === 'running') {
       keeper?.started(e.jobId);

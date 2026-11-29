@@ -59,6 +59,12 @@ export interface ToolCliHost {
     signal?: AbortSignal,
     /** The shell's working folder when the command ran — what its relative paths mean. */
     cwd?: string,
+    /**
+     * A line the tool reports while it runs (its partial results) — printed by
+     * the command as it comes, before the answer. A job held for memory says so
+     * here (memory-wait.ts), so a command running it is not silent.
+     */
+    onNote?: (text: string) => void,
   ) => Promise<{ text: string; isError: boolean }>;
 }
 
@@ -459,14 +465,21 @@ const timer = setTimeout(() => { console.error('tool bridge timed out'); process
 c.on('connect', () => c.write(JSON.stringify({ token, argv, cwd: process.cwd() }) + '\\n'));
 c.on('data', (d) => {
   buf += d.toString();
-  const nl = buf.indexOf('\\n');
-  if (nl < 0) return;
-  clearTimeout(timer);
-  let res = {};
-  try { res = JSON.parse(buf.slice(0, nl)); } catch { res = { text: 'bridge: bad response', isError: true }; }
-  if (res.text) process.stdout.write(String(res.text) + '\\n');
-  c.end();
-  process.exit(res.isError ? 1 : 0);
+  for (let nl = buf.indexOf('\\n'); nl >= 0; nl = buf.indexOf('\\n')) {
+    const line = buf.slice(0, nl);
+    buf = buf.slice(nl + 1);
+    let res = {};
+    try { res = JSON.parse(line); } catch { res = { text: 'bridge: bad response', isError: true }; }
+    // A line while the tool runs (a job waiting for memory): print it now, keep waiting.
+    if (typeof res.note === 'string' && res.text === undefined && res.isError === undefined) {
+      process.stdout.write(res.note + '\\n');
+      continue;
+    }
+    clearTimeout(timer);
+    if (res.text) process.stdout.write(String(res.text) + '\\n');
+    c.end();
+    process.exit(res.isError ? 1 : 0);
+  }
 });
 c.on('error', (e) => { clearTimeout(timer); console.error('tool bridge: ' + e.message); process.exit(4); });
 `;
@@ -677,6 +690,7 @@ export async function dispatchToolCli(
   argv: readonly string[],
   signal?: AbortSignal,
   cwd?: string,
+  onNote?: (text: string) => void,
 ): Promise<{ text: string; isError: boolean }> {
   const cli: CliModel = buildCli(host.groups(), host.tools());
   const res = resolveCli(cli, argv);
@@ -693,7 +707,7 @@ export async function dispatchToolCli(
   try {
     // While it runs, the foreground-server guard leaves the waiting command alone.
     const ended = toolCallStarted();
-    const r = await host.call(res.tool, res.args, signal, cwd).finally(ended);
+    const r = await host.call(res.tool, res.args, signal, cwd, onNote).finally(ended);
     const note = res.unread === undefined ? '' : unreadFlagsNote(cli, res.tool, res.unread);
     return { ...r, text: speakCommands(r.text, res.tool) + note };
   } catch (e) {
@@ -750,7 +764,12 @@ function handle(socket: net.Socket, host: ToolCliHost, token: string): void {
      * folder. Relative paths now mean what `pwd` says.
      */
     const cwd = typeof req.cwd === 'string' && req.cwd !== '' ? req.cwd : undefined;
-    void dispatchToolCli(host, argv, stopped.signal, cwd).then(
+    // Lines while it runs go out ahead of the answer (`{note}`); the shim prints them.
+    const note = (text: string): void => {
+      if (answered || socket.destroyed) return;
+      socket.write(`${JSON.stringify({ note: text })}\n`);
+    };
+    void dispatchToolCli(host, argv, stopped.signal, cwd, note).then(
       (r) => answer(`${JSON.stringify(r)}\n`),
       (e) => answer(`${JSON.stringify({ text: String(e), isError: true })}\n`),
     );

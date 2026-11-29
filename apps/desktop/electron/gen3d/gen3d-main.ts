@@ -52,6 +52,7 @@ import { app, BrowserWindow, type IpcMain, net, shell, type WebContents } from '
 import type { Run3dFn, RunImageFn } from '../gen/gen-manager';
 import { GenModuleMissingError, moduleMissingMessage, offlineJobError } from '../gen/gen-modules';
 import { guardRun } from '../gen/guardian-main';
+import { isWaitingNote, memoryRefusal, waitingNote } from '../gen/wait-notes';
 import { weightsPresent } from '../gen/weights-on-shelf';
 import { keepUvEnv, uvStarter } from '../inference/uv-env-keeper';
 import { tieredSpawn } from '../inference/worker-tier';
@@ -66,6 +67,7 @@ import {
   type Gen3dAdmission,
   type Gen3dRoomDeps,
 } from './gen3d-admission';
+import type { NoteFn } from './gen3d-bridge';
 import type {
   Comfy3dInfo,
   DictationInvokeMap,
@@ -594,6 +596,8 @@ export interface ImageJobRequest {
   readonly agent?: string;
   /** Aborted when the tool that asked has given up (gen3d-bridge). */
   readonly signal?: AbortSignal;
+  /** Told when the picture is held for memory (gen3d-bridge's BridgeNote). */
+  readonly onNote?: NoteFn;
 }
 
 /**
@@ -688,11 +692,22 @@ export async function runImageJob(
   const timeout = AbortSignal.timeout(timeoutMs);
   const signal = req.signal === undefined ? timeout : AbortSignal.any([req.signal, timeout]);
   try {
+    const onNote = req.onNote;
     const { path: picture } = await runner({
       prompt,
       model: editing ? EDIT_MODEL : PICTURE_MODEL,
       ...(editing ? { inputImage: editFrom } : {}),
       signal,
+      // The queue's hold, to the model that is waiting on it (wait-notes.ts).
+      ...(onNote !== undefined
+        ? {
+            onProgress: ({ note }: { note?: string }) => {
+              if (note !== undefined && isWaitingNote(note)) {
+                onNote({ text: note, wait: true, stage: 'picture' });
+              }
+            },
+          }
+        : {}),
     });
     return { ok: true, path: picture };
   } catch (err) {
@@ -722,6 +737,8 @@ export interface Model3dJobRequest {
   readonly agent?: string;
   /** Aborted when the tool that asked has given up (gen3d-bridge). */
   readonly signal?: AbortSignal;
+  /** Told while the job waits for memory — its picture or its 3D stage. */
+  readonly onNote?: NoteFn;
 }
 
 export type Stage3dOp = 'texture' | 'segment' | 'rig' | 'retopo';
@@ -734,6 +751,29 @@ export interface Stage3dJobRequest {
   readonly agent?: string;
   /** Aborted when the tool that asked has given up (gen3d-bridge). */
   readonly signal?: AbortSignal;
+  /** Told while the job waits for memory. */
+  readonly onNote?: NoteFn;
+}
+
+/**
+ * WHO IS WAITING ON THE ENGINE'S MEMORY. A chat's 3D call listens here for the
+ * length of its job: the job's picture held by the picture queue, and the 3D
+ * stage held at the admission door, are told to it as well as to the studio.
+ * One engine job runs at a time (refuseIfBusy), so a wait is always the
+ * listening call's own.
+ */
+const waitListeners = new Set<NoteFn>();
+function tellWaiting(line: string, stage: 'picture' | '3d'): void {
+  for (const listen of waitListeners) listen({ text: line, wait: true, stage });
+}
+async function listening<T>(onNote: NoteFn | undefined, run: () => Promise<T>): Promise<T> {
+  if (onNote === undefined) return run();
+  waitListeners.add(onNote);
+  try {
+    return await run();
+  } finally {
+    waitListeners.delete(onNote);
+  }
 }
 
 const MODEL_JOB_TIMEOUT_MS = 40 * 60_000;
@@ -765,6 +805,15 @@ export async function run3dJob(
   }
   const busy = refuseIfBusy();
   if (busy !== null) return busy;
+  return listening(req.onNote, () => generate3d(req, prompt, imagePath, timeoutMs));
+}
+
+async function generate3d(
+  req: Model3dJobRequest,
+  prompt: string,
+  imagePath: string,
+  timeoutMs: number,
+): Promise<ImageJobResult> {
   const finish = req.finish ?? 'pbr';
   const res = await handlers['gen3d:generate']({
     kind: imagePath !== '' ? 'image' : 'text',
@@ -800,6 +849,14 @@ export async function runStage3dJob(
   if (!existsSync(modelPath)) return { ok: false, error: `no model at ${modelPath}` };
   const busy = refuseIfBusy();
   if (busy !== null) return busy;
+  return listening(req.onNote, () => stage3d(req, modelPath, timeoutMs));
+}
+
+async function stage3d(
+  req: Stage3dJobRequest,
+  modelPath: string,
+  timeoutMs: number,
+): Promise<ImageJobResult> {
   const res = await handlers['gen3d:stage']({
     op: req.op,
     modelPath,
@@ -926,8 +983,11 @@ export function setGen3dAdmission(
     ...(extra.room !== undefined ? { room: extra.room } : {}),
     ...(extra.chatComingUp !== undefined ? { chatComingUp: extra.chatComingUp } : {}),
     ...(extra.log !== undefined ? { log: extra.log } : {}),
-    // The studio says why Generate has not started yet.
-    onWait: (reason) => broadcast('gen3d:waiting', { reason }),
+    // The studio says why Generate has not started yet; so does a chat's call.
+    onWait: (reason) => {
+      broadcast('gen3d:waiting', { reason });
+      if (reason !== null) tellWaiting(waitingNote(reason), '3d');
+    },
   });
 }
 /** A 3D job is running or waiting for memory: the chat model stays parked. */
@@ -1067,8 +1127,21 @@ async function admitSidecarJob(
   if (verdict.ok) return { ok: true, release: verdict.release };
   return {
     ok: false,
-    error: `Not enough memory free right now — ${verdict.reason ?? 'the machine is under pressure'}. Close something or wait a moment and try again.`,
+    error: memoryRefusal(
+      verdict.reason ?? 'the machine is under pressure',
+      op === 'generate' ? cheaperGenerate(resolution, refine) : undefined,
+    ),
   };
+}
+
+/** The lower resolution a generation could ask for instead, and its peak (gen3d-peaks). */
+function cheaperGenerate(
+  resolution: string | undefined,
+  refine: boolean,
+): { resolution: string; gb: number } | undefined {
+  if (resolution !== 'medium' && resolution !== 'high') return undefined;
+  const gb = generatePeakGB('low', refine);
+  return gb === null ? undefined : { resolution: 'low', gb };
 }
 
 /** The catalog id ComfyUI runs for a geometry model named on a request. */
@@ -1220,6 +1293,7 @@ function startTextJob(
         ...(editing ? { inputImage: editFrom } : {}),
         signal: stop.signal,
         onProgress: ({ step, total, note }) => {
+          if (note !== undefined && isWaitingNote(note)) tellWaiting(note, 'picture');
           const fraction =
             step !== undefined && total !== undefined && total > 0 ? step / total : 0;
           tell({

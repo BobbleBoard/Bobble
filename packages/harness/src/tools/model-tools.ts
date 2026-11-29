@@ -30,11 +30,16 @@
  */
 import { homedir, totalmem } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
-import type { AgentToolResult, ExtensionAPI } from '@mariozechner/pi-coding-agent';
+import type {
+  AgentToolResult,
+  AgentToolUpdateCallback,
+  ExtensionAPI,
+} from '@mariozechner/pi-coding-agent';
 import { Type } from '@sinclair/typebox';
-import type { ImageBridge, ImageBridgeResult } from './image-bridge-client.js';
+import type { BridgeNoteFn, ImageBridge, ImageBridgeResult } from './image-bridge-client.js';
 import { imageBridgeFromEnv } from './image-bridge-client.js';
 import { pdFileUrl } from './image-tools.js';
+import { memoryWaitLine } from './memory-wait.js';
 import { pathForModel } from './workspace-relative.js';
 
 export const GENERATE_3D_TOOL = 'generate_3d';
@@ -51,6 +56,30 @@ interface ModelToolDetails {
   path?: string;
   error?: string;
   [k: string]: unknown;
+}
+
+/**
+ * The app's notes while a job runs, as partial results: a memory wait becomes
+ * the model's line (memory-wait.ts), so a command running this tool prints it
+ * and a foreground one is handed back at once. Other notes are not the model's.
+ */
+function waitUpdates(
+  onUpdate: AgentToolUpdateCallback<ModelToolDetails> | undefined,
+): BridgeNoteFn | undefined {
+  if (onUpdate === undefined) return undefined;
+  return (note) => {
+    if (note.wait !== true) return;
+    onUpdate({
+      // A 3D job's picture is held by the picture queue: no 3D lever applies to it.
+      content: [
+        {
+          type: 'text',
+          text: memoryWaitLine(note.text, note.stage === 'picture' ? 'picture' : '3d'),
+        },
+      ],
+      details: { ok: true, waiting: true },
+    });
+  };
 }
 
 function errorResult(tool: string, message: string): AgentToolResult<ModelToolDetails> {
@@ -244,7 +273,12 @@ export function registerModelTools(
     promptSnippet:
       'generate_3d: make a 3D model from a prompt or a picture (on-device); it turns inline in the chat.',
     parameters: GenerateParams,
-    async execute(_toolCallId, params, signal): Promise<AgentToolResult<ModelToolDetails>> {
+    async execute(
+      _toolCallId,
+      params,
+      signal,
+      onUpdate,
+    ): Promise<AgentToolResult<ModelToolDetails>> {
       const prompt = params.prompt?.trim() ?? '';
       const rawImage = params.image_path?.trim() ?? '';
       if (prompt === '' && rawImage === '') {
@@ -265,6 +299,7 @@ export function registerModelTools(
             resolution,
           },
           signal,
+          waitUpdates(onUpdate),
         ),
         root(),
       );
@@ -283,7 +318,12 @@ export function registerModelTools(
     promptSnippet:
       'refine_3d: texture, segment, rig or retopo a 3D model the chat has; renders inline in the chat.',
     parameters: RefineParams,
-    async execute(_toolCallId, params, signal): Promise<AgentToolResult<ModelToolDetails>> {
+    async execute(
+      _toolCallId,
+      params,
+      signal,
+      onUpdate,
+    ): Promise<AgentToolResult<ModelToolDetails>> {
       const raw = params.model_path.trim();
       if (raw === '') return errorResult(REFINE_3D_TOOL, 'model_path is empty');
       const op = params.op;
@@ -307,6 +347,7 @@ export function registerModelTools(
           'refine_3d',
           { op, modelPath, ...(prompt !== '' ? { prompt } : {}) },
           signal,
+          waitUpdates(onUpdate),
         ),
         root(),
       );
