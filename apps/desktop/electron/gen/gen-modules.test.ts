@@ -318,7 +318,7 @@ describe("a model's weights are a module of their own", () => {
       meta('weights:ltx-2.5-distilled'),
     );
     expect(msg).toContain('LTX-2.5 22B distilled is not set up on this Mac yet');
-    expect(msg).toContain('"Download ltx-2.5 22b distilled weights"');
+    expect(msg).toContain('"Download LTX-2.5 22B distilled weights"');
     expect(MODULE_MARKER_RE.exec(msg)?.[1]).toBe('weights:ltx-2.5-distilled');
     // A dismissal names the module the same way.
     const err = new GenModuleMissingError(
@@ -349,5 +349,79 @@ describe('plainInstallError — a failed install says what the person can do', (
     const other = plainInstallError('Traceback (most recent call last): KeyError: x');
     expect(other).toMatch(/Try again/);
     expect(other).not.toMatch(/Traceback|KeyError/);
+  });
+});
+
+/*
+ * NO CONNECTION (the user, 2026-11-29): "there is no wifi, so when I press it it
+ * hangs … no way to stop it or even remove the popup or indication that 'no
+ * connection, can't install right now' which could obviously be verified
+ * before starting".
+ */
+describe('a module named in a sentence', () => {
+  it('lowers a plain word, keeps a name', async () => {
+    const { moduleNoun } = await import('./gen-modules');
+    expect(moduleNoun('Image module')).toBe('image module');
+    expect(moduleNoun('3D module')).toBe('3D module');
+    expect(moduleNoun('ComfyUI module')).toBe('ComfyUI module');
+  });
+});
+
+describe('offline: said at once, never a hang', () => {
+  const offlineManager = (online: { v: boolean }, install?: () => Promise<void>) =>
+    new GenModulesManager({
+      ready: async () => false,
+      install: install ?? (async () => {}),
+      emit: () => {},
+      online: () => online.v,
+      onlinePollMs: 5,
+    });
+
+  it('does not start a download with no connection, and says why on the card', async () => {
+    const install = vi.fn(async () => {});
+    const m = offlineManager({ v: false }, install);
+    await expect(m.install('3d')).rejects.toThrow();
+    expect(install).not.toHaveBeenCalled();
+    const card = m.status().find((s) => s.id === '3d');
+    expect(card?.installing).toBe(false);
+    expect(card?.error).toMatch(/^No internet connection — the 3D module downloads/);
+  });
+
+  it('ends a job at the gate at once, telling the model to do it another way', async () => {
+    const m = offlineManager({ v: false });
+    const err = await m.ensure('3d').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GenModuleMissingError);
+    expect((err as GenModuleMissingError).offline).toBe(true);
+    expect((err as Error).message).toMatch(
+      /no internet connection, so it cannot be downloaded right now/,
+    );
+    expect((err as Error).message).toMatch(/build it yourself/);
+    expect((err as Error).message).toMatch(MODULE_MARKER_RE);
+  });
+
+  it('stops an install when the connection drops, and the card can be tried again', async () => {
+    const online = { v: true };
+    let started = false;
+    const m = offlineManager(online, () => {
+      started = true;
+      return new Promise(() => {}); // a download that never ends by itself
+    });
+    const run = m.install('3d');
+    await vi.waitFor(() => expect(started).toBe(true));
+    online.v = false;
+    await expect(run).rejects.toThrow();
+    const card = m.status().find((s) => s.id === '3d');
+    expect(card?.installing).toBe(false);
+    expect(card?.error).toMatch(/^No internet connection/);
+  });
+
+  it('Cancel stops a running install', async () => {
+    const m = offlineManager({ v: true }, () => new Promise(() => {}));
+    const run = m.install('3d');
+    m.cancel('3d');
+    await expect(run).rejects.toThrow();
+    const card = m.status().find((s) => s.id === '3d');
+    expect(card?.installing).toBe(false);
+    expect(card?.error).toBe('Canceled. Try again when you are ready.');
   });
 });

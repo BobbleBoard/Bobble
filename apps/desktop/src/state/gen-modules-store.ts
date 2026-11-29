@@ -20,6 +20,8 @@ interface GenModulesStore {
   refresh: () => Promise<void>;
   install: (id: GenModuleId) => Promise<void>;
   dismiss: (id: GenModuleId) => Promise<void>;
+  /** Stop a running install (the card's Cancel). */
+  cancel: (id: GenModuleId) => Promise<void>;
 }
 
 let wired = false;
@@ -54,6 +56,11 @@ export const useGenModulesStore = create<GenModulesStore>((set, get) => ({
     wire(set);
     set({ closed: [...get().closed.filter((c) => c !== id), id] });
     const res = await window.piDesktop.invoke('gen:module-dismiss', { id });
+    set({ modules: res.modules, loaded: true });
+  },
+  cancel: async (id) => {
+    wire(set);
+    const res = await window.piDesktop.invoke('gen:module-cancel', { id });
     set({ modules: res.modules, loaded: true });
   },
 }));

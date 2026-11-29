@@ -1860,6 +1860,14 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         return { modules: modules.status() };
       },
     );
+    ipcMain.handle(
+      'gen:module-cancel',
+      async (event, req: GenInvokeMap['gen:module-cancel']['request']) => {
+        guard(event, 'gen:module-cancel');
+        modules.cancel(req.id);
+        return { modules: modules.status() };
+      },
+    );
   }
 
   roomKeepers.add(() => keeper?.dispose());

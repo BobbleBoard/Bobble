@@ -207,6 +207,13 @@ export interface GenModulePorts {
   /** What a weights module is called and costs (from the catalog). A module
    * the ports cannot name is one the manager will not hold a job for. */
   readonly meta?: (id: GenModuleId) => GenModuleMeta | undefined;
+  /**
+   * Is this Mac online? (Electron's net.isOnline: the OS's own answer, no
+   * traffic.) Absent → assumed online, as before.
+   */
+  readonly online?: () => boolean;
+  /** How often an install checks it is still online (ms; tests make it short). */
+  readonly onlinePollMs?: number;
   /** Injectable clock for the gate's wait (tests). */
   readonly now?: () => number;
   readonly setTimeout?: (fn: () => void, ms: number) => unknown;
@@ -224,6 +231,19 @@ export const MODULE_WAIT_MS = 4 * 60 * 1000;
 /** Why a job stopped at the gate ended — the queue's own words for a cancel. */
 const JOB_STOPPED = 'generation canceled';
 
+/** The card's line when there is no connection to download over. */
+function offlineLine(meta: GenModuleMeta): string {
+  const size =
+    meta.approxGB >= 1
+      ? ` about ${meta.approxGB} GB`
+      : meta.approxGB > 0
+        ? ` about ${Math.round(meta.approxGB * 1000)} MB`
+        : '';
+  return `No internet connection — the ${moduleNoun(meta.label)} downloads${size}. Connect, then Try again.`;
+}
+/** Thrown into an install the person canceled or the network dropped under. */
+class InstallStopped extends Error {}
+
 /** Marker the renderer reads out of a tool result to show the button there. */
 export function moduleMarker(id: GenModuleId): string {
   return `[[bobble-module:${id}]]`;
@@ -235,12 +255,35 @@ export const MODULE_MARKER_RE = /\[\[bobble-module:(image|audio|comfy|3d|weights
  * They say what to do — ask — and what not to do, because MEASURED the model
  * otherwise tries to install Python tooling itself.
  */
+/**
+ * A module's label inside a sentence: "the image module", but "the 3D module"
+ * and "the ComfyUI module" — a plain capitalised word is lowered, a name keeps
+ * its capitals (SEEN: "Download 3d module" on the button). Pure.
+ */
+export function moduleNoun(label: string): string {
+  return label.replace(/^([A-Z][a-z]+)\b/, (w) => w.toLowerCase());
+}
+
 export function moduleMissingMessage(
   id: GenModuleId,
   meta: GenModuleMeta = fallbackMeta(id),
+  offline = false,
 ): string {
+  /* NO INTERNET: it cannot be downloaded now, so do not wait for a press that
+     cannot work — say so at once, and send the model to another way (the user,
+     2026-11-29: "it could have said '3d down and no wifi, i'll have to construct
+     by hand' or be indicated by the harness to do so"). */
+  if (offline) {
+    return (
+      `${meta.noun} is not set up on this Mac, and there is no internet connection, so it ` +
+      'cannot be downloaded right now. Do not wait for it. Do the request another way with what ' +
+      'is on this machine if you can — build it yourself (a 3D scene in three.js or Blender, a ' +
+      'picture as an SVG) — and tell the user that this needs the connection. ' +
+      moduleMarker(id)
+    );
+  }
   return (
-    `${meta.noun} is not set up on this Mac yet. A "Download ${meta.label.toLowerCase()}" ` +
+    `${meta.noun} is not set up on this Mac yet. A "Download ${moduleNoun(meta.label)}" ` +
     'button is showing in the chat and in the studio — ask the user to press it, then try ' +
     'again. Do not install uv, pip, Python or any package yourself; that is not how this works. ' +
     moduleMarker(id)
@@ -264,8 +307,9 @@ export class GenModuleMissingError extends Error {
   constructor(
     readonly module: GenModuleId,
     meta?: GenModuleMeta,
+    readonly offline = false,
   ) {
-    super(moduleMissingMessage(module, meta));
+    super(moduleMissingMessage(module, meta, offline));
     this.name = 'GenModuleMissingError';
   }
 }
@@ -285,6 +329,8 @@ export class GenModulesManager {
   #waiters = new Map<GenModuleId, Waiter[]>();
   /** The last answer the ports gave (or an install / a success set), per module. */
   #ready = new Map<GenModuleId, boolean>();
+  /** Stops a running install: Cancel, or the connection going away. */
+  #stop = new Map<GenModuleId, (why: InstallStopped) => void>();
 
   constructor(ports: GenModulePorts) {
     this.#ports = ports;
@@ -359,6 +405,14 @@ export class GenModulesManager {
   install(id: GenModuleId): Promise<void> {
     const inFlight = this.#installing.get(id);
     if (inFlight !== undefined) return inFlight;
+    /* NO CONNECTION, NO START (the user, 2026-11-29: "there is no wifi, so when
+       I press it it hangs … indication that 'no connection, can't install right
+       now' which could obviously be verified before starting"). */
+    if (this.#ports.online?.() === false) {
+      this.#error.set(id, offlineLine(this.#meta(id)));
+      this.#broadcast();
+      return Promise.reject(new InstallStopped('offline'));
+    }
     this.#error.delete(id);
     this.#detail.set(id, { detail: 'Starting…' });
     /*
@@ -375,14 +429,28 @@ export class GenModulesManager {
       w.timer = null;
     }
     const run = (async () => {
+      /* Cancel, or the connection dropping, ends the wait for the install at
+         once; the card says why and offers Try again (and Not now). */
+      let poll: ReturnType<typeof setInterval> | undefined;
+      const stopped = new Promise<never>((_, reject) => {
+        this.#stop.set(id, reject);
+        if (this.#ports.online !== undefined) {
+          poll = setInterval(() => {
+            if (this.#ports.online?.() === false) reject(new InstallStopped('offline'));
+          }, this.#ports.onlinePollMs ?? 2000);
+        }
+      });
       try {
-        await this.#ports.install(id, (detail, percent) => {
-          this.#detail.set(id, {
-            detail,
-            ...(percent !== undefined ? { percent } : {}),
-          });
-          this.#broadcast();
-        });
+        await Promise.race([
+          this.#ports.install(id, (detail, percent) => {
+            this.#detail.set(id, {
+              detail,
+              ...(percent !== undefined ? { percent } : {}),
+            });
+            this.#broadcast();
+          }),
+          stopped,
+        ]);
         this.#ready.set(id, true);
         this.#detail.delete(id);
         const waiting = this.#waiters.get(id) ?? [];
@@ -394,7 +462,14 @@ export class GenModulesManager {
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         this.#ports.onInstallError?.(id, message);
-        this.#error.set(id, plainInstallError(message));
+        this.#error.set(
+          id,
+          err instanceof InstallStopped
+            ? message === 'offline'
+              ? offlineLine(this.#meta(id))
+              : 'Canceled. Try again when you are ready.'
+            : plainInstallError(message),
+        );
         this.#detail.delete(id);
         const arm = this.#ports.setTimeout ?? ((fn, ms) => setTimeout(fn, ms));
         for (const w of this.#waiters.get(id) ?? []) {
@@ -407,6 +482,8 @@ export class GenModulesManager {
         }
         throw err;
       } finally {
+        if (poll !== undefined) clearInterval(poll);
+        this.#stop.delete(id);
         this.#installing.delete(id);
         this.#broadcast();
       }
@@ -445,6 +522,14 @@ export class GenModulesManager {
       await inFlight;
       return;
     }
+    /* No connection: the button could not download it, so the job does not
+       sit at the gate for four minutes (SEEN: two minutes of "generating", then
+       "not set up") — it ends now, saying why, and the card says it too. */
+    if (this.#ports.online?.() === false) {
+      this.#error.set(id, offlineLine(this.#meta(id)));
+      this.#broadcast();
+      throw new GenModuleMissingError(id, this.#meta(id), true);
+    }
     await new Promise<void>((resolve, reject) => {
       const list = this.#waiters.get(id) ?? [];
       const onStop = (): void => {
@@ -473,6 +558,11 @@ export class GenModulesManager {
       this.#waiters.set(id, list);
       this.#broadcast();
     });
+  }
+
+  /** Cancel on the card: stop waiting for the install (it ends with "Canceled"). */
+  cancel(id: GenModuleId): void {
+    this.#stop.get(id)?.(new InstallStopped('canceled'));
   }
 
   /** The person closed the card: every job waiting on this module stops. */

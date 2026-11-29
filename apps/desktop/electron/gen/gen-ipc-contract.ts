@@ -331,6 +331,8 @@ export type GenInvokeMap = {
   'gen:module-install': { request: { id: GenModuleId }; response: { modules: GenModuleState[] } };
   /** The card's close: every job waiting on the module stops, with its sentence. */
   'gen:module-dismiss': { request: { id: GenModuleId }; response: { modules: GenModuleState[] } };
+  /** Cancel on the card: stop a running install. */
+  'gen:module-cancel': { request: { id: GenModuleId }; response: { modules: GenModuleState[] } };
 };
 
 export const GEN_EVENT_CHANNELS = [
@@ -352,4 +354,5 @@ export const GEN_INVOKE_CHANNELS = [
   'gen:module-status',
   'gen:module-install',
   'gen:module-dismiss',
+  'gen:module-cancel',
 ] as const satisfies readonly (keyof GenInvokeMap)[];

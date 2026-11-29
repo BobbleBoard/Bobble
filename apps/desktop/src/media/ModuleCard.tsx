@@ -20,7 +20,7 @@
  */
 
 import { useEffect } from 'react';
-import type { GenModuleId } from '../../electron/gen/gen-modules';
+import { type GenModuleId, moduleNoun } from '../../electron/gen/gen-modules';
 import { useGenModule, useGenModulesStore } from '../state/gen-modules-store';
 
 export interface ModuleCardProps {
@@ -36,6 +36,7 @@ export function ModuleCard({ id, place, why }: ModuleCardProps) {
   const loaded = useGenModulesStore((s) => s.loaded);
   const install = useGenModulesStore((s) => s.install);
   const dismiss = useGenModulesStore((s) => s.dismiss);
+  const cancel = useGenModulesStore((s) => s.cancel);
   const refresh = useGenModulesStore((s) => s.refresh);
   useEffect(() => {
     if (!loaded) void refresh();
@@ -46,7 +47,7 @@ export function ModuleCard({ id, place, why }: ModuleCardProps) {
   // "the image module" reads; "the wan2.1 t2v (1.3b) weights" does not — a
   // model's name keeps its case, and its button says the plain thing.
   const weights = id.startsWith('weights:');
-  const noun = weights ? mod.label : mod.label.toLowerCase();
+  const noun = weights ? mod.label : moduleNoun(mod.label);
   const percent = mod.percent !== undefined ? Math.round(mod.percent * 100) : undefined;
   return (
     <section
@@ -90,6 +91,18 @@ export function ModuleCard({ id, place, why }: ModuleCardProps) {
         ) : null}
       </div>
       <div className="pd-module-card-actions">
+        {/* A download can always be stopped (the user, 2026-11-29: "no way to
+            stop it or even remove the popup"); after it, Not now removes it. */}
+        {mod.installing ? (
+          <button
+            type="button"
+            className="pd-module-card-close"
+            onClick={() => void cancel(id)}
+            data-testid={`module-cancel-${id}`}
+          >
+            Cancel
+          </button>
+        ) : null}
         {mod.installing ? null : (
           <button
             type="button"

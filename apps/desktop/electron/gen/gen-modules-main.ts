@@ -17,6 +17,7 @@
  * had the environment from before this existed). ComfyUI and the sidecar answer
  * from their own state instead.
  */
+
 import { spawn } from 'node:child_process';
 import {
   existsSync,
@@ -57,6 +58,7 @@ import {
 } from '@bobble/model-store';
 import { createLogger } from '@bobble/shared';
 import { ensureUv } from '@bobble/web-tools';
+import { net } from 'electron';
 import {
   dictationModelDir,
   dictationPaths,
@@ -542,6 +544,14 @@ export function createGenModulePorts(
   deps: GenModulePortsDeps = {},
 ): GenModulePorts {
   return {
+    /* The OS's own answer (no traffic): Wi-Fi off reads false at once. */
+    online: () => {
+      try {
+        return net.isOnline();
+      } catch {
+        return true; // not in Electron (a test): assume online, as before
+      }
+    },
     ready: async (id) => {
       const weighted = weightsModel(id);
       if (weighted !== undefined) {
