@@ -2878,7 +2878,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       {
         tools: cliVisibleTools,
         groups: () => toolCliGroups(),
-        call: async (name, args, signal, cwd) => {
+        call: async (name, args, signal, cwd, onNote) => {
           const target = cliRunnable(name);
           if (target === undefined) {
             return { text: `${name}: not registered in this build.`, isError: true };
@@ -2916,11 +2916,28 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
            * first one's chat".
            */
           cliCallSeq += 1;
+          /*
+           * WHAT IT SAYS WHILE IT RUNS. pi hands a tool an update callback for its
+           * partial results; the command had none, so a job held for memory sat
+           * silent in a bash command for as long as the hold lasted (MEASURED
+           * 2026-11-29: ten minutes of "nothing new"). Its text goes out as the
+           * command's own output now (tool-cli-bridge.ts `onNote`).
+           */
+          const update =
+            onNote === undefined
+              ? undefined
+              : (partial: { content?: { type: string; text?: string }[] }): void => {
+                  const text = (partial.content ?? [])
+                    .filter((c) => c.type === 'text' && typeof c.text === 'string')
+                    .map((c) => c.text as string)
+                    .join('\n');
+                  if (text !== '') onNote(text);
+                };
           const res = (await target.execute(
             `tool-cli-${Date.now().toString(36)}-${cliCallSeq}`,
             args,
             signal,
-            undefined,
+            update,
             withCwd(runtime.currentCtx ?? undefined, cwd),
           )) as {
             content?: { type: string; text?: string; data?: string; mimeType?: string }[];

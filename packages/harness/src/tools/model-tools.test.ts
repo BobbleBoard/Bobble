@@ -11,6 +11,40 @@ import {
   registerModelTools,
 } from './model-tools.js';
 
+describe('a 3D job held for memory', () => {
+  it('is told to the model as it waits, and a note that is not a wait is not', async () => {
+    const { pi, get } = captureTools();
+    const bridge: ImageBridge = {
+      generateImage: vi.fn(),
+      editImage: vi.fn(),
+      call: vi.fn(async (_m, _p, _s, onNote) => {
+        onNote?.({ text: 'Made room — the chat model is paused while this renders' });
+        onNote?.({
+          text: 'Waiting for memory — needs about 15.2 GB and only 7.8 GB is available',
+          wait: true,
+        });
+        return { ok: true as const, path: '/w/out/tank.glb' };
+      }),
+    };
+    registerModelTools(pi, bridge, READY);
+    const updates: string[] = [];
+    const tool = get(GENERATE_3D_TOOL) as unknown as {
+      execute: (
+        id: string,
+        p: Record<string, unknown>,
+        s?: AbortSignal,
+        u?: (r: { content: { type: string; text?: string }[] }) => void,
+      ) => Promise<unknown>;
+    };
+    await tool.execute('t1', { prompt: 'a tank' }, undefined, (r) =>
+      updates.push(r.content.map((c) => c.text ?? '').join('')),
+    );
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatch(/^Waiting for memory — needs about 15\.2 GB/);
+    expect(updates[0]).toContain('resolution "low" needs less');
+  });
+});
+
 describe('default3dResolution', () => {
   it('is full detail with room for it, and low on a 24 GB Mac', () => {
     expect(default3dResolution(24 * 1024 ** 3)).toBe('low');
@@ -109,6 +143,7 @@ describe('generate_3d', () => {
       'generate_3d',
       { prompt: 'a low-poly fox', finish: 'pbr', resolution: default3dResolution(totalmem()) },
       undefined,
+      undefined,
     );
     expect(res.details).toEqual({ ok: true, path: '/w/out/fox.glb' });
   });
@@ -125,6 +160,7 @@ describe('generate_3d', () => {
     expect(call).toHaveBeenCalledWith(
       'generate_3d',
       { imagePath: '/w/pics/fox.png', finish: 'grey', resolution: 'medium' },
+      undefined,
       undefined,
     );
   });
@@ -151,6 +187,7 @@ describe('refine_3d', () => {
       'refine_3d',
       { op: 'rig', modelPath: '/w/out/fox.glb' },
       undefined,
+      undefined,
     );
     await run(get(REFINE_3D_TOOL), {
       model_path: '/abs/fox.glb',
@@ -160,6 +197,7 @@ describe('refine_3d', () => {
     expect(call).toHaveBeenLastCalledWith(
       'refine_3d',
       { op: 'texture', modelPath: '/abs/fox.glb', prompt: 'weathered bronze' },
+      undefined,
       undefined,
     );
   });

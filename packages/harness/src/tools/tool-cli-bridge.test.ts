@@ -179,6 +179,40 @@ describe('the installed shell', () => {
     }
   });
 
+  it('prints what the tool says while it runs, before its answer (a memory wait)', async () => {
+    // MEASURED 2026-11-29: a picture held for memory left its command silent for
+    // ten minutes. The tool's partial results are the command's output now.
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    const shimDir = mkdtempSync(path.join(tmpdir(), 'toolcli-note-'));
+    dirs.push(shimDir);
+    const h: ToolCliHost = {
+      ...host(),
+      call: async (_name, _args, _signal, _cwd, onNote) => {
+        onNote?.('Waiting for memory — needs about 8.3 GB and only 5.1 GB is available.');
+        await new Promise((r) => setTimeout(r, 50));
+        return { text: 'Generated image saved at /w/a.png', isError: false };
+      },
+    };
+    const handle = registerToolCli(h, {
+      shimDir,
+      socketPath: path.join(shimDir, 's.sock'),
+      env,
+      execPath: process.execPath,
+    });
+    try {
+      const { stdout } = await run(path.join(shimDir, 'media'), ['generate', 'image', 'a fox'], {
+        env: { ...env, ELECTRON_RUN_AS_NODE: '1' },
+        timeout: 15_000,
+      });
+      expect(stdout).toBe(
+        'Waiting for memory — needs about 8.3 GB and only 5.1 GB is available.\n' +
+          'Generated image saved at /w/a.png\n',
+      );
+    } finally {
+      handle.dispose();
+    }
+  });
+
   it("a command's working folder reaches the tool (FLIP run 15)", async () => {
     const env: NodeJS.ProcessEnv = { ...process.env };
     const shimDir = mkdtempSync(path.join(tmpdir(), 'toolcli-cwd-'));

@@ -91,7 +91,8 @@ describe('generate_image', () => {
 
     const res = await run(get(GENERATE_IMAGE_TOOL), { prompt: '  a red bicycle  ' });
 
-    expect(generateImage).toHaveBeenCalledWith('a red bicycle', undefined);
+    // The third argument is the wait-note channel: none without an update callback.
+    expect(generateImage).toHaveBeenCalledWith('a red bicycle', undefined, undefined);
     const lines = (res.content[0]?.text ?? '').split('\n');
     // Line 1 must be the renderable URL — that is what the chat picks up to
     // draw the image inline.
@@ -169,7 +170,12 @@ describe('edit_image', () => {
       instruction: 'make the jacket red',
     });
 
-    expect(editImage).toHaveBeenCalledWith('/tmp/source.png', 'make the jacket red', undefined);
+    expect(editImage).toHaveBeenCalledWith(
+      '/tmp/source.png',
+      'make the jacket red',
+      undefined,
+      undefined,
+    );
     expect((res.content[0]?.text ?? '').split('\n')[0]).toBe(`pd-file://f${EDITED}`);
     expect(res.details).toMatchObject({ ok: true, path: EDITED });
   });

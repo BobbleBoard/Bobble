@@ -39,7 +39,9 @@ export type JobReason =
   /** The person pressed "Run in background". */
   | 'person'
   /** The model asked for it (`background: true`). */
-  | 'asked';
+  | 'asked'
+  /** One of Bobble's own commands said its job is waiting for memory (memory-wait.ts). */
+  | 'waiting';
 
 /** One job as the renderer sees it. */
 export interface JobStatusItem {

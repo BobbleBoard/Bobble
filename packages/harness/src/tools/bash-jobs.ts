@@ -49,6 +49,7 @@ import {
   type JobStatusItem,
   type JobToolName,
 } from './job-names.js';
+import { hasMemoryWait } from './memory-wait.js';
 
 export {
   HARNESS_JOBS_STATUS_KEY,
@@ -553,6 +554,20 @@ export function createJobBashOperations(
           if (job.logStream !== undefined) job.logStream.write(data);
           if (job.foreground) onData(data);
           else registry.changed();
+          /*
+           * HELD FOR MEMORY: HANDED BACK NOW. One of Bobble's own commands said
+           * its job is waiting for memory (memory-wait.ts). It will start by
+           * itself, maybe minutes later, and the model was sitting in the call
+           * with nothing to read; now it gets the reason and the job, and
+           * carries on. Only Bobble's own commands print that line.
+           */
+          if (
+            job.foreground &&
+            (info?.own === true || registry.ownToolBusy()) &&
+            hasMemoryWait(text)
+          ) {
+            job.release?.('waiting');
+          }
         };
         child.stdout?.on('data', onChunk);
         child.stderr?.on('data', onChunk);
@@ -715,6 +730,7 @@ const REASON_WORDS: Record<JobReason, (j: JobStatusItem) => string> = {
     `It printed nothing and used no CPU for ${durationWords(DEFAULT_JOB_TIMINGS.idleQuietMs)} — it may be waiting for input, or stuck —`,
   person: () => 'The person moved it to the background,',
   asked: () => 'It is running in the background as you asked,',
+  waiting: () => 'It is waiting for memory and starts by itself when there is room,',
 };
 
 /** How the model is told to run a job action, in the mode it works in. */
@@ -746,7 +762,7 @@ export function backgroundedText(j: JobStatusItem, cli: boolean): string {
     `New output: ${jobWord('output', j.id, cli)}. ` +
     `${waiting ? '' : `Type into it: ${jobWord('input', j.id, cli, 'text')}. `}` +
     `Stop it: ${jobWord('stop', j.id, cli)}. Wait for it to finish: ${jobWord('wait', j.id, cli)}.` +
-    (j.reason === 'clock' || j.reason === 'idle'
+    (j.reason === 'clock' || j.reason === 'idle' || j.reason === 'waiting'
       ? ' It has not finished, so what it makes may not be there yet.'
       : '')
   );

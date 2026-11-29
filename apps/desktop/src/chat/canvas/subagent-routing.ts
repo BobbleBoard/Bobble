@@ -100,6 +100,7 @@ const WHY: Record<JobReason, string> = {
   idle: 'Moved here: it went quiet',
   person: 'You moved it here',
   asked: 'Started in the background',
+  waiting: 'Moved here: it is waiting for memory',
 };
 
 /** The last line a command printed. */

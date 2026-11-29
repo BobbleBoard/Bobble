@@ -54,7 +54,11 @@ describe('bridge ↔ harness client (real socket)', () => {
 
     const res = await clientFor(sock, token).generateImage('a red bicycle');
 
-    expect(run).toHaveBeenCalledWith({ prompt: 'a red bicycle', signal: expect.any(AbortSignal) });
+    expect(run).toHaveBeenCalledWith({
+      prompt: 'a red bicycle',
+      signal: expect.any(AbortSignal),
+      onNote: expect.any(Function),
+    });
     expect(res).toEqual({ ok: true, path: '/out/prompt-image.png' });
   });
 
@@ -68,8 +72,36 @@ describe('bridge ↔ harness client (real socket)', () => {
       prompt: 'make the jacket red',
       editFrom: '/tmp/src.png',
       signal: expect.any(AbortSignal),
+      onNote: expect.any(Function),
     });
     expect(res).toEqual({ ok: true, path: '/out/edited-image.png' });
+  });
+
+  it('tells the asker a memory wait ahead of the reply, once per stretch (NOTE_REPEAT_MS)', async () => {
+    // The 2026-11-29 runs: a picture held ten minutes while its tool call printed
+    // nothing. The hold now travels as a note line before the reply.
+    const run = vi.fn<RunImageJob>(async (req) => {
+      req.onNote?.({
+        text: 'Waiting for memory — needs about 8.3 GB and only 5.1 GB is available',
+        wait: true,
+      });
+      req.onNote?.({
+        text: 'Waiting for memory — needs about 8.3 GB and only 5.2 GB is available',
+        wait: true,
+      });
+      return { ok: true, path: '/out/prompt-image.png' };
+    });
+    const { sock, token } = startBridge(run);
+    const notes: { text: string; wait?: boolean }[] = [];
+
+    const res = await clientFor(sock, token).generateImage('a tank', undefined, (n) =>
+      notes.push(n),
+    );
+
+    expect(notes).toEqual([
+      { text: 'Waiting for memory — needs about 8.3 GB and only 5.1 GB is available', wait: true },
+    ]);
+    expect(res).toEqual({ ok: true, path: '/out/prompt-image.png' });
   });
 
   it('passes an engine refusal back as a clean reason, not a hang', async () => {
@@ -198,6 +230,7 @@ describe('bridge ↔ harness client — 3D', () => {
       finish: 'grey',
       resolution: 'low',
       signal: expect.any(AbortSignal),
+      onNote: expect.any(Function),
     });
     expect(res).toEqual({ ok: true, path: '/out/fox/model.glb' });
   });
@@ -220,6 +253,7 @@ describe('bridge ↔ harness client — 3D', () => {
       op: 'rig',
       modelPath: '/out/fox/model.glb',
       signal: expect.any(AbortSignal),
+      onNote: expect.any(Function),
     });
     expect(res).toEqual({ ok: true, path: '/out/fox/rigged.glb' });
   });
