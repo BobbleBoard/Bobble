@@ -17,6 +17,7 @@
  * CLI pi users can consume the pieces directly.
  */
 
+import { execFile } from 'node:child_process';
 import {
   appendFileSync,
   existsSync,
@@ -28,6 +29,7 @@ import {
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
+import { promisify } from 'node:util';
 import { currentAppleToolName } from '@bobble/mac-connectors/tool-names';
 import { isElidedArgument, serverCanSeeImages } from '@bobble/provider-llamacpp';
 import type {
@@ -91,7 +93,15 @@ import { emptyTally, noteResult } from './modality';
 import { parseModelParams, smallModelCapabilityWarning } from './model/model-size.js';
 import { type CallModel, callModelFromEnv } from './model-call/call-model.js';
 import { warmSystemPrompt } from './model-call/warmup.js';
-import { createOfflineLatch, NETWORK_TOOLS, OFFLINE_TOOL_NOTE } from './net/offline.js';
+import {
+  createOfflineLatch,
+  disabledOfflineReason,
+  hasDefaultRoute,
+  NETWORK_TOOLS,
+  needsInternet,
+  OFFLINE_TOOL_NOTE,
+  OFFLINE_TURN_NOTE,
+} from './net/offline.js';
 import { createD1Gate, type D1Reply } from './permissions/d1-gate.js';
 import { chatScratch, createBashFlagger } from './permissions/flag-bash.js';
 import { forbiddenReason, forbiddenTools } from './permissions/forbidden.js';
@@ -233,15 +243,7 @@ import {
   mediaFileRefusal,
 } from './tools/handmade-media.js';
 import { handmadeOfficeRefusal, isHandmadeOffice } from './tools/handmade-office.js';
-import {
-  countInlineDrawnSvgs,
-  handwrittenDiagramRefusal,
-  handwrittenInlineSvgRefusal,
-  handwrittenMathRefusal,
-  handwrittenSvgRefusal,
-  handwrittenSvgRoute,
-  inlineSvgRoute,
-} from './tools/handwritten-svg.js';
+import { handwrittenSvgRoute, inlineSvgRoute } from './tools/handwritten-svg.js';
 import { wouldHang } from './tools/hang-guard.js';
 import { registerImageTools } from './tools/image-tools.js';
 import { applyBias, lastAssistantThought, planBias } from './tools/intent-bias.js';
@@ -290,6 +292,16 @@ import {
   resolveWorkspaceRoot,
   WORKSPACE_ROOT_ENV,
 } from './tools/sandbox-fs.js';
+import { inlineSvgBlocks, inspectSvg, svgCheckNote } from './tools/svg-inspect.js';
+
+/** An SVG write to check on its result: where it is, and the tool to point at. */
+interface SvgCheck {
+  abs: string;
+  shown: string;
+  inline: boolean;
+  route: 'diagram' | 'math' | 'chart' | null;
+}
+
 import { svgWriteCheck } from './tools/svg-write-check.js';
 import { terseToolDefs, terseTools } from './tools/terse-schemas.js';
 import {
@@ -1470,6 +1482,25 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
    * by a probe — see net/offline.ts for why that is the honest signal here.
    */
   const offline = createOfflineLatch();
+  /* No default route at the start of the turn (net/offline.ts hasDefaultRoute):
+     a local read of the routing table, refreshed every turn and every result. */
+  const execFileAsync = promisify(execFile);
+  let noRoute = false;
+  const refreshRoute = async (): Promise<void> => {
+    // Under the test runner the machine's own network must not decide a test.
+    if (process.env.VITEST !== undefined && process.env.BOBBLE_ROUTE_CHECK !== 'on') return;
+    const r = await hasDefaultRoute(async (cmd, args) => {
+      try {
+        const out = await execFileAsync(cmd, [...args], { timeout: 1500 });
+        return { code: 0, stdout: out.stdout };
+      } catch (e) {
+        return { code: (e as { code?: number }).code ?? 1, stdout: '' };
+      }
+    });
+    noRoute = r === false;
+  };
+  /** No internet: no route out, or a web call just failed for want of one. */
+  const noInternet = (): boolean => noRoute || offline.offline();
 
   // Effort-gated REAL verify seams (fix #4). Default to pi.exec + a node:fs probe;
   // tests inject a fake bash runner and a stubbed detector.
@@ -2907,7 +2938,14 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
                   : `[${c.type}]`,
             )
             .join('\n');
-          return { text, isError: res.isError === true };
+          /* An SVG written through this door is checked here: `tool_result`
+             fires for the bash line, not for the write it ran. */
+          const svgTarget = res.isError === true ? null : svgCheckTarget(name, args);
+          const svgNote = svgTarget === null ? null : await svgCheckNoteFor(svgTarget);
+          return {
+            text: svgNote === null ? text : `${text}\n\n${svgNote}`,
+            isError: res.isError === true,
+          };
         },
       },
       {
@@ -3910,7 +3948,9 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * `web_search`. Removing it is the only thing that ends the loop; the tool
      * result that tripped the latch says why (OFFLINE_TOOL_NOTE).
      */
-    if (offline.offline()) target = target.filter((t) => !NETWORK_TOOLS.has(t));
+    /* No longer withdrawn (the user, 2026-11-29: "not removed but marked by the
+       harness 'disabled, no connection'"): they stay in the list, the turn's
+       note says they are disabled, and each answers so at once (admitToolCall). */
     if (wantCorp && !target.includes(CREATE_PRODUCTION_HIERARCHY)) {
       target.push(CREATE_PRODUCTION_HIERARCHY);
     } else if (!wantCorp && target.includes(CREATE_PRODUCTION_HIERARCHY)) {
@@ -4230,6 +4270,9 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * tokens, persists in the conversation, and leaves the prefix alone.
      */
     const workspaceNote = workspaceMoveNote();
+    /* No connection: said up front, with what is disabled (net/offline.ts). */
+    await refreshRoute();
+    const offlineNote = noInternet() ? OFFLINE_TURN_NOTE : null;
     /* The teach skill beside a message that asks to learn — once per chat,
        top-level only (skills/teach-skill.ts). */
     const teach =
@@ -4293,13 +4336,13 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     // Replace the turn's system prompt with the capability-affirming version.
     return {
       systemPrompt: trainBrief === null ? turnPrompt : `${turnPrompt}\n\n${trainBrief}`,
-      ...(workspaceNote !== null || teach !== null || medical !== null
+      ...(workspaceNote !== null || teach !== null || medical !== null || offlineNote !== null
         ? {
             message: {
               // One hidden note per turn: the folder's, the skill's, or both.
               customType: workspaceNote !== null ? HARNESS_WORKSPACE_NOTE : HARNESS_SKILL_NOTE,
               content: harnessTag(
-                [workspaceNote, teach, medical].filter((n) => n !== null).join('\n\n'),
+                [workspaceNote, teach, medical, offlineNote].filter((n) => n !== null).join('\n\n'),
               ),
               display: false,
               details: {
@@ -4833,6 +4876,98 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     return null;
   }
 
+  /**
+   * A write or edit that puts SVG on disk — a `.svg` file, or an <svg> in a
+   * page — and the tool its result should point at (a diagram, a maths figure, a
+   * chart drawn by hand). Null for anything else. See svg-inspect.ts.
+   */
+  function svgCheckTarget(
+    toolName: string,
+    rawInput: unknown,
+    ctx?: { cwd: string } | null,
+  ): SvgCheck | null {
+    if (toolName !== 'write' && toolName !== 'edit') return null;
+    const input = (rawInput ?? {}) as {
+      path?: unknown;
+      content?: unknown;
+      edits?: { newText?: unknown }[];
+    };
+    if (typeof input.path !== 'string' || input.path.trim() === '') return null;
+    const body =
+      toolName === 'write'
+        ? typeof input.content === 'string'
+          ? input.content
+          : ''
+        : (Array.isArray(input.edits) ? input.edits : [])
+            .map((e) => (typeof e?.newText === 'string' ? e.newText : ''))
+            .join('\n');
+    const isSvgFile = /\.svg$/i.test(input.path.trim());
+    if (!isSvgFile && !/<svg[\s>]/i.test(body)) return null;
+    const tools = pi.getAllTools();
+    const has = (n: string) => !templatesOff && tools.some((t) => t.name === n);
+    const diagramAvailable = has(DIAGRAM_TOOL);
+    const mathAvailable = has(MATH_TOOL);
+    let route: SvgCheck['route'] = null;
+    if (isSvgFile && toolName === 'write') {
+      if (
+        isHandmadeChart({ path: input.path, content: body, chartAvailable: has(CHART_TOOL) }) ===
+        'svg'
+      ) {
+        route = 'chart';
+      } else {
+        const r = handwrittenSvgRoute({
+          path: input.path,
+          content: body,
+          exists: false,
+          svgCommandAvailable: false,
+          diagramAvailable,
+          mathAvailable,
+          request: runtime.lastPrompt,
+        });
+        route = r === 'math' || r === 'diagram' ? r : null;
+      }
+    } else if (!isSvgFile) {
+      const r = inlineSvgRoute({
+        path: input.path,
+        content: body,
+        svgCommandAvailable: false,
+        diagramAvailable,
+        mathAvailable,
+        request: runtime.lastPrompt,
+      });
+      route = r === 'math' || r === 'diagram' ? r : null;
+    }
+    return {
+      abs: isAbsolute(input.path)
+        ? input.path
+        : join(
+            runtime.workspaceRoot ?? ctx?.cwd ?? runtime.currentCtx?.cwd ?? process.cwd(),
+            input.path,
+          ),
+      shown: input.path,
+      inline: !isSvgFile,
+      route,
+    };
+  }
+
+  /** The note for a checked SVG write: read the file back, measure it. */
+  async function svgCheckNoteFor(check: SvgCheck): Promise<string | null> {
+    let markup: string;
+    try {
+      markup = await readFile(check.abs, 'utf8');
+    } catch {
+      return null;
+    }
+    const blocks = check.inline ? inlineSvgBlocks(markup) : [markup];
+    return svgCheckNote({
+      path: check.shown,
+      issues: blocks.flatMap((b) => inspectSvg(b)),
+      route: check.route,
+      cli: toolCliMode,
+      inline: check.inline,
+    });
+  }
+
   function admitToolCall(
     event: { readonly toolName: string; readonly input: unknown; readonly toolCallId?: string },
     ctx: ExtensionContext | null,
@@ -4862,6 +4997,11 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * "/bin/bash: [727: command not found", and an edit the same way. The
      * marker means "something long was here"; it is never something to run.
      */
+    /* NO CONNECTION: a tool that needs the internet is disabled — it answers at
+       once rather than trying and failing slowly (net/offline.ts). */
+    if (noInternet() && needsInternet(event.toolName, event.input)) {
+      return { block: true, reason: disabledOfflineReason(event.toolName) };
+    }
     if (carriesElidedArgument(event.input)) {
       return { block: true, reason: ELIDED_ARGUMENT_REFUSAL };
     }
@@ -5069,9 +5209,18 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
             (w) => /\.svg$/i.test(w.path) && mathFigureMarkup(w.body ?? cmd),
           );
           if (drawn !== undefined) {
-            mathSvgRefused = cmd;
-            pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'block', cause: 'handwritten-math' });
-            return { block: true, reason: handwrittenMathRefusal(drawn.path, { bash: true }) };
+            /* Checked, not refused (svg-inspect.ts): the heredoc runs, and its
+               result carries the check and the pointer to `math`. */
+            if (event.toolCallId !== undefined) {
+              svgChecks.set(event.toolCallId, {
+                abs: isAbsolute(drawn.path)
+                  ? drawn.path
+                  : join(runtime.workspaceRoot ?? ctx?.cwd ?? process.cwd(), drawn.path),
+                shown: drawn.path,
+                inline: false,
+                route: 'math',
+              });
+            }
           }
         }
         /*
@@ -5216,7 +5365,6 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
          arrows and labels (handwritten-svg.ts, VQ-10) — so its presence alone
          is reason to look at an SVG write. */
       const diagramAvailable = !templatesOff && tools.some((t) => t.name === DIAGRAM_TOOL);
-      const mathAvailable = !templatesOff && tools.some((t) => t.name === MATH_TOOL);
       /* Which generators exist RIGHT NOW. With generation off there is nothing
          to redirect a script to, and the script is the only way the model has. */
       const generators = new Set<MediaKind>();
@@ -5282,13 +5430,6 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         if (deliberateRepeat) {
           svgRefused.delete(abs);
         } else if (body !== '') {
-          let exists = false;
-          try {
-            statSync(abs);
-            exists = true;
-          } catch {
-            exists = false;
-          }
           /*
            * …AND A CHART — a plotting script written to disk, or the bars typed
            * as <rect>s into a .svg — see handmade-chart.ts. Before the
@@ -5299,7 +5440,9 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
             content: body,
             chartAvailable,
           });
-          if (handmadeChart !== null) {
+          /* A chart typed as <rect>s into a .svg is written, and its result
+             points at `chart` (svg-inspect.ts: checked, not refused). */
+          if (handmadeChart === 'script') {
             svgRefused.set(abs, body);
             pi.appendEntry(HARNESS_LOOP_ENTRY, { action: 'block', cause: 'handmade-chart' });
             return {
@@ -5311,39 +5454,11 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
               }),
             };
           }
-          const svgRoute =
-            event.toolName === 'write'
-              ? handwrittenSvgRoute({
-                  path: input.path,
-                  content: body,
-                  exists,
-                  svgCommandAvailable,
-                  diagramAvailable,
-                  mathAvailable,
-                  request: runtime.lastPrompt,
-                })
-              : null;
-          if (svgRoute !== null) {
-            svgRefused.set(abs, body);
-            pi.appendEntry(HARNESS_LOOP_ENTRY, {
-              action: 'block',
-              cause:
-                svgRoute === 'math'
-                  ? 'handwritten-math'
-                  : svgRoute === 'diagram'
-                    ? 'handwritten-diagram'
-                    : 'handwritten-svg',
-            });
-            return {
-              block: true,
-              reason:
-                svgRoute === 'math'
-                  ? handwrittenMathRefusal(input.path)
-                  : svgRoute === 'diagram'
-                    ? handwrittenDiagramRefusal(input.path, { cli: toolCliMode })
-                    : handwrittenSvgRefusal(input.path),
-            };
-          }
+          /* A diagram or a maths figure written as SVG markup is no longer
+             refused (the user, 2026-11-29: "writing svgs by hand is outright
+             denied rather than … inspected for text overlap or such and warnings
+             and notices returned"): it is written, and its result carries the
+             check and a pointer to the tool (svgCheckTarget, below). */
           /*
            * …AND A SCRIPT THAT SYNTHESISES A PICTURE OR A SOUND — see
            * handmade-media.ts. Asked for an image in chat, a 2B wrote a Pillow
@@ -5376,47 +5491,13 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
               reason: handmadeOfficeRefusal(handmadeOffice, { cli: toolCliMode }),
             };
           }
-          const inlineRoute = inlineSvgRoute({
-            path: input.path,
-            content: body,
-            svgCommandAvailable,
-            diagramAvailable,
-            mathAvailable,
-            request: runtime.lastPrompt,
-          });
-          if (inlineRoute !== null) {
-            svgRefused.set(abs, body);
-            pi.appendEntry(HARNESS_LOOP_ENTRY, {
-              action: 'block',
-              cause:
-                inlineRoute === 'math'
-                  ? 'handwritten-inline-math'
-                  : inlineRoute === 'diagram'
-                    ? 'handwritten-inline-diagram'
-                    : 'handwritten-inline-svg',
-            });
-            return {
-              block: true,
-              reason:
-                inlineRoute === 'math'
-                  ? handwrittenMathRefusal(input.path, {
-                      inline: true,
-                      edit: event.toolName === 'edit',
-                    })
-                  : inlineRoute === 'diagram'
-                    ? handwrittenDiagramRefusal(input.path, {
-                        cli: toolCliMode,
-                        inline: true,
-                        edit: event.toolName === 'edit',
-                      })
-                    : handwrittenInlineSvgRefusal(
-                        input.path,
-                        countInlineDrawnSvgs(body),
-                        event.toolName === 'edit',
-                      ),
-            };
-          }
         }
+      }
+      /* EVERY SVG WRITTEN OR EDITED IS CHECKED on its result, as it will render
+         (svg-inspect.ts): the file is read back after the write lands. */
+      const svgTarget = svgCheckTarget(event.toolName, event.input, ctx);
+      if (svgTarget !== null && event.toolCallId !== undefined) {
+        svgChecks.set(event.toolCallId, svgTarget);
       }
     }
     // Remember files this turn writes/edits (for verify's syntax fallback, fix #4).
@@ -5568,6 +5649,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   });
   /** Paths a call named that missed by a space lookalike, said in its result (by call id). */
   const lookalikeNotes = new Map<string, string>();
+  /** SVG writes to check on their result (svg-inspect.ts), by call id. */
+  const svgChecks = new Map<string, SvgCheck>();
   /** Bash calls started in the background because they would not have returned (wouldHang). */
   const backgroundedCalls = new Set<string>();
   function fixLookalikePaths(
@@ -5616,6 +5699,15 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
         },
       ],
     };
+  });
+  /* An SVG written by hand: its check, on the result (svg-inspect.ts). */
+  pi.on('tool_result', async (event) => {
+    const check = svgChecks.get(event.toolCallId);
+    svgChecks.delete(event.toolCallId);
+    if (check === undefined || event.isError === true) return;
+    const note = await svgCheckNoteFor(check);
+    if (note === null) return;
+    return { content: [...event.content, { type: 'text' as const, text: `\n\n${note}` }] };
   });
   pi.on('tool_result', (event) => {
     const note = lookalikeNotes.get(event.toolCallId);
@@ -6043,6 +6135,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     }
     if (NETWORK_TOOLS.has(event.toolName)) {
       const text = event.content.map((part) => (part.type === 'text' ? part.text : '')).join('\n');
+      void refreshRoute();
       if (offline.note(event.toolName, event.isError === true, text)) {
         return {
           content: event.content.map((part, i) =>

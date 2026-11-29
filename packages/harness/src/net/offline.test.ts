@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createOfflineLatch, isNetworkFailure, OFFLINE_TTL_MS } from './offline.js';
+import {
+  createOfflineLatch,
+  disabledOfflineReason,
+  hasDefaultRoute,
+  isNetworkFailure,
+  needsInternet,
+  OFFLINE_TTL_MS,
+} from './offline.js';
 
 describe('isNetworkFailure', () => {
   it('recognises the shapes a dead network actually produces', () => {
@@ -70,5 +77,33 @@ describe('the offline latch', () => {
     latch.note('web_search', true, 'fetch failed');
     latch.reset();
     expect(latch.offline()).toBe(false);
+  });
+});
+
+describe('no connection, known up front (the user, 2026-11-29)', () => {
+  it('reads the routing table: a default route is online, none is offline', async () => {
+    const withRoute = async () => ({ code: 0, stdout: '   route to: default\n  interface: en0\n' });
+    const noRoute = async () => ({ code: 1, stdout: '' });
+    expect(await hasDefaultRoute(withRoute, 'darwin')).toBe(true);
+    expect(await hasDefaultRoute(noRoute, 'darwin')).toBe(false);
+    // a platform it cannot read says so, rather than guessing
+    expect(await hasDefaultRoute(withRoute, 'win32')).toBeNull();
+  });
+
+  it('knows which calls need the internet', () => {
+    expect(needsInternet('web_search', { query: 'x' })).toBe(true);
+    expect(needsInternet('web_fetch', { url: 'https://example.com' })).toBe(true);
+    expect(needsInternet('google_gmail_search', {})).toBe(true);
+    expect(needsInternet('google_status', {})).toBe(false);
+    expect(needsInternet('browser_navigate', { url: 'https://example.com' })).toBe(true);
+    expect(needsInternet('browser_navigate', { url: 'http://localhost:5173/' })).toBe(false);
+    expect(needsInternet('browser_navigate', { url: 'file:///tmp/page.html' })).toBe(false);
+    expect(needsInternet('write', { path: 'a.txt' })).toBe(false);
+  });
+
+  it('says "disabled, no connection" and not to retry', () => {
+    const r = disabledOfflineReason('web_search');
+    expect(r).toMatch(/^Disabled — no connection/);
+    expect(r).toContain('Do not retry it');
   });
 });

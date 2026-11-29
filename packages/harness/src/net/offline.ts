@@ -45,9 +45,79 @@ export function isNetworkFailure(text: string): boolean {
 
 /** The one line handed back so the model stops retrying and answers instead. */
 export const OFFLINE_TOOL_NOTE =
-  'There is no internet connection right now, so the web tools cannot be used and have been ' +
-  'withdrawn for this turn. Do not try to search or fetch again — answer from what you already ' +
+  'There is no internet connection right now, so the web tools cannot be used: they are ' +
+  'disabled until it is back. Do not try to search or fetch again — answer from what you already ' +
   'know and from the files on this machine, and say plainly which parts you could not verify.';
+
+/*
+ * NO CONNECTION, KNOWN UP FRONT — AND THE TOOLS MARKED, NOT REMOVED.
+ *
+ * The user (2026-11-29): "if no wifi, it should be immediately clear and tools
+ * requiring wifi should be marked as such and not removed but marked by the
+ * harness 'disabled, no connection'". The latch above learns it only from a
+ * failed web call, and took the tools away. So, at the start of every turn, the
+ * routing table is read — a LOCAL question (`route -n get default`), no traffic
+ * to anyone, which keeps the rule this file was written under — and with no
+ * default route the turn's note says what is disabled, and each such tool
+ * answers "disabled" at once instead of trying.
+ */
+
+/** Is there a route out of this Mac? true / false, or null when it cannot tell. */
+export async function hasDefaultRoute(
+  run: (cmd: string, args: readonly string[]) => Promise<{ code: number; stdout: string }>,
+  platform: NodeJS.Platform = process.platform,
+): Promise<boolean | null> {
+  try {
+    if (platform === 'darwin') {
+      const r = await run('/sbin/route', ['-n', 'get', 'default']);
+      return r.code === 0 && /\binterface:/.test(r.stdout);
+    }
+    if (platform === 'linux') {
+      const r = await run('ip', ['route', 'show', 'default']);
+      return r.code === 0 ? r.stdout.trim() !== '' : null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/** Does this call need the internet? (A local page in the browser does not.) */
+export function needsInternet(toolName: string, input: unknown): boolean {
+  if (NETWORK_TOOLS.has(toolName)) return true;
+  if (toolName.startsWith('google_') && toolName !== 'google_status') return true;
+  if (toolName === 'browser_navigate') {
+    const url = (input as { url?: unknown } | null)?.url;
+    return (
+      typeof url === 'string' &&
+      /^https?:\/\//i.test(url.trim()) &&
+      !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)(?:[:/]|$)/i.test(url.trim())
+    );
+  }
+  return false;
+}
+
+/** What a disabled call answers — at once, without trying. */
+export function disabledOfflineReason(toolName: string): string {
+  const what = NETWORK_TOOLS.has(toolName)
+    ? 'the web tools (search and fetch)'
+    : toolName.startsWith('google_')
+      ? 'Google'
+      : 'a web page';
+  return (
+    `Disabled — no connection: this Mac has no internet right now, so ${what} cannot be reached. ` +
+    'Do not retry it. Answer from what you know and the files on this machine, and say plainly ' +
+    'what needs the connection.'
+  );
+}
+
+/** The turn's note when there is no connection: what is disabled, and what to do. */
+export const OFFLINE_TURN_NOTE =
+  'No internet connection on this Mac right now. Disabled until it is back: web search and ' +
+  'fetch, web pages in the built-in browser, Google, and anything that would have to download ' +
+  'first (a 3D, image or audio module that is not installed yet). Everything else works. Do the ' +
+  'request with what is on this machine — build it yourself where you can — and tell the person ' +
+  'which part needs the connection.';
 
 /** The latch. Session-scoped state, kept out of the module's callers. */
 export interface OfflineLatch {

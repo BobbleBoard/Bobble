@@ -1,5 +1,14 @@
 /**
- * AN SVG WRITTEN BY HAND — NOW ONLY A DIAGRAM IS REFUSED.
+ * AN SVG WRITTEN BY HAND — CHECKED, NOT REFUSED (2026-11-29).
+ *
+ * The user: "writing svgs by hand is outright denied rather than for example
+ * having them converted to diagram tool or inspected for text overlap or such
+ * and warnings and notices returned." Nothing here blocks a write any more: the
+ * routes below (`handwrittenSvgRoute`, `inlineSvgRoute`) only decide which tool
+ * the write's RESULT points at, beside what svg-inspect.ts measured wrong with
+ * it. The refusal texts are kept for the history and the tests that read them.
+ *
+ * (Before that, 2026-09-24: ONLY A DIAGRAM WAS REFUSED.)
  *
  * The user (2026-09-24): "I feel like there's something wrong with omnisvg or maybe
  * just how it's used right now also, svg is a big and versatile thing". MEASURED

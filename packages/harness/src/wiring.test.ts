@@ -1219,20 +1219,42 @@ describe('the per-tool rules hold at every door', () => {
     input: { path: file, content },
   });
 
-  it('refuses a diagram typed at the shell exactly as the write tool refuses it', async () => {
-    /* The door that always had the rule. `write` is pinned in CLI mode too. */
+  /*
+   * CHECKED, NOT REFUSED (the user, 2026-11-29: "writing svgs by hand is
+   * outright denied rather than … inspected for text overlap or such and
+   * warnings and notices returned"). At either door the diagram is written, and
+   * its result says what renders wrong and points at the diagram tool.
+   */
+  it('writes a diagram typed at the shell and checks it, exactly as the write tool does', async () => {
     const direct = await session('cli');
-    const refused = blockOf(await direct.rig.fire('tool_call', writeCall('flow.svg', FLOW_SVG)));
-    expect(refused?.reason).toContain('diagram "Order fulfilment" --out flow.svg');
+    expect(blockOf(await direct.rig.fire('tool_call', writeCall('flow.svg', FLOW_SVG)))).toBeNull();
+    // the write tool wrote it; its result is where the check lands
+    writeFileSync(path.join(direct.cwd, 'flow.svg'), FLOW_SVG);
+    const results = await direct.rig.fire('tool_result', {
+      type: 'tool_result',
+      toolName: 'write',
+      toolCallId: 'w1',
+      input: { path: 'flow.svg', content: FLOW_SVG },
+      content: [{ type: 'text', text: 'Wrote flow.svg' }],
+      isError: false,
+    });
+    const said = results
+      .flatMap((r) => (r as { content?: { text?: string }[] } | undefined)?.content ?? [])
+      .map((c) => c.text ?? '')
+      .join('');
+    expect(said).toContain('Checked flow.svg as it will render');
+    expect(said).toContain('render solid black'); // its rects have no fill
+    expect(said).toContain('diagram tool');
+    expect(said).not.toMatch(/Not written/);
 
-    /* The door that did not: the same markup, as a command line. */
     const shell = await session('cli');
     const argv = ['file', 'write', '--path', 'flow.svg', '--content', FLOW_SVG];
-    /* `bash` reaches the hook first, and nothing about the LINE is wrong… */
     expect(blockOf(await shell.rig.fire('tool_call', bashCall(argv)))).toBeNull();
-    /* …it is the write the line runs. */
-    expect(await run(shell.bridge, argv)).toEqual({ text: refused?.reason, isError: true });
-    expect(existsSync(path.join(shell.cwd, 'flow.svg'))).toBe(false);
+    const ran = await run(shell.bridge, argv);
+    expect(ran.isError).toBe(false);
+    expect(ran.text).toContain('Checked flow.svg as it will render');
+    expect(ran.text).toContain('diagram tool');
+    expect(existsSync(path.join(shell.cwd, 'flow.svg'))).toBe(true);
   });
 
   /*
@@ -1272,7 +1294,7 @@ describe('the per-tool rules hold at every door', () => {
    * twice, never drawn; then a tangent line hand-drawn as SVG the same way,
    * round the refusal a `write` of it meets.
    */
-  it('draws a maths spec typed into a heredoc, and refuses a maths figure typed as SVG there', async () => {
+  it('draws a maths spec typed into a heredoc, and checks a maths figure typed as SVG there', async () => {
     const tools = ['read', 'write', 'edit', 'ls', 'bash', 'math'];
     const { rig, cwd } = await session('cli', 'What does a derivative mean? Show me.', tools);
     const heredoc = (file: string, body: string) => ({
@@ -1284,10 +1306,23 @@ describe('the per-tool rules hold at every door', () => {
     const SVG =
       '<svg viewBox="0 0 400 300"><circle cx="200" cy="150" r="100"/><text x="10" y="20">(cos θ, sin θ)</text><text x="30" y="40">tangent</text></svg>';
     const svgCall = heredoc('derivative.svg', SVG);
-    expect(blockOf(await rig.fire('tool_call', svgCall))?.reason).toMatch(
-      /^Not written: derivative\.svg is a maths or physics figure drawn by hand[\s\S]*run the same command again UNCHANGED/,
-    );
+    // runs (checked, not refused); its result points at `math`
     expect(blockOf(await rig.fire('tool_call', svgCall))).toBeNull();
+    writeFileSync(path.join(cwd, 'derivative.svg'), SVG);
+    const checked = await rig.fire('tool_result', {
+      type: 'tool_result',
+      toolName: 'bash',
+      toolCallId: 'h1',
+      input: svgCall.input,
+      content: [{ type: 'text', text: '' }],
+      isError: false,
+    });
+    const note = checked
+      .flatMap((r) => (r as { content?: { text?: string }[] } | undefined)?.content ?? [])
+      .map((c) => c.text ?? '')
+      .join('');
+    expect(note).toContain('maths or physics figure drawn by hand');
+    expect(note).toContain('math --help');
 
     const spec = JSON.stringify({
       title: 'The slope of x²',
@@ -1413,11 +1448,7 @@ describe('the per-tool rules hold at every door', () => {
     expect(said).toContain('this exact `bash` call 3 times');
   });
 
-  it('refuses the same markup through `use`, which also runs the tool itself', async () => {
-    const direct = await session('schemas');
-    const refused = blockOf(await direct.rig.fire('tool_call', writeCall('flow.svg', FLOW_SVG)));
-    expect(refused?.reason).toContain('Call the diagram tool');
-
+  it('writes the same markup through `use`, which also runs the tool itself', async () => {
     const viaUse = await session('schemas');
     const use = viaUse.rig.registeredTools.get('use');
     expect(use, 'use was never registered').toBeDefined();
@@ -1433,9 +1464,9 @@ describe('the per-tool rules hold at every door', () => {
         () => null,
         (e: unknown) => e as Error,
       );
-    /* Thrown, so pi hands it back as an error result — what a blocked call is. */
-    expect(failed?.message).toBe(refused?.reason);
-    expect(existsSync(path.join(viaUse.cwd, 'flow.svg'))).toBe(false);
+    // checked, not refused: nothing thrown, and the file is on disk
+    expect(failed).toBeNull();
+    expect(existsSync(path.join(viaUse.cwd, 'flow.svg'))).toBe(true);
   });
 });
 
@@ -1456,7 +1487,9 @@ describe('no internet, no web tools (the user)', () => {
       isError,
     });
 
-  it('withdraws them after a network failure, and says why exactly once', async () => {
+  /* The user (2026-11-29): "tools requiring wifi should be marked as such and not
+     removed but marked by the harness 'disabled, no connection'". */
+  it('marks them disabled after a network failure — kept in the list, answering at once', async () => {
     const rig = makeRig({ effort: 'medium' });
     await startSession(rig);
     await startTurn(rig);
@@ -1467,13 +1500,20 @@ describe('no internet, no web tools (the user)', () => {
     // A second failure inside the window does not repeat the note. (`fire`
     // returns one entry per handler, so an untouched result is all undefined.)
     const second = await webCall(rig, 'getaddrinfo ENOTFOUND duckduckgo.com');
-    // No handler says anything (there is more than one tool_result handler).
     expect(second.every((r: unknown) => r === undefined)).toBe(true);
 
-    // The next turn is advertised WITHOUT them.
+    // The next turn still advertises them (not removed)…
     await startTurn(rig);
-    expect(rig.activeTools()).not.toContain('web_search');
-    expect(rig.activeTools()).not.toContain('web_fetch');
+    expect(rig.activeTools()).toContain('web_search');
+    expect(rig.activeTools()).toContain('web_fetch');
+    // …and a call answers "disabled" at once, without trying.
+    const blocked = await rig.fire('tool_call', {
+      type: 'tool_call',
+      toolName: 'web_search',
+      toolCallId: 'w2',
+      input: { query: 'anything' },
+    });
+    expect(JSON.stringify(blocked)).toContain('Disabled — no connection');
   });
 
   it('leaves them alone when the failure is the SITE, not the network', async () => {
