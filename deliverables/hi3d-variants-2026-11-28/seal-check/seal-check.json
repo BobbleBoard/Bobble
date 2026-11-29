@@ -1,0 +1,126 @@
+{
+  "mug": {
+    "seconds": 10.2,
+    "faces": [
+      2673452,
+      3074224
+    ],
+    "parts": [
+      1,
+      1
+    ],
+    "largest_part_share": [
+      1.0,
+      1.0
+    ],
+    "watertight": [
+      false,
+      true
+    ],
+    "pitch": 0.002604374739651879,
+    "removed": 0.0026,
+    "added": 0.0031,
+    "median_offset_pitches": 0.92,
+    "p95_offset_pitches": 1.49,
+    "max_removed_pitches": 2.9,
+    "occupancy64": {
+      "before": 19891,
+      "after": 22362,
+      "jaccard": 0.885
+    },
+    "volume_vs_bbox": 0.021
+  },
+  "fox": {
+    "seconds": 2.0,
+    "faces": [
+      224600,
+      277554
+    ],
+    "parts": [
+      11,
+      9
+    ],
+    "largest_part_share": [
+      0.512,
+      0.521
+    ],
+    "watertight": [
+      false,
+      true
+    ],
+    "pitch": 0.002571428194642067,
+    "removed": 0.0,
+    "added": 0.0,
+    "median_offset_pitches": 0.44,
+    "p95_offset_pitches": 0.76,
+    "max_removed_pitches": 1.2,
+    "occupancy64": {
+      "before": 2080,
+      "after": 2372,
+      "jaccard": 0.877
+    },
+    "volume_vs_bbox": 0.002
+  },
+  "jeep": {
+    "seconds": 60.8,
+    "faces": [
+      3301772,
+      3394808
+    ],
+    "parts": [
+      30,
+      2
+    ],
+    "largest_part_share": [
+      0.768,
+      0.982
+    ],
+    "watertight": [
+      false,
+      true
+    ],
+    "pitch": 0.0025867524867256484,
+    "removed": 0.0407,
+    "added": 0.0177,
+    "median_offset_pitches": 0.99,
+    "p95_offset_pitches": 1.68,
+    "max_removed_pitches": 14.0,
+    "occupancy64": {
+      "before": 22184,
+      "after": 24858,
+      "jaccard": 0.853
+    },
+    "volume_vs_bbox": 0.049
+  },
+  "pear": {
+    "seconds": 4.7,
+    "faces": [
+      1193972,
+      1373208
+    ],
+    "parts": [
+      1,
+      1
+    ],
+    "largest_part_share": [
+      1.0,
+      1.0
+    ],
+    "watertight": [
+      false,
+      true
+    ],
+    "pitch": 0.002602338402842482,
+    "removed": 0.0,
+    "added": 0.0,
+    "median_offset_pitches": 0.8,
+    "p95_offset_pitches": 1.12,
+    "max_removed_pitches": 1.8,
+    "occupancy64": {
+      "before": 8886,
+      "after": 10062,
+      "jaccard": 0.881
+    },
+    "volume_vs_bbox": 0.013
+  }
+}

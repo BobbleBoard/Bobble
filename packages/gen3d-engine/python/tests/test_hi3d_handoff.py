@@ -98,3 +98,60 @@ def test_watertight_handoff_keeps_units_and_closes_the_surface() -> None:
     closed = w.make_watertight(open_box, resolution=64)
     assert closed.is_watertight
     assert np.allclose(closed.extents, open_box.extents, atol=0.05), closed.extents
+
+
+def test_seal_fills_a_solid_through_a_gap() -> None:
+    """MEASURED 2026-11-28: the old seal leaked through TRELLIS's openings and
+    handed Hi3D a hollow one-voxel skin (a solid pear: 1.3% of its bounding
+    box); Hi3D drew wood-grain rings from the inner skin. A box with a hole
+    must come back SOLID — about the box's own volume, not a skin."""
+    skip_unless("trimesh", "skimage", "scipy")
+    import numpy as np
+    import trimesh
+
+    w = _worker()
+    box = trimesh.creation.box(extents=(0.5, 1.0, 0.7))
+    for _ in range(5):
+        box = box.subdivide()
+    keep = np.ones(len(box.faces), dtype=bool)
+    keep[:2] = False  # a crack about a voxel wide, as TRELLIS's surfaces have
+    box.update_faces(keep)
+    closed = w.make_watertight(box, resolution=96)
+    assert closed.is_watertight
+    solid = 0.5 * 1.0 * 0.7
+    assert 0.9 * solid < closed.volume < 1.3 * solid, (closed.volume, solid)
+
+
+def test_seal_keeps_a_thin_sheet() -> None:
+    """A zero-thickness sheet (a jet's wing, a rotor blade) survives as a thin
+    closed slab — without a seal Hi3D shreds such sheets, and a blur without
+    the dilation would dissolve them."""
+    skip_unless("trimesh", "skimage", "scipy")
+    import numpy as np
+    import trimesh
+
+    w = _worker()
+    sheet = trimesh.Trimesh(
+        vertices=[[0, 0, 0], [1, 0, 0], [1, 0.3, 0], [0, 0.3, 0]],
+        faces=[[0, 1, 2], [0, 2, 3]],
+    ).subdivide().subdivide().subdivide()
+    closed = w.make_watertight(sheet, resolution=128)
+    assert closed.is_watertight and len(closed.faces) > 0
+    assert closed.extents[0] > 0.95 and closed.extents[1] > 0.28, closed.extents
+    assert closed.extents[2] < 0.06, closed.extents  # a slab, not a block
+
+
+def test_seal_leaves_an_open_cavity_open() -> None:
+    """An open-topped box (a mug's cup) keeps its inside empty: the flood
+    reaches it through the opening, so only the walls become solid."""
+    skip_unless("trimesh", "skimage", "scipy")
+    import numpy as np
+    import trimesh
+
+    w = _worker()
+    box = trimesh.creation.box(extents=(1.0, 1.0, 1.0)).subdivide().subdivide()
+    top = box.triangles_center[:, 2] > 0.49
+    box.update_faces(~top)  # no lid
+    closed = w.make_watertight(box, resolution=96)
+    assert closed.is_watertight
+    assert closed.volume < 0.3, closed.volume  # walls only, not a filled cube
