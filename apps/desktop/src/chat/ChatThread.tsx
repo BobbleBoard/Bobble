@@ -81,6 +81,7 @@ import { effectiveToolName } from './long-job';
 import { MedicalNotice } from './MedicalNotice';
 import { MessageErrorBoundary } from './MessageErrorBoundary';
 import { ArrivingPresentCard, PresentedInline } from './PresentedInline';
+import { QueuedMeta } from './QueuedMeta';
 import { type RewindAsk, RewindDialog } from './RewindDialog';
 import { canReadAloud, stopReading, toggleReadAloud, useReadAloud } from './read-aloud';
 import { replyStatRows, replyStats, replyTokensPerSecond } from './reply-speed';
@@ -1591,19 +1592,26 @@ export function ChatThread() {
               queue drains, one turn at a time. */}
           {queuedSends.map((q, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: queued sends have no stable id; FIFO order is the identity
-            <MessageRow key={`queued-${i}`} kind="user" data-testid="queued-message">
-              <div className="flex flex-col gap-2 opacity-55">
-                {q.images.length > 0 ? (
-                  <div className="flex flex-wrap gap-2">
-                    {q.images.map((src) => (
-                      // biome-ignore lint/a11y/useAltText: user attachment thumbnail
-                      <img key={src} src={src} className="max-h-32 rounded-md" />
-                    ))}
-                  </div>
-                ) : null}
-                {q.text.length > 0 ? <span className="whitespace-pre-wrap">{q.text}</span> : null}
-              </div>
-            </MessageRow>
+            <Fragment key={`queued-${i}`}>
+              <MessageRow kind="user" data-testid="queued-message">
+                <div className="flex flex-col gap-2 opacity-55">
+                  {q.images.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {q.images.map((src) => (
+                        // biome-ignore lint/a11y/useAltText: user attachment thumbnail
+                        <img key={src} src={src} className="max-h-32 rounded-md" />
+                      ))}
+                    </div>
+                  ) : null}
+                  {q.text.length > 0 ? <span className="whitespace-pre-wrap">{q.text}</span> : null}
+                </div>
+              </MessageRow>
+              {/* "Queued · 12s", Interrupt, ✕ — under the bubble, not faded with it. */}
+              <QueuedMeta
+                index={i}
+                {...(q.queuedAt !== undefined ? { queuedAt: q.queuedAt } : {})}
+              />
+            </Fragment>
           ))}
           {/*
            * Anything whose anchor is NOT in this thread — a card presented

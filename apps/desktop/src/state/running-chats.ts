@@ -206,11 +206,17 @@ export function queueReasonForSend(): QueueReason | null {
       b.type === 'text' ? b.text.length > 0 : b.type === 'thinking' ? b.thinking.length > 0 : true,
     );
   const bgBusy = piState.bgRun?.streaming === true;
+  /* A reply still coming: the message waits below it as Queued — with
+     Interrupt to send it now and ✕ to take it back — rather than going into
+     the running turn beside the reply (the user, 2026-11-29: the working ring
+     "appears in tandem with a reply instead of showing below queued messages
+     Queued, for the time and a Interrupt and X button to retract it"). */
+  const replying = piState.agent.isStreaming && !bgBusy;
   const modelLoading = assessCurrentSend(piState.promptInFlight).reason.kind === 'model-loading';
-  if (!(piState.promptInFlight || streamEmpty || bgBusy || modelLoading)) return null;
+  if (!(piState.promptInFlight || streamEmpty || replying || bgBusy || modelLoading)) return null;
   // Snapshot WHY it waits (same-model wait vs a model swap vs a model that won't
   // fit), for the faded queued line and the "Why isn't my message sending?" modal.
-  return assessCurrentSend(piState.promptInFlight || streamEmpty || bgBusy).reason;
+  return assessCurrentSend(piState.promptInFlight || streamEmpty || replying || bgBusy).reason;
 }
 
 /**

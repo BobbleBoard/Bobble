@@ -88,6 +88,8 @@ export interface QueuedSend {
    * on legacy/programmatic enqueues → the UI falls back to the generic wording.
    */
   reason?: QueueReason;
+  /** When it was queued (ms), for the "Queued · 12s" line under it. */
+  queuedAt?: number;
 }
 
 /**
@@ -198,6 +200,8 @@ interface PiSliceState {
   uiRequests: UiDialogRequest[];
   artifacts: ArtifactCandidate[];
   composerText: string;
+  /** A retracted queued message's words, to put back after what is typed. */
+  composerRetract: string;
   /**
    * A PILL to drop at the caret, drained by the composer exactly like
    * {@link composerText}. Separate because a pill is an object rather than a
@@ -292,7 +296,8 @@ export const usePiStore = create<PiSliceState>((set) => ({
   sessionEpoch: 0,
   promptInFlight: false,
   queuedSends: [],
-  enqueueSend: (item) => set((s) => ({ queuedSends: [...s.queuedSends, item] })),
+  enqueueSend: (item) =>
+    set((s) => ({ queuedSends: [...s.queuedSends, { queuedAt: Date.now(), ...item }] })),
   pausedChat: null,
   resuming: false,
   bgRun: null,
@@ -317,6 +322,7 @@ export const usePiStore = create<PiSliceState>((set) => ({
   uiRequests: [],
   artifacts: [],
   composerText: '',
+  composerRetract: '',
   composerPill: null,
   windowTitle: null,
   titleLocked: false,

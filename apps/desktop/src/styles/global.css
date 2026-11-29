@@ -13093,3 +13093,31 @@ button.pd-qcard-face:hover {
   font-size: var(--pd-font-size-footnote);
   line-height: var(--pd-leading-footnote);
 }
+
+/* ─── A queued message's line (QueuedMeta.tsx) ──────────────────────────────
+   Under the faded bubble, right-aligned with it: "Queued · 12s", Interrupt
+   (stop the reply, send this now) and ✕ (take it back to the composer). Not
+   faded with the bubble: these are the things to press. */
+.pd-queued-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 100%;
+  margin-top: -2px;
+  font-size: var(--pd-font-size-caption);
+  color: var(--pd-text-muted);
+}
+.pd-queued-label {
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.pd-queued-meta .pd-queued-interrupt {
+  height: 24px;
+  padding: 0 8px;
+  font-size: var(--pd-font-size-caption);
+}
+.pd-queued-meta .pd-queued-retract {
+  width: 24px;
+  height: 24px;
+}

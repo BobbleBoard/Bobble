@@ -392,6 +392,20 @@ export function ChatComposer({
     usePiStore.setState({ composerText: '' });
   }, [composerText]);
 
+  // A queued message taken back (✕ on its row): its words return to the
+  // composer, AFTER whatever is typed there now rather than over it.
+  const composerRetract = usePiStore((s) => s.composerRetract);
+  useEffect(() => {
+    if (composerRetract.length === 0) return;
+    const now = textRef.current;
+    const next =
+      now.trim() === '' ? composerRetract : `${now.replace(/\s+$/, '')}\n${composerRetract}`;
+    apiRef.current?.setText(next);
+    setText(next);
+    apiRef.current?.focus();
+    usePiStore.setState({ composerRetract: '' });
+  }, [composerRetract]);
+
   // The same drain, for a PILL pushed from outside the editor.
   const composerPill = usePiStore((s) => s.composerPill);
   useEffect(() => {

@@ -992,6 +992,38 @@ export async function retryHeldSend(
   }
 }
 
+/**
+ * ✕ on a queued message: take it back. Its words go back into the composer
+ * (after anything already typed there) so nothing the user wrote is lost.
+ */
+export function retractQueued(index: number): void {
+  const s = usePiStore.getState();
+  const item = s.queuedSends[index];
+  if (item === undefined) return;
+  usePiStore.setState({
+    queuedSends: s.queuedSends.filter((_, i) => i !== index),
+    ...(item.text.trim() === '' ? {} : { composerRetract: item.text }),
+  });
+}
+
+/**
+ * Interrupt on a queued message: stop the reply that is coming and send this
+ * one now. It moves to the head of the queue and the turn is stopped WITHOUT
+ * clearing the queue (abortPi drops it — Stop means stop everything); the drain
+ * sends it the moment the turn has ended.
+ */
+export async function interruptWithQueued(index: number): Promise<void> {
+  const s = usePiStore.getState();
+  const item = s.queuedSends[index];
+  if (item === undefined) return;
+  usePiStore.setState({
+    queuedSends: [item, ...s.queuedSends.filter((_, i) => i !== index)],
+  });
+  if (s.agent.isStreaming || s.promptInFlight) {
+    await window.piDesktop.invoke('pi:abort', undefined);
+  }
+}
+
 export async function abortPi() {
   // Stopping interrupts the current turn AND drops anything queued behind it —
   // the user asked to halt, so pending messages must not fire after the abort.
