@@ -48,9 +48,9 @@ import {
   registerIpcHandlers,
 } from '@bobble/shared';
 import { ensureUv } from '@bobble/web-tools';
-import { app, BrowserWindow, type IpcMain, shell, type WebContents } from 'electron';
+import { app, BrowserWindow, type IpcMain, net, shell, type WebContents } from 'electron';
 import type { Run3dFn, RunImageFn } from '../gen/gen-manager';
-import { GenModuleMissingError, moduleMissingMessage } from '../gen/gen-modules';
+import { GenModuleMissingError, moduleMissingMessage, offlineJobError } from '../gen/gen-modules';
 import { guardRun } from '../gen/guardian-main';
 import { weightsPresent } from '../gen/weights-on-shelf';
 import { keepUvEnv, uvStarter } from '../inference/uv-env-keeper';
@@ -83,6 +83,15 @@ import { installRendererHealth, startMemorySampling, stopMemorySampling } from '
 
 const log = createLogger('desktop:gen3d');
 const events = createIpcEventSender<AppEventMap>();
+
+/** No connection now (Electron's own check, no traffic); a test without `net` reads online. */
+function offlineNow(): boolean {
+  try {
+    return net?.isOnline?.() === false;
+  } catch {
+    return false;
+  }
+}
 
 function broadcast<K extends keyof AppEventMap & string>(
   channel: K,
@@ -488,10 +497,17 @@ function handleSidecarEvent(value: unknown): void {
     const jobId = alias?.publicId ?? sidecarId;
     const plan = jobPlans.get(jobId) ?? planGenerate('image', true);
     const raw = event as unknown as SidecarJobEvent;
-    const update: JobUpdate = mapJobEvent(
+    const mapped: JobUpdate = mapJobEvent(
       plan,
       alias === undefined ? raw : { ...raw, jobId, stageIndex: raw.stageIndex + alias.offset },
     );
+    /* Offline, a stage that died fetching its weights says so plainly — to the
+       card and to the chat tool waiting on it alike (gen-modules offlineJobError). */
+    const plain =
+      mapped.error === undefined
+        ? null
+        : offlineJobError('The 3D engine', mapped.error, offlineNow());
+    const update: JobUpdate = plain === null ? mapped : { ...mapped, error: plain };
     if (alias !== undefined && update.done) {
       sidecarAliases.delete(sidecarId);
       textJobs.delete(jobId);
@@ -1388,12 +1404,13 @@ function runComfy3d(req: Gen3dInvokeMap['gen3d:generate']['request']): {
       });
     })
     .catch((err: unknown) => {
-      const message =
+      const raw =
         err instanceof GenModuleMissingError
           ? err.message
           : err instanceof Error
             ? err.message
             : String(err);
+      const message = offlineJobError('The 3D engine', raw, offlineNow()) ?? raw;
       broadcast('gen3d:job', {
         jobId,
         stage: 'geometry',

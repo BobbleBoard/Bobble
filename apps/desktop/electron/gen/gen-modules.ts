@@ -290,6 +290,33 @@ export function moduleMissingMessage(
   );
 }
 
+/**
+ * A worker that failed for want of the internet, told plainly.
+ *
+ * The module gate stops a job whose runtime or LISTED weights are missing when
+ * the Mac is offline (ensure). A catalog entry that lists no weights lets its
+ * worker fetch them on its first run (FLUX.2 klein, Qwen3-TTS, MOSS, the 3D
+ * engine's own downloads) — and offline that ended with the worker's traceback
+ * as the job's error, which the model then read as something to retry or to
+ * fix by installing packages. The user (2026-11-29): the fixes made for 3D
+ * "should be checked for similar issues with other similar functionality eg.
+ * image audio 3d". Null when it is not a network failure, or we are online
+ * (then the worker's own words are the honest answer). Pure.
+ */
+const NETWORK_FAILURE =
+  /couldn'?t connect|could not connect|failed to (establish|resolve)|connection (refused|reset|error|aborted)|name resolution|nodename nor servname|network is unreachable|no route to host|localentrynotfound|offline mode|hf_hub_offline|max retries exceeded|getaddrinfo|enotfound|econnrefused|eai_again|urlopen error|cannot find the requested files in the (local )?cache/i;
+
+export function offlineJobError(what: string, raw: string, offline: boolean): string | null {
+  if (!offline || !NETWORK_FAILURE.test(raw)) return null;
+  return (
+    `${what} needs files from the internet that are not on this Mac yet, and there is no ` +
+    'internet connection right now, so it could not run. Do not try it again until the ' +
+    'connection is back. Do the request another way with what is on this machine if you can — ' +
+    'build it yourself (a 3D scene in three.js or Blender, a picture as an SVG) — and tell the ' +
+    'user that this needs the connection.'
+  );
+}
+
 /** A runtime module's meta, or a plain name for a weights module nobody described. */
 function fallbackMeta(id: GenModuleId): GenModuleMeta {
   const runtime = (GEN_MODULE_META as Record<string, GenModuleMeta | undefined>)[id];
@@ -558,6 +585,11 @@ export class GenModulesManager {
       this.#waiters.set(id, list);
       this.#broadcast();
     });
+  }
+
+  /** The Mac has no connection now (the `online` port says so; unknown reads as online). */
+  offline(): boolean {
+    return this.#ports.online?.() === false;
   }
 
   /** Cancel on the card: stop waiting for the install (it ends with "Canceled"). */

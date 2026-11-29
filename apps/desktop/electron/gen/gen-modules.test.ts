@@ -7,6 +7,7 @@ import {
   MODULE_WAIT_MS,
   moduleForBackend,
   moduleMissingMessage,
+  offlineJobError,
   plainInstallError,
   uvLineToDetail,
   weightsModelId,
@@ -423,5 +424,30 @@ describe('offline: said at once, never a hang', () => {
     const card = m.status().find((s) => s.id === '3d');
     expect(card?.installing).toBe(false);
     expect(card?.error).toBe('Canceled. Try again when you are ready.');
+  });
+});
+
+/* The user, 2026-11-29: the 3D fixes "should be checked for similar issues with
+   other similar functionality eg. image audio 3d" — a worker that fetches its own
+   weights and dies offline must not hand the model a traceback. */
+describe('offlineJobError', () => {
+  const hf =
+    'LocalEntryNotFoundError: An error happened while trying to locate the file on the Hub and we cannot find the requested files in the local cache. Please check your connection and try again or make sure your Internet connection is on.';
+  it('says it plainly when offline and the worker failed for want of the network', () => {
+    const said = offlineJobError('Qwen3-TTS 1.7B', hf, true);
+    expect(said).toContain('Qwen3-TTS 1.7B needs files from the internet');
+    expect(said).toContain('Do not try it again until the connection is back');
+    expect(said).not.toContain('LocalEntryNotFoundError');
+    expect(
+      offlineJobError(
+        'FLUX.2 klein',
+        'urlopen error [Errno 8] nodename nor servname provided',
+        true,
+      ),
+    ).not.toBeNull();
+  });
+  it("keeps the worker's own words online, or for any other failure", () => {
+    expect(offlineJobError('Qwen3-TTS 1.7B', hf, false)).toBeNull();
+    expect(offlineJobError('FLUX.2 klein', 'MPS backend out of memory', true)).toBeNull();
   });
 });

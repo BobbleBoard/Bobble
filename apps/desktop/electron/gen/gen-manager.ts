@@ -96,7 +96,12 @@ import type {
   GenInvokeMap,
   GenSurfacePayload,
 } from './gen-ipc-contract';
-import { type GenModulesManager, moduleForBackend, weightsModuleFor } from './gen-modules';
+import {
+  type GenModulesManager,
+  moduleForBackend,
+  offlineJobError,
+  weightsModuleFor,
+} from './gen-modules';
 import { guardRun } from './guardian-main';
 import { prepareHealthAnswer, stopHealthServer } from './health-answer';
 import { createStillRenderer } from './hyperframes-still';
@@ -705,6 +710,19 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
     if (id === undefined || modules === undefined) return;
     await modules.ensure(id, stop);
   };
+  /**
+   * A job's failure as the card and the model get it: a worker that died for
+   * want of the internet while we are offline is said plainly
+   * (gen-modules offlineJobError); anything else keeps the worker's own words.
+   */
+  const plainJobError = (
+    what: string | undefined,
+    err: unknown,
+  ): { message: string; error: unknown } => {
+    const message = err instanceof Error ? err.message : String(err);
+    const plain = offlineJobError(what ?? 'This generation', message, modules?.offline() === true);
+    return plain === null ? { message, error: err } : { message: plain, error: new Error(plain) };
+  };
   const moduleSucceeded = (backend: string): void => {
     const id = moduleForBackend(backend);
     if (id !== undefined) modules?.markReady(id);
@@ -1051,9 +1069,9 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
       send('gen:update', { tabId, payload: payload('done') });
       return { jobId, outputs };
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      send('gen:update', { tabId, payload: payload('error', message) });
-      throw err;
+      const said = plainJobError(model.label, err);
+      send('gen:update', { tabId, payload: payload('error', said.message) });
+      throw said.error;
     } finally {
       pendingJobs.close(jobId);
       noteSinks.delete(jobId);
@@ -1188,9 +1206,9 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
       }
       return { jobId, outputs, posterFramePath };
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      send('gen:update', { tabId, payload: payload('error', message) });
-      throw err;
+      const said = plainJobError(model.label, err);
+      send('gen:update', { tabId, payload: payload('error', said.message) });
+      throw said.error;
     } finally {
       pendingJobs.close(jobId);
       noteSinks.delete(jobId);
@@ -1381,9 +1399,9 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
         })),
       };
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      canvasPush('gen:update', payload('error', message));
-      throw err;
+      const said = plainJobError(model.label, err);
+      canvasPush('gen:update', payload('error', said.message));
+      throw said.error;
     } finally {
       pendingJobs.close(jobId);
       noteSinks.delete(jobId);
