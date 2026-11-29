@@ -93,6 +93,10 @@ def main():
         tag = tag_of(s)
         at = f", worst at {s['where']}" if s.get('where') else ''
         print(f"- {s['from_s']:.2f}-{s['to_s']:.2f} s (how different: {s['peak']}{at}){tag}" + (f'; pictures: {pics}' if pics else ''))
+        # What is drawn, in pixels of the film (2026-11-29: five runs read the opener's
+        # oversized logo as "the background?" and changed the halftone).
+        for line in s.get('shapes', []):
+            print(f'    drawn: {line}')
     if before is not None:
         fixed = [b for b in before if not any(overlaps(b, s) for s in d['spans'])]
         if fixed:

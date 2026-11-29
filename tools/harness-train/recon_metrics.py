@@ -51,6 +51,139 @@ def timing(orig, ours):
     }
 
 
+def frame_size(path):
+    r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
+                        '-of', 'csv=p=0', str(path)], capture_output=True, text=True)
+    try:
+        w, h = (int(x) for x in r.stdout.strip().split(',')[:2])
+        return w, h
+    except ValueError:
+        return 1920, 1080
+
+
+def shapes(f, stand_out=50.0, grow=2, min_area=0.0015):
+    """The things drawn on a frame: pixels more than `stand_out` grey levels from the frame's
+    median (its background), joined when under `grow` pixels apart (the letters of a word,
+    a logo's mark and its name), each a box in fractions of the frame, largest first.
+    MEASURED 2026-11-29 on the 160x90 compare frames of b14-l: the logo stands 130-210
+    levels out of a halftone field whose own texture stays under 40; the original's logo
+    at 0.5 s, still fading in, stands 40 out, so at 50 it counts as not there yet.
+    A box is good to one compare pixel (12 px of a 1080p film): the frames' blur widens a
+    bright edge by one. A shape over half the frame is the background (the median)."""
+    import numpy as np
+    H, W = f.shape
+    m = np.abs(f - float(np.median(f))) > stand_out
+    g = m.copy()
+    for dy in range(-grow, grow + 1):
+        for dx in range(-grow, grow + 1):
+            g |= np.roll(np.roll(m, dy, 0), dx, 1)
+    seen, out = np.zeros_like(g), []
+    for y0, x0 in zip(*np.nonzero(g)):
+        if seen[y0, x0]:
+            continue
+        stack, pts = [(y0, x0)], []
+        seen[y0, x0] = True
+        while stack:
+            y, x = stack.pop()
+            pts.append((y, x))
+            for yy, xx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= yy < H and 0 <= xx < W and g[yy, xx] and not seen[yy, xx]:
+                    seen[yy, xx] = True
+                    stack.append((yy, xx))
+        ys, xs = np.array(pts).T
+        core = m[ys, xs]
+        if core.sum() < min_area * H * W:
+            continue
+        ys, xs = ys[core], xs[core]
+        out.append({'x0': xs.min() / W, 'x1': (xs.max() + 1) / W, 'y0': ys.min() / H, 'y1': (ys.max() + 1) / H,
+                    'area': float(core.sum()) / (H * W)})
+    return sorted(out, key=lambda s: -s['area'])
+
+
+def shape_gap(o, c, size=(1920, 1080), t=None):
+    """What differs between the shapes of an original frame `o` and ours `c`, in pixels of the
+    film, or '' when they match. MEASURED 2026-11-29 (b10-l to b14-l): the opener failed five
+    runs in a row as "most of the frame (the background?)". It was the logo: drawn full size
+    at 0.5 s where the original has none yet, 2.4x as wide at 3 s and run into "Inspector".
+    The background guess sent the teacher to the halftone each time."""
+    W, H = size
+    a, b = shapes(o), shapes(c)
+
+    def box(s):
+        return f"x {s['x0'] * W:.0f}-{s['x1'] * W:.0f}, y {s['y0'] * H:.0f}-{s['y1'] * H:.0f}"
+
+    at = f'at {t:.2f} s ' if t is not None else ''
+    if not a and not b:
+        return ''
+    if not a:
+        return f"{at}the original shows nothing drawn yet; yours draws {box(b[0])}"
+    if not b:
+        return f"{at}yours shows nothing drawn; the original draws {box(a[0])}"
+
+    def overlap(p, q):
+        w = min(p['x1'], q['x1']) - max(p['x0'], q['x0'])
+        h = min(p['y1'], q['y1']) - max(p['y0'], q['y0'])
+        return max(0.0, w) * max(0.0, h)
+
+    def centre(s):
+        return (s['x0'] + s['x1']) / 2, (s['y0'] + s['y1']) / 2
+
+    def area(q):
+        return (q['x1'] - q['x0']) * (q['y1'] - q['y0'])
+
+    def match(s, pool):
+        # Overlapping only. The nearest one instead read b14-l at 3.88 s as "the original's
+        # logo is your lens, 0.3x as wide": ours had dropped the logo already.
+        # Same thing: a fair share of both (IoU 0.2), or one mostly inside the other (a logo
+        # drawn 3x too big holds the original's box whole, at IoU 0.11); a box only touching
+        # the edge of another (the lens, half on the logo's box) is a different thing.
+        def same(q):
+            i = overlap(s, q)
+            return i >= 0.2 * (area(s) + area(q) - i) or i >= 0.7 * min(area(s), area(q))
+
+        hits = [q for q in pool if same(q)]
+        return max(hits, key=lambda q: overlap(s, q)) if hits else None
+
+    a, b = a[:3], b[:3]
+    pairs = [(s, match(s, b)) for s in a]
+    notes = []
+    for s, m in pairs:
+        if m is None:
+            # b14-l at 2.38 s: "Insp" was there, but touching the oversized logo, so the two
+            # were one shape in ours.
+            taken = [q for _, q in pairs if q is not None]
+            touch = [q for q in taken if overlap(s, q) >= 0.15 * area(s)]
+            notes.append(f"in yours, the original's {box(s)} runs into {box(touch[0])} (the original keeps them apart)"
+                         if touch else f"yours draws nothing at the original's {box(s)}")
+            continue
+        joined = [p for p, q in pairs if q is m]
+        if len(joined) > 1 and s is joined[0]:
+            notes.append(f"the original's {' and '.join(box(p) for p in joined)} run together in yours as {box(m)}")
+            continue
+        if len(joined) > 1:
+            continue
+        wr = (m['x1'] - m['x0']) / max(1e-6, s['x1'] - s['x0'])
+        hr = (m['y1'] - m['y0']) / max(1e-6, s['y1'] - s['y0'])
+        dx = (centre(m)[0] - centre(s)[0]) * W
+        dy = (centre(m)[1] - centre(s)[1]) * H
+        # A size gap counts past 2 compare pixels too (one is 12 px of a 1080p film: b5-l's
+        # 60 px word read "0.8x as tall" off a single row).
+        dw = abs((m['x1'] - m['x0']) - (s['x1'] - s['x0'])) * 160
+        dh = abs((m['y1'] - m['y0']) - (s['y1'] - s['y0'])) * 90
+        how = [f'{r:.1f}x as {word}' for r, word, d in ((wr, 'wide', dw), (hr, 'tall', dh))
+               if not 0.85 <= r <= 1.18 and d > 2.5]
+        if abs(dx) > 0.03 * W:
+            how.append(f"{abs(dx):.0f} px {'right' if dx > 0 else 'left'}")
+        if abs(dy) > 0.03 * H:
+            how.append(f"{abs(dy):.0f} px {'lower' if dy > 0 else 'higher'}")
+        if how:
+            notes.append(f"the original's {box(s)} is {box(m)} in yours ({', '.join(how)})")
+    for q in b:
+        if not any(m is q for _, m in pairs) and q['area'] > 0.25 * b[0]['area']:
+            notes.append(f'yours also draws {box(q)}, which the original does not')
+    return (at + '; '.join(notes)) if notes else ''
+
+
 def local_defects(orig, ours, threshold=40.0, min_s=0.5):
     """Where ours shows something the original does not, or misses something it shows.
     MEASURED 2026-11-27 (l8 vs the 45 s film): the render gate (64x36, whole frame) passed
@@ -66,8 +199,9 @@ def local_defects(orig, ours, threshold=40.0, min_s=0.5):
         return np.frombuffer(r.stdout, np.uint8).reshape(-1, 90, 160).astype(np.float32)
 
     o, c = frames(orig), frames(ours)
+    size = frame_size(orig)
     n, w = min(len(o), len(c)), 3
-    worst, where, cover, shade, local = [], [], [], [], []
+    worst, where, cover, shade, local, twin = [], [], [], [], [], []
     for i in range(n):
         best = None
         for j in range(max(0, i - w), min(n, i + w + 1)):
@@ -76,12 +210,13 @@ def local_defects(orig, ours, threshold=40.0, min_s=0.5):
             if best is None or blocks.max() < best[0]:
                 k = int(blocks.argmax())
                 best = (float(blocks.max()), k, float((blocks > 10).mean()),
-                        float(c[i].mean() - o[j].mean()), float(signed.flat[k]))
+                        float(c[i].mean() - o[j].mean()), float(signed.flat[k]), j)
         worst.append(best[0])
         where.append(best[1])
         cover.append(best[2])
         shade.append(best[3])
         local.append(best[4])
+        twin.append(best[5])
     worst = np.array(worst)
 
     def region(block):
@@ -113,7 +248,16 @@ def local_defects(orig, ours, threshold=40.0, min_s=0.5):
                     wide = float(np.mean(cover[a:b])) > 0.5
                     tone = float(np.mean(shade[a:b]))
                     whole = ('darker overall' if tone < 0 else 'brighter overall') if abs(tone) > 4 else ''
-                    place = 'most of the frame (the background?)' if wide else region(where[k])
+                    # What is drawn, ours against the original's (b10-l to b14-l: the opener's
+                    # logo, too big and too early, called "the background?" five runs in a row).
+                    # At the peak and, for a long piece, at its end (the original's logo
+                    # shrinks to the left over 1-2 s; one moment does not show that).
+                    drawn = [shape_gap(o[twin[k]], c[k], size, k / 8)]
+                    if b - 1 - k >= 4:
+                        drawn.append(shape_gap(o[twin[b - 1]], c[b - 1], size, (b - 1) / 8))
+                    drawn = [x for x in drawn if x]
+                    place = ('a drawn shape, not the background' if drawn else 'most of the frame (the background?)') \
+                        if wide else region(where[k])
                     # Which way the worst block is off. MEASURED 2026-11-28 (b10-l): the word
                     # "Inspector" was a dim grey where the original's is cream for 3-11 s; told
                     # only "worst at the centre" for two hours, the teacher moved things.
@@ -123,6 +267,8 @@ def local_defects(orig, ours, threshold=40.0, min_s=0.5):
                                                   f'yours is {lit} ({abs(there):.0f} levels)' if lit else '') if x)
                     spans.append({'from_s': round(a / 8, 2), 'to_s': round(b / 8, 2), 'peak': round(float(worst[k])),
                                   'where': place + (f'; {note}' if note else '')})
+                    if drawn:
+                        spans[-1]['shapes'] = drawn
             start = None
     return {'median_block_diff': round(float(np.median(worst)), 1), 'spans': spans}
 
