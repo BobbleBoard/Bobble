@@ -39,7 +39,8 @@ describe('previewPlanFor', () => {
   });
 
   it('shows a video as moments from it, not "nothing can render"', () => {
-    for (const f of ['/a/out.mp4', '/a/clip.webm', '/a/cut.MOV']) expect(file(f).kind).toBe('video');
+    for (const f of ['/a/out.mp4', '/a/clip.webm', '/a/cut.MOV'])
+      expect(file(f).kind).toBe('video');
   });
 
   it('is honest when it cannot preview something', () => {
@@ -112,16 +113,16 @@ describe('registerPresentTool', () => {
 
   /* MEASURED: the 4B presented a diagram it had just drawn, and the preview
      handed back 1,112 tokens of the drawing's markup. */
-  it('a diagram the diagram tool drew is re-shown, with a short answer and no preview', async () => {
+  it('a diagram the diagram tool drew is opened, with a short answer and no preview', async () => {
     bridge.preview.mockClear();
     bridge.show.mockClear();
     const r = await run('/a/order-flow.svg', async () => ({ isDirectory: false }));
-    expect(bridge.show).toHaveBeenCalledWith({ path: '/a/order-flow.svg' });
+    // the user, 2026-11-29: "coordinate present is not working" — it must OPEN
+    expect(bridge.show).toHaveBeenCalledWith({ path: '/a/order-flow.svg', open: true });
     expect(bridge.preview).not.toHaveBeenCalled();
     expect(r.content).toHaveLength(1);
-    expect(r.content[0]?.text).toMatch(
-      /is a diagram the diagram tool drew — its card is already in the chat/,
-    );
+    expect(r.content[0]?.text).toMatch(/^Presented .*open beside the chat at full size/);
+    expect(r.content[0]?.text).not.toMatch(/nothing more to present/);
   });
 
   /* MEASURED (the 4B, Pythagoras): it presented its math page fifteen times running. */
@@ -139,7 +140,7 @@ describe('registerPresentTool', () => {
       p: unknown,
     ) => Promise<{ content: Array<{ type: string; text?: string }> }>;
     const r = await exec('t1', { path: '/a/proof.html' });
-    expect(bridge.show).toHaveBeenCalledWith({ path: '/a/proof.html' });
+    expect(bridge.show).toHaveBeenCalledWith({ path: '/a/proof.html', open: true });
     expect(bridge.preview).not.toHaveBeenCalled();
     expect(r.content).toHaveLength(1);
     expect(r.content[0]?.text).toMatch(/is the page the math command drew — it is already open/);
@@ -209,7 +210,7 @@ describe('registerPresentTool', () => {
     ) => Promise<{ content: Array<{ type: string; text?: string }> }>;
     const r = await exec('t', { path: 'notes/probe-note.md' });
     expect(seen).toEqual(['/work/notes/probe-note.md']);
-    expect(bridge.show).toHaveBeenLastCalledWith({ path: '/work/notes/probe-note.md' });
+    expect(bridge.show).toHaveBeenLastCalledWith({ path: '/work/notes/probe-note.md', open: true });
     // The canvas got the absolute path; the model hears it relative to the
     // working folder (the user, 2026-09-17).
     expect(r.content[0]?.text).toContain('Presented notes/probe-note.md');
@@ -239,6 +240,7 @@ describe('registerPresentTool', () => {
     expect(r.isError).not.toBe(true);
     expect(bridge.show).toHaveBeenLastCalledWith({
       path: '/home/Bobble/draw-a-bicycle/bicycle.svg',
+      open: true,
     });
     // A genuinely missing file is still missing.
     const miss = await exec('t', { path: 'draw-a-bicycle/other.svg' });

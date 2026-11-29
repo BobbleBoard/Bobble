@@ -119,7 +119,8 @@ export function previewPlanFor(target: { path: string; isDirectory: boolean }): 
   if (RENDER_EXT.has(ext)) {
     return { kind: 'render', because: 'a page — opening it and capturing what renders' };
   }
-  if (VIDEO_EXT.has(ext)) return { kind: 'video', because: `a video (${ext}) — six moments from it` };
+  if (VIDEO_EXT.has(ext))
+    return { kind: 'video', because: `a video (${ext}) — six moments from it` };
   if (RUN_EXT.has(ext)) return { kind: 'run', because: `a script (${ext}) — running it` };
   if (OFFICE_EXT.has(ext)) {
     return {
@@ -221,7 +222,13 @@ export type DiagramRenderReply =
 
 export interface PresentBridge {
   /** Show the card + open the artefact in the canvas. */
-  show(req: { path: string; note?: string }): Promise<{ ok: boolean; error?: string }>;
+  /** `open`: open it in the canvas even when it also shows inline (a diagram,
+   *  a chart): `present` is the person asking to SEE it, at full size. */
+  show(req: {
+    path: string;
+    note?: string;
+    open?: boolean;
+  }): Promise<{ ok: boolean; error?: string }>;
   /** Produce the preview the model sees. */
   preview(req: {
     path: string;
@@ -422,6 +429,7 @@ export function registerPresentTool(pi: ExtensionAPI, deps: PresentToolDeps): vo
       const shown = await deps.bridge.show({
         path: resolved,
         ...(note !== undefined ? { note } : {}),
+        open: true,
       });
       /*
        * A DIAGRAM IS ALREADY IN FRONT OF THE USER. MEASURED, the research's flow
@@ -430,7 +438,12 @@ export function registerPresentTool(pi: ExtensionAPI, deps: PresentToolDeps): vo
        * tool's own "do not present it again") — and the preview handed back
        * the drawing's markup, 1,112 tokens of paths the model cannot read, into
        * a request that had nothing else to do. Its sidecar (diagram-tool.ts's
-       * .diagram.json) marks one; the card is re-shown, and the answer is short.
+       * .diagram.json) marks one; the answer is short and carries no markup.
+       *
+       * But presenting it OPENS it (the user, 2026-11-29: "coordinate present is
+       * not working" — they asked for it, and the answer was "there was nothing
+       * more to present" while nothing opened: a diagram showed only as a
+       * second card in the thread). `open: true` above puts it in the canvas.
        */
       if (!info.isDirectory && /\.svg$/i.test(resolved)) {
         const sidecar = await deps.stat(resolved.replace(/\.svg$/i, '.diagram.json'));
@@ -440,7 +453,7 @@ export function registerPresentTool(pi: ExtensionAPI, deps: PresentToolDeps): vo
               {
                 type: 'text',
                 text:
-                  `${pathForModel(resolved, deps.resolvePath?.('.'))} is a diagram the diagram tool drew — its card is already in the chat, so there was nothing more to present. ` +
+                  `Presented ${pathForModel(resolved, deps.resolvePath?.('.'))}: it is open beside the chat at full size${shown.ok ? '' : ` (the canvas could not open it: ${shown.error ?? 'unknown'})`}. It is the diagram the diagram tool drew, so you have seen it already when it was drawn. ` +
                   'Reply in one sentence saying what it shows; a change is diagram_edit on this file.',
               },
             ],

@@ -73,9 +73,13 @@ interface Request {
   id: number;
   token: string;
   method: string;
-  params?: { path?: string; note?: string; kind?: string; width?: number } & Partial<
-    Omit<DiagramRenderRequest, 'title'> & { title: string }
-  >;
+  params?: {
+    path?: string;
+    note?: string;
+    kind?: string;
+    width?: number;
+    open?: boolean;
+  } & Partial<Omit<DiagramRenderRequest, 'title'> & { title: string }>;
 }
 
 /** The most pixels a `pixels` reply carries per side (a palette needs few). */
@@ -365,7 +369,17 @@ export async function videoStrip(target: string): Promise<VideoStrip | null> {
   try {
     const { stdout } = await run(
       ffprobe,
-      ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate,nb_frames:format=duration', '-of', 'json', target],
+      [
+        '-v',
+        'error',
+        '-select_streams',
+        'v:0',
+        '-show_entries',
+        'stream=width,height,r_frame_rate,nb_frames:format=duration',
+        '-of',
+        'json',
+        target,
+      ],
       { timeout: 20_000 },
     );
     const j = JSON.parse(String(stdout)) as {
@@ -375,17 +389,34 @@ export async function videoStrip(target: string): Promise<VideoStrip | null> {
     const v = j.streams?.[0];
     const seconds = Number(j.format?.duration);
     if (v?.width === undefined || v.height === undefined || !(seconds > 0)) return null;
-    const [num, den] = String(v.r_frame_rate ?? '30/1').split('/').map(Number);
+    const [num, den] = String(v.r_frame_rate ?? '30/1')
+      .split('/')
+      .map(Number);
     const fps = num !== undefined && den ? num / den : 30;
     const last = Math.max(0, (Number(v.nb_frames) || Math.floor(seconds * fps)) - 1);
     /* Evenly across, the last one ON the final frame: where a piece settles is
        what a viewer is left with, and the first frame is usually an empty plate. */
-    const frames = [0.1, 0.27, 0.44, 0.61, 0.78, 1].map((f) => Math.min(last, Math.round(f * last)));
+    const frames = [0.1, 0.27, 0.44, 0.61, 0.78, 1].map((f) =>
+      Math.min(last, Math.round(f * last)),
+    );
     const out = path.join(tmpdir(), `present-video-${randomBytes(6).toString('hex')}.png`);
     const select = frames.map((n) => `eq(n\\,${n})`).join('+');
     await run(
       ffmpeg,
-      ['-v', 'error', '-y', '-i', target, '-vf', `select=${select},scale=640:-2,tile=3x2`, '-frames:v', '1', '-vsync', '0', out],
+      [
+        '-v',
+        'error',
+        '-y',
+        '-i',
+        target,
+        '-vf',
+        `select=${select},scale=640:-2,tile=3x2`,
+        '-frames:v',
+        '1',
+        '-vsync',
+        '0',
+        out,
+      ],
       { timeout: 60_000 },
     );
     const png = (await readFile(out)).toString('base64');
@@ -456,9 +487,13 @@ export async function buildPreview(
       case 'video': {
         const st = await stat(target);
         const mb = `${(st.size / 1048576).toFixed(1)} MB`;
-        const strip = await (deps.videoStrip === undefined ? videoStrip : deps.videoStrip)?.(target);
+        const strip = await (deps.videoStrip === undefined ? videoStrip : deps.videoStrip)?.(
+          target,
+        );
         if (strip === null || strip === undefined) {
-          return { text: `${target} — ${mb}. No video decoder on this Mac, so nothing here can look inside it.` };
+          return {
+            text: `${target} — ${mb}. No video decoder on this Mac, so nothing here can look inside it.`,
+          };
         }
         return {
           imageBase64: strip.png,
@@ -634,7 +669,13 @@ async function handle(req: Request): Promise<Record<string, unknown>> {
     // The renderer renders the card — and for a chart or a small SVG, the
     // thing itself, inline (present-inline.ts); the rest opens in the canvas.
     const inline = await presentInlinePayload(target);
-    events.send(wc, 'present:show', { path: target, note: req.params?.note, ...inline });
+    events.send(wc, 'present:show', {
+      path: target,
+      note: req.params?.note,
+      // `present` asks for the canvas even for what also shows inline
+      ...(req.params?.open === true ? { open: true } : {}),
+      ...inline,
+    });
     log.info('presented', {
       path: target,
       chart: inline.chart !== undefined,

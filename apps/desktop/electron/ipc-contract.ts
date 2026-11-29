@@ -1510,6 +1510,11 @@ export type AppEventMap = {
     path: string;
     note?: string;
     /**
+     * Open it in the canvas even when it also shows inline (a diagram or chart
+     * card): the `present` tool, i.e. someone asking to see it at full size.
+     */
+    open?: boolean;
+    /**
      * A chart's spec (the `<stem>.chart.json` beside a presented .svg): the
      * thread renders it as an interactive card instead of a file row, and the
      * canvas only on request. See electron/pi/present-inline.ts.

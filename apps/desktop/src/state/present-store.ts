@@ -945,6 +945,7 @@ export function connectPresent(): () => void {
 export function presentFromMain({
   path,
   note,
+  open,
   chart,
   diagram,
   svg,
@@ -952,6 +953,8 @@ export function presentFromMain({
 }: {
   path: string;
   note?: string;
+  /** `present` asked for it: open the canvas even for an inline card. */
+  open?: boolean;
   chart?: Record<string, unknown>;
   diagram?: DiagramCardPayload;
   svg?: { width: number; height: number; bytes: number; text?: string };
@@ -982,8 +985,11 @@ export function presentFromMain({
   // The canvas belongs to the chat on screen; a background chat's artefact
   // waits in its card until the user comes back to it. A chart or a small
   // SVG shows IN the thread and does not open the canvas on its own — the
-  // card's corner control moves it over when the user wants it larger.
-  if (bg === null && !isInlinePresented(record)) {
+  // card's corner control moves it over when the user wants it larger —
+  // unless `present` asked for it (`open`), which is someone asking to SEE it
+  // (the user, 2026-11-29: "coordinate present is not working" — a presented
+  // diagram only added a second card, and nothing opened).
+  if (bg === null && (open === true || !isInlinePresented(record))) {
     void openPresented(getCanvasController() as never, record);
   }
 }
