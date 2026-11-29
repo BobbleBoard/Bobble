@@ -9,9 +9,11 @@ What it does, in order:
 1. **Watertight hand-off.** TRELLIS meshes are not closed, and Hi3D reads a
    mesh's inside from its outside: on the 3090 Ti box (2026-11-22) a perfect
    TRELLIS pear came back from Hi3D with holes PUNCHED through it, and the
-   same pear made watertight first came back whole and finer. So the coarse
-   mesh is voxelised at 384 per side, filled and re-surfaced before Hi3D sees
-   it. Lossy, but Hi3D replaces the surface anyway.
+   same pear made watertight first came back whole and finer (on the Mac, a
+   jet's wings shred the same way). So the coarse mesh is voxelised at 384
+   per side, its outside flooded from the border, and the solid re-surfaced
+   smoothly before Hi3D sees it (`make_watertight`). Lossy, but Hi3D
+   replaces the surface anyway.
 2. **Hi3D v1.0** (devin-lai's MLX port) at 512 or 1024, from the cut-out
    picture the geometry stage saved. The weights are whatever variant this
    Mac was given: w8a8 (native int8 GEMMs) on the M5 family, affine int8 on
@@ -86,22 +88,58 @@ def pick_variant(model_dir: Path, chip: str) -> str:
 
 
 def make_watertight(mesh, resolution: int = WATERTIGHT_RES):
-    """Voxelise, fill the inside, re-surface: a closed manifold of the same shape.
+    """One closed, SOLID surface around the mesh — the hand-off Hi3D reads.
 
-    `fill()` only fills what the surface encloses, and a TRELLIS mesh with a
-    gap would leave its interior empty, so a hull that comes back with almost
-    no volume falls back to the original surface rather than handing Hi3D a
-    shell.
+    MEASURED 2026-11-28/29 (seal-check, hi3d-variants study): the old seal —
+    trimesh's `voxelized().fill()` then marching cubes on the binary grid —
+    never filled anything on a TRELLIS mesh. TRELLIS's surfaces have small
+    openings, the fill leaked through them, and every surface came back as a
+    hollow skin one voxel thick (a solid pear: one wall before, two after; a
+    mug wall became two skins with a gap between). Hi3D builds surface in the
+    cells of that inner skin: wood-grain rings over every smooth face of the
+    mug, on every weight variant. Without any seal, thin open sheets (a jet's
+    wings and canopy) come back shredded instead.
+
+    So: voxelise the surface, dilate it one voxel to bridge the openings, flood
+    the OUTSIDE from the grid's border, and take everything the flood did not
+    reach as solid. The surface is marching cubes over a lightly blurred copy of
+    that solid, so it carries no voxel terraces. Nothing is eroded back: a thin
+    sheet keeps at least three voxels of thickness (one voxel is 1/384 of the
+    model), which a blur would otherwise dissolve.
     """
     import numpy as np
+    import trimesh
+    from scipy import ndimage
+    from skimage.measure import marching_cubes
 
     extent = float(np.max(mesh.extents))
     pitch = extent / resolution
-    voxels = mesh.voxelized(pitch=pitch).fill()
-    closed = voxels.marching_cubes
-    # marching_cubes works in voxel index space; put it back where the voxels are.
-    closed.apply_transform(voxels.transform)
-    return closed
+    surface = mesh.voxelized(pitch=pitch)
+    pad = 3
+    shell = np.pad(np.asarray(surface.matrix, dtype=bool), pad)
+    shell = ndimage.binary_dilation(shell, iterations=1)
+    # The outside is the free space connected to the border (6-connectivity,
+    # so a diagonal pinhole does not let it in).
+    labels, _ = ndimage.label(~shell)
+    border = np.unique(
+        np.concatenate(
+            [
+                labels[0].ravel(), labels[-1].ravel(),
+                labels[:, 0].ravel(), labels[:, -1].ravel(),
+                labels[:, :, 0].ravel(), labels[:, :, -1].ravel(),
+            ]
+        )
+    )
+    outside = np.isin(labels, border[border != 0])
+    solid = ~outside
+    del labels, outside, shell
+    field = ndimage.gaussian_filter(solid.astype(np.float32), sigma=0.7)
+    verts, faces, _normals, _values = marching_cubes(field, level=0.5)
+    # Grid index → the surface voxels' own frame → world (the pad shifts it).
+    homogeneous = np.c_[verts - pad, np.ones(len(verts))]
+    world = (np.asarray(surface.transform) @ homogeneous.T).T[:, :3]
+    # skimage winds the faces with the field's rise (inward here): flip them out.
+    return trimesh.Trimesh(vertices=world, faces=faces[:, ::-1], process=False)
 
 
 def fit_to_frame(refined, coarse):
@@ -162,8 +200,8 @@ def run(args) -> None:
         progress(STAGE, "Sealing the mesh for refinement…")
         t0 = time.perf_counter()
         closed = make_watertight(coarse)
-        if closed.volume <= 0.02 * max(coarse.bounding_box.volume, 1e-12):
-            progress(STAGE, "The sealed mesh came back hollow — refining the original surface")
+        if len(closed.faces) == 0:
+            progress(STAGE, "The sealed mesh came back empty — refining the original surface")
             closed = coarse
         progress(
             STAGE,
