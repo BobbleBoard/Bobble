@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 // A machine we control: the sampler is a queue of readings.
 const readings: {
   memoryFree?: number;
+  memoryAvailable?: number;
   memoryFreeNow?: number;
   memory?: 'normal' | 'warn' | 'critical';
   swapIoPerSec?: number;
@@ -396,6 +397,36 @@ describe('admission waits out a chat model on its way in', () => {
       // A job that could never fit is still refused at once, load or not.
       loading = {};
       expect(g.admit(totalmem() / 1024 ** 3 + 1, { measuredPeak: true }).never).toBe(true);
+    } finally {
+      g.stop();
+    }
+  });
+});
+
+describe('a measured peak is admitted on what can be allocated', () => {
+  it('reads memoryAvailable, not the level that counts compressible memory as free', async () => {
+    const g = startGuardian({
+      queue: () => null,
+      mode: () => 'auto',
+      reserveGB: () => undefined,
+      announce: () => {},
+      log: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    const total = totalmem() / 1024 ** 3;
+    try {
+      // MEASURED 2026-11-29: the 9B resident and idle — level 0.80, available 0.31.
+      readings.push({ memoryFree: 0.8, memoryAvailable: 0.31 });
+      await g.refresh();
+      const beside = g.admit(0.31 * total + 1, { measuredPeak: true });
+      expect(beside.ok).toBe(false);
+      expect(g.admit(0.31 * total - 1, { measuredPeak: true }).ok).toBe(true);
+      // An estimated job still reads the level (its headroom was tuned on it).
+      expect(g.admit(1).ok).toBe(true);
+      // Where the platform cannot say what is available, the level stands in.
+      readings.push({ memoryFree: 0.8 });
+      await g.refresh();
+      expect(g.admit(0.31 * total + 1, { measuredPeak: true }).ok).toBe(true);
     } finally {
       g.stop();
     }
