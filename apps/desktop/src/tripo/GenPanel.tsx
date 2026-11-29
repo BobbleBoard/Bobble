@@ -492,6 +492,8 @@ function ModelPanel(): JSX.Element {
   const canRunReal = (inputMode === 'text' ? engineGeometry : geometryReady) === true;
   const busy = job !== null && !job.done;
   const startError = useGen3dStore((s) => s.startError);
+  /** Generate pressed, the job not started yet: the memory guard's reason. */
+  const waiting = useGen3dStore((s) => s.waiting);
   /** The first model this run needs and does not have. */
   const missingModel: Gen3dModelId = 'trellis2';
   /** Hi3D runs only on the engine's own TRELLIS path, and only when it is here. */
@@ -660,10 +662,17 @@ function ModelPanel(): JSX.Element {
             {sayIfRaw(startError, 'generate')}
           </p>
         ) : null}
+        {/* …nor does one waiting at the memory guard's door: a chat model still
+            loading, or the room it is being paused to make. */}
+        {waiting !== null && startError === null && !busy ? (
+          <p className="tp-stage-warn" data-testid="tp-waiting">
+            Waiting for memory: {waiting}
+          </p>
+        ) : null}
         {canRunReal ? (
           <GenerateButton
-            label={busy ? 'Generating…' : generateLabel}
-            disabled={busy || missingInput}
+            label={busy ? 'Generating…' : waiting !== null ? 'Waiting for memory…' : generateLabel}
+            disabled={busy || missingInput || waiting !== null}
             testid="tp-generate-btn"
             onClick={onGenerate}
           />

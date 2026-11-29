@@ -11,12 +11,14 @@ separately by an end-to-end smoke (Kokoro-82M -> real .wav), out of band.
 Run:  cd packages/gen-service/python && python3 -m unittest -v
 """
 
+import io
 import json
 import os
 import sys
 import tempfile
 import unittest
 from contextlib import contextmanager
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import worker  # noqa: E402
@@ -449,6 +451,30 @@ class BuildAudioCmdTest(unittest.TestCase):
         )
         self.assertEqual(cmd[cmd.index("--ref_audio") + 1], "/r.wav")
         self.assertNotIn("--ref_text", cmd)
+
+
+class AudioComplaintTest(unittest.TestCase):
+    """mlx-audio prints its failure and returns; the job says what it printed."""
+
+    def test_the_render_that_made_nothing_says_why(self):
+        def fake_run_module(name, run_name=None):
+            print("Error loading model: [metal::malloc] Resource limit (499000) exceeded")
+            print("Traceback (most recent call last):", file=sys.stderr)
+            print("RuntimeError: [metal::malloc] Resource limit (499000) exceeded", file=sys.stderr)
+
+        spec = {"prompt": "hello", "mlxAudioModel": "m", "audioFormat": "wav"}
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(
+            worker.runpy, "run_module", fake_run_module
+        ), mock.patch.object(worker.sys, "stderr", io.StringIO()):
+            with self.assertRaises(RuntimeError) as caught:
+                worker.synthesize_audio("j", spec, 1, 0, out)
+        self.assertIn("produced no wav output", str(caught.exception))
+        self.assertIn("Error loading model: [metal::malloc]", str(caught.exception))
+
+    def test_complaint_falls_back_to_the_traceback_line(self):
+        said = "noise\nTraceback (most recent call last):\n  File x\nValueError: bad voice\n"
+        self.assertEqual(worker.mlx_audio_complaint(said), "ValueError: bad voice")
+        self.assertEqual(worker.mlx_audio_complaint("all fine\n"), "")
 
 
 class FindAudioOutputTest(unittest.TestCase):

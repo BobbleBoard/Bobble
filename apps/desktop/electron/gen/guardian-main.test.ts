@@ -8,6 +8,7 @@
  * the chat model rather than letting the Mac hit the wall. With the guard
  * switched off, nothing is touched.
  */
+import { totalmem } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 
 // A machine we control: the sampler is a queue of readings.
@@ -355,6 +356,47 @@ describe('a chat alone is not paused', () => {
       offChat();
       pausables.resumeAll();
       kill.mockRestore();
+      g.stop();
+    }
+  });
+});
+
+describe('admission waits out a chat model on its way in', () => {
+  it('starts nothing heavy while a chat model loads or settles, then admits on the reading', async () => {
+    let loading: { settling?: boolean } | null = null;
+    const g = startGuardian({
+      queue: () => null,
+      mode: () => 'auto',
+      reserveGB: () => undefined,
+      chatLoading: () => loading,
+      announce: () => {},
+      log: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    try {
+      readings.push({ memoryFree: 0.9 });
+      await g.refresh();
+      expect(g.admit(2, { measuredPeak: true }).ok).toBe(true);
+
+      // Loading: nothing heavy, known size or not.
+      loading = {};
+      const during = g.admit(2, { measuredPeak: true });
+      expect(during.ok).toBe(false);
+      expect(during.never).toBeUndefined();
+      expect(during.reason).toMatch(/chat model is loading/);
+      expect(g.admit().ok).toBe(false);
+
+      // Landed, still settling (MLX pages its weights in after "ready").
+      loading = { settling: true };
+      expect(g.admit(2, { measuredPeak: true }).reason).toMatch(/just loaded/);
+
+      // Settled: admitted on the reading, which now holds the model.
+      loading = null;
+      expect(g.admit(2, { measuredPeak: true }).ok).toBe(true);
+      // A job that could never fit is still refused at once, load or not.
+      loading = {};
+      expect(g.admit(totalmem() / 1024 ** 3 + 1, { measuredPeak: true }).never).toBe(true);
+    } finally {
       g.stop();
     }
   });

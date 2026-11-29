@@ -96,7 +96,18 @@ export type LlmRequestBody =
    * chat model and not beside it. Refused when a request is in flight (the
    * server's /slots say so): a turn is never cut. `resume-server` respawns it.
    */
-  | { type: 'park-server'; reason?: ParkReason }
+  | {
+      type: 'park-server';
+      reason?: ParkReason;
+      /**
+       * Main has seen that nothing is using the chat model (no turn, subagent,
+       * scheduled run or prime — activity/chat-activity.ts). Trusted only when
+       * the engine itself cannot say: Kapitsa answers neither /slots nor
+       * /v1/status, so without this a park for room was refused as "busy"
+       * every time and the 27B could never make room on a 24 GB Mac.
+       */
+      idleKnown?: boolean;
+    }
   /** `onlyIf`: resume only a server parked for that reason (input wakes an idle
    *  unload, never one a running generation made room with). */
   | { type: 'resume-server'; onlyIf?: ParkReason }

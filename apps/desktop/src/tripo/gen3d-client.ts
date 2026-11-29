@@ -70,6 +70,8 @@ interface Gen3dState {
    * which is the worst possible answer.
    */
   startError: string | null;
+  /** Why Generate is waiting for memory before its job starts; null when it is not. */
+  waiting: string | null;
 
   refresh: () => Promise<void>;
   setDownloadPromptOpen: (open: boolean, focus?: Gen3dModelId | null) => void;
@@ -158,6 +160,7 @@ export const useGen3dStore = create<Gen3dState>((set, get) => ({
   downloadPromptOpen: false,
   downloadFocus: null,
   startError: null,
+  waiting: null,
 
   refresh: async () => {
     const res = await window.piDesktop.invoke('gen3d:catalog', undefined).catch(() => null);
@@ -633,6 +636,9 @@ export function ensureGen3dWired(): void {
   });
   window.piDesktop.onEvent('gen3d:catalog-changed', () => {
     void useGen3dStore.getState().refresh();
+  });
+  window.piDesktop.onEvent('gen3d:waiting', ({ reason }) => {
+    useGen3dStore.setState({ waiting: reason });
   });
 }
 

@@ -206,6 +206,18 @@ export interface GenManagerOptions {
     readonly park: () => Promise<{ ok: boolean; reason?: string }>;
     readonly resume: () => Promise<{ ok: boolean; reason?: string }>;
     readonly refresh: () => Promise<unknown>;
+    /**
+     * Heavy work OUTSIDE this queue that the same parked chat model is making
+     * room for (the 3D engine's jobs, gen3d-admission.ts): the chat does not
+     * come back under it when this queue drains.
+     */
+    readonly busy?: () => boolean;
+    /**
+     * A chat model is loading or settling (llm-main `chatLoadPending`): a job
+     * held for THAT is waiting, not short of room — the keeper is not asked to
+     * park a model that cannot be parked yet, or has only just landed.
+     */
+    readonly chatLoading?: () => boolean;
   };
   /**
    * A fresh pressure reading, awaited before a heavy job is offered to the
@@ -592,7 +604,8 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
             jobQueue.reconsider();
           },
           graceMs: 6_000,
-          busy: () => jobQueue.runningCount > 0 || jobQueue.queuedCount > 0,
+          busy: () =>
+            jobQueue.runningCount > 0 || jobQueue.queuedCount > 0 || room.busy?.() === true,
           log: (message, extra) => log.info(`make room: ${message}`, extra ?? {}),
         });
   /*
@@ -616,7 +629,7 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
   jobQueue.on((e) => {
     if (e.type === 'held') {
       noteSinks.get(e.jobId)?.(`Waiting for memory — ${e.reason}`);
-      keeper?.held(e.jobId);
+      if (room?.chatLoading?.() !== true) keeper?.held(e.jobId);
     } else if (e.type === 'status' && e.status === 'running') {
       keeper?.started(e.jobId);
       if (keeper?.parked === true) {

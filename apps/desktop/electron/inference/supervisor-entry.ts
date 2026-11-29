@@ -1483,6 +1483,7 @@ async function startMlxServer(
       launchArgs: supervisor.argv(),
       launchConfigFingerprint: launchFingerprint(server, model.id),
     };
+    await bringWeightsIn(baseUrl, repo);
     phase = 'ready';
     await writeModelsJson(
       MODELS_JSON,
@@ -2274,6 +2275,7 @@ async function startExternalEngine(
       launchArgs: supervisor.argv(),
       launchConfigFingerprint: launchFingerprint(engine, model.id),
     };
+    await bringWeightsIn(baseUrl, servedModelId);
     phase = 'ready';
     console.log(
       `[engine] ${model.id} up on ${engine} · ${profile.spec} (${baseUrl}) as ${servedModelId}`,
@@ -3693,9 +3695,10 @@ async function stopServer(): Promise<{ success: boolean }> {
  *   It has no `/slots`; asking only there read every rapid-mlx server as busy,
  *   so it could never be parked — MEASURED by the idle-unload probe: forty
  *   refusals in a row with nothing running.
- * - Anything else cannot say. A park to make room treats that as busy (parking
- *   on a guess would cut a turn); an idle park trusts main, which has already
- *   seen that no turn, run or generation is going (idle-unload.ts).
+ * - Anything else cannot say (Kapitsa among them). A park to make room treats
+ *   that as busy (parking on a guess would cut a turn) unless main has seen that
+ *   nothing is using the model (`idleKnown`); an idle park trusts main, which
+ *   has already seen that no turn, run or generation is going (idle-unload.ts).
  */
 async function serverBusy(baseUrl: string, assumeIdleWhenUnknown = false): Promise<boolean> {
   const origin = baseUrl.replace(/\/v1\/?$/, '');
@@ -3722,6 +3725,43 @@ async function serverBusy(baseUrl: string, assumeIdleWhenUnknown = false): Promi
 }
 
 /**
+ * BRING THE WEIGHTS IN BEFORE "READY". An MLX server answers its health check
+ * with its weights still on disk: they page in on the first request.
+ * MEASURED 2026-11-29 (24 GB M5 Pro, SenseNova-Loop-9B on mlx-lm): free memory
+ * sat at 79% for thirty seconds after "ready", a 3D job was admitted on that
+ * reading, and the app's warm-up then paged the 9B in beside TRELLIS — 25%
+ * free, pause/resume, and the guardian ended the 3D job. One 1-token request
+ * while the status still says `starting` makes "ready" mean resident, so the
+ * memory guard's reading (and its admission) see the model. Best effort: a
+ * refusal or a timeout only logs — the model then loads on its first request,
+ * as before.
+ */
+async function bringWeightsIn(baseUrl: string, servedModelId: string): Promise<void> {
+  const t0 = Date.now();
+  try {
+    const res = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: servedModelId,
+        messages: [{ role: 'user', content: 'hi' }],
+        max_tokens: 1,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(180_000),
+    });
+    await res.text().catch(() => '');
+    console.log(
+      `[engine] weights in for ${servedModelId} in ${Date.now() - t0} ms (${res.status})`,
+    );
+  } catch (error) {
+    console.warn(
+      `[engine] could not bring ${servedModelId}'s weights in (${String(error)}); they load on the first request`,
+    );
+  }
+}
+
+/**
  * Stop the server's process to give its memory to a generation, keeping the
  * port and the launch. See LlamaServerSupervisor.park. `bytes` is the model
  * file's size — the floor of what parking gives back, so the caller can tell
@@ -3729,6 +3769,7 @@ async function serverBusy(baseUrl: string, assumeIdleWhenUnknown = false): Promi
  */
 async function parkServer(
   why: ParkReason = 'room',
+  idleKnown = false,
 ): Promise<{ ok: boolean; reason?: string; bytes?: number }> {
   serverPacer.release();
   if (current === null) return { ok: false, reason: 'no server' };
@@ -3741,7 +3782,7 @@ async function parkServer(
     return { ok: true, bytes: current.file.bytes };
   }
   if (phase !== 'ready') return { ok: false, reason: `server is ${phase}` };
-  if (await serverBusy(current.baseUrl, why === 'idle')) {
+  if (await serverBusy(current.baseUrl, why === 'idle' || idleKnown)) {
     return { ok: false, reason: 'a request is in flight' };
   }
   parkedReason = why;
@@ -3822,7 +3863,7 @@ async function handle(req: LlmRequest): Promise<unknown> {
     case 'list-local-ggufs':
       return { files: listLocalGgufs() };
     case 'park-server':
-      return parkServer(req.reason);
+      return parkServer(req.reason, req.idleKnown === true);
     case 'resume-server':
       return resumeServer(req.onlyIf);
     case 'set-context-overrides': {
