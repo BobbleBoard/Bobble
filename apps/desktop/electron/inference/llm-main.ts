@@ -674,9 +674,9 @@ export function onInputActivity(handler: () => void): void {
 export async function parkChatModel(
   why: ParkReason = 'room',
   opts: { readonly idleKnown?: boolean } = {},
-): Promise<{ ok: boolean; reason?: string }> {
+): Promise<{ ok: boolean; reason?: string; never?: boolean }> {
   try {
-    const r = await request<{ ok: boolean; reason?: string; bytes?: number }>({
+    const r = await request<{ ok: boolean; reason?: string; bytes?: number; never?: boolean }>({
       type: 'park-server',
       reason: why,
       ...(opts.idleKnown === true ? { idleKnown: true } : {}),

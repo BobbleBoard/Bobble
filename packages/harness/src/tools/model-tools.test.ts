@@ -90,14 +90,14 @@ describe('generate_3d', () => {
     expect(call).not.toHaveBeenCalled();
   });
 
-  it('sends the prompt and the default finish over the bridge as generate_3d', async () => {
+  it('sends the prompt, the default finish and full detail over the bridge as generate_3d', async () => {
     const { pi, get } = captureTools();
     const { bridge, call } = okBridge('/w/out/fox.glb');
     registerModelTools(pi, bridge, READY);
     const res = await run(get(GENERATE_3D_TOOL), { prompt: '  a low-poly fox  ' });
     expect(call).toHaveBeenCalledWith(
       'generate_3d',
-      { prompt: 'a low-poly fox', finish: 'pbr', resolution: 'low' },
+      { prompt: 'a low-poly fox', finish: 'pbr', resolution: 'medium' },
       undefined,
     );
     expect(res.details).toEqual({ ok: true, path: '/w/out/fox.glb' });

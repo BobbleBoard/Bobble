@@ -3770,12 +3770,13 @@ async function bringWeightsIn(baseUrl: string, servedModelId: string): Promise<v
 async function parkServer(
   why: ParkReason = 'room',
   idleKnown = false,
-): Promise<{ ok: boolean; reason?: string; bytes?: number }> {
+): Promise<{ ok: boolean; reason?: string; bytes?: number; never?: boolean }> {
   serverPacer.release();
   if (current === null) return { ok: false, reason: 'no server' };
-  // Its memory is another computer's: parking here would give nothing back.
+  // Its memory is another computer's: parking here would give nothing back, now
+  // or later (`never`), so a job held for memory is not asked about again.
   if (current.model.remote !== undefined)
-    return { ok: false, reason: 'served by another computer' };
+    return { ok: false, reason: 'served by another computer', never: true };
   if (current.supervisor.parked) {
     // A generation's claim outranks an idle one: it is what decides the resume.
     if (why !== 'idle') parkedReason = why;

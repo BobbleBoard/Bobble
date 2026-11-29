@@ -740,6 +740,24 @@ class JobManager:
         if warm is not None:
             warm.kill()
 
+    def release_idle_warm(self, reason: str = "") -> bool:
+        """Drop the parked worker only if it is between jobs. True if one went.
+
+        For the app's memory guard: a picture waiting for room should not wait
+        out WARM_IDLE_SECONDS for a worker that is only being kept for a job that
+        may never come. MEASURED 2026-11-29 (a chat building assets text -> picture
+        -> 3D): each model's picture waited behind the previous model's warm
+        TRELLIS worker (~3 GB resident plus its GPU buffers) until the idle reaper
+        let it go five minutes later. A busy worker is never touched.
+        """
+        with self._warm_lock:
+            warm = self._warm
+            if warm is None or warm.busy:
+                return False
+            self._warm = None
+        warm.kill()
+        return True
+
     def _warm_reaper(self) -> None:
         """Release a warm worker that has been idle too long (gives the RAM back)."""
         while True:

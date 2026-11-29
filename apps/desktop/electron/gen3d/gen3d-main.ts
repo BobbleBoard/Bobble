@@ -918,6 +918,36 @@ export function setGen3dAdmission(
 export function gen3dHoldsRoom(): boolean {
   return admission?.busy() ?? false;
 }
+
+/**
+ * MAKE ROOM FOR A PICTURE: let the 3D engine's warm worker go now if it is
+ * idle (it keeps TRELLIS resident between jobs, then lets go after five idle
+ * minutes). MEASURED 2026-11-29, a chat making game assets text -> picture ->
+ * 3D: every model after the first waited for its own picture behind the
+ * previous model's warm worker — ~3 GB resident plus its GPU buffers — and the
+ * armoured car's picture sat "waiting for memory" for 10 minutes. The cost of
+ * letting go is one TRELLIS load on the next 3D job, paid only when a job is
+ * waiting for room. Never starts the engine just to ask; never touches a
+ * worker that is mid-job (the engine checks).
+ */
+export async function releaseIdleGen3dWorker(): Promise<boolean> {
+  const instance = sidecar;
+  if (instance === null || gen3dHoldsRoom()) return false;
+  try {
+    const res = await fetch(`${instance.baseUrl}/release-warm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) return false;
+    const body = (await res.json()) as { released?: boolean };
+    if (body.released === true) log.info('gen3d warm worker released to make room');
+    return body.released === true;
+  } catch {
+    return false;
+  }
+}
 const guardedJobs = new Map<string, () => void>();
 
 /** Rough resident footprints, GB, per sidecar op — the numbers admission is

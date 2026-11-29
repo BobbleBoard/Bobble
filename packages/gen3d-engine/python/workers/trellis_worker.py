@@ -378,6 +378,32 @@ def undo_baker_gamma(base_color_img):
     return np.clip(linear * 255.0 + 0.5, 0, 255).astype(np.uint8)
 
 
+def bake_surface(verts, faces, target: int, stage: str = "texture"):
+    """The surface the atlas is baked on: TRELLIS's mesh, cleaned the way the
+    reference export cleans it, at about `target` faces (_meshclean).
+
+    This used to be one quadric decimation of the raw surface. MEASURED
+    2026-11-29 on three chat-made assets: the tank came back in 14,020 pieces
+    (TRELLIS's own surface: 4), the soldier in 1,505, the armoured car in
+    2,706, with every pinhole of the extraction still open; in the card that
+    read as models "torn apart". Falls back to the plain decimation only if
+    the clean-up cannot run here.
+    """
+    import numpy as np
+
+    try:
+        from _meshclean import clean_decimate
+
+        v, f = clean_decimate(verts, faces, target, lambda m: progress(stage, m))
+        return np.asarray(v, dtype=np.float32), np.asarray(f, dtype=np.int64)
+    except ImportError:
+        if len(faces) <= target:
+            return verts, faces
+        import fast_simplification
+
+        return fast_simplification.simplify(verts, faces, 1.0 - target / len(faces))
+
+
 def atlas_size_for(n_faces: int, requested: int) -> int:
     """The smallest power-of-two atlas that gives each face room to breathe."""
     import math
@@ -995,21 +1021,14 @@ def texture_from_image(args) -> None:
 
     # The atlas goes on the mesh the user gave us, at the same budget the
     # generate path uses — not on the decimated copy the encoder saw.
-    bake_mesh = mesh
     budget = args.bake_faces or BAKE_FACE_BUDGET
-    if len(mesh.faces) > budget:
-        try:
-            import fast_simplification
-
-            ratio = 1.0 - (budget / len(mesh.faces))
-            bv, bf = fast_simplification.simplify(
-                np.asarray(mesh.vertices, dtype=np.float32),
-                np.asarray(mesh.faces, dtype=np.int32),
-                ratio,
-            )
-            bake_mesh = trimesh.Trimesh(bv, bf, process=False)
-        except ImportError:
-            pass
+    bv, bf = bake_surface(
+        np.asarray(mesh.vertices, dtype=np.float32),
+        np.asarray(mesh.faces, dtype=np.int64),
+        budget,
+        STAGE_TEXTURE,
+    )
+    bake_mesh = trimesh.Trimesh(bv, bf, process=False)
     # THE ATLAS MUST BE BAKED IN THE VOLUME'S OWN SPACE. `preprocess_mesh`
     # does not just normalise — it centres, scales into the unit cube AND swaps
     # axes (y = -z, z = y). The colour field comes out in THAT space, so baking
@@ -1146,18 +1165,11 @@ def bake_textures(
     if use_metal:
         try:
             progress("texture", f"Baking PBR textures via Metal ({size}px)…")
-            import fast_simplification
             import o_voxel
 
-            verts_np, faces_np = verts, faces
-            if len(faces_np) > target_faces:
-                ratio = 1.0 - (target_faces / len(faces_np))
-                simp_verts, simp_faces = fast_simplification.simplify(verts_np, faces_np, ratio)
-                simp_verts_t = torch.from_numpy(simp_verts).float()
-                simp_faces_t = torch.from_numpy(simp_faces.astype("int32"))
-            else:
-                simp_verts_t = torch.from_numpy(verts_np).float()
-                simp_faces_t = torch.from_numpy(faces_np.astype("int32"))
+            simp_verts, simp_faces = bake_surface(verts, faces, target_faces)
+            simp_verts_t = torch.from_numpy(simp_verts).float()
+            simp_faces_t = torch.from_numpy(simp_faces.astype("int32"))
             glb = o_voxel.postprocess.to_glb(
                 vertices=simp_verts_t.cpu(),
                 faces=simp_faces_t.cpu(),
@@ -1178,15 +1190,7 @@ def bake_textures(
             progress("texture", f"Metal bake failed ({err}); falling back to KDTree baker…")
 
     progress("texture", f"Baking PBR textures ({size}px)…")
-    bake_verts, bake_faces = verts, faces
-    if len(faces) > target_faces:
-        try:
-            import fast_simplification
-
-            ratio = 1.0 - (target_faces / len(faces))
-            bake_verts, bake_faces = fast_simplification.simplify(verts, faces, ratio)
-        except ImportError:
-            pass
+    bake_verts, bake_faces = bake_surface(verts, faces, target_faces)
     new_verts, new_faces, uvs, _ = uv_unwrap_padded(bake_verts, bake_faces, size)
     base_color_img, mr_img, true_cover = bake_atlas_front_facing(
         new_verts,
@@ -1380,6 +1384,116 @@ def release_pipeline_weights(pipeline) -> None:
     empty_cache()
 
 
+#: TRELLIS.2's own token cap (49,152) is a CUDA number, and for the 1024 cascade
+#: it is never applied at all: upstream only steps the resolution down for
+#: 1536. On a 24 GB Mac the 1024 shape and texture samplers' memory grows with
+#: the token count. MEASURED 2026-11-29 (MLX, bf16, seed 42): a soldier at
+#: 5,361 tokens ran with the Mac at 23% available; a tank at ~12,400 tokens
+#: took it to 15% with 11.6 GB compressed, swapped at 78k pages/s, and the
+#: memory guard killed it. Under the budget a job keeps the full 1024; over it
+#: the cascade steps down 1024 -> 896 -> 768 -> 640 until it fits.
+TOKEN_BUDGET_24GB = 8_000
+
+
+def token_budget() -> int:
+    """How many 1024-cascade tokens this Mac can sample without swapping.
+
+    PI_GEN3D_MAX_TOKENS overrides. Measured on 24 GB only; other sizes scale
+    linearly from it (not measured), and 64 GB or more gets upstream's cap.
+    """
+    override = os.environ.get("PI_GEN3D_MAX_TOKENS")
+    if override:
+        return int(override)
+    try:
+        total_gb = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024**3
+    except (ValueError, OSError):
+        return TOKEN_BUDGET_24GB
+    if total_gb >= 63:
+        return 49_152
+    return max(4_000, int(TOKEN_BUDGET_24GB * total_gb / 24))
+
+
+def install_token_budget(pipeline, budget: int) -> None:
+    """Let the 1024 cascade step its resolution down for a big subject.
+
+    Upstream's `sample_shape_slat_cascade` (TRELLIS.2, MIT, Microsoft) with one
+    change: the loop that lowers `hr_resolution` until the tokens fit stops at
+    640 instead of at 1024, so a 1024 job over the budget gets 896, 768 or 640
+    rather than a token count the Mac cannot hold. Reported as a progress line,
+    with the token count, every time.
+    """
+    import types
+
+    import torch
+    from trellis2.modules.sparse import SparseTensor
+    from trellis2.pipelines import trellis2_image_to_3d as upstream
+
+    def cascade(self, lr_cond, cond, flow_model_lr, flow_model, lr_resolution, resolution,
+                coords, sampler_params={}, max_num_tokens=49152):  # noqa: B006 — upstream's signature
+        params = {**self.shape_slat_sampler_params, **sampler_params}
+        noise = SparseTensor(
+            feats=torch.randn(coords.shape[0], flow_model_lr.in_channels).to(self.device),
+            coords=coords,
+        )
+        if self.low_vram:
+            flow_model_lr.to(self.device)
+        slat = self.shape_slat_sampler.sample(
+            flow_model_lr, noise, **lr_cond, **params, verbose=True,
+            tqdm_desc="Sampling shape SLat",
+        ).samples
+        if self.low_vram:
+            flow_model_lr.cpu()
+            upstream._free_memory()
+        std = torch.tensor(self.shape_slat_normalization["std"])[None].to(slat.device)
+        mean = torch.tensor(self.shape_slat_normalization["mean"])[None].to(slat.device)
+        slat = slat * std + mean
+
+        decoder = self.models["shape_slat_decoder"]
+        if self.low_vram:
+            decoder.to(self.device)
+            decoder.low_vram = True
+        hr_coords = decoder.upsample(slat, upsample_times=4)
+        if self.low_vram:
+            decoder.cpu()
+            decoder.low_vram = False
+            upstream._free_memory()
+        limit = min(max_num_tokens, budget)
+        hr_resolution = resolution
+        while True:
+            quant = torch.cat([
+                hr_coords[:, :1],
+                ((hr_coords[:, 1:] + 0.5) / lr_resolution * (hr_resolution // 16)).int(),
+            ], dim=1)
+            coords = quant.unique(dim=0)
+            num_tokens = int(coords.shape[0])
+            if num_tokens < limit or hr_resolution <= 640:
+                break
+            hr_resolution -= 128
+        if hr_resolution != resolution:
+            progress("geometry", f"Detail {hr_resolution} of {resolution}: {num_tokens:,} tokens "
+                                 f"(this Mac fits about {limit:,} at full detail)")
+        else:
+            progress("geometry", f"Full detail ({resolution}): {num_tokens:,} tokens")
+
+        noise = SparseTensor(
+            feats=torch.randn(coords.shape[0], flow_model.in_channels).to(self.device),
+            coords=coords,
+        )
+        if self.low_vram:
+            flow_model.to(self.device)
+        slat = self.shape_slat_sampler.sample(
+            flow_model, noise, **cond, **params, verbose=True, tqdm_desc="Sampling shape SLat",
+        ).samples
+        if self.low_vram:
+            flow_model.cpu()
+            upstream._free_memory()
+        std = torch.tensor(self.shape_slat_normalization["std"])[None].to(slat.device)
+        mean = torch.tensor(self.shape_slat_normalization["mean"])[None].to(slat.device)
+        return slat * std + mean, hr_resolution
+
+    pipeline.sample_shape_slat_cascade = types.MethodType(cascade, pipeline)
+
+
 def load_pipeline():
     """Load TRELLIS-2 — MLX when this checkout provides it, else PyTorch MPS.
 
@@ -1400,6 +1514,8 @@ def load_pipeline():
 
         pipeline = create_mlx_pipeline(weights_path=mlx_pipeline)
         quantize_flow_models(pipeline, int(os.environ.get("PI_GEN3D_DIT_BITS") or 0))
+        # Before the step wrapper below, which must wrap THIS cascade.
+        install_token_budget(pipeline, token_budget())
         free_mlx_cache_between_steps(pipeline)
         # BiRefNet ships fp16 weights while the preprocessing transform yields
         # fp32 — the conv then dies with "Input type (float) and bias type

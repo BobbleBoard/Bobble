@@ -121,10 +121,11 @@ const GenerateParams = Type.Object({
   resolution: Type.Optional(
     Type.Union([Type.Literal('low'), Type.Literal('medium'), Type.Literal('high')], {
       description:
-        'How fine the shape is. "low" (default here) fits beside the chat model on a 24 GB Mac ' +
-        'and takes a few minutes; "medium" is the 3D studio\'s default — finer, about 19 GB of ' +
-        'memory, several times longer — and may be refused when memory is short; "high" more so. ' +
-        'Only go above low when the user asks for detail.',
+        'How fine the shape is. "medium" (default) is full detail — a few minutes, and on a ' +
+        'smaller Mac a big subject is made a step coarser on its own so it fits. "low" is a ' +
+        'quick draft: about a quarter of the surface detail, so thin parts break up and small ' +
+        'holes show; use it only when the user asks for speed. "high" is finer still and may be ' +
+        'refused when memory is short.',
     }),
   ),
 });
@@ -231,11 +232,16 @@ export function registerModelTools(
       }
       const imagePath = rawImage === '' ? undefined : absolutePath(rawImage, env);
       const finish = params.finish ?? 'pbr';
-      /* LOW BY DEFAULT IN THE CHAT. MEASURED (2026-09-18, this 24 GB M5 Pro,
-         nothing else resident): the studio's medium is sized at ~19 GB and
-         the guardian refused it with 15.8 GB free; low is ~10 GB and fits
-         beside a resident chat model, which in a chat there always is. */
-      const resolution = params.resolution ?? 'low';
+      /* MEDIUM BY DEFAULT, AS IN THE STUDIO. This was low (2026-09-18: the
+         guardian refused medium at ~19 GB beside a resident chat model). Low is
+         TRELLIS at 512, and MEASURED 2026-11-29 on a chat's game assets it is
+         what the user read as models "torn apart": a soldier of 780k faces
+         against 3.2M at 1024, its rifle barrel floating free, pinholes over the
+         face and vest (deliverables/inkling-game-assets-2026-11-29). Medium is
+         affordable now: the guard parks the chat model to make room, admits the
+         1024 chain on its measured 15.2 GB peak, and the worker steps a big
+         subject down (1024 -> 768 for a tank) instead of swapping. */
+      const resolution = params.resolution ?? 'medium';
       return modelToolResult(
         GENERATE_3D_TOOL,
         'Generated 3D model saved at',

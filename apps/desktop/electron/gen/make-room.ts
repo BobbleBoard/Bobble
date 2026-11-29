@@ -36,8 +36,10 @@
  */
 
 export interface RoomDeps {
-  /** Ask the inference worker to stop the chat server's process (keeping its port). */
-  readonly park: () => Promise<{ ok: boolean; reason?: string }>;
+  /** Ask the inference worker to stop the chat server's process (keeping its port).
+   *  `never`: there is nothing here to give up, now or later (a chat model served
+   *  by another computer) — the hold is honest and the job is not asked about again. */
+  readonly park: () => Promise<{ ok: boolean; reason?: string; never?: boolean }>;
   /** Bring a parked server back on the same URL. */
   readonly resume: () => Promise<{ ok: boolean; reason?: string }>;
   /** A fresh pressure reading, then a queue pump — the held job may now fit. */
@@ -142,6 +144,17 @@ export function createRoomKeeper(deps: RoomDeps): RoomKeeper {
       .park()
       .then(async (r) => {
         if (disposed) return;
+        if (!r.ok && r.never === true) {
+          /*
+           * NEVER. SEEN 2026-11-29 (a headed run on Inkling served by the Linux
+           * box): a 3D job held for memory asked to park a chat model that lives
+           * on another computer every five seconds for its whole wait — each ask
+           * a worker round trip and a log line, none able to give back a byte.
+           */
+          hopeless.add(jobId);
+          deps.log('nothing to park here', { jobId, reason: r.reason });
+          return;
+        }
         if (!r.ok) {
           /*
            * NOT YET, NOT NEVER. `no server` used to mark the job hopeless —

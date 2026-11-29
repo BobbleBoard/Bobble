@@ -81,11 +81,42 @@ export function ModelSurface({ src, testid, view: given }: ModelSurfaceProps): J
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    // No panning and no zooming past the model: a card is a turntable, not a
-    // workspace, and a viewer you can lose the subject in is worse than a still.
-    controls.enablePan = false;
     controls.minDistance = 1.2;
     controls.maxDistance = 9;
+    /*
+     * RIGHT-DRAG PANS. The user (2026-11-29), turning a generated tank in a
+     * card: "there needs to be right click drag to pan". Pan used to be off
+     * because a viewer you can lose the subject in is worse than a still; the
+     * answer to that is a leash, not no pan: the point the camera turns about
+     * never leaves the model's own box (set once it is framed), so a pan can
+     * look at the tracks or the turret but cannot drag the tank off the card.
+     */
+    controls.enablePan = true;
+    controls.screenSpacePanning = true;
+    controls.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.PAN,
+    };
+    const panLeash = new THREE.Box3();
+    const leashed = new THREE.Vector3();
+    controls.addEventListener('change', () => {
+      if (panLeash.isEmpty()) return;
+      leashed.copy(controls.target).clamp(panLeash.min, panLeash.max);
+      if (!leashed.equals(controls.target)) {
+        // Move the camera by the same amount, so the leash stops the pan rather
+        // than turning it into a rotation about the box's edge.
+        leashed.sub(controls.target);
+        controls.target.add(leashed);
+        camera.position.add(leashed);
+      }
+      // A probe seam, like data-pd-framing: where the camera turns about now.
+      host.dataset.pdTarget = JSON.stringify(
+        [controls.target.x, controls.target.y, controls.target.z].map(
+          (n) => Math.round(n * 1000) / 1000,
+        ),
+      );
+    });
 
     // The studio's rig, minus its shadows: hemisphere fill, warm key, cool rim.
     scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, 0.5));
@@ -199,6 +230,7 @@ export function ModelSurface({ src, testid, view: given }: ModelSurfaceProps): J
          * feel like turning an object rather than swinging past one.
          */
         controls.target.set(0, half, 0);
+        panLeash.setFromObject(model);
         /*
          * Distance chosen from the frustum rather than by eye: at fov 38° the
          * visible height is 2·d·tan(19°) ≈ 0.69·d, so d ≈ 3.5 puts a 1.6-unit
