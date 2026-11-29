@@ -148,6 +148,27 @@ describe('room keeper', () => {
     expect(d.park).toHaveBeenCalledTimes(2);
   });
 
+  it('asks once when the chat model is served by another computer', async () => {
+    // Its memory is not this Mac's: there is nothing to give up, now or later.
+    const { d } = deps({
+      park: vi.fn(async () => ({ ok: false, reason: 'served by another computer', never: true })),
+    });
+    const keeper = createRoomKeeper(d);
+    keeper.held('j1');
+    await flush();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(d.park).toHaveBeenCalledTimes(1);
+    expect(keeper.parked).toBe(false);
+    expect(d.log).toHaveBeenCalledWith('nothing to park here', {
+      jobId: 'j1',
+      reason: 'served by another computer',
+    });
+    // The same job held again is not asked about again.
+    keeper.held('j1');
+    await flush();
+    expect(d.park).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps asking when there is no chat model YET, and parks it once it is there', async () => {
     // The chat model boots asynchronously at launch: the first park lands
     // before there is a server. That is "not yet", not "never".

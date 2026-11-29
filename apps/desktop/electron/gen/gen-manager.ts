@@ -107,7 +107,7 @@ import { prepareHealthAnswer, stopHealthServer } from './health-answer';
 import { createStillRenderer } from './hyperframes-still';
 import { openStillWindow } from './hyperframes-window';
 import { buildComfyImageJob, isComfyImageModel } from './image-dispatch';
-import { createRoomKeeper, type RoomKeeper } from './make-room';
+import { createRoomKeeper, type RoomDeps, type RoomKeeper } from './make-room';
 import { composeMotion } from './motion-compose';
 import { generateSvg, omniSvgFiles } from './omnisvg';
 import { omniSvgPictureBase64, vfigFigureBase64 } from './omnisvg-picture';
@@ -208,7 +208,7 @@ export interface GenManagerOptions {
    * that do not fit wait, as before.
    */
   readonly room?: {
-    readonly park: () => Promise<{ ok: boolean; reason?: string }>;
+    readonly park: RoomDeps['park'];
     readonly resume: () => Promise<{ ok: boolean; reason?: string }>;
     readonly refresh: () => Promise<unknown>;
     /**

@@ -69,6 +69,7 @@ import { genWorkerCandidates, resolveGenWorkerScript } from './gen/worker-path';
 import {
   gen3dHoldsRoom,
   registerGen3dIpc,
+  releaseIdleGen3dWorker,
   setComfy3dRunner,
   setGen3dAdmission,
   setImageRunner,
@@ -1227,6 +1228,9 @@ function registerAppIpc(): void {
        */
       freshReading: async () => {
         await stopDecisionServer().catch(() => undefined);
+        // The same for the 3D engine's idle warm worker (gen3d-main): a
+        // chain's next picture used to wait five minutes behind it.
+        await releaseIdleGen3dWorker().catch(() => false);
         return guardian.refresh();
       },
       getWindow: () => (mainWindow !== null ? mainWindow.webContents : null),

@@ -28,7 +28,7 @@
  * the machine cannot honour. The user's rule: prompt pressure, not enforcement —
  * the tool is either honestly there or honestly not.
  */
-import { homedir } from 'node:os';
+import { homedir, totalmem } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import type { AgentToolResult, ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import { Type } from '@sinclair/typebox';
@@ -94,6 +94,22 @@ function absolutePath(raw: string, env: Record<string, string | undefined>): str
     : resolve(env.BOBBLE_WORKSPACE_ROOT ?? process.cwd(), expanded);
 }
 
+/**
+ * THE CHAT'S DEFAULT DETAIL, BY MACHINE. Low is TRELLIS at 512, and MEASURED
+ * 2026-11-29 on a chat's game assets it is what the user read as models "torn
+ * apart": a soldier of 780k faces against 3.2M at 1024, its rifle barrel
+ * floating free (deliverables/inkling-game-assets-2026-11-29). But medium's job
+ * alone peaks at 12 GB (MEASURED, process tree, the same soldier), and on a
+ * 24 GB Mac with the usual apps open the guard refused it ("needs about 15.2 GB
+ * and only 7.8 GB is available") or the freeze guard killed it at macOS's
+ * memory warning — two of four runs that day. So: medium where there is room
+ * for it, low (now cleaned the way TRELLIS.2's own export cleans) below that.
+ */
+export function default3dResolution(totalBytes: number): 'low' | 'medium' {
+  return totalBytes >= 30 * 1024 ** 3 ? 'medium' : 'low';
+}
+const DEFAULT_3D_RESOLUTION = default3dResolution(totalmem());
+
 const GenerateParams = Type.Object({
   prompt: Type.Optional(
     Type.String({
@@ -121,10 +137,15 @@ const GenerateParams = Type.Object({
   resolution: Type.Optional(
     Type.Union([Type.Literal('low'), Type.Literal('medium'), Type.Literal('high')], {
       description:
-        'How fine the shape is. "low" (default here) fits beside the chat model on a 24 GB Mac ' +
-        'and takes a few minutes; "medium" is the 3D studio\'s default — finer, about 19 GB of ' +
-        'memory, several times longer — and may be refused when memory is short; "high" more so. ' +
-        'Only go above low when the user asks for detail.',
+        DEFAULT_3D_RESOLUTION === 'medium'
+          ? 'How fine the shape is. "medium" (default) is full detail, a few minutes; a big ' +
+            'subject is made a step coarser on its own so it fits. "low" is a quick draft with ' +
+            'about a quarter of the surface detail. "high" is finer still and may be refused ' +
+            'when memory is short.'
+          : 'How fine the shape is. "low" (default on this Mac) fits its memory beside everything ' +
+            'else; thin parts can break up. "medium" is full detail and needs about 12 GB free: ' +
+            'ask for it only when the user wants detail, and expect "not enough memory" with ' +
+            'other apps open. "high" more so.',
     }),
   ),
 });
@@ -231,11 +252,7 @@ export function registerModelTools(
       }
       const imagePath = rawImage === '' ? undefined : absolutePath(rawImage, env);
       const finish = params.finish ?? 'pbr';
-      /* LOW BY DEFAULT IN THE CHAT. MEASURED (2026-09-18, this 24 GB M5 Pro,
-         nothing else resident): the studio's medium is sized at ~19 GB and
-         the guardian refused it with 15.8 GB free; low is ~10 GB and fits
-         beside a resident chat model, which in a chat there always is. */
-      const resolution = params.resolution ?? 'low';
+      const resolution = params.resolution ?? DEFAULT_3D_RESOLUTION;
       return modelToolResult(
         GENERATE_3D_TOOL,
         'Generated 3D model saved at',

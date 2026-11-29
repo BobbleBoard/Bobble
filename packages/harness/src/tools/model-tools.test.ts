@@ -1,13 +1,23 @@
+import { totalmem } from 'node:os';
 import type { ExtensionAPI, ExtensionContext, ToolDefinition } from '@mariozechner/pi-coding-agent';
 import { describe, expect, it, vi } from 'vitest';
 import type { ImageBridge } from './image-bridge-client.js';
 import {
   BOBBLE_3D_READY_ENV,
+  default3dResolution,
   GENERATE_3D_TOOL,
   modelToolResult,
   REFINE_3D_TOOL,
   registerModelTools,
 } from './model-tools.js';
+
+describe('default3dResolution', () => {
+  it('is full detail with room for it, and low on a 24 GB Mac', () => {
+    expect(default3dResolution(24 * 1024 ** 3)).toBe('low');
+    expect(default3dResolution(32 * 1024 ** 3)).toBe('medium');
+    expect(default3dResolution(64 * 1024 ** 3)).toBe('medium');
+  });
+});
 
 function captureTools() {
   const tools = new Map<string, ToolDefinition>();
@@ -90,14 +100,14 @@ describe('generate_3d', () => {
     expect(call).not.toHaveBeenCalled();
   });
 
-  it('sends the prompt and the default finish over the bridge as generate_3d', async () => {
+  it("sends the prompt, the default finish and this Mac's default detail over the bridge as generate_3d", async () => {
     const { pi, get } = captureTools();
     const { bridge, call } = okBridge('/w/out/fox.glb');
     registerModelTools(pi, bridge, READY);
     const res = await run(get(GENERATE_3D_TOOL), { prompt: '  a low-poly fox  ' });
     expect(call).toHaveBeenCalledWith(
       'generate_3d',
-      { prompt: 'a low-poly fox', finish: 'pbr', resolution: 'low' },
+      { prompt: 'a low-poly fox', finish: 'pbr', resolution: default3dResolution(totalmem()) },
       undefined,
     );
     expect(res.details).toEqual({ ok: true, path: '/w/out/fox.glb' });

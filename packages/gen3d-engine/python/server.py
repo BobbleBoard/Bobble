@@ -163,6 +163,10 @@ def main() -> None:
             if self.path == "/cancel":
                 self._json(200, {"ok": jobs.cancel(body.get("jobId", ""))})
                 return
+            if self.path == "/release-warm":
+                # Another job needs the room: an idle warm worker goes now.
+                self._json(200, {"ok": True, "released": jobs.release_idle_warm("room")})
+                return
             self._json(404, {"error": "not found"})
 
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)

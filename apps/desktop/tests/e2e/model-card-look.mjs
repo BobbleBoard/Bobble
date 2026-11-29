@@ -51,7 +51,9 @@ const SOURCES = {
     (existsSync(path.join(FIXTURES, 'rigged-v-fixed.glb'))
       ? path.join(FIXTURES, 'rigged-v-fixed.glb')
       : path.join(SANDBOX, '62cbf654a14b', 'rigged.glb')),
-  parts: path.join(OLD_SANDBOX, '1b71bafc10f9', 'parts.glb'),
+  // The original segmentation was cleared from disk; PARTS_FIXTURE takes any
+  // `part_NN_*` GLB in its place.
+  parts: process.env.PARTS_FIXTURE ?? path.join(OLD_SANDBOX, '1b71bafc10f9', 'parts.glb'),
 };
 for (const [k, f] of Object.entries(SOURCES)) {
   if (!existsSync(f)) throw new Error(`fixture ${k} is missing: ${f}`);
@@ -406,6 +408,52 @@ try {
     JSON.stringify({ color: brief(colorTone), normals: brief(normalsTone), grey: brief(greyTone) }),
   );
   check(cards[0]?.shading === 'grey', `the viewport follows the strip (${cards[0]?.shading})`);
+
+  /* ── 4b. Right-drag pans, on a leash. The user (2026-11-29): "there needs to be
+     right click drag to pan". A drag moves the point the camera turns about; a
+     drag far past the model stops at the model's own box (data-pd-framing gives
+     its size), and no menu opens on the way. ── */
+  {
+    await page.locator('[data-testid="model-shading-color"]').first().click();
+    await sleep(400);
+    const host = page
+      .locator('[data-testid="media-card"][data-kind="model"] .pd-media-model-host')
+      .first();
+    const box = await host.boundingBox();
+    const target = () =>
+      host.evaluate((h) => (h.dataset.pdTarget ? JSON.parse(h.dataset.pdTarget) : null));
+    const rightDrag = async (dx, dy) => {
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down({ button: 'right' });
+      for (let i = 1; i <= 12; i++) await page.mouse.move(x + (dx * i) / 12, y + (dy * i) / 12);
+      await page.mouse.up({ button: 'right' });
+      await sleep(700); // the damping settles
+    };
+    const before = await target();
+    await clip('4b-card-before-pan', '[data-testid="media-card"][data-kind="model"]');
+    await rightDrag(70, 35);
+    const after = await target();
+    await clip('4c-card-panned', '[data-testid="media-card"][data-kind="model"]');
+    const moved = before && after ? Math.hypot(...after.map((v, i) => v - before[i])) : 0;
+    check(moved > 0.02, `a right-drag pans: the turning point moved ${moved.toFixed(3)}`);
+    await rightDrag(box.width * 3, box.height * 3);
+    const far = await target();
+    const framing = cards[0]?.framing;
+    const half = framing ? Math.max(...framing.size) * framing.k : 2;
+    const reach = far ? Math.max(...far.map((v) => Math.abs(v))) : Infinity;
+    check(
+      reach <= half + 0.05,
+      `a long pan stops at the model's box: ${reach.toFixed(3)} <= ${half.toFixed(3)}`,
+    );
+    await clip('4d-card-panned-far', '[data-testid="media-card"][data-kind="model"]');
+    const menu = await page.evaluate(
+      () => document.querySelector('[role="menu"], [data-testid="picture-menu"]') !== null,
+    );
+    check(!menu, 'no menu opened on the right-drag');
+    await page.keyboard.press('Escape');
+  }
   const dist = (a, b) =>
     a && b ? Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) : -1;
   check(
