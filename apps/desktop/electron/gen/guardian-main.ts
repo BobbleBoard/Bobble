@@ -386,7 +386,32 @@ export function startGuardian(opts: GuardianMainOptions): GuardianMain {
     admit: (footprintGB, how) => {
       const verdict = guardian.verdict();
       const measuredPeak = how?.measuredPeak === true;
-      const reserveGB = measuredPeak ? 0 : (opts.reserveGB() ?? defaultReserveGB(TOTAL_GB));
+      const reading = guardian.last();
+      /*
+       * WHICH NUMBER. Every job of known size is admitted on `memoryAvailable`
+       * (total less app + wired + compressed) where the platform says it, not
+       * on `kern.memorystatus_level`, which counts memory the kernel could
+       * compress or swap as free. MEASURED 2026-11-29 (24 GB M5 Pro,
+       * SenseNova-Loop 9B on mlx-lm resident and idle): level 80%, available
+       * 34%. A Qwen-Image 2.1 Turbo picture (7 GB → 9.05 GB with headroom, plus
+       * the 4 GB reserve) was admitted on the level beside it; the compressor
+       * grew 0.9 → 10.2 GB and the Mac wrote ~1.2 GB to swap (up to 43.6k
+       * swapouts/s). On available it is held and the idle model parked
+       * (make-room). The 3D chain's measured peak moved first (bebc06a9).
+       *
+       * The derived reserve was there because the level is optimistic, so on
+       * available it is dropped — otherwise a busy Mac with no chat model to
+       * park would hold a picture for good (11.8 GB available, 13 GB asked). A
+       * reserve the person set in Settings stays: that is their call. Where a
+       * platform cannot say what is available, the level and the reserve
+       * stand as before.
+       */
+      const onAvailable = reading?.memoryAvailable !== undefined;
+      const reserveGB = measuredPeak
+        ? 0
+        : onAvailable
+          ? (opts.reserveGB() ?? 0)
+          : (opts.reserveGB() ?? defaultReserveGB(TOTAL_GB));
       // A job that could not fit on this Mac at all is refused before any
       // reading is consulted — that answer does not depend on one.
       if (footprintGB !== undefined) {
@@ -420,23 +445,7 @@ export function startGuardian(opts: GuardianMainOptions): GuardianMain {
       if (footprintGB === undefined) {
         return verdict === 'calm' ? { ok: true } : { ok: false, reason: lastReason };
       }
-      const reading = guardian.last();
-      /*
-       * A MEASURED PEAK ASKS WHAT CAN BE ALLOCATED, so it reads `memoryAvailable`
-       * (total less app + wired + compressed), not `kern.memorystatus_level`,
-       * which counts memory the kernel could compress or swap as free.
-       * MEASURED 2026-11-29 (24 GB M5 Pro, SenseNova-Loop 9B on mlx-lm,
-       * _chat-memory-readings.mjs): with the model fully resident and idle the
-       * level read 75–80% while available read 31% (7.4 GB) — the idle model's
-       * buffers are unwired and compressible — and during a request they wire
-       * again (wired 11–14 GB). The 3D chain (8.4 GB) was admitted on the level
-       * and the guard had to pause it twice; on available it is held, the idle
-       * chat model parked (make-room), and it starts with room. The estimated
-       * jobs keep the level: their headroom and reserve were tuned against it.
-       */
-      const freeFraction = measuredPeak
-        ? (reading?.memoryAvailable ?? reading?.memoryFree)
-        : reading?.memoryFree;
+      const freeFraction = onAvailable ? reading?.memoryAvailable : reading?.memoryFree;
       const fit = fits({
         footprintGB,
         totalGB: TOTAL_GB,
