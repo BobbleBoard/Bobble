@@ -50,6 +50,13 @@ const { app, page, check, finish } = await launchApp('instant-reply', {
 
 const events = { model: MODEL, turns: [], marks: [] };
 let filmStop = null;
+/* The app's own console beside the film: a relaunch that failed says why only
+   there (SEEN: a picture held as "cannot look at pictures" with no reason). */
+const APP_LOG = path.join(OUT, 'app.log');
+writeFileSync(APP_LOG, '');
+for (const stream of [app.process().stdout, app.process().stderr]) {
+  stream?.on('data', (d) => appendFileSync(APP_LOG, d));
+}
 
 try {
   await page.waitForFunction(() => typeof window.__pi_store === 'function', undefined, {
@@ -86,11 +93,12 @@ try {
   if (bound.target === null) throw new Error(`pi lists no model under ${bound.provider}`);
   const t0 = Date.now();
   await page.waitForFunction(
-    () =>
+    (modelId) =>
       window.__llm_store?.().getState().status.serverRunning === true &&
+      window.__llm_store().getState().status.model?.id === modelId &&
       document.querySelector('[data-testid="composer-model-loading"]') === null &&
       window.__pi_store().getState().extensionStatus['harness-prefix-warm'] === 'ready',
-    undefined,
+    MODEL,
     { timeout: 300_000, polling: 250 },
   );
   console.log(`model up and warm after ${((Date.now() - t0) / 1000).toFixed(1)}s`);
@@ -194,7 +202,23 @@ try {
     await sleep(1500);
   };
 
+  /* Which server the app thinks it runs, at each send: the app also loads its
+     own default at start, and a turn that went to another model is not this
+     model's measurement (SEEN once: a picture held as "cannot look"). */
+  const serverNow = () =>
+    page.evaluate(() => {
+      const st = window.__llm_store().getState().status;
+      return {
+        model: st.model?.id ?? null,
+        provider: st.provider ?? null,
+        launchMode: st.launchMode ?? null,
+        visionReady: st.visionReady ?? null,
+        // Parked for a generation or idleness: the send waits for it to come back.
+        parked: st.parked !== undefined,
+      };
+    });
   const ask = async (label, text, before) => {
+    const server = await serverNow();
     await page.click('[data-testid="composer-input"]');
     if (before !== undefined) await before();
     events.marks.push({ what: `typing: ${label}`, at: Date.now() });
@@ -202,36 +226,91 @@ try {
     await sleep(Number(process.env.PAUSE_MS ?? 250));
     await page.keyboard.press('Enter');
     await settle();
-    events.turns.push({ label, text });
+    events.turns.push({ label, text, server, serverAfter: await serverNow() });
   };
 
-  await ask('a new chat', "What's the tallest mountain in Europe? Answer in one sentence.");
-  await ask('a follow-up', 'And how tall is it in feet?');
+  /* Which turns to film: SCENARIOS=new,follow,paste,picture,picfollow,idle (default: the typed
+     sends and the idle turn; `picture` needs a model that can see). */
+  const want = new Set((process.env.SCENARIOS ?? 'new,follow,paste,idle').split(','));
+  if (want.has('new')) {
+    await ask('a new chat', "What's the tallest mountain in Europe? Answer in one sentence.");
+  }
+  if (want.has('follow')) await ask('a follow-up', 'And how tall is it in feet?');
 
-  // A new chat with a long paste, then the question typed under it.
-  await page.click('[data-testid="new-chat"]');
-  await sleep(1800);
-  const paste = Array.from(
-    { length: 40 },
-    (_, i) =>
-      `Item ${i + 1}: the team reviewed the build for module ${(i * 7) % 13}, found ${i % 4} open issue(s), ` +
-      `agreed that the ${['parser', 'renderer', 'cache', 'scheduler'][i % 4]} owns the next step, and set the ` +
-      `follow-up for week ${1 + (i % 6)}.`,
-  ).join('\n');
-  await ask(
-    'a long paste, then a question',
-    'Summarize these notes in two sentences.',
-    async () => {
-      await app.evaluate(({ clipboard }, t) => clipboard.writeText(t), paste);
-      await page.keyboard.press('Meta+V');
-      events.marks.push({ what: `pasted ${paste.length} characters`, at: Date.now() });
-      await sleep(600);
-    },
-  );
+  if (want.has('paste')) {
+    // A new chat with a long paste, then the question typed under it.
+    await page.click('[data-testid="new-chat"]');
+    await sleep(1800);
+    const paste = Array.from(
+      { length: 40 },
+      (_, i) =>
+        `Item ${i + 1}: the team reviewed the build for module ${(i * 7) % 13}, found ${i % 4} open issue(s), ` +
+        `agreed that the ${['parser', 'renderer', 'cache', 'scheduler'][i % 4]} owns the next step, and set the ` +
+        `follow-up for week ${1 + (i % 6)}.`,
+    ).join('\n');
+    await ask(
+      'a long paste, then a question',
+      'Summarize these notes in two sentences.',
+      async () => {
+        await app.evaluate(({ clipboard }, t) => clipboard.writeText(t), paste);
+        await page.keyboard.press('Meta+V');
+        events.marks.push({ what: `pasted ${paste.length} characters`, at: Date.now() });
+        await sleep(600);
+      },
+    );
+  }
 
-  /* 4. AFTER THE MODEL WAS UNLOADED FOR IDLENESS: typing brings it back and primes
+  if (want.has('picture')) {
+    /* A PICTURE, THEN A QUESTION: the picture is primed the moment it is pasted
+       (it leads the message), so Enter reads only the words. */
+    if (want.has('new') || want.has('follow') || want.has('paste')) {
+      await page.click('[data-testid="new-chat"]');
+      await sleep(1800);
+    }
+    await ask(
+      'a picture, then a question',
+      'What colours are the boxes in this picture?',
+      async () => {
+        await app.evaluate(({ clipboard, nativeImage }) => {
+          // A plain drawing: boxes of a few colours on a light ground.
+          const w = 640;
+          const h = 420;
+          const buf = Buffer.alloc(w * h * 4);
+          const colours = [
+            [214, 64, 69],
+            [54, 120, 210],
+            [64, 170, 96],
+            [240, 180, 40],
+          ];
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const o = (y * w + x) * 4;
+              const box = Math.floor(x / 160);
+              const inBox = y > 110 && y < 310 && x % 160 > 20 && x % 160 < 140;
+              const [r, g, b] = inBox ? colours[box] : [236, 239, 243];
+              buf[o] = b;
+              buf[o + 1] = g;
+              buf[o + 2] = r;
+              buf[o + 3] = 255;
+            }
+          }
+          clipboard.writeImage(nativeImage.createFromBitmap(buf, { width: w, height: h }));
+        });
+        await page.keyboard.press('Meta+V');
+        events.marks.push({ what: 'pasted a picture', at: Date.now() });
+        await sleep(900);
+      },
+    );
+    /* And a follow-up in that chat: the history now holds the picture, so the
+       prime of the next message must carry it where the turn does. */
+    if (want.has('picfollow')) {
+      await ask('a follow-up on the picture', 'Which colour is the box on the far left?');
+    }
+  }
+
+  /* AFTER THE MODEL WAS UNLOADED FOR IDLENESS: typing brings it back and primes
      what is typed, so Enter should still find everything read. */
-  if (process.env.IDLE_SCENARIO !== '0') {
+  if (want.has('idle')) {
     const waitMs = Number(process.env.IDLE_UNLOAD_MS ?? 20000) + 6000;
     events.marks.push({ what: `idle ${Math.round(waitMs / 1000)} s`, at: Date.now() });
     await sleep(waitMs);
@@ -242,7 +321,21 @@ try {
       `after ${Math.round(waitMs / 1000)}s idle the model is ${parked ? 'unloaded' : 'still loaded'}`,
     );
     events.marks.push({ what: parked ? 'model unloaded' : 'model still loaded', at: Date.now() });
+    await page.evaluate(() => {
+      window.__parkLog = [];
+      const s = window.__llm_store();
+      const note = (st) =>
+        window.__parkLog.push({ at: Date.now(), parked: st.status.parked !== undefined });
+      note(s.getState());
+      s.subscribe(note);
+    });
     await ask('after an idle unload', 'Give me one fun fact about octopuses.');
+    const parkLog = await page.evaluate(() => window.__parkLog);
+    const back = parkLog.find((x) => !x.parked && parkLog.some((y) => y.parked && y.at < x.at));
+    events.idleBackAt = back?.at ?? null;
+    console.log(
+      `model back at ${back === undefined ? 'never (or never left)' : new Date(back.at).toISOString()}`,
+    );
   }
 
   await sleep(1000);
@@ -252,6 +345,16 @@ try {
   const probe = await page.evaluate(() => window.__probe);
   const marks = await page.evaluate(() => window.__send_marks ?? []);
   const prefillLog = await page.evaluate(() => window.__prefill_log ?? []);
+  /* The usage line is written when a reply ENDS, through the app's piped
+     stdout: wait for the last turn's (SEEN: the idle turn's came 3.8 s after
+     Enter and was read as "?"). */
+  const lastEnter = probe.enters.at(-1) ?? 0;
+  const usageAfter = (at) =>
+    (existsSync(DIAG) ? readFileSync(DIAG, 'utf8') : '').split('\n').some((l) => {
+      const m = /\[pi-diag-usage\] engine=llamacpp .* at=(\d+)/.exec(l);
+      return m !== null && Number(m[1]) >= at;
+    });
+  for (let i = 0; i < 100 && !usageAfter(lastEnter); i++) await sleep(100);
   const diag = existsSync(DIAG) ? readFileSync(DIAG, 'utf8').split('\n') : [];
   const reqs = diag
     .map((l) => {

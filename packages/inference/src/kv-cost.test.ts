@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kvCostFromMeta } from './kv-cost.js';
+import { kvCostFromMeta, needsFullWindow, withFullWindow } from './kv-cost.js';
 
 describe('kvCostFromMeta', () => {
   it('a looped model counts each pass of its looped block (Dory 1.0 4B)', () => {
@@ -96,5 +96,63 @@ describe('kvCostFromMeta', () => {
   it('says nothing when the header does not say enough', () => {
     expect(kvCostFromMeta({ 'x.block_count': 10 }, 'x')).toBeNull();
     expect(kvCostFromMeta({}, 'x')).toBeNull();
+  });
+
+  it('a window and a recurrent state in one model wants the full window (LFM3)', () => {
+    // LFM3-Omni 2B's own header: 13 convolution layers, 5 window layers, 6 full.
+    const swa = [4, 8, 12, 16, 20];
+    const meta = {
+      'lfm3.block_count': 24,
+      'lfm3.embedding_length': 2048,
+      'lfm3.attention.head_count': 16,
+      'lfm3.attention.head_count_kv': Array.from({ length: 24 }, (_, i) =>
+        i % 2 === 0 && i > 0 ? 4 : 0,
+      ),
+      'lfm3.attention.key_length': 128,
+      'lfm3.attention.value_length': 128,
+      'lfm3.attention.sliding_window': 256,
+      'lfm3.attention.sliding_window_pattern': Array.from({ length: 24 }, (_, i) =>
+        swa.includes(i) ? 1 : 0,
+      ),
+      'lfm3.context_length': 128_000,
+    };
+    const cost = kvCostFromMeta(meta, 'lfm3');
+    expect(cost).not.toBeNull();
+    if (cost === null) return;
+    expect(cost.fullLayers).toBe(6);
+    expect(cost.windowLayers).toBe(5);
+    expect(cost.recurrentLayers).toBe(13);
+    // MEASURED (llama.cpp b11960 at 8,192 cells): 96 MiB full, 7.5 MiB window, 80 MiB window at full size.
+    expect(cost.bytesPerToken * 8192).toBe(96 * 1024 * 1024);
+    expect(cost.fixedBytes).toBe(7.5 * 1024 * 1024);
+    expect(needsFullWindow(cost)).toBe(true);
+    const full = withFullWindow(cost);
+    expect((full.bytesPerToken - cost.bytesPerToken) * 8192).toBe(80 * 1024 * 1024);
+    expect(full.fixedBytes).toBe(0);
+    expect(full.fullLayers).toBe(11);
+  });
+
+  it('a window without a recurrent state, or a recurrent state without a window, does not', () => {
+    const spark = kvCostFromMeta(
+      {
+        'spark2_5.block_count': 4,
+        'spark2_5.attention.head_count_kv': 4,
+        'spark2_5.attention.key_length': 256,
+        'spark2_5.attention.sliding_window': 512,
+        'spark2_5.attention.sliding_window_pattern': [1, 1, 1, 0],
+      },
+      'spark2_5',
+    );
+    const qwen = kvCostFromMeta(
+      {
+        'qwen35.block_count': 8,
+        'qwen35.attention.head_count_kv': 4,
+        'qwen35.attention.key_length': 256,
+        'qwen35.full_attention_interval': 4,
+      },
+      'qwen35',
+    );
+    expect(spark !== null && needsFullWindow(spark)).toBe(false);
+    expect(qwen !== null && needsFullWindow(qwen)).toBe(false);
   });
 });

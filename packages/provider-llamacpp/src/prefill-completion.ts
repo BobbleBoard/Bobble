@@ -34,9 +34,11 @@
  * top of the system turn. MEASURED (Qwen 3.8 27B, 2026-10-02): a prime rendered
  * with thinking off parted from the turn right after the tool list.
  *
- * Text only by design: images are NOT primed. On the pinned llama.cpp build the
- * vision (ViT/mmproj) encode re-runs on every request — it is not cached across
- * requests — so priming an image buys no send-latency (MEASURED). Deliberately
+ * Pictures are primed too (2026-11-29): on b9934 the vision encode re-ran on
+ * every request, so priming one bought nothing; since the picture's chunk is
+ * hashed (b11960) a picture read once stays read, and it leads its message
+ * (stream.ts `picturesFirst`) so it is a fixed prefix from the moment it is
+ * attached. They go to /completion as `multimodal_data` beside the string. Deliberately
  * isolated (only global fetch, no pi runtime, no node built-ins) so it is easy to
  * update as llama.cpp's endpoints evolve. Fire-and-forget: a caller abort (the
  * attachment changed, or the turn was sent) resolves cleanly `{aborted:true}` and
@@ -117,10 +119,63 @@ export function truncateToPrefix(
   messages: ReadonlyArray<Record<string, unknown>>,
 ): string {
   const last = messages[messages.length - 1];
-  const marker = typeof last?.content === 'string' ? last.content : '';
-  if (marker.length === 0) return rendered;
-  const idx = rendered.lastIndexOf(marker);
-  return idx >= 0 ? rendered.slice(0, idx + marker.length) : rendered;
+  const content = last?.content;
+  const marker =
+    typeof content === 'string'
+      ? content
+      : Array.isArray(content)
+        ? ((content as Array<{ type?: unknown; text?: unknown }>).findLast(
+            (p) => p?.type === 'text',
+          )?.text ?? '')
+        : '';
+  if (typeof marker === 'string' && marker.length > 0) {
+    const idx = rendered.lastIndexOf(marker);
+    return idx >= 0 ? rendered.slice(0, idx + marker.length) : rendered;
+  }
+  // Pictures and no words yet: the cut goes right after the last picture.
+  if (Array.isArray(content)) {
+    let end = -1;
+    for (const m of rendered.matchAll(MEDIA_MARKER)) end = (m.index ?? 0) + m[0].length;
+    if (end >= 0) return rendered.slice(0, end);
+  }
+  return rendered;
+}
+
+/**
+ * Where llama-server's render puts a picture: `<__media__>`, or since the
+ * marker became per-server `<__media_<random>__>` (b11960). Global, for counting.
+ */
+const MEDIA_MARKER = /<__media(?:_[A-Za-z0-9]+)?__>/g;
+
+/** How many pictures a rendered prompt has a place for. Pure. */
+export function countMediaMarkers(rendered: string): number {
+  return [...rendered.matchAll(MEDIA_MARKER)].length;
+}
+
+/**
+ * The base64 of every picture in the messages, in order — what /completion's
+ * `multimodal_data` takes. Null when one is not inline data (a link, a file
+ * path): the server would have to fetch it, which only the chat endpoint does. Pure.
+ */
+export function pictureData(messages: ReadonlyArray<Record<string, unknown>>): string[] | null {
+  const out: string[] = [];
+  for (const m of messages) {
+    if (!Array.isArray(m.content)) continue;
+    for (const part of m.content as Array<{ type?: unknown; image_url?: unknown }>) {
+      if (part?.type !== 'image_url') continue;
+      const ref = part.image_url;
+      const url =
+        typeof ref === 'string'
+          ? ref
+          : typeof (ref as { url?: unknown } | undefined)?.url === 'string'
+            ? (ref as { url: string }).url
+            : '';
+      const data = /^data:[^;,]+;base64,(.+)$/s.exec(url);
+      if (data === null) return null;
+      out.push(data[1] as string);
+    }
+  }
+  return out;
 }
 
 /** True when an error is (or the signal reports) a caller-initiated abort. */
@@ -199,6 +254,18 @@ export async function prefillCompletion(
     if (tmplRes.status === 404 && opts.model !== undefined) {
       return await primeOverChat(opts, doFetch, signalInit);
     }
+    /*
+     * A PICTURE IS NOT TEXT. The render writes a marker where each picture goes;
+     * /completion reads the picture itself there when it is handed the picture's
+     * bytes beside the string (`multimodal_data`, in order). Cut where the words
+     * end, that is a true prefix of the turn with the picture in it, read once
+     * and reused (its chunk is hashed). MEASURED 2026-11-29, LFM3-Omni 2B: a
+     * prime closed as a chat message left the turn 289 of 536 tokens to read
+     * (the server keeps only a checkpoint from before the picture); this one
+     * left 19. A picture that is not inline data goes the closed way.
+     */
+    const pictures = hasPicture(messages) ? pictureData(messages) : [];
+    if (pictures === null) return await primePicturesOverChat(opts, messages, doFetch, signalInit);
     if (!tmplRes.ok) throw new Error(`prefill apply-template: server returned ${tmplRes.status}`);
     const rendered = (await tmplRes.json()) as { prompt?: unknown };
     if (typeof rendered.prompt !== 'string' || rendered.prompt.length === 0) {
@@ -208,6 +275,10 @@ export async function prefillCompletion(
       ? rendered.prompt.slice(0, Math.max(0, rendered.prompt.indexOf(PRIME_MARK)))
       : truncateToPrefix(rendered.prompt, opts.messages);
     if (rawPrefix.length === 0) throw new Error('prefill: the marker turn did not render');
+    // Every picture must have its place in the cut, or the server would pair them wrong.
+    if (pictures.length > 0 && countMediaMarkers(rawPrefix) !== pictures.length) {
+      return await primePicturesOverChat(opts, messages, doFetch, signalInit);
+    }
     tapRequest(
       {
         messages,
@@ -223,7 +294,13 @@ export async function prefillCompletion(
     const compRes = await doFetch(`${root}/completion`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ prompt: rawPrefix, cache_prompt: true, stream: false, n_predict: 1 }),
+      body: JSON.stringify({
+        prompt:
+          pictures.length > 0 ? { prompt_string: rawPrefix, multimodal_data: pictures } : rawPrefix,
+        cache_prompt: true,
+        stream: false,
+        n_predict: 1,
+      }),
       ...signalInit,
     });
     if (!compRes.ok) throw new Error(`prefill completion: server returned ${compRes.status}`);
@@ -250,6 +327,64 @@ export async function prefillCompletion(
     if (isAbort(error, opts.signal)) return { aborted: true };
     throw error;
   }
+}
+
+/** Does any message carry a picture (an OpenAI `image_url` part)? Pure. */
+export function hasPicture(messages: ReadonlyArray<Record<string, unknown>>): boolean {
+  return messages.some(
+    (m) =>
+      Array.isArray(m.content) &&
+      (m.content as Array<{ type?: unknown }>).some((p) => p?.type === 'image_url'),
+  );
+}
+
+/**
+ * A picture-carrying prime that cannot go raw (a picture that is not inline
+ * data, or a render that lost a picture's place): one token over the chat endpoint,
+ * with the same template switches the raw path renders with (the server's
+ * thinking default, every past think block kept), so the text around the
+ * picture renders as the turn renders it.
+ */
+async function primePicturesOverChat(
+  opts: PrefillCompletionOptions,
+  messages: ReadonlyArray<Record<string, unknown>>,
+  doFetch: typeof fetch,
+  signalInit: { signal?: AbortSignal },
+): Promise<PrefillCompletionResult> {
+  const body = {
+    ...(opts.model !== undefined ? { model: opts.model } : {}),
+    messages,
+    ...(opts.tools !== undefined && opts.tools.length > 0
+      ? { tools: toOpenAiTools(opts.tools) }
+      : {}),
+    max_tokens: 1,
+    stream: false,
+    temperature: 0,
+    cache_prompt: true,
+    chat_template_kwargs: {
+      preserve_thinking: true,
+      preserved_thinking: true,
+      preserve_reasoning: true,
+    },
+  };
+  tapRequest(body, 'prefill');
+  const res = await doFetch(`${opts.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    ...signalInit,
+  });
+  if (!res.ok) throw new Error(`prefill chat (picture): server returned ${res.status}`);
+  const j = (await res.json()) as {
+    timings?: { prompt_n?: number; prompt_ms?: number; cache_n?: number };
+    usage?: { prompt_tokens?: number };
+  };
+  return {
+    aborted: false,
+    ...(typeof j.usage?.prompt_tokens === 'number' ? { promptN: j.usage.prompt_tokens } : {}),
+    ...(typeof j.timings?.prompt_n === 'number' ? { processedN: j.timings.prompt_n } : {}),
+    ...(typeof j.timings?.prompt_ms === 'number' ? { processedMs: j.timings.prompt_ms } : {}),
+  };
 }
 
 /**

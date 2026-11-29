@@ -31,6 +31,10 @@ export interface KvCost {
   readonly fixedBytes: number;
   readonly fullLayers: number;
   readonly windowLayers: number;
+  /** Bytes per token the sliding-window layers would cost at full size (`--swa-full`). */
+  readonly windowBytesPerToken?: number;
+  /** Layers with no attention cache at all: a recurrent or convolution state. */
+  readonly recurrentLayers?: number;
   /** The window the model was trained for (`<arch>.context_length`), when the file says. */
   readonly trainedContext?: number;
 }
@@ -99,11 +103,20 @@ export function kvCostFromMeta(
   let fixedBytes = 0;
   let fullLayers = 0;
   let windowLayers = 0;
+  let windowBytesPerToken = 0;
+  let recurrentLayers = 0;
   for (let i = 0; i < layers; i++) {
     const h = at(kvHeads, i) ?? 0;
-    if (h <= 0) continue; // a recurrent / linear-attention layer: no growing cache
+    // A recurrent / linear-attention / convolution layer: no growing cache.
+    if (h <= 0) {
+      recurrentLayers++;
+      continue;
+    }
     // Hybrid: only every interval-th layer attends over the whole history.
-    if (interval !== undefined && interval > 1 && (i + 1) % interval !== 0) continue;
+    if (interval !== undefined && interval > 1 && (i + 1) % interval !== 0) {
+      recurrentLayers++;
+      continue;
+    }
     const headCount = at(heads, i);
     const defaultDim = embd !== undefined && headCount ? embd / headCount : 0;
     const k = at(meta[`${arch}.attention.key_length`], i) ?? defaultDim;
@@ -120,6 +133,7 @@ export function kvCostFromMeta(
           : false);
     if (sliding) {
       fixedBytes += perToken * (window + UBATCH);
+      windowBytesPerToken += perToken;
       windowLayers++;
     } else {
       bytesPerToken += perToken;
@@ -133,7 +147,42 @@ export function kvCostFromMeta(
     fixedBytes,
     fullLayers,
     windowLayers,
+    ...(windowLayers > 0 ? { windowBytesPerToken } : {}),
+    ...(recurrentLayers > 0 ? { recurrentLayers } : {}),
     ...(trained !== undefined && trained > 0 ? { trainedContext: trained } : {}),
+  };
+}
+
+/**
+ * A SLIDING WINDOW AND A RECURRENT STATE IN ONE MODEL (LFM3 and the models
+ * built on it: 13 convolution layers, 5 window layers of 256, 6 full).
+ *
+ * llama-server (b11960) keeps a slot's cache for the next request only when
+ * its oldest position is within a window of where the request parts from it.
+ * A recurrent state holds just its newest position, so for such a model the
+ * live cache NEVER qualifies, and only a checkpoint a whole window back does.
+ * MEASURED 2026-11-29, LFM3-Omni 2B: a prime that ended exactly where the turn
+ * went on still had the turn re-read everything ("forcing full prompt
+ * re-processing due to lack of cache data"), and a picture prime left 289 of
+ * 536 tokens to read. With `--swa-full` the window layers keep every position,
+ * the rule passes, and the same turn read 19 tokens in 22 ms.
+ *
+ * Not for a looped model: its window state is already hundreds of MiB (Dory).
+ */
+export function needsFullWindow(kv: KvCost): boolean {
+  return kv.windowLayers > 0 && (kv.recurrentLayers ?? 0) > 0;
+}
+
+/** The cost with the window layers kept at full size (`--swa-full`). Pure. */
+export function withFullWindow(kv: KvCost): KvCost {
+  const extra = kv.windowBytesPerToken ?? 0;
+  if (kv.windowLayers === 0 || extra === 0) return kv;
+  return {
+    ...kv,
+    bytesPerToken: kv.bytesPerToken + extra,
+    fixedBytes: 0,
+    fullLayers: kv.fullLayers + kv.windowLayers,
+    windowLayers: 0,
   };
 }
 

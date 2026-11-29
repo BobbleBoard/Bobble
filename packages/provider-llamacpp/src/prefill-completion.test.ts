@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { prefillCompletion, truncateToPrefix } from './prefill-completion.js';
+import {
+  countMediaMarkers,
+  hasPicture,
+  pictureData,
+  prefillCompletion,
+  truncateToPrefix,
+} from './prefill-completion.js';
 
 /** A fake fetch: a JSON /apply-template reply, then a JSON /completion reply. */
 function makeFetch(opts: {
@@ -201,5 +207,132 @@ describe('prefillCompletion on an engine without /apply-template (rapid-mlx)', (
         fetchImpl,
       }),
     ).rejects.toThrow(/apply-template/);
+  });
+});
+
+/* The user, 2026-11-29: files "should also be being prefilled ASAP when they are placed
+   in". A picture is not text: the raw /completion would read its marker, not the
+   picture, so a prime carrying one goes over the chat endpoint, which encodes it. */
+describe('a prime that carries a picture', () => {
+  const picture = 'data:image/png;base64,AAAA';
+  const messages = [
+    { role: 'system', content: 'SYS' },
+    {
+      role: 'user',
+      content: [
+        { type: 'image_url', image_url: { url: picture } },
+        { type: 'text', text: 'What is in' },
+      ],
+    },
+  ];
+
+  const serverWith = (render: string) => {
+    const urls: string[] = [];
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      urls.push(url);
+      bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      if (url.endsWith('/apply-template')) {
+        return { ok: true, status: 200, json: async () => ({ prompt: render }) };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          tokens_evaluated: 900,
+          usage: { prompt_tokens: 900 },
+          timings: { prompt_n: 3, prompt_ms: 12 },
+        }),
+      };
+    }) as unknown as typeof fetch;
+    return { urls, bodies, fetchImpl };
+  };
+
+  it('goes raw to /completion: the cut ends at the words, the picture rides as data', async () => {
+    // b11960 writes a per-server marker where the picture goes.
+    const { urls, bodies, fetchImpl } = serverWith(
+      '<|im_start|>system\nSYS<|im_end|>\n<|im_start|>user\n<__media_5sqXSB9q__>What is in<|im_end|>\n',
+    );
+    const r = await prefillCompletion({
+      baseUrl: 'http://127.0.0.1:8080/v1',
+      messages,
+      tools: [{ name: 'read' }],
+      fetchImpl,
+    });
+    const at = urls.findIndex((u) => u.endsWith('/completion') && !u.endsWith('/chat/completions'));
+    expect(at).toBeGreaterThan(-1);
+    expect(urls.some((u) => u.endsWith('/chat/completions'))).toBe(false);
+    const sent = bodies[at] as {
+      prompt: { prompt_string: string; multimodal_data: string[] };
+      n_predict: number;
+    };
+    expect(sent.prompt.prompt_string).toBe(
+      '<|im_start|>system\nSYS<|im_end|>\n<|im_start|>user\n<__media_5sqXSB9q__>What is in',
+    );
+    expect(sent.prompt.multimodal_data).toEqual(['AAAA']);
+    expect(sent.n_predict).toBe(1);
+    expect(r).toMatchObject({ aborted: false, promptN: 900, processedN: 3, processedMs: 12 });
+  });
+
+  it('with no words yet, the cut goes right after the picture', async () => {
+    const { urls, bodies, fetchImpl } = serverWith('U:<__media__><|im_end|>');
+    await prefillCompletion({
+      baseUrl: 'http://127.0.0.1:8080',
+      messages: [
+        { role: 'system', content: 'SYS' },
+        {
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: picture } },
+            { type: 'text', text: '' },
+          ],
+        },
+      ],
+      fetchImpl,
+    });
+    const at = urls.findIndex((u) => u.endsWith('/completion'));
+    expect((bodies[at]?.prompt as { prompt_string: string }).prompt_string).toBe('U:<__media__>');
+  });
+
+  it('a picture that is not inline data, or a render that lost its place, goes the closed way', async () => {
+    const linked = serverWith('SYS<__media__>What is in');
+    await prefillCompletion({
+      baseUrl: 'http://127.0.0.1:8080/v1',
+      messages: [
+        messages[0] as Record<string, unknown>,
+        {
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: 'https://example.com/a.png' } },
+            { type: 'text', text: 'What is in' },
+          ],
+        },
+      ],
+      fetchImpl: linked.fetchImpl,
+    });
+    expect(linked.urls.some((u) => u.endsWith('/v1/chat/completions'))).toBe(true);
+    expect(linked.urls.some((u) => /\/completion$/.test(u) && !u.includes('chat'))).toBe(false);
+
+    const lost = serverWith('SYS What is in');
+    await prefillCompletion({
+      baseUrl: 'http://127.0.0.1:8080/v1',
+      messages,
+      fetchImpl: lost.fetchImpl,
+    });
+    const chat = lost.urls.findIndex((u) => u.endsWith('/v1/chat/completions'));
+    expect(chat).toBeGreaterThan(-1);
+    const sent = lost.bodies[chat] as { messages: Array<{ content: unknown }> };
+    expect((sent.messages[1]?.content as Array<{ type: string }>)[0]?.type).toBe('image_url');
+  });
+
+  it('pictureData and countMediaMarkers', () => {
+    expect(pictureData(messages)).toEqual(['AAAA']);
+    expect(pictureData([{ role: 'user', content: 'words' }])).toEqual([]);
+    expect(countMediaMarkers('a<__media__>b<__media_x1Y2__>c')).toBe(2);
+  });
+
+  it('hasPicture tells a picture from words', () => {
+    expect(hasPicture(messages)).toBe(true);
+    expect(hasPicture([{ role: 'user', content: 'words' }])).toBe(false);
   });
 });

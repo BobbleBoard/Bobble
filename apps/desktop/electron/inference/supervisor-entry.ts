@@ -94,6 +94,7 @@ import {
   modelDir,
   modelEngine,
   modelsDir,
+  needsFullWindow,
   PINNED_LLAMACPP,
   parseArgparseHelp,
   parseLlamaHelp,
@@ -119,6 +120,7 @@ import {
   type TierPick,
   usableMemoryGB,
   variantById,
+  withFullWindow,
   writeModelsJson,
 } from '@bobble/inference';
 import {
@@ -3376,7 +3378,14 @@ async function startServerExclusive(
       acc.unifiedMemory && freeShare !== undefined ? freeShare * acc.totalRamGB : undefined;
     /* The real per-token cost, when the file says (kv-cost.ts): past 64k for a
        sliding-window or hybrid model, and an honest window for a dense one. */
-    const kv = await kvCostOfFile(modelPath);
+    const fileKv = await kvCostOfFile(modelPath);
+    /* A model with both a sliding window and a recurrent state keeps its window
+       layers at full size, or llama-server reuses nothing of its cache from one
+       request to the next and every prime is wasted (kv-cost.ts
+       needsFullWindow; MEASURED on LFM3: 289 → 19 tokens read at the turn). The
+       window is sized with that cost counted. */
+    const fullWindow = fileKv !== undefined && needsFullWindow(fileKv);
+    const kv = fullWindow ? withFullWindow(fileKv) : fileKv;
     /* The catalog's contextWindow is the window it used to launch with (32k for
        Qwen3.5 4B, trained for 262k), so it capped the override and the slider
        at the old launch size. The file's own trained window is the real limit. */
@@ -3399,7 +3408,7 @@ async function startServerExclusive(
       // eslint-disable-next-line no-console
       console.log(
         `[pi-ctx] ${model.id}: ${Math.round(kv.bytesPerToken / 1024)} KiB/token over ${kv.fullLayers} full layers` +
-          `${kv.windowLayers > 0 ? ` (+${kv.windowLayers} sliding)` : ''} → window ${contextWindow}` +
+          `${kv.windowLayers > 0 ? ` (+${kv.windowLayers} sliding)` : ''}${fullWindow ? ' (window layers at full size)' : ''} → window ${contextWindow}` +
           `${override !== undefined ? ` (chosen; auto ${auto})` : ''}, fits up to ${windowFacts.max}` +
           `${availableGB !== undefined ? `; ${availableGB.toFixed(1)} GB free now` : ''}` +
           `${swapping ? ` (swapping, ${Math.round(reading?.swapIoPerSec ?? 0)} pages/s)` : ''}`,
@@ -3510,7 +3519,7 @@ async function startServerExclusive(
      * (supervisor.ts: under ~1.5 GiB the cache falls off a cliff and every
      * follow-up re-reads).
      */
-    const cacheArgs: string[] = [];
+    const cacheArgs: string[] = fullWindow ? ['--swa-full'] : [];
     /*
      * AND THE WINDOW CHECKPOINTS. For a sliding-window model llama-server keeps
      * up to 32 copies of the window layers' state per slot (`--ctx-checkpoints`,

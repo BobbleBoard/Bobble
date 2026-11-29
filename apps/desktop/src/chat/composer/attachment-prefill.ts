@@ -24,9 +24,9 @@
  * output for the text attachments alone, so the real turn's user message begins
  * with it byte-for-byte.
  *
- * Text only: images are excluded (the vision encode re-runs per request on the
- * pinned llama.cpp build, so priming one buys no send-latency). Never while a
- * turn streams.
+ * Pictures too, since 2026-11-29: they lead the message and go to the server
+ * as data beside the rendered string (prefill-completion.ts), so a picture is
+ * read once, when it is attached. Never while a turn streams.
  *
  * AND WHAT IS TYPED, AS IT IS TYPED (2026-11-29). The user: "since prefill should
  * happen while message is being typed, and no one can type faster than the
@@ -70,9 +70,28 @@ function note(entry: Record<string, unknown>): void {
   const w = window as Window & { __prefill_log?: Record<string, unknown>[] };
   if (w.__prefill_log === undefined) w.__prefill_log = [];
   const log = w.__prefill_log;
+  /* The same skip again is one entry with a count: during a reply the effect
+     runs on every streamed token (SEEN: 38 identical skips 9 ms apart pushed
+     every prime of the turn out of the ring). */
+  const last = log.at(-1);
+  if (
+    entry.what === 'skipped' &&
+    last !== undefined &&
+    last.what === 'skipped' &&
+    last.because === entry.because
+  ) {
+    last.times = (typeof last.times === 'number' ? last.times : 1) + 1;
+    last.lastAt = Date.now();
+    return;
+  }
   log.push({ at: Date.now(), ...entry });
   if (log.length > 50) log.shift();
 }
+const NO_PICTURES = { uris: [] as readonly string[], key: '' };
+/** With a picture in the message every prime re-sends it: typed primes go less often. */
+const TYPED_DEBOUNCE_WITH_PICTURES_MS = 300;
+const TYPED_MAX_GAP_WITH_PICTURES_MS = 900;
+
 /** Small debounce to coalesce a multi-file drop into one prefill. */
 const PREFILL_DEBOUNCE_MS = 200;
 /** Typed words: primed this soon after the last key… */
@@ -291,6 +310,13 @@ export function useAttachmentPrefill(
    * alone.
    */
   draftPrefix: string = attachmentPrefix,
+  /**
+   * Pictures attached to the next message (data URIs), with a cheap key for
+   * them. They lead the message (the provider sends pictures first —
+   * provider-llamacpp picturesFirst), so they are primed the moment they are
+   * attached, as part of the base.
+   */
+  pictures: { readonly uris: readonly string[]; readonly key: string } = NO_PICTURES,
 ): {
   /**
    * Called the instant a turn is dispatched. Pass the message body that is being
@@ -505,6 +531,7 @@ export function useAttachmentPrefill(
       elsewhere,
       prefixChars: prefix.length,
       typedChars,
+      pictures: pictures.uris.length,
       historyTurns: history.length,
       focusEpoch,
       minPrefixChars: PREFILL_MIN_CHARS,
@@ -518,10 +545,11 @@ export function useAttachmentPrefill(
      * The BASE is everything a prime reads that is not the typed words: who last
      * wrote the slot, the history, the attachments. The typed words are the rest.
      */
-    const withUserNow = prefix.length >= PREFILL_MIN_CHARS || typedChars > 0;
+    const withPictures = pictures.uris.length > 0;
+    const withUserNow = prefix.length >= PREFILL_MIN_CHARS || typedChars > 0 || withPictures;
     // What the prime's user message is: the attachments (when worth it) and the words.
     const userContent = typedChars > 0 ? draftPrefix : attachmentPrefix;
-    const base = `${focusEpoch}|${freeEpoch}|${slotEpoch}|${parked ? 'p' : 'u'}|${resident === null ? 't' : 'w'}${history.length}|${prefixKey(withUserNow ? attachmentPrefix : '')}`;
+    const base = `${focusEpoch}|${freeEpoch}|${slotEpoch}|${parked ? 'p' : 'u'}|${resident === null ? 't' : 'w'}${history.length}|${prefixKey(withUserNow ? attachmentPrefix : '')}|${pictures.key}`;
     const sig = `${base}|${withUserNow ? prefixKey(userContent) : '-'}`;
     if (sig === lastSig.current) return;
     const typedNow = completed.current?.base === base;
@@ -534,9 +562,11 @@ export function useAttachmentPrefill(
     const sinceFire = Date.now() - lastFireAt.current;
     const delay = !typedNow
       ? PREFILL_DEBOUNCE_MS
-      : sinceFire >= TYPED_MAX_GAP_MS
+      : sinceFire >= (withPictures ? TYPED_MAX_GAP_WITH_PICTURES_MS : TYPED_MAX_GAP_MS)
         ? 0
-        : TYPED_DEBOUNCE_MS;
+        : withPictures
+          ? TYPED_DEBOUNCE_WITH_PICTURES_MS
+          : TYPED_DEBOUNCE_MS;
 
     const fire = (): void => {
       lastSig.current = sig;
@@ -550,7 +580,20 @@ export function useAttachmentPrefill(
         // Only when there IS one. An empty user turn would render as an empty
         // `<|im_start|>user` block that the real turn does not begin with, so
         // the primed prefix would stop being a prefix of it.
-        ...(withUserNow ? [{ role: 'user', content: userContent }] : []),
+        ...(withUserNow
+          ? [
+              {
+                role: 'user',
+                /* Pictures first, then the words — the turn's own order (picturesFirst). */
+                content: withPictures
+                  ? [
+                      ...pictures.uris.map((url) => ({ type: 'image_url', image_url: { url } })),
+                      { type: 'text', text: userContent },
+                    ]
+                  : userContent,
+              },
+            ]
+          : []),
       ];
       /*
        * WHAT THIS ACTUALLY PRIMES, MEASURED on a 40-turn chat: 9,578 tokens,
@@ -594,6 +637,7 @@ export function useAttachmentPrefill(
         typedChars,
         historyTurns: history.length,
         withUser: withUserNow,
+        pictures: pictures.uris.length,
         tools: decision.tools.length,
       });
       void window.piDesktop
@@ -661,6 +705,7 @@ export function useAttachmentPrefill(
   }, [
     attachmentPrefix,
     draftPrefix,
+    pictures,
     system,
     toolsJson,
     residentWire,

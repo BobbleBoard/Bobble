@@ -290,12 +290,30 @@ export function unviewableImageNote(reason?: BlindReason): string {
   return blindNote(reason);
 }
 
+/**
+ * A person's message reaches the model PICTURES FIRST, then words.
+ *
+ * pi builds a prompt as `[text, ...images]`, so everything typed sat in front of
+ * the picture, and a picture could only be read once the message was final: any
+ * word added or changed moved the picture's place in the prompt and it was
+ * encoded and read again. The user (2026-11-29): "files and such should also be
+ * being prefilled ASAP when they are placed in and they should take priority
+ * since they can always go at the start of the input." With the picture first
+ * it is a fixed prefix the moment it is attached (the composer primes it then,
+ * attachment-prefill.ts), and the words after it are all that is left at Enter.
+ * It is also the order vision models are trained on. Every user message is
+ * shaped this way — history included — so the prompt cache stays whole. Pure.
+ */
+export function picturesFirst<T extends { type: string }>(parts: readonly T[]): T[] {
+  return [...parts.filter((p) => p.type === 'image'), ...parts.filter((p) => p.type !== 'image')];
+}
+
 function contentToOAI(
   content: string | (TextContent | ImageContent)[],
 ): string | Array<Record<string, unknown>> {
   if (typeof content === 'string') return content;
   const vision = visionState();
-  return content.map((part) => {
+  return picturesFirst(content).map((part) => {
     if (part.type === 'text') return { type: 'text', text: part.text };
     // A blind server gets an explanation instead of tokens it cannot decode.
     if (!vision.canSee) return { type: 'text', text: unviewableImageNote(vision.reason) };

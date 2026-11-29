@@ -83,6 +83,12 @@ describe('prefillDecision', () => {
     expect(prefillDecision({ ...empty, typedChars: 1 })).toMatchObject({ prime: true });
   });
 
+  it('primes an empty chat once a picture is attached', () => {
+    expect(prefillDecision({ ...base, historyTurns: 0, pictures: 1 })).toMatchObject({
+      prime: true,
+    });
+  });
+
   it('primes for a big attachment even with no history', () => {
     const empty = { ...base, historyTurns: 0 };
     expect(prefillDecision({ ...empty, prefixChars: 399 })).toMatchObject({ prime: false });

@@ -51,6 +51,8 @@ export interface PrefillInputs {
   readonly prefixChars: number;
   /** Characters typed so far (the draft after the attachments; 0 when empty). */
   readonly typedChars?: number;
+  /** Pictures attached to the next message (they lead it, so they prime first). */
+  readonly pictures?: number;
   /** Turns already in the conversation. */
   readonly historyTurns: number;
   /** How many times the window has come back into view. */
@@ -141,7 +143,8 @@ export function prefillDecision(input: PrefillInputs): PrefillDecision {
   const worth =
     input.prefixChars >= input.minPrefixChars ||
     input.historyTurns > 0 ||
-    (input.typedChars ?? 0) > 0;
+    (input.typedChars ?? 0) > 0 ||
+    (input.pictures ?? 0) > 0;
   if (!worth) return { prime: false, because: "an empty chat is the warm-up's job" };
   return { prime: true, tools };
 }

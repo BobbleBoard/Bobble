@@ -62,7 +62,7 @@ import { ComposerPill } from './ComposerPill';
 import { AttachmentCard } from './composer/AttachmentCard';
 import { type AcItem, Autocomplete } from './composer/Autocomplete';
 import { type ActivatableConnector, buildAgentMessage } from './composer/agent-message';
-import { PREFILL_MIN_CHARS, useAttachmentPrefill } from './composer/attachment-prefill';
+import { PREFILL_MIN_CHARS, prefixKey, useAttachmentPrefill } from './composer/attachment-prefill';
 import {
   EMPTY_SELECTION,
   pruneSelection,
@@ -632,6 +632,16 @@ export function ChatComposer({
    * so a draft with it would stop being a prefix the moment one more word came).
    * A shell line (`!…`) never reaches the model, so it is not primed.
    */
+  /* …and the pictures, which lead the message (provider picturesFirst): primed the
+     moment they are attached. The key is computed once per change of attachments,
+     not per keystroke — a picture's data URI can be megabytes. */
+  const primedPictures = useMemo(() => {
+    const uris = attachments
+      .filter((a) => a.kind === 'image')
+      .map((a) => a.dataUri)
+      .filter((u): u is string => u?.startsWith('data:image/') === true);
+    return { uris, key: uris.map(prefixKey).join(',') };
+  }, [attachments]);
   const typedForPrime = bashMode ? '' : text.trim();
   const draftPrefix =
     typedForPrime.length > 0
@@ -651,6 +661,7 @@ export function ChatComposer({
     // The same test submit() routes a follow-up to the CEO by.
     onCorpFollowUp !== undefined && productionHarnessEnabled() && corpTaskId !== null,
     draftPrefix,
+    primedPictures,
   );
   /*
    * ...and SAY SO when it takes long enough to matter. The user's rule for all of
@@ -666,7 +677,11 @@ export function ChatComposer({
    */
   const prefillingIds = prefillInFlight
     ? attachments
-        .filter((a) => a.kind === 'text' && (a.text ?? '').length >= PREFILL_MIN_CHARS)
+        .filter(
+          (a) =>
+            (a.kind === 'text' && (a.text ?? '').length >= PREFILL_MIN_CHARS) ||
+            (a.kind === 'image' && (a.dataUri ?? '').startsWith('data:image/')),
+        )
         .map((a) => a.id)
     : [];
 

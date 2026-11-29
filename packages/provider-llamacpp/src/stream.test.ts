@@ -17,6 +17,7 @@ import {
   contextHasImage,
   createLlamaCppStream,
   type LlamaCppTimings,
+  picturesFirst,
   promptProgressFraction,
   serverCanSeeImages,
   unviewableImageNote,
@@ -1434,5 +1435,29 @@ describe('the thinking cap on every reasoning request', () => {
     const body = buildChatCompletionsRequest(makeModel(), ctx) as Record<string, unknown>;
     expect(typeof body.thinking_budget_tokens).toBe('number');
     expect(body.reasoning_budget_message).toBe(REASONING_BUDGET_MESSAGE);
+  });
+});
+
+/* The user, 2026-11-29: files "should take priority since they can always go at the
+   start of the input". pi builds [text, ...images]; the model gets pictures first, so
+   a picture is a fixed prefix the moment it is attached. */
+describe('picturesFirst', () => {
+  it('puts every picture before the words, each group in its own order', () => {
+    const parts = [
+      { type: 'text', text: 'what is this?' },
+      { type: 'image', data: 'A', mimeType: 'image/png' },
+      { type: 'image', data: 'B', mimeType: 'image/png' },
+      { type: 'text', text: '\n\n[folder note]' },
+    ];
+    expect(picturesFirst(parts).map((p) => (p.type === 'image' ? p.data : p.text))).toEqual([
+      'A',
+      'B',
+      'what is this?',
+      '\n\n[folder note]',
+    ]);
+  });
+  it('leaves words alone', () => {
+    const parts = [{ type: 'text', text: 'hi' }];
+    expect(picturesFirst(parts)).toEqual(parts);
   });
 });
