@@ -64,6 +64,7 @@ import {
 import type { GenModulesManager } from './gen/gen-modules';
 import { createGenModules } from './gen/gen-modules-main';
 import { pausables, startGuardian } from './gen/guardian-main';
+import { HF_NO_SHARED_BLOBS } from './gen/worker-hf';
 import { genWorkerCandidates, resolveGenWorkerScript } from './gen/worker-path';
 import {
   gen3dHoldsRoom,
@@ -149,6 +150,15 @@ const DIST_RENDERER = path.join(__dirname, '../dist');
 
 const log = createLogger('desktop:main');
 const events = createIpcEventSender<AppEventMap>();
+
+/*
+ * Every repo a Python of ours downloads holds its own files: huggingface_hub
+ * 1.x's shared blob store links repos to one hub-wide copy, and those links
+ * point at nothing once the library moves a repo onto a shelf (worker-hf.ts,
+ * storage/repo-links.ts). Set before anything is spawned, so the 3D engine,
+ * dictation and the chat engines inherit it with the rest of the environment.
+ */
+for (const [k, v] of Object.entries(HF_NO_SHARED_BLOBS)) process.env[k] ??= v;
 
 /*
  * HEADED, BUT NOT IN YOUR FACE (the user: "is it possible for you to open the app in

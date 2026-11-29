@@ -44,10 +44,13 @@ import { readSettings, writeSettingsPatch } from '../settings/settings-main';
 import { relinkAtBoot } from './hub-relink';
 import {
   applyLibraryMigration,
+  type MigrationMove,
   type MigrationResult,
   planLibraryMigration,
   snapshotLegacy,
+  splitSelfContained,
 } from './library-migration';
+import { materializeOutsideLinks, outsideLinks, repairShelvedHubLinks } from './repo-links';
 import type {
   StorageEventMap,
   StorageInvokeMap,
@@ -150,6 +153,68 @@ export function holdHubRepos(repos: readonly string[]): () => void {
  * to be off: PI_E2E (unless the probe explicitly opts in), and a library root
  * anywhere under the system temp dir.
  */
+let repairedAtBoot = false;
+
+/** The boot pass of repo-links.ts, logged; never throws. */
+async function repairAtBoot(hub: string, skip: ReadonlySet<string>): Promise<void> {
+  try {
+    const outcomes = await repairShelvedHubLinks(hub, {
+      skip: (entry) => {
+        const repo = repoFromHubEntry(entry);
+        return (repo !== null && skip.has(repo)) || (repo !== null && busyHubRepos.has(repo));
+      },
+    });
+    for (const o of outcomes) {
+      log.info('shelved repo made self-contained', {
+        entry: o.entry,
+        cloned: o.cloned.length,
+        dropped: o.dropped.length,
+        failed: o.failed.length,
+      });
+      for (const f of o.failed) log.warn('link not made real', { link: f.link, why: f.reason });
+    }
+  } catch (err) {
+    log.warn('shelved-repo link repair failed', { error: String(err) });
+  }
+}
+
+/**
+ * The moves the migration held back: each repo's outside links are made real
+ * where it stands (its links still work there), then it moves like any other.
+ * Held meanwhile, so a migration started by a job's end leaves it alone. One
+ * whose links could not all be made real stays in the hub, working.
+ */
+async function moveOnceSelfContained(moves: readonly MigrationMove[]): Promise<void> {
+  for (const move of moves) {
+    const repo = repoFromHubEntry(path.basename(move.from));
+    const release = holdHubRepos(repo === null ? [] : [repo]);
+    try {
+      const made = await materializeOutsideLinks(move.from);
+      if (made.failed.length > 0) {
+        log.warn('repo left in the hub: some links could not be made real', {
+          from: move.from,
+          failed: made.failed,
+        });
+        continue;
+      }
+      const result = applyLibraryMigration({ moves: [move], unsorted: [] });
+      for (const m of result.moved)
+        log.info('moved', {
+          from: m.from,
+          to: m.to,
+          cloned: made.cloned.length,
+          dropped: made.dropped.length,
+        });
+      for (const sk of result.skipped)
+        if (sk.why !== 'gone') log.warn('not moved', { from: sk.move.from, why: sk.why });
+    } catch (err) {
+      log.warn('repo not moved', { from: move.from, error: String(err) });
+    } finally {
+      release();
+    }
+  }
+}
+
 export function runLibraryMigration(opts: { readonly skipRepos?: readonly string[] } = {}): void {
   const lib = libraryRoot();
   // The explicit opt-in is for a probe whose cache AND library are both
@@ -197,9 +262,18 @@ export function runLibraryMigration(opts: { readonly skipRepos?: readonly string
             return !skip.has(repo);
           }),
         };
-  const plan = planLibraryMigration(snap);
+  const planned = planLibraryMigration(snap);
   // The inverse: a 3D cache that lost its links gets them back (hub-relink.ts).
   relinkAtBoot(cache, lib, skip, log);
+  // Once per launch: a repo moved before its links were made real gets them
+  // now, from the store still in the hub (repo-links.ts).
+  if (!repairedAtBoot) {
+    repairedAtBoot = true;
+    void repairAtBoot(path.join(cache, 'gen3d', 'hf', 'hub'), skip);
+  }
+  // A hub repo whose links leave it moves only once they are real files.
+  const { now: plan, later } = splitSelfContained(planned, (dir) => outsideLinks(dir).length > 0);
+  if (later.length > 0) void moveOnceSelfContained(later);
   if (plan.moves.length === 0) return;
   const result = applyLibraryMigration(plan);
   lastMigration = { ...result, ranAt: new Date().toISOString(), unsorted: plan.unsorted };

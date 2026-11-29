@@ -404,6 +404,21 @@ const realFs = {
   },
 };
 
+/**
+ * Which moves go now and which wait. A hub repo whose links leave it
+ * (huggingface_hub 1.x's shared blob store, repo-links.ts) would be broken by
+ * the rename, so it stays where its links work until they are real files;
+ * everything else moves now, as before. Pure: `hasOutsideLinks` is the walk.
+ */
+export function splitSelfContained(
+  plan: MigrationPlan,
+  hasOutsideLinks: (dir: string) => boolean,
+): { readonly now: MigrationPlan; readonly later: readonly MigrationMove[] } {
+  const later = plan.moves.filter((m) => m.kind === 'hub' && hasOutsideLinks(m.from));
+  if (later.length === 0) return { now: plan, later };
+  return { now: { ...plan, moves: plan.moves.filter((m) => !later.includes(m)) }, later };
+}
+
 /** The hub-cache spelling a repo will have once adopted, for callers that link new downloads. */
 export function hubLinkFor(cacheRoot: string, repo: string): string {
   return join(cacheRoot, 'gen3d', 'hf', 'hub', hubEntryName(repo));
