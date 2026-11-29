@@ -212,13 +212,22 @@ function resumeAll(why) {
    guard restarted (SIGTERM) while it held a film run's app and its render workers paused,
    and they stayed frozen in state T until resumed by hand; the new guard knew nothing of
    them. */
-for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+for (const sig of ['SIGTERM', 'SIGINT']) {
   process.on(sig, () => {
+    say(`STOP ${sig}`);
     resumeAll(`the guard is stopping (${sig})`);
     process.exit(0);
   });
 }
+/* A HANG-UP DOES NOT STOP THE GUARD. MEASURED 2026-11-28 16:01 PST: the guard, started
+   with nohup, went silent the moment the lid opened after a clamshell sleep and stayed
+   down for nine hours with nothing in its log. A handler for SIGHUP replaces nohup's
+   "ignore", so the hang-up of the shell that started it ended it; and with nothing
+   paused, its stop wrote no line. It is logged and ignored now, and every stop says so. */
+process.on('SIGHUP', () => say('SIGHUP ignored (the guard keeps running)'));
+process.on('exit', (code) => say(`EXIT code ${code}`));
 process.on('uncaughtException', (e) => {
+  say(`FAILED ${e?.stack ?? e}`);
   resumeAll(`the guard failed (${e?.message ?? e})`);
   process.exit(1);
 });
