@@ -4,7 +4,7 @@
  * again. These are the four cases that decide it.
  */
 import { describe, expect, it } from 'vitest';
-import { abortsOnSend } from './attachment-prefill';
+import { abortsOnSend, prefixKey } from './attachment-prefill';
 
 const PREFIX = 'Attached file `notes.txt`:\n```\nhello\n```';
 
@@ -32,6 +32,29 @@ describe('abortsOnSend', () => {
     expect(abortsOnSend({ prefix: PREFIX, turns: 0 }, undefined, 0)).toBe(true);
   });
 
+  /* The user, 2026-11-29: the draft is primed as it is typed. A prime that only adds
+   * words is dropped at Enter — the turn reads those few tokens as fast itself, and
+   * waiting on one is waiting for nothing. */
+  it('drops a prime that only adds typed words', () => {
+    expect(
+      abortsOnSend(
+        { prefix: `${PREFIX}\n\nwhat is`, turns: 0, kind: 'typed' },
+        { body: `${PREFIX}\n\nwhat is this?` },
+        0,
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps a base prime that already carries some of the words', () => {
+    expect(
+      abortsOnSend(
+        { prefix: `${PREFIX}\n\nwhat is`, turns: 0, kind: 'base' },
+        { body: `${PREFIX}\n\nwhat is this?` },
+        0,
+      ),
+    ).toBe(false);
+  });
+
   it('is a no-op decision when nothing is priming', () => {
     expect(abortsOnSend(null, { body: PREFIX }, 0)).toBe(true);
   });
@@ -52,5 +75,13 @@ describe('a superseded prime cannot clear its replacement', () => {
     expect(abortsOnSend(live, { body: `${PREFIX}\n\nhi` }, 0)).toBe(false);
     // What the old code left behind, and what it cost:
     expect(abortsOnSend(null, { body: `${PREFIX}\n\nhi` }, 0)).toBe(true);
+  });
+});
+
+describe('prefixKey', () => {
+  it('tells apart prefixes of the same length', () => {
+    expect(prefixKey('abc')).not.toBe(prefixKey('abd'));
+    expect(prefixKey('abc')).toBe(prefixKey('abc'));
+    expect(prefixKey('')).toBe(prefixKey(''));
   });
 });

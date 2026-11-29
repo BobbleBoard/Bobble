@@ -1,6 +1,6 @@
 /**
  * Queue drain + copy fixes (D + E).
- *   E: when a message is queued, the "Queued · Why isn't my message sending?" hint
+ *   E: when a message is queued, its own "Queued" line under the bubble (no composer hint)
  *      shows BELOW the composer (not a per-bubble "sends after this reply" line).
  *   D: a message queued behind a BACKGROUND run drains the moment that run ends —
  *      the drain is level-triggered (idle), so it no longer misses the bgRun edge.
@@ -81,12 +81,14 @@ try {
     }));
   });
 
-  // (E) The hint shows BELOW the composer; no per-bubble "sends after this reply".
-  await page.waitForSelector('[data-testid="composer-queued-hint"]', { timeout: 8000 });
-  const hintText = await page.textContent('[data-testid="composer-queued-hint"]');
+  // (E) The queued message says so on its own line, under its bubble; the composer's
+  // "Why isn't my message sending?" line is gone (the user, 2026-11-29).
+  await page.waitForSelector('[data-testid="queued-meta"]', { timeout: 8000 });
+  const hintText = await page.textContent('[data-testid="queued-meta"]');
+  assert(hintText.includes('Queued'), `queued line copy: ${hintText}`);
   assert(
-    hintText.includes('Queued') && hintText.includes("Why isn't my message sending?"),
-    `hint copy: ${hintText}`,
+    (await page.$('[data-testid="composer-queued-hint"]')) === null,
+    'the composer no longer carries a queued line',
   );
   const oldLine = await page.evaluate(() =>
     document.body.textContent.includes('sends after this reply'),

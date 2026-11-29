@@ -47,7 +47,7 @@ import {
   unsendLastSend,
 } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
-import { queueReasonForSend, useQueueExplainer } from '../state/running-chats';
+import { queueReasonForSend } from '../state/running-chats';
 import {
   corpForceEnabled,
   productionHarnessEnabled,
@@ -269,8 +269,6 @@ export function ChatComposer({
   const resuming = usePiStore((s) => s.resuming);
   // Whether this chat has any message waiting to send — drives the "Queued · Why
   // isn't my message sending?" hint below the input.
-  const hasQueued = usePiStore((s) => s.queuedSends.length > 0);
-  const openQueueExplainer = useQueueExplainer((s) => s.setOpen);
 
   const apiRef = useRef<ComposerEditorApi | null>(null);
   const [text, setText] = useState('');
@@ -627,6 +625,18 @@ export function ChatComposer({
   // will carry them (pi-connect pendingInstructionsPreamble): pi's copy opens
   // with that block, so the prime has to as well.
   const attachmentPrefix = `${pendingInstructionsPreamble()}${buildAgentMessage('', attachments)}`;
+  /*
+   * …AND THE WORDS, AS THEY ARE TYPED (the user, 2026-11-29: "from the second we
+   * press enter, everything is already prefilled"). The same body submit() builds,
+   * trimmed as it trims, without the connector line (that goes after the words,
+   * so a draft with it would stop being a prefix the moment one more word came).
+   * A shell line (`!…`) never reaches the model, so it is not primed.
+   */
+  const typedForPrime = bashMode ? '' : text.trim();
+  const draftPrefix =
+    typedForPrime.length > 0
+      ? `${pendingInstructionsPreamble()}${buildAgentMessage(typedForPrime, attachments)}`
+      : attachmentPrefix;
   /** The shape `buildAgentMessage` needs — slug + name, nothing about the UI. */
   const activatable: ActivatableConnector[] = useMemo(
     () => installedConnectors.map((c) => ({ slug: c.slug, name: c.name })),
@@ -640,6 +650,7 @@ export function ChatComposer({
     attachmentPrefix,
     // The same test submit() routes a follow-up to the CEO by.
     onCorpFollowUp !== undefined && productionHarnessEnabled() && corpTaskId !== null,
+    draftPrefix,
   );
   /*
    * ...and SAY SO when it takes long enough to matter. The user's rule for all of
@@ -1840,24 +1851,10 @@ export function ChatComposer({
         </div>
       </div>
 
-      {/* The user: when a message is queued, a small line UNDER the input — a plain
-          "Queued" prefix + the blue explainer link (no per-bubble reason text). */}
-      {hasQueued ? (
-        <div
-          className="mt-1.5 flex items-center gap-1.5 px-1 text-caption"
-          data-testid="composer-queued-hint"
-        >
-          <span className="text-text-muted">Queued</span>
-          <button
-            type="button"
-            className="text-text-link hover:underline"
-            onClick={() => openQueueExplainer(true)}
-            data-testid="why-queued-link"
-          >
-            Why isn't my message sending?
-          </button>
-        </div>
-      ) : null}
+      {/* No "Queued — Why isn't my message sending?" line here any more: each queued
+          message says it is queued, and why when that is not plain, on its own
+          line in the thread (QueuedMeta). The user, 2026-11-29: the footer line
+          "makes no sense when there's just one thing". */}
     </div>
   );
 }

@@ -15,6 +15,28 @@
 import { Button, IconButton, IconClose } from '@bobble/ui';
 import { useEffect, useState } from 'react';
 import { interruptWithQueued, retractQueued } from '../state/pi-connect';
+import { useQueueExplainer } from '../state/running-chats';
+import type { QueueReason } from '../state/send-feasibility';
+
+/**
+ * WHY IT WAITS, when that is not plain to see. A reply coming in this chat is
+ * on the screen above it, so that case says nothing more; a model still loading,
+ * a switch after this reply, or a model that will not fit is not, and is said
+ * here — on the message — instead of a "Why isn't my message sending?" line under
+ * the composer (the user, 2026-11-29: it "makes no sense when there's just one
+ * thing … a very confusing screen for any user"). Pure.
+ */
+export function queuedReasonWords(reason: QueueReason | undefined): string | null {
+  if (reason === undefined) return null;
+  if (reason.kind === 'model-loading') return 'the model is loading';
+  if (reason.kind === 'busy-switch-model') {
+    return reason.targetModelName !== undefined
+      ? `switches to ${reason.targetModelName} after this reply`
+      : 'the model switches after this reply';
+  }
+  if (reason.kind === 'insufficient-ram') return 'the model does not fit in memory now';
+  return null;
+}
 
 function waited(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -23,7 +45,17 @@ function waited(ms: number): string {
   return `${m}m ${String(s % 60).padStart(2, '0')}s`;
 }
 
-export function QueuedMeta({ index, queuedAt }: { index: number; queuedAt?: number }) {
+export function QueuedMeta({
+  index,
+  queuedAt,
+  reason,
+}: {
+  index: number;
+  queuedAt?: number;
+  reason?: QueueReason;
+}) {
+  const why = queuedReasonWords(reason);
+  const openExplainer = useQueueExplainer((st) => st.setOpen);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
@@ -32,8 +64,22 @@ export function QueuedMeta({ index, queuedAt }: { index: number; queuedAt?: numb
   return (
     <div className="pd-queued-meta" data-testid="queued-meta">
       <span className="pd-queued-label">
-        Queued{queuedAt === undefined ? '' : ` · ${waited(now - queuedAt)}`}
+        Queued{why === null ? '' : ` · ${why}`}
+        {queuedAt === undefined ? '' : ` · ${waited(now - queuedAt)}`}
       </span>
+      {reason?.kind === 'insufficient-ram' || reason?.kind === 'busy-switch-model' ? (
+        /* The cases with more to them than a few words: which model replaces which,
+           or what fits and what to do (WhyQueuedModal). */
+        <Button
+          size="sm"
+          variant="ghost"
+          className="pd-queued-interrupt"
+          onClick={() => openExplainer(true)}
+          data-testid="queued-why"
+        >
+          Why?
+        </Button>
+      ) : null}
       <Button
         size="sm"
         variant="ghost"

@@ -129,6 +129,13 @@ const CAPABILITY_MARK: Record<
   connectors: { icon: 'connector', tint: 'var(--pd-accent-primary)' },
 };
 
+/** How long a send's wait lasts before the ring says anything (see graceOver). */
+export const RING_GRACE_MS = 500;
+/** How long a drop out of "processing" must last before the ring lets go. */
+export const PROCESSING_HOLD_MS = 900;
+/** How long a send waits with nothing to show before the thread says so. */
+export const NO_ANSWER_MS = 15_000;
+
 /**
  * The ONE live status indicator. During the PROCESSING phase — from the instant
  * the message is sent (server load / dispatch) through prefill, before the first
@@ -274,40 +281,78 @@ export function ThreadStatusIndicator(): ReactElement | null {
     s.agent.retry?.reason === 'stalled' ? s.agent.retry : null,
   );
 
-  // Snap to 100% then fade ONLY once the first token lands (processing → false).
-  const [fading, setFading] = useState(false);
-  const wasProcessing = useRef(false);
+  /*
+   * A WAIT NOBODY CAN SEE GETS NO CIRCLE. The user (2026-11-29): a typed message
+   * should answer "without the working circle appearing at all" — everything
+   * before Enter is already read (attachment-prefill.ts primes the draft as it
+   * is typed), so a send's own wait is a few dozen tokens. Mounting the ring the
+   * instant the send went out showed it for that sliver anyway. It appears only
+   * once the wait has lasted RING_GRACE_MS, and a wait that ends sooner leaves
+   * no trace (no ring, no fade).
+   *
+   * …AND IT DOES NOT BLINK, OR START ITS CLOCK AGAIN. The user, the same day,
+   * watching a turn the engine never answered: "it blinks and resets the timer".
+   * MEASURED in that film: the ring vanished for ~515 ms five times — the turn
+   * dropped out of "processing" for a moment each time pi tried the request
+   * again, and the grace hid it on every return while the clock restarted. So a
+   * drop is held for PROCESSING_HOLD_MS before it counts (a reply's first words
+   * still end it at once), and the clock belongs to the TURN: one start per
+   * user message, kept across those drops.
+   */
+  const [holding, setHolding] = useState(false);
   useEffect(() => {
     if (processing) {
-      wasProcessing.current = true;
+      setHolding(true);
+      return undefined;
+    }
+    const t = setTimeout(() => setHolding(false), PROCESSING_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [processing]);
+  const spokeNow = turnHasContent || spoken.current.yes;
+  const waiting = processing || (holding && !spokeNow);
+
+  // Snap to 100% then fade ONLY once the first token lands (processing → false),
+  // and only when the ring was on screen to fade.
+  const [fading, setFading] = useState(false);
+  const wasShown = useRef(false);
+
+  // One clock per wait: the turn's (keyed by its user message), a model swap's, a boot's.
+  const episode = waiting
+    ? `turn:${turnKey}`
+    : switching !== null
+      ? `switch:${switching.toName}`
+      : serverStarting
+        ? 'boot'
+        : stallRetry !== null
+          ? `retry:${turnKey}`
+          : null;
+  const clock = useRef<{ key: string; at: number } | null>(null);
+  if (episode !== null && clock.current?.key !== episode) {
+    clock.current = { key: episode, at: performance.now() };
+  }
+  const [elapsedMs, setElapsedMs] = useState(0);
+  useEffect(() => {
+    if (episode === null) return undefined;
+    const tick = () => {
+      if (clock.current !== null) setElapsedMs(performance.now() - clock.current.at);
+    };
+    tick();
+    const id = setInterval(tick, 100);
+    return () => clearInterval(id);
+  }, [episode]);
+  const graceOver = waiting && elapsedMs >= RING_GRACE_MS;
+  useEffect(() => {
+    if (waiting) {
+      if (graceOver) wasShown.current = true;
       setFading(false);
       return;
     }
-    if (!wasProcessing.current) return;
-    wasProcessing.current = false;
+    if (!wasShown.current) return;
+    wasShown.current = false;
     setFading(true);
     const t = setTimeout(() => setFading(false), 450);
     return () => clearTimeout(t);
-  }, [processing]);
-
-  // Live elapsed timer for the processing phase (the user): starts when processing
-  // begins, ticks every 100ms, and freezes at its final value through the fade so
-  // the prefill/TTFT duration stays readable (e.g. "45% processing · 2.3s").
-  const [elapsedMs, setElapsedMs] = useState(0);
-  const procStart = useRef<number | null>(null);
-  // A model swap and a cold server load are timed too: they are the LONGEST
-  // waits in the app (tens of seconds), and an unmoving indicator over one of
-  // them is what "everything completely stops" looks like from the outside.
-  const timing = processing || switching !== null || serverStarting || stallRetry !== null;
-  useEffect(() => {
-    if (!timing) return undefined;
-    procStart.current = performance.now();
-    setElapsedMs(0);
-    const id = setInterval(() => {
-      if (procStart.current !== null) setElapsedMs(performance.now() - procStart.current);
-    }, 100);
-    return () => clearInterval(id);
-  }, [timing]);
+  }, [waiting, graceOver]);
 
   if (isCompacting) {
     // Indeterminate: pi reports no progress through a compaction, and inventing
@@ -381,7 +426,8 @@ export function ThreadStatusIndicator(): ReactElement | null {
    * chat column that went silent for 70 seconds — and the chain's live rows
    * closed that hole properly.
    */
-  if (!processing && !fading) return null;
+  if (!waiting && !fading) return null;
+  if (waiting && !graceOver) return null;
   /*
    * THE REPLY TAKES THE RING'S PLACE; THE RING DOES NOT FADE UNDER IT.
    *
@@ -394,7 +440,7 @@ export function ThreadStatusIndicator(): ReactElement | null {
    * signal that the wait is over; the fade is kept for a wait that ends with
    * nothing written, where nothing stands below it.
    */
-  if (!processing && (turnHasContent || spoken.current.yes)) return null;
+  if (!waiting && spokeNow) return null;
   // Cold model LOAD → indeterminate pulse + "Loading model" (no fake %). Ingesting
   // → the REAL prefill % (parsePrefillPercent caps at 99, so it never falsely
   // reads 100 mid-prefill). Completion (first token) → 100 before the fade.
@@ -405,7 +451,7 @@ export function ThreadStatusIndicator(): ReactElement | null {
    * something is happening showed an indeterminate pulse. Only a model still
    * loading off disk has nothing to report.
    */
-  const percent = processing ? prefillPct : 100;
+  const percent = waiting ? prefillPct : 100;
   /*
    * A CAPABILITY LOADING IS A DIFFERENT WAIT, so it gets a different sentence.
    *
@@ -418,7 +464,7 @@ export function ThreadStatusIndicator(): ReactElement | null {
    * <capability>'."
    */
   const loadingCap = harness?.loadingCapability ?? null;
-  if (processing && percent !== null && loadingCap !== null && loadingCap !== '') {
+  if (waiting && percent !== null && loadingCap !== null && loadingCap !== '') {
     return (
       <ProcessingRing
         percent={percent}
@@ -427,6 +473,24 @@ export function ThreadStatusIndicator(): ReactElement | null {
         elapsedMs={elapsedMs}
         capability={loadingCap}
       />
+    );
+  }
+  /*
+   * NOTHING TO SAY IS SAID AS NOTHING. The user (2026-11-29), of "working · 63.7s"
+   * over a turn the engine was not answering: "the 'working' timer also is
+   * useless as nothing is happening, it indicates nothing". With no percentage
+   * there is nothing being reported — no prompt being read, no reason known — so
+   * a counting circle only dresses up the absence of news. The thread stays
+   * quiet; if the quiet lasts NO_ANSWER_MS it says that one true thing, once,
+   * still (no clock, no ring), and the composer's Stop is there to act on it.
+   */
+  if (waiting && percent === null) {
+    if (elapsedMs < NO_ANSWER_MS) return null;
+    return (
+      <div className="pd-processing pd-processing--quiet" data-testid="thread-no-answer">
+        {/* Plain words: no shimmer, no ring, nothing that reads as progress. */}
+        <span>No answer from the model yet</span>
+      </div>
     );
   }
   return (
@@ -455,9 +519,7 @@ export function ThreadStatusIndicator(): ReactElement | null {
        * answers any more — they are the top bar's, from the real server phase,
        * and this ring has stood down above while they last.
        */
-      label={prefillLabel({
-        generic: percent === null ? 'Working' : 'Reading your conversation',
-      })}
+      label={prefillLabel({ generic: 'Reading your conversation' })}
       fading={fading}
       elapsedMs={elapsedMs}
     />

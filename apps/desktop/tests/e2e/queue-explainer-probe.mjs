@@ -113,9 +113,12 @@ try {
   });
 
   await page.waitForSelector('[data-testid="queued-message"]', { timeout: 8000 });
-  await page.waitForSelector('[data-testid="why-queued-link"]', { timeout: 8000 });
+  await page.waitForSelector('[data-testid="queued-why"]', { timeout: 8000 });
   /*
-   * THE REASON LIVES IN THE MODAL, NOT ON THE ROW.
+   * THE REASON IS SAID ON THE MESSAGE'S OWN LINE (2026-11-29: the composer's
+   * "Why isn't my message sending?" line went — it "makes no sense when there's
+   * just one thing"), with "Why?" beside it for the detail. Earlier: THE REASON
+   * LIVES IN THE MODAL, NOT ON THE ROW.
    *
    * This asserted the queued BUBBLE carried "switch to <model>". The design
    * moved: the row shows the message you typed, faded, and the explanation is
@@ -131,7 +134,12 @@ try {
     reasonLine?.includes('analyse this in depth'),
     `the queued row should show the message you typed; got: ${reasonLine}`,
   );
-  await page.click('[data-testid="why-queued-link"]');
+  const metaLine = await page.textContent('[data-testid="queued-meta"]');
+  assert(
+    metaLine?.includes('switches to Gemma 4 31B after this reply'),
+    `the queued line should say why it waits; got: ${metaLine}`,
+  );
+  await page.click('[data-testid="queued-why"]');
   await page.waitForSelector('[data-testid="why-queued-modal"]', { timeout: 8000 });
   const blurb = await page.textContent('[data-testid="why-queued-modal"]');
   assert(
@@ -162,7 +170,7 @@ try {
   await page.screenshot({ path: path.join(OUT_DIR, '01-queued-and-composer.png') });
 
   // (B) Open the explainer modal.
-  await page.click('[data-testid="why-queued-link"]');
+  await page.click('[data-testid="queued-why"]');
   await page.waitForSelector('[data-testid="why-queued-modal"]', { timeout: 8000 });
   await page.waitForSelector('[data-testid="modal-running-chat"]', { timeout: 8000 });
   const modalText = await page.textContent('[data-testid="why-queued-modal"]');

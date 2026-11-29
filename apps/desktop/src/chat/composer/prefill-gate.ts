@@ -49,6 +49,8 @@ export interface PrefillInputs {
   readonly elsewhere?: boolean;
   /** Characters of fixed attachment prefix (0 when nothing is attached). */
   readonly prefixChars: number;
+  /** Characters typed so far (the draft after the attachments; 0 when empty). */
+  readonly typedChars?: number;
   /** Turns already in the conversation. */
   readonly historyTurns: number;
   /** How many times the window has come back into view. */
@@ -122,8 +124,24 @@ export function prefillDecision(input: PrefillInputs): PrefillDecision {
    *
    * A chat WITH history still re-primes on a return (measured: it reuses), and
    * so does an attachment over the threshold.
+   *
+   * …AND SO DOES A CHAT WITH WORDS TYPED INTO IT (the user, 2026-11-29: "from
+   * the second we press enter, everything is already prefilled"). An empty
+   * chat's draft is not the warm-up's: the warm-up ends at the system and tools,
+   * and the turn still has to read the message itself at Enter. The prime is
+   * [system][tools][user: draft], cut inside the user message, so its first
+   * part is the warm-up's own prefix (reused) and only the draft is read. What
+   * made the window-return prime above harmful was that it added NOTHING — it
+   * could only be equal or wrong. This one adds the message, and a draft that
+   * renders wrong costs one background read, never the warm prefix: the server's
+   * prompt cache keeps the warm-up's copy (pi-desktop-prompt-cache-truth), and
+   * a typed-only prime is dropped at Enter rather than waited for
+   * (attachment-prefill.ts abortsOnSend).
    */
-  const worth = input.prefixChars >= input.minPrefixChars || input.historyTurns > 0;
+  const worth =
+    input.prefixChars >= input.minPrefixChars ||
+    input.historyTurns > 0 ||
+    (input.typedChars ?? 0) > 0;
   if (!worth) return { prime: false, because: "an empty chat is the warm-up's job" };
   return { prime: true, tools };
 }

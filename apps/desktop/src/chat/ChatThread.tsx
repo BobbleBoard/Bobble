@@ -1593,7 +1593,20 @@ export function ChatThread() {
           {queuedSends.map((q, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: queued sends have no stable id; FIFO order is the identity
             <Fragment key={`queued-${i}`}>
-              <MessageRow kind="user" data-testid="queued-message">
+              <MessageRow
+                kind="user"
+                data-testid="queued-message"
+                className="pd-msg--queued"
+                /* "Queued · 12s", Interrupt, ✕ — in the bubble's own row, right under it
+                   (the user, 2026-11-29: "make the bar way closer"), not faded with it. */
+                actions={
+                  <QueuedMeta
+                    index={i}
+                    {...(q.queuedAt !== undefined ? { queuedAt: q.queuedAt } : {})}
+                    {...(q.reason !== undefined ? { reason: q.reason } : {})}
+                  />
+                }
+              >
                 <div className="flex flex-col gap-2 opacity-55">
                   {q.images.length > 0 ? (
                     <div className="flex flex-wrap gap-2">
@@ -1606,11 +1619,6 @@ export function ChatThread() {
                   {q.text.length > 0 ? <span className="whitespace-pre-wrap">{q.text}</span> : null}
                 </div>
               </MessageRow>
-              {/* "Queued · 12s", Interrupt, ✕ — under the bubble, not faded with it. */}
-              <QueuedMeta
-                index={i}
-                {...(q.queuedAt !== undefined ? { queuedAt: q.queuedAt } : {})}
-              />
             </Fragment>
           ))}
           {/*

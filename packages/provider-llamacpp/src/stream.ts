@@ -879,7 +879,11 @@ export function createLlamaCppStream(deps: LlamaCppStreamDeps = {}): LlamaCppStr
             if (chunk.timings !== undefined) {
               lastTimings = chunk.timings;
               const promptTokens = (chunk.timings.prompt_n ?? 0) + (chunk.timings.cache_n ?? 0);
-              tapUsage('llamacpp', { prompt: promptTokens, cached: chunk.timings.cache_n });
+              tapUsage('llamacpp', {
+                prompt: promptTokens,
+                cached: chunk.timings.cache_n,
+                promptMs: chunk.timings.prompt_ms,
+              });
               if (sentChars > 0 && promptTokens > 0) tokensPerChar = promptTokens / sentChars;
             }
             if (chunk.usage != null) {

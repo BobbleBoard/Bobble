@@ -184,16 +184,22 @@ try {
     await page.evaluate(() => window.__pi_store().setState({ uiRequests: [] }));
     await sleep(400);
 
-    // 4. "Why isn't my message sending?" — a queued send, then its link.
+    // 4. Why a message waits — a queued send that does not fit, then its "Why?".
     // A queue only holds while a turn is in flight; otherwise it drains at once.
     await page.evaluate(() =>
       window.__pi_store().setState({
         promptInFlight: true,
-        queuedSends: [{ text: 'and one more thing', images: [], reason: 'model-loading' }],
+        queuedSends: [
+          {
+            text: 'and one more thing',
+            images: [],
+            reason: { kind: 'insufficient-ram', targetModelName: 'Qwen3.8 27B' },
+          },
+        ],
       }),
     );
     await sleep(400);
-    const why = page.locator('[data-testid="why-queued-link"]');
+    const why = page.locator('[data-testid="queued-why"]');
     if ((await why.count()) > 0) {
       await why.click();
       await page.waitForSelector('[data-testid="why-queued-modal"]');

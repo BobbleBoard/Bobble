@@ -25,10 +25,25 @@
  * with it byte-for-byte.
  *
  * Text only: images are excluded (the vision encode re-runs per request on the
- * pinned llama.cpp build, so priming one buys no send-latency). Fires only when
- * the attachment prefix actually changes (add/remove), never per keystroke; only
- * one prefill in flight per window (the main handler supersedes); never while a
- * turn streams; aborted the instant a turn is dispatched.
+ * pinned llama.cpp build, so priming one buys no send-latency). Never while a
+ * turn streams.
+ *
+ * AND WHAT IS TYPED, AS IT IS TYPED (2026-11-29). The user: "since prefill should
+ * happen while message is being typed, and no one can type faster than the
+ * prefill speeds we'll get on any of these models, any typed message should have
+ * a ttft of exactly 0 or be incredibly negligible … files and such should also
+ * be being prefilled ASAP when they are placed in and they should take priority
+ * since they can always go at the start of the input." So the prime's user
+ * message is the whole draft — attachments first, then the words — re-sent
+ * while typing (each one reads only what was added since the last), and at
+ * Enter only the message's close and anything the harness appends is left.
+ * Two kinds of prime, because they deserve different treatment:
+ *  - BASE: the history or the attachments changed (or someone else wrote the
+ *    slot). Can be long; shows on the chips and the pill; never cancelled by a
+ *    keystroke — typing waits behind it (the attachment priority) — and kept
+ *    at Enter when the turn begins with it.
+ *  - TYPED: only the words changed. A few tokens; silent; dropped at Enter,
+ *    because the turn reads them just as fast itself.
  */
 import type { ContentBlock } from '@bobble/engine';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -60,6 +75,10 @@ function note(entry: Record<string, unknown>): void {
 }
 /** Small debounce to coalesce a multi-file drop into one prefill. */
 const PREFILL_DEBOUNCE_MS = 200;
+/** Typed words: primed this soon after the last key… */
+const TYPED_DEBOUNCE_MS = 90;
+/** …and at once when typing has gone this long without a prime. */
+const TYPED_MAX_GAP_MS = 350;
 
 /** What a prime in flight is priming: the fixed prefix and the history it saw. */
 export interface PrimingNow {
@@ -67,6 +86,8 @@ export interface PrimingNow {
   readonly turns: number;
   /** Identity of the request that wrote this, so a superseded one cannot clear it. */
   readonly ticket?: object;
+  /** 'typed': it only adds words to a base already primed (see the header). */
+  readonly kind?: 'base' | 'typed';
 }
 
 /**
@@ -98,7 +119,21 @@ export function abortsOnSend(
   if (priming === null) return true;
   if (sending === undefined) return true;
   if (priming.turns !== turnsNow) return true;
+  /* A prime that only adds typed words is a few tokens the turn reads as fast
+     itself — and waiting on one that rendered differently from the turn would
+     hold Enter behind a read that helps nothing. Dropped. */
+  if (priming.kind === 'typed') return true;
   return !sending.body.startsWith(priming.prefix);
+}
+
+/** A cheap content key for a prefix that can be megabytes (FNV-1a, 32 bit). Pure. */
+export function prefixKey(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${text.length}:${(h >>> 0).toString(36)}`;
 }
 
 /**
@@ -249,6 +284,13 @@ export function useAttachmentPrefill(
   attachmentPrefix: string,
   /** The next message goes to the corp's CEO, not this chat (prefill-gate.ts). */
   elsewhere = false,
+  /**
+   * The whole next message as it stands: `attachmentPrefix` followed by what is
+   * typed (the exact `buildAgentMessage(typed, attachments)` submit() sends, the
+   * connector line aside — it goes after the words). Defaults to the attachments
+   * alone.
+   */
+  draftPrefix: string = attachmentPrefix,
 ): {
   /**
    * Called the instant a turn is dispatched. Pass the message body that is being
@@ -324,6 +366,18 @@ export function useAttachmentPrefill(
   const priming = useRef<PrimingNow | null>(null);
   /** The live history length, for that same question. */
   const turnsNow = useRef(0);
+  /**
+   * WHAT THE SLOT HOLDS FROM US: the base (history + attachments + whoever last
+   * wrote the slot) of the last prime that finished, and the prefix it read. A
+   * prime whose base is this one only adds typed words (kind 'typed').
+   */
+  const completed = useRef<{ base: string; prefix: string } | null>(null);
+  /** A prime waiting for the one in flight — typing never cancels a base prime. */
+  const pending = useRef<(() => void) | null>(null);
+  /** When the last prime went out, so steady typing still primes every so often. */
+  const lastFireAt = useRef(0);
+  /** The base of the prime in flight (null when none is). */
+  const inFlightBase = useRef<string | null>(null);
 
   /*
    * COMING BACK TO THE WINDOW RE-PRIMES.
@@ -376,10 +430,14 @@ export function useAttachmentPrefill(
   const abortPrefill = useCallback((sending?: { readonly body: string }) => {
     const keep = !abortsOnSend(priming.current, sending, turnsNow.current);
     lastSig.current = null;
+    // The turn takes the slot from here; what we primed is its now.
+    completed.current = null;
+    pending.current = null;
     note({ what: keep ? 'kept-on-send' : 'aborted-on-send', had: priming.current !== null });
     if (keep) return;
     setInFlight(false);
     priming.current = null;
+    inFlightBase.current = null;
     void window.piDesktop.invoke('pi:prefill-abort', undefined).catch(() => {});
   }, []);
 
@@ -406,7 +464,22 @@ export function useAttachmentPrefill(
       });
       return;
     }
+    /*
+     * A MESSAGE ON ITS WAY. Between Enter (the echo is in the transcript) and the
+     * turn starting there are a few awaits in which nothing reads as busy, and
+     * this effect saw a changed history and primed it — the pill said "Getting
+     * this ready" over a send that was already going (SEEN in the instant-reply
+     * film, 2026-11-29). A transcript that ends on the person's own message is a
+     * turn about to begin, not a conversation to prime.
+     */
+    if (messages.at(-1)?.kind === 'user') {
+      note({ what: 'skipped', because: 'a message is on its way' });
+      return;
+    }
     const prefix = attachmentPrefix.trim();
+    /* The words typed after the attachments (draftPrefix = attachmentPrefix +
+       "\n\n" + typed, or the typed text alone). */
+    const typedChars = Math.max(0, draftPrefix.trim().length - prefix.length);
     const resident = residentHistory(residentWire, messages);
     const history = resident ?? historyAsMessages(messages);
     turnsNow.current = history.length;
@@ -431,6 +504,7 @@ export function useAttachmentPrefill(
       busy,
       elsewhere,
       prefixChars: prefix.length,
+      typedChars,
       historyTurns: history.length,
       focusEpoch,
       minPrefixChars: PREFILL_MIN_CHARS,
@@ -440,12 +514,35 @@ export function useAttachmentPrefill(
       return;
     }
 
-    // Cheap dedupe key (avoid stringifying the whole prefix each render).
-    const sig = `${focusEpoch}|${freeEpoch}|${slotEpoch}|${parked ? 'p' : 'u'}|${resident === null ? 't' : 'w'}${history.length}|${prefix.length}|${prefix.slice(0, 96)}`;
+    /*
+     * The BASE is everything a prime reads that is not the typed words: who last
+     * wrote the slot, the history, the attachments. The typed words are the rest.
+     */
+    const withUserNow = prefix.length >= PREFILL_MIN_CHARS || typedChars > 0;
+    // What the prime's user message is: the attachments (when worth it) and the words.
+    const userContent = typedChars > 0 ? draftPrefix : attachmentPrefix;
+    const base = `${focusEpoch}|${freeEpoch}|${slotEpoch}|${parked ? 'p' : 'u'}|${resident === null ? 't' : 'w'}${history.length}|${prefixKey(withUserNow ? attachmentPrefix : '')}`;
+    const sig = `${base}|${withUserNow ? prefixKey(userContent) : '-'}`;
     if (sig === lastSig.current) return;
+    const typedNow = completed.current?.base === base;
+    /*
+     * WHEN. A base prime after a short pause (a multi-file drop coalesces into
+     * one). Typed words soon after the last key — and at once when the typing
+     * has gone on for a while without a prime, so steady typing is never more
+     * than a moment behind.
+     */
+    const sinceFire = Date.now() - lastFireAt.current;
+    const delay = !typedNow
+      ? PREFILL_DEBOUNCE_MS
+      : sinceFire >= TYPED_MAX_GAP_MS
+        ? 0
+        : TYPED_DEBOUNCE_MS;
 
-    const timer = window.setTimeout(() => {
+    const fire = (): void => {
       lastSig.current = sig;
+      lastFireAt.current = Date.now();
+      // Decided now, not when queued: a base prime that finished meanwhile makes this typed.
+      const kind: 'base' | 'typed' = completed.current?.base === base ? 'typed' : 'base';
       const oaiMessages: Array<Record<string, unknown>> = [
         // The wire copy carries its own system message; the rendering does not.
         ...(resident !== null ? [] : [{ role: 'system', content: system }]),
@@ -453,9 +550,7 @@ export function useAttachmentPrefill(
         // Only when there IS one. An empty user turn would render as an empty
         // `<|im_start|>user` block that the real turn does not begin with, so
         // the primed prefix would stop being a prefix of it.
-        ...(prefix.length >= PREFILL_MIN_CHARS
-          ? [{ role: 'user', content: attachmentPrefix }]
-          : []),
+        ...(withUserNow ? [{ role: 'user', content: userContent }] : []),
       ];
       /*
        * WHAT THIS ACTUALLY PRIMES, MEASURED on a 40-turn chat: 9,578 tokens,
@@ -469,11 +564,14 @@ export function useAttachmentPrefill(
        * installed and the assignment did nothing. The instrumentation had to go
        * inside this module to see the truth.
        */
-      setInFlight(true);
-      // ~4 chars a token is close enough to decide "will anyone notice this",
-      // and the rate is measured rather than assumed (prefill-speed.ts).
-      const seconds = prefillSeconds(modelId ?? '', Math.round(prefix.length / 4));
-      setEstimatedMs(seconds === null ? null : Math.round(seconds * 1000));
+      if (kind === 'base') {
+        // Only a base prime is a wait anyone could notice: the chips and the pill.
+        setInFlight(true);
+        // ~4 chars a token is close enough to decide "will anyone notice this",
+        // and the rate is measured rather than assumed (prefill-speed.ts).
+        const seconds = prefillSeconds(modelId ?? '', Math.round(userContent.length / 4));
+        setEstimatedMs(seconds === null ? null : Math.round(seconds * 1000));
+      }
       /*
        * A TOKEN, so a prime that has already been superseded cannot clear the
        * record belonging to the one that replaced it.
@@ -486,13 +584,16 @@ export function useAttachmentPrefill(
        * `priming.current === null` and cancelled work that was about to serve it.
        */
       const ticket = {} as const;
-      priming.current = { prefix: attachmentPrefix, turns: history.length, ticket };
+      priming.current = { prefix: userContent, turns: history.length, ticket, kind };
+      inFlightBase.current = base;
       note({
         what: 'prime',
+        kind,
         slotEpoch,
         prefixChars: prefix.length,
+        typedChars,
         historyTurns: history.length,
-        withUser: oaiMessages.length > 1 + history.length,
+        withUser: withUserNow,
         tools: decision.tools.length,
       });
       void window.piDesktop
@@ -502,12 +603,18 @@ export function useAttachmentPrefill(
           // while nothing was read (prefill-completion's chat fallback).
           const ok = (res as { success?: boolean } | undefined)?.success !== false;
           const refused = (res as { busy?: boolean } | undefined)?.busy === true;
+          const aborted = (res as { aborted?: boolean } | undefined)?.aborted === true;
           note({
-            what: ok ? 'primed' : refused ? 'refused-busy' : 'prime-failed',
+            what: ok ? (aborted ? 'aborted' : 'primed') : refused ? 'refused-busy' : 'prime-failed',
+            kind,
             ...(res as Record<string, unknown>),
           });
           // Turned away, so not primed: `pi:prefill-ready` brings it back.
           if (refused) lastSig.current = null;
+          // Read to the end: the slot holds this base now, and typed words build on it.
+          if (ok && !aborted && priming.current?.ticket === ticket) {
+            completed.current = { base, prefix: userContent };
+          }
           /*
            * EVERY PREFILL IS ALSO A MEASUREMENT of how fast this machine reads a
            * prompt under this model — which is the only honest basis for telling
@@ -525,12 +632,35 @@ export function useAttachmentPrefill(
         .finally(() => {
           if (priming.current?.ticket !== ticket) return; // superseded — not ours to clear
           priming.current = null;
+          inFlightBase.current = null;
           setInFlight(false);
+          // The words typed meanwhile go now, on top of what this one read.
+          const next = pending.current;
+          pending.current = null;
+          next?.();
         });
-    }, PREFILL_DEBOUNCE_MS);
+    };
+
+    const timer = window.setTimeout(() => {
+      /*
+       * ATTACHMENTS FIRST. A prime in flight on the same base is never cancelled
+       * by a keystroke: the words wait behind it and go the moment it is done,
+       * reading only themselves. Cancelling it would throw away a read the turn
+       * begins with (an attachment that takes 20 s, interrupted at 15 by a
+       * letter). Only a prime for a different base — an attachment removed,
+       * another reply in the history — is replaced at once.
+       */
+      if (priming.current !== null && inFlightBase.current === base) {
+        pending.current = fire;
+        return;
+      }
+      pending.current = null;
+      fire();
+    }, delay);
     return () => window.clearTimeout(timer);
   }, [
     attachmentPrefix,
+    draftPrefix,
     system,
     toolsJson,
     residentWire,

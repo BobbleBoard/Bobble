@@ -33,7 +33,7 @@ export function tapRequest(body: Record<string, unknown>, engine: string): void 
       : [];
     const system = messages.find((m) => m.role === 'system');
     const sys = typeof system?.content === 'string' ? system.content.length : 0;
-    const line = `[pi-diag-prompt] engine=${engine} msgs=[${shape.join(' ')}] tools=[${tools.join(',')}] sys=${sys}\n`;
+    const line = `[pi-diag-prompt] engine=${engine} msgs=[${shape.join(' ')}] tools=[${tools.join(',')}] sys=${sys} at=${Date.now()}\n`;
     if (diag.includes('/')) {
       appendFileSync(diag, line);
       if (process.env.PI_DIAG_PROMPTS_FULL === '1') {
@@ -56,14 +56,18 @@ export function tapRequest(body: Record<string, unknown>, engine: string): void 
  */
 export function tapUsage(
   engine: string,
-  usage: { prompt?: number | undefined; cached?: number | undefined },
+  usage: {
+    prompt?: number | undefined;
+    cached?: number | undefined;
+    promptMs?: number | undefined;
+  },
 ): void {
   const diag = process.env.PI_DIAG_PROMPTS;
   if (diag === undefined || diag === '' || !diag.includes('/')) return;
   try {
     appendFileSync(
       diag,
-      `[pi-diag-usage] engine=${engine} prompt_tokens=${usage.prompt ?? '?'} cached_tokens=${usage.cached ?? '?'}\n`,
+      `[pi-diag-usage] engine=${engine} prompt_tokens=${usage.prompt ?? '?'} cached_tokens=${usage.cached ?? '?'}${usage.promptMs === undefined ? '' : ` prompt_ms=${Math.round(usage.promptMs)}`} at=${Date.now()}\n`,
     );
   } catch {
     /* a diagnostic never breaks a turn */

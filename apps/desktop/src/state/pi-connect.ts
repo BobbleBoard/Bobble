@@ -604,6 +604,20 @@ function dataUriToImage(uri: string): ImageContent | null {
 }
 
 /**
+ * WHERE A SEND'S TIME GOES, for the TTFT probes: wall-clock marks (Date.now, so
+ * they line up with main's and pi's logs) on a small ring at
+ * `window.__send_marks`. The user's bar is a first token "exactly 0 or
+ * incredibly negligible" after Enter, and every await between the echo and the
+ * request leaving pi is ours, not the model's: these say which one it was.
+ */
+export function sendMark(what: string): void {
+  const w = window as Window & { __send_marks?: { what: string; at: number }[] };
+  if (w.__send_marks === undefined) w.__send_marks = [];
+  w.__send_marks.push({ what, at: Date.now() });
+  if (w.__send_marks.length > 60) w.__send_marks.shift();
+}
+
+/**
  * Sends a prompt with a local user-message echo (the RPC has no user event).
  * `agentMessage` decouples what pi receives from what the bubble shows — the
  * composer uses it to fold attached text-file contents into pi's copy without
@@ -640,6 +654,7 @@ export async function sendPrompt(
     usePiStore.setState({ pausedChat: null });
   }
   usePiStore.getState().appendUser(message, imageDataUris, agentMessage);
+  sendMark('echo');
   // What ⌘Z would take back, and how far it has got (see unsendLastSend).
   const mine: LastSend = {
     echoId: usePiStore.getState().messages.at(-1)?.id ?? '',
@@ -651,6 +666,7 @@ export async function sendPrompt(
   // The chat's folder is created HERE, on the first send — not when the chat was
   // opened. See ensureChatWorkspace.
   await ensureChatWorkspace(message);
+  sendMark('workspace');
   // Mark in-flight the instant we accept the send (before the awaits below, which
   // can be a multi-second vision relaunch). This bridges the dispatch→agent_start
   // gap so a 2nd message sent during it STEERS instead of racing in as a fresh
@@ -739,6 +755,7 @@ export async function sendPrompt(
       if (!mine.cancelled) usePiStore.setState({ promptInFlight: false });
       return;
     }
+    sendMark('ready');
 
     /*
      * THE MODEL DID NOT START: HOLD THE MESSAGE. The wait above can end with
@@ -816,9 +833,11 @@ export async function sendPrompt(
     // in and why.
     const delivery = deliveryForSend(agentInFlight());
     mine.body = body.message;
+    sendMark('invoke');
     const acking = window.piDesktop.invoke('pi:prompt', { ...body, ...delivery.body });
     mine.acked = acking.catch(() => undefined);
     const ack = await acking;
+    sendMark('ack');
     // The dispatch, not a turn, has to lower the in-flight bridge for a steer: it
     // joins a run that ALREADY started, so `agent_start` will not fire again.
     if (delivery.clearsInFlight) usePiStore.setState({ promptInFlight: false });

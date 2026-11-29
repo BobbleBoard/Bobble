@@ -74,6 +74,15 @@ describe('prefillDecision', () => {
     expect(prefillDecision({ ...base, focusEpoch: 3 })).toMatchObject({ prime: true });
   });
 
+  /* The user, 2026-11-29: "from the second we press enter, everything is already
+   * prefilled" — a typed draft is the message itself, so an empty chat with words
+   * in it is primed (an empty box still is not). */
+  it('primes an empty chat once something is typed', () => {
+    const empty = { ...base, historyTurns: 0 };
+    expect(prefillDecision({ ...empty, typedChars: 0 })).toMatchObject({ prime: false });
+    expect(prefillDecision({ ...empty, typedChars: 1 })).toMatchObject({ prime: true });
+  });
+
   it('primes for a big attachment even with no history', () => {
     const empty = { ...base, historyTurns: 0 };
     expect(prefillDecision({ ...empty, prefixChars: 399 })).toMatchObject({ prime: false });

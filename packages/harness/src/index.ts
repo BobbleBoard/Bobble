@@ -1486,9 +1486,12 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      a local read of the routing table, refreshed every turn and every result. */
   const execFileAsync = promisify(execFile);
   let noRoute = false;
+  /** When the routing table was last read (0: never). */
+  let routeCheckedAt = 0;
   const refreshRoute = async (): Promise<void> => {
     // Under the test runner the machine's own network must not decide a test.
     if (process.env.VITEST !== undefined && process.env.BOBBLE_ROUTE_CHECK !== 'on') return;
+    routeCheckedAt = Date.now();
     const r = await hasDefaultRoute(async (cmd, args) => {
       try {
         const out = await execFileAsync(cmd, [...args], { timeout: 1500 });
@@ -1501,6 +1504,22 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
   };
   /** No internet: no route out, or a web call just failed for want of one. */
   const noInternet = (): boolean => noRoute || offline.offline();
+  /*
+   * AT A TURN'S START, WITHOUT HOLDING IT. The read is a process spawn (5–10 ms)
+   * and the user's bar for Enter → first token is "exactly 0 or incredibly
+   * negligible", so a turn awaits it only when the last answer is stale; a fresh
+   * one is used as it is and refreshed behind the turn. Read once at wiring so
+   * the first turn of a session is not the one that pays.
+   */
+  const ROUTE_FRESH_MS = 20_000;
+  const routeForTurn = async (): Promise<void> => {
+    if (Date.now() - routeCheckedAt < ROUTE_FRESH_MS) {
+      void refreshRoute();
+      return;
+    }
+    await refreshRoute();
+  };
+  void refreshRoute();
 
   // Effort-gated REAL verify seams (fix #4). Default to pi.exec + a node:fs probe;
   // tests inject a fake bash runner and a stubbed detector.
@@ -4271,7 +4290,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      */
     const workspaceNote = workspaceMoveNote();
     /* No connection: said up front, with what is disabled (net/offline.ts). */
-    await refreshRoute();
+    await routeForTurn();
     const offlineNote = noInternet() ? OFFLINE_TURN_NOTE : null;
     /* The teach skill beside a message that asks to learn — once per chat,
        top-level only (skills/teach-skill.ts). */
