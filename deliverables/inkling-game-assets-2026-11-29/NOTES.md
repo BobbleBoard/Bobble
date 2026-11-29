@@ -90,7 +90,17 @@ per-triangle atlas).
 
   Non-manifold edges drop to 9 or fewer. Mended holes range from 1.9K to 6.6K per asset.
   It costs 7–12 s of CPU per model.
-- **The chat defaults to medium** (TRELLIS 1024 cascade, as in the studio).
+- **The chat defaults to medium where there is room for it**: 32 GB or more. On a
+  24 GB Mac it stays low, now cleaned as above.
+  - **Medium's own peak:** 12.05 GB, its process tree measured each second (the soldier,
+    1024, 5,361 tokens).
+  - **The app's guard refused medium** in a headed chat with the usual apps open: "needs
+    about 15.2 GB and only 7.8 GB is available".
+  - **Run outside the app:** the freeze guard killed two of four 1024 runs at macOS's
+    memory warning. The soldier at 10:24 and the tank at 768 finished; the tank at 1024
+    and the soldier at 11:08 were killed.
+  - **So 1024 on 24 GB needs a smaller footprint first.** The next thing to test is the
+    flow models at 8 bit (`PI_GEN3D_DIT_BITS=8`), which halves ~5 GB of weights.
 - **A token budget for the 1024 cascade.** Upstream never lowers 1024 for a big subject.
   On this 24 GB Mac:
   - the soldier (5,361 tokens) ran at full 1024 with memory at 23% available;
@@ -122,7 +132,10 @@ per-triangle atlas).
 ## Not done
 
 - Hi3D before/after on the new 1024 outputs (`scripts/chat_jobs_hi3d.sh` is ready).
-- A headed re-run of the chat scenario on the new build.
+- A headed re-run on the new build ran with a local Spark 4B. It showed the chat model
+  being paused for the picture and the 3D job, and medium being refused for memory (as
+  above). It was stopped there, before the low-default change.
+- 1024 on 24 GB: the 8-bit flow-model test (quality at 2x/4x zoom, process-tree peak).
 - Smaller findings in the harness:
   - a job "waiting for memory" says so on its card, but not to the model;
   - a deliberate `sleep 120` is moved to the background as "may be stuck";
