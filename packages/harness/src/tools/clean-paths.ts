@@ -24,6 +24,13 @@ function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/**
+ * The root alone on a line: what `pwd` prints. A bare "." there read as broken.
+ * MEASURED 2026-11-29 (Inkling's 3D run): `pwd` answered "." and the model called it
+ * "bizarre" and spent its next calls checking where it was. Still no absolute path.
+ */
+export const ROOT_LINE = '. (the workspace: every command starts here)';
+
 /** The text with each root (longest first) written relative to it. */
 export function relativizeRoots(text: string, roots: readonly string[]): string {
   const unique = [...new Set(roots.map((r) => r.replace(/\/+$/, '')).filter((r) => r.length > 1))];
@@ -31,6 +38,7 @@ export function relativizeRoots(text: string, roots: readonly string[]): string 
   let out = text;
   for (const root of unique) {
     if (!out.includes(root)) continue;
+    out = out.replace(new RegExp(`^${escapeRe(root)}/?$`, 'gm'), ROOT_LINE);
     const re = new RegExp(`(?<!${PATH_CHAR})${escapeRe(root)}(/|(?!${PATH_CHAR}))`, 'g');
     out = out.replace(re, (_m, slash: string) => (slash === '/' ? '' : '.'));
   }
