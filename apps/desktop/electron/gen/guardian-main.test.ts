@@ -30,6 +30,7 @@ vi.mock('@bobble/inference', async (importOriginal) => {
   };
 });
 
+import { defaultReserveGB } from '@bobble/inference';
 import { guardRun, LOAD_GRACE_MS, pausables, startGuardian } from './guardian-main';
 
 describe('the memory guard in main', () => {
@@ -403,30 +404,74 @@ describe('admission waits out a chat model on its way in', () => {
   });
 });
 
-describe('a measured peak is admitted on what can be allocated', () => {
-  it('reads memoryAvailable, not the level that counts compressible memory as free', async () => {
+describe('admission reads what can be allocated', () => {
+  const start = async (reserveGB?: number) => {
     const g = startGuardian({
       queue: () => null,
       mode: () => 'auto',
-      reserveGB: () => undefined,
+      reserveGB: () => reserveGB,
       announce: () => {},
       log: () => {},
     });
     await new Promise((r) => setTimeout(r, 20));
-    const total = totalmem() / 1024 ** 3;
+    return g;
+  };
+  const total = totalmem() / 1024 ** 3;
+  /** A picture: Qwen-Image 2.1 Turbo at 1024², 7 GB → 9.05 GB with headroom. */
+  const PICTURE_GB = 7;
+
+  it('holds a picture beside the idle 9B and runs one on a busy Mac with no chat model', async () => {
+    const g = await start();
     try {
-      // MEASURED 2026-11-29: the 9B resident and idle — level 0.80, available 0.31.
+      // MEASURED 2026-11-29: the 9B resident and idle — level 0.80, available 8.2 GB.
+      readings.push({ memoryFree: 0.8, memoryAvailable: 8.2 / total });
+      await g.refresh();
+      const beside = g.admit(PICTURE_GB);
+      expect(beside.ok).toBe(false); // 9.05 > 8.2
+      expect(beside.reason).toMatch(/needs about 9\.0 GB and only 8\.2 GB is available$/);
+      // Busy Mac, nothing to park: 11.8 GB available (MEASURED before the app
+      // started) — no derived reserve on available, so it runs.
+      readings.push({ memoryFree: 0.8, memoryAvailable: 11.8 / total });
+      await g.refresh();
+      expect(g.admit(PICTURE_GB).ok).toBe(true); // 9.05 <= 11.8
+    } finally {
+      g.stop();
+    }
+  });
+
+  it('keeps a reserve the person set, and the level with its reserve where available is unknown', async () => {
+    const g = await start(4);
+    try {
+      readings.push({ memoryFree: 0.8, memoryAvailable: 11.8 / total });
+      await g.refresh();
+      // Their 4 GB stays: 9.05 + 4 > 11.8.
+      expect(g.admit(PICTURE_GB).ok).toBe(false);
+    } finally {
+      g.stop();
+    }
+    const h = await start();
+    try {
+      // No `memoryAvailable` (a platform that cannot say): the level and the
+      // derived reserve (4 GB on 24) as before — 9.05 + reserve must be free.
+      const need = PICTURE_GB * 1.15 + 1 + defaultReserveGB(total);
+      readings.push({ memoryFree: (need - 0.5) / total });
+      await h.refresh();
+      expect(h.admit(PICTURE_GB).ok).toBe(false);
+      readings.push({ memoryFree: (need + 0.5) / total });
+      await h.refresh();
+      expect(h.admit(PICTURE_GB).ok).toBe(true);
+    } finally {
+      h.stop();
+    }
+  });
+
+  it('admits a measured peak on available as well (the 3D chain)', async () => {
+    const g = await start();
+    try {
       readings.push({ memoryFree: 0.8, memoryAvailable: 0.31 });
       await g.refresh();
-      const beside = g.admit(0.31 * total + 1, { measuredPeak: true });
-      expect(beside.ok).toBe(false);
+      expect(g.admit(0.31 * total + 1, { measuredPeak: true }).ok).toBe(false);
       expect(g.admit(0.31 * total - 1, { measuredPeak: true }).ok).toBe(true);
-      // An estimated job still reads the level (its headroom was tuned on it).
-      expect(g.admit(1).ok).toBe(true);
-      // Where the platform cannot say what is available, the level stands in.
-      readings.push({ memoryFree: 0.8 });
-      await g.refresh();
-      expect(g.admit(0.31 * total + 1, { measuredPeak: true }).ok).toBe(true);
     } finally {
       g.stop();
     }

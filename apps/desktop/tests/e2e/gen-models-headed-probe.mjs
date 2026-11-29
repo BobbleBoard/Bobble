@@ -19,11 +19,12 @@
  *   RES3D     low|medium|high for this run (default: the workspace's)
  *   REFINE3D  1|0 — Hi3D refine for this run (default: the workspace's, off)
  *   MAX_MIN   per-section cap in minutes (default 20)
+ *   CHAT_MODEL  pin the chat model the boot preload loads (a catalog id)
  *
  * Uses a throwaway home on the REAL model cache. Run `npm run build` first,
  * and run it inside the heavy lock: node scripts/with-lock.mjs heavy -- …
  */
-import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { launchApp, probeHome } from './harness.mjs';
 
@@ -34,6 +35,15 @@ const RES3D = process.env.RES3D;
 const REFINE3D = process.env.REFINE3D;
 
 const home = probeHome('gen-models-headed', { stable: true });
+/* CHAT_MODEL=<catalog id> pins the chat model the boot preload brings up (the
+   default "balanced" tier picks by the machine's state, and a run meant to sit
+   beside a 9B got a 2B). */
+if (process.env.CHAT_MODEL) {
+  const file = path.join(home, '.bobble', 'settings.json');
+  const settings = JSON.parse(readFileSync(file, 'utf8'));
+  settings.modelSelection = { mode: 'model', modelId: process.env.CHAT_MODEL };
+  writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`);
+}
 const outRoot = path.join(home, 'Bobble', 'generated');
 mkdirSync(outRoot, { recursive: true });
 const before = new Set(readdirSync(outRoot));
