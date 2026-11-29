@@ -421,10 +421,26 @@ export function startGuardian(opts: GuardianMainOptions): GuardianMain {
         return verdict === 'calm' ? { ok: true } : { ok: false, reason: lastReason };
       }
       const reading = guardian.last();
+      /*
+       * A MEASURED PEAK ASKS WHAT CAN BE ALLOCATED, so it reads `memoryAvailable`
+       * (total less app + wired + compressed), not `kern.memorystatus_level`,
+       * which counts memory the kernel could compress or swap as free.
+       * MEASURED 2026-11-29 (24 GB M5 Pro, SenseNova-Loop 9B on mlx-lm,
+       * _chat-memory-readings.mjs): with the model fully resident and idle the
+       * level read 75–80% while available read 31% (7.4 GB) — the idle model's
+       * buffers are unwired and compressible — and during a request they wire
+       * again (wired 11–14 GB). The 3D chain (8.4 GB) was admitted on the level
+       * and the guard had to pause it twice; on available it is held, the idle
+       * chat model parked (make-room), and it starts with room. The estimated
+       * jobs keep the level: their headroom and reserve were tuned against it.
+       */
+      const freeFraction = measuredPeak
+        ? (reading?.memoryAvailable ?? reading?.memoryFree)
+        : reading?.memoryFree;
       const fit = fits({
         footprintGB,
         totalGB: TOTAL_GB,
-        freeFraction: reading?.memoryFree,
+        freeFraction,
         reserveGB,
         measuredPeak,
       });
