@@ -1483,6 +1483,7 @@ async function startMlxServer(
       launchArgs: supervisor.argv(),
       launchConfigFingerprint: launchFingerprint(server, model.id),
     };
+    await bringWeightsIn(baseUrl, repo);
     phase = 'ready';
     await writeModelsJson(
       MODELS_JSON,
@@ -2274,6 +2275,7 @@ async function startExternalEngine(
       launchArgs: supervisor.argv(),
       launchConfigFingerprint: launchFingerprint(engine, model.id),
     };
+    await bringWeightsIn(baseUrl, servedModelId);
     phase = 'ready';
     console.log(
       `[engine] ${model.id} up on ${engine} · ${profile.spec} (${baseUrl}) as ${servedModelId}`,
@@ -3720,6 +3722,43 @@ async function serverBusy(baseUrl: string, assumeIdleWhenUnknown = false): Promi
     /* no status either */
   }
   return !assumeIdleWhenUnknown;
+}
+
+/**
+ * BRING THE WEIGHTS IN BEFORE "READY". An MLX server answers its health check
+ * with its weights still on disk: they page in on the first request.
+ * MEASURED 2026-11-29 (24 GB M5 Pro, SenseNova-Loop-9B on mlx-lm): free memory
+ * sat at 79% for thirty seconds after "ready", a 3D job was admitted on that
+ * reading, and the app's warm-up then paged the 9B in beside TRELLIS — 25%
+ * free, pause/resume, and the guardian ended the 3D job. One 1-token request
+ * while the status still says `starting` makes "ready" mean resident, so the
+ * memory guard's reading (and its admission) see the model. Best effort: a
+ * refusal or a timeout only logs — the model then loads on its first request,
+ * as before.
+ */
+async function bringWeightsIn(baseUrl: string, servedModelId: string): Promise<void> {
+  const t0 = Date.now();
+  try {
+    const res = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: servedModelId,
+        messages: [{ role: 'user', content: 'hi' }],
+        max_tokens: 1,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(180_000),
+    });
+    await res.text().catch(() => '');
+    console.log(
+      `[engine] weights in for ${servedModelId} in ${Date.now() - t0} ms (${res.status})`,
+    );
+  } catch (error) {
+    console.warn(
+      `[engine] could not bring ${servedModelId}'s weights in (${String(error)}); they load on the first request`,
+    );
+  }
 }
 
 /**

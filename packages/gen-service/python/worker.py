@@ -41,7 +41,9 @@ Backend-package facts learned by real smoke [measured 2026-07-10, M-series]:
     `<dir>/<p>_000.<fmt>` (zero-padded 3-digit index suffix).
 """
 
+import contextlib
 import glob
+import io
 import json
 import os
 import re
@@ -585,8 +587,16 @@ def synthesize_audio(job_id, spec, seed, cand_idx, out_dir):
     _without_playback()
     saved = sys.argv
     sys.argv = ["mlx_audio.tts.generate", *argv]
+    # WHAT IT SAID, KEPT. mlx-audio's generate_audio catches every exception,
+    # prints "Error loading model: …" and a traceback, and RETURNS — so a
+    # failed render reached the person as "produced no wav output" with the
+    # cause gone (SEEN 2026-11-29, every speech job with the chat model up).
+    # Its stdout is kept off the worker's event pipe; stderr still reaches the
+    # room (download progress) and is kept too.
+    said = io.StringIO()
     try:
-        runpy.run_module("mlx_audio.tts.generate", run_name="__main__")
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(_Tee(said, sys.stderr)):
+            runpy.run_module("mlx_audio.tts.generate", run_name="__main__")
     except SystemExit as exc:
         code = exc.code if isinstance(exc.code, int) else 0
         if code != 0:
@@ -597,8 +607,41 @@ def synthesize_audio(job_id, spec, seed, cand_idx, out_dir):
         sys.argv = saved
     out_path = find_audio_output(out_dir, prefix, fmt)
     if out_path is None:
-        raise RuntimeError(f"mlx-audio produced no {fmt} output for prefix {prefix}")
+        why = mlx_audio_complaint(said.getvalue())
+        raise RuntimeError(
+            f"mlx-audio produced no {fmt} output for prefix {prefix}" + (f": {why}" if why else "")
+        )
     return out_path
+
+
+class _Tee(io.TextIOBase):
+    """Write to every stream given (the kept copy and the real stderr)."""
+
+    def __init__(self, *streams):
+        self._streams = streams
+
+    def write(self, text):
+        for stream in self._streams:
+            stream.write(text)
+        return len(text)
+
+    def flush(self):
+        for stream in self._streams:
+            stream.flush()
+
+
+def mlx_audio_complaint(text):
+    """The line that says why mlx-audio made nothing: its own "Error …" line,
+    else the last line of a traceback, else nothing."""
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    for line in reversed(lines):
+        if line.startswith(("Error", "Import error")):
+            return line[:300]
+    for line in reversed(lines):
+        if re.match(r"^[A-Za-z_.]*(Error|Exception)\b", line):
+            return line[:300]
+    return ""
+
 
 
 def isolate_voice(spec, out_dir):
