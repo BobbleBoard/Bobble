@@ -47,6 +47,8 @@ export type ImageBridgeResult =
 export interface BridgeNote {
   readonly text: string;
   readonly wait?: boolean;
+  /** Which step is held: a 3D job's picture, or its 3D stage. */
+  readonly stage?: 'picture' | '3d';
 }
 export type BridgeNoteFn = (note: BridgeNote) => void;
 
@@ -136,10 +138,15 @@ function request(
           error?: string;
           note?: unknown;
           wait?: unknown;
+          stage?: unknown;
           preview?: { data?: unknown; mimeType?: unknown };
         };
         if (res.ok === undefined && typeof res.note === 'string') {
-          onNote?.({ text: res.note, ...(res.wait === true ? { wait: true } : {}) });
+          onNote?.({
+            text: res.note,
+            ...(res.wait === true ? { wait: true } : {}),
+            ...(res.stage === 'picture' || res.stage === '3d' ? { stage: res.stage } : {}),
+          });
           return;
         }
         if (res.ok === true && typeof res.path === 'string' && res.path.length > 0) {

@@ -43,6 +43,38 @@ describe('a 3D job held for memory', () => {
     expect(updates[0]).toMatch(/^Waiting for memory — needs about 15\.2 GB/);
     expect(updates[0]).toContain('resolution "low" needs less');
   });
+
+  it('a held picture inside a 3D job gets no resolution advice (it would not help)', async () => {
+    const { pi, get } = captureTools();
+    const bridge: ImageBridge = {
+      generateImage: vi.fn(),
+      editImage: vi.fn(),
+      call: vi.fn(async (_m, _p, _s, onNote) => {
+        onNote?.({
+          text: 'Waiting for memory — needs about 9.0 GB and only 6.1 GB is available',
+          wait: true,
+          stage: 'picture',
+        });
+        return { ok: true as const, path: '/w/out/tank.glb' };
+      }),
+    };
+    registerModelTools(pi, bridge, READY);
+    const updates: string[] = [];
+    const tool = get(GENERATE_3D_TOOL) as unknown as {
+      execute: (
+        id: string,
+        p: Record<string, unknown>,
+        s?: AbortSignal,
+        u?: (r: { content: { type: string; text?: string }[] }) => void,
+      ) => Promise<unknown>;
+    };
+    await tool.execute('t1', { prompt: 'a tank' }, undefined, (r) =>
+      updates.push(r.content.map((c) => c.text ?? '').join('')),
+    );
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toContain('needs about 9.0 GB');
+    expect(updates[0]).not.toContain('resolution');
+  });
 });
 
 describe('default3dResolution', () => {

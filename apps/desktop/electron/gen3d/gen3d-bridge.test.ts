@@ -77,6 +77,40 @@ describe('bridge ↔ harness client (real socket)', () => {
     expect(res).toEqual({ ok: true, path: '/out/edited-image.png' });
   });
 
+  it('tells a new reason at once, with the step that waits, and not the same reason twice', async () => {
+    const run = vi.fn<RunImageJob>(async (req) => {
+      req.onNote?.({
+        text: 'Waiting for memory — the chat model is loading',
+        wait: true,
+        stage: '3d',
+      });
+      req.onNote?.({
+        text: 'Waiting for memory — the chat model is loading',
+        wait: true,
+        stage: '3d',
+      });
+      req.onNote?.({
+        text: 'Waiting for memory — needs about 9.0 GB and only 6.1 GB is available',
+        wait: true,
+        stage: 'picture',
+      });
+      return { ok: true, path: '/out/prompt-image.png' };
+    });
+    const { sock, token } = startBridge(run);
+    const notes: { text: string; wait?: boolean; stage?: string }[] = [];
+
+    await clientFor(sock, token).generateImage('a tank', undefined, (n) => notes.push(n));
+
+    expect(notes).toEqual([
+      { text: 'Waiting for memory — the chat model is loading', wait: true, stage: '3d' },
+      {
+        text: 'Waiting for memory — needs about 9.0 GB and only 6.1 GB is available',
+        wait: true,
+        stage: 'picture',
+      },
+    ]);
+  });
+
   it('tells the asker a memory wait ahead of the reply, once per stretch (NOTE_REPEAT_MS)', async () => {
     // The 2026-11-29 runs: a picture held ten minutes while its tool call printed
     // nothing. The hold now travels as a note line before the reply.

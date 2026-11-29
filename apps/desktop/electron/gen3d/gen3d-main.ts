@@ -702,7 +702,9 @@ export async function runImageJob(
       ...(onNote !== undefined
         ? {
             onProgress: ({ note }: { note?: string }) => {
-              if (note !== undefined && isWaitingNote(note)) onNote({ text: note, wait: true });
+              if (note !== undefined && isWaitingNote(note)) {
+                onNote({ text: note, wait: true, stage: 'picture' });
+              }
             },
           }
         : {}),
@@ -761,8 +763,8 @@ export interface Stage3dJobRequest {
  * listening call's own.
  */
 const waitListeners = new Set<NoteFn>();
-function tellWaiting(line: string): void {
-  for (const listen of waitListeners) listen({ text: line, wait: true });
+function tellWaiting(line: string, stage: 'picture' | '3d'): void {
+  for (const listen of waitListeners) listen({ text: line, wait: true, stage });
 }
 async function listening<T>(onNote: NoteFn | undefined, run: () => Promise<T>): Promise<T> {
   if (onNote === undefined) return run();
@@ -984,7 +986,7 @@ export function setGen3dAdmission(
     // The studio says why Generate has not started yet; so does a chat's call.
     onWait: (reason) => {
       broadcast('gen3d:waiting', { reason });
-      if (reason !== null) tellWaiting(waitingNote(reason));
+      if (reason !== null) tellWaiting(waitingNote(reason), '3d');
     },
   });
 }
@@ -1291,7 +1293,7 @@ function startTextJob(
         ...(editing ? { inputImage: editFrom } : {}),
         signal: stop.signal,
         onProgress: ({ step, total, note }) => {
-          if (note !== undefined && isWaitingNote(note)) tellWaiting(note);
+          if (note !== undefined && isWaitingNote(note)) tellWaiting(note, 'picture');
           const fraction =
             step !== undefined && total !== undefined && total > 0 ? step / total : 0;
           tell({

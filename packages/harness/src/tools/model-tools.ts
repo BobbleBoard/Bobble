@@ -70,7 +70,13 @@ function waitUpdates(
   return (note) => {
     if (note.wait !== true) return;
     onUpdate({
-      content: [{ type: 'text', text: memoryWaitLine(note.text, '3d') }],
+      // A 3D job's picture is held by the picture queue: no 3D lever applies to it.
+      content: [
+        {
+          type: 'text',
+          text: memoryWaitLine(note.text, note.stage === 'picture' ? 'picture' : '3d'),
+        },
+      ],
       details: { ok: true, waiting: true },
     });
   };
