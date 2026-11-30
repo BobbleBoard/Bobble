@@ -156,6 +156,21 @@ they cannot be one click; the rest already are, one "Add to Bobble"):
 - **A full VM, side by side in the canvas** — a first-party connector, one-click
   download: computer use (and anything else) in a machine of its own, beside the
   chat, so the agent never drives the user's own desktop for it.
+
+**Drop-ins (the user, 2026-11-28, "needs to be done soon"; recovered 11-30, it had
+not reached this file):**
+- **A real sandbox: a VM everything runs in BY DEFAULT.** Computer use, bash and the
+  rest run in the VM; driving the user's own system is off by default. The point is
+  UX: most of the app can be tried without granting a single permission. A Linux VM
+  most likely, an optional download with a smooth setup: sliders for storage and
+  memory, an OS dropdown (Windows / Linux), recommended values filled in, one
+  Download button. The user asked how we suggest doing it: a design is owed.
+  Relates to the 11-30 folder access ask ("Sandbox" by default, "Full Access" with
+  a shield-! icon in the + menu, the same icon as bypass permissions).
+- **Onboarding check and overhaul.**
+- **Audits:** general use, app security, and test-driving subagents; the settings menu.
+- **In-app browser:** let models browse with as few interruptions as possible
+  (captchas the main one).
 - **3D asset coder as a connector, like OmniSVG** (the user, 2026-11-02):
   `ccore/Qwen3.5-4B-GLB-3D-Coder` (Apache-2.0, a Qwen3.5 4B fine-tune, preview,
   checkpoint replaced 2026-11-02). It writes one standalone Three.js page per
