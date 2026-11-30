@@ -540,7 +540,7 @@ export function parseProcessRows(psOutput) {
 /** A model server, as opposed to a pip install or a `--help` run from the same venv. */
 export function isServerCommand(command) {
   if (command.includes('llama-server')) return true;
-  if (/\bmlx_lm\.server\b/.test(command)) return true;
+  if (/\bmlx_(?:lm|vlm)\.server\b/.test(command)) return true;
   // `<venv>/bin/rapid-mlx serve …`, `…/dflash serve …`, `…/vllm serve …`
   return /\/bin\/[\w.-]+\s+serve(\s|$)/.test(command);
 }
@@ -557,7 +557,13 @@ export function orphanRootTest(env = process.env) {
     ? [path.join(env.BOBBLE_CACHE_DIR, 'llamacpp'), path.join(env.BOBBLE_CACHE_DIR, 'engines')]
     : [];
   const re = /\/\.cache\/(?:bobble|pi-desktop)\/(?:llamacpp|engines)\//;
-  return (command) => re.test(command) || extra.some((root) => command.includes(root));
+  // An mlx-lm/mlx-vlm server the app starts through `uv run --with` runs out of uv's
+  // cache, so no root above holds it; its --model on the library's MLX shelf marks it
+  // as ours, as in the app's reaper (llm-main.ts). MEASURED 2026-11-29: a ship's smoke
+  // app left a SenseNova 9B loaded this way and nothing here saw it.
+  const shelf = /\/Bobble\/Models\/LLM\/MLX\//;
+  return (command) =>
+    re.test(command) || shelf.test(command) || extra.some((root) => command.includes(root));
 }
 
 /**

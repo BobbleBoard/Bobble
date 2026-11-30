@@ -237,18 +237,29 @@ const PS = [
   `  810   800 ${HOME_CACHE}/llamacpp/b10603/llama-server -m z.gguf`,
   // A pip install from our venv is not a server.
   `  900     1 ${HOME_CACHE}/engines/rapid-mlx/venv/bin/python -m pip install x`,
+  // An MLX server the app started through uv, orphaned with its python child (2026-11-29).
+  `  950     1 ${HOME_CACHE}/uv/0.11.28/uv run --offline --with mlx-lm==0.32.2 mlx_lm.server --model /Users/user/Bobble/Models/LLM/MLX/loop-9b --port 8091`,
+  '  951   950 /Users/user/.cache/uv/builds-v0/.tmpAb/bin/python /Users/user/.cache/uv/builds-v0/.tmpAb/bin/mlx_lm.server --model /Users/user/Bobble/Models/LLM/MLX/loop-9b --port 8091',
+  // The user's own mlx_lm.server on a model outside the library: never touched.
+  '  960     1 /opt/homebrew/bin/mlx_lm.server --model /Users/user/models/q --port 8092',
 ].join('\n');
 
 describe('processes', () => {
   it('finds orphaned model servers from our own cache roots only', () => {
     const rows = locks.parseProcessRows(PS);
-    expect(locks.findOrphanServers(rows).map((r: { pid: number }) => r.pid)).toEqual([600, 610]);
+    expect(locks.findOrphanServers(rows).map((r: { pid: number }) => r.pid)).toEqual([
+      600, 610, 950,
+    ]);
   });
 
   it('agrees with the app reaper (reap-orphans.ts) on the same rows and roots', () => {
     const rows = reapParse(PS);
     expect(locks.parseProcessRows(PS)).toEqual(rows);
-    const roots = [`${HOME_CACHE}/llamacpp`, `${HOME_CACHE}/engines`];
+    const roots = [
+      `${HOME_CACHE}/llamacpp`,
+      `${HOME_CACHE}/engines`,
+      '/Users/user/Bobble/Models/LLM/MLX',
+    ];
     const underRoot = (c: string) => roots.some((r) => c.includes(r));
     expect(locks.findOrphanServers(rows, { underRoot, self: 42 })).toEqual(
       orphanedServers(rows, roots, 42),
@@ -294,7 +305,7 @@ describe('processes', () => {
       'busy',
     ]);
     expect(b[1].pids).toEqual([520]);
-    expect(b[2].pids).toEqual([600, 610]);
+    expect(b[2].pids).toEqual([600, 610, 950]);
   });
 
   it('has nothing to say on AC with an idle machine', () => {
@@ -313,8 +324,8 @@ describe('processes', () => {
       },
       alive: (pid: number) => stubborn.has(pid),
     });
-    expect(pids).toEqual([600, 610]);
-    expect(sent).toEqual(['SIGTERM 600', 'SIGTERM 610', 'SIGKILL 610']);
+    expect(pids).toEqual([600, 610, 950]);
+    expect(sent).toEqual(['SIGTERM 600', 'SIGTERM 610', 'SIGTERM 950', 'SIGKILL 610']);
   });
 });
 
