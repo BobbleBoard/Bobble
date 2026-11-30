@@ -222,7 +222,9 @@ describe('the guardian off macOS', () => {
     expect(reading?.sources).toContain('linux-psi');
     expect(g.memoryFree()).toBeCloseTo(0.6, 3);
     // Admission works on the numbers: a 2 GB job fits beside 14 GB available.
-    expect(g.admit(2)).toEqual({ ok: true });
+    const fit = g.admit(2);
+    expect(fit.ok).toBe(true);
+    expect(fit.reason).toMatch(/GB needed, .* GB available/);
     // The kernel's own files were read; nothing was spawned to read them.
     expect(host.read).toEqual(
       expect.arrayContaining(['/proc/pressure/memory', '/proc/meminfo', '/proc/vmstat']),

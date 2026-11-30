@@ -67,6 +67,19 @@ describe('the gate', () => {
     const gate = createD1Gate({ ask: async () => ({ ready: false }), fallback, folder });
     expect(await gate('frobnicate')).toBe('flagged by model: x');
   });
+  it('asks no one else while it is parked for a job, and does not remember that', async () => {
+    const fallback = vi.fn(async () => 'flagged by model: x');
+    let held = true;
+    const ask = vi.fn(async () =>
+      held ? { ready: false, held: true } : { ready: true, answers: {} },
+    );
+    const gate = createD1Gate({ ask, fallback, folder });
+    expect(await gate('frobnicate')).toBeNull();
+    expect(fallback).not.toHaveBeenCalled();
+    held = false;
+    expect(await gate('frobnicate')).toBeNull();
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
   it('fails open when it is slow or breaks', async () => {
     const slow = createD1Gate({ ask: () => new Promise(() => {}), folder, timeoutMs: 5 });
     expect(await slow('frobnicate')).toBeNull();

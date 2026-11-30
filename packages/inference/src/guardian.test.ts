@@ -240,6 +240,49 @@ describe('fits', () => {
     ).toContain('10.7 GB needed');
   });
 
+  it('keeps a measured peak off the pause line: beside an idle Spark 4B it waits, with it parked it goes', () => {
+    // MEASURED 2026-11-29, 24 GB: Spark 4B resident and idle, level 50%, and
+    // enough available for the 8.4 GB chain — admitted, it took the level to
+    // 17–24% under "warn" and was stopped twice. 50% − 35% = 15%, under 25%.
+    const beside = fits({
+      footprintGB: 8.4,
+      totalGB: 24,
+      freeFraction: 0.4,
+      reserveGB: 0,
+      measuredPeak: true,
+      level: 0.5,
+      pauseLine: 0.25,
+    });
+    expect(beside.ok).toBe(false);
+    expect(beside.never).toBeUndefined();
+    expect(beside.reason).toBe(
+      'needs about 8.4 GB, which would leave about 15% of memory free while it runs (the memory guard stops work at 25%)',
+    );
+    // The chat model parked: level 75% (the same run) — 40% at the peak.
+    const parked = fits({
+      footprintGB: 8.4,
+      totalGB: 24,
+      freeFraction: 0.6,
+      reserveGB: 0,
+      measuredPeak: true,
+      level: 0.75,
+      pauseLine: 0.25,
+    });
+    expect(parked.ok).toBe(true);
+    expect(parked.reason).toContain('75% free now, about 40% at its peak');
+    // Short on available is still said in those words, whatever the level.
+    const short = fits({
+      footprintGB: 8.4,
+      totalGB: 24,
+      freeFraction: 0.3,
+      reserveGB: 0,
+      measuredPeak: true,
+      level: 0.9,
+      pauseLine: 0.25,
+    });
+    expect(short.reason).toMatch(/only 7\.2 GB is available$/);
+  });
+
   it('admits a job with room to spare and names the numbers', () => {
     const r = fits({ footprintGB: 5.2, totalGB: 24, freeFraction: 0.66, reserveGB: 6 });
     expect(r.ok).toBe(true);

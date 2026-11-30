@@ -63,6 +63,14 @@ const HARM_IN_WORDS: Record<string, string> = {
 
 export interface D1Reply {
   readonly ready: boolean;
+  /**
+   * Parked while a picture or a 3D job runs (desktop gen/decision-model.ts).
+   * No fallback then: the chat model is parked for the same job more often
+   * than not, and a request meeting a parked server waits out the flagger's
+   * timeout on every command; one that is up gets its saved prefix evicted
+   * beside the job. The regex rules stand, as for a slow answer.
+   */
+  readonly held?: boolean;
   readonly answers?: Record<string, unknown>;
 }
 
@@ -128,7 +136,10 @@ export function createD1Gate(options: D1GateOptions): BashFlagger {
     }
     // Slow or unreachable: the regex rules have already had their say. Fail open.
     if (reply === null) return null;
-    if (!reply.ready) return options.fallback !== undefined ? options.fallback(command) : null;
+    if (!reply.ready) {
+      if (reply.held === true) return null;
+      return options.fallback !== undefined ? options.fallback(command) : null;
+    }
     const verdict = readD1Verdict(reply.answers);
     if (verdicts.size >= CACHE_MAX) {
       const oldest = verdicts.keys().next();

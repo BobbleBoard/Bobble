@@ -27,6 +27,7 @@ import {
   defaultReserveGB,
   fits,
   type Guardian,
+  type GuardianLimits,
   type GuardianVerdict,
   HEARTBEAT_MS,
   limitsFor,
@@ -130,7 +131,9 @@ export interface GuardianMainOptions {
 export interface GuardianMain {
   /** Admission: may a heavy job of this footprint start right now? */
   /** `measuredPeak`: the footprint is a job's measured peak — admitted on it
-   * alone, without headroom or the reserve (the 3D chain; see `fits`). */
+   * alone, without headroom or the reserve, but only if it leaves the level
+   * above the pause line at that peak (the 3D chain; see `fits`). An admitted
+   * job's `reason` carries the numbers it was admitted on. */
   readonly admit: (
     footprintGB?: number,
     opts?: { readonly measuredPeak?: boolean },
@@ -188,31 +191,33 @@ export function startGuardian(opts: GuardianMainOptions): GuardianMain {
   /** The chat model is parked because THIS parked it (not a generation making room). */
   let parkedChat = false;
 
+  const currentLimits = (): GuardianLimits => {
+    const limits = limitsFor(opts.mode());
+    /*
+     * THE PROBE'S SEAM. The shed path — reading → verdict → cancel → the
+     * banner — cannot be exercised for real without doing to the machine the
+     * thing it exists to prevent. Raising the free-memory lines from the
+     * environment makes an ordinary reading cross them, so a probe can watch
+     * a job stop with the reason attached on a machine that is perfectly fine.
+     */
+    const shed = Number(process.env.PI_GUARDIAN_SHED_FREE);
+    const hold = Number(process.env.PI_GUARDIAN_HOLD_FREE);
+    const pause = Number(process.env.PI_GUARDIAN_PAUSE_FREE);
+    const live = probeOverrides();
+    return {
+      ...limits,
+      ...(live.shedFree !== undefined ? { shedFree: live.shedFree } : {}),
+      ...(Number.isFinite(shed) && shed > 0 ? { shedFree: shed } : {}),
+      ...(Number.isFinite(hold) && hold > 0 ? { holdFree: hold } : {}),
+      ...(Number.isFinite(pause) && pause > 0 ? { pauseFree: pause } : {}),
+    };
+  };
+
   const guardian: Guardian = createGuardian({
     sample: () => samplePressure(guardianProbes(host)),
     // Heavy work anywhere in the app, not only the queue's own jobs.
     busy: () => opts.queue()?.running() === true || pausables.active(),
-    limits: () => {
-      const limits = limitsFor(opts.mode());
-      /*
-       * THE PROBE'S SEAM. The shed path — reading → verdict → cancel → the
-       * banner — cannot be exercised for real without doing to the machine the
-       * thing it exists to prevent. Raising the free-memory lines from the
-       * environment makes an ordinary reading cross them, so a probe can watch
-       * a job stop with the reason attached on a machine that is perfectly fine.
-       */
-      const shed = Number(process.env.PI_GUARDIAN_SHED_FREE);
-      const hold = Number(process.env.PI_GUARDIAN_HOLD_FREE);
-      const pause = Number(process.env.PI_GUARDIAN_PAUSE_FREE);
-      const live = probeOverrides();
-      return {
-        ...limits,
-        ...(live.shedFree !== undefined ? { shedFree: live.shedFree } : {}),
-        ...(Number.isFinite(shed) && shed > 0 ? { shedFree: shed } : {}),
-        ...(Number.isFinite(hold) && hold > 0 ? { holdFree: hold } : {}),
-        ...(Number.isFinite(pause) && pause > 0 ? { pauseFree: pause } : {}),
-      };
-    },
+    limits: currentLimits,
     onVerdict: (verdict, reason, reading) => {
       const changed = verdict !== lastVerdict || reason !== lastReason;
       const wasPaused = lastVerdict === 'pause';
@@ -446,14 +451,25 @@ export function startGuardian(opts: GuardianMainOptions): GuardianMain {
         return verdict === 'calm' ? { ok: true } : { ok: false, reason: lastReason };
       }
       const freeFraction = onAvailable ? reading?.memoryAvailable : reading?.memoryFree;
+      /*
+       * A MEASURED PEAK IS ADMITTED OFF THE PAUSE LINE. It comes with no
+       * reserve on available, so "fits" alone meant "lands on the line the
+       * guardian pauses at" — the 3D chain beside an idle Spark 4B was
+       * admitted at 50% and stopped twice for the pressure its own peak made
+       * (see `fits`). The level the guardian judges by, less the peak, must
+       * stay above that line; otherwise the job waits and the room keeper
+       * parks the chat model for it.
+       */
+      const level = measuredPeak ? reading?.memoryFree : undefined;
       const fit = fits({
         footprintGB,
         totalGB: TOTAL_GB,
         freeFraction,
         reserveGB,
         measuredPeak,
+        ...(level !== undefined ? { level, pauseLine: currentLimits().pauseRoomFree } : {}),
       });
-      if (fit.ok) return { ok: true };
+      if (fit.ok) return { ok: true, reason: fit.reason };
       return { ok: false, reason: fit.reason, ...(fit.never === true ? { never: true } : {}) };
     },
     verdict: () => guardian.verdict(),

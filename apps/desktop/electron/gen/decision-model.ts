@@ -49,6 +49,61 @@ const server = new IdleServer({
 
 export const stopDecisionServer = (): Promise<void> => server.stop();
 
+/*
+ * PARKED FOR A HEAVY JOB, AND BACK ONCE AFTER IT. MEASURED 2026-11-29 (the
+ * Inkling run): a picture stopped it at its door, and the reviewer's question
+ * on the model's next command brought it back seconds later — up eight times
+ * in an hour, twice while a picture was being held for memory, and never let
+ * go for a 3D job at all (~1.9 GB of GPU beside an 8.4 GB chain). Now a job's
+ * door parks it, every question meanwhile is answered "held" without starting
+ * it, and it comes back once, after the last job has been gone for a while —
+ * only if it was up, or asked for, in between.
+ */
+export const DECISION_HELD = 'parked while a picture or a 3D job runs';
+/** How long the heavy work must stay gone before it comes back: a 3D chain is
+ * a picture, then the 3D stage, a second or two apart. */
+export const DECISION_BACK_AFTER_MS = 10_000;
+const WATCH_MS = 1_000;
+
+const heavyWork: Array<() => boolean> = [];
+let watch: ReturnType<typeof setInterval> | null = null;
+let clearSince: number | null = null;
+/** It was up when parked, or was asked for while parked. */
+let wanted = false;
+
+/** Heavy work that keeps it parked while it runs or waits (the picture queue, the 3D door). */
+export function parkDecisionModelWhile(busy: () => boolean): void {
+  heavyWork.push(busy);
+}
+
+/** Parked now — by a job's door. */
+export function decisionModelParked(): boolean {
+  return watch !== null;
+}
+
+/** A heavy job's door: down now, and down until the heavy work is gone. */
+export async function parkDecisionModel(): Promise<void> {
+  if (server.running()) wanted = true;
+  if (watch === null) {
+    clearSince = null;
+    watch = setInterval(() => {
+      if (heavyWork.some((busy) => busy())) {
+        clearSince = null;
+        return;
+      }
+      clearSince ??= Date.now();
+      if (Date.now() - clearSince < DECISION_BACK_AFTER_MS) return;
+      if (watch !== null) clearInterval(watch);
+      watch = null;
+      if (!wanted) return;
+      wanted = false;
+      void warmDecisionModel();
+    }, WATCH_MS);
+    watch.unref?.();
+  }
+  await server.stop();
+}
+
 /* NOT BESIDE A CHAT ENGINE THAT HOLDS THE GPU. Kapitsa sizes itself to the whole budget;
    the decision model beside it ran the GPU out of memory. The gate then asks the chat
    model itself (d1-gate `fallback`). */
@@ -57,6 +112,9 @@ onChatEngineHoldsGpu(() => void server.stop());
 
 export interface DecisionAnswer {
   readonly ready: boolean;
+  /** Parked for a heavy job: no answer now, and no one else should be asked
+   * (the chat model may be parked for the same job). */
+  readonly held?: boolean;
   readonly why?: string;
   readonly answers?: Record<string, unknown>;
 }
@@ -65,6 +123,10 @@ export async function askDecisionModel(state: string, questions: unknown): Promi
   if (decisionGguf() === null)
     return { ready: false, why: 'the decision model is not on this Mac' };
   if (chatEngineHoldsGpu()) return { ready: false, why: HELD };
+  if (decisionModelParked()) {
+    wanted = true;
+    return { ready: false, held: true, why: DECISION_HELD };
+  }
   try {
     const root = await server.root();
     const r = await fetch(`${root}/v1/systemone`, {
@@ -83,6 +145,9 @@ export async function askDecisionModel(state: string, questions: unknown): Promi
 
 /** Up ahead of the first question, so a person does not wait through its load. */
 export async function warmDecisionModel(): Promise<void> {
-  if (decisionGguf() !== null && !chatEngineHoldsGpu())
-    await server.root().catch(() => undefined);
+  if (decisionModelParked()) {
+    wanted = true;
+    return;
+  }
+  if (decisionGguf() !== null && !chatEngineHoldsGpu()) await server.root().catch(() => undefined);
 }

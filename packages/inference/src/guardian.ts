@@ -462,6 +462,18 @@ export interface FitInput {
    * machine while it runs.
    */
   readonly measuredPeak?: boolean;
+  /**
+   * The guardian's own reading (`memoryFree`, the kernel's level) and the line
+   * it pauses running work at (`pauseRoomFree`). Given both, the job must
+   * leave the level above that line at its peak: a job admitted onto the pause
+   * line is admitted to be stopped. MEASURED 2026-11-29 (24 GB M5 Pro, Spark
+   * 4B resident and idle, the 3D chain at 512 = 8.4 GB measured): admitted at
+   * 50% on available with nothing left over, it took the level to 17–24% under
+   * "warn" — paused and resumed every two seconds, then TERMINATED at 81k
+   * swap pages/s, twice. With the chat model parked the same job finished.
+   */
+  readonly level?: number;
+  readonly pauseLine?: number;
 }
 
 /**
@@ -507,10 +519,27 @@ export function fits(input: FitInput): { ok: boolean; reason: string; never?: bo
   }
   const availableGB = input.totalGB * input.freeFraction;
   const leftGB = availableGB - needGB;
+  const after =
+    input.level !== undefined && input.pauseLine !== undefined
+      ? input.level - needGB / input.totalGB
+      : undefined;
+  const pct = (f: number): number => Math.round(f * 100);
+  if (leftGB >= input.reserveGB && after !== undefined && input.pauseLine !== undefined) {
+    if (after <= input.pauseLine) {
+      return {
+        ok: false,
+        reason: `needs about ${r(needGB)} GB, which would leave about ${Math.max(0, pct(after))}% of memory free while it runs (the memory guard stops work at ${pct(input.pauseLine)}%)`,
+      };
+    }
+  }
   if (leftGB >= input.reserveGB) {
     return {
       ok: true,
-      reason: `${r(needGB)} GB needed, ${r(availableGB)} GB available, ${r(leftGB)} GB left over`,
+      reason:
+        `${r(needGB)} GB needed, ${r(availableGB)} GB available, ${r(leftGB)} GB left over` +
+        (after !== undefined && input.level !== undefined
+          ? `; ${pct(input.level)}% free now, about ${pct(after)}% at its peak`
+          : ''),
     };
   }
   return {
