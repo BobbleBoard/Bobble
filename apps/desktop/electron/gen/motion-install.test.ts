@@ -10,6 +10,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const TARBALL = Buffer.from('a package tarball');
+/** The blocks' archive as the fake fetch serves it, pinned by its sha256. */
+const PIN = {
+  commit: 'c0ffee',
+  sha256: '0512ee047bf2f728818388cd6012db0a5663ab39c333bfd757a687638f148a46',
+  tree: 'not used when the archive matches',
+};
 const SRI = `sha512-${createHash('sha512').update(TARBALL).digest('base64')}`;
 
 vi.mock('./motion-lock', async () => {
@@ -50,6 +56,7 @@ import {
   integrityMatches,
   lockFor,
   type MotionLockPackage,
+  treeHash,
 } from './motion-install';
 
 const dirs: string[] = [];
@@ -171,6 +178,7 @@ describe('a whole install, its downloads and tools stood in', () => {
       arch: 'arm64',
       fetch: fakeFetch,
       run,
+      registryPin: PIN,
     });
     // This Mac's two packages, not the Linux build.
     expect(fetched.filter((u) => u.includes('registry.example'))).toEqual([
@@ -199,6 +207,7 @@ describe('a whole install, its downloads and tools stood in', () => {
       arch: 'arm64',
       fetch: fakeFetch,
       run,
+      registryPin: PIN,
     });
     expect(fetched).toEqual([]);
   });
@@ -217,5 +226,86 @@ describe('a whole install, its downloads and tools stood in', () => {
         run: async () => {},
       }),
     ).rejects.toThrow(/did not match its checksum/);
+  });
+
+  const stage = async (registryPin: { commit: string; sha256: string; tree: string }) => {
+    const root = tmp();
+    const home = tmp();
+    const ffdir = tmp();
+    writeFileSync(path.join(ffdir, 'ffmpeg'), '');
+    writeFileSync(path.join(ffdir, 'ffprobe'), '');
+    writeFileSync(path.join(home, 'Chrome'), '');
+    const fakeFetch = (async (url: string) =>
+      new Response(
+        String(url).includes('codeload') ? 'a re-compressed archive' : TARBALL,
+      )) as typeof fetch;
+    const run = async (cmd: string, args: readonly string[]): Promise<void> => {
+      if (cmd !== 'tar') return;
+      const dir = args[args.indexOf('-C') + 1] as string;
+      if (args[1] === '-') {
+        writeFileSync(
+          path.join(dir, 'package.json'),
+          JSON.stringify({ version: dir.endsWith('hyperframes') ? '0.8.194' : '0.25.12' }),
+        );
+        mkdirSync(path.join(dir, 'bin'), { recursive: true });
+        writeFileSync(path.join(dir, 'bin', 'hyperframes.mjs'), '');
+        return;
+      }
+      mkdirSync(path.join(dir, 'registry', 'blocks'), { recursive: true });
+      mkdirSync(path.join(dir, 'skills'), { recursive: true });
+      writeFileSync(path.join(dir, 'registry', 'blocks', 'a.html'), '<p>a</p>');
+      writeFileSync(path.join(dir, 'registry', 'b.json'), '{}');
+      writeFileSync(path.join(dir, 'skills', 's.md'), 'skill');
+    };
+    const go = () =>
+      installMotion(() => {}, {
+        root,
+        home,
+        env: { CHROME: path.join(home, 'Chrome'), FFMPEG: path.join(ffdir, 'ffmpeg') },
+        platform: 'darwin',
+        arch: 'arm64',
+        fetch: fakeFetch,
+        run,
+        registryPin,
+      });
+    return { root, go };
+  };
+
+  it('takes re-compressed archive bytes when the unpacked blocks match their pin', async () => {
+    const { root, go } = await stage({ commit: 'c0ffee', sha256: 'not these bytes', tree: TREE });
+    await go();
+    expect(existsSync(path.join(root, 'src', 'registry', 'blocks', 'a.html'))).toBe(true);
+    expect(JSON.parse(readFileSync(path.join(root, 'motion.json'), 'utf8')).commit).toBe('c0ffee');
+  });
+
+  it('installs no blocks that match neither pin', async () => {
+    const { root, go } = await stage({
+      commit: 'c0ffee',
+      sha256: 'not these bytes',
+      tree: 'nor this tree',
+    });
+    await expect(go()).rejects.toThrow(/did not match their checksum/);
+    expect(existsSync(path.join(root, 'src', 'registry'))).toBe(false);
+    expect(existsSync(path.join(root, 'src.staging'))).toBe(false);
+  });
+});
+
+/** The same three files hashed by an independent Python version of the rule. */
+const TREE = '061007f5888bab978e0b55d1b79a2b8d9b909297716e270a2e7d300f23753f32';
+
+describe('the content hash of the blocks', () => {
+  it('is the same whatever archive they came from', () => {
+    const d = tmp();
+    mkdirSync(path.join(d, 'registry', 'blocks'), { recursive: true });
+    mkdirSync(path.join(d, 'skills'), { recursive: true });
+    writeFileSync(path.join(d, 'registry', 'blocks', 'a.html'), '<p>a</p>');
+    writeFileSync(path.join(d, 'registry', 'b.json'), '{}');
+    writeFileSync(path.join(d, 'skills', 's.md'), 'skill');
+    expect(
+      treeHash([
+        { name: 'registry', dir: path.join(d, 'registry') },
+        { name: 'skills', dir: path.join(d, 'skills') },
+      ]),
+    ).toBe(TREE);
   });
 });

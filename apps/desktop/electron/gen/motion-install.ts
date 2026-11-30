@@ -11,16 +11,18 @@
  *               CDN — 169 tarballs from the npm registry, pinned with their
  *               sha512 (motion-lock.ts), unpacked with the system's tar. No npm:
  *               a Mac need not have Node's package manager.
- *   src/        the block registry and the agent skills at the release tag,
- *               out of GitHub's tarball of the tag (no git: on a Mac without
- *               the command-line tools /usr/bin/git opens an install dialog).
+ *   src/        the block registry and the agent skills at the release tag's
+ *               commit, out of GitHub's tarball of it, checked by sha256 (no
+ *               git: on a Mac without the command-line tools /usr/bin/git
+ *               opens an install dialog).
  *   fonts/      the Google Fonts families the blocks name, as woff2 files and
  *               fonts.json (gen-tools motion/fonts.ts), so a sealed render asks
  *               nobody for a font.
  *   Chrome      the Mac's own first: a headless shell in Puppeteer's cache
  *               (frame-exact capture), else Google Chrome or Chromium
  *               (HyperFrames falls back to screenshot capture there). Only
- *               with neither is Chrome for Testing's headless shell fetched.
+ *               with neither is Chrome for Testing's headless shell fetched,
+ *               checked by sha256.
  *   FFmpeg      the Mac's own first (Homebrew, MacPorts); else a static build,
  *               pinned by its sha256. GPL, and run only as its own process.
  *
@@ -31,11 +33,14 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   chmodSync,
+  createReadStream,
   createWriteStream,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  readlinkSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -48,7 +53,21 @@ import { MOTION_LOCK } from './motion-lock';
 
 export const MOTION_VERSION = '0.8.194';
 export const MOTION_TAG = `v${MOTION_VERSION}`;
-const REGISTRY_TARBALL = `https://codeload.github.com/heygen-com/hyperframes/tar.gz/refs/tags/${MOTION_TAG}`;
+/**
+ * THE BLOCKS AND SKILLS, PINNED BY CONTENT. Every render runs those blocks and
+ * the model reads those skills, and a tag can be moved: so the archive is
+ * fetched by the tag's COMMIT and checked against its sha256 (MEASURED stable:
+ * two fetches, the same bytes). Should GitHub ever re-compress its archives,
+ * the unpacked registry/ and skills/ are checked instead (`treeHash`, 1,970
+ * files); with neither matching, nothing is installed.
+ */
+export const REGISTRY_PIN = {
+  commit: '2e397dba596f78d34b66f5a0d3704685b5ae2ce8',
+  sha256: '32879e12ffc3ada9d39a2324cd1a12e7c4b850751fe25668c30d1b1b0a131dd3',
+  tree: '1905db3706c3c66b159d566db790fe118e3f815d476749d47c84c5e3aa6ae55a',
+} as const;
+const registryTarball = (commit: string): string =>
+  `https://codeload.github.com/heygen-com/hyperframes/tar.gz/${commit}`;
 
 /** One pinned package from the module's lockfile. */
 export interface MotionLockPackage {
@@ -72,6 +91,7 @@ interface PinnedDownload {
 export const CHROME_SHELL: Record<string, PinnedDownload> = {
   'darwin/arm64': {
     url: 'https://storage.googleapis.com/chrome-for-testing-public/152.0.7977.54/mac-arm64/chrome-headless-shell-mac-arm64.zip',
+    sha256: 'ef5d61434f13d9d2d9bdc7c9ab4bff92225979e196458cf846640862b25f127d',
     md5: 'FMyzeLmNM5OqJGPkKe8C5g==',
   },
 };
@@ -101,6 +121,43 @@ export interface MotionInstallDeps {
   readonly exists?: (p: string) => boolean;
   /** Run a system tool (tar, ditto), optionally feeding it bytes. */
   readonly run?: (cmd: string, args: readonly string[], input?: Buffer) => Promise<void>;
+  /** The blocks' pin (tests). */
+  readonly registryPin?: {
+    readonly commit: string;
+    readonly sha256: string;
+    readonly tree: string;
+  };
+}
+
+/**
+ * A content hash of folders: every file's path (as `<name>/<relative>`, sorted)
+ * with its sha256, one line each, hashed — the same whatever archive they came
+ * from. A link counts as its target's text.
+ */
+export function treeHash(dirs: readonly { readonly name: string; readonly dir: string }[]): string {
+  const lines: [string, string][] = [];
+  const walk = (base: string, name: string, rel: string): void => {
+    for (const e of readdirSync(path.join(base, rel), { withFileTypes: true })) {
+      const r = rel === '' ? e.name : `${rel}/${e.name}`;
+      const full = path.join(base, r);
+      if (e.isDirectory()) walk(base, name, r);
+      else {
+        const data = e.isSymbolicLink() ? Buffer.from(readlinkSync(full)) : readFileSync(full);
+        lines.push([`${name}/${r}`, createHash('sha256').update(data).digest('hex')]);
+      }
+    }
+  };
+  for (const d of dirs) walk(d.dir, d.name, '');
+  lines.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const h = createHash('sha256');
+  for (const [r, d] of lines) h.update(`${r}\0${d}\n`);
+  return h.digest('hex');
+}
+
+async function fileSha256(file: string): Promise<string> {
+  const h = createHash('sha256');
+  await pipeline(createReadStream(file), h);
+  return h.digest('hex');
 }
 
 /** The packages for this platform: an optional native one for another OS or CPU is left out. */
@@ -320,21 +377,43 @@ export async function installMotion(report: Report, deps: MotionInstallDeps = {}
   const skills = path.join(src, 'skills');
   if (!exists(registry) || !exists(skills)) {
     report('Fetching the motion blocks…');
-    mkdirSync(src, { recursive: true });
+    const pin = deps.registryPin ?? REGISTRY_PIN;
     const tgz = path.join(root, 'registry.tar.gz');
-    await downloadToFile(f, REGISTRY_TARBALL, tgz);
-    const top = `hyperframes-${MOTION_VERSION}`;
-    await run('tar', [
-      '-xzf',
-      tgz,
-      '-C',
-      src,
-      '--strip-components',
-      '1',
-      `${top}/registry`,
-      `${top}/skills`,
-    ]);
-    rmSync(tgz, { force: true });
+    const staging = path.join(root, 'src.staging');
+    rmSync(staging, { recursive: true, force: true });
+    mkdirSync(staging, { recursive: true });
+    try {
+      await downloadToFile(f, registryTarball(pin.commit), tgz);
+      const archiveOk = (await fileSha256(tgz)) === pin.sha256;
+      const top = `hyperframes-${pin.commit}`;
+      await run('tar', [
+        '-xzf',
+        tgz,
+        '-C',
+        staging,
+        '--strip-components',
+        '1',
+        `${top}/registry`,
+        `${top}/skills`,
+      ]);
+      if (
+        !archiveOk &&
+        treeHash([
+          { name: 'registry', dir: path.join(staging, 'registry') },
+          { name: 'skills', dir: path.join(staging, 'skills') },
+        ]) !== pin.tree
+      ) {
+        throw new Error('the motion blocks did not match their checksum');
+      }
+      mkdirSync(src, { recursive: true });
+      for (const d of ['registry', 'skills']) {
+        rmSync(path.join(src, d), { recursive: true, force: true });
+        renameSync(path.join(staging, d), path.join(src, d));
+      }
+    } finally {
+      rmSync(tgz, { force: true });
+      rmSync(staging, { recursive: true, force: true });
+    }
   }
 
   // 3. The fonts the blocks name.
@@ -389,6 +468,7 @@ export async function installMotion(report: Report, deps: MotionInstallDeps = {}
   const manifest = {
     version: MOTION_VERSION,
     tag: MOTION_TAG,
+    commit: (deps.registryPin ?? REGISTRY_PIN).commit,
     cli: path.join(pkg, 'node_modules', 'hyperframes', 'bin', 'hyperframes.mjs'),
     vendor: path.join(pkg, 'node_modules'),
     registry,
