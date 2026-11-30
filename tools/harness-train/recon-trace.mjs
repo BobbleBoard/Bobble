@@ -449,7 +449,18 @@ export function cleanQuote(quote, request, looked = false) {
       .trim();
   const q = norm(quote);
   if (q.length >= 12 && norm(request).includes(q)) return "the person's own request";
-  if (/^(?:i want|i'll|i will|i'd like|i picture|i imagine|i plan|my idea|my plan is|i'm going to|i am going to)\b/.test(q))
+  /* An intention may open with a moment or a connective: b4-m's "At 2.75 I want the
+     title card to be fading (opacity ~0.4)" and "So at 11.75 I want the bar mid-fade"
+     were refused, then cut. The lead-in is at most five words and names nothing seen. */
+  const intent = q.match(
+    /^((?:\S+\s+){0,5}?)(?:i want|i'll|i will|i'd like|i picture|i imagine|i plan|my idea|my plan is|i'm going to|i am going to)\b/,
+  );
+  if (
+    intent !== null &&
+    !/\b(?:reference|original|target|official|finished|given|shown|shows|saw|see|seen|frame|picture|compare)\b/.test(
+      intent[1],
+    )
+  )
     return "the agent's own intention";
   // b4-m: "In my frame, the left edge shows navy" refused after the agent had rendered
   // and looked; only once it has looked can such a line be about its own output.

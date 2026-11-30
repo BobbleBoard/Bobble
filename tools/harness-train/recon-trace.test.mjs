@@ -89,3 +89,14 @@ test('a dropped request is tried again; a refused one is not (b4-m, 2026-11-30)'
   await assert.rejects(withRetries(refused, { sleep }), /400/);
   assert.equal(k, 1);
 });
+
+test('an intention that opens with a moment or a connective is clean; one that opens on the hidden material is not (b4-m, 2026-11-30)', async () => {
+  const { cleanQuote } = await import('./recon-trace.mjs');
+  const why = "the agent's own intention";
+  assert.equal(cleanQuote('At 2.75 I want the title card to be fading (opacity ~0.4)', 'Make a showcase.'), why);
+  assert.equal(cleanQuote('So at 11.75 I want the bar mid-fade (barely visible)', 'Make a showcase.'), why);
+  assert.equal(cleanQuote('I want a navy sliver at the left edge', 'Make a showcase.'), why);
+  assert.equal(cleanQuote('In the reference frame I want to match the glow', 'Make a showcase.'), null);
+  assert.equal(cleanQuote('The target shows the bar so I want it at 40%', 'Make a showcase.'), null);
+  assert.equal(cleanQuote('the target tagline is 598 px wide', 'Make a showcase.'), null);
+});
