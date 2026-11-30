@@ -192,15 +192,15 @@
   <p class="lede">The whole project on one page: what changed this week, who is working on what, every goal with its state, what is waiting on you, and the ideas and limits we work by.</p>
   <div class="meta">
     <span class="chip">Updated <b>2026-11-29, night</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>c6f24f0a</b> · 589 commits ahead of main</span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>2cb6de77</b> · about 600 commits ahead of main</span>
     <span class="chip">Installed build <b>11-29 18:55</b>, the Dock icon ship</span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
 
   <div class="glance">
     <div class="stat"><div class="k">Roadmap</div><div class="v">Step 1 of 6</div><div class="n">The corp harness acceptance run is still open; this week went to step 6, training data by reconstruction</div></div>
-    <div class="stat"><div class="k">Reconstruction runs</div><div class="v">4 of 5 · 1 of 15</div><div class="n">Short pieces pass. The 45-second film passed once; its opener keeps failing. b15-l was killed mid-run; b16-l waits for AC</div></div>
-    <div class="stat"><div class="k">Waiting on you</div><div class="v">3 items</div><div class="n">12 answered tonight. Left: the push, a Google sign-in for the round trip, the HyperFrames picks</div></div>
+    <div class="stat"><div class="k">Reconstruction runs</div><div class="v">4 of 5 · 1 of 16</div><div class="n">Short pieces pass. The 45-second film passed once; its opener keeps failing. b15-l and b16-l were killed by the freeze guard; b17-l is running</div></div>
+    <div class="stat"><div class="k">Waiting on you</div><div class="v">4 items</div><div class="n">12 answered tonight. Left: the push, a Google sign-in, the HyperFrames picks, the box's full disk</div></div>
     <div class="stat"><div class="k">Teammates</div><div class="v">6 sessions</div><div class="n">Generation, UI queue, downloads, computer use, the Dock icon, CCORE</div></div>
     <div class="stat"><div class="k">Free disk</div><div class="v">141 GB</div><div class="n">From 85.7 GB on 11-27: caches, a model sweep, old builds and store copies removed</div></div>
   </div>
@@ -212,7 +212,7 @@
     <ul>
       <li><b>One command per run, ending in a scorecard.</b> <code>recon-run.sh</code> runs a model headed against a finished HyperFrames piece, then <code>recon-score.py</code> checks it: presented or not, the render gate, motion timing, local defects, thin lines and text, and the trace. A pass becomes an installed chat.</li>
       <li><b>The model checks itself while it works.</b> A hidden <code>compare</code> lists every stretch that still differs, tagged NEW, WORSE or still there. Since tonight it also names the drawn shape that differs, in pixels of the film ("1.8x as wide, runs into Inspector"), where it used to guess "the background?" for five runs running.</li>
-      <li><b>Short pieces pass</b> (a stat, an ad, a push transition, a logo outro). <b>The 45-second film passed once in 15 runs</b>: its middle and end match by eye, and the opener is wrong every time. b15-l used the compare's shape notes on every pass and got the logo's size right by 3 s, but the freeze guard killed it mid-run (another session's packaged checks ran beside it). b16-l has a further note on how a shape grows or shrinks, and waits for AC.</li>
+      <li><b>Short pieces pass</b> (a stat, an ad, a push transition, a logo outro). <b>The 45-second film passed once in 15 runs</b>: its middle and end match by eye, and the opener is wrong every time. b15-l used the compare's shape notes on every pass and got the logo's size right by 3 s, but the freeze guard killed it mid-run (another session's packaged checks ran beside it). b16-l, with a further note on how a shape grows or shrinks, was killed after 1.4 minutes when other work swapped the Mac; b17-l is running with it.</li>
     </ul>
 
     <h4>3D and generation</h4>
@@ -228,6 +228,8 @@
     <ul>
       <li><b>Slow tool results carry a time stamp</b>, and a page whose script throws now says so in <code>motion check</code> and <code>motion look</code>. The 9-second ad went from 179 calls to 77.</li>
       <li><b><code>pwd</code> says what "." is</b> ("the workspace: every command starts here"). Inkling had called the bare "." bizarre.</li>
+      <li><b>Charts from a file.</b> <code>chart --file</code> takes a CSV, TSV, XLSX or JSON table the user already has, with <code>--columns "Year: Revenue, Cost"</code> (or <code>mean(x)</code>, <code>count</code>) and <code>--sheet</code>. A log of rows becomes totals per label; ids and years are never series. Your idea after RingLoop reached for it (<code>dc37c4ea</code>, <code>2cb6de77</code>; about 120 prompt tokens).</li>
+      <li><b>Training traces keep the planning.</b> Thoughts that described the hidden reference are rewritten as the agent's own ideas ("I picture the logo as…"), every detail kept, instead of cut. The logo outro keeps 87% of its thinking (it was 30%), read by hand with no leaks (<code>b99bd43b</code>).</li>
       <li><b>The "foreign reasoning" on the training box is the model's own.</b> A memorized coding-agent passage sits in 6% of Flash-Next's thinking steps, back to 11-22. A crosstalk test found 0 leaks in 300 replies, and tool calls are unaffected.</li>
     </ul>
 
@@ -268,7 +270,7 @@
     <p class="sub">Every session working on Bobble, from their own check-ins tonight. Each runs one heavy job at a time behind the shared lock.</p>
     <div class="table team">
       <div class="row head"><span>Session</span><span>Where it stands</span><span>State</span></div>
-      <div class="row"><span class="t">Harness and film runs<br><span class="d">this session</span></span><div class="d">Film run b15-l was killed at 18:04 by the freeze guard when another session's packaged checks started beside it; b16-l is queued with a new change note and waits for AC. Tonight: the compare names drawn shapes and how they change, <code>pwd</code>, the battery pause, and three teammates' branches merged. The design spec for the box's live labeller view is in the box's shared folder for the RealTimeLLM session.</div><span class="pill" data-s="progress">Queued</span></div>
+      <div class="row"><span class="t">Harness and film runs<br><span class="d">this session</span></span><div class="d">Film run b15-l was killed at 18:04 by the freeze guard when another session's packaged checks started beside it; b16-l was killed after 1.4 minutes the same way; b17-l is running. Tonight: the compare names drawn shapes and how they change, <code>pwd</code>, the battery pause, and three teammates' branches merged. The design spec for the box's live labeller view is in the box's shared folder for the RealTimeLLM session.</div><span class="pill" data-s="progress">Queued</span></div>
       <div class="row"><span class="t">Generation queue</span><div class="d">Merged this week: the generation queue (11-28), admission, Hi3D's seal, 3D chat quality and memory waits. Now on: the guardian stopping a low 3D job it had admitted while Spark 4B was loaded, and the idle d1-2B decision model restarting around 3D jobs. Its check-in reply is still to come.</div><span class="pill" data-s="progress">Working</span></div>
       <div class="row"><span class="t">UI/UX queue</span><div class="d">D30–D40 are in the installed app. D41–D68 are committed, not installed (storage page, sidebar, background tasks, loaders, timing, present, offline tools). D65 is filmed headed: a reply appears with its first token in 53–140 ms. D69–D70 (attachment paths, hover preview) are written and unit-tested. The streaming freeze is confirmed (a 400-token stream keeps main 98% busy in a 630-message chat) and its fix is written; the focus-stall lead looks weak on CPU, so stall logging now names the handler. Its film, build and probes wait on the heavy lock.</div><span class="pill" data-s="progress">Queued on lock</span></div>
       <div class="row"><span class="t">Downloads and envs</span><div class="d">Removed 19 orphaned store copies (15.3 GB freed) with a guard so nothing is fetched again unasked (merged). With your OK it also cleared three copies from your Hugging Face cache (0.35 GB freed; two still share blocks with Bobble's clones). Open: load a model to confirm, once the lock is free.</div><span class="pill" data-s="partly">Check pending</span></div>
@@ -287,6 +289,7 @@
       <div class="row head"><span>Decision</span><span>Options</span><span>Since</span></div>
       <div class="row"><span class="t">Which HyperFrames pieces to learn from</span><span class="d">About 20,000 compositions in 3,331 public repos, with the top permissive picks in <code>hf-harvest/REPORT.md</code>.</span><span class="d">11-26</span></div>
       <div class="row"><span class="t">Push to GitHub, and CI</span><span class="d">Your <code>git push origin main</code> said "Everything up-to-date" because main has not moved: the work is on <code>fix/chat-area-polish</code> (589 commits), which is not on GitHub yet. Say whether to push that branch, or merge it into main and push main; a scan for personal details runs first.</span><span class="d">10-21</span></div>
+      <div class="row"><span class="t">Free space on the box's /home</span><span class="d">It has 3.6 GB free and filled up for ten minutes tonight (my download). Our older Flash-Next build there (72 GB) is unused: Strata serves the newer Swift 1.5 build from the other disk. Delete it?</span><span class="d">11-29</span></div>
       <div class="row"><span class="t">Sign in to the test Google account</span><span class="d">The round trip (a Doc, Sheet and Slides deck uploaded, exported back and compared) needs a Google sign-in, which only you can type. Sign the test account in on Google's page in Claude's browser pane; the rest is mine.</span><span class="d">10-23</span></div>
     </div>
     <p class="sub" style="margin-top:12px">Settled tonight (11-29), with whom: the instant-reply films are good (UI queue); the Dock icon (L1) is installed; CCORE's file is deleted; planning thoughts are kept, rewritten as the agent's own ideas of the piece (this session); "Bobble motion" fetches its fonts and uses the system's Chrome and FFmpeg when present, else installs them (gen-queue); Qwen-Image Turbo becomes the picture default, edits stay on the base (gen-queue); 6-bit becomes the default for Spark 4B and Nanbeige (downloads); Inkling becomes the default Intelligent model, not Bonsai (downloads); the quick panel gets a rework from your notes, which replaces D′ (UI queue); Bolt's vision is not pursued. Also settled this week: the image-generation animation rework is specified (D46–D48, a fine grid animated by size, rounded squares) and with the UI queue; the 3D weights are on disk and 3D runs; the 81 GB and 12 GB deletions and the store clean-up were approved and done.</p>
@@ -300,7 +303,7 @@
       <div class="list">
         <h3>Found this week (7)</h3>
         <ul>
-          <li><span class="x">The film's opener fails every run. b15-l got the logo's size right by 3 s but shrinks it too far and puts the lens on the logo; the compare now names the shrink. b16-l is the test.</span><span class="w">this session</span></li>
+          <li><span class="x">The film's opener fails every run. b15-l got the logo's size right by 3 s but shrinks it too far and puts the lens on the logo; the compare now names the shrink. b17-l is the test.</span><span class="w">this session</span></li>
           <li><span class="x">The guardian stopped a low 3D job twice after admission let it in, with Spark 4B loaded.</span><span class="w">gen-queue</span></li>
           <li><span class="x">The idle d1-2B decision model restarts around 3D jobs (three times in one run).</span><span class="w">gen-queue</span></li>
           <li><span class="x">A main-process stall about 1 s after the window gains focus (18 of 40 recorded stalls).</span><span class="w">UI queue</span></li>
@@ -353,8 +356,8 @@
         <div class="r"><b>Push transition</b><span class="ok">pass</span></div>
         <div class="r"><b>Logo outro</b><span>1 of 2 <span class="ok">pass</span></span></div>
         <div class="r"><b>Film b2-l</b><span class="ok">pass</span></div>
-        <div class="r"><b>Film b1, b3–b15</b><span class="no">14 fail</span></div>
-        <div class="r"><b>Film b16-l</b><span class="live">queued</span></div>
+        <div class="r"><b>Film b1, b3–b16</b><span class="no">15 fail</span></div>
+        <div class="r"><b>Film b17-l</b><span class="live">running</span></div>
       </div>
       <h3 style="margin-top:16px">Plans on file</h3>
       <ul>
@@ -465,6 +468,7 @@
     <div class="table ideas">
       <div class="row head"><span>Idea</span><span>Where it stands</span><span></span></div>
       <div class="row"><span class="t">Plato's Ears: hearing for the models we ship</span><span class="d">An audio "ear" trained against a frozen model's embedding table, with no retrain of the model (<code>m-e-acc/platos-ears</code>, MIT, out today). Your aim: make the models we like, Inkling first, take any file type, so "can't assess this file type" goes away. As published it runs on CUDA only; here it needs an MLX port and an ear trained for each model we ship.</span><span class="pill" data-s="watch">Pinned</span></div>
+      <div class="row"><span class="t">WebBrain-RingLoop 16B-A1.4B</span><span class="d">Ring-mini-2.0 with half its layers run twice. Q4_K_M: 128 tok/s on this Mac, 351 on the 3090 Ti (250 at 16K). Only its author's llama.cpp fork runs it, and its template has no tools; with a borrowed tool template it calls tools but overthinks and once claimed work it had not done. A clean headed run is queued.</span><span class="pill" data-s="partly">Tested</span></div>
       <div class="row"><span class="t">One model, one engine, made fast on the Mac</span><span class="d">Wait for Qwen4 27B and start the day it lands. Qwen3.8 27B at Q4 is the fallback.</span><span class="pill" data-s="watch">Pinned</span></div>
       <div class="row"><span class="t">Inkling-2-Mini</span><span class="d">On the box: 134/176 tok/s, vision and tool calls work. Fast mode takes half the time of base on a motion graphic and checks its work less. It built a game's 3D assets headed this week.</span><span class="pill" data-s="partly">Tested</span></div>
       <div class="row"><span class="t">CCORE Web Coder 4B</span><span class="d">Strong landing pages, unreliable elsewhere, can't drive tools. Shelved 11-29.</span><span class="pill" data-s="todo">Shelved</span></div>
