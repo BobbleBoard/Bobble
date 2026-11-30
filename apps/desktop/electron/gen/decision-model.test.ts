@@ -50,7 +50,9 @@ vi.mock('./idle-server', () => ({
 import {
   askDecisionModel,
   DECISION_BACK_AFTER_MS,
+  DECISION_BACK_LATEST_MS,
   DECISION_HELD,
+  decisionModelBackWhen,
   decisionModelParked,
   parkDecisionModel,
   parkDecisionModelWhile,
@@ -58,7 +60,9 @@ import {
 } from './decision-model';
 
 let jobBusy = false;
+let machineCalm = true;
 parkDecisionModelWhile(() => jobBusy);
+decisionModelBackWhen(() => machineCalm);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -72,6 +76,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   jobBusy = false;
+  machineCalm = true;
   await vi.advanceTimersByTimeAsync(DECISION_BACK_AFTER_MS + 2_000);
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -124,6 +129,31 @@ describe('the decision model around a heavy job', () => {
     jobBusy = false;
     await vi.advanceTimersByTimeAsync(DECISION_BACK_AFTER_MS + 2_000);
     expect(server.starts).toBe(2);
+  });
+
+  it('waits for a calm machine after the job, but not for good', async () => {
+    await warmDecisionModel();
+    jobBusy = true;
+    await parkDecisionModel();
+    // The job ends into a machine still on hold (the chat model back, the
+    // engine's warm worker not yet gone).
+    machineCalm = false;
+    jobBusy = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(server.starts).toBe(1);
+    machineCalm = true;
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(server.starts).toBe(2);
+
+    // On hold for good (a big chat model): back at the latest line anyway.
+    jobBusy = true;
+    await parkDecisionModel();
+    machineCalm = false;
+    jobBusy = false;
+    await vi.advanceTimersByTimeAsync(DECISION_BACK_LATEST_MS - 5_000);
+    expect(server.starts).toBe(2);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(server.starts).toBe(3);
   });
 
   it('does not come back after the job if no one had it up or asked for it', async () => {

@@ -54,7 +54,11 @@ import { registerEditorIpc } from './editor/editor-main';
 import { macVision } from './editor/mac-vision-main';
 import { registerExplainIpc } from './explain/explain-main';
 import { fsHandlers } from './fs-handlers';
-import { parkDecisionModel, parkDecisionModelWhile } from './gen/decision-model';
+import {
+  decisionModelBackWhen,
+  parkDecisionModel,
+  parkDecisionModelWhile,
+} from './gen/decision-model';
 import {
   disposeGen,
   type GenQueueControl,
@@ -1271,6 +1275,7 @@ function registerAppIpc(): void {
     // a 3D job does (gen3d-admission's door, below).
     parkDecisionModelWhile(() => genQueue.running() || genQueue.queued() > 0);
     parkDecisionModelWhile(() => gen3dHoldsRoom());
+    decisionModelBackWhen(() => guardian.verdict() === 'calm');
     // Image → 3D on ComfyUI goes through this same queue (gen3d-main runComfy3d).
     setComfy3dRunner(genQueue.run3d);
     // …and so does every picture the 3D studio draws or edits (Qwen-Image 2.1).
