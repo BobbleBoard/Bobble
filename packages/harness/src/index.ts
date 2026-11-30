@@ -344,6 +344,14 @@ export const DEFAULT_BASH_TIMEOUT_S = 300;
 export const MEDIA_BASH_TIMEOUT_S = 1800;
 
 /**
+ * The most seconds any command holds its call before it is handed back as a
+ * background job (still running; `job wait` picks it up). A generation's long
+ * clock now only raises a model's SHORTER ask on it to this, so a four-minute
+ * picture is not handed back early.
+ */
+export const FOREGROUND_CAP_S = DEFAULT_BASH_TIMEOUT_S;
+
+/**
  * Does a shell command run one of these commands — as its first word, or the
  * first word after a `;`, `&&`, `||` or `|`? Pure.
  */
@@ -457,12 +465,21 @@ export function withDefaultTimeout<T extends { execute: (...a: never[]) => unkno
          `timeout: 240` to `media generate image`; the picture needed a little over
          four minutes, the job was cancelled, and the message said 1800 s. */
       const asked = typeof params?.timeout === 'number' ? params.timeout : undefined;
-      const seconds =
+      /* …and no command holds the call past FOREGROUND_CAP_S, whatever it asked.
+         The clock no longer kills (bash-jobs.ts): at the cap the command goes on
+         as a background job and the call comes back with its number. MEASURED
+         2026-11-30 (film run b17-l): `motion render … ` with `timeout: 1200` held
+         its call for the whole twenty minutes it asked for; the user: "it should
+         have auto continued as a background process and returned the tool call
+         with that info at the timeout (~5 minutes maybe? certainly not 70)". */
+      const seconds = Math.min(
+        FOREGROUND_CAP_S,
         asked === undefined
           ? clockFor
           : clockFor > DEFAULT_BASH_TIMEOUT_S
             ? Math.max(asked, clockFor)
-            : asked;
+            : asked,
+      );
       if (params !== undefined && params.timeout !== seconds) {
         (args as unknown[])[1] = { ...params, timeout: seconds };
       }
@@ -486,8 +503,8 @@ export function withDefaultTimeout<T extends { execute: (...a: never[]) => unkno
             `That command did not finish within ${seconds}s, so it was stopped and control ` +
             'came back to you. Commands that open a window or start a server never return ' +
             'on their own — run those with `background: true`, or drive the thing ' +
-            'headlessly instead. If this is a genuinely long build, run it again and pass ' +
-            'a bigger `timeout`.',
+            'headlessly instead. A genuinely long build: run it with `background: true` and ' +
+            'pick it up with `job wait`.',
         );
       }
     },

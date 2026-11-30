@@ -10,6 +10,7 @@ import {
   CAPABILITY_PROMPT_MARKER,
   cleanChildEnv,
   DEFAULT_BASH_TIMEOUT_S,
+  FOREGROUND_CAP_S,
   fullNudges,
   HARNESS_CONFIG_ENTRY,
   hasAttachedFileBlock,
@@ -576,7 +577,7 @@ describe('withDefaultTimeout — every command comes back', () => {
     expect(seen?.timeout).toBe(DEFAULT_BASH_TIMEOUT_S);
   });
 
-  it("never overrides the model's own timeout", async () => {
+  it("keeps the model's own shorter timeout", async () => {
     let seen: Record<string, unknown> | undefined;
     const t = withDefaultTimeout(
       fake((p) => {
@@ -586,14 +587,30 @@ describe('withDefaultTimeout — every command comes back', () => {
     );
     await (t as { execute: (...a: unknown[]) => Promise<unknown> }).execute('c', {
       command: 'npm run build',
-      timeout: 1800,
+      timeout: 120,
     });
-    expect(seen?.timeout).toBe(1800);
+    expect(seen?.timeout).toBe(120);
   });
 
-  /* A render longer than 300 s (a video took 521 s) must not be cancelled by
-     the clock: a command bash kills now stops the job behind it. */
-  it('gives a generation command the long clock, and only that command', async () => {
+  /* b17-l, 2026-11-30: `motion render` with `timeout: 1200` held its call for twenty
+     minutes. The clock hands a command back as a job now, so no call waits past the cap. */
+  it('holds no call past the cap, whatever the model asked', async () => {
+    const seen: unknown[] = [];
+    const t = withDefaultTimeout(
+      fake((p) => {
+        seen.push((p as Record<string, unknown>).timeout);
+        return 'ok';
+      }) as never,
+    ) as { execute: (...a: unknown[]) => Promise<unknown> };
+    await t.execute('c', { command: 'motion render --name launch-v50', timeout: 1200 });
+    await t.execute('c', { command: 'npm run build', timeout: 1800 });
+    expect(seen).toEqual([FOREGROUND_CAP_S, FOREGROUND_CAP_S]);
+    expect(FOREGROUND_CAP_S).toBe(300);
+  });
+
+  /* A generation's long clock now only raises a model's shorter ask to the cap: a
+     render past it goes on as a job (bash-jobs.ts) instead of being cancelled. */
+  it('raises a short clock on a generation command to the cap, and only there', async () => {
     const seen: unknown[] = [];
     const clock = (command: string): number =>
       runsCommand(command, ['media', 'svg', '3d']) ? MEDIA_BASH_TIMEOUT_S : DEFAULT_BASH_TIMEOUT_S;
@@ -611,16 +628,15 @@ describe('withDefaultTimeout — every command comes back', () => {
     await t.execute('c', { command: 'media generate video x', timeout: 60 });
     await t.execute('c', { command: 'npm run build', timeout: 30 });
     expect(seen).toEqual([
-      MEDIA_BASH_TIMEOUT_S,
-      MEDIA_BASH_TIMEOUT_S,
+      FOREGROUND_CAP_S,
+      FOREGROUND_CAP_S,
       DEFAULT_BASH_TIMEOUT_S,
       DEFAULT_BASH_TIMEOUT_S,
       // A model's shorter clock on one of the app's long commands is raised: a picture
       // cut at 240 s was cancelled and wasted (Inkling, 2026-11-25).
-      MEDIA_BASH_TIMEOUT_S,
+      FOREGROUND_CAP_S,
       30, // an ordinary command keeps the clock the model asked for
     ]);
-    expect(MEDIA_BASH_TIMEOUT_S).toBeGreaterThan(521);
   });
 
   /* The bare `timeout:300` pi throws says nothing a 4B can act on. */
