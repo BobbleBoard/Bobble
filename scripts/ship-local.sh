@@ -187,16 +187,14 @@ codesign --verify --deep --strict "$DEST"
 # script that creates the orphan disposes of it, rather than leaving it for the
 # next process to trip over.
 #
-# Deliberately narrow: only llama-server, only from our own cache root, only
-# reparented to init (ppid 1). A server owned by a LIVE app always has a live
-# parent, so a running Bobble is never touched.
-LLAMA_ROOT="$HOME/.cache/pi-desktop/llamacpp"
-orphans=$(ps -axo pid=,ppid=,command= \
-  | awk -v root="$LLAMA_ROOT" '$2 == 1 && index($0, "llama-server") && index($0, root) { print $1 }')
-if [ -n "$orphans" ]; then
-  # shellcheck disable=SC2086
-  kill -9 $orphans 2>/dev/null || true
-  echo "ship-local: reaped orphaned llama-server(s) left by the smoke test: $(echo $orphans | tr '\n' ' ')"
-fi
+# Deliberately narrow: only model servers that are ours (our cache roots or the
+# library's MLX shelf), only with their parent gone. A server owned by a LIVE app
+# always has a live parent, so a running Bobble is never touched. The rule is the
+# lock's own (_locks.mjs findOrphanServers, unit-tested), not a copy: this used
+# to look only for llama-server under ~/.cache/pi-desktop, so it missed both the
+# servers under ~/.cache/bobble (since the rename) and an MLX model started
+# through uv (2026-11-29: a 9B left resident by the smoke test). SIGTERM first,
+# then SIGKILL whatever is left.
+echo "ship-local: orphan sweep: $(node apps/desktop/tests/e2e/_locks.mjs orphans --kill 2>&1 || echo 'failed')"
 
 echo "ship-local: installed $(defaults read "$DEST/Contents/Info" CFBundleShortVersionString 2>/dev/null || echo '?') → $DEST"
