@@ -375,9 +375,19 @@ export async function installMotion(report: Report, deps: MotionInstallDeps = {}
   const src = path.join(root, 'src');
   const registry = path.join(src, 'registry');
   const skills = path.join(src, 'skills');
-  if (!exists(registry) || !exists(skills)) {
+  const pin = deps.registryPin ?? REGISTRY_PIN;
+  /* A copy already here is used only if it IS the pinned content: a developer
+     Mac's sparse clone (tools/motion-setup) or an earlier install is checked
+     by the same content hash, and fetched afresh when it does not match. */
+  const pinned = (): boolean =>
+    exists(registry) &&
+    exists(skills) &&
+    treeHash([
+      { name: 'registry', dir: registry },
+      { name: 'skills', dir: skills },
+    ]) === pin.tree;
+  if (!pinned()) {
     report('Fetching the motion blocks…');
-    const pin = deps.registryPin ?? REGISTRY_PIN;
     const tgz = path.join(root, 'registry.tar.gz');
     const staging = path.join(root, 'src.staging');
     rmSync(staging, { recursive: true, force: true });
@@ -386,6 +396,11 @@ export async function installMotion(report: Report, deps: MotionInstallDeps = {}
       await downloadToFile(f, registryTarball(pin.commit), tgz);
       const archiveOk = (await fileSha256(tgz)) === pin.sha256;
       const top = `hyperframes-${pin.commit}`;
+      /* UNPACKED BEFORE IT IS TRUSTED when the archive's own hash fails (the
+         content hash below decides). That is safe only because macOS's tar
+         (bsdtar) refuses "..", absolute paths and writes through symlinks by
+         default, so a hostile archive cannot reach outside `staging`. Swap in
+         another extractor and that stops being true. */
       await run('tar', [
         '-xzf',
         tgz,

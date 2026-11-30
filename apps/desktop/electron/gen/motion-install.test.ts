@@ -207,7 +207,14 @@ describe('a whole install, its downloads and tools stood in', () => {
       arch: 'arm64',
       fetch: fakeFetch,
       run,
-      registryPin: PIN,
+      // A copy already there is reused only once it matches the content pin.
+      registryPin: {
+        ...PIN,
+        tree: treeHash([
+          { name: 'registry', dir: path.join(root, 'src', 'registry') },
+          { name: 'skills', dir: path.join(root, 'src', 'skills') },
+        ]),
+      },
     });
     expect(fetched).toEqual([]);
   });
@@ -307,5 +314,55 @@ describe('the content hash of the blocks', () => {
         { name: 'skills', dir: path.join(d, 'skills') },
       ]),
     ).toBe(TREE);
+  });
+});
+
+describe('a copy already on the Mac', () => {
+  it('is fetched afresh when it is not the pinned content', async () => {
+    const root = tmp();
+    const home = tmp();
+    const ffdir = tmp();
+    writeFileSync(path.join(ffdir, 'ffmpeg'), '');
+    writeFileSync(path.join(ffdir, 'ffprobe'), '');
+    writeFileSync(path.join(home, 'Chrome'), '');
+    // An old copy: a block someone changed.
+    mkdirSync(path.join(root, 'src', 'registry', 'blocks'), { recursive: true });
+    mkdirSync(path.join(root, 'src', 'skills'), { recursive: true });
+    writeFileSync(path.join(root, 'src', 'registry', 'blocks', 'a.html'), '<p>changed</p>');
+    const fetched: string[] = [];
+    await installMotion(() => {}, {
+      root,
+      home,
+      env: { CHROME: path.join(home, 'Chrome'), FFMPEG: path.join(ffdir, 'ffmpeg') },
+      platform: 'darwin',
+      arch: 'arm64',
+      fetch: (async (url: string) => {
+        fetched.push(String(url));
+        return new Response(String(url).includes('codeload') ? 'a re-compressed archive' : TARBALL);
+      }) as typeof fetch,
+      run: async (cmd: string, args: readonly string[]) => {
+        if (cmd !== 'tar') return;
+        const dir = args[args.indexOf('-C') + 1] as string;
+        if (args[1] === '-') {
+          writeFileSync(
+            path.join(dir, 'package.json'),
+            JSON.stringify({ version: dir.endsWith('hyperframes') ? '0.8.194' : '0.25.12' }),
+          );
+          mkdirSync(path.join(dir, 'bin'), { recursive: true });
+          writeFileSync(path.join(dir, 'bin', 'hyperframes.mjs'), '');
+          return;
+        }
+        mkdirSync(path.join(dir, 'registry', 'blocks'), { recursive: true });
+        mkdirSync(path.join(dir, 'skills'), { recursive: true });
+        writeFileSync(path.join(dir, 'registry', 'blocks', 'a.html'), '<p>a</p>');
+        writeFileSync(path.join(dir, 'registry', 'b.json'), '{}');
+        writeFileSync(path.join(dir, 'skills', 's.md'), 'skill');
+      },
+      registryPin: { commit: 'c0ffee', sha256: 'not these bytes', tree: TREE },
+    });
+    expect(fetched.some((u) => u.includes('codeload'))).toBe(true);
+    expect(readFileSync(path.join(root, 'src', 'registry', 'blocks', 'a.html'), 'utf8')).toBe(
+      '<p>a</p>',
+    );
   });
 });
