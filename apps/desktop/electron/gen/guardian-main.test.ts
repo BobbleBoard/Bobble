@@ -465,6 +465,31 @@ describe('admission reads what can be allocated', () => {
     }
   });
 
+  it('waits a measured peak that would land on the pause line, and says the numbers it admits on', async () => {
+    const g = await start();
+    try {
+      // Plenty available, but the level the guardian pauses by would end up
+      // under its 25% line at the job's peak.
+      const peak = 0.35 * total;
+      readings.push({ memoryFree: 0.5, memoryAvailable: 0.4 });
+      await g.refresh();
+      const beside = g.admit(peak, { measuredPeak: true });
+      expect(beside.ok).toBe(false);
+      expect(beside.reason).toMatch(/would leave about 15% of memory free while it runs/);
+      readings.push({ memoryFree: 0.75, memoryAvailable: 0.6 });
+      await g.refresh();
+      const parked = g.admit(peak, { measuredPeak: true });
+      expect(parked.ok).toBe(true);
+      expect(parked.reason).toMatch(/75% free now, about 40% at its peak$/);
+      // A picture keeps its own rule (headroom on available), not this line.
+      readings.push({ memoryFree: 0.5, memoryAvailable: 0.6 });
+      await g.refresh();
+      expect(g.admit(PICTURE_GB).ok).toBe(true);
+    } finally {
+      g.stop();
+    }
+  });
+
   it('admits a measured peak on available as well (the 3D chain)', async () => {
     const g = await start();
     try {

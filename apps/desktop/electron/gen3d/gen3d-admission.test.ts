@@ -10,6 +10,7 @@ function rig(opts: {
   chatComingUp?: () => boolean;
   park?: () => Promise<{ ok: boolean; reason?: string }>;
   busyElsewhere?: () => boolean;
+  letGo?: () => Promise<unknown>;
 }) {
   let t = 0;
   const log: string[] = [];
@@ -18,7 +19,9 @@ function rig(opts: {
   const resumes: number[] = [];
   const timers: { at: number; fn: () => void }[] = [];
   let look = 0;
+  const logged: { message: string; extra?: Record<string, unknown> }[] = [];
   const admission = createGen3dAdmission({
+    ...(opts.letGo !== undefined ? { letGo: opts.letGo } : {}),
     admit: () => {
       const v = opts.verdicts[Math.min(look, opts.verdicts.length - 1)] as () => AdmitVerdict;
       look += 1;
@@ -38,7 +41,10 @@ function rig(opts: {
     },
     ...(opts.chatComingUp !== undefined ? { chatComingUp: opts.chatComingUp } : {}),
     onWait: (r) => waits.push(r),
-    log: (m) => log.push(m),
+    log: (m, extra) => {
+      log.push(m);
+      logged.push({ message: m, ...(extra !== undefined ? { extra } : {}) });
+    },
     now: () => t,
     sleep: async (ms) => {
       t += ms;
@@ -59,13 +65,49 @@ function rig(opts: {
       if (i >= 0) timers.splice(i, 1);
     }) as unknown as typeof globalThis.clearTimeout,
   });
-  return { admission, log, waits, parks, resumes, now: () => t };
+  return { admission, log, logged, waits, parks, resumes, now: () => t };
 }
 
 const fitsNot = (): AdmitVerdict => ({ ok: false, reason: 'needs about 8.4 GB' });
 const fits = (): AdmitVerdict => ({ ok: true });
 
 describe('the 3D door', () => {
+  it('lets the decision model go first, counted busy meanwhile, and logs what it admitted on', async () => {
+    const order: string[] = [];
+    let busyDuringLetGo: boolean | undefined;
+    let admission: ReturnType<typeof rig>['admission'] | undefined;
+    const r = rig({
+      verdicts: [
+        () => {
+          order.push('look');
+          return { ok: true, reason: '8.4 GB needed, 14.4 GB available' };
+        },
+      ],
+      letGo: async () => {
+        order.push('let go');
+        busyDuringLetGo = admission?.busy();
+      },
+    });
+    admission = r.admission;
+    const a = await r.admission.admit(8.4, { measuredPeak: true });
+    expect(a.ok).toBe(true);
+    expect(order).toEqual(['let go', 'look']);
+    expect(busyDuringLetGo).toBe(true);
+    expect(r.logged).toContainEqual({
+      message: 'admitted',
+      extra: { footprintGB: 8.4, on: '8.4 GB needed, 14.4 GB available' },
+    });
+    if (a.ok) a.release();
+    expect(r.admission.busy()).toBe(false);
+  });
+
+  it('is not left busy by a job that could never fit', async () => {
+    const r = rig({ verdicts: [() => ({ ok: false, never: true, reason: 'too big' })] });
+    const a = await r.admission.admit(30, { measuredPeak: true });
+    expect(a.ok).toBe(false);
+    expect(r.admission.busy()).toBe(false);
+  });
+
   it('lets a job that fits straight in, and parks nothing', async () => {
     const r = rig({ verdicts: [fits] });
     const a = await r.admission.admit(8.4, { measuredPeak: true });

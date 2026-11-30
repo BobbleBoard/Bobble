@@ -143,6 +143,38 @@ per-triangle atlas).
   - a "NO TOOLS" warning is logged at launch for a pi that the model switch replaced
     straight away.
 
+## The memory guard stopping a low 3D job, and d1 restarting (later the same day)
+
+**Two findings from the memory-wait run.**
+
+- **The guard stopped the low 3D job twice with Spark 4B loaded.**
+  - **Admission:** the job went in on its measured peak (8.4 GB) at a level of 50%, beside the idle 4B. A measured peak gets no reserve, so "fits" meant nothing was left over.
+  - **What followed:** its own peak took the level to 17–24% under "warn". The job was paused and resumed every two seconds.
+  - **First stop:** "swapping hard (81023 pages/s) with 19% of memory free".
+  - **Second stop:** "critical memory pressure".
+  - **Control:** the same job with the chat model parked finished.
+  - **Verdict:** the guard was right and the admission was wrong.
+- **d1-2B restarted around jobs.**
+  - A picture's door stopped it, and the reviewer's question on the model's next command started it again seconds later. It came up eight times in the Inkling run's hour, twice while a picture was held for memory.
+  - The 3D door never let it go.
+
+**The fixes.**
+
+- **Admission.** A measured peak must now leave the guardian's level above its pause line (25%) at the peak. Otherwise the job waits, and the chat model is parked for it.
+- **d1.** It is parked at a job's door until 10 s after the last job ends and the guardian is calm, with a 5-minute cap. Questions meanwhile get "held", and the reviewer's regex rules stand.
+
+**Headed re-runs** (Spark 4B, "a green army tank", low):
+
+| run | admitted on | job | lowest level in the job | stops | d1 starts |
+|---|---|---|---|---|---|
+| 1 | chat parked; 11.3 GB available, 72% → about 37% at the peak | 4 min 07 s | 42% (calm) | 0 | 1 (10 s after the job) |
+| 2 | chat parked; 10.5 GB available, 74% → about 39% at the peak | 4 min 00 s | 36% (brief holds on swap bursts, no pause) | 0 | 0 (no reviewed command) |
+
+- **The worker's own peak** (`phys_footprint_peak`) was 8.58 GB, which matches the 8.4 GB it is admitted on.
+- **The tanks** (`park-check/`, five sides plus 2× and 4× zoom) are whole: one piece each, 290K and 296K faces. Small hatch parts crumple at 4×, the 512 limit.
+- **Run 1 was killed 12 minutes after its job.** The freeze guard ended it at 74k swap pages/s: a probe from another session started beside it while Spark 4B was reading the 48 MB glb with Python.
+- **Run 2's turn was ended 3 s after its job finished.** The harness called `job wait 2` "stuck repeating the same tool call (3×)". The model then said nothing was made, because the job's last output line was still the "Waiting for memory" note.
+
 ## Scripts
 
 All in `scripts/`:

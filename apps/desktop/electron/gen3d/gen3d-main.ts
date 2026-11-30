@@ -973,6 +973,7 @@ export function setGen3dAdmission(
   extra: {
     readonly room?: Gen3dRoomDeps;
     readonly chatComingUp?: () => boolean;
+    readonly letGo?: () => Promise<unknown>;
     readonly log?: (message: string, extra?: Record<string, unknown>) => void;
   } = {},
 ): void {
@@ -980,6 +981,7 @@ export function setGen3dAdmission(
   admission = createGen3dAdmission({
     admit: fn,
     ...(refresh !== undefined ? { refresh } : {}),
+    ...(extra.letGo !== undefined ? { letGo: extra.letGo } : {}),
     ...(extra.room !== undefined ? { room: extra.room } : {}),
     ...(extra.chatComingUp !== undefined ? { chatComingUp: extra.chatComingUp } : {}),
     ...(extra.log !== undefined ? { log: extra.log } : {}),

@@ -44,6 +44,12 @@ export interface Gen3dAdmissionDeps {
   readonly admit: AdmitFn;
   /** A fresh pressure reading (the guardian's idle cadence is 15 s). */
   readonly refresh?: () => Promise<unknown>;
+  /**
+   * What idles beside the job and would come back on its own — the decision
+   * model (gen/decision-model.ts) — let go once, before the first look, and
+   * kept away until the job ends.
+   */
+  readonly letGo?: () => Promise<unknown>;
   /** Make room by parking the chat model; absent, jobs only wait. */
   readonly room?: Gen3dRoomDeps;
   /** A chat model loading or about to (llm-main `chatLoadPending`). */
@@ -137,14 +143,23 @@ export function createGen3dAdmission(deps: Gen3dAdmissionDeps): Gen3dAdmission {
   return {
     async admit(footprintGB, how) {
       const id = `gen3d-admit:${++seq}`;
+      // Counted as waiting from the start, so what is let go stays away.
+      waiting.add(id);
+      await deps.letGo?.().catch(() => undefined);
       // A current reading, not the guardian's idle cadence (15 s): SEEN
       // 2026-11-28, a first look on a stale reading is how a job got in
       // beside a chat model that had started loading since.
       await deps.refresh?.().catch(() => undefined);
       let verdict = deps.admit(footprintGB, how);
-      if (verdict.ok) return admitted(id);
-      if (verdict.never === true) return { ok: false, reason: verdict.reason, never: true };
-      waiting.add(id);
+      if (verdict.ok) {
+        // The numbers it went in on, for the stop that may follow.
+        log('admitted', { footprintGB, on: verdict.reason });
+        return admitted(id);
+      }
+      if (verdict.never === true) {
+        waiting.delete(id);
+        return { ok: false, reason: verdict.reason, never: true };
+      }
       // The keeper hears of the hold only once it is about ROOM: while a chat
       // model is loading or settling it cannot be parked, and parking one that
       // has just landed — for a job that may fit beside it — costs a reload.
@@ -172,7 +187,11 @@ export function createGen3dAdmission(deps: Gen3dAdmissionDeps): Gen3dAdmission {
           await deps.refresh?.().catch(() => undefined);
           verdict = deps.admit(footprintGB, how);
           if (verdict.ok) {
-            log('admitted after a wait', { seconds: Math.round((now() - start) / 1000) });
+            log('admitted after a wait', {
+              seconds: Math.round((now() - start) / 1000),
+              footprintGB,
+              on: verdict.reason,
+            });
             return admitted(id);
           }
           if (verdict.never === true) break;

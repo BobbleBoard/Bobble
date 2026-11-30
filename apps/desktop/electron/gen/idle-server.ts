@@ -55,6 +55,11 @@ export class IdleServer {
     return live.root;
   }
 
+  /** Up, or on its way up. */
+  running(): boolean {
+    return this.#live !== null || this.#starting !== null;
+  }
+
   touch(): void {
     const live = this.#live;
     if (live === null) return;
@@ -64,6 +69,8 @@ export class IdleServer {
   }
 
   async stop(): Promise<void> {
+    // One on its way up is stopped once it is: otherwise it lands after the stop.
+    if (this.#starting !== null) await this.#starting.catch(() => undefined);
     const live = this.#live;
     this.#live = null;
     if (live === null) return;

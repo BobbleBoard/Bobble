@@ -54,7 +54,11 @@ import { registerEditorIpc } from './editor/editor-main';
 import { macVision } from './editor/mac-vision-main';
 import { registerExplainIpc } from './explain/explain-main';
 import { fsHandlers } from './fs-handlers';
-import { stopDecisionServer } from './gen/decision-model';
+import {
+  decisionModelBackWhen,
+  parkDecisionModel,
+  parkDecisionModelWhile,
+} from './gen/decision-model';
 import {
   disposeGen,
   type GenQueueControl,
@@ -1248,7 +1252,9 @@ function registerAppIpc(): void {
        * the CHAT model, which was remote here, so nothing else made room.
        */
       freshReading: async () => {
-        await stopDecisionServer().catch(() => undefined);
+        // Parked for the job, not just stopped: the reviewer's next question
+        // brought it straight back (decision-model.ts).
+        await parkDecisionModel().catch(() => undefined);
         // The same for the 3D engine's idle warm worker (gen3d-main): a
         // chain's next picture used to wait five minutes behind it.
         await releaseIdleGen3dWorker().catch(() => false);
@@ -1286,6 +1292,11 @@ function registerAppIpc(): void {
       },
     });
     genQueueRef = genQueue;
+    // The decision model stays parked while a picture runs or waits, and while
+    // a 3D job does (gen3d-admission's door, below).
+    parkDecisionModelWhile(() => genQueue.running() || genQueue.queued() > 0);
+    parkDecisionModelWhile(() => gen3dHoldsRoom());
+    decisionModelBackWhen(() => guardian.verdict() === 'calm');
     // Image → 3D on ComfyUI goes through this same queue (gen3d-main runComfy3d).
     setComfy3dRunner(genQueue.run3d);
     // …and so does every picture the 3D studio draws or edits (Qwen-Image 2.1).
@@ -1309,6 +1320,7 @@ function registerAppIpc(): void {
             genQueueRef !== null && (genQueueRef.running() || genQueueRef.queued() > 0),
         },
         chatComingUp: () => chatLoadPending() !== null,
+        letGo: () => parkDecisionModel(),
         log: (message, extra) => log.info(`gen3d admission: ${message}`, extra ?? {}),
       },
     );
