@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   orphanedServers,
   parseProcessRows as reapParse,
@@ -458,5 +458,38 @@ describe('lockStatus', () => {
     expect(s.classes.heavy.slots[0]).toMatchObject({ state: 'held', pid: process.pid });
     expect(s.classes.probe.capNow).toBe(1);
     expect(s.classes.test.cap).toBe(6);
+  });
+});
+
+describe('a build of the checkout a heavy run is using (2026-11-29)', () => {
+  // b17-l: a build in the main checkout rewrote dist under the headed run's app.
+  const base = mkdtempSync(path.join(tmpdir(), 'locks-checkout-'));
+  const repo = path.join(base, 'repo');
+  const wt = path.join(repo, '.claude', 'worktrees', 'w1');
+  mkdirSync(path.join(repo, '.git'), { recursive: true });
+  mkdirSync(path.join(repo, 'apps', 'desktop'), { recursive: true });
+  mkdirSync(wt, { recursive: true });
+  writeFileSync(path.join(wt, '.git'), 'gitdir: ../../../.git/worktrees/w1');
+  const root = path.join(base, 'locks');
+  afterAll(() => rmSync(base, { recursive: true, force: true }));
+
+  it('names the checkout of a path: the repo, or its worktree', () => {
+    expect(locks.checkoutOf(path.join(repo, 'apps', 'desktop'))).toBe(repo);
+    expect(locks.checkoutOf(path.join(wt, 'apps'))).toBe(wt);
+  });
+
+  it('waits in the same checkout; a worktree and the heavy job itself go on', () => {
+    const dir = locks.tryAcquire('heavy', { root, pid: process.pid, cwd: repo, command: 'recon-run' });
+    expect(dir).not.toBeNull();
+    const env = {} as NodeJS.ProcessEnv;
+    const same = locks.buildBlockers({ root, env, cwd: path.join(repo, 'apps', 'desktop') });
+    expect(same.map((b: { kind: string }) => b.kind)).toEqual(['checkout']);
+    expect(same[0].detail).toMatch(/a heavy run is using this checkout's app .*recon-run/);
+    expect(locks.buildBlockers({ root, env, cwd: wt })).toEqual([]);
+    expect(
+      locks.buildBlockers({ root, env: { BOBBLE_LOCK_HELD: 'heavy' } as NodeJS.ProcessEnv, cwd: repo }),
+    ).toEqual([]);
+    if (dir !== null) locks.releaseSlot(dir);
+    expect(locks.buildBlockers({ root, env, cwd: repo })).toEqual([]);
   });
 });

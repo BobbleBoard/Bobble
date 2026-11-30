@@ -68,7 +68,15 @@
  * wraps every build and probe of every lane, so this must never fail to load.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -325,6 +333,48 @@ export function classHeld(cls, opts = {}) {
   return heldCount(cls, opts.root ?? lockRoot(opts.env), opts) > 0;
 }
 
+/** The checkout a path is in: its `.claude/worktrees/<name>`, else the nearest folder with `.git`. */
+export function checkoutOf(p) {
+  const abs = path.resolve(p);
+  const m = /^(.*\/\.claude\/worktrees\/[^/]+)/.exec(abs);
+  if (m !== null && m[1] !== undefined) return m[1];
+  let dir = abs;
+  for (;;) {
+    if (existsSync(path.join(dir, '.git'))) return dir;
+    const up = path.dirname(dir);
+    if (up === dir) return abs;
+    dir = up;
+  }
+}
+
+/*
+ * A BUILD OF THE CHECKOUT A HEAVY RUN IS USING WAITS. MEASURED 2026-11-29: twice a
+ * build in the main checkout rewrote apps/desktop/dist under a headed film run of that
+ * checkout's app (b15-l's start, and b17-l at 04:17 UTC). Vite empties dist, so every
+ * screen the running app has not opened yet would load chunks that are gone. A build in
+ * another worktree has its own dist and goes on, and so does one the heavy job runs
+ * itself (its child carries BOBBLE_LOCK_HELD=heavy).
+ */
+export function buildBlockers(opts = {}) {
+  const env = opts.env ?? process.env;
+  if (heldByAncestor('heavy', env)) return [];
+  const root = opts.root ?? lockRoot(env);
+  const mine = checkoutOf(opts.cwd ?? process.cwd());
+  const out = [];
+  for (let i = 0; i < LOCK_CAPS.heavy; i++) {
+    const dir = slotDir('heavy', i, root);
+    if (slotState(dir, opts) !== 'held') continue;
+    const owner = readSlot(dir);
+    if (owner === null || typeof owner.cwd !== 'string' || owner.cwd === '') continue;
+    if (checkoutOf(owner.cwd) !== mine) continue;
+    out.push({
+      kind: 'checkout',
+      detail: `a heavy run is using this checkout's app (pid ${owner.pid} \`${owner.command}\`); a build now would change dist under it`,
+    });
+  }
+  return out;
+}
+
 /** The cap right now: probes and builds shrink to one while a heavy job runs. */
 export function capNow(cls, opts = {}) {
   assertClass(cls);
@@ -471,7 +521,12 @@ export async function acquire(cls, opts = {}) {
   if (cls === 'heavy') process.once('exit', dropPending);
   try {
     for (;;) {
-      const blockers = cls === 'heavy' ? heavyBlockers({ ...opts, root }) : [];
+      const blockers =
+        cls === 'heavy'
+          ? heavyBlockers({ ...opts, root })
+          : cls === 'build'
+            ? buildBlockers({ ...opts, root, cwd })
+            : [];
       if (blockers.length === 0) {
         const dir = tryAcquire(cls, { ...opts, root, pid });
         if (dir !== null) {
