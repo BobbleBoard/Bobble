@@ -94,8 +94,26 @@ echo "ship-local: $(codesign -d -r- "$APP_SRC" 2>&1 | grep designated || true)"
 # Set SMOKE_MODEL=1 to also stream a real Gemma completion when the model +
 # llama.cpp are cached at ~/.cache/pi-desktop.
 APP_ABS="$(cd "$(dirname "$APP_SRC")" && pwd)/$(basename "$APP_SRC")"
-(cd apps/desktop && node tests/e2e/packaged-probe.mjs "$APP_ABS")
-(cd apps/desktop && node tests/e2e/packaged-smoke.mjs "$APP_ABS")
+# THESE CHECKS ARE A HEAVY JOB: they boot the bundle, and the app starts the
+# last-selected model. So they run under the machine-wide heavy lock, and a ship
+# waits for the film or model run that holds the Mac (and for AC power and an
+# idle Bobble), the way builds and probes do. 2026-11-29: run unlocked, they
+# loaded a 9B beside a film run; the Mac swapped out at 70k pages/s and the
+# freeze guard killed every test app, the film run's included.
+# with-lock.mjs does not honour an inherited lease, so a caller that already
+# holds heavy (`node scripts/with-lock.mjs heavy -- pnpm ship:local`) runs them
+# directly instead of waiting forever on its own slot.
+# If a check dies mid-way (the guard SIGKILLs it), the app it launched is left
+# running with its model loaded (that day: a 9B, until it was quit by hand).
+# Quit it the normal way when this script exits: SIGTERM is app.quit(), which
+# stops its model servers.
+quit_test_app() { pkill -TERM -f "^$APP_ABS/Contents/MacOS/Bobble( |\$)" 2>/dev/null || true; }
+trap quit_test_app EXIT
+CHECKS='cd apps/desktop && node tests/e2e/packaged-probe.mjs "$1" && node tests/e2e/packaged-smoke.mjs "$1"'
+case ",${BOBBLE_LOCK_HELD:-}," in
+  *,heavy,*) bash -c "$CHECKS" checks "$APP_ABS" ;;
+  *) node scripts/with-lock.mjs heavy -- bash -c "$CHECKS" checks "$APP_ABS" ;;
+esac
 
 DEST="/Applications/Bobble.app"
 # Never replace the bundle under a running Bobble: its lazily loaded chunks would
