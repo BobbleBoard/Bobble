@@ -95,21 +95,14 @@ def split_nonmanifold(verts: np.ndarray, faces: np.ndarray) -> np.ndarray:
     return faces
 
 
-def split_fans(verts: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Give every edge-connected fan of faces around a vertex its own copy of it.
-
-    Where two pinholes touch at a point, that vertex has two ways out along the
-    boundary and a hole cannot be traced through it. MEASURED: two thirds of a
-    TRELLIS surface's small holes pass through such a vertex, so a filler that
-    skips them leaves most pinholes open. Split per fan, every boundary vertex
-    has exactly one way on; `weld` puts the copies back together afterwards.
-    """
+def _corner_fans(faces: np.ndarray, agreeing_only: bool) -> np.ndarray:
+    """A fan label per corner (3f+k): corners of one vertex joined across the
+    edges exactly two faces share — every such edge, or with `agreeing_only`
+    just those whose two faces are wound alike."""
     import scipy.sparse as sp
     from scipy.sparse.csgraph import connected_components
 
     n_f = len(faces)
-    if n_f == 0:
-        return verts, faces
     he = _edges(faces)
     face_of = np.tile(np.arange(n_f), 3)
     k = np.repeat(np.arange(3), n_f)
@@ -124,6 +117,8 @@ def split_fans(verts: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.nda
     h1, h2 = idx[0::2], idx[1::2]
     # The same vertex on both faces of a shared edge is one fan: link its corners.
     same = he[h1, 0] == he[h2, 0]  # both half-edges start at the same vertex (one face flipped)
+    if agreeing_only:
+        h1, h2, same = h1[~same], h2[~same], same[~same]
     a1, a2 = c_start[h1], np.where(same, c_start[h2], c_end[h2])
     b1, b2 = c_end[h1], np.where(same, c_end[h2], c_start[h2])
     rows = np.concatenate([a1, b1])
@@ -131,10 +126,46 @@ def split_fans(verts: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.nda
     n_c = 3 * n_f
     g = sp.coo_matrix((np.ones(len(rows), dtype=np.int8), (rows, cols)), shape=(n_c, n_c))
     _, label = connected_components(g, directed=False)
+    return label
+
+
+def _split_by(verts: np.ndarray, faces: np.ndarray, label: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     # Corner 3f+k is faces[f, k], so the flat face array is corner -> vertex.
     rep = np.zeros(label.max() + 1, dtype=np.int64)
     rep[label] = faces.reshape(-1)
-    return verts[rep], label.reshape(n_f, 3)
+    return verts[rep], label.reshape(len(faces), 3)
+
+
+def split_fans(verts: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Give every edge-connected fan of faces around a vertex its own copy of it.
+
+    Where two pinholes touch at a point, that vertex has two ways out along the
+    boundary and a hole cannot be traced through it. MEASURED: two thirds of a
+    TRELLIS surface's small holes pass through such a vertex, so a filler that
+    skips them leaves most pinholes open. Split per fan, every boundary vertex
+    has exactly one way on; `weld` puts the copies back together afterwards.
+    """
+    if len(faces) == 0:
+        return verts, faces
+    return _split_by(verts, faces, _corner_fans(faces, agreeing_only=False))
+
+
+def split_shading_seams(verts: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """For a mesh that is only LOOKED at: no vertex shared across an edge its
+    faces disagree on, or an edge three or more faces meet on.
+
+    After `unify_orientations` a knot of fins still leaves a few edges whose two
+    faces wind opposite ways (1.8% of the tank preview's two-face edges, all of
+    it impossible to orient). A viewer averages normals per vertex, so along
+    each such edge the two sides cancel and the preview showed thin dark seam
+    lines across the glacis and round the turret ring. Each side gets its own
+    copy of the vertex, so its normal comes from its own side only. Positions
+    are unchanged; only vertices on those seams are duplicated. Not for a mesh
+    any later stage edits: it is no longer welded there.
+    """
+    if len(faces) == 0:
+        return verts, faces
+    return _split_by(verts, faces, _corner_fans(faces, agreeing_only=True))
 
 
 def fill_small_holes(

@@ -286,9 +286,29 @@ def export_untextured_glb(verts, faces, out_path: Path) -> tuple[int, int]:
     return int(len(tm.vertices)), int(len(tm.faces))
 
 
+def shading_split(verts, faces):
+    """`verts, faces` with no vertex shared across a seam the winding could not
+    close (_meshclean.split_shading_seams), for a mesh that is only looked at.
+
+    MEASURED 2026-11-30 on the user's tank: after unify_orientations the preview
+    still drew thin dark lines across the glacis and round the turret ring,
+    where the viewer's per-vertex normals cancelled. Never fails a run.
+    """
+    try:
+        from _meshclean import split_shading_seams
+
+        return split_shading_seams(verts, faces)
+    except Exception as err:  # noqa: BLE001 — a finish, not a stage
+        progress("geometry", f"could not split the preview's shading seams ({err})")
+        return verts, faces
+
+
 def export_preview_glb(verts, faces, out_path: Path, full_faces: int) -> Path | None:
-    """A viewer-sized copy of the geometry. Returns None when the full mesh is
-    already small enough to display directly.
+    """The copy of the geometry the viewer shows: at most PREVIEW_FACE_BUDGET
+    faces, wound alike, and split along its shading seams (`shading_split`).
+    A mesh under the budget is written whole, split. Returns None only when
+    nothing could be written: the viewer then shows `geometry.glb`, which stays
+    welded for the stages after it.
 
     Takes the ALREADY welded + de-specked mesh, which is what makes decimation
     work at all: on a raw mesh the triangles do not share vertices, so quadric
@@ -300,22 +320,25 @@ def export_preview_glb(verts, faces, out_path: Path, full_faces: int) -> Path | 
     itself: "the model is capable of much higher quality results, something is
     going wrong at inference" — it was the preview, not inference.
     """
-    if full_faces <= PREVIEW_FACE_BUDGET:
-        return None
     import trimesh
 
     try:
+        if full_faces <= PREVIEW_FACE_BUDGET:
+            # Already viewer-sized, and already wound alike by weld_and_clean.
+            v_out, f_out = shading_split(to_gltf_up(verts), faces)
+            trimesh.Trimesh(vertices=v_out, faces=f_out, process=False).export(str(out_path))
+            return out_path
         tm = trimesh.Trimesh(vertices=to_gltf_up(verts), faces=faces, process=False)
         reduced = tm.simplify_quadric_decimation(face_count=PREVIEW_FACE_BUDGET)
         # Decimation detaches a few new slivers of its own (measured: 660
         # components / 1.7% of faces on an already-clean input) — sweep again.
         reduced = drop_debris(reduced, "preview")
-        # Quadric decimation flips a few faces of its own.
-        reduced = trimesh.Trimesh(
-            vertices=reduced.vertices,
-            faces=oriented(reduced.vertices, reduced.faces),
-            process=False,
+        # Quadric decimation flips a few faces of its own; then the seams the
+        # winding cannot close are split so no normal straddles one.
+        v_out, f_out = shading_split(
+            reduced.vertices, oriented(reduced.vertices, reduced.faces)
         )
+        reduced = trimesh.Trimesh(vertices=v_out, faces=f_out, process=False)
         reduced.export(str(out_path))
         progress(
             "geometry",
