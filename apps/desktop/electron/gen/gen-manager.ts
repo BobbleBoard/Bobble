@@ -36,8 +36,9 @@ import {
   activeModels,
   ComfyClient,
   default3dModel,
+  defaultDrawModel,
+  defaultEditModel,
   defaultGenSpawn,
-  defaultImageModel,
   defaultVideoModel,
   type GenEvent,
   type GenJob,
@@ -132,7 +133,7 @@ import {
   makeVideoAwareRunner,
 } from './video-dispatch';
 import { waitingNote } from './wait-notes';
-import { preparedDir } from './weights-on-shelf';
+import { preparedDir, weightsPresent } from './weights-on-shelf';
 import { adoptUserHubCopies, genWorkerHfEnv } from './worker-hf';
 
 const log = createLogger('desktop:gen');
@@ -789,7 +790,12 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
     /** The asking tool gave up (its turn was stopped) — see `abandon`. */
     signal?: AbortSignal,
   ): Promise<GenerateImageResult> {
-    const model = getModel(raw.model ?? defaultImageModel().id);
+    /* THE JOB PICKS THE MODEL: a draw goes to Turbo (the user, 2026-11-29:
+       "turbo as default image"), an edit to the base, which Turbo cannot do. */
+    const editing = raw.inputImage !== undefined && raw.inputImage.length > 0;
+    const model = getModel(
+      raw.model ?? (editing ? defaultEditModel() : defaultDrawModel(weightsPresent)).id,
+    );
     // An image model runs one of two ways: the mflux worker (its `mflux`
     // command) or a ComfyUI graph (`comfy`, Qwen-Image 2.1 — image-dispatch).
     const runsHere = (m: ModalityModel | undefined): m is ModalityModel =>

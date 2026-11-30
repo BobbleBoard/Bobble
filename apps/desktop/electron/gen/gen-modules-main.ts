@@ -33,8 +33,8 @@ import path from 'node:path';
 import {
   buildMfluxSaveCommand,
   buildPreparedScriptCommand,
+  defaultDrawModel,
   defaultEnvsRoot,
-  defaultImageModel,
   ensureLockedEnv,
   getModel,
   MODALITY_CATALOG,
@@ -517,9 +517,14 @@ async function installDictation(report: (detail: string, percent?: number) => vo
   if (!dictationReady()) throw new Error('the speech model did not land where dictation reads it');
 }
 
-/** The default image model, when its weights are not on this Mac yet. */
+/**
+ * The model the image module draws with, when its weights are not on this Mac
+ * yet. A fresh install fetches Turbo; a Mac that already has the base draws
+ * with it and is not asked for Turbo's 33 GB (catalog `defaultDrawModel`). The
+ * base, which edits, is fetched by the first edit that needs it.
+ */
 function defaultImageWeights(): ModalityModel | undefined {
-  const model = defaultImageModel();
+  const model = defaultDrawModel(weightsPresent);
   const listed = model.weights !== undefined && model.weights.length > 0;
   if (!listed && model.mflux?.prepared === undefined) return undefined;
   return weightsPresent(model) ? undefined : model;

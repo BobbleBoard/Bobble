@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   activeModels,
+  DRAW_MODEL_ID,
+  defaultDrawModel,
+  defaultEditModel,
   defaultImageModel,
   defaultVideoModel,
   getModel,
@@ -53,8 +56,26 @@ describe('image models are phase-1 wired', () => {
     }
   });
 
-  it('the default image model is Qwen-Image 2.1 on MLX, made on this Mac, its research licence said plainly (2026-09-20)', () => {
-    const q = defaultImageModel();
+  it('draws with Turbo and edits on the base, which Turbo cannot (the user, 2026-11-29: "turbo as default image")', () => {
+    const draw = defaultDrawModel();
+    expect(draw.id).toBe(DRAW_MODEL_ID);
+    expect(draw.id).toBe('qwen-image-2.1-turbo');
+    expect(defaultImageModel().id).toBe('qwen-image-2.1-turbo');
+    expect(draw.mflux?.command).toBe('mflux-generate-qwen-2.1');
+    const edit = defaultEditModel();
+    expect(edit.id).toBe('qwen-image-2.1');
+    expect(edit.mflux?.command).toBe('mflux-generate-qwen-2.1-edit');
+    // A Mac with the base and not Turbo keeps drawing on the base; a fresh one fetches Turbo.
+    const onDisk = (ids: string[]) => (m: { id: string }) => ids.includes(m.id);
+    expect(defaultDrawModel(onDisk(['qwen-image-2.1'])).id).toBe('qwen-image-2.1');
+    expect(defaultDrawModel(onDisk([])).id).toBe('qwen-image-2.1-turbo');
+    expect(defaultDrawModel(onDisk(['qwen-image-2.1', 'qwen-image-2.1-turbo'])).id).toBe(
+      'qwen-image-2.1-turbo',
+    );
+  });
+
+  it('the edit model is Qwen-Image 2.1 on MLX, made on this Mac, its research licence said plainly (2026-09-20)', () => {
+    const q = defaultEditModel();
     expect(q.id).toBe('qwen-image-2.1');
     expect(q.modality).toBe('image');
     expect(q.backend).toBe('mflux');

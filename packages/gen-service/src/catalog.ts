@@ -1027,11 +1027,39 @@ export function default3dModel(): ModalityModel {
   return pick;
 }
 
-/** The default image model (the first image entry). */
+/**
+ * THE PICTURE MODELS THE CHAT USES, ONE FOR EACH JOB. The user (2026-11-29):
+ * "turbo as default image". Turbo draws (8 steps, 38 s a 1024² draw, the same
+ * spelling as the base — see its entry); it is distilled for text-to-image
+ * only, so an edit stays on the base model, whose one command draws AND edits.
+ */
+export const DRAW_MODEL_ID = 'qwen-image-2.1-turbo';
+export const EDIT_MODEL_ID = 'qwen-image-2.1';
+
+/** The model an edit runs on: the base Qwen-Image 2.1 (else the first image entry). */
+export function defaultEditModel(): ModalityModel {
+  const base = getModel(EDIT_MODEL_ID) ?? modelsForModality('image')[0];
+  if (base === undefined) throw new Error('catalog has no image model');
+  return base;
+}
+
+/**
+ * The model a picture is drawn with: Turbo. `onDisk`, where the caller can
+ * look, keeps a Mac that already has the base and not Turbo drawing with the
+ * base, rather than fetching Turbo's 33 GB release for a model it can already
+ * draw with; a fresh install fetches Turbo (gen-modules-main).
+ */
+export function defaultDrawModel(onDisk?: (m: ModalityModel) => boolean): ModalityModel {
+  const turbo = getModel(DRAW_MODEL_ID);
+  const base = defaultEditModel();
+  if (turbo === undefined || turbo.reserved === true) return base;
+  if (onDisk !== undefined && !onDisk(turbo) && onDisk(base)) return base;
+  return turbo;
+}
+
+/** The default picture model: the one the chat draws with (`defaultDrawModel`). */
 export function defaultImageModel(): ModalityModel {
-  const first = modelsForModality('image')[0];
-  if (first === undefined) throw new Error('catalog has no image model');
-  return first;
+  return defaultDrawModel();
 }
 
 /**

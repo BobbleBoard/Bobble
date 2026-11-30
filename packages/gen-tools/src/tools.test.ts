@@ -119,7 +119,7 @@ describe('generate_image tool', () => {
     const tools = collectTools(bridge, async () => Buffer.from('x'));
     const res = await run(tools, { prompt: 'a cat', model: 'stable-diffusion-xl' });
     expect(details(res).ok).toBe(true);
-    expect(details(res).model).toBe('qwen-image-2.1');
+    expect(details(res).model).toBe('qwen-image-2.1-turbo');
     expect(bridge.calls[0]?.params?.model).toBeUndefined();
   });
 
@@ -173,7 +173,7 @@ describe('generate_image tool', () => {
     const text = (res.content.find((c) => c.type === 'text') as { text: string }).text;
     expect(text).toContain('/out/a.png');
     expect(text).toContain('/out/b.png');
-    expect(text).toContain('Model: Qwen-Image 2.1 (qwen-image-2.1, research-nc)');
+    expect(text).toContain('Model: Qwen-Image 2.1 Turbo (qwen-image-2.1-turbo, research-nc)');
     /* Where the person sees them — the chat. "On the canvas" was untrue since
        generation moved into the thread, and a 12B read it as "shown already,
        elsewhere" (the visual-learner student, 2026-10-01). */
@@ -211,6 +211,16 @@ describe('generate_image tool', () => {
     const bridge = new FakeBridge().on('generate', () => ({
       jobId: 'job-1',
       outputs: [{ outputPath: '/out/x.png', modality: 'image', seed: 1 }],
+    }));
+    const tools = collectTools(bridge, async () => Buffer.from('x'));
+    const res = await run(tools, { prompt: 'a tree' });
+    expect(details(res).model).toBe('qwen-image-2.1-turbo');
+  });
+
+  it('footnotes the model that drew it, when the base drew (a Mac without Turbo)', async () => {
+    const bridge = new FakeBridge().on('generate', () => ({
+      jobId: 'job-2',
+      outputs: [{ outputPath: '/out/y.png', modality: 'image', model: 'qwen-image-2.1', seed: 1 }],
     }));
     const tools = collectTools(bridge, async () => Buffer.from('x'));
     const res = await run(tools, { prompt: 'a tree' });
