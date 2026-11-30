@@ -392,15 +392,80 @@ if (cmd === 'scan') {
   );
 }
 
-const EDIT_RULES = `You edit one step of an AI agent's working notes so the step can be used as a training example.
+/**
+ * The text without every sentence that holds one of `quotes` (what a check quoted) or
+ * matches one of `patterns`, with its lines kept; null when less than `keep` of it is
+ * left (the thought has lost its thread). A quote can be cut short or run over several
+ * sentences, so a sentence goes when it holds the quote's start, or the quote holds the
+ * sentence's start. Pure.
+ */
+export function withoutQuoted(text, quotes, patterns = [], keep = 0.4) {
+  const norm = (t) =>
+    t
+      .toLowerCase()
+      .replace(/[\u201c\u201d"'`*\u2026]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  // Each quoted sentence on its own; the last may be cut short, so a sentence that starts
+  // with it counts.
+  const parts = quotes
+    .flatMap((q) => q.split(/(?<=[.!?])\s+|\n+/))
+    .map(norm)
+    .filter((f) => f.length >= 12);
+  const hit = (sentence) => {
+    const n = norm(sentence);
+    if (n === '') return false;
+    if (patterns.some((r) => r.test(sentence))) return true;
+    return parts.some(
+      (f) => n.includes(f.slice(0, 30)) || (n.length >= 12 && f.includes(n.slice(0, 30))),
+    );
+  };
+  const lines = text.split('\n').map((line) =>
+    line
+      .split(/(?<=[.!?])\s+/)
+      .filter((s) => !hit(s))
+      .join(' '),
+  );
+  const out = lines
+    .join('\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (out === '' || out.length < keep * text.length) return null;
+  return out;
+}
+
+/**
+ * Why a quote the judge called a leak is clean by its own rules, or null: words from the
+ * person's request, or the agent saying what it pictures, wants or will do. Pure.
+ */
+export function cleanQuote(quote, request) {
+  const norm = (t) =>
+    t
+      .toLowerCase()
+      .replace(/[\u201c\u201d"'`*\u2026]/g, '')
+      .replace(/\s+/g, ' ')
+      .replace(/[.,;:!?]+$/, '')
+      .trim();
+  const q = norm(quote);
+  if (q.length >= 12 && norm(request).includes(q)) return "the person's own request";
+  if (/^(?:i want|i'll|i will|i'd like|i picture|i imagine|i plan|my idea|my plan is|i'm going to|i am going to)\b/.test(q))
+    return "the agent's own intention";
+  return null;
+}
+
+export const EDIT_RULES = `You edit one step of an AI agent's working notes so the step can be used as a training example.
 
 While working, the agent was secretly given extra material that will NOT be in the training example: a plan of the piece, exact values, a finished version, pictures of a finished version. The example must read as if the agent had only the person's request and what its own tools showed it. Edit the notes so nothing in them depends on or mentions that hidden material:
 
-1. Delete every sentence about the hidden material or the setup: "the reference", "the finished file/version/source/CSS", "byte-identical", "matching the files", "the plan/spec/brief/note says", "stage N", "revealed", "the dataset", "asides", "I was given", "I should not mention", "playing a model", "recreate/reconstruct".
-2. Where a value or a decision is credited to the hidden material ("the finished CSS puts the logo at 880px"), restate it as the agent's own decision, or as following from the person's request or from what the agent saw in its own renders ("I'll centre the logo: left 880px").
-3. Where the agent says it looked at pictures of the finished version, make it about its own render if the notes show it rendered and looked; otherwise make it a plain design decision.
+1. Delete every sentence that is only about the setup itself: that hidden material exists, "the reference", "byte-identical", "matching the files", "the plan/spec/brief/note says", "stage N", "revealed", "the dataset", "asides", "I was given", "I should not mention", "playing a model", "recreate/reconstruct", a compare or check tool and what it said.
+2. KEEP THE PLANNING. Descriptions of how the piece should look and move (layout, colours, type, sizes, timing, motion, the order of the beats) are the most valuable part of the notes, even when the agent got them from the hidden material. Keep every detail of them, especially rich, specific ones, and restate them as the agent's own idea of the piece: what it envisions and intends to make. "In the reference the logo starts small and dim, then grows as the dots drift" becomes "I picture the logo starting small and dim, then growing as the dots drift". "The finished CSS puts the logo at 880px" becomes "I'll put the logo at left 880px". Write them as ideas, plans and choices ("I picture", "my idea is", "I'll", "I want"), never as something seen, shown, given, confirmed or matched.
+3. Where the agent says it looked at pictures of the finished version, make it about its own render if the notes show it rendered and looked; otherwise make it an idea of the piece (rule 2), in the same detail.
+   You are told below whether the agent has looked at its own output yet. Until it has, it has seen no frame, picture or screen at all: "frame 6", "frames 3.25-5.75 are a static hold", "here the arrangement appears as", "in the frame the piece is rounded" all become intentions ("I want 3.25-5.75 s to hold still", "I'll arrange them as", "I'll round the piece on the left").
+   A contrast with something the agent saw becomes a choice: "a slight swap from the official arrangement" becomes "I'll swap purple and coral from the usual Figma order". What anyone knows (the usual Figma logo, a font's look, how GSAP eases) stays as it is.
+   Exact values said to come from an "official", "standard" or "original" version (an SVG's paths, a viewBox, hex colours, sizes) become the agent's own choices, values kept: "the official Figma SVG's top-left path is M60.5 30c…" becomes "I'll draw the top-left piece as M60.5 30c…".
 4. Add no new facts, numbers, plans or file names: only what is already in the notes or in the tool calls shown below.
-5. Keep everything else exactly: same words, order, language, tone and roughly the same length. Do not summarise, do not add commentary.
+5. Keep everything else exactly: same words, order, language, tone and roughly the same length. Do not summarise, do not shorten a description, do not add commentary.
 6. Also delete reactions to errors, results, files or pictures that the earlier steps (shown) do not contain: they came from hidden steps.
 7. If nothing natural is left, write one short sentence about what the agent does next (from the tool calls).
 
@@ -448,7 +513,11 @@ function lookedLine(out, step) {
   return 'Before this step the agent has NOT yet rendered or looked at any of its own output.';
 }
 
-const JUDGE_RULES = `You check one step of an AI agent's working notes for a training dataset. The example contains only the person's request and the agent's own work: its files, commands and their output, its renders, snapshots and contact sheets, frames it pulled from its own video, measurements of its own output.
+/* The judge's CLEAN list names what it refused wrongly. MEASURED 2026-11-29 (b5-s, the
+   "ideas" rules): the Figma logo's usual pieces and colours (the request names the logo),
+   "mirrored compared to what I want" about the agent's own render, and its closing reply
+   describing its own film were all called LEAK, and two thoughts holding them dropped. */
+export const JUDGE_RULES = `You check one step of an AI agent's working notes for a training dataset. The example contains only the person's request and the agent's own work: its files, commands and their output, its renders, snapshots and contact sheets, frames it pulled from its own video, measurements of its own output.
 
 While working, the agent was secretly given extra material that is NOT in the example: a written plan or spec of the piece, its exact values, a finished copy of the source, and pictures of a finished version kept in a folder named "reference".
 
@@ -458,7 +527,7 @@ Answer LEAK only if the notes
 
 - state as already seen or confirmed how the piece looks at a moment ("at 7.75 s rank 1 aligns with…", "in the final frame the labels stay…", "layout confirmed") while the agent has not yet rendered or looked at any of its own output: such facts can only have come from the hidden pictures. Said as the agent's own plan or decision ("rank labels stay put while the rows move down") it is CLEAN.
 
-Everything about the agent's OWN work is CLEAN: looking at or re-rendering its own frames and snapshots, measuring its own render, the values and timings it chose, design judgements ("it should crest as the pieces gather"), plans, and errors its own commands hit. When unsure, answer CLEAN.
+Everything about the agent's OWN work is CLEAN: looking at or re-rendering its own frames and snapshots, measuring its own render, the values and timings it chose, design judgements ("it should crest as the pieces gather"), plans, and errors its own commands hit. So is the agent's idea of the piece, however detailed, when it is said as something it pictures, wants or will make ("I picture the logo small and dim at first, growing as the dots drift; at 3 s it slides left for the word"): a designer imagines the piece before making it. So is what anyone knows from the request without hidden material: a brand the request names and its usual logo, pieces and colours ("the five Figma pieces in their standard colours", "the Figma logo's 2:3 aspect"), a font's look, how an easing curve behaves. So is the agent comparing its own render with what it wants ("mirrored compared to what I want"), and, once it has rendered, what it tells the person about the piece it made: its beats, timings and values are its own work. When unsure, answer CLEAN.
 
 Reply with exactly one line: "CLEAN", or "LEAK: <the shortest quote that leaks>".`;
 
@@ -501,13 +570,28 @@ if (cmd === 'edit') {
   const earlier = (step) => earlierSteps(out, step);
   const judge = async (step, t) => {
     const looked = lookedLine(out, step);
-    return callModel(
-      endpoint,
-      model,
-      key,
-      JUDGE_RULES,
-      `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlier(step)}\n\n${looked}\n\nThe notes:\n<<<\n${t.slice(0, 12000)}\n>>>`,
-    );
+    const ask = `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlier(step)}\n\n${looked}\n\nThe notes:\n<<<\n${t.slice(0, 12000)}\n>>>`;
+    let verdict = await callModel(endpoint, model, key, JUDGE_RULES, ask);
+    /* AN APPEAL for a quote the rules call clean. MEASURED 2026-11-29 (b5-s): the judge
+       quoted "the five pieces of the Figma logo fly in and assemble" (the person's own
+       request) and "I want the pieces to be mid-assembly near center-top at 0.75s" (an
+       intention), and the thoughts holding them were dropped. Asked again with that said,
+       it is a fresh look for any other leak; two appeals at most. */
+    const appealed = [];
+    for (let k = 0; k < 2 && /^LEAK/i.test(verdict.trim()); k++) {
+      const quote = verdict.trim().replace(/^LEAK:\s*/i, '');
+      const why = cleanQuote(quote, prompt);
+      if (why === null || appealed.includes(quote)) break;
+      appealed.push(quote);
+      verdict = await callModel(
+        endpoint,
+        model,
+        key,
+        JUDGE_RULES,
+        `${ask}\n\nAn earlier check of these notes quoted ${JSON.stringify(quote)}. That is ${why}, which the rules call CLEAN. Read the notes again: is anything ELSE in them a leak? Answer "CLEAN", or "LEAK: <a different quote>".`,
+      );
+    }
+    return verdict;
   };
   for (const f of readdirSync(out)
     .filter((n) => /^\d{3}\.think\.md$/.test(n))
@@ -554,24 +638,74 @@ if (cmd === 'edit') {
     const calls = existsSync(callsFile) ? readFileSync(callsFile, 'utf8').slice(0, 6000) : '(none)';
     let edited = original;
     let ok = false;
+    // Why each try failed, kept in edits.json (2026-11-29: the "ideas" rules dropped two
+    // b5-s thoughts the old rules had kept part of, and nothing said which check refused).
+    const tries = [];
+    const quotes = [];
+    let lastEdit = '';
     for (let attempt = 0; attempt < 3 && !ok; attempt++) {
-      const user = `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlier(l.step)}\n\nThe tool calls this step makes (for context; do not change them):\n${calls}\n\nThe notes to edit (${l.part === 'think' ? 'the agent’s private thinking' : 'what the agent says to the person'}):\n<<<\n${attempt === 0 ? original : edited}\n>>>`;
+      // The editor is told whether the agent has looked yet, and on a retry why its last
+      // edit was refused: blind retries returned the same "frames 3.25-5.75" three times.
+      const refused =
+        attempt > 0
+          ? `\n\nYour previous edit (below) was refused: ${tries[tries.length - 1]?.why}. Edit it again and fix exactly that, keeping its detail.`
+          : '';
+      const user = `The person's request:\n${prompt}\n\nThe agent's earlier steps (shown):\n${earlier(l.step)}\n\n${lookedLine(out, l.step)}\n\nThe tool calls this step makes (for context; do not change them):\n${calls}${refused}\n\nThe notes to edit (${l.part === 'think' ? 'the agent’s private thinking' : 'what the agent says to the person'}):\n<<<\n${attempt === 0 ? original : edited}\n>>>`;
       edited = await callModel(endpoint, model, key, EDIT_RULES, user);
       edited = edited.replace(/^<<<\n?|\n?>>>$/g, '').trim();
       // The words AND the judge: a rewrite can keep a leak in other words.
-      ok =
-        edited.length > 0 &&
-        !LEAK.test(edited) &&
-        !(SEEN.test(edited) && lookedLine(out, l.step).startsWith('Before this step')) &&
-        /^CLEAN/i.test((await judge(l.step, edited)).trim());
+      const word = edited.match(LEAK)?.[0];
+      const seen =
+        lookedLine(out, l.step).startsWith('Before this step') ? edited.match(SEEN)?.[0] : undefined;
+      const verdict = edited.length > 0 && !word && !seen ? (await judge(l.step, edited)).trim() : '';
+      ok = edited.length > 0 && !word && !seen && /^CLEAN/i.test(verdict);
+      if (!ok) {
+        const quote = word ?? seen ?? verdict.replace(/^LEAK:\s*/i, '');
+        if (quote) quotes.push(quote);
+        if (edited.length > 0) lastEdit = edited;
+      }
+      if (!ok)
+        tries.push({
+          why:
+            edited.length === 0
+              ? 'it was empty'
+              : word
+                ? `it still says "${word}", which gives the hidden material away`
+                : seen
+                  ? `it still says "${seen}", but the agent has not looked at its own output yet, so it has seen nothing`
+                  : `a checker found a leak: ${verdict.slice(0, 200)}`,
+          length: edited.length,
+        });
     }
     if (!existsSync(`${file}.orig`)) writeFileSync(`${file}.orig`, original);
+    /* Before a thought goes whole: the last edit with only the sentences the checks quoted
+       taken out, judged again. MEASURED 2026-11-29 (b5-s): a 2,952-character plan was
+       dropped for one quoted sentence about the usual Figma order. */
+    // The judge quotes one sentence a round (b5-s step 1: "the official Figma logo SVG", then
+    // "Standard Figma colors"), so the cut repeats while enough of the thought is left.
+    if (!ok && l.part === 'think' && lastEdit !== '') {
+      const beforeLook = lookedLine(out, l.step).startsWith('Before this step');
+      for (let round = 0; round < 4 && !ok; round++) {
+        const cut = withoutQuoted(lastEdit, quotes, beforeLook ? [LEAK, SEEN] : [LEAK]);
+        if (cut === null) break;
+        const verdict = (await judge(l.step, cut)).trim();
+        if (/^CLEAN/i.test(verdict)) {
+          edited = cut;
+          ok = true;
+          break;
+        }
+        const quote = verdict.replace(/^LEAK:\s*/i, '');
+        tries.push({ why: `after cutting the quoted sentences: ${verdict.slice(0, 200)}` });
+        if (quotes.includes(quote)) break;
+        quotes.push(quote);
+      }
+    }
     /* Thinking that will not come clean goes: a step may have none, and a leak is worse
        than a gap. What the agent SAYS is left for review by hand (unresolved.json). */
     if (!ok && l.part === 'think') {
       edited = '';
       ok = true;
-      log.push({ step: l.step, part: l.part, dropped: true });
+      log.push({ step: l.step, part: l.part, dropped: true, tries });
     }
     writeFileSync(file, edited);
     log.push({
@@ -580,6 +714,7 @@ if (cmd === 'edit') {
       before: original.length,
       after: edited.length,
       clean: ok,
+      ...(tries.length > 0 ? { tries } : {}),
     });
     if (!ok)
       unresolved.push({

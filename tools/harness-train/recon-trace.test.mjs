@@ -1,0 +1,54 @@
+// node --test tools/harness-train/recon-trace.test.mjs
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { LEAK, SEEN, withoutQuoted } from './recon-trace.mjs';
+
+const PLAN = [
+  'I picture the logo as five rounded pieces in a 2x3 grid, each in its own colour.',
+  'The top-right is purple and middle-left is coral, a slight swap from the usual Figma order.',
+  'Geometry: 160 wide by 240 tall, circles of radius 30, centred in the box with 20 px padding.',
+  '',
+  'My plan: the pieces fly in from x 1920 on a 0.08 s stagger, 1.2 s power4.out, then a 1.15 pop.',
+].join('\n');
+
+test('cuts only the sentence a check quoted, and keeps the lines', () => {
+  // b5-s step 0: the judge quoted one sentence of a long plan.
+  const out = withoutQuoted(PLAN, ['the top-right is purple and middle-left is coral — a slight swap from the usual Figma order, and the top-left is a deepe']);
+  assert.ok(out);
+  assert.ok(!out.includes('slight swap'));
+  assert.ok(out.includes('I picture the logo as five rounded pieces'));
+  assert.ok(out.includes('\n\nMy plan: the pieces fly in'));
+});
+
+test('a quote that runs over two sentences takes both', () => {
+  const out = withoutQuoted(PLAN, ['Geometry: 160 wide by 240 tall, circles of radius 30. My plan: the pieces fly in']);
+  assert.ok(out);
+  assert.ok(!out.includes('Geometry'));
+  assert.ok(!out.includes('My plan'));
+});
+
+test('sentences with a leak word or a seen phrase go too', () => {
+  const t = `${PLAN}\nIn the reference the glow is wider.\nFrames 3.25-5.75 are a static hold.`;
+  const out = withoutQuoted(t, [], [LEAK, SEEN]);
+  assert.ok(out);
+  assert.ok(!/reference|static hold/.test(out));
+});
+
+test('nothing worth keeping is null', () => {
+  assert.equal(withoutQuoted('In the reference the glow is wider.', [], [LEAK]), null);
+  // Under 40% left: the thought has lost its thread.
+  assert.equal(withoutQuoted(PLAN, [PLAN.split('\n')[0], PLAN.split('\n')[2], PLAN.split('\n')[4]]), null);
+});
+
+test('a short quote never matches by accident', () => {
+  assert.equal(withoutQuoted(PLAN, ['the', 'logo']), PLAN.trim());
+});
+
+test('a judge quote from the request or said as an intention is clean', async () => {
+  const { cleanQuote } = await import('./recon-trace.mjs');
+  const request = 'Make a 6-second logo outro: the five pieces of the Figma logo fly in and assemble.';
+  assert.equal(cleanQuote('the five pieces of the Figma logo fly in and assemble', request), "the person's own request");
+  assert.equal(cleanQuote('"I want the pieces to be mid-assembly near center-top at 0.75s."', request), "the agent's own intention");
+  assert.equal(cleanQuote('at 0.75s, the pieces are mid-assembly near center-top', request), null);
+  assert.equal(cleanQuote('the reference shows a violet glow', request), null);
+});
