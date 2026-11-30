@@ -32,28 +32,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   Glyph,
-  IconAppWindow,
-  IconAreaSelect,
-  IconArrowUp,
   IconBulb,
   IconButton,
   IconChevronLeft,
-  IconClipboard,
-  IconClock,
   IconClose,
   IconCommand,
-  IconExpand,
-  IconExternal,
-  IconFolderOpen,
-  IconGlobe,
   IconListBullet,
   IconMic,
-  IconMonitor,
-  IconPickWindow,
   IconPin,
   IconPlus,
   IconQuill,
-  IconShrink,
+  IconReturn,
   IconSpellCheck,
   IconStopSolid,
   IconTranslate,
@@ -70,16 +59,15 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
-import { isReadableBrowser } from '../../electron/quick/browsers';
 import { QUICK_TEXT_ACTION_LABELS, type QuickTextAction } from '../../electron/quick/context';
 import { PANEL_CONTENT, PANEL_INSET } from '../../electron/quick/placement';
 import { AskCard } from '../chat/AskCard';
 import { attachPlan } from '../chat/composer/incoming-files';
 import { DictationBar } from '../chat/DictationBar';
-import { HeldSendCard } from '../chat/HeldSendCard';
 import { useDictation } from '../chat/useDictation';
 import { ModuleCard } from '../media/ModuleCard';
 import { abortPi } from '../state/pi-connect';
@@ -90,15 +78,15 @@ import { QuickHistory } from './QuickHistory';
 import { QuickPalette } from './QuickPalette';
 import { QuickProblemCard } from './QuickProblemCard';
 import { QuickThread } from './QuickThread';
+import { type QuickAction, useClipboardPeek, useQuickActions } from './quick-actions';
+import { pickQuickItems, readQuickUsage } from './quick-items';
 import {
-  attachFrontApp,
   captureInto,
   connectQuickPanel,
   dismiss,
   dragPanel,
   newThread,
   openThreadInBobble,
-  readInto,
   sendFromPanel,
   setPanelLarge,
   setPointerThrough,
@@ -185,100 +173,6 @@ function SelectionActions({
   );
 }
 
-interface ContextAction {
-  readonly id: string;
-  readonly icon: ReactNode;
-  readonly label: string;
-  readonly keys?: string;
-  readonly run: () => void;
-}
-
-/**
- * Every way to put something with the question, for the + menu: the window in
- * front first (with the page or the Finder files when that is the app), then
- * any window, an area, the screen and the clipboard. Acting in the app in front
- * is its own entry, below them.
- */
-function useContextActions(): { attach: ContextAction[]; act: ContextAction | null } {
-  const front = useQuickStore((s) => s.front);
-  const acting = useQuickStore((s) => s.contexts.some((c) => c.kind === 'app'));
-  const hasPage = useQuickStore((s) => s.contexts.some((c) => c.kind === 'browser'));
-  const hasFiles = useQuickStore((s) => s.contexts.some((c) => c.kind === 'files'));
-  const other = front !== null && front.isBobble !== true ? front : null;
-  const attach: ContextAction[] = [];
-  if (other !== null) {
-    attach.push({
-      id: 'window',
-      icon: <IconAppWindow size={15} />,
-      label: `The ${other.name} window`,
-      keys: '⌘1',
-      run: () => void captureInto('front-window'),
-    });
-    if (isReadableBrowser(other.name) && !hasPage) {
-      attach.push({
-        id: 'page',
-        icon: <IconGlobe size={15} />,
-        label: `The page open in ${other.name}`,
-        run: () => void readInto('browser'),
-      });
-    }
-    if (other.name === 'Finder' && !hasFiles) {
-      attach.push({
-        id: 'finder',
-        icon: <IconFolderOpen size={15} />,
-        label: 'The files selected in Finder',
-        run: () => void readInto('finder'),
-      });
-    }
-  }
-  attach.push(
-    {
-      id: 'pick',
-      icon: <IconPickWindow size={15} />,
-      label: 'A window on screen',
-      keys: '⌘2',
-      // Every window on screen outlined and named: click one to ask about it,
-      // or Use it to have Bobble work there (region-overlay.ts).
-      run: () => void captureInto('pick'),
-    },
-    {
-      id: 'area',
-      icon: <IconAreaSelect size={15} />,
-      label: 'An area of the screen',
-      keys: '⌘3',
-      run: () => void captureInto('region'),
-    },
-    {
-      id: 'screen',
-      icon: <IconMonitor size={15} />,
-      label: 'The whole screen',
-      keys: '⌘4',
-      run: () => void captureInto('screen'),
-    },
-    {
-      id: 'clipboard',
-      icon: <IconClipboard size={15} />,
-      label: 'What is on the clipboard',
-      run: () => void readInto('clipboard'),
-    },
-  );
-  const act: ContextAction | null =
-    other !== null && !acting
-      ? {
-          id: 'use-app',
-          icon:
-            other.icon !== undefined ? (
-              <img className="qp-menu-app" src={other.icon} alt="" />
-            ) : (
-              <Glyph name="computerUse" size={15} />
-            ),
-          label: `Do something in ${other.name}`,
-          run: () => attachFrontApp(),
-        }
-      : null;
-  return { attach, act };
-}
-
 /**
  * When the + menu last closed. Its own Esc handler runs first and takes the
  * menu away, so the panel's Esc must know that this press was the menu's.
@@ -290,31 +184,61 @@ let menuClosedAt = 0;
  * acting in the app in front, and the panel's own actions — each with its key,
  * the way a Mac menu lists them.
  */
+/** The panel's own rows keep the ids the probes and tests know them by. */
+const MENU_TESTIDS: Record<string, string> = {
+  recent: 'quick-open-history',
+  new: 'quick-new-thread',
+  open: 'quick-head-open',
+  pin: 'quick-pin',
+  size: 'quick-size',
+};
+
 function AddMenu({ hasThread }: { hasThread: boolean }): JSX.Element {
-  const { attach, act } = useContextActions();
-  const size = useQuickStore((s) => s.size);
-  const pinned = useQuickStore((s) => s.pinned);
+  const [open, setOpen] = useState(false);
+  const peek = useClipboardPeek(open);
+  const actions = useQuickActions(peek);
   const set = useQuickStore((s) => s.set);
-  const text = useQuickStore((s) => s.text);
+  const byId = (id: string) => actions.find((a) => a.id === id);
+  // The + lists what goes WITH the question; the window list lives in ⌘K.
+  const attach = ['window', 'page', 'finder', 'clipboard', 'area', 'pick', 'screen']
+    .map(byId)
+    .filter((a): a is QuickAction => a !== undefined);
+  const act = byId('use-app');
+  const panel = ['recent', ...(hasThread ? ['new', 'open'] : []), 'pin', 'size']
+    .map(byId)
+    .filter((a): a is QuickAction => a !== undefined);
+  const item = (a: QuickAction) => (
+    <DropdownMenuItem
+      key={a.id}
+      icon={a.icon}
+      {...(a.keys !== undefined ? { hint: a.keys } : {})}
+      onSelect={a.run}
+      data-testid={MENU_TESTIDS[a.id] ?? `quick-act-${a.id}`}
+    >
+      <span className="qp-menu-line">
+        <span className="qp-menu-label">{a.label}</span>
+        {a.sub !== undefined ? <span className="qp-menu-sub">{a.sub}</span> : null}
+      </span>
+    </DropdownMenuItem>
+  );
   return (
     // Not modal: a modal menu makes the page ignore the pointer, which would
     // read as "over the empty part" and let a click fall through to the app behind.
     <DropdownMenu
       modal={false}
-      onOpenChange={(open) => {
-        if (!open) menuClosedAt = performance.now();
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) menuClosedAt = performance.now();
       }}
     >
       <Tooltip label="Add context, and more">
         <DropdownMenuTrigger asChild>
           <IconButton
             aria-label="Add context, and more"
-            size="sm"
-            circle
-            className="qp-plus"
+            className="pd-composer-tool qp-plus"
             data-testid="quick-add-context"
           >
-            <IconPlus size={16} />
+            <IconPlus size={18} />
           </IconButton>
         </DropdownMenuTrigger>
       </Tooltip>
@@ -325,28 +249,12 @@ function AddMenu({ hasThread }: { hasThread: boolean }): JSX.Element {
         className="qp-menu"
         data-testid="quick-add-menu"
       >
-        <DropdownMenuLabel>Ask about</DropdownMenuLabel>
-        {attach.map((a) => (
-          <DropdownMenuItem
-            key={a.id}
-            icon={a.icon}
-            {...(a.keys !== undefined ? { hint: a.keys } : {})}
-            onSelect={a.run}
-            data-testid={`quick-act-${a.id}`}
-          >
-            {a.label}
-          </DropdownMenuItem>
-        ))}
-        {act !== null ? (
+        <DropdownMenuLabel>Add</DropdownMenuLabel>
+        {attach.map(item)}
+        {act !== undefined ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              icon={act.icon}
-              onSelect={act.run}
-              data-testid={`quick-act-${act.id}`}
-            >
-              {act.label}
-            </DropdownMenuItem>
+            {item(act)}
           </>
         ) : null}
         <DropdownMenuSeparator />
@@ -358,53 +266,7 @@ function AddMenu({ hasThread }: { hasThread: boolean }): JSX.Element {
         >
           Commands
         </DropdownMenuItem>
-        <DropdownMenuItem
-          icon={<IconClock size={15} />}
-          hint="⌘Y"
-          onSelect={() => set({ view: 'history' })}
-          data-testid="quick-open-history"
-        >
-          Recent threads
-        </DropdownMenuItem>
-        {hasThread ? (
-          <>
-            <DropdownMenuItem
-              icon={<Glyph name="newChat" size={15} />}
-              hint="⌘N"
-              onSelect={() => void newThread()}
-              data-testid="quick-new-thread"
-            >
-              New thread
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              icon={<IconExternal size={15} />}
-              hint="⌘↩"
-              onSelect={() => void openThreadInBobble(text)}
-              data-testid="quick-head-open"
-            >
-              Open in Bobble
-            </DropdownMenuItem>
-          </>
-        ) : null}
-        <DropdownMenuItem
-          icon={<IconPin size={15} />}
-          hint="⌘⇧P"
-          onSelect={() => {
-            set({ pinned: !pinned });
-            void window.piDesktop.invoke('quick:set-pinned', { pinned: !pinned });
-          }}
-          data-testid="quick-pin"
-        >
-          {pinned ? 'Unpin the panel' : 'Pin the panel (stays open)'}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          icon={size === 'large' ? <IconShrink size={15} /> : <IconExpand size={15} />}
-          hint="⌘E"
-          onSelect={() => setPanelLarge(size !== 'large')}
-          data-testid="quick-size"
-        >
-          {size === 'large' ? 'Smaller' : 'Bigger'}
-        </DropdownMenuItem>
+        {panel.map(item)}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -579,10 +441,81 @@ function overEmpty(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.dataset.qpPass !== undefined;
 }
 
+/**
+ * THE BOTTOM BAR: the app in front, the quick items, ⌘K (the user, 2026-11-29: "I
+ * like the commands bar, maybe put commonly used in the bottom bar there as quick
+ * items, by default putting common ones there"). The common ones first; as the panel
+ * is used, what is run most takes their places (quick-items.ts). Counts are read
+ * again at every opening.
+ */
+function QuickLedge({
+  otherApp,
+  onCommands,
+}: {
+  otherApp: { name: string; icon?: string } | null;
+  onCommands: () => void;
+}): JSX.Element {
+  const summons = useQuickStore((s) => s.summons);
+  const actions = useQuickActions();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again at each opening
+  const counts = useMemo(() => readQuickUsage(), [summons]);
+  const quick = actions.filter((a) => a.quick);
+  const ids = pickQuickItems(
+    quick.map((a) => a.id),
+    counts,
+  );
+  const items = ids
+    .map((id) => quick.find((a) => a.id === id))
+    .filter((a): a is QuickAction => a !== undefined);
+  return (
+    <div className="qp-ledge" data-testid="quick-ledge">
+      <span className="qp-ledge-app" data-testid="quick-ledge-app">
+        {otherApp !== null ? (
+          <>
+            {otherApp.icon !== undefined ? <img src={otherApp.icon} alt="" /> : null}
+            {otherApp.name}
+          </>
+        ) : (
+          'Bobble'
+        )}
+      </span>
+      <div className="qp-ledge-end">
+        {items.map((a) => (
+          <Tooltip key={a.id} label={a.label} {...(a.keys !== undefined ? { kbd: a.keys } : {})}>
+            <button
+              type="button"
+              className="qp-ledge-btn pd-focusable"
+              data-testid={`quick-item-${a.id}`}
+              onClick={a.run}
+            >
+              {a.icon}
+              {a.short}
+            </button>
+          </Tooltip>
+        ))}
+        <span className="qp-ledge-sep" aria-hidden />
+        <button
+          type="button"
+          className="qp-ledge-btn pd-focusable"
+          onClick={onCommands}
+          data-testid="quick-ledge-commands"
+        >
+          Commands <kbd>⌘K</kbd>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function QuickPanelApp(): JSX.Element {
   const [controller] = useState(() => createCanvasController());
   return (
-    <TooltipProvider delayDuration={300}>
+    // The app's own timing (App.tsx): a name after a real rest on a control, and
+    // gone the moment the pointer leaves it. At 300 ms, with hoverable content, a
+    // pass over the row on the way to the field opened names that then hung on and
+    // flickered off (the user, 2026-11-29: "hover popups sometimes start too soon
+    // and then dissapear quickly, flickering").
+    <TooltipProvider delayDuration={800} disableHoverableContent>
       <ToastProvider swipeDirection="right">
         <CanvasProvider controller={controller}>
           <QuickPanel />
@@ -773,7 +706,7 @@ function QuickPanel(): JSX.Element {
       ? `What should Bobble do in ${actingIn.app}?`
       : hasThread
         ? 'Ask a follow-up'
-        : 'Ask Bobble anything';
+        : 'Ask anything…';
 
   // A window picked on screen brings its own app's icon; "Do something in" the app in front uses its.
   const scopeIcon =
@@ -813,39 +746,48 @@ function QuickPanel(): JSX.Element {
     />
   );
 
-  const tools = (
-    <div className="qp-tools">
-      <AddMenu hasThread={hasThread} />
-      <Tooltip label={listening ? 'Stop listening' : 'Talk, or hold to talk'}>
-        <IconButton
-          aria-label={listening ? 'Stop listening' : 'Talk'}
-          variant="secondary"
-          circle
-          data-testid="quick-mic"
-          data-listening={listening ? 'true' : 'false'}
-          onPointerDown={() => {
-            holding.current = false;
-            holdTimer.current = setTimeout(() => {
-              holding.current = true;
-              if (!listening) {
-                markInputActivity('talk');
-                dictation.start();
-              }
-            }, 350);
-          }}
-          onPointerUp={() => {
-            if (holdTimer.current !== null) clearTimeout(holdTimer.current);
-            if (holding.current) {
-              holding.current = false;
-              dictation.stop();
-              return;
+  /*
+   * THE CHAT COMPOSER'S ROW, AS THE APP DRAWS IT NOW (the user, 2026-11-29: "composer
+   * visual updates like there were in the app"). The app's own keys and rules
+   * (global.css `.pd-composer-footer`): plain glyphs on 30 px keys with one 8 px
+   * corner and one grey on hover — + on the left; ↵ to send (or the dark Stop while a
+   * reply runs) and the mic at the far right. No grey mic disc, no black send disc.
+   */
+  const mic = (
+    <Tooltip label={listening ? 'Stop listening' : 'Talk, or hold to talk'}>
+      <IconButton
+        aria-label={listening ? 'Stop listening' : 'Talk'}
+        className="pd-composer-tool"
+        data-testid="quick-mic"
+        data-listening={listening ? 'true' : 'false'}
+        onPointerDown={() => {
+          holding.current = false;
+          holdTimer.current = setTimeout(() => {
+            holding.current = true;
+            if (!listening) {
+              markInputActivity('talk');
+              dictation.start();
             }
-            talk();
-          }}
-        >
-          <IconMic size={14} />
-        </IconButton>
-      </Tooltip>
+          }, 350);
+        }}
+        onPointerUp={() => {
+          if (holdTimer.current !== null) clearTimeout(holdTimer.current);
+          if (holding.current) {
+            holding.current = false;
+            dictation.stop();
+            return;
+          }
+          talk();
+        }}
+      >
+        <IconMic size={18} />
+      </IconButton>
+    </Tooltip>
+  );
+
+  const tools = (
+    <div className="qp-tools pd-composer-footer">
+      <AddMenu hasThread={hasThread} />
       {actingIn !== null ? (
         <span className="qp-scope" data-testid="quick-chip-app" title={`Using ${actingIn.app}`}>
           {scopeIcon !== undefined ? (
@@ -864,7 +806,7 @@ function QuickPanel(): JSX.Element {
           </button>
         </span>
       ) : null}
-      <span className="qp-tools-spacer" />
+      <span className="pd-composer-footer-spacer" />
       {pinned ? (
         <Tool
           on
@@ -875,60 +817,40 @@ function QuickPanel(): JSX.Element {
             void window.piDesktop.invoke('quick:set-pinned', { pinned: false });
           }}
           testid="quick-pinned"
+          className="pd-composer-tool"
         >
-          <IconPin size={15} />
+          <IconPin size={17} />
         </Tool>
       ) : null}
       {busy ? (
-        // The send disc, a solid square where the arrow was — as in the chat.
+        // The chat's Stop: the dark square glyph, no container.
         <IconButton
           aria-label="Stop"
-          variant="primary"
-          circle
+          variant="ghost"
+          className="pd-composer-tool pd-composer-run-key"
           data-testid="quick-stop"
           onClick={() => void abortPi()}
         >
-          <IconStopSolid size={15} />
+          <IconStopSolid size={23} />
         </IconButton>
       ) : text.trim() !== '' || attachedCount > 0 ? (
-        // As in the chat: send appears once there is something to send.
+        // As in the chat: ↵ appears once there is something to send.
         <IconButton
           aria-label="Ask"
-          variant="primary"
-          circle
+          className="pd-composer-tool pd-composer-send-key"
           data-testid="quick-send"
           onClick={() => void send()}
         >
-          <IconArrowUp size={17} />
+          <IconReturn size={18} />
         </IconButton>
       ) : null}
+      {mic}
     </div>
   );
 
-  // The ledge: which app is in front (what "this window" means), and ⌘K.
+  // The ledge: which app is in front (what "this window" means), the quick items, ⌘K.
   const otherApp = front !== null && front.isBobble !== true ? front : null;
-  const ledge = (
-    <div className="qp-ledge" data-testid="quick-ledge">
-      <span className="qp-ledge-app" data-testid="quick-ledge-app">
-        {otherApp !== null ? (
-          <>
-            {otherApp.icon !== undefined ? <img src={otherApp.icon} alt="" /> : null}
-            {otherApp.name}
-          </>
-        ) : (
-          'Bobble'
-        )}
-      </span>
-      <button
-        type="button"
-        className="qp-ledge-btn pd-focusable"
-        onClick={() => set({ view: 'palette' })}
-        data-testid="quick-ledge-commands"
-      >
-        Commands <kbd>⌘K</kbd>
-      </button>
-    </div>
-  );
+  const ledge = <QuickLedge otherApp={otherApp} onCommands={() => set({ view: 'palette' })} />;
 
   const dictationLine = listening ? (
     <div className="qp-dictation">
@@ -1015,7 +937,6 @@ function QuickPanel(): JSX.Element {
               <div className="qp-dock" data-testid="quick-dock">
                 <QuickProblemCard />
                 <AskCard />
-                <HeldSendCard />
                 {dictationCard}
               </div>
             </>

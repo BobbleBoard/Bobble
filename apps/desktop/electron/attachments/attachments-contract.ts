@@ -59,7 +59,29 @@ export type AttachmentsInvokeMap = {
     request: { path: string };
     response: { ok: boolean };
   };
+  /**
+   * Put what a message brought into the chat's workspace, where the message says it
+   * is (`attachments/<name>`): a copy of what the app keeps, a link to the person's
+   * own file or folder. `to` differs from `as` only when that name already holds
+   * something else.
+   */
+  'attachments:place': {
+    request: { root: string; items: readonly PlaceItem[] };
+    response: { placed: PlacedItem[]; failed: { as: string; error: string }[] };
+  };
 };
+
+/** One thing to place: the model's path for it and the file or folder it is. */
+export interface PlaceItem {
+  readonly as: string;
+  readonly from: string;
+}
+
+/** Where it went (`to`, relative to the workspace, like `as`). */
+export interface PlacedItem {
+  readonly as: string;
+  readonly to: string;
+}
 
 export const ATTACHMENTS_INVOKE_CHANNELS = [
   'attachments:inspect',
@@ -67,6 +89,7 @@ export const ATTACHMENTS_INVOKE_CHANNELS = [
   'attachments:view-image',
   'attachments:stash-file',
   'attachments:hand',
+  'attachments:place',
 ] as const satisfies readonly (keyof AttachmentsInvokeMap)[];
 
 /**

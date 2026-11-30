@@ -8,6 +8,9 @@ const strip = (r: ReturnType<typeof refillFrom>) => ({
   attachments: r.attachments.map(({ id: _id, ...rest }) => rest),
 });
 
+/* What a message brought is in the chat's workspace, where the send put it. */
+const WS = '/Users/x/Bobble/chat/workspace';
+
 describe('refillFrom', () => {
   it('puts back what was typed and what was attached, as the composer holds them', () => {
     const typed = 'look at these';
@@ -20,7 +23,7 @@ describe('refillFrom', () => {
       { kind: 'quote', name: 'Reference', text: 'the passage' },
     ]);
     const out = strip(
-      refillFrom({ text: typed, agentText: body, images: ['data:image/png;base64,AAAA'] }),
+      refillFrom({ text: typed, agentText: body, images: ['data:image/png;base64,AAAA'] }, WS),
     );
     expect(out.text).toBe(typed);
     expect(out.attachments).toEqual([
@@ -28,11 +31,11 @@ describe('refillFrom', () => {
         kind: 'image',
         name: 'cat.png',
         dataUri: 'data:image/png;base64,AAAA',
-        path: '/Users/x/cat.png',
+        path: `${WS}/attachments/cat.png`,
       },
-      { kind: 'folder', name: 'site', path: '/Users/x/site' },
-      { kind: 'file', name: 'deck.pdf', path: '/Users/x/deck.pdf' },
-      { kind: 'text', name: 'notes.md', text: '# notes\nhi', path: '/Users/x/notes.md' },
+      { kind: 'folder', name: 'site', path: `${WS}/attachments/site` },
+      { kind: 'file', name: 'deck.pdf', path: `${WS}/attachments/deck.pdf` },
+      { kind: 'text', name: 'notes.md', text: '# notes\nhi', path: `${WS}/attachments/notes.md` },
       { kind: 'text', name: 'pasted content', text: 'a long paste', pasted: true },
       { kind: 'quote', name: 'Reference', text: 'the passage' },
     ]);
@@ -42,10 +45,10 @@ describe('refillFrom', () => {
     const body = `${instructionsPreamble('be brief')}${buildAgentMessage('hello', [
       { kind: 'text', name: 'a.txt', path: '/tmp/a.txt', text: 'A' },
     ])}`;
-    const out = strip(refillFrom({ text: body }));
+    const out = strip(refillFrom({ text: body }, WS));
     expect(out.text).toBe('hello');
     expect(out.attachments).toEqual([
-      { kind: 'text', name: 'a.txt', text: 'A', path: '/tmp/a.txt' },
+      { kind: 'text', name: 'a.txt', text: 'A', path: `${WS}/attachments/a.txt` },
     ]);
   });
 

@@ -19,7 +19,16 @@
  *     node apps/desktop/tests/e2e/instant-reply-film.mjs
  */
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { launchApp, REPO_ROOT } from './harness.mjs';
 
@@ -355,6 +364,23 @@ try {
       return m !== null && Number(m[1]) >= at;
     });
   for (let i = 0; i < 100 && !usageAfter(lastEnter); i++) await sleep(100);
+  /* What the model said and did, block by block (a command typed as words reads like
+     a call in the film — SEEN: "coordinate present /var/folders/…" under an answer),
+     and what the chat's workspace holds of what the message brought. */
+  const thread = await page.evaluate(() => window.__pi_store().getState().messages);
+  writeFileSync(path.join(OUT, 'thread.json'), JSON.stringify(thread, null, 1));
+  const ws = await page.evaluate(() => window.__pi_workspace?.() ?? null);
+  const placedDir = ws === null ? null : path.join(ws, 'attachments');
+  events.workspace = ws;
+  events.attachments =
+    placedDir !== null && existsSync(placedDir)
+      ? readdirSync(placedDir).map((n) => {
+          const p = path.join(placedDir, n);
+          const link = lstatSync(p).isSymbolicLink();
+          return { name: n, link, bytes: statSync(p).size };
+        })
+      : null;
+  console.log('workspace attachments:', JSON.stringify(events.attachments));
   const diag = existsSync(DIAG) ? readFileSync(DIAG, 'utf8').split('\n') : [];
   const reqs = diag
     .map((l) => {

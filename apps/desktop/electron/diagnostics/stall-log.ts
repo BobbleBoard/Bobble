@@ -19,11 +19,12 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { app, BrowserWindow, type WebContents } from 'electron';
+import { app, BrowserWindow, type IpcMain, type WebContents } from 'electron';
 
 const MAX_BYTES = 1_000_000;
 /** A main-thread stall worth a line. */
-const STALL_MS = 400;
+/** A stall is the tick this late; a probe may ask for finer (BOBBLE_STALL_MS, e.g. 150). */
+const STALL_MS = Math.max(50, Number(process.env.BOBBLE_STALL_MS) || 400);
 const TICK_MS = 250;
 
 export function stallLogPath(home: string = os.homedir()): string {
@@ -50,6 +51,84 @@ function memory(): Record<string, number> {
     gpuMb,
     rendererMb,
   };
+}
+
+/**
+ * WHAT MAIN WAS DOING WHEN IT STALLED.
+ *
+ * The freeze investigation (d57, item 4) found main stalling 0.6–1 s about a second
+ * after the window gains focus, and could only guess at the cause: a stall line said
+ * how long and how soon after focus, never what was running. Main's own work is noted
+ * here — every invoke handler (its blocking first part and its whole span), and the
+ * few known-heavy pieces (a prime's payload, a large line from pi) — and a stall line
+ * names what was running or had just run in its window.
+ */
+interface MainWork {
+  readonly what: string;
+  /** Epoch ms it started. */
+  readonly at: number;
+  /** ms it held main before its first await (or in all, for synchronous work). */
+  readonly blockMs: number;
+  /** ms from start to settled, for async work. */
+  readonly totalMs?: number;
+  readonly info?: Record<string, unknown>;
+}
+const recentWork: MainWork[] = [];
+const inFlight = new Map<number, { what: string; at: number }>();
+let nextWork = 1;
+
+/** Note a piece of main's work (kept for a minute, at most 400). */
+export function noteMainWork(work: MainWork): void {
+  recentWork.push(work);
+  const cutoff = Date.now() - 60_000;
+  while (recentWork.length > 400 || (recentWork[0] !== undefined && recentWork[0].at < cutoff)) {
+    recentWork.shift();
+  }
+}
+
+/** The work that overlapped [from, to] (epoch ms), slowest first, and what was in flight. */
+export function workDuring(from: number, to: number): Record<string, unknown> {
+  const overlapped = recentWork
+    .filter((w) => w.at <= to && w.at + Math.max(w.blockMs, w.totalMs ?? 0) >= from - 50)
+    .sort((a, b) => b.blockMs - a.blockMs)
+    .slice(0, 6)
+    .map((w) => ({
+      what: w.what,
+      startedMsBeforeEnd: to - w.at,
+      blockMs: Math.round(w.blockMs),
+      ...(w.totalMs !== undefined ? { totalMs: Math.round(w.totalMs) } : {}),
+      ...(w.info !== undefined ? w.info : {}),
+    }));
+  const running = [...inFlight.values()].map((w) => `${w.what} (${to - w.at} ms)`);
+  return { work: overlapped, ...(running.length > 0 ? { running } : {}) };
+}
+
+/**
+ * Time every `ipcMain.handle` registered after this: how long each holds main before
+ * its first await, and how long it takes in all. Call once, before the handlers are
+ * registered.
+ */
+export function timeInvokeHandlers(ipc: IpcMain): void {
+  const handle = ipc.handle.bind(ipc);
+  ipc.handle = (channel, listener) =>
+    handle(channel, async (event, ...args) => {
+      const id = nextWork++;
+      const at = Date.now();
+      const t0 = performance.now();
+      inFlight.set(id, { what: channel, at });
+      let blockMs = 0;
+      try {
+        const out = listener(event, ...args);
+        blockMs = performance.now() - t0;
+        return await out;
+      } finally {
+        inFlight.delete(id);
+        const totalMs = performance.now() - t0;
+        if (blockMs >= 10 || totalMs >= 250) {
+          noteMainWork({ what: `ipc ${channel}`, at, blockMs, totalMs });
+        }
+      }
+    });
 }
 
 export function createStallLog(file: string = stallLogPath()) {
@@ -88,7 +167,7 @@ export function createStallLog(file: string = stallLogPath()) {
         const now = Date.now();
         const late = now - last - TICK_MS;
         last = now;
-        if (late >= STALL_MS) write('main-stall', { ms: late });
+        if (late >= STALL_MS) write('main-stall', { ms: late, ...workDuring(now - late, now) });
       }, TICK_MS);
       timer.unref?.();
       const onFocus = (): void => {

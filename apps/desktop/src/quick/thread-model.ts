@@ -73,3 +73,32 @@ export function threadTitle(messages: readonly ChatMsg[]): string {
   if (text === '') return 'Quick question';
   return text.length > 72 ? `${text.slice(0, 71)}…` : text;
 }
+
+/**
+ * WHAT THE PANEL SAYS WHILE A QUESTION WAITS — or nothing, when nothing is coming.
+ *
+ * The user (2026-11-29): "currently the thinking... apepars even when its failing".
+ * "Thinking" was shown for any prompt in flight: the model still loading, a load
+ * that had failed, a send held back. Now: a model coming up (or back from an idle
+ * unload) says "Loading model"; a send held back or a model that failed says
+ * nothing here (the line under the question says why); only a model that is up
+ * and has the question is "Thinking".
+ */
+export function quickWaitLabel(inp: {
+  /** LlmStatus.phase */
+  readonly phase: string;
+  /** LlmStatus.parked: the model is unloaded (idle) or set aside for a generation. */
+  readonly parked?: string | undefined;
+  readonly parkedReason?: 'room' | 'memory' | 'idle' | undefined;
+  /** A send held back for this thread (the model did not start, or could not see). */
+  readonly held: boolean;
+}): string | null {
+  if (inp.held || inp.phase === 'error') return null;
+  if (inp.parked !== undefined && inp.parked !== '') {
+    return inp.parkedReason === 'memory' ? 'Waiting for memory to free up' : 'Loading model';
+  }
+  if (inp.phase === 'idle' || inp.phase === 'starting' || inp.phase === 'downloading') {
+    return 'Loading model';
+  }
+  return 'Thinking';
+}

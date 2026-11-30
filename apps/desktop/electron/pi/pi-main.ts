@@ -21,6 +21,7 @@ import { FORBID_TOOLS_ENV, OUTWARD_TOOLS } from '@bobble/harness/permissions/for
 import { createIpcEventSender, createLogger } from '@bobble/shared';
 import { app, type IpcMainInvokeEvent, ipcMain, nativeImage, type WebContents } from 'electron';
 import { resolveBundledPackageAsset } from '../app-paths';
+import { noteMainWork } from '../diagnostics/stall-log';
 import { registerDiagramLiveIpc } from '../gen/diagram-live';
 import { renderDiagram } from '../gen/diagram-render';
 import { guardRun } from '../gen/guardian-main';
@@ -346,6 +347,15 @@ const sessions = createPiSessions<WebContents>({
         cwd,
         sessionPath: req.sessionPath,
         env: buildPiEnv(cwd),
+        // A large line (a resident conversation with its screenshots) is named in the
+        // stall log when main stalls around it.
+        onLargeLine: ({ bytes, ms, at, head }) =>
+          noteMainWork({
+            what: `pi line ${head}`,
+            at,
+            blockMs: ms,
+            info: { mb: +(bytes / 1e6).toFixed(1) },
+          }),
         // Extensions are skipped on a post-crash retry (a broken/WIP extension
         // that exits pi at startup degrades to a working extension-free session).
         extensionPaths: opts?.extensionsDisabled === true ? [] : EXTENSION_PATHS,

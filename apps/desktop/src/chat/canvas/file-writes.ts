@@ -267,6 +267,46 @@ export function shellUnquotedSpans(command: string): string {
   return out;
 }
 
+type WriteClass = ReturnType<typeof classifyWrite>;
+type ToolResultMsg = Extract<ChatMsg, { kind: 'toolResult' }>;
+
+/*
+ * ONCE PER CALL, NOT ONCE PER TOKEN (as activity-routing's classifyCall): the
+ * Activity tab reads every write in the chat on each change to the thread — a
+ * hundred times a second while a reply streams — and each read re-parsed every
+ * bash line's redirects and every result's "Wrote …" line. The store replaces a
+ * block or a message whenever it changes, so a finished one is read once; the
+ * fields it was read from are kept to prove it.
+ */
+const writes = new WeakMap<
+  ToolCallBlock,
+  { name: string; args: unknown; argsText: string | undefined; write: WriteClass }
+>();
+const reports = new WeakMap<ToolResultMsg, { text: string; at: string | undefined }>();
+
+function writeOnce(block: ToolCallBlock): WriteClass {
+  const seen = writes.get(block);
+  if (
+    seen !== undefined &&
+    seen.name === block.name &&
+    seen.args === block.arguments &&
+    seen.argsText === block.argsText
+  ) {
+    return seen.write;
+  }
+  const write = classifyWrite(block);
+  writes.set(block, { name: block.name, args: block.arguments, argsText: block.argsText, write });
+  return write;
+}
+
+function reportedOnce(m: ToolResultMsg): string | undefined {
+  const seen = reports.get(m);
+  if (seen !== undefined && seen.text === m.text) return seen.at;
+  const at = reportedWritePath(m.text);
+  reports.set(m, { text: m.text, at });
+  return at;
+}
+
 /** Whether this tool call writes a file, and (path, contentHint | edit) if so. */
 function classifyWrite(
   block: ToolCallBlock,
@@ -353,7 +393,7 @@ export function allFileWrites(
     if (m.kind === 'toolResult') {
       completed.add(m.toolCallId);
       if (m.isError === true) failed.add(m.toolCallId);
-      const at = reportedWritePath(m.text);
+      const at = reportedOnce(m);
       if (at !== undefined) reported.set(m.toolCallId, at);
     }
   }
@@ -362,7 +402,7 @@ export function allFileWrites(
     if (m.kind !== 'assistant') continue;
     for (const block of m.blocks) {
       if (block.type !== 'toolCall') continue;
-      const write = classifyWrite(block);
+      const write = writeOnce(block);
       if (write === undefined) continue;
       /*
        * A WRITE THAT WAS REFUSED WROTE NOTHING. SEEN (the user's screenshot): the

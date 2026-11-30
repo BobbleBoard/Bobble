@@ -51,6 +51,8 @@ import {
   UI_SCALE_DEFAULT,
   UI_SCALE_MAX,
   UI_SCALE_MIN,
+  UI_SCALES,
+  type UiScale,
   USER_MODES,
   WORK_MODES,
 } from './settings-contract';
@@ -149,6 +151,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
      box; a person who wants a run pushed picks 'full' for it. */
   powerMode: 'low',
   motion: 'snappy',
+  uiScale: 1,
   composerStyle: 'tucked',
   chainView: 'steps',
   promptStyle: 'minimal',
@@ -433,6 +436,9 @@ export function clampSettings(raw: unknown): DesktopSettings {
     workMode: oneOf(o.workMode, WORK_MODES, d.workMode),
     powerMode: oneOf(o.powerMode, POWER_MODES, d.powerMode),
     motion: oneOf(o.motion, MOTION_STYLES, d.motion),
+    uiScale: (UI_SCALES as readonly number[]).includes(o.uiScale as number)
+      ? (o.uiScale as UiScale)
+      : d.uiScale,
     composerStyle: oneOf(o.composerStyle, COMPOSER_STYLES, d.composerStyle),
     chainView: oneOf(o.chainView, CHAIN_VIEWS, d.chainView),
     promptStyle: oneOf(o.promptStyle, PROMPT_STYLES, d.promptStyle),

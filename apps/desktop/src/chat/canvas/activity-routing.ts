@@ -255,6 +255,81 @@ export interface DetectActivityOptions {
   readonly executing?: ReadonlyArray<string>;
 }
 
+/** What one tool call is to the Activity tab, from the call alone. */
+type CallClass =
+  | { kind: 'browser'; label: string }
+  | { kind: 'computer-use'; label: string }
+  | { kind: 'terminal'; command: string; streaming: boolean }
+  | { kind: 'none' };
+
+/**
+ * ONCE PER CALL, NOT ONCE PER TOKEN. The tab is decided on every change to the
+ * thread — while a reply streams, a hundred times a second — and deciding it
+ * re-read every call the chat had ever made: each bash line tokenised, checked for
+ * a browser, for computer use, for being a shell line at all. MEASURED (the d57
+ * freeze item 5, stream-render probe on a 630-message chat): those parsers were
+ * about 600 ms of every 2.8 s of streaming, and none of it is in a two-message
+ * chat. A call's class depends only on the call, and the store replaces a block
+ * whenever it changes (a streamed argument is a new block), so a finished call is
+ * read once; the fields it was read from are kept to prove it.
+ */
+const callClasses = new WeakMap<
+  ToolCallBlock,
+  { name: string; args: unknown; argsText: string | undefined; cls: CallClass }
+>();
+
+function classifyCall(block: ToolCallBlock): CallClass {
+  const seen = callClasses.get(block);
+  if (
+    seen !== undefined &&
+    seen.name === block.name &&
+    seen.args === block.arguments &&
+    seen.argsText === block.argsText
+  ) {
+    return seen.cls;
+  }
+  const cls = classifyCallNow(block);
+  callClasses.set(block, {
+    name: block.name,
+    args: block.arguments,
+    argsText: block.argsText,
+    cls,
+  });
+  return cls;
+}
+
+function classifyCallNow(block: ToolCallBlock): CallClass {
+  if (BROWSER_KINDS.has(toolStepKind(block.name))) {
+    return { kind: 'browser', label: browserLabel(block) };
+  }
+  const rawCommand = block.name === 'bash' ? commandOf(block) : undefined;
+  /*
+   * THE SAME CALL IN ITS CLI CLOTHES. In tool-CLI mode `browser click 4`
+   * arrives as a bash line, and this loop saw no browser in it at all — so
+   * while the bridge morphed the tab into the page, this pass, still
+   * holding the newest thing it recognised (an `open <url>` terminal line),
+   * morphed it straight back. The user: "the activity panel doesn't focus the
+   * working browser tab … doesn't show the user anything for the actual
+   * browser actions".
+   */
+  const cliBrowser = cliBrowserFocus(rawCommand);
+  if (cliBrowser !== null) {
+    return { kind: 'browser', label: browserLabelFor(cliBrowser.kind, cliBrowser.url) };
+  }
+  if (isComputerUseCall(block.name, rawCommand)) {
+    return { kind: 'computer-use', label: computerUseLabel(block.name, rawCommand) };
+  }
+  const command = rawCommand ?? commandOf(block);
+  // Still arriving: a line that so far is only `cd site && ` is not a
+  // shell line yet (see isTerminalCommand) — no terminal flashes up in
+  // front of the `browser …` about to follow it.
+  const streaming = str(block.arguments?.command) === undefined;
+  if (command === undefined || !isTerminalCommand(command, undefined, streaming)) {
+    return { kind: 'none' };
+  }
+  return { kind: 'terminal', command, streaming };
+}
+
 export function detectActivity(
   messages: ChatMsg[],
   partials: Readonly<Record<string, string>> = {},
@@ -283,45 +358,17 @@ export function detectActivity(
       if (block.type !== 'toolCall') continue;
       at += 1;
       positionOf.set(block.id, at);
-
-      if (BROWSER_KINDS.has(toolStepKind(block.name))) {
-        browserFocus = { kind: 'browser', at, label: browserLabel(block) };
+      const call = classifyCall(block);
+      if (call.kind === 'browser') {
+        browserFocus = { kind: 'browser', at, label: call.label };
         continue;
       }
-      const rawCommand = block.name === 'bash' ? commandOf(block) : undefined;
-      /*
-       * THE SAME CALL IN ITS CLI CLOTHES. In tool-CLI mode `browser click 4`
-       * arrives as a bash line, and this loop saw no browser in it at all — so
-       * while the bridge morphed the tab into the page, this pass, still
-       * holding the newest thing it recognised (an `open <url>` terminal line),
-       * morphed it straight back. The user: "the activity panel doesn't focus the
-       * working browser tab … doesn't show the user anything for the actual
-       * browser actions".
-       */
-      const cliBrowser = cliBrowserFocus(rawCommand);
-      if (cliBrowser !== null) {
-        browserFocus = {
-          kind: 'browser',
-          at,
-          label: browserLabelFor(cliBrowser.kind, cliBrowser.url),
-        };
+      if (call.kind === 'computer-use') {
+        computerUseFocus = { kind: 'computer-use', at, label: call.label };
         continue;
       }
-      if (isComputerUseCall(block.name, rawCommand)) {
-        computerUseFocus = {
-          kind: 'computer-use',
-          at,
-          label: computerUseLabel(block.name, rawCommand),
-        };
-        continue;
-      }
-
-      const command = rawCommand ?? commandOf(block);
-      // Still arriving: a line that so far is only `cd site && ` is not a
-      // shell line yet (see isTerminalCommand) — no terminal flashes up in
-      // front of the `browser …` about to follow it.
-      const streaming = str(block.arguments?.command) === undefined;
-      if (command === undefined || !isTerminalCommand(command, undefined, streaming)) continue;
+      if (call.kind === 'none') continue;
+      const { command, streaming } = call;
       /*
        * …AND A HALF-TYPED LINE NEVER TAKES THE TAB OFF ANOTHER SURFACE.
        * `echo building && ls > /dev/null && browser navigate …` is a shell line
@@ -529,7 +576,9 @@ async function readFileSettled(absPath: string, attempts = 3): Promise<ReadFileR
     const found = await locateChatFile(absPath);
     if (found !== null && found !== absPath) {
       try {
-        const again = (await window.piDesktop.invoke('fs:read-file', { path: found })) as ReadFileResult;
+        const again = (await window.piDesktop.invoke('fs:read-file', {
+          path: found,
+        })) as ReadFileResult;
         if (readHasContent(again)) return again;
       } catch {
         /* as missing */

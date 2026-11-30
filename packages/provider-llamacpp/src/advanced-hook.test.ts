@@ -70,6 +70,36 @@ describe('extractGroundTruth', () => {
     expect(extractGroundTruth({ prompt: 'raw' })).toBeNull();
     expect(extractGroundTruth(42)).toBeNull();
   });
+
+  /* d57 item 4: one request's copy was 78.5 MB of base64 screenshots, through main. */
+  it('leaves the pictures out of the copy, and the request alone', () => {
+    const picture = `data:image/png;base64,${'A'.repeat(50_000)}`;
+    const body = {
+      model: 'm',
+      messages: [
+        { role: 'system', content: 'sys' },
+        {
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: picture } },
+            { type: 'text', text: 'what is this?' },
+          ],
+        },
+      ],
+    };
+    const gt = extractGroundTruth(body);
+    const json = JSON.stringify(gt);
+    expect(json.length).toBeLessThan(1_000);
+    expect(json).not.toContain('base64');
+    expect(gt?.messages[1]?.content).toEqual([
+      { type: 'image_url', image_url: { url: '' }, left_out_bytes: picture.length },
+      { type: 'text', text: 'what is this?' },
+    ]);
+    // The body that goes to the server keeps its picture.
+    expect(JSON.stringify(body)).toContain(picture);
+    // A message with no picture is passed as it is.
+    expect(gt?.messages[0]).toBe(body.messages[0]);
+  });
 });
 
 describe('createSamplingReader', () => {

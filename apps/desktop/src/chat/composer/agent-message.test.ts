@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   activatedConnectors,
   attachmentLine,
+  attachmentSource,
   buildAgentMessage,
   connectorActivationLine,
+  modelPaths,
 } from './agent-message';
 
 const GMAIL = { slug: 'gmail', name: 'Gmail' };
@@ -121,7 +123,7 @@ describe('the lines that name attachments by path', () => {
   it('gives a text file no line — its fold names the path instead', () => {
     expect(attachmentLine(NOTES)).toBeNull();
     expect(buildAgentMessage('', [NOTES])).toBe(
-      'Attached file `/Users/j/notes.md`:\n```\n# hi\n```',
+      'Attached file `attachments/notes.md`:\n```\n# hi\n```',
     );
   });
 
@@ -134,11 +136,11 @@ describe('the lines that name attachments by path', () => {
   it('puts the lines first, then the folds, then what was typed', () => {
     expect(buildAgentMessage('what first?', [NOTES, PDF, FOX, FOLDER])).toBe(
       [
-        'Attached file: /Users/j/Desktop/Q3 report.pdf (PDF, 2.3 MB)',
-        'Attached image: /Users/j/fox.png (PNG, 127 KB)',
-        'Attached folder: /Users/j/Desktop/garden',
+        'Attached file: attachments/Q3 report.pdf (PDF, 2.3 MB)',
+        'Attached image: attachments/fox.png (PNG, 127 KB)',
+        'Attached folder: attachments/garden',
         '',
-        'Attached file `/Users/j/notes.md`:',
+        'Attached file `attachments/notes.md`:',
         '```',
         '# hi',
         '```',
@@ -158,6 +160,42 @@ describe('the lines that name attachments by path', () => {
       const primed = buildAgentMessage('', set);
       expect(buildAgentMessage('a question /notion', set, ALL).startsWith(primed)).toBe(true);
     }
+  });
+
+  /*
+   * THE MODEL'S WORLD IS ITS WORKSPACE (the user, 2026-11-29): no
+   * `/var/folders/…/attachments/…` — "it's just cd attachments".
+   */
+  it('names what it brought inside the workspace, never by a path outside it', () => {
+    const body = buildAgentMessage('which?', [FOX, PDF, FOLDER, NOTES]);
+    expect(body).not.toContain('/Users/');
+    expect(body).toContain('Attached image: attachments/fox.png (PNG, 127 KB)');
+    expect(attachmentSource('attachments/fox.png')).toBe('/Users/j/fox.png');
+    expect(attachmentSource('attachments/garden')).toBe('/Users/j/Desktop/garden');
+  });
+
+  it('keeps a file already in the workspace where it is', () => {
+    const ws = '/Users/j/Bobble/chat/workspace';
+    const inside = { ...PDF, path: `${ws}/docs/Q3 report.pdf` };
+    const top = { ...FOX, path: `/private${'/var/x/ws'}/fox.png` };
+    expect(modelPaths([inside], ws)).toEqual(['docs/Q3 report.pdf']);
+    // macOS's /private/var is /var; a top-level file is said with ./
+    expect(modelPaths([top], '/var/x/ws')).toEqual(['./fox.png']);
+  });
+
+  it('gives two different files of one name two names, and one file one', () => {
+    const a = { kind: 'file' as const, name: 'r.pdf', path: '/a/r.pdf' };
+    const b = { kind: 'file' as const, name: 'r.pdf', path: '/b/r.pdf' };
+    expect(modelPaths([a, b, a])).toEqual([
+      'attachments/r.pdf',
+      'attachments/r-2.pdf',
+      'attachments/r.pdf',
+    ]);
+    // A name the workspace's attachments folder already gives to something is taken.
+    const ws = '/w';
+    const kept = { kind: 'file' as const, name: 'r.pdf', path: '/w/attachments/r.pdf' };
+    expect(modelPaths([kept, b], ws)).toEqual(['attachments/r.pdf', 'attachments/r-2.pdf']);
+    expect(modelPaths([{ kind: 'quote' as const, name: 'Reference', text: 'q' }])).toEqual([null]);
   });
 
   it('names nothing it cannot put on one line', () => {

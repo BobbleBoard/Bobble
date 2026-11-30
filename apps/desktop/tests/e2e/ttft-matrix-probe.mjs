@@ -519,6 +519,9 @@ try {
    * re-prime is the cause rather than the idle. Guessing at that from the code
    * cost me two rounds.
    */
+  /* Past REPRIME_AWAY_MS (prefill-gate.ts, 60 s): a shorter absence does not
+     re-prime any more (d57 item 4), so `refocus` would measure nothing. */
+  const AWAY_MS = 65_000;
   if (wants('hidden-no-refocus')) {
     await win.click('[data-testid="new-chat"]');
     await win.waitForTimeout(2000);
@@ -527,13 +530,13 @@ try {
       document.dispatchEvent(new Event('visibilitychange'));
       window.dispatchEvent(new Event('blur'));
     });
-    await win.waitForTimeout(30_000);
+    await win.waitForTimeout(AWAY_MS);
     // Restore the property but say NOTHING — no visibilitychange, no focus.
     await win.evaluate(() => {
       Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     });
     await win.waitForTimeout(4000);
-    await send('hidden-no-refocus', 'Name one river.', '30s hidden, no focus event');
+    await send('hidden-no-refocus', 'Name one river.', `${AWAY_MS / 1000}s hidden, no focus event`);
   }
 
   // 7. Blur the window, wait, come back — the re-prime path.
@@ -545,14 +548,18 @@ try {
       document.dispatchEvent(new Event('visibilitychange'));
       window.dispatchEvent(new Event('blur'));
     });
-    await win.waitForTimeout(30_000);
+    await win.waitForTimeout(AWAY_MS);
     await win.evaluate(() => {
       Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
       document.dispatchEvent(new Event('visibilitychange'));
       window.dispatchEvent(new Event('focus'));
     });
     await win.waitForTimeout(4000);
-    await send('refocus', 'Name one animal.', 'after 30s hidden + a 4s re-prime window');
+    await send(
+      'refocus',
+      'Name one animal.',
+      `after ${AWAY_MS / 1000}s hidden + a 4s re-prime window`,
+    );
   }
 
   // 8. Sitting idle. The user's case was an hour; the default is short enough to run

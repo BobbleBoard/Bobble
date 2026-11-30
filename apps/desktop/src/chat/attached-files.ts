@@ -101,6 +101,21 @@ function isAbsolutePath(p: string): boolean {
   return p.startsWith('/') || /^[A-Za-z]:[\\/]/.test(p);
 }
 
+/**
+ * A path as a message names it: absolute (before 2026-11-29), or inside the chat's
+ * workspace (`attachments/fox.png`, `./notes.md` — agent-message.ts modelPaths). A
+ * relative one always has a slash, which is what tells it from a bare name.
+ */
+function isNamedPath(p: string): boolean {
+  return isAbsolutePath(p) || (p.includes('/') && !p.startsWith('../') && !/^\s/.test(p));
+}
+
+/** A named path on disk: a relative one is inside `root` (the chat's workspace). */
+export function onDisk(p: string, root: string | null | undefined): string {
+  if (isAbsolutePath(p) || root === null || root === undefined || root === '') return p;
+  return `${root.replace(/\/+$/, '')}/${p.replace(/^\.\//, '')}`;
+}
+
 /** The last segment of a path. */
 export function baseName(p: string): string {
   const trimmed = p.replace(/[\\/]+$/, '');
@@ -112,15 +127,19 @@ export function baseName(p: string): string {
  * folder's never does — which is how a folder called `drafts (old)` survives.
  */
 function readLine(kind: string, rest: string): { path: string; detail?: string } | null {
-  if (kind === 'folder') return isAbsolutePath(rest) ? { path: rest } : null;
+  if (kind === 'folder') return isNamedPath(rest) ? { path: rest } : null;
   const m = /^(.*) \(([^()\n]*)\)$/.exec(rest);
   if (m === null) return null;
   const p = m[1] ?? '';
-  return isAbsolutePath(p) ? { path: p, detail: m[2] ?? '' } : null;
+  return isNamedPath(p) ? { path: p, detail: m[2] ?? '' } : null;
 }
 
-/** Split a sent message body back into its attachments and the typed text. */
-export function splitAttachedFiles(body: string): SplitMessage {
+/**
+ * Split a sent message body back into its attachments and the typed text.
+ * `root`, the chat's workspace, turns the paths a message names inside it
+ * (`attachments/fox.png`) into the files on disk; without it they stay as named.
+ */
+export function splitAttachedFiles(body: string, root?: string | null): SplitMessage {
   const refs: AttachedRef[] = [];
   const images: AttachedRef[] = [];
   let rest = body.replace(PREAMBLE, '');
@@ -134,7 +153,7 @@ export function splitAttachedFiles(body: string): SplitMessage {
     into.push({
       id: `${kind}:${into.length}:${line.path}`,
       kind,
-      path: line.path,
+      path: onDisk(line.path, root),
       name: baseName(line.path),
       ...(line.detail !== undefined ? { detail: line.detail } : {}),
     });
@@ -148,7 +167,7 @@ export function splitAttachedFiles(body: string): SplitMessage {
     const m = BLOCK.exec(rest);
     if (m === null) break;
     const named = m[1] ?? '';
-    const path = isAbsolutePath(named) ? named : undefined;
+    const path = isNamedPath(named) ? onDisk(named, root) : undefined;
     const name = path !== undefined ? baseName(path) : named;
     files.push({
       id: `${files.length}:${name}`,

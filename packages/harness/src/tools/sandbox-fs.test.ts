@@ -29,6 +29,7 @@ import {
   repairDroppedRootSlash,
   resolveWorkspacePath,
   resolveWorkspaceRoot,
+  saidPath,
   sandboxBaseDir,
   stripCodeFence,
   stripMarkdownEscapes,
@@ -1115,5 +1116,34 @@ describe('dropOwnFolderCd — `cd` into the folder it is already in runs, not re
   });
   it('the mkdir half is still refused', () => {
     expect(nestsOwnFolder('mkdir -p workspace/src', root, none)).toMatch(/Not run/);
+  });
+});
+
+/*
+ * A message's attachments are in the workspace as `attachments/<name>`, the person's
+ * own files as links to them (desktop attachments:place, 2026-11-29). A tool result
+ * names one the way the model reached it, not where the link leads.
+ */
+describe('saidPath', () => {
+  it('says a linked attachment by its place in the workspace', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-said-'));
+    try {
+      const ws = path.join(tmp, 'workspace');
+      const desk = path.join(tmp, 'Desktop');
+      fs.mkdirSync(path.join(ws, 'attachments'), { recursive: true });
+      fs.mkdirSync(desk);
+      fs.writeFileSync(path.join(desk, 'notes.md'), '# hi');
+      fs.symlinkSync(path.join(desk, 'notes.md'), path.join(ws, 'attachments', 'notes.md'));
+      expect(saidPath(path.join(ws, 'attachments', 'notes.md'), ws)).toBe('attachments/notes.md');
+      // The other spelling of the same root (macOS /private/var) still comes out relative.
+      const real = fs.realpathSync(ws);
+      expect(saidPath(path.join(real, 'a.txt'), ws)).toBe('a.txt');
+      // Outside the workspace it stays absolute.
+      expect(saidPath(path.join(desk, 'notes.md'), ws)).toBe(
+        fs.realpathSync(path.join(desk, 'notes.md')),
+      );
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

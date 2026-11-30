@@ -30,6 +30,25 @@
  */
 export const PREFILL_MIN_CHARS = 400;
 
+/**
+ * How long the window must have been away before coming back re-primes.
+ *
+ * A return re-primes because over a long absence the OS may reclaim what the
+ * model held, and the first message would pay a cold read. A probe that idled two
+ * minutes kept 100% of the prefix, so a quick look at another app loses nothing —
+ * and its re-prime was not free: it shipped the whole conversation, screenshots as
+ * base64, through main and back out to the server. In a long computer-use chat that
+ * is tens of megabytes, and main stalled for about a second after focus (the d57
+ * freeze report, item 4: 18 of 40 logged stalls began 0.8–1.2 s after the window
+ * came back) — on every Cmd-Tab.
+ */
+export const REPRIME_AWAY_MS = 60_000;
+
+/** Whether coming back after `awayMs` away is worth a prime (see REPRIME_AWAY_MS). */
+export function returnReprimes(awayMs: number | null): boolean {
+  return awayMs !== null && awayMs >= REPRIME_AWAY_MS;
+}
+
 export interface PrefillInputs {
   /** The harness's canonical system prompt, as published. */
   readonly system: unknown;

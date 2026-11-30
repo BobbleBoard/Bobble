@@ -2,7 +2,7 @@ import type { ChatMsg } from '@bobble/engine';
 import { describe, expect, it } from 'vitest';
 import { computerUseGate } from './computer-use-gate';
 import { problemCopy } from './quick-problem';
-import { quickTurns, replyText, threadTitle } from './thread-model';
+import { quickTurns, quickWaitLabel, replyText, threadTitle } from './thread-model';
 
 describe('computerUseGate', () => {
   const textEdit = { name: 'TextEdit', bundleId: 'com.apple.TextEdit' };
@@ -150,5 +150,22 @@ describe('thread model', () => {
     expect(
       threadTitle([{ kind: 'user', id: 'u', text: 'x'.repeat(100), timestamp: 0 }]),
     ).toHaveLength(72);
+  });
+});
+
+describe('what the panel says while a question waits', () => {
+  it('says Thinking only when the model is up and has it', () => {
+    expect(quickWaitLabel({ phase: 'ready', held: false })).toBe('Thinking');
+  });
+  it('says the model is loading while it comes up, or back from an idle unload', () => {
+    expect(quickWaitLabel({ phase: 'starting', held: false })).toBe('Loading model');
+    expect(quickWaitLabel({ phase: 'idle', held: false })).toBe('Loading model');
+    expect(
+      quickWaitLabel({ phase: 'ready', parked: 'idle', parkedReason: 'idle', held: false }),
+    ).toBe('Loading model');
+  });
+  it('says nothing over a failure or a send held back (the line under it says why)', () => {
+    expect(quickWaitLabel({ phase: 'error', held: false })).toBeNull();
+    expect(quickWaitLabel({ phase: 'ready', held: true })).toBeNull();
   });
 });

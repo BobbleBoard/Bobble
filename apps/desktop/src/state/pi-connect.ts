@@ -13,13 +13,14 @@ import {
 } from '@bobble/engine';
 import { createResumeSplitter, type ResumeEvent } from '@bobble/provider-llamacpp/resume';
 import { conversationNameFrom } from '../../electron/workspace/project-dir';
-import { instructionsPreamble } from '../chat/attached-files';
+import { instructionsPreamble, splitAttachedFiles } from '../chat/attached-files';
 import {
   chatServerReady,
   ensureChatServerReady,
   lastServerProblem,
   maybeRouteAuto,
 } from '../chat/auto-router';
+import { ATTACHMENTS_FOLDER, attachmentSource } from '../chat/composer/agent-message';
 import { describeTurnProblem } from '../chat/turn-problem';
 import { ADVANCED_GROUNDTRUTH_KEY } from './advanced-store';
 import { resetCanvasForNewSession, restoreCanvas, snapshotCanvas } from './canvas-store';
@@ -618,6 +619,50 @@ export function sendMark(what: string): void {
 }
 
 /**
+ * PUT WHAT A MESSAGE BROUGHT IN THE CHAT'S WORKSPACE, AS `attachments/<name>`.
+ *
+ * The message names its attachments inside the model's own folder (agent-message.ts
+ * modelPaths — the user, 2026-11-29: no `/var/folders/…/attachments/…` anywhere, "it's
+ * just cd attachments"). Main copies or links each one there (attachments:place). A
+ * name that already held something else comes back changed, and the body says the
+ * new one: rare, and it costs only that turn's primed draft.
+ */
+async function placeAttachments(body: string): Promise<string> {
+  const root = currentWorkspace;
+  if (root === null || root === '') return body;
+  const split = splitAttachedFiles(body);
+  const named = [
+    ...split.images.map((r) => r.path),
+    ...split.refs.map((r) => r.path),
+    ...split.files.flatMap((f) => (f.path !== undefined ? [f.path] : [])),
+  ];
+  const items = named
+    .filter((p) => p.startsWith(`${ATTACHMENTS_FOLDER}/`))
+    .flatMap((p) => {
+      const from = attachmentSource(p);
+      return from !== undefined ? [{ as: p, from }] : [];
+    });
+  if (items.length === 0) return body;
+  const res = await window.piDesktop.invoke('attachments:place', { root, items }).catch(() => null);
+  let out = body;
+  for (const r of res?.placed ?? []) {
+    if (r.to === r.as) continue;
+    out = out
+      .split('\n')
+      .map((line) =>
+        line.startsWith(`Attached image: ${r.as} (`) ||
+        line.startsWith(`Attached file: ${r.as} (`) ||
+        line === `Attached folder: ${r.as}` ||
+        line === `Attached file \`${r.as}\`:`
+          ? line.replace(r.as, r.to)
+          : line,
+      )
+      .join('\n');
+  }
+  return out;
+}
+
+/**
  * Sends a prompt with a local user-message echo (the RPC has no user event).
  * `agentMessage` decouples what pi receives from what the bubble shows — the
  * composer uses it to fold attached text-file contents into pi's copy without
@@ -667,6 +712,20 @@ export async function sendPrompt(
   // opened. See ensureChatWorkspace.
   await ensureChatWorkspace(message);
   sendMark('workspace');
+  // What the message brought goes where it says it is: `attachments/<name>` in the
+  // chat's workspace (placeAttachments).
+  if (agentMessage !== undefined) {
+    const placed = await placeAttachments(agentMessage);
+    if (placed !== agentMessage) {
+      agentMessage = placed;
+      usePiStore.setState((s) => ({
+        messages: s.messages.map((m) =>
+          m.id === mine.echoId && m.kind === 'user' ? { ...m, agentText: placed } : m,
+        ),
+      }));
+    }
+    sendMark('placed');
+  }
   // Mark in-flight the instant we accept the send (before the awaits below, which
   // can be a multi-second vision relaunch). This bridges the dispatch→agent_start
   // gap so a 2nd message sent during it STEERS instead of racing in as a fresh
@@ -1151,14 +1210,17 @@ function partialBlocksOf(assistant: AssistantMsg): ResumePartialBlock[] {
  * captured ground truth (the provider's `before_provider_request` snapshot —
  * includes the real system prompt, so the render is token-exact + KV-resident).
  * Null when unavailable → the caller reconstructs from the thread. */
-function groundTruthMessages(): Array<Record<string, unknown>> | null {
+function groundTruthMessages(): Array<Record<string, unknown>> | 'pictures-left-out' | null {
   const raw = usePiStore.getState().extensionStatus[ADVANCED_GROUNDTRUTH_KEY];
   if (raw === undefined || raw.length === 0) return null;
   try {
     const parsed = JSON.parse(raw) as { messages?: unknown };
-    return Array.isArray(parsed.messages)
-      ? (parsed.messages as Array<Record<string, unknown>>)
-      : null;
+    if (!Array.isArray(parsed.messages)) return null;
+    /* The copy carries no pictures (provider-llamacpp withoutPictureData: they were
+       78 MB a request through main). Rebuilt from it, the prompt would differ from
+       the one sent — the agent, which has them, continues instead. */
+    if (raw.includes('"left_out_bytes"')) return 'pictures-left-out';
+    return parsed.messages as Array<Record<string, unknown>>;
   } catch {
     return null;
   }
@@ -1296,7 +1358,9 @@ async function continueTokenExact(
   partial: AssistantMsg,
 ): Promise<'done' | 'aborted' | 'failed' | 'tool' | 'moved'> {
   const store = usePiStore.getState();
-  const messages = groundTruthMessages() ?? reconstructMessages(store.messages, partial.id);
+  const truth = groundTruthMessages();
+  if (truth === 'pictures-left-out') return 'failed';
+  const messages = truth ?? reconstructMessages(store.messages, partial.id);
   const partialBlocks = partialBlocksOf(partial);
   const enableThinking =
     partial.blocks.some((b) => b.type === 'thinking') || store.agent.thinkingLevel !== 'off';
@@ -1735,8 +1799,27 @@ export async function applyWorkspace(dir: string): Promise<void> {
  * work split between them. One resolution, one answer, shared.
  */
 let currentWorkspace: string | null = null;
+/**
+ * The chat (session file) `currentWorkspace` was resolved for. MEASURED 2026-11-29
+ * (instant-reply-film r4): the second new chat's first send found the FIRST chat's
+ * folder still here, so `ensureChatWorkspace` did nothing and the turn began there;
+ * ChatApp's settle timer moved it to the right folder 273 ms after Enter, mid-turn.
+ */
+let currentWorkspaceChat: string | null = null;
 export function resolvedWorkspace(): string | null {
   return currentWorkspace;
+}
+
+/**
+ * The viewed chat's own workspace, or null while it has none yet (a new chat before
+ * its first send) — never the folder of the chat viewed before it. The composer names
+ * a file already inside it by its place there (agent-message.ts modelPaths).
+ */
+export function viewedChatWorkspace(): string | null {
+  const chat = usePiStore.getState().session?.sessionFile ?? '';
+  return currentWorkspace !== null && chat !== '' && currentWorkspaceChat === chat
+    ? currentWorkspace
+    : null;
 }
 
 /**
@@ -1759,13 +1842,19 @@ export function resolvedWorkspace(): string | null {
  * this conversation already has a workspace.
  */
 export async function ensureChatWorkspace(firstMessage: string): Promise<void> {
-  if (currentWorkspace !== null) return;
+  const chat = usePiStore.getState().session?.sessionFile ?? '';
+  if (currentWorkspace !== null && (chat === '' || currentWorkspaceChat === chat)) return;
   const active = useProjectStore.getState();
   if (!active.loaded) return;
   if (active.activePath !== null && active.activePath !== '') return;
+  // A reopened chat is named by ITS first message (main finds its folder by the
+  // session file anyway); a new one's first message is the one being sent.
+  const msgs = usePiStore.getState().messages;
+  const first = msgs.find((m) => m.kind === 'user')?.text ?? firstMessage;
   await syncWorkspace({
     selected: null,
-    conversationName: conversationNameFrom(firstMessage),
+    conversationName: conversationNameFrom(first.trim() !== '' ? first : firstMessage),
+    resumed: msgs.some((m) => m.kind === 'assistant'),
   });
 }
 
@@ -1795,6 +1884,7 @@ export async function syncWorkspace(opts: {
   const dir = res?.path ?? null;
   if (dir !== null) {
     currentWorkspace = dir;
+    currentWorkspaceChat = sessionFile;
     await applyWorkspace(dir);
   }
   return dir;

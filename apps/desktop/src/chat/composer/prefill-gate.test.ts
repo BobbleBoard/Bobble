@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { type PrefillInputs, prefillDecision } from './prefill-gate';
+import {
+  type PrefillInputs,
+  prefillDecision,
+  REPRIME_AWAY_MS,
+  returnReprimes,
+} from './prefill-gate';
 
 const base: PrefillInputs = {
   system: 'You are a helpful assistant.',
@@ -98,5 +103,16 @@ describe('prefillDecision', () => {
   it('says why, every time it says no', () => {
     const d = prefillDecision({ ...base, serverRunning: false });
     if (!d.prime) expect(d.because.length).toBeGreaterThan(0);
+  });
+});
+
+describe('returnReprimes', () => {
+  /* d57 item 4: every Cmd-Tab shipped the whole conversation through main. */
+  it('a quick look at another app does not re-prime; a real absence does', () => {
+    expect(returnReprimes(null)).toBe(false);
+    expect(returnReprimes(3_000)).toBe(false);
+    expect(returnReprimes(REPRIME_AWAY_MS - 1)).toBe(false);
+    expect(returnReprimes(REPRIME_AWAY_MS)).toBe(true);
+    expect(returnReprimes(60 * 60_000)).toBe(true);
   });
 });

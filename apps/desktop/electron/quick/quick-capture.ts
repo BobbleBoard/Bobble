@@ -39,8 +39,8 @@ export interface QuickCapture {
     windowId: number,
     maxEdge?: number,
   ): Promise<{ image: NativeImage; title: string } | null>;
-  /** One display's pixels, at its full pixel size. */
-  displayImage(display: DisplayGeometry): Promise<NativeImage | null>;
+  /** One display's pixels, at its full pixel size, or at up to `maxEdge` on its long side. */
+  displayImage(display: DisplayGeometry, maxEdge?: number): Promise<NativeImage | null>;
   /** Every window the picker can offer, with icons and thumbnails. */
   windowSources(): Promise<WindowSource[]>;
 }
@@ -79,9 +79,17 @@ export function createRealCapture(): QuickCapture {
         ? null
         : { image: hit.thumbnail, title: hit.name };
     },
-    async displayImage(display) {
+    async displayImage(display, maxEdge) {
       if (screenCaptureGrant() !== 'granted') return null;
-      const size = capturePixelSize(display);
+      const full = capturePixelSize(display);
+      // Asked smaller, the capturer scales it (cheaper than a full-size picture main
+      // would then encode down itself).
+      const scale =
+        maxEdge === undefined ? 1 : Math.min(1, maxEdge / Math.max(full.width, full.height, 1));
+      const size = {
+        width: Math.round(full.width * scale),
+        height: Math.round(full.height * scale),
+      };
       const sources = await desktopCapturer.getSources({
         types: ['screen'],
         thumbnailSize: size,

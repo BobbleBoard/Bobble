@@ -539,6 +539,20 @@ export function canonicalPath(p: string): string {
   }
 }
 
+/**
+ * How a tool result names `abs` to the model: relative to the workspace. The path as
+ * the model reached it comes first, so `attachments/notes.md` — a link the app put in
+ * the workspace to the person's own file (desktop attachments:place) — is said as
+ * that, not as where the link leads; then the resolved spellings (macOS's `/var` is
+ * `/private/var`).
+ */
+export function saidPath(abs: string, root: string): string {
+  const logical = normalizeRoot(abs);
+  const said = pathForModel(logical, normalizeRoot(root));
+  if (said !== logical) return said;
+  return pathForModel(canonicalPath(abs), canonicalPath(root));
+}
+
 /** True when `abs` is `root` itself or nested under it, symlinks resolved on both sides. */
 export function isInsideRoots(abs: string, roots: readonly string[]): boolean {
   const targets = [normalizeRoot(abs), canonicalPath(abs)];
@@ -810,7 +824,7 @@ function fenceTool<S extends TSchema, D>(
       }
       // A kept copy in `.held/` is scratch: no guard below applies to it.
       const scratch = fence && isHeld(abs, root);
-      const said0 = (): string => pathForModel(canonicalPath(abs), canonicalPath(root));
+      const said0 = (): string => saidPath(abs, root);
       // Hand pi an already-absolute path so its own resolveToCwd is a passthrough
       // and it writes/reads EXACTLY where we fenced.
       const next = { ...(params as Record<string, unknown>), path: abs } as unknown as Static<S>;
@@ -902,7 +916,7 @@ function fenceTool<S extends TSchema, D>(
       } catch (e) {
         /* pi's own errors name the absolute path ("Could not find edits[0] in
          * /var/folders/…/index.html"); the model is told the path it uses. */
-        const said = pathForModel(canonicalPath(abs), canonicalPath(root));
+        const said = saidPath(abs, root);
         if (e instanceof Error && e.message.includes(abs)) {
           throw new Error(e.message.split(abs).join(said));
         }
@@ -922,10 +936,7 @@ function fenceTool<S extends TSchema, D>(
       if (fence && base.name === 'write' && !scratch) {
         const written = (next as Record<string, unknown>).content;
         const copy = typeof written === 'string' ? rewriteNote(prior, written) : null;
-        const look =
-          prior === null && !looked
-            ? lookNote(pathForModel(canonicalPath(abs), canonicalPath(root)))
-            : null;
+        const look = prior === null && !looked ? lookNote(saidPath(abs, root)) : null;
         if (look !== null) looked = true;
         iterateNote = [iterateNote, copy, look]
           .filter((t): t is string => t !== null && t !== '')
@@ -939,7 +950,7 @@ function fenceTool<S extends TSchema, D>(
           )
         : placedNote;
       // Paths in the result as the model should say them: relative to the workspace.
-      const said = pathForModel(canonicalPath(abs), canonicalPath(root));
+      const said = saidPath(abs, root);
       if (base.name !== 'read') return withSaidPath(noted, abs, said);
       const r = noted as unknown as Record<string, unknown>;
       return { ...r, content: withReadPathHeader(said, r.content) } as typeof result;

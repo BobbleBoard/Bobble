@@ -1,34 +1,22 @@
 /**
  * ⌘K in the quick panel — everything it can reach, searchable by what you
- * would call it: what to attach, the panel's own actions, Bobble's chats,
+ * would call it: what to add, the panel's own actions, Bobble's chats,
  * studios and settings, skills and commands, and the extensions to ask with.
  *
- * One ranked list (the chat palette's own scoring), grouped for reading.
+ * One ranked list (the chat palette's own scoring), grouped for reading, drawn as
+ * the app's search draws it (CommandPalette: a bare field, a hairline, rows of
+ * icon · name · what it holds · key). The names are short (quick-actions.tsx): the
+ * user, 2026-11-29, "labels and search bar in the cmd k menu need reworking".
  */
 import {
-  Glyph,
-  IconAppWindow,
-  IconAreaSelect,
   IconChat,
-  IconClipboard,
-  IconClock,
   IconCommand,
-  IconExpand,
-  IconExternal,
-  IconFolderOpen,
-  IconGlobe,
   IconImage,
-  IconMonitor,
-  IconPickWindow,
-  IconPin,
   IconPuzzle,
-  IconSearch,
   IconSettings,
-  IconShrink,
   IconSparkles,
 } from '@bobble/ui';
 import { type JSX, type ReactNode, useEffect, useRef, useState } from 'react';
-import { isReadableBrowser } from '../../electron/quick/browsers';
 import { paletteScore } from '../chat/CommandPalette';
 import { switchableConnectors } from '../chat/composer-connectors';
 import { SETTINGS_NAV } from '../settings/sections';
@@ -36,15 +24,8 @@ import { displayTitle, useChatOrg } from '../state/chat-org';
 import { useConnectorsStore } from '../state/connectors-store';
 import { getCommands } from '../state/pi-connect';
 import { ensureSessionList, useSessionListStore } from '../state/visible-projects';
-import {
-  attachFrontApp,
-  captureInto,
-  newThread,
-  openInMain,
-  openThreadInBobble,
-  readInto,
-  setPanelLarge,
-} from './quick-panel';
+import { useClipboardPeek, useQuickActions } from './quick-actions';
+import { openInMain } from './quick-panel';
 import { useQuickStore } from './quick-store';
 
 interface Row {
@@ -53,15 +34,17 @@ interface Row {
   readonly label: string;
   readonly hint?: string;
   readonly icon: ReactNode;
+  /** What it holds, quieter, after the name. */
+  readonly sub?: ReactNode;
   readonly run: () => void;
 }
 
 const SECTION_ORDER = [
-  'Ask about',
-  'This panel',
+  'Add',
+  'Panel',
   'Chats',
   'Workspaces',
-  'Skills and commands',
+  'Skills',
   'Extensions',
   'Bobble',
   'Settings',
@@ -112,151 +95,35 @@ export function QuickPalette(): JSX.Element {
       .catch(() => setCommands([]));
   }, []);
 
-  const front = q.front;
   const draft = q.text.trim();
   const close = () => q.set({ view: 'home' });
   const insert = (text: string) => q.set({ view: 'home', text });
+  const peek = useClipboardPeek(true);
+  const actions = useQuickActions(peek, close);
 
   // Built every render: a few dozen rows, and every input is store state.
   const rows: Row[] = (() => {
     const out: Row[] = [
-      ...(front !== null && front.isBobble !== true
-        ? [
-            {
-              id: 'window',
-              section: 'Ask about',
-              label: `The ${front.name} window`,
-              hint: '⌘1',
-              icon: <IconAppWindow size={15} />,
-              run: () => void captureInto('front-window'),
-            },
-            {
-              id: 'use-app',
-              section: 'Ask about',
-              label: `Do something in ${front.name}`,
-              icon: <Glyph name="computerUse" size={15} />,
-              run: () => {
-                attachFrontApp();
-                close();
-              },
-            },
-          ]
-        : []),
-      {
-        id: 'pick',
-        section: 'Ask about',
-        label: 'A window on screen',
-        hint: '⌘2',
-        icon: <IconPickWindow size={15} />,
-        run: () => void captureInto('pick'),
-      },
-      {
-        id: 'window-list',
-        section: 'Ask about',
-        label: 'A window, from a list',
-        icon: <IconPickWindow size={15} />,
-        run: () => q.set({ view: 'windows' }),
-      },
-      {
-        id: 'area',
-        section: 'Ask about',
-        label: 'An area of the screen',
-        hint: '⌘3',
-        icon: <IconAreaSelect size={15} />,
-        run: () => void captureInto('region'),
-      },
-      {
-        id: 'screen',
-        section: 'Ask about',
-        label: 'The whole screen',
-        hint: '⌘4',
-        icon: <IconMonitor size={15} />,
-        run: () => void captureInto('screen'),
-      },
-      {
-        id: 'clipboard',
-        section: 'Ask about',
-        label: 'What is on the clipboard',
-        icon: <IconClipboard size={15} />,
-        run: () => void readInto('clipboard'),
-      },
-      {
-        id: 'finder',
-        section: 'Ask about',
-        label: 'The files selected in Finder',
-        icon: <IconFolderOpen size={15} />,
-        run: () => void readInto('finder'),
-      },
-      ...(front !== null && isReadableBrowser(front.name)
-        ? [
-            {
-              id: 'browser',
-              section: 'Ask about',
-              label: `The page open in ${front.name}`,
-              icon: <IconGlobe size={15} />,
-              run: () => void readInto('browser'),
-            },
-          ]
-        : []),
-      {
-        id: 'new',
-        section: 'This panel',
-        label: 'New thread',
-        hint: '⌘N',
-        icon: <Glyph name="newChat" size={15} />,
-        run: () => void newThread(),
-      },
-      {
-        id: 'recent',
-        section: 'This panel',
-        label: 'Recent threads',
-        hint: '⌘Y',
-        icon: <IconClock size={15} />,
-        run: () => q.set({ view: 'history' }),
-      },
-      {
-        id: 'size',
-        section: 'This panel',
-        label: q.size === 'large' ? 'Make the panel smaller' : 'Make the panel bigger',
-        hint: '⌘E',
-        icon: q.size === 'large' ? <IconShrink size={15} /> : <IconExpand size={15} />,
-        run: () => {
-          setPanelLarge(q.size !== 'large');
-          close();
-        },
-      },
-      {
-        id: 'pin',
-        section: 'This panel',
-        label: q.pinned ? 'Unpin the panel' : 'Pin the panel (stays open)',
-        hint: '⌘⇧P',
-        icon: <IconPin size={15} />,
-        run: () => {
-          const pinned = !q.pinned;
-          q.set({ pinned, view: 'home' });
-          void window.piDesktop.invoke('quick:set-pinned', { pinned });
-        },
-      },
-      {
-        id: 'open',
-        section: 'This panel',
-        label: 'Open this thread in Bobble',
-        hint: '⌘↩',
-        icon: <IconExternal size={15} />,
-        run: () => void openThreadInBobble(q.text),
-      },
+      ...actions.map((a) => ({
+        id: a.id,
+        section: a.section,
+        label: a.label,
+        icon: a.icon,
+        ...(a.keys !== undefined ? { hint: a.keys } : {}),
+        ...(a.sub !== undefined ? { sub: a.sub } : {}),
+        run: a.run,
+      })),
       {
         id: 'new-chat',
         section: 'Bobble',
-        label: draft !== '' ? `New chat in Bobble: “${draft}”` : 'New chat in Bobble',
+        label: draft !== '' ? `New chat: “${draft}”` : 'New chat in Bobble',
         icon: <IconChat size={15} />,
         run: () => openInMain({ kind: 'new-chat', ...(draft !== '' ? { prompt: draft } : {}) }),
       },
       {
         id: 'image',
         section: 'Workspaces',
-        label:
-          draft !== '' ? `Make a picture: “${draft}”` : 'Make a picture in the Image workspace',
+        label: draft !== '' ? `Make a picture: “${draft}”` : 'Make a picture',
         icon: <IconImage size={15} />,
         run: () =>
           draft !== ''
@@ -266,21 +133,21 @@ export function QuickPalette(): JSX.Element {
       ...(['video', 'audio', '3d'] as const).map((studio) => ({
         id: `studio-${studio}`,
         section: 'Workspaces',
-        label: `Open the ${studio === '3d' ? '3D' : studio[0]?.toUpperCase() + studio.slice(1)} workspace`,
+        label: `${studio === '3d' ? '3D' : studio[0]?.toUpperCase() + studio.slice(1)} workspace`,
         icon: <IconSparkles size={15} />,
         run: () => openInMain({ kind: 'navigate', target: `studio:${studio}` }),
       })),
       {
         id: 'quick-settings',
         section: 'Settings',
-        label: 'Quick panel settings and hotkeys',
+        label: 'Quick panel settings',
         icon: <IconSettings size={15} />,
         run: () => openInMain({ kind: 'navigate', target: 'settings:quick-panel' }),
       },
       ...SETTINGS_NAV.filter((s) => s.id !== 'quick-panel').map((s) => ({
         id: `settings-${s.id}`,
         section: 'Settings',
-        label: `Settings: ${s.label}`,
+        label: `${s.label} settings`,
         icon: <IconSettings size={15} />,
         run: () => openInMain({ kind: 'navigate', target: `settings:${s.id}` }),
       })),
@@ -293,9 +160,9 @@ export function QuickPalette(): JSX.Element {
       },
       ...commands.map((c) => ({
         id: `cmd-${c.name}`,
-        section: 'Skills and commands',
+        section: 'Skills',
         label: `/${c.name}`,
-        ...(c.description !== undefined ? { hint: c.description.slice(0, 48) } : {}),
+        ...(c.description !== undefined ? { sub: c.description } : {}),
         icon: <IconCommand size={15} />,
         run: () => insert(`/${c.name} `),
       })),
@@ -333,15 +200,12 @@ export function QuickPalette(): JSX.Element {
   let lastSection = '';
   return (
     <div data-testid="quick-palette">
-      <div className="qp-view-head">
-        <h2 className="pd-display-s">Commands</h2>
-      </div>
-      <div className="qp-search">
-        <IconSearch size={15} />
+      <div className="qp-pal-head">
         <input
           ref={inputRef}
+          className="pd-palette-input qp-pal-input"
           value={query}
-          placeholder="Search actions, chats, studios, settings"
+          placeholder="Search"
           aria-label="Search commands"
           data-testid="quick-palette-input"
           onChange={(e) => {
@@ -380,8 +244,9 @@ export function QuickPalette(): JSX.Element {
                 onMouseEnter={() => setActive(i)}
                 onClick={() => runAt(i)}
               >
-                {r.icon}
+                <span className="qp-list-icon">{r.icon}</span>
                 <span className="qp-list-label">{r.label}</span>
+                {r.sub !== undefined ? <span className="qp-list-sub">{r.sub}</span> : null}
                 {r.hint !== undefined ? <span className="qp-list-hint">{r.hint}</span> : null}
               </button>
             </div>

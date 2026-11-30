@@ -392,15 +392,17 @@ export function resolveVisionTarget(s: VisionState): VisionDecision {
  * Never throws; returns whether vision mode is (now) active and whether a relaunch
  * happened.
  */
-export async function ensureVisionMode(): Promise<{
-  ok: boolean;
-  changed: boolean;
-  reason?: string;
-}> {
+/**
+ * What a picture sent now would get: a model that already sees, one brought up to
+ * see it, vision switched off, or none at all — {@link resolveVisionTarget} over the
+ * stores as they are. Asked before a send that can do without its picture (the quick
+ * panel's screen), so a picture nothing can see is never sent to be refused.
+ */
+export function currentVisionDecision(): VisionDecision {
   const llm = useLlmStore.getState();
   const settings = useSettingsStore.getState().settings;
   const selection = settings.modelSelection;
-  const decision = resolveVisionTarget({
+  return resolveVisionTarget({
     launchMode: llm.status.launchMode,
     visionReady: llm.status.visionReady,
     model: llm.status.model,
@@ -409,6 +411,14 @@ export async function ensureVisionMode(): Promise<{
     tierModels: llm.recommendation?.tierModels,
     visionOff: settings.loadVision === false,
   });
+}
+
+export async function ensureVisionMode(): Promise<{
+  ok: boolean;
+  changed: boolean;
+  reason?: string;
+}> {
+  const decision = currentVisionDecision();
 
   // Switched off: send as it is — the provider's note tells the model why it
   // cannot see, and the composer already told the user.

@@ -49,6 +49,7 @@ const DEFAULTS: DesktopSettings = {
   workMode: 'work',
   powerMode: 'low',
   motion: 'snappy',
+  uiScale: 1,
   composerStyle: 'tucked',
   chainView: 'steps',
   promptStyle: 'minimal',

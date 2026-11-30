@@ -49,7 +49,7 @@ import {
 import { registerConnectorsIpc } from './connectors/connectors-main';
 import { registerCorpIpc } from './corp/corp-main';
 import { registerDevicesIpc } from './devices/devices-main';
-import { createStallLog } from './diagnostics/stall-log';
+import { createStallLog, timeInvokeHandlers } from './diagnostics/stall-log';
 import { registerEditorIpc } from './editor/editor-main';
 import { macVision } from './editor/mac-vision-main';
 import { registerExplainIpc } from './explain/explain-main';
@@ -117,6 +117,7 @@ import {
   applySettingsEnvFromDisk,
   readSettings,
   registerSettingsIpc,
+  subscribeSettings,
 } from './settings/settings-main';
 import { registerSkillsIpc } from './skills/skills-main';
 import {
@@ -375,6 +376,8 @@ function attachRendererRecovery(contents: WebContents, label: string): void {
 /* A freeze leaves a record (diagnostics/stall-log.ts); a probe's home keeps its own. */
 const stallLog = createStallLog();
 app.whenReady().then(() => stallLog.start());
+// Name what main was doing when a stall line is written (stall-log `workDuring`).
+timeInvokeHandlers(ipcMain);
 
 const lifeLogFile = process.env.BOBBLE_E2E_LIFE_LOG;
 function lifeLog(line: string): void {
@@ -402,6 +405,14 @@ if (lifeLogFile !== undefined) {
   process.on('uncaughtException', (err) => lifeLog(`uncaught ${err.stack ?? String(err)}`));
   for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
     process.on(sig, () => lifeLog(`signal ${sig}`));
+  }
+}
+
+function applyUiScale(win: BrowserWindow): void {
+  if (win.isDestroyed()) return;
+  const scale = readSettings().uiScale;
+  if (Math.abs(win.webContents.getZoomFactor() - scale) > 0.001) {
+    win.webContents.setZoomFactor(scale);
   }
 }
 
@@ -503,7 +514,17 @@ function createMainWindow(): BrowserWindow {
   win.webContents.on('did-finish-load', () => {
     // Sent before React mounts; delivery relies on the preload pre-mount buffer.
     events.send(win.webContents, 'app:boot', { sentAt: Date.now() });
+    applyUiScale(win);
   });
+  /*
+   * THE INTERFACE'S SIZE (settings `uiScale`; the user, 2026-11-29: "UI scale options
+   * in settings") is this window's zoom. Chromium keeps a zoom per page address, so it
+   * is set again after an in-page navigation and on every change; the quick panel is
+   * another address and keeps its own measured frame.
+   */
+  win.webContents.on('did-navigate-in-page', () => applyUiScale(win));
+  const offScale = subscribeSettings('uiScale', () => applyUiScale(win));
+  win.on('closed', offScale);
 
   // DEV diagnostic: mirror renderer `[pi-diag]` console lines into the terminal so
   // the server-start / model-load DECISIONS (which live in the renderer, not the

@@ -177,7 +177,14 @@ interface Hovered {
   readonly anchor: DOMRect;
   /** The picture's own size, read off the thumbnail's loaded image. */
   readonly natural: { readonly w: number; readonly h: number } | null;
+  /** The thumbnail itself, so a scroll can read where it is now. */
+  readonly el: HTMLElement;
+  /** Opened from the keyboard: there is no pointer to stay under. */
+  readonly byFocus: boolean;
 }
+
+/** Where the pointer last was, in window coordinates (null before it moved). */
+let pointer: { x: number; y: number } | null = null;
 
 interface HoverState {
   readonly hovered: Hovered | null;
@@ -213,7 +220,9 @@ function useHoverHandlers(visual: ChainVisual) {
       const img = el.querySelector('img');
       const natural =
         img !== null && img.naturalWidth > 0 ? { w: img.naturalWidth, h: img.naturalHeight } : null;
-      const open = () => show({ visual, anchor: el.getBoundingClientRect(), natural });
+      const byFocus = e.type === 'focus';
+      if (!byFocus) pointer = { x: (e as MouseEvent).clientX, y: (e as MouseEvent).clientY };
+      const open = () => show({ visual, anchor: el.getBoundingClientRect(), natural, el, byFocus });
       window.clearTimeout(timer.current);
       window.clearTimeout(closing);
       if (useHoverStore.getState().hovered !== null) open();
@@ -250,14 +259,47 @@ const GAP = 8;
 /** The hovered thumbnail's picture, large, in a card beside it. Mount once (App). */
 export function HoverPreview(): JSX.Element | null {
   const hovered = useHoverStore((s) => s.hovered);
-  const hide = useHoverStore((s) => s.hide);
+  const open = hovered !== null;
   const lightboxOpen = useLightboxStore((s) => s.items.length > 0);
-  // The card is placed from the thumbnail's box; a scroll moves the box.
+  /*
+   * A SCROLL IS NOT A REASON TO CLOSE. The card is placed from the thumbnail's box, and
+   * this closed it on every scroll anywhere — while a reply streams something always
+   * scrolls (a command's output, the thinking text, the thread following the bottom),
+   * so the card shut 250 ms after opening under a still pointer and never came back
+   * (the user, 2026-11-29: "flickering or not doing it at times"). Now a scroll is
+   * read for what it did to THIS thumbnail: nothing (keep the card), moved it while
+   * still under the pointer (move the card with it), or took it away (close).
+   */
   useEffect(() => {
-    if (hovered === null) return;
-    window.addEventListener('scroll', hide, true);
-    return () => window.removeEventListener('scroll', hide, true);
-  }, [hovered, hide]);
+    if (!open) return;
+    let frame = 0;
+    const onMove = (e: PointerEvent) => {
+      pointer = { x: e.clientX, y: e.clientY };
+    };
+    const onScroll = () => {
+      if (frame !== 0) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const { hovered: h, show, hide } = useHoverStore.getState();
+        if (h === null) return;
+        if (!h.el.isConnected) return hide();
+        const r = h.el.getBoundingClientRect();
+        if (r.top === h.anchor.top && r.left === h.anchor.left) return;
+        const p = pointer;
+        const under =
+          p !== null && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom;
+        if (h.byFocus || under) show({ ...h, anchor: r });
+        else hide();
+      });
+    };
+    window.addEventListener('pointermove', onMove, { capture: true, passive: true });
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', onMove, true);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open]);
   if (hovered === null || lightboxOpen) return null;
   const { visual, anchor, natural } = hovered;
   const aspect = natural === null ? 4 / 3 : natural.w / natural.h;
@@ -441,6 +483,11 @@ function useViewport(): Size {
   return vp;
 }
 
+/** How far a sideways swipe travels before the lightbox steps one picture. */
+const SWIPE_PX = 50;
+/** How long the scrolling must rest before the next swipe can step again. */
+const SWIPE_QUIET_MS = 180;
+
 /** The picture large, the chain's others peeking in at the edges. Mount once (App). */
 export function ImageLightbox(): JSX.Element | null {
   const items = useLightboxStore((s) => s.items);
@@ -469,6 +516,41 @@ export function ImageLightbox(): JSX.Element | null {
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [openNow, close, step]);
+
+  /*
+   * A SIDEWAYS SWIPE STEPS, as the arrows do (the user, 2026-11-29: "hscroll support
+   * on image viewer"). Two fingers across the trackpad (or a sideways wheel): once
+   * they have travelled SWIPE_PX one way, one picture along. One swipe is one picture
+   * — the trackpad keeps sending its momentum after the fingers lift, so after a step
+   * nothing more counts until the scrolling has been quiet for SWIPE_QUIET_MS. Up and
+   * down is left alone.
+   */
+  useEffect(() => {
+    if (!openNow) return;
+    let travelled = 0;
+    let spent = false;
+    let quiet = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      window.clearTimeout(quiet);
+      quiet = window.setTimeout(() => {
+        travelled = 0;
+        spent = false;
+      }, SWIPE_QUIET_MS);
+      if (spent) return;
+      travelled += e.deltaX;
+      if (Math.abs(travelled) < SWIPE_PX) return;
+      step(travelled > 0 ? 1 : -1);
+      spent = true;
+      travelled = 0;
+    };
+    window.addEventListener('wheel', onWheel, { passive: false, capture: true });
+    return () => {
+      window.removeEventListener('wheel', onWheel, true);
+      window.clearTimeout(quiet);
+    };
+  }, [openNow, step]);
 
   /*
    * OPEN AND CLOSE ARE MOVES, NOT CUTS (the user, 2026-11-25, D7: "simple size up/fade

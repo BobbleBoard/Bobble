@@ -293,6 +293,12 @@ export function assembleQuickMessage(input: {
   /** For `translate`: the language to translate into, as a person names it. */
   readonly language?: string;
   readonly imagePaths?: Readonly<Record<string, string>>;
+  /**
+   * The app that was in front when the panel opened, said with the question (the
+   * user, 2026-11-29: "say the active app along with the user prompt"). Left out
+   * when the question is FOR an app (its scope says so already).
+   */
+  readonly frontApp?: string;
 }): AssembledMessage | null {
   const typed = input.text.trim();
   const language = input.language?.trim() || 'English';
@@ -374,8 +380,9 @@ export function assembleQuickMessage(input: {
     }
   }
 
+  const front = input.frontApp?.trim() ?? '';
   const tail = [
-    app !== undefined ? appPreamble(app) : '',
+    app !== undefined ? appPreamble(app) : front !== '' ? `The app in front: ${front}.` : '',
     looseLines.join('\n'),
     looseBlocks.join('\n\n'),
     request,

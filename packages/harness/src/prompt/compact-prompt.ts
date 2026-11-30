@@ -140,7 +140,12 @@ export function minimalPrompt(full: string): string {
        pelican's feet are". MEASURED that day: 17 of 18 rewrites of a file were 70–99%
        the same file, and the thinking before a write ran 1.5–3.5× the file's size. */
     'Put a first version on disk early, look at it, and improve it with `edit`: a look settles a position or a colour faster than thinking does, and `edit` sends only what changes. Never rewrite a whole file to change part of it.',
-    'Whatever you make, end with `coordinate present <path>`, look at what it shows you, and fix what is wrong before you say you are done.',
+    /* "end with `coordinate present <path>`" was read as END YOUR REPLY WITH IT. MEASURED
+       2026-11-29 (LFM3-Omni 2B, the instant-reply film, 2 of 3 clean runs): asked about a
+       pasted picture, it answered and then wrote "coordinate present <the attachment's
+       path>" as the reply's last line — run by nothing, a failed call to the person. It
+       is a command, and it is for what you made, not what the person brought. */
+    'When you make something, run `coordinate present <path>` as your last step, look at what it shows you, and fix what is wrong before you say you are done.',
   );
   return lines.join('\n');
 }

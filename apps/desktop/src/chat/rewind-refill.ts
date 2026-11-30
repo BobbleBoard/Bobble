@@ -9,8 +9,12 @@ import type { UserMsg } from '@bobble/engine';
 import { baseName, PASTED_NAME, splitAttachedFiles } from './attached-files';
 import type { Refill, RefillAttachment } from './composer/refill-store';
 
-export function refillFrom(message: Pick<UserMsg, 'text' | 'agentText' | 'images'>): Refill {
-  const split = splitAttachedFiles(message.agentText ?? message.text);
+export function refillFrom(
+  message: Pick<UserMsg, 'text' | 'agentText' | 'images'>,
+  /** The chat's workspace, where the message's `attachments/…` are. */
+  workspace?: string | null,
+): Refill {
+  const split = splitAttachedFiles(message.agentText ?? message.text, workspace);
   const pixels = message.images ?? [];
   // The n-th picture line is the n-th picture, trusted only when the counts agree.
   const paths = split.images.length === pixels.length ? split.images.map((r) => r.path) : [];

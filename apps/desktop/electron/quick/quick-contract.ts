@@ -140,6 +140,13 @@ export type QuickInvokeMap = {
     request: undefined;
     response: { ok: boolean; windows: QuickWindowChoice[]; problem?: QuickProblem };
   };
+  /**
+   * The picture of the screen taken as the panel opened (quick-panel-settings
+   * `screenByDefault`), for the first question of this opening — handed over once,
+   * then forgotten. Null when there is none (off, no Screen Recording, a failed shot,
+   * or already taken).
+   */
+  'quick:summon-shot': { request: undefined; response: { context: QuickContext | null } };
   /** Read one more piece of context from the Mac, on the person's say-so. */
   'quick:read': {
     request: { kind: 'selection' | 'clipboard' | 'finder' | 'browser' };
@@ -221,6 +228,7 @@ export const QUICK_INVOKE_CHANNELS = [
   'quick:set-pinned',
   'quick:capture',
   'quick:list-windows',
+  'quick:summon-shot',
   'quick:read',
   'quick:replace-selection',
   'quick:copy',

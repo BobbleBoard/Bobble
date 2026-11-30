@@ -45,6 +45,7 @@ import {
   runBash,
   sendPrompt,
   unsendLastSend,
+  viewedChatWorkspace,
 } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
 import { queueReasonForSend } from '../state/running-chats';
@@ -624,7 +625,7 @@ export function ChatComposer({
   // with. And behind the saved custom instructions, when this is the message that
   // will carry them (pi-connect pendingInstructionsPreamble): pi's copy opens
   // with that block, so the prime has to as well.
-  const attachmentPrefix = `${pendingInstructionsPreamble()}${buildAgentMessage('', attachments)}`;
+  const attachmentPrefix = `${pendingInstructionsPreamble()}${buildAgentMessage('', attachments, [], viewedChatWorkspace())}`;
   /*
    * …AND THE WORDS, AS THEY ARE TYPED (the user, 2026-11-29: "from the second we
    * press enter, everything is already prefilled"). The same body submit() builds,
@@ -645,7 +646,7 @@ export function ChatComposer({
   const typedForPrime = bashMode ? '' : text.trim();
   const draftPrefix =
     typedForPrime.length > 0
-      ? `${pendingInstructionsPreamble()}${buildAgentMessage(typedForPrime, attachments)}`
+      ? `${pendingInstructionsPreamble()}${buildAgentMessage(typedForPrime, attachments, [], viewedChatWorkspace())}`
       : attachmentPrefix;
   /** The shape `buildAgentMessage` needs — slug + name, nothing about the UI. */
   const activatable: ActivatableConnector[] = useMemo(
@@ -1259,7 +1260,7 @@ export function ChatComposer({
      * cancelled so it stops competing for the single slot. See abortPrefill.
      */
     abortPrefill({
-      body: `${pendingInstructionsPreamble()}${buildAgentMessage(raw, attachments, activatable)}`,
+      body: `${pendingInstructionsPreamble()}${buildAgentMessage(raw, attachments, activatable, viewedChatWorkspace())}`,
     });
     keptDraft.onSent();
     apiRef.current?.clear();
@@ -1278,7 +1279,7 @@ export function ChatComposer({
       hasSubmitInterceptors() &&
       (await interceptSubmit({
         text: raw,
-        agentMessage: buildAgentMessage(raw, attachments, activatable),
+        agentMessage: buildAgentMessage(raw, attachments, activatable, viewedChatWorkspace()),
         images: imageUris,
       }))
     ) {
@@ -1337,7 +1338,7 @@ export function ChatComposer({
     // bubble echoes only the typed text (or the names when nothing was typed).
     // Shared with predictive prefill so the prefilled draft byte-matches this
     // exact body.
-    const agentMessage = buildAgentMessage(raw, attachments, activatable);
+    const agentMessage = buildAgentMessage(raw, attachments, activatable, viewedChatWorkspace());
     const named = attachments.filter((a) => a.kind !== 'image');
     const echo =
       raw.length > 0 ? raw : named.length > 0 ? named.map((a) => a.name).join(', ') : raw;

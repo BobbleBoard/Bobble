@@ -50,6 +50,7 @@ const base: DesktopSettings = {
   workMode: 'chat',
   powerMode: 'auto',
   motion: 'snappy',
+  uiScale: 1,
   composerStyle: 'tucked',
   chainView: 'steps',
   promptStyle: 'minimal',

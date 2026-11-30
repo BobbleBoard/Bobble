@@ -50,7 +50,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLlmStore } from '../../state/llm-store';
 import { usePiStore } from '../../state/pi-slice';
 import { prefillSeconds, recordPrefillRate } from '../prefill-speed';
-import { PREFILL_MIN_CHARS, prefillDecision } from './prefill-gate';
+import { PREFILL_MIN_CHARS, prefillDecision, returnReprimes } from './prefill-gate';
 
 /* Re-exported from its owner (the pure gate) so the existing import sites do
  * not have to care where the number lives. */
@@ -426,17 +426,32 @@ export function useAttachmentPrefill(
    * A counter rather than a boolean because the signature below has to change
    * for the effect to act — the conversation is identical, which is the whole
    * point.
+   *
+   * ONLY AFTER A REAL ABSENCE (returnReprimes): a quick look at another app loses
+   * nothing, and re-priming it shipped the whole conversation through main on every
+   * Cmd-Tab — the second-long stall after focus in the d57 freeze report.
    */
   const [focusEpoch, setFocusEpoch] = useState(0);
   useEffect(() => {
-    const bump = () => {
-      if (document.visibilityState === 'visible') setFocusEpoch((n) => n + 1);
+    /** When the window last left (lost focus or went out of view); null while here. */
+    let leftAt: number | null =
+      document.visibilityState === 'visible' && document.hasFocus() ? null : Date.now();
+    const away = () => {
+      if (leftAt === null) leftAt = Date.now();
     };
-    window.addEventListener('focus', bump);
-    document.addEventListener('visibilitychange', bump);
+    const back = () => {
+      if (document.visibilityState !== 'visible') return away();
+      const awayMs = leftAt === null ? null : Date.now() - leftAt;
+      leftAt = null;
+      if (returnReprimes(awayMs)) setFocusEpoch((n) => n + 1);
+    };
+    window.addEventListener('blur', away);
+    window.addEventListener('focus', back);
+    document.addEventListener('visibilitychange', back);
     return () => {
-      window.removeEventListener('focus', bump);
-      document.removeEventListener('visibilitychange', bump);
+      window.removeEventListener('blur', away);
+      window.removeEventListener('focus', back);
+      document.removeEventListener('visibilitychange', back);
     };
   }, []);
 

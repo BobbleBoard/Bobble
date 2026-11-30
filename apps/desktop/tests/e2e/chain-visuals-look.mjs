@@ -254,6 +254,108 @@ try {
   await first.hover();
   await sleep(300);
   await shot('2-hover');
+
+  /*
+   * WHILE A REPLY STREAMS, SOMETHING IS ALWAYS SCROLLING. The user (2026-11-29, a screen
+   * recording of a live run): the preview is "flickering or not doing it at times". SEEN
+   * in its frames: the card opened under a still pointer and was gone 250 ms later with
+   * nothing on screen moved — a command's output, the thinking text, the thread's own
+   * follow all scroll, and any scroll anywhere closed the card. A scroll that does not
+   * move the thumbnail must leave it open; one that moves it a little must move the
+   * card with it; one that carries it out from under the pointer closes it.
+   */
+  const previewBox = () =>
+    page.evaluate(() => {
+      const r = document
+        .querySelector('[data-testid="chain-hover-preview"]')
+        ?.getBoundingClientRect();
+      const t = document.querySelector('[data-testid="chain-thumb"]')?.getBoundingClientRect();
+      return r === undefined ? null : { top: r.top, thumbBottom: t?.bottom ?? null };
+    });
+  await page.evaluate(async () => {
+    const box = document.createElement('div');
+    box.id = 'probe-other-scroller';
+    box.style.cssText =
+      'position:fixed;left:0;bottom:0;width:120px;height:40px;overflow:auto;opacity:0.01';
+    box.innerHTML = '<div style="height:600px"></div>';
+    document.body.appendChild(box);
+    for (let i = 1; i <= 10; i++) {
+      box.scrollTop = i * 30;
+      await new Promise((r) => setTimeout(r, 30));
+    }
+  });
+  await sleep(300);
+  check(
+    (await previewBox()) !== null,
+    'a scroll somewhere else (a streaming output, the thinking text) leaves the card open',
+  );
+  await shot('2b-hover-other-scroll');
+  const scroller = await page.evaluateHandle(() => {
+    let el = document.querySelector('[data-testid="chain-thumb"]')?.parentElement ?? null;
+    while (el !== null) {
+      const oy = getComputedStyle(el).overflowY;
+      if (oy === 'auto' || oy === 'scroll') break;
+      el = el.parentElement;
+    }
+    if (el !== null) {
+      // Room to scroll. The thread follows its bottom, so it jumps to the new end (and
+      // the card rightly closes, the thumbnail carried away): put it back after.
+      const was = el.scrollTop;
+      const pad = document.createElement('div');
+      pad.style.height = '2000px';
+      el.firstElementChild?.appendChild(pad);
+      el.dataset.probeWas = String(was);
+    }
+    return el;
+  });
+  await page.evaluate(async (el) => {
+    await new Promise((r) => setTimeout(r, 250));
+    if (el !== null) el.scrollTop = Number(el.dataset.probeWas ?? 0);
+  }, scroller);
+  const where = () =>
+    page.evaluate(
+      (el) => ({
+        scrollTop: el?.scrollTop ?? null,
+        thumbTop: document.querySelector('[data-testid="chain-thumb"]')?.getBoundingClientRect()
+          .top,
+        card: document.querySelector('[data-testid="chain-hover-preview"]') !== null,
+      }),
+      scroller,
+    );
+  await sleep(250);
+  await first.hover();
+  await sleep(300);
+  console.log('room to scroll, thread put back', JSON.stringify(await where()));
+  const scrollBy = (dy) =>
+    page.evaluate(
+      ({ el, dy }) => {
+        if (el !== null) el.scrollTop += dy;
+      },
+      { el: scroller, dy },
+    );
+  await scrollBy(6);
+  await sleep(250);
+  const nudged = await previewBox();
+  check(
+    nudged !== null &&
+      nudged.thumbBottom !== null &&
+      Math.abs(nudged.top - (nudged.thumbBottom + 8)) <= 2,
+    `the thread moving a little under the pointer moves the card with the thumbnail (card top ${nudged?.top?.toFixed(0)}, thumbnail bottom ${nudged?.thumbBottom?.toFixed(0)})`,
+  );
+  await shot('2c-hover-nudged');
+  await scrollBy(220);
+  await sleep(300);
+  check(
+    (await previewBox()) === null,
+    'the thread carrying the thumbnail out from under the pointer closes the card',
+  );
+  await scrollBy(-226);
+  await sleep(200);
+  await page.evaluate(() => document.getElementById('probe-other-scroller')?.remove());
+  await first.hover();
+  await sleep(300);
+  check((await previewBox()) !== null, 'hovering it again opens the card');
+
   await page.mouse.move(5, 5);
   await sleep(200);
   check(
@@ -369,6 +471,32 @@ try {
     (await page.textContent('[data-testid="lightbox-count"]'))?.trim() === '1 of 3',
     '‹ steps back again',
   );
+  // D72 (the user, 2026-11-29: "hscroll support on image viewer"): a sideways swipe
+  // steps. A trackpad gesture is a run of small wheel events, then its momentum.
+  {
+    const count = async () => (await page.textContent('[data-testid="lightbox-count"]'))?.trim();
+    const size = page.viewportSize() ?? { width: 1280, height: 800 };
+    await page.mouse.move(size.width / 2, size.height / 2);
+    const swipe = async (dx, n) => {
+      for (let i = 0; i < n; i++) {
+        await page.mouse.wheel(dx, 0);
+        await sleep(16);
+      }
+    };
+    await swipe(12, 8);
+    await swipe(5, 12);
+    await sleep(500);
+    check(
+      (await count()) === '2 of 3',
+      `a sideways swipe steps one picture, and its momentum no further (${await count()})`,
+    );
+    await swipe(-12, 8);
+    await sleep(500);
+    check((await count()) === '1 of 3', `a swipe the other way steps back (${await count()})`);
+    await page.mouse.wheel(0, 240);
+    await sleep(400);
+    check((await count()) === '1 of 3', 'scrolling up and down does not step');
+  }
   await page.keyboard.press('Escape');
   await sleep(300);
   check((await page.$('[data-testid="lightbox"]')) === null, 'Esc closes the lightbox');

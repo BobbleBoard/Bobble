@@ -687,3 +687,26 @@ describe('PiBridge detached process-group reaping (subagent grandchildren)', () 
     expect(child.kills).toEqual(['SIGTERM']);
   });
 });
+
+/*
+ * A resident conversation with its screenshots arrives as one line of tens of MB. The
+ * stall log names it when main stalls around it (desktop diagnostics/stall-log).
+ */
+describe('PiBridge large lines', () => {
+  it('reports a large line with its size, its time and what it was', () => {
+    const seen: { bytes: number; ms: number; head: string }[] = [];
+    const { child, events } = setup({ onLargeLine: (i) => seen.push(i) });
+    const big = JSON.stringify({
+      type: 'extension_ui_request',
+      method: 'setStatus',
+      statusKey: 'harness-prefill-history',
+      statusText: 'x'.repeat(300 * 1024),
+    });
+    child.emitStdout(`${JSON.stringify({ type: 'agent_start' })}\n${big}\n`);
+    expect(events.map((e) => e.type)).toEqual(['agent_start', 'extension_ui_request']);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.bytes).toBe(big.length);
+    expect(seen[0]?.ms).toBeGreaterThanOrEqual(0);
+    expect(seen[0]?.head).toContain('"statusKey":"harness-prefill-history"');
+  });
+});

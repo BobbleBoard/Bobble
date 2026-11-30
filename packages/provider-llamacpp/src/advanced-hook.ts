@@ -156,9 +156,46 @@ export function extractGroundTruth(payload: unknown): GroundTruthPayload | null 
   return {
     systemPrompt,
     tools,
-    messages: messages as Array<Record<string, unknown>>,
+    messages: withoutPictureData(messages as Array<Record<string, unknown>>),
     model: typeof body.model === 'string' ? body.model : '',
   };
+}
+
+/** A picture sent inline (`data:` URL), as the OpenAI-shaped body carries one. */
+function inlinePicture(part: unknown): string | null {
+  if (typeof part !== 'object' || part === null) return null;
+  const p = part as { type?: unknown; image_url?: { url?: unknown } };
+  const url = p.image_url?.url;
+  return p.type === 'image_url' && typeof url === 'string' && url.startsWith('data:') ? url : null;
+}
+
+/**
+ * THE COPY CARRIES NO PICTURES. The ground truth goes to the renderer as a status
+ * line — out of this child on stdout, parsed whole by main, cloned again into the
+ * renderer — on EVERY request, and an agent turn makes one per step. With the
+ * conversation's screenshots inline that was the whole chat as base64: MEASURED
+ * 2026-11-29 (focus-stall probe, the b14-l chat, 59 screenshots), one request's
+ * copy was 78.5 MB and main was blocked 286 ms parsing it (the d57 freeze report,
+ * item 4). A picture becomes a stand-in of the same type, so whatever counts them
+ * (the context card) still counts them, with how big it was; the request itself
+ * is never touched.
+ */
+export function withoutPictureData(
+  messages: ReadonlyArray<Record<string, unknown>>,
+): Array<Record<string, unknown>> {
+  return messages.map((m) => {
+    const content = m.content;
+    if (!Array.isArray(content) || !content.some((p) => inlinePicture(p) !== null)) return m;
+    return {
+      ...m,
+      content: content.map((p) => {
+        const url = inlinePicture(p);
+        return url === null
+          ? p
+          : { type: 'image_url', image_url: { url: '' }, left_out_bytes: url.length };
+      }),
+    };
+  });
 }
 
 /** An mtime-cached reader for the sampling-override file (main rewrites it). */

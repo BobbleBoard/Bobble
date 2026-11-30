@@ -170,6 +170,23 @@ export function QuickPanelPanel() {
             ]}
           />
         </SettingRow>
+        <SettingRow
+          label="Send what is on screen"
+          hint="Your first question each time the panel opens takes a picture of the screen and the name of the app in front along, so you can just ask. Bobble's own windows are left out, it stays on this Mac, and it only goes when a model that can see is there."
+        >
+          <SegmentedControl
+            aria-label="Send what is on screen"
+            data-testid="settings-quick-screen"
+            value={quick.screenByDefault ? 'on' : 'off'}
+            onValueChange={(v) =>
+              void update({ quickPanel: { ...quick, screenByDefault: v === 'on' } })
+            }
+            options={[
+              { value: 'on', label: 'On' },
+              { value: 'off', label: 'Off' },
+            ]}
+          />
+        </SettingRow>
         <SettingRow label="Close when you click elsewhere" hint="A pinned panel always stays open.">
           <SegmentedControl
             aria-label="Close when you click elsewhere"

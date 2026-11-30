@@ -36,10 +36,12 @@ import {
 import {
   type ClipboardEvent,
   Fragment,
+  memo,
   type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -77,6 +79,7 @@ import { corpChatView, corpWorkingLabel } from './corp/corp-thread-view';
 import { ThreadStatusIndicator } from './HarnessStatus';
 import { HeldSendCard } from './HeldSendCard';
 import { HistoryPole } from './HistoryPole';
+import { useHarnessStatus } from './harness-status';
 import { effectiveToolName } from './long-job';
 import { MedicalNotice } from './MedicalNotice';
 import { MessageErrorBoundary } from './MessageErrorBoundary';
@@ -243,6 +246,38 @@ function plausibleTps(tps: number | undefined): number | undefined {
  */
 const readerPlaces = new Map<string, number | null>();
 
+/** Identity tokens for the row signatures: the same object, the same number. */
+const tokens = new WeakMap<object, number>();
+let nextToken = 1;
+function token(o: object | null | undefined): number {
+  if (o === null || o === undefined) return 0;
+  let t = tokens.get(o);
+  if (t === undefined) {
+    t = nextToken++;
+    tokens.set(o, t);
+  }
+  return t;
+}
+
+/**
+ * A ROW THAT CANNOT CHANGE IS NOT DRAWN AGAIN.
+ *
+ * MEASURED 2026-11-29 (stream-render-probe, the b14-l chat: 630 messages): a reply
+ * streaming 400 deltas kept the renderer's main thread 98% busy and pushed frames to
+ * 25 ms at p95; the same stream with two messages of history, 38% and 10 ms. Every
+ * delta is a new messages array, the thread re-ran this loop for every row, and each
+ * past reply recomputed its stats, its plain text and its Markdown (freeze report
+ * d57 item 5). A row before the latest exchange is drawn from `build` only when its
+ * `sig` — its own messages, the results of its calls, its cards, its edit and branch
+ * state, and the few thread-wide inputs every row reads — has changed.
+ */
+const FrozenRow = memo(
+  function FrozenRow({ build }: { sig: string; build: () => ReactNode }): ReactNode {
+    return build();
+  },
+  (a, b) => a.sig === b.sig,
+);
+
 export function ChatThread() {
   const messages = usePiStore((s) => s.messages);
   const queuedSends = usePiStore((s) => s.queuedSends);
@@ -309,6 +344,10 @@ export function ChatThread() {
   }, [canvasController, corpTaskId]);
   const chatKey = usePiStore((s) => s.session?.sessionFile ?? UNSAVED_CHAT);
   const presented = usePresentStore((st) => presentedFor(st, chatKey));
+  /* The chat's workspace: a message names what it brought inside it
+     (`attachments/fox.png`), and the cards open the file there. */
+  const sessionCwd = usePiStore((s) => s.session?.cwd ?? null);
+  const workspace = useHarnessStatus()?.workspaceRoot ?? sessionCwd;
 
   const [editingId, setEditingId] = useState<string | null>(null);
   /*
@@ -336,7 +375,7 @@ export function ChatThread() {
    * card says so rather than the picture vanishing without a word.
    */
   const beginEdit = (message: { id: string; text: string; agentText?: string }): void => {
-    const split = splitAttachedFiles(message.agentText ?? message.text);
+    const split = splitAttachedFiles(message.agentText ?? message.text, workspace);
     setEditFiles([
       ...split.refs.map(
         (r): EditAttachment => ({
@@ -571,7 +610,7 @@ export function ChatThread() {
     for (let i = idx - 1; i >= 0; i--) {
       const m = messages[i];
       if (m?.kind !== 'user') continue;
-      const refill = refillFrom(m);
+      const refill = refillFrom(m, workspace);
       const live = usePiStore.getState();
       setRewindProblem(null);
       setRewindAsk({
@@ -595,7 +634,7 @@ export function ChatThread() {
       return;
     }
     // Read before the cut: the message leaves the thread with the rewind.
-    const refill = refillFrom(message);
+    const refill = refillFrom(message, workspace);
     setRewinding(true);
     const out = await rewindToMessage(message.id);
     setRewinding(false);
@@ -625,7 +664,7 @@ export function ChatThread() {
     if (id === null) return;
     // The bubble shows the typed text; pi receives it with the (possibly
     // edited) attachments folded back in — see forkAndReprompt's `agentMessage`.
-    const body = buildAgentMessage(text, files);
+    const body = buildAgentMessage(text, files, [], workspace);
     // Saving an edit sends it: follow the new reply like any other send.
     followToLatest();
     void forkAndReprompt(id, text, body === text ? undefined : body);
@@ -1055,6 +1094,65 @@ export function ChatThread() {
     }
   }
 
+  /* Handlers a frozen row keeps from the render that drew it: through these, a click
+     on an old row still acts on the thread as it is NOW (askRewind counts the messages
+     after it; retryFrom finds the question before it). */
+  const handlers = useRef({ askRewind, retryFrom, beginEdit });
+  handlers.current = { askRewind, retryFrom, beginEdit };
+  const stable = useMemo(
+    () => ({
+      askRewind: (id: string) => handlers.current.askRewind(id),
+      retryFrom: (id: string) => handlers.current.retryFrom(id),
+      beginEdit: (m: Parameters<typeof beginEdit>[0]) => handlers.current.beginEdit(m),
+    }),
+    [],
+  );
+  /* Rows from the latest question on, and the live one, are drawn every render. */
+  const renderEpoch = useRef(0);
+  renderEpoch.current += 1;
+  const latestUserIndex = items.findLastIndex((i) => i.kind === 'user');
+  const freezeBelow = Math.min(
+    items.length - 2,
+    latestUserIndex === -1 ? items.length : latestUserIndex,
+  );
+  const threadWide = [
+    Math.round(tps ?? 0),
+    usePiStore.getState().agent.compactedAt ?? '',
+    readingId ?? '',
+    workspace ?? '',
+    token(threadSlotDefs),
+    token(runningToolCalls),
+    token(canvasController),
+    editingId ?? '',
+    token(editFiles),
+    checklistItemIndex,
+  ].join('|');
+  const rowSig = (item: (typeof items)[number], itemIndex: number): string => {
+    if (itemIndex >= freezeBelow || itemIndex === liveItemIndex) {
+      return `live:${renderEpoch.current}`;
+    }
+    const id = threadItemId(item);
+    const cards = (presentedByAnchor.get(id) ?? []).map(token).join('.');
+    let own: string;
+    if (item.kind === 'assistant') {
+      own = item.group
+        .map((m) => {
+          const results = m.blocks
+            .filter((b) => b.type === 'toolCall')
+            .map((b) => token(resultByCallId.get(`${m.id}:${b.id}`) ?? resultByCallId.get(b.id)))
+            .join(',');
+          return `${token(m)}[${results}]`;
+        })
+        .join(';');
+    } else if (item.kind === 'user') {
+      const g = branches[userOrdinalById.get(item.message.id) ?? -1];
+      own = `${token(item.message)}/${g?.active ?? ''}-${g?.files.length ?? ''}`;
+    } else {
+      own = String(token(item.message));
+    }
+    return `${id}|${own}|${cards}|${itemIndex === checklistItemIndex ? 'c' : ''}|${threadWide}`;
+  };
+
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       {/* The plan's checklist is not pinned up here any more: it stands just above
@@ -1099,181 +1197,186 @@ export function ChatThread() {
           ) : null}
 
           {items.map((item, itemIndex) => {
-            /*
-             * A PRESENTED ARTEFACT STAYS WHERE IT WAS HANDED OVER.
-             *
-             * The user: "file presentation cards seem pinned to the bottom of the
-             * chat for some time instead of staying at the position they were
-             * created at." Every card ever presented used to render as one block
-             * after the last message, so the picture from your first question was
-             * still hovering over the composer three questions later. Each record
-             * carries the message it followed (present-store's `afterMessageId`),
-             * and the card is drawn there; anything whose anchor is not in this
-             * thread still falls to the foot, which is where it used to live.
-             */
-            const anchored = presentedByAnchor.get(threadItemId(item));
-            const turn =
-              item.kind === 'assistant' && anchored !== undefined
-                ? attributeTurn(item.group, anchored)
-                : null;
-            // Only what no call in the turn accounts for still hangs after it.
-            const cards = turn !== null ? turn.loose : anchored;
-            const node = ((): ReactNode => {
-              if (item.kind === 'notice') {
-                /* The harness saying something the user needs — a model too small
+            const build = (): ReactNode => {
+              /*
+               * A PRESENTED ARTEFACT STAYS WHERE IT WAS HANDED OVER.
+               *
+               * The user: "file presentation cards seem pinned to the bottom of the
+               * chat for some time instead of staying at the position they were
+               * created at." Every card ever presented used to render as one block
+               * after the last message, so the picture from your first question was
+               * still hovering over the composer three questions later. Each record
+               * carries the message it followed (present-store's `afterMessageId`),
+               * and the card is drawn there; anything whose anchor is not in this
+               * thread still falls to the foot, which is where it used to live.
+               */
+              const anchored = presentedByAnchor.get(threadItemId(item));
+              const turn =
+                item.kind === 'assistant' && anchored !== undefined
+                  ? attributeTurn(item.group, anchored)
+                  : null;
+              // Only what no call in the turn accounts for still hangs after it.
+              const cards = turn !== null ? turn.loose : anchored;
+              const node = ((): ReactNode => {
+                if (item.kind === 'notice') {
+                  /* The harness saying something the user needs — a model too small
                  for the work it just reached for, a failed verify, a loop-guard
                  steer. It sits with the turn it describes rather than sliding
                  past as a toast. */
-                return (
-                  <div key={item.message.id} className="pd-notice" data-testid="chat-notice">
-                    <IconWarning size={14} className="pd-notice-icon" />
-                    <span>{item.message.text}</span>
-                  </div>
-                );
-              }
-              if (item.kind === 'user') {
-                const message = item.message;
-                /* Resume's own message is not something the person said: a quiet
-                   line where the turn picked up again (state/session-stopped.ts). */
-                if (isResumePrompt(message.text)) {
                   return (
-                    <div
-                      key={message.id}
-                      className="pd-resumed-line"
-                      data-user-turn={message.id}
-                      data-testid="resumed-line"
-                    >
-                      <span>Resumed</span>
+                    <div key={item.message.id} className="pd-notice" data-testid="chat-notice">
+                      <IconWarning size={14} className="pd-notice-icon" />
+                      <span>{item.message.text}</span>
                     </div>
                   );
                 }
-                const ordinal = userOrdinalById.get(message.id) ?? -1;
-                const group = branches[ordinal];
-                // A message with alternates shows a persistent ‹ n / m › switcher
-                // beneath its bubble (kept out of the hover-only action bar so the
-                // alternates are always discoverable).
-                const switcher =
-                  group !== undefined && group.files.length > 1 ? (
-                    <div className="flex justify-end">
-                      <BranchSwitcher
-                        data-testid="branch-switcher"
-                        index={group.active}
-                        total={group.files.length}
-                        onPrev={() => void switchBranch(ordinal, group.active - 1)}
-                        onNext={() => void switchBranch(ordinal, group.active + 1)}
-                      />
-                    </div>
-                  ) : null;
+                if (item.kind === 'user') {
+                  const message = item.message;
+                  /* Resume's own message is not something the person said: a quiet
+                   line where the turn picked up again (state/session-stopped.ts). */
+                  if (isResumePrompt(message.text)) {
+                    return (
+                      <div
+                        key={message.id}
+                        className="pd-resumed-line"
+                        data-user-turn={message.id}
+                        data-testid="resumed-line"
+                      >
+                        <span>Resumed</span>
+                      </div>
+                    );
+                  }
+                  const ordinal = userOrdinalById.get(message.id) ?? -1;
+                  const group = branches[ordinal];
+                  // A message with alternates shows a persistent ‹ n / m › switcher
+                  // beneath its bubble (kept out of the hover-only action bar so the
+                  // alternates are always discoverable).
+                  const switcher =
+                    group !== undefined && group.files.length > 1 ? (
+                      <div className="flex justify-end">
+                        <BranchSwitcher
+                          data-testid="branch-switcher"
+                          index={group.active}
+                          total={group.files.length}
+                          onPrev={() => void switchBranch(ordinal, group.active - 1)}
+                          onNext={() => void switchBranch(ordinal, group.active + 1)}
+                        />
+                      </div>
+                    ) : null;
 
-                // Inline edit mode: the bubble becomes an editable textarea (#A9).
-                if (editingId === message.id) {
+                  // Inline edit mode: the bubble becomes an editable textarea (#A9).
+                  if (editingId === message.id) {
+                    return (
+                      <div
+                        key={message.id}
+                        className="flex flex-col gap-1"
+                        data-user-turn={message.id}
+                      >
+                        <EditableMessage
+                          data-testid="editing-message"
+                          // The TYPED text, without the folded attachments — those
+                          // are cards above the field, not prose to edit around.
+                          value={splitAttachedFiles(message.agentText ?? message.text).text}
+                          editing
+                          onSave={saveEdit}
+                          onCancel={() => {
+                            setEditingId(null);
+                            setEditFiles([]);
+                          }}
+                          onAddFiles={() => editFileInput.current?.click()}
+                          onPaste={onEditPaste}
+                          attachments={
+                            editFiles.length > 0
+                              ? editFiles.map((f) => {
+                                  const remove = () =>
+                                    setEditFiles((prev) => prev.filter((x) => x.id !== f.id));
+                                  /* The composer's own cards (D33: "pastes, files and
+                                   such appear all the same as the regular composer
+                                   in there"): a paste as its paste card, a text
+                                   file, a file, a folder and a picture as the
+                                   composer's chips. */
+                                  return f.kind === 'quote' ? (
+                                    <QuoteCard key={f.id} text={f.text} onRemove={remove} />
+                                  ) : f.kind === 'text' && f.pasted === true ? (
+                                    <AttachedFileCard
+                                      key={f.id}
+                                      name={f.name}
+                                      text={f.text}
+                                      onRemove={remove}
+                                    />
+                                  ) : f.kind === 'text' ? (
+                                    <AttachmentCard
+                                      key={f.id}
+                                      name={f.name}
+                                      kind="text"
+                                      text={f.text}
+                                      {...(f.path !== undefined ? { path: f.path } : {})}
+                                      onRemove={remove}
+                                    />
+                                  ) : (
+                                    <AttachmentCard
+                                      key={f.id}
+                                      name={f.name}
+                                      kind={
+                                        f.kind === 'folder'
+                                          ? 'folder'
+                                          : isImageFile({ name: f.name, type: '', size: 0 })
+                                            ? 'image'
+                                            : 'file'
+                                      }
+                                      path={f.path}
+                                      {...(f.bytes !== undefined
+                                        ? { bytes: f.bytes }
+                                        : { detail: editDetail(f) })}
+                                      onRemove={remove}
+                                    />
+                                  );
+                                })
+                              : undefined
+                          }
+                        />
+                        {switcher}
+                      </div>
+                    );
+                  }
+                  /*
+                   * THE PASTE CARD SURVIVES THE ROUND TRIP.
+                   *
+                   * The user: "pasted content shows literally as 'pasted content' rather
+                   * than the already-designed paste card." Live, the bubble echoes
+                   * only what was typed — but pi's copy of the message carries the
+                   * attachments folded in as fenced blocks, and a chat REOPENED from
+                   * its session file rebuilds its bubbles from that. So the card was
+                   * right until you came back to the chat, and then it was a wall of
+                   * "Attached file `pasted content`: ```". Unfolding here puts the
+                   * cards back wherever the bubble came from.
+                   */
+                  // pi's copy carries the fold; the visible text does not. Reading
+                  // `agentText` first makes a live bubble and a reloaded one show
+                  // the same cards (see UserMsg.agentText).
+                  const attached = splitAttachedFiles(message.agentText ?? message.text, workspace);
+                  /*
+                   * WHICH FILE EACH PICTURE IS. The message names its pictures in
+                   * the order it sent their pixels, so the n-th line is the n-th
+                   * picture — trusted only when the two counts agree (a picture
+                   * whose pixels could not be saved has no line). Unpaired, a
+                   * click still opens it: its pixels are saved then.
+                   */
+                  const pixels = message.images ?? [];
+                  const picturePaths =
+                    attached.images.length === pixels.length
+                      ? attached.images.map((r) => r.path)
+                      : [];
                   return (
+                    /* `data-user-turn` marks the thread's landmarks for the
+                     history pole — the one place that knows where each question
+                     is on the page. See history-pole.ts. */
                     <div
                       key={message.id}
                       className="flex flex-col gap-1"
                       data-user-turn={message.id}
                     >
-                      <EditableMessage
-                        data-testid="editing-message"
-                        // The TYPED text, without the folded attachments — those
-                        // are cards above the field, not prose to edit around.
-                        value={splitAttachedFiles(message.agentText ?? message.text).text}
-                        editing
-                        onSave={saveEdit}
-                        onCancel={() => {
-                          setEditingId(null);
-                          setEditFiles([]);
-                        }}
-                        onAddFiles={() => editFileInput.current?.click()}
-                        onPaste={onEditPaste}
-                        attachments={
-                          editFiles.length > 0
-                            ? editFiles.map((f) => {
-                                const remove = () =>
-                                  setEditFiles((prev) => prev.filter((x) => x.id !== f.id));
-                                /* The composer's own cards (D33: "pastes, files and
-                                   such appear all the same as the regular composer
-                                   in there"): a paste as its paste card, a text
-                                   file, a file, a folder and a picture as the
-                                   composer's chips. */
-                                return f.kind === 'quote' ? (
-                                  <QuoteCard key={f.id} text={f.text} onRemove={remove} />
-                                ) : f.kind === 'text' && f.pasted === true ? (
-                                  <AttachedFileCard
-                                    key={f.id}
-                                    name={f.name}
-                                    text={f.text}
-                                    onRemove={remove}
-                                  />
-                                ) : f.kind === 'text' ? (
-                                  <AttachmentCard
-                                    key={f.id}
-                                    name={f.name}
-                                    kind="text"
-                                    text={f.text}
-                                    {...(f.path !== undefined ? { path: f.path } : {})}
-                                    onRemove={remove}
-                                  />
-                                ) : (
-                                  <AttachmentCard
-                                    key={f.id}
-                                    name={f.name}
-                                    kind={
-                                      f.kind === 'folder'
-                                        ? 'folder'
-                                        : isImageFile({ name: f.name, type: '', size: 0 })
-                                          ? 'image'
-                                          : 'file'
-                                    }
-                                    path={f.path}
-                                    {...(f.bytes !== undefined
-                                      ? { bytes: f.bytes }
-                                      : { detail: editDetail(f) })}
-                                    onRemove={remove}
-                                  />
-                                );
-                              })
-                            : undefined
-                        }
-                      />
-                      {switcher}
-                    </div>
-                  );
-                }
-                /*
-                 * THE PASTE CARD SURVIVES THE ROUND TRIP.
-                 *
-                 * The user: "pasted content shows literally as 'pasted content' rather
-                 * than the already-designed paste card." Live, the bubble echoes
-                 * only what was typed — but pi's copy of the message carries the
-                 * attachments folded in as fenced blocks, and a chat REOPENED from
-                 * its session file rebuilds its bubbles from that. So the card was
-                 * right until you came back to the chat, and then it was a wall of
-                 * "Attached file `pasted content`: ```". Unfolding here puts the
-                 * cards back wherever the bubble came from.
-                 */
-                // pi's copy carries the fold; the visible text does not. Reading
-                // `agentText` first makes a live bubble and a reloaded one show
-                // the same cards (see UserMsg.agentText).
-                const attached = splitAttachedFiles(message.agentText ?? message.text);
-                /*
-                 * WHICH FILE EACH PICTURE IS. The message names its pictures in
-                 * the order it sent their pixels, so the n-th line is the n-th
-                 * picture — trusted only when the two counts agree (a picture
-                 * whose pixels could not be saved has no line). Unpaired, a
-                 * click still opens it: its pixels are saved then.
-                 */
-                const pixels = message.images ?? [];
-                const picturePaths =
-                  attached.images.length === pixels.length
-                    ? attached.images.map((r) => r.path)
-                    : [];
-                return (
-                  /* `data-user-turn` marks the thread's landmarks for the
-                     history pole — the one place that knows where each question
-                     is on the page. See history-pole.ts. */
-                  <div key={message.id} className="flex flex-col gap-1" data-user-turn={message.id}>
-                    {/*
+                      {/*
                       WHAT YOU BROUGHT IS NOT WHAT YOU SAID.
                       A pasted block, a dropped file and a pinned image sit
                       BESIDE the message, not inside its bubble. The user:
@@ -1284,19 +1387,19 @@ export function ChatThread() {
                       mention is the exception and always was: it is part of the
                       sentence, so it stays in the sentence.
                     */}
-                    {message.images !== undefined && message.images.length > 0 ? (
-                      <div className="flex flex-col items-end gap-2">
-                        <div className="flex flex-wrap justify-end gap-2">
-                          {pixels.map((src, i) => {
-                            const at = picturePaths[i];
-                            return at !== undefined ? (
-                              <UserImage key={src} src={src} path={at} name={baseName(at)} />
-                            ) : (
-                              <UserImage key={src} src={src} />
-                            );
-                          })}
-                        </div>
-                        {/*
+                      {message.images !== undefined && message.images.length > 0 ? (
+                        <div className="flex flex-col items-end gap-2">
+                          <div className="flex flex-wrap justify-end gap-2">
+                            {pixels.map((src, i) => {
+                              const at = picturePaths[i];
+                              return at !== undefined ? (
+                                <UserImage key={src} src={src} path={at} name={baseName(at)} />
+                              ) : (
+                                <UserImage key={src} src={src} />
+                              );
+                            })}
+                          </div>
+                          {/*
                           WORDS, NOT ONLY A COLOURED MARK. The tester: "a
                           coloured mark whose meaning I have to be taught is
                           the 'No project' chip all over again — right
@@ -1305,215 +1408,225 @@ export function ChatThread() {
                           this says what it means, permanently, under the
                           message it belongs to.
                         */}
-                        <BlindImageNote />
-                      </div>
-                    ) : null}
-                    {attached.files.length + attached.refs.length + attached.quotes.length > 0 ? (
-                      <div
-                        className="pd-attach-row flex flex-wrap justify-end gap-2"
-                        data-testid="user-attachments"
-                      >
-                        {attached.quotes.map((q, i) => (
-                          // biome-ignore lint/suspicious/noArrayIndexKey: a sent message's quotes never change
-                          <QuoteCard key={`quote:${i}`} text={q} />
-                        ))}
-                        {attached.refs.map((r) => (
-                          <AttachmentCard
-                            key={r.id}
-                            kind={r.kind}
-                            name={r.name}
-                            path={r.path}
-                            {...(r.detail !== undefined ? { detail: r.detail } : {})}
-                          />
-                        ))}
-                        {(() => {
-                          const stillReading = sentAttachmentsPrefilling({
-                            files: attached.files,
-                            isLatestTurn: message.id === latestUserId,
-                            awaitingReply,
-                            turnPrefilling,
-                          });
-                          return attached.files.map((f) => (
-                            <AttachedFileCard
-                              key={f.id}
-                              name={f.name}
-                              text={f.text}
-                              prefilling={stillReading.has(f.id)}
+                          <BlindImageNote />
+                        </div>
+                      ) : null}
+                      {attached.files.length + attached.refs.length + attached.quotes.length > 0 ? (
+                        <div
+                          className="pd-attach-row flex flex-wrap justify-end gap-2"
+                          data-testid="user-attachments"
+                        >
+                          {attached.quotes.map((q, i) => (
+                            // biome-ignore lint/suspicious/noArrayIndexKey: a sent message's quotes never change
+                            <QuoteCard key={`quote:${i}`} text={q} />
+                          ))}
+                          {attached.refs.map((r) => (
+                            <AttachmentCard
+                              key={r.id}
+                              kind={r.kind}
+                              name={r.name}
+                              path={r.path}
+                              {...(r.detail !== undefined ? { detail: r.detail } : {})}
                             />
-                          ));
-                        })()}
-                      </div>
-                    ) : null}
-                    {/*
+                          ))}
+                          {(() => {
+                            const stillReading = sentAttachmentsPrefilling({
+                              files: attached.files,
+                              isLatestTurn: message.id === latestUserId,
+                              awaitingReply,
+                              turnPrefilling,
+                            });
+                            return attached.files.map((f) => (
+                              <AttachedFileCard
+                                key={f.id}
+                                name={f.name}
+                                text={f.text}
+                                prefilling={stillReading.has(f.id)}
+                              />
+                            ));
+                          })()}
+                        </div>
+                      ) : null}
+                      {/*
                       An attachment sent with nothing typed still needs its copy
                       and edit controls, so the row is rendered either way — but
                       with no bubble drawn around an empty string.
                     */}
+                      <MessageRow
+                        kind={attached.text.length > 0 ? 'user' : 'assistant'}
+                        actions={
+                          <MessageActions
+                            onCopy={() => copyText(message.text)}
+                            onEdit={() => stable.beginEdit(message)}
+                            {...(message.timestamp > 0 ? { timestamp: message.timestamp } : {})}
+                            timePlacement="start"
+                          />
+                        }
+                        className={attached.text.length > 0 ? undefined : 'items-end'}
+                      >
+                        {attached.text.length > 0 ? <ClampedText text={attached.text} /> : null}
+                      </MessageRow>
+                      {switcher}
+                      <MedicalNotice text={message.text} />
+                    </div>
+                  );
+                }
+
+                if (item.kind === 'assistant') {
+                  const group = item.group;
+                  const first = group[0];
+                  if (first === undefined) return null;
+                  const _totalTokens = [...group].reverse().find((m) => m.usage !== undefined)
+                    ?.usage?.totalTokens;
+                  const streaming = group.some((m) => m.isStreaming === true);
+                  // Pre-first-token: an EMPTY streaming assistant would render a bare row
+                  // with the copy/retry (+tps) action bar next to the processing ring
+                  // (The user: no copy/tps bar by the ring). Skip it — the ProcessingRing IS
+                  // this phase; the real row appears the moment a token lands.
+                  const groupHasContent = group.some(
+                    (m) =>
+                      m.kind === 'assistant' &&
+                      m.blocks.some((b) =>
+                        b.type === 'text'
+                          ? b.text.length > 0
+                          : b.type === 'thinking'
+                            ? b.thinking.length > 0
+                            : true,
+                      ),
+                  );
+                  if (!groupHasContent && streaming) return null;
+                  return (
                     <MessageRow
-                      kind={attached.text.length > 0 ? 'user' : 'assistant'}
+                      key={first.id}
+                      kind="assistant"
                       actions={
                         <MessageActions
-                          onCopy={() => copyText(message.text)}
-                          onEdit={() => beginEdit(message)}
-                          {...(message.timestamp > 0 ? { timestamp: message.timestamp } : {})}
-                          timePlacement="start"
-                        />
-                      }
-                      className={attached.text.length > 0 ? undefined : 'items-end'}
-                    >
-                      {attached.text.length > 0 ? <ClampedText text={attached.text} /> : null}
-                    </MessageRow>
-                    {switcher}
-                    <MedicalNotice text={message.text} />
-                  </div>
-                );
-              }
-
-              if (item.kind === 'assistant') {
-                const group = item.group;
-                const first = group[0];
-                if (first === undefined) return null;
-                const _totalTokens = [...group].reverse().find((m) => m.usage !== undefined)
-                  ?.usage?.totalTokens;
-                const streaming = group.some((m) => m.isStreaming === true);
-                // Pre-first-token: an EMPTY streaming assistant would render a bare row
-                // with the copy/retry (+tps) action bar next to the processing ring
-                // (The user: no copy/tps bar by the ring). Skip it — the ProcessingRing IS
-                // this phase; the real row appears the moment a token lands.
-                const groupHasContent = group.some(
-                  (m) =>
-                    m.kind === 'assistant' &&
-                    m.blocks.some((b) =>
-                      b.type === 'text'
-                        ? b.text.length > 0
-                        : b.type === 'thinking'
-                          ? b.thinking.length > 0
-                          : true,
-                    ),
-                );
-                if (!groupHasContent && streaming) return null;
-                return (
-                  <MessageRow
-                    key={first.id}
-                    kind="assistant"
-                    actions={
-                      <MessageActions
-                        onCopy={() => copyText(groupPlainText(group))}
-                        /* Read aloud and the time once the reply is written. */
-                        {...(!streaming && canReadAloud()
-                          ? {
-                              onReadAloud: () => toggleReadAloud(first.id, groupPlainText(group)),
-                              reading: readingId === first.id,
-                            }
-                          : {})}
-                        onRewind={() => askRewind(first.id)}
-                        {...(!streaming && replyTime(group) > 0
-                          ? { timestamp: replyTime(group) }
-                          : {})}
-                        /* No context chip. The user: "remove the context used one, just
+                          onCopy={() => copyText(groupPlainText(group))}
+                          /* Read aloud and the time once the reply is written. */
+                          {...(!streaming && canReadAloud()
+                            ? {
+                                onReadAloud: () => toggleReadAloud(first.id, groupPlainText(group)),
+                                reading: readingId === first.id,
+                              }
+                            : {})}
+                          onRewind={() => stable.askRewind(first.id)}
+                          {...(!streaming && replyTime(group) > 0
+                            ? { timestamp: replyTime(group) }
+                            : {})}
+                          /* No context chip. The user: "remove the context used one, just
                          keep the copy reload and toks/s". It was also the least
                          trustworthy number on the row — a whole-conversation
                          total rendered under every individual message. */
-                        /* WHAT THIS REPLY COST, behind an info button (D50, the user
+                          /* WHAT THIS REPLY COST, behind an info button (D50, the user
                            2026-11-27: "remove tok/s in favor of an info button that
                            shows on hover some info"): prefill and decode speed, time
                            per step and in all, tokens, compactions — measured from
                            this reply's own steps (reply-speed.ts). */
-                        {...(streaming
-                          ? {}
-                          : {
-                              stats: replyStatRows({
-                                ...replyStats(group, {
-                                  startAt: precedingUserAt(items, itemIndex),
-                                  resultAt: (id) => resultByCallId.get(id)?.timestamp,
-                                  compactedAt: usePiStore.getState().agent.compactedAt,
+                          {...(streaming
+                            ? {}
+                            : {
+                                stats: replyStatRows({
+                                  ...replyStats(group, {
+                                    startAt: precedingUserAt(items, itemIndex),
+                                    resultAt: (id) => resultByCallId.get(id)?.timestamp,
+                                    compactedAt: usePiStore.getState().agent.compactedAt,
+                                  }),
+                                  // The decode figure keeps its sanity bound.
+                                  decodeTps: plausibleTps(replyTokensPerSecond(group)),
                                 }),
-                                // The decode figure keeps its sanity bound.
-                                decodeTps: plausibleTps(replyTokensPerSecond(group)),
-                              }),
-                            })}
-                      />
-                    }
-                  >
-                    <MessageErrorBoundary fallbackText={groupPlainText(group)}>
-                      <AssistantGroup
-                        group={group}
-                        resultByCallId={resultByCallId}
-                        runningToolCalls={runningToolCalls}
-                        tps={streaming ? undefined : tps}
-                        {...(itemIndex === liveItemIndex ? { live: true } : {})}
-                        {...(itemIndex === checklistItemIndex ? { checklist: true } : {})}
-                        {...(turn !== null && turn.byCall.size > 0
-                          ? { recordsByCall: turn.byCall }
-                          : {})}
-                        renderRecord={renderRecord}
-                        onRetry={() => retryFrom(first.id)}
-                        onBackgroundCall={backgroundCall}
-                        /* Its loose cards stand in its own foot (nothing below
+                              })}
+                        />
+                      }
+                    >
+                      <MessageErrorBoundary fallbackText={groupPlainText(group)}>
+                        <AssistantGroup
+                          group={group}
+                          resultByCallId={resultByCallId}
+                          runningToolCalls={runningToolCalls}
+                          tps={streaming ? undefined : tps}
+                          {...(itemIndex === liveItemIndex ? { live: true } : {})}
+                          {...(itemIndex === checklistItemIndex ? { checklist: true } : {})}
+                          {...(turn !== null && turn.byCall.size > 0
+                            ? { recordsByCall: turn.byCall }
+                            : {})}
+                          renderRecord={renderRecord}
+                          onRetry={() => stable.retryFrom(first.id)}
+                          onBackgroundCall={backgroundCall}
+                          /* Its loose cards stand in its own foot (nothing below
                            the live chain — AssistantGroup). */
-                        {...(cards !== undefined && cards.length > 0
-                          ? { loose: renderPresented(cards) }
-                          : {})}
-                      />
-                    </MessageErrorBoundary>
-                  </MessageRow>
-                );
-              }
+                          {...(cards !== undefined && cards.length > 0
+                            ? { loose: renderPresented(cards) }
+                            : {})}
+                        />
+                      </MessageErrorBoundary>
+                    </MessageRow>
+                  );
+                }
 
-              if (item.kind === 'bash') {
+                if (item.kind === 'bash') {
+                  const message = item.message;
+                  return (
+                    <ActivityRow
+                      key={message.id}
+                      icon={<IconTerminal size={14} />}
+                      label={`! ${message.command}`}
+                    >
+                      <pre className="whitespace-pre-wrap pt-1 text-code text-text-secondary">
+                        {message.output || '(no output)'}
+                      </pre>
+                    </ActivityRow>
+                  );
+                }
+
+                // Orphan tool result (rehydrated with no matching assistant block).
                 const message = item.message;
                 return (
                   <ActivityRow
                     key={message.id}
                     icon={<IconTerminal size={14} />}
-                    label={`! ${message.command}`}
+                    label={message.toolName}
                   >
-                    <pre className="whitespace-pre-wrap pt-1 text-code text-text-secondary">
-                      {message.output || '(no output)'}
+                    <pre className="whitespace-pre-wrap break-words pt-1 text-code text-text-secondary">
+                      {message.text || '(no output)'}
                     </pre>
                   </ActivityRow>
                 );
-              }
-
-              // Orphan tool result (rehydrated with no matching assistant block).
-              const message = item.message;
+              })();
+              // An assistant turn draws its own (AssistantGroup `loose`).
+              const hasPresented =
+                item.kind !== 'assistant' && cards !== undefined && cards.length > 0;
+              // Every registered feature slot, told which row it is under.
+              const featureSlots =
+                threadSlotDefs.length === 0
+                  ? null
+                  : threadSlotDefs.map((slot) => (
+                      <slot.Component
+                        key={`slot-${slot.id}`}
+                        kind={item.kind}
+                        anchorId={threadItemId(item)}
+                        messageIds={
+                          item.kind === 'assistant'
+                            ? item.group.map((m) => m.id)
+                            : [item.message.id]
+                        }
+                        isLast={itemIndex === items.length - 1}
+                      />
+                    ));
+              if (!hasPresented && featureSlots === null) return node;
               return (
-                <ActivityRow
-                  key={message.id}
-                  icon={<IconTerminal size={14} />}
-                  label={message.toolName}
-                >
-                  <pre className="whitespace-pre-wrap break-words pt-1 text-code text-text-secondary">
-                    {message.text || '(no output)'}
-                  </pre>
-                </ActivityRow>
+                <Fragment key={`anchored-${threadItemId(item)}`}>
+                  {node}
+                  {hasPresented ? renderPresented(cards) : null}
+                  {featureSlots}
+                </Fragment>
               );
-            })();
-            // An assistant turn draws its own (AssistantGroup `loose`).
-            const hasPresented =
-              item.kind !== 'assistant' && cards !== undefined && cards.length > 0;
-            // Every registered feature slot, told which row it is under.
-            const featureSlots =
-              threadSlotDefs.length === 0
-                ? null
-                : threadSlotDefs.map((slot) => (
-                    <slot.Component
-                      key={`slot-${slot.id}`}
-                      kind={item.kind}
-                      anchorId={threadItemId(item)}
-                      messageIds={
-                        item.kind === 'assistant' ? item.group.map((m) => m.id) : [item.message.id]
-                      }
-                      isLast={itemIndex === items.length - 1}
-                    />
-                  ));
-            if (!hasPresented && featureSlots === null) return node;
+            };
             return (
-              <Fragment key={`anchored-${threadItemId(item)}`}>
-                {node}
-                {hasPresented ? renderPresented(cards) : null}
-                {featureSlots}
-              </Fragment>
+              <FrozenRow
+                key={`row-${threadItemId(item)}`}
+                sig={rowSig(item, itemIndex)}
+                build={build}
+              />
             );
           })}
 

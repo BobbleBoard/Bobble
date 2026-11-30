@@ -145,6 +145,15 @@ export const COMPOSER_STYLES = ['tucked', 'outlined'] as const satisfies readonl
 export const MOTION_STYLES = ['snappy', 'standard'] as const satisfies readonly MotionStyle[];
 
 /**
+ * How big the whole interface is drawn — text, controls and spacing together, as
+ * the window's zoom (the user, 2026-11-29: "UI scale options in settings"). 1 is
+ * the size it was designed at. The main window only: the quick panel keeps its own
+ * measured frame.
+ */
+export const UI_SCALES = [0.9, 1, 1.1, 1.25] as const;
+export type UiScale = (typeof UI_SCALES)[number];
+
+/**
  * Preferred local inference engine (round-12 #4 — the Model Manager's "Prefer MLX
  * (experimental)" toggle). `llamacpp` = the default GGUF backend; `mlx` opts into
  * the Apple-Silicon MLX backend (its foundation lands in a later wave — this is
@@ -421,6 +430,8 @@ export interface DesktopSettings extends FeatureSettings {
   powerMode: PowerMode;
   /** How the interface moves (see {@link MotionStyle}). */
   motion: MotionStyle;
+  /** How big the interface is drawn (see {@link UI_SCALES}). */
+  uiScale: UiScale;
   /** How the chat's composer looks (see {@link ComposerStyle}). */
   composerStyle: ComposerStyle;
   /** How a working block tells its work (see {@link ChainView}). */
@@ -634,6 +645,7 @@ export interface DesktopSettingsPatch extends FeatureSettingsPatch {
   workMode?: WorkMode;
   powerMode?: PowerMode;
   motion?: MotionStyle;
+  uiScale?: UiScale;
   composerStyle?: ComposerStyle;
   chainView?: ChainView;
   promptStyle?: PromptStyle;

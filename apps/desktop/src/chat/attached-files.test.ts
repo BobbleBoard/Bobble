@@ -75,24 +75,40 @@ describe('splitAttachedFiles — everything named by path', () => {
     text: '# hi',
   };
 
+  /* The message names them in the chat's workspace (`attachments/…`); read back
+     with that workspace, they are the files the send put there. */
+  const WS = '/Users/j/Bobble/chat/workspace';
+  const placed = (p: string): string => `${WS}/attachments/${p.split('/').pop()}`;
+
   it('round-trips every kind, in order, with what was typed', () => {
     const body = buildAgentMessage('what first?', [FOX, NOTES, PDF, FOLDER, SHOT]);
-    const out = splitAttachedFiles(body);
+    const out = splitAttachedFiles(body, WS);
     expect(out.text).toBe('what first?');
-    expect(out.images.map((i) => i.path)).toEqual([FOX.path, SHOT.path]);
+    expect(out.images.map((i) => i.path)).toEqual([placed(FOX.path), placed(SHOT.path)]);
     expect(out.refs.map((r) => [r.kind, r.path, r.name, r.detail])).toEqual([
-      ['file', PDF.path, 'Q3 report.pdf', 'PDF, 2.3 MB'],
+      ['file', placed(PDF.path), 'Q3 report.pdf', 'PDF, 2.3 MB'],
       // A folder's name may end in brackets: its line never carries a description.
-      ['folder', FOLDER.path, 'drafts (old)', undefined],
+      ['folder', placed(FOLDER.path), 'drafts (old)', undefined],
     ]);
     expect(out.files).toEqual([
-      { id: '0:notes.md', name: 'notes.md', text: '# hi', path: '/Users/j/notes.md' },
+      { id: '0:notes.md', name: 'notes.md', text: '# hi', path: placed(NOTES.path) },
     ]);
+    // Without the workspace they stay as the message named them.
+    expect(splitAttachedFiles(body).images[0]?.path).toBe('attachments/fox (1).png');
+  });
+
+  it('still reads a message that named absolute paths', () => {
+    const body =
+      'Attached image: /Users/j/fox (1).png (PNG, 900 B)\nAttached folder: /Users/j/Desktop/drafts (old)\n\nhi';
+    const out = splitAttachedFiles(body, WS);
+    expect(out.images[0]?.path).toBe('/Users/j/fox (1).png');
+    expect(out.refs[0]?.path).toBe('/Users/j/Desktop/drafts (old)');
+    expect(out.text).toBe('hi');
   });
 
   it('reads a picture whose name has brackets of its own', () => {
-    const out = splitAttachedFiles(buildAgentMessage('', [FOX]));
-    expect(out.images[0]).toMatchObject({ path: '/Users/j/fox (1).png', detail: 'PNG, 900 B' });
+    const out = splitAttachedFiles(buildAgentMessage('', [FOX]), WS);
+    expect(out.images[0]).toMatchObject({ path: placed(FOX.path), detail: 'PNG, 900 B' });
     expect(out.text).toBe('');
   });
 
@@ -133,8 +149,8 @@ describe('splitAttachedFiles — everything named by path', () => {
       'how wide?',
       [PDF],
     )}`;
-    const out = splitAttachedFiles(body);
-    expect(out.refs.map((r) => r.path)).toEqual([PDF.path]);
+    const out = splitAttachedFiles(body, WS);
+    expect(out.refs.map((r) => r.path)).toEqual([placed(PDF.path)]);
     expect(out.text).toBe('how wide?');
     expect(messageSummary(body)).toBe('how wide?');
   });

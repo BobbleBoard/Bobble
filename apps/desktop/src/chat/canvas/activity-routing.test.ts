@@ -745,3 +745,29 @@ describe('detectActivity — a chained CLI line is its tool, never a terminal (t
     expect(stream.focus).toMatchObject({ kind: 'computer-use', label: 'mac snapshot' });
   });
 });
+
+describe('a call is read once, and again when it changes', () => {
+  /*
+   * The tab is decided on every change to the thread (a hundred a second while a
+   * reply streams), so each call's class is kept by the call. A kept class must
+   * never outlive the call it was read from.
+   */
+  it('reads a streamed line again as its arguments arrive', () => {
+    const typing = streamingCall('c1', 'bash', '{"command": "gi');
+    expect(detectActivity([assistant('a1', [typing])]).focus).toBeUndefined();
+    // The store replaces the block as the arguments arrive.
+    const typed = { ...typing, argsText: '{"command": "git sta' };
+    expect(detectActivity([assistant('a1', [typed])]).focus?.kind).toBe('terminal');
+    const done = call('c1', 'bash', { command: 'git status' });
+    const twice = [assistant('a1', [done])];
+    expect(detectActivity(twice)).toEqual(detectActivity(twice));
+  });
+
+  it('notices a block changed in place', () => {
+    const block = streamingCall('c1', 'bash', '{"command": "gi');
+    const thread = [assistant('a1', [block])];
+    expect(detectActivity(thread).focus).toBeUndefined();
+    block.argsText = '{"command": "browser navigate https://example.com"';
+    expect(detectActivity(thread).focus?.kind).toBe('browser');
+  });
+});

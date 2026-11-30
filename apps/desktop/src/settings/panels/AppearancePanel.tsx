@@ -15,6 +15,7 @@
 import { resolveCodeTheme } from '@bobble/code-themes';
 import { Input, SegmentedControl } from '@bobble/ui';
 import { useEffect, useRef, useState } from 'react';
+import { UI_SCALES } from '../../../electron/settings/settings-contract';
 import { useSettingsStore } from '../../state/settings-store';
 import { SettingRow, SettingSection } from '../parts';
 import { CodeThemePicker } from './code-theme/CodeThemePicker';
@@ -156,6 +157,32 @@ function ComposerStyleSection() {
 }
 
 /**
+ * THE SIZE OF EVERYTHING (settings `uiScale`; the user, 2026-11-29: "UI scale options
+ * in settings"): text, controls and spacing grow and shrink together, as the window's
+ * zoom — the same as ⌘+ and ⌘−, kept.
+ */
+function ScaleSection() {
+  const scale = useSettingsStore((st) => st.settings.uiScale);
+  const update = useSettingsStore((st) => st.update);
+  return (
+    <SettingSection description="How big Bobble draws everything: text, controls and the space between them.">
+      <SettingRow label="Size" hint="The main window. 100% is the size Bobble was designed at.">
+        <SegmentedControl
+          aria-label="Size"
+          data-testid="settings-ui-scale"
+          value={String(scale)}
+          onValueChange={(v) => {
+            const next = UI_SCALES.find((s) => String(s) === v);
+            if (next !== undefined) void update({ uiScale: next });
+          }}
+          options={UI_SCALES.map((s) => ({ value: String(s), label: `${Math.round(s * 100)}%` }))}
+        />
+      </SettingRow>
+    </SettingSection>
+  );
+}
+
+/**
  * HOW THE INTERFACE MOVES — the snappy trial's switch (settings-contract
  * MotionStyle; packages/ui styles/motion.css).
  */
@@ -248,6 +275,7 @@ export function AppearancePanel() {
         </SettingRow>
       </SettingSection>
 
+      <ScaleSection />
       <MotionSection />
       <ComposerStyleSection />
       <ChainViewSection />

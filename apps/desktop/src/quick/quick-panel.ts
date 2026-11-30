@@ -20,6 +20,7 @@ import {
   replacementText,
 } from '../../electron/quick/context';
 import type { QuickMainAction, QuickResult } from '../../electron/quick/quick-contract';
+import { currentVisionDecision } from '../state/local-model';
 import { newSession, sendPrompt, startPi, switchSession } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
 import { useSettingsStore } from '../state/settings-store';
@@ -189,6 +190,58 @@ function gateFor(contexts: readonly QuickContext[]): boolean {
   return true;
 }
 
+/** This opening's first question has gone (the screen and the app go with it, once). */
+let openingAsked = false;
+
+/** A picture already goes with the question: the person chose what to show. */
+function hasPicture(q: ReturnType<typeof useQuickStore.getState>): boolean {
+  return (
+    q.contexts.some(
+      (c) =>
+        c.kind === 'window' ||
+        c.kind === 'region' ||
+        c.kind === 'screen' ||
+        (c.kind === 'clipboard' && c.image !== undefined),
+    ) || q.attachments.some((a) => a.image !== undefined)
+  );
+}
+
+/**
+ * WHAT GOES WITH THE FIRST QUESTION OF AN OPENING, unasked (the user, 2026-11-29:
+ * "by default we need to just screenshot the whole screen and say the active app
+ * along with the user prompt and pick a model, (vision ideally), because if it says
+ * 'no vision available, choose different model' … that just shouldn't happen").
+ *
+ * The app in front, in words. The screen as the panel opened (main took it,
+ * `quick:summon-shot`) — taken here once, used or not, so a follow-up never sends
+ * it — and used only for a plain question (not an action on a selection, not a
+ * question FOR an app, not beside a picture the person chose) and only when a
+ * model can see it: one that already does, or one Bobble brings up to. When none
+ * can, the words go on their own; nothing asks the person to pick a model, which
+ * the panel has no way to do.
+ */
+async function openingExtras(
+  q: ReturnType<typeof useQuickStore.getState>,
+  action: QuickTextAction | undefined,
+): Promise<{ screen: QuickContext | null; frontApp?: string }> {
+  if (openingAsked) return { screen: null };
+  openingAsked = true;
+  const shot = await invoke('quick:summon-shot', undefined)
+    .then((r) => r.context)
+    .catch(() => null);
+  const acting = q.contexts.some((c) => c.kind === 'app');
+  const front = q.front !== null && q.front.isBobble !== true ? q.front.name : undefined;
+  const sees = (() => {
+    const d = currentVisionDecision().action;
+    return d === 'already-on' || d === 'relaunch';
+  })();
+  const useShot = shot !== null && action === undefined && !acting && !hasPicture(q) && sees;
+  return {
+    screen: useShot ? shot : null,
+    ...(front !== undefined && !acting ? { frontApp: front } : {}),
+  };
+}
+
 /**
  * Send what is in the panel. Returns false when there was nothing to send (or
  * a gate said no, which leaves a card saying why).
@@ -204,19 +257,22 @@ export async function sendFromPanel(text: string, action?: QuickTextAction): Pro
   });
   if (probe === null && dropped.length === 0) return false;
   if (!gateFor(q.contexts)) return false;
+  const opening = await openingExtras(q, action);
+  const contexts = opening.screen !== null ? [...q.contexts, opening.screen] : q.contexts;
   /*
    * Pictures get a file of their own first (~/Bobble/attachments, by content
    * hash, as a pasted picture does): the model can then hand one to a tool by
    * its path, and the thread opened in the main window draws it like a chat's.
    */
-  const imagePaths = await savePictures(q.contexts);
+  const imagePaths = await savePictures(contexts);
   const assembled =
     assembleQuickMessage({
       text,
-      contexts: q.contexts,
+      contexts,
       ...(action !== undefined ? { action } : {}),
       language: q.language,
       imagePaths,
+      ...(opening.frontApp !== undefined ? { frontApp: opening.frontApp } : {}),
     }) ?? probe;
   const display = assembled?.display ?? (text.trim() !== '' ? text.trim() : 'Have a look at this');
   const agentMessage = composeAgentMessage(
@@ -369,6 +425,8 @@ export function connectQuickPanel(): () => void {
       if (stale) void newThread();
       const frontChanged = q.front?.pid !== ev.front?.pid;
       lastThrough = false;
+      // A new opening: its first question takes the screen and the app along.
+      openingAsked = false;
       q.set({
         shown: true,
         summons: q.summons + 1,

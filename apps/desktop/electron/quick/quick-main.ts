@@ -337,6 +337,8 @@ const FADE_OUT_MS = 170;
 async function dismiss(reason: DismissReason): Promise<void> {
   if (!visible) return;
   visible = false;
+  // Put away: the opening's picture goes with it (the next opening takes its own).
+  summonShot = null;
   // The page fades the panel out, THEN the window goes: Esc, ✕, a click
   // outside and the hotkey again all leave the same way.
   send('quick:hidden', { reason });
@@ -367,6 +369,62 @@ async function dismiss(reason: DismissReason): Promise<void> {
       win.focus();
     }
   }
+}
+
+// ── the screen as the panel opened ──────────────────────────────────────────
+
+/*
+ * WHAT WAS ON SCREEN, WITH THE FIRST QUESTION (quick-panel-settings
+ * `screenByDefault`; the user, 2026-11-29: "by default we need to just screenshot
+ * the whole screen and say the active app along with the user prompt"). Taken as
+ * the panel opens — what the person was looking at when they asked — alongside the
+ * reads of the app in front, so the panel is not kept waiting for it; asked of the
+ * capturer at the model's own size, kept as it came, and encoded only if a
+ * question takes it (`quick:summon-shot`). Put away, the panel forgets it.
+ */
+let summonShot: Promise<{ image: NativeImage; display: string } | null> | null = null;
+/** Shots in flight: while one is, the panel keeps itself out of the picture. */
+let shooting = 0;
+/** The long edge the model's picture is capped at (imageDataUrl's own cap). */
+const SHOT_MAX_EDGE = 1600;
+
+function keepPanelOutOfShots(on: boolean): void {
+  if (panel === null || panel.isDestroyed() || background()) return;
+  try {
+    panel.setContentProtection(on);
+  } catch {
+    /* not supported here */
+  }
+}
+
+async function shootOpening(
+  display: Display,
+): Promise<{ image: NativeImage; display: string } | null> {
+  if (capture.grant() !== 'granted') return null;
+  shooting += 1;
+  keepPanelOutOfShots(true);
+  try {
+    const image = await capture.displayImage(geometry(display), SHOT_MAX_EDGE);
+    if (image === null || image.isEmpty()) return null;
+    return { image, display: display.label !== '' ? display.label : `Display ${display.id}` };
+  } catch {
+    return null;
+  } finally {
+    shooting -= 1;
+    if (shooting === 0) keepPanelOutOfShots(false);
+  }
+}
+
+/** A question never waits on the picture: by the time one is typed it is long taken. */
+const SHOT_WAIT_MS = 1500;
+
+/** The opening's picture, once: encoded now, then forgotten. */
+async function takeSummonShot(): Promise<QuickContext | null> {
+  const pending = summonShot;
+  summonShot = null;
+  const shot = pending === null ? null : await within(pending, SHOT_WAIT_MS, null);
+  if (shot === null) return null;
+  return { kind: 'screen', id: randomUUID(), display: shot.display, ...encode(shot.image) };
 }
 
 // ── summoning ───────────────────────────────────────────────────────────────
@@ -406,6 +464,11 @@ async function summonNow(action: QuickAction): Promise<void> {
   let selection: QuickContext | null = null;
   let selectionProblem: QuickProblem | undefined;
   if (!wasVisible) {
+    // The screen as it is, before the panel is over it (a question can take it).
+    summonShot =
+      settings.screenByDefault && (action === 'summon' || action === 'dictate')
+        ? shootOpening(displayUnderPointer())
+        : null;
     // What is in front, and what is selected in it — read while it still has
     // the keyboard. The icon is fetched alongside, never in the way.
     previous = await within(mac.frontApp(ownPids()), FRONT_READ_MS, null);
@@ -943,6 +1006,7 @@ const handlers: IpcHandlers<QuickInvokeMap> = {
       }));
     return { ok: true, windows };
   },
+  'quick:summon-shot': async () => ({ context: await takeSummonShot() }),
   'quick:read': (req) => readContext(req.kind),
   'quick:replace-selection': (req) => replaceSelection(req.text),
   'quick:copy': (req) => {

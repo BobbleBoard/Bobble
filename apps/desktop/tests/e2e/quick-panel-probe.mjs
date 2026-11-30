@@ -895,6 +895,112 @@ try {
   await debug('blur');
   record('unpinned, a click elsewhere puts it away', await waitShown(false));
 
+  // ── 11b. the screen and the app, unasked, with an opening's first question ─
+  // The user, 2026-11-29: "by default we need to just screenshot the whole screen
+  // and say the active app along with the user prompt and pick a model, (vision
+  // ideally) … 'no vision available, choose different model' … that just shouldn't
+  // happen". A model that can see: the first question takes the screen (taken as
+  // the panel opened) and the app; a follow-up takes neither. None can: the words
+  // go alone, and nothing asks to pick a model.
+  {
+    const lastSent = () =>
+      panel.evaluate(() => {
+        const m = window.__pi_store()
+          .getState()
+          .messages.filter((x) => x.kind === 'user')
+          .at(-1);
+        return { images: m?.images?.length ?? 0, agent: m?.agentText ?? m?.text ?? '' };
+      });
+    const seeing = (on) =>
+      panel.evaluate((v) => {
+        const st = window.__llm_store();
+        st.setState({ status: { ...st.getState().status, visionReady: v } });
+      }, on);
+    await press('summon');
+    await waitShown(true);
+    await panel.keyboard.press('Meta+n');
+    await sleep(1000);
+    await seeing(true);
+    await ask('What am I looking at right now?');
+    await idle();
+    await sleep(300);
+    const first = await lastSent();
+    record(
+      'the first question of an opening takes the screen along, unasked',
+      first.images === 1 && first.agent.includes('a screenshot of the whole screen'),
+      `${first.images} picture(s)`,
+    );
+    record(
+      '…and says which app was in front',
+      first.agent.includes('The app in front: TextEdit.'),
+      first.agent.split('\n')[0],
+    );
+    await shoot(panel, '11b-screen-default');
+    await ask('Which part matters most here?');
+    await idle();
+    await sleep(300);
+    const second = await lastSent();
+    record(
+      'a follow-up in the same opening sends no second screen',
+      second.images === 0 && !second.agent.includes('The app in front'),
+      `${second.images} picture(s)`,
+    );
+    await debug('blur');
+    await waitShown(false);
+    await press('summon');
+    await waitShown(true);
+    await panel.keyboard.press('Meta+n');
+    await sleep(1000);
+    await seeing(false);
+    await ask('Can you read this without a picture?');
+    await idle();
+    await sleep(400);
+    const blind = await lastSent();
+    record(
+      'no model that can see: the words go alone, with no card asking for a model',
+      blind.images === 0 &&
+        blind.agent.includes('The app in front: TextEdit.') &&
+        (await panel.$('[data-testid="held-send"], [data-testid="quick-held"]')) === null,
+      `${blind.images} picture(s); ${blind.agent.slice(0, 60)}; held ${await panel.evaluate(
+        () => {
+          const el = document.querySelector('[data-testid="quick-held"]');
+          return el === null ? 'none' : `${el.getAttribute('data-kind')}: ${el.getAttribute('data-detail')}`;
+        },
+      )}`,
+    );
+    await shoot(panel, '11c-screen-no-vision');
+    await debug('blur');
+    await waitShown(false);
+  }
+
+  // ── 11d. names on hover: the app's timing, and no flicker while resting ─────
+  // The user, 2026-11-29: "hover popups sometimes start too soon and then
+  // dissapear quickly, flickering". The app waits 800 ms; the panel waited 300.
+  {
+    await press('summon');
+    await waitShown(true);
+    await sleep(500);
+    const tip = async () => (await panel.$('[role="tooltip"]')) !== null;
+    const box = await (await panel.$('[data-testid="quick-mic"]')).boundingBox();
+    await panel.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await sleep(400);
+    const early = await tip();
+    await sleep(700);
+    const later = await tip();
+    let gaps = 0;
+    for (let i = 0; i < 15; i++) {
+      await sleep(100);
+      if (!(await tip())) gaps += 1;
+    }
+    record('a name waits for a real rest on a control, as in the app', !early && later);
+    record('…and stays while the pointer rests', gaps === 0, `${gaps} of 15 samples gone`);
+    await panel.mouse.move(5, 5);
+    await sleep(200);
+    record('leaving the control takes it away', !(await tip()));
+    await debug('blur');
+    await waitShown(false);
+  }
+
   // ── 12. open in the main window ───────────────────────────────────────────
   await press('summon');
   await waitShown(true);

@@ -53,7 +53,16 @@ export type PiSpawnFn = (
   options: { cwd: string; env: Record<string, string | undefined>; detached?: boolean },
 ) => PiChildProcess;
 
+/** A protocol line large enough to be worth timing (see {@link PiBridgeOptions.onLargeLine}). */
+const LARGE_LINE = 256 * 1024;
+
 export interface PiBridgeOptions {
+  /**
+   * Told how long a large line from pi (over 256 KB: a resident conversation with its
+   * screenshots, a big tool result) held this thread — parse and dispatch together.
+   * For the stall log, which names what main was doing when it stalled.
+   */
+  onLargeLine?: (info: { bytes: number; ms: number; at: number; head: string }) => void;
   /** Working directory for the pi process; falls back to the home dir. */
   cwd?: string;
   sessionPath?: string;
@@ -152,6 +161,7 @@ export class PiBridge {
   /** Ids of blocking dialog requests awaiting an extension_ui_response. */
   private readonly dialogIds = new Set<string>();
   private readonly onEvent: (e: PiBridgeEvent) => void;
+  private readonly onLargeLine: PiBridgeOptions['onLargeLine'];
   private readonly killGraceMs: number;
   /** Whether pi was spawned as its own process-group leader (see options). */
   private readonly detached: boolean;
@@ -169,6 +179,7 @@ export class PiBridge {
 
   constructor(opts: PiBridgeOptions, onEvent: (e: PiBridgeEvent) => void) {
     this.onEvent = onEvent;
+    this.onLargeLine = opts.onLargeLine;
     this.killGraceMs = opts.killGraceMs ?? 1500;
     // Process-group reaping is POSIX-only (negative-pid signalling); on win32 it
     // degrades to a plain child kill.
@@ -346,6 +357,24 @@ export class PiBridge {
   }
 
   private handleLine(line: string): void {
+    if (line.length < LARGE_LINE || this.onLargeLine === undefined) {
+      this.handleParsedLine(line);
+      return;
+    }
+    const at = Date.now();
+    const t0 = performance.now();
+    try {
+      this.handleParsedLine(line);
+    } finally {
+      // What the line was, from its first bytes: its type and the status key or method.
+      const head = (line.slice(0, 400).match(/"(?:type|method|statusKey|key)":"[^"]{1,60}"/g) ?? [])
+        .slice(0, 3)
+        .join(' ');
+      this.onLargeLine({ bytes: line.length, ms: performance.now() - t0, at, head });
+    }
+  }
+
+  private handleParsedLine(line: string): void {
     let parsed: unknown;
     try {
       parsed = JSON.parse(line);

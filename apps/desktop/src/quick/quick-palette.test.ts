@@ -6,16 +6,16 @@ import { rankPaletteRows } from './QuickPalette';
 const rows = [
   { section: 'Chats', label: 'Trip to Lisbon' },
   { section: 'Settings', label: 'Settings: Appearance' },
-  { section: 'Ask about', label: 'An area of the screen' },
-  { section: 'This panel', label: 'New thread' },
+  { section: 'Add', label: 'Area' },
+  { section: 'Panel', label: 'New thread' },
   { section: 'Workspaces', label: 'Make a picture in the Image workspace' },
 ];
 
 describe('rankPaletteRows', () => {
   it("with no query, groups rows in the panel's section order", () => {
     expect(rankPaletteRows(rows, '').map((r) => r.section)).toEqual([
-      'Ask about',
-      'This panel',
+      'Add',
+      'Panel',
       'Chats',
       'Workspaces',
       'Settings',
@@ -24,7 +24,7 @@ describe('rankPaletteRows', () => {
 
   it('with a query, the best match leads — initials count', () => {
     expect(rankPaletteRows(rows, 'nt')[0]?.label).toBe('New thread');
-    expect(rankPaletteRows(rows, 'area')[0]?.label).toBe('An area of the screen');
+    expect(rankPaletteRows(rows, 'area')[0]?.label).toBe('Area');
     expect(rankPaletteRows(rows, 'lisb')[0]?.label).toBe('Trip to Lisbon');
     expect(rankPaletteRows(rows, 'zzz')).toEqual([]);
   });

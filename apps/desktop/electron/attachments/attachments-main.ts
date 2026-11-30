@@ -36,10 +36,15 @@ import {
   copyFileSync,
   type Dir,
   existsSync,
+  constants as fsConstants,
+  lstatSync,
+  mkdirSync,
   opendirSync,
+  readFileSync,
   realpathSync,
   renameSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -49,6 +54,9 @@ import {
   type AttachmentsInvokeMap,
   FOLDER_COUNT_CAP,
   type InspectedPath,
+  isVolatilePath,
+  type PlacedItem,
+  type PlaceItem,
 } from './attachments-contract';
 
 export { isVolatilePath } from './attachments-contract';
@@ -256,6 +264,128 @@ export function handFile(p: string): boolean {
   }
 }
 
+/** The folder in a workspace that holds what messages brought (agent-message.ts ATTACHMENTS_FOLDER). */
+const PLACE_FOLDER = 'attachments';
+
+function inside(p: string, dir: string): boolean {
+  return p === dir || p.startsWith(dir + path.sep);
+}
+
+/** Same bytes? Size first; the bytes themselves only when that cannot tell. */
+function sameFile(a: string, b: string): boolean {
+  try {
+    const sa = statSync(a);
+    const sb = statSync(b);
+    if (!sa.isFile() || !sb.isFile() || sa.size !== sb.size) return false;
+    if (sa.size > MAX_IMAGE_BYTES) return true;
+    return readFileSync(a).equals(readFileSync(b));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * PUT WHAT A MESSAGE BROUGHT WHERE THE MESSAGE SAYS IT IS.
+ *
+ * The user (2026-11-29): the model's "workspace is a folder it's in, that's its top
+ * level … an attachments folder can exist in it that contains all attachments so it
+ * can re access any of them, but to access that it's just cd attachments". The
+ * message names each attachment `attachments/<name>` (agent-message.ts modelPaths);
+ * this makes that true in the chat's workspace, at the send.
+ *
+ *  - What the app keeps (pixels saved under ~/Bobble/attachments, files stashed from
+ *    a temp folder) is COPIED — an APFS clone, so no bytes move — and the model's
+ *    folder holds a plain file, with no link to another place to trip over.
+ *  - The person's own file or folder is LINKED: `cd attachments/garden` works, and
+ *    an edit the person asked for lands in their file, as it did when the message
+ *    named the file's own path.
+ *
+ * A name that already holds something else (another `report.pdf` from an earlier
+ * message) is not overwritten — that message still names it — and the new one goes
+ * to `report-2.pdf`, which `to` reports so the send can say that name instead.
+ */
+export function placeAttachments(
+  root: string,
+  items: readonly PlaceItem[],
+  home: string = homedir(),
+  /** A place that does not last (a temp folder): what is there is copied, not linked. */
+  volatile: (p: string) => boolean = isVolatilePath,
+): { placed: PlacedItem[]; failed: { as: string; error: string }[] } {
+  const placed: PlacedItem[] = [];
+  const failed: { as: string; error: string }[] = [];
+  let dir: string;
+  try {
+    if (typeof root !== 'string' || !path.isAbsolute(root) || !statSync(root).isDirectory()) {
+      throw new Error('the workspace is not a folder');
+    }
+    dir = path.join(root, PLACE_FOLDER);
+    mkdirSync(dir, { recursive: true });
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    return { placed, failed: (items ?? []).map((i) => ({ as: String(i?.as), error: why })) };
+  }
+  let kept: string | null = null;
+  try {
+    kept = realpathSync(bobbleDir(ATTACHMENTS_DIR, home));
+  } catch {
+    kept = null;
+  }
+  for (const item of Array.isArray(items) ? items.slice(0, MAX_PATHS) : []) {
+    const as = typeof item?.as === 'string' ? item.as : '';
+    const from = typeof item?.from === 'string' ? item.from : '';
+    const name = as.startsWith(`${PLACE_FOLDER}/`) ? as.slice(PLACE_FOLDER.length + 1) : '';
+    if (name === '' || name === '.' || name === '..' || /[\\/\0]/.test(name)) {
+      failed.push({ as, error: 'not a name in the attachments folder' });
+      continue;
+    }
+    try {
+      if (!path.isAbsolute(from)) throw new Error('not a path on disk');
+      const real = realpathSync(from);
+      const st = statSync(real);
+      const copy = st.isFile() && ((kept !== null && inside(real, kept)) || volatile(from));
+      const ext = st.isFile() ? path.extname(name) : '';
+      const stem = ext === '' ? name : name.slice(0, -ext.length);
+      let done: string | null = null;
+      for (let n = 1; n < 1000 && done === null; n++) {
+        const cand = n === 1 ? name : `${stem}-${n}${ext}`;
+        const target = path.join(dir, cand);
+        let there: ReturnType<typeof lstatSync> | null = null;
+        try {
+          there = lstatSync(target);
+        } catch {
+          there = null;
+        }
+        if (there === null) {
+          if (copy) {
+            const tmp = `${target}.${process.pid}.${Date.now().toString(36)}.tmp`;
+            copyFileSync(real, tmp, fsConstants.COPYFILE_FICLONE);
+            renameSync(tmp, target);
+          } else {
+            symlinkSync(real, target);
+          }
+          done = cand;
+          break;
+        }
+        // Already here — the same thing, from an earlier message or an earlier send.
+        let same = false;
+        try {
+          same = there.isSymbolicLink()
+            ? realpathSync(target) === real
+            : copy && sameFile(target, real);
+        } catch {
+          same = false; // a link to something gone: the name is taken, use the next
+        }
+        if (same) done = cand;
+      }
+      if (done === null) throw new Error('too many files of that name');
+      placed.push({ as, to: `${PLACE_FOLDER}/${done}` });
+    } catch (error) {
+      failed.push({ as, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return { placed, failed };
+}
+
 /** The channel implementations, registered in main.ts like the fs ones. */
 export const attachmentsHandlers: {
   [K in keyof AttachmentsInvokeMap]: (
@@ -272,4 +402,5 @@ export const attachmentsHandlers: {
   'attachments:view-image': (req) => openForViewing(req ?? {}),
   'attachments:stash-file': (req) => stashFile(req?.path ?? ''),
   'attachments:hand': (req) => ({ ok: handFile(req?.path ?? '') }),
+  'attachments:place': (req) => placeAttachments(req?.root ?? '', req?.items ?? []),
 };

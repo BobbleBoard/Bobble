@@ -42,6 +42,37 @@ describe('the quick panel message', () => {
     });
   });
 
+  /* The user, 2026-11-29: "say the active app along with the user prompt". */
+  it('says which app was in front, before the question; the display stays the words', () => {
+    const m = send({ text: 'what does this error mean?', contexts: [], frontApp: 'Xcode' });
+    expect(m?.display).toBe('what does this error mean?');
+    expect(m?.agentMessage).toBe('The app in front: Xcode.\n\nwhat does this error mean?');
+    // A question FOR an app already says which, once.
+    const app: QuickContext = { kind: 'app', id: 'a', app: 'TextEdit', pid: 1 };
+    const scoped = send({ text: 'bold it', contexts: [app], frontApp: 'TextEdit' });
+    expect(scoped?.agentMessage).not.toContain('The app in front');
+  });
+
+  it('the screen as the panel opened goes as a picture, named for what it is', () => {
+    const screen: QuickContext = {
+      kind: 'screen',
+      id: 'sc',
+      display: 'Built-in Retina Display',
+      image: PNG,
+      width: 1600,
+      height: 1000,
+    };
+    const m = send({
+      text: 'what is this?',
+      contexts: [screen],
+      imagePaths: { sc: '/Users/x/Bobble/attachments/image-abc.png' },
+      frontApp: 'Safari',
+    });
+    expect(m?.images).toEqual([PNG]);
+    expect(m?.agentMessage).toContain('a screenshot of the whole screen');
+    expect(m?.agentMessage).toContain('The app in front: Safari.');
+  });
+
   it('nothing typed and nothing attached is nothing to send', () => {
     expect(send({ text: '   ', contexts: [] })).toBeNull();
   });
@@ -54,7 +85,7 @@ describe('the quick panel message', () => {
     });
     expect(m?.images).toEqual([PNG]);
     expect(m?.agentMessage).toBe(
-      'Attached image: /b/attachments/image-0a1b2c3d4e5f.png (a screenshot of the TextEdit window “Notes.txt”, 1200×800)\n\nwhat is wrong here?',
+      'Attached image: attachments/image-0a1b2c3d4e5f.png (a screenshot of the TextEdit window “Notes.txt”, 1200×800)\n\nwhat is wrong here?',
     );
     expect(m?.display).toBe('what is wrong here?');
   });
@@ -132,7 +163,7 @@ describe('the quick panel message', () => {
       contexts: [{ kind: 'files', id: 'f', paths: ['/tmp/a.txt', '/tmp/drafts/'] }],
     });
     expect(m?.agentMessage).toBe(
-      'Attached file: /tmp/a.txt (selected in Finder)\nAttached folder: /tmp/drafts\n\ncompare',
+      'Attached file: attachments/a.txt (selected in Finder)\nAttached folder: attachments/drafts\n\ncompare',
     );
   });
 
@@ -197,9 +228,10 @@ describe('opened in the main window, it reads back as a chat', () => {
       ],
       imagePaths: { w: '/b/attachments/image-0a1b2c3d4e5f.png' },
     });
-    const back = splitAttachedFiles(m?.agentMessage ?? '');
-    expect(back.images.map((i) => i.path)).toEqual(['/b/attachments/image-0a1b2c3d4e5f.png']);
-    expect(back.refs.map((r) => r.path)).toEqual(['/tmp/a.txt']);
+    // Named in the chat's workspace, where the send puts them (pi-connect placeAttachments).
+    const back = splitAttachedFiles(m?.agentMessage ?? '', '/ws');
+    expect(back.images.map((i) => i.path)).toEqual(['/ws/attachments/image-0a1b2c3d4e5f.png']);
+    expect(back.refs.map((r) => r.path)).toEqual(['/ws/attachments/a.txt']);
     expect(back.files.map((f) => [f.name, f.text])).toEqual([
       ['Selected text in Mail', 'teh quick brwon fox'],
       ['Page text from Safari', 'Hello'],

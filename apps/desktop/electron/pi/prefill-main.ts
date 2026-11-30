@@ -19,6 +19,7 @@ import { prefillCompletion } from '@bobble/provider-llamacpp/prefill';
 import { createIpcEventSender, createLogger } from '@bobble/shared';
 import { type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { chatActivity } from '../activity/chat-activity';
+import { noteMainWork } from '../diagnostics/stall-log';
 import { getInferenceUtility } from '../inference/llm-main';
 import type { AppEventMap } from '../ipc-contract';
 import { isTrustedIpcEvent } from '../trusted-senders';
@@ -27,6 +28,30 @@ import { endsPrime, primeRefusal } from './prefill-busy';
 
 const log = createLogger('desktop:pi-prefill');
 const events = createIpcEventSender<AppEventMap>();
+
+/** Messages, pictures and MB a prime carries — string lengths summed, nothing copied. */
+function primeSize(messages: readonly unknown[]): {
+  messages: number;
+  pictures: number;
+  mb: number;
+} {
+  let chars = 0;
+  let pictures = 0;
+  const walk = (v: unknown, depth: number): void => {
+    if (typeof v === 'string') {
+      chars += v.length;
+      if (v.startsWith('data:image/')) pictures += 1;
+    } else if (Array.isArray(v)) {
+      for (const x of v) walk(x, depth + 1);
+    } else if (v !== null && typeof v === 'object' && depth < 8) {
+      const o = v as Record<string, unknown>;
+      if (o.type === 'image' && typeof o.data === 'string') pictures += 1;
+      for (const x of Object.values(o)) walk(x, depth + 1);
+    }
+  };
+  walk(messages, 0);
+  return { messages: messages.length, pictures, mb: +(chars / 1e6).toFixed(1) };
+}
 
 /** Register the predictive-prefill channels (guarded like the other pi channels). */
 export function registerPrefillIpc(): void {
@@ -85,14 +110,20 @@ export function registerPrefillIpc(): void {
     controllers.get(wcId)?.abort();
     const controller = new AbortController();
     controllers.set(wcId, controller);
+    // What this prime carries, for the stall log (pictures dominate its size).
+    const size = primeSize(req.messages);
+    const at = Date.now();
+    const t0 = performance.now();
     try {
-      const result = await prefillCompletion({
+      const sending = prefillCompletion({
         baseUrl: utility.baseUrl,
         model: utility.model,
         messages: req.messages,
         ...(req.tools !== undefined ? { tools: req.tools } : {}),
         signal: controller.signal,
       });
+      noteMainWork({ what: 'pi:prefill build', at, blockMs: performance.now() - t0, info: size });
+      const result = await sending;
       return {
         success: true,
         aborted: result.aborted,

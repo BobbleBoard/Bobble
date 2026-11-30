@@ -28,6 +28,15 @@ export interface QuickPanelSettings {
    * the person sends it; off means the panel never looks.
    */
   readSelection: boolean;
+  /**
+   * A picture of the screen (taken as the panel opens, Bobble's own windows left
+   * out) and the name of the app in front go with the first question of each
+   * opening, so "what is this?" needs nothing added (the user, 2026-11-29: "by
+   * default we need to just screenshot the whole screen and say the active app
+   * along with the user prompt"). Only when a model that can see is there; read
+   * on this Mac and kept only for that question.
+   */
+  screenByDefault: boolean;
   /** Clicking outside the panel puts it away (unless it is pinned). */
   closeOnBlur: boolean;
   /**
@@ -47,6 +56,7 @@ export const DEFAULT_QUICK_PANEL_SETTINGS: QuickPanelSettings = {
   enabled: true,
   hotkeys: { ...DEFAULT_HOTKEYS },
   readSelection: true,
+  screenByDefault: true,
   closeOnBlur: true,
   hotkeyDefaults: HOTKEY_DEFAULTS_VERSION,
 };
@@ -73,6 +83,7 @@ export function clampQuickPanelSettings(raw: unknown): QuickPanelSettings {
     enabled: bool(o.enabled, DEFAULT_QUICK_PANEL_SETTINGS.enabled),
     hotkeys,
     readSelection: bool(o.readSelection, DEFAULT_QUICK_PANEL_SETTINGS.readSelection),
+    screenByDefault: bool(o.screenByDefault, DEFAULT_QUICK_PANEL_SETTINGS.screenByDefault),
     closeOnBlur: bool(o.closeOnBlur, DEFAULT_QUICK_PANEL_SETTINGS.closeOnBlur),
     hotkeyDefaults: HOTKEY_DEFAULTS_VERSION,
   };

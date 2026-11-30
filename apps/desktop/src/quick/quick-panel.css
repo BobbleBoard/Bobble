@@ -122,11 +122,13 @@ html[data-mode="dark"] .qp {
  * ── the field: Bobble's own composer, summoned ──────────────────────────────
  *
  * The chat composer's anatomy and measures (packages/ui composer.css,
- * global.css .pd-composer-bar): the question on top (16/24, 14px 16px), a
- * tools row under it (6px 10px 8px) with + and the mic's grey disc on the
- * left and the black send disc on the right, and the LEDGE — a quieter strip
- * tucked under the card's rounded foot, inset 14px — that the chat uses for
- * its project and effort, here for the app in front and ⌘K.
+ * global.css .pd-composer-footer / .pd-composer-bar): the question on top
+ * (16/24, 14px 16px, 4px foot), the tools row under it as the app draws it now
+ * (the row IS `.pd-composer-footer`, its keys `.pd-composer-tool`: plain glyphs,
+ * 30 px keys, an 8 px corner, one grey on hover; + left, ↵ or Stop and the mic
+ * right), and the LEDGE — a quieter strip tucked under the card's rounded foot,
+ * inset 14px — that the chat uses for its project and effort, here for the app
+ * in front, the quick items and ⌘K, on the ledge's 24 px keys.
  */
 
 .qp-composer {
@@ -152,7 +154,7 @@ html[data-mode="dark"] .qp {
   width: 100%;
   min-height: 44px;
   max-height: 168px;
-  padding: 14px 16px 6px;
+  padding: 14px 16px 4px;
   border: 0;
   outline: none;
   resize: none;
@@ -169,26 +171,19 @@ html[data-mode="dark"] .qp {
   color: var(--pd-text-placeholder);
 }
 
+/* The row's measures are the app's (.pd-composer-footer); only what the panel adds. */
 .qp-tools {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px 8px;
+  cursor: default;
 }
 
-.qp-tools-spacer {
-  flex: 1;
-}
-
-.qp-tools > .pd-icon-btn,
-.qp .qp-plus {
+.qp-tools .pd-composer-tool {
   flex: none;
-  width: 28px;
-  height: 28px;
 }
 
-.qp .qp-plus[data-state="open"] {
-  background: var(--pd-bg-hover);
+/* Listening: the mic in ink on its grey key, as a held control reads in the chat. */
+.qp-tools .pd-composer-tool[data-listening="true"] {
+  --pd-btn-bg: var(--pd-composer-hover);
+  color: var(--pd-text-primary);
 }
 
 /* Acting in an app: the mode's token, where the chat puts a mode's chip. */
@@ -239,7 +234,7 @@ html[data-mode="dark"] .qp {
   align-items: center;
   gap: 10px;
   margin: calc(-1 * var(--pd-radius-surface)) 14px 0;
-  padding: calc(var(--pd-radius-surface) + 5px) 8px 6px 14px;
+  padding: calc(var(--pd-radius-surface) + 5px) 8px 6px 12px;
   border-radius: 0 0 var(--pd-radius-surface) var(--pd-radius-surface);
   /* Opaque: the chat's ledge is the sidebar's translucent grey over the app;
      here the desktop would show through it. The app's base is the same step. */
@@ -268,23 +263,38 @@ html[data-mode="dark"] .qp {
 }
 
 .qp-ledge-btn {
-  margin-left: auto;
+  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 22px;
-  padding: 0 6px;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--pd-composer-corner, 8px);
   background: transparent;
   color: var(--pd-text-muted);
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.qp-ledge-btn:hover {
-  background: var(--pd-bg-hover);
+.qp-ledge-btn:hover,
+.qp-ledge-btn:focus-visible {
+  background: var(--pd-composer-hover);
   color: var(--pd-text-primary);
+}
+
+.qp-ledge-btn .pd-icon {
+  flex: none;
+}
+
+/* The quick items, then ⌘K, at the ledge's right end. */
+.qp-ledge-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
 }
 
 .qp-ledge-btn kbd {
@@ -648,6 +658,42 @@ html[data-mode="dark"] .qp {
   font-size: var(--pd-font-size-footnote);
 }
 
+/* A turn that failed or a question held back: one quiet line in words, no card,
+   with only what works from the panel (Try again, Open in Bobble). */
+.qp-line {
+  margin: 0;
+  color: var(--pd-text-secondary);
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+}
+
+.qp-line-link {
+  display: inline;
+  margin: 0 0 0 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pd-text-primary);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--pd-border-default);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.qp-line-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.qp-ledge-sep {
+  flex: none;
+  width: 1px;
+  height: 12px;
+  margin: 0 4px;
+  background: var(--pd-border-default);
+}
+
 .qp-artifact-note {
   margin: 0;
   color: var(--pd-text-muted);
@@ -861,12 +907,27 @@ html[data-mode="dark"] .qp {
   font: inherit;
 }
 
-/* The palette's search stays put while its long list scrolls under it. */
-.qp-sub .qp-search {
+/*
+ * ⌘K's field, as the app's search draws its own (global.css .pd-search-head): no box
+ * and no magnifier, the word "Search" a size up from the rows, a hairline under it.
+ * It stays put while the long list scrolls under it.
+ */
+.qp-pal-head {
   position: sticky;
-  top: 8px;
+  top: 0;
   z-index: 1;
-  box-shadow: 0 -8px 0 var(--pd-bg-raised);
+  display: flex;
+  align-items: center;
+  padding: 16px 56px 10px 20px;
+  border-bottom: 1px solid var(--pd-border-subtle, var(--pd-border-default));
+  background: var(--pd-bg-raised);
+}
+
+.qp-pal-input.pd-palette-input {
+  flex: 1;
+  min-width: 0;
+  font-size: calc(var(--pd-font-size-body) + 2px);
+  line-height: 24px;
 }
 
 /* Rows line up with the search field above them: same edges, icons on one line. */
@@ -874,6 +935,10 @@ html[data-mode="dark"] .qp {
   display: flex;
   flex-direction: column;
   padding: 0 12px 4px;
+}
+
+[data-testid="quick-palette"] .qp-list {
+  padding-top: 4px;
 }
 
 .qp-list-section {
@@ -908,12 +973,58 @@ html[data-mode="dark"] .qp {
   color: var(--pd-text-muted);
 }
 
+.qp-list-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  color: var(--pd-text-muted);
+}
+
+.qp-list-icon .qp-row-app {
+  display: block;
+}
+
+/* The name keeps its length; what it holds takes the slack and is cut first. */
 .qp-list-label {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.qp-list-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  color: var(--pd-text-muted);
+  font-size: var(--pd-font-size-footnote);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.qp-clip-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A picture on the clipboard: a tiny thumbnail, not words about it. */
+.qp-clip-thumb {
+  display: block;
+  height: 18px;
+  max-width: 32px;
+  border-radius: 3px;
+  object-fit: cover;
+  box-shadow: var(--pd-shadow-hairline);
+}
+
+.qp-list-hint {
+  margin-left: auto;
 }
 
 .qp-list-hint {
@@ -946,4 +1057,11 @@ html[data-mode="dark"] .qp {
   .qp-capturing-dot {
     animation: none;
   }
+}
+
+/* The bottom bar's quick items: the ledge's 24 px keys, glyph and one word. */
+.qp-ledge .qp-ledge-btn .pd-icon,
+.qp-ledge .qp-ledge-btn .qp-row-app {
+  width: 14px;
+  height: 14px;
 }
