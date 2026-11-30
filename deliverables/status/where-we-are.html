@@ -192,7 +192,7 @@
   <p class="lede">The whole project on one page: what changed this week, who is working on what, every goal with its state, what is waiting on you, and the ideas and limits we work by.</p>
   <div class="meta">
     <span class="chip">Updated <b>2026-11-29, night</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>2cb6de77</b> · about 600 commits ahead of main</span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>c0261ba6</b> · about 610 commits ahead of main</span>
     <span class="chip">Installed build <b>11-29 18:55</b>, the Dock icon ship</span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -230,6 +230,8 @@
       <li><b><code>pwd</code> says what "." is</b> ("the workspace: every command starts here"). Inkling had called the bare "." bizarre.</li>
       <li><b>Charts from a file.</b> <code>chart --file</code> takes a CSV, TSV, XLSX or JSON table the user already has, with <code>--columns "Year: Revenue, Cost"</code> (or <code>mean(x)</code>, <code>count</code>) and <code>--sheet</code>. A log of rows becomes totals per label; ids and years are never series. Your idea after RingLoop reached for it (<code>dc37c4ea</code>, <code>2cb6de77</code>; about 120 prompt tokens).</li>
       <li><b>Training traces keep the planning.</b> Thoughts that described the hidden reference are rewritten as the agent's own ideas ("I picture the logo as…"), every detail kept, instead of cut. The logo outro keeps 87% of its thinking (it was 30%), read by hand with no leaks (<code>b99bd43b</code>).</li>
+      <li><b>Two freezes fixed</b> (UI queue, <code>63343f1c</code>, not yet in the installed app). Streaming in a 630-message chat took main from 98% to 38% busy (the Activity tab re-read every bash line on every token). The stall after focusing the window was a 78.5 MB copy of each request, screenshots included, made for the Advanced panel; pictures are left out of it now. The quick panel rework from your notes is in the same commit (its probe passes 82 of 83).</li>
+      <li><b>3D jobs no longer run into the memory guard</b> (gen-queue, merged <code>c0261ba6</code>). A job is admitted only if memory stays above the guard's pause line at its peak, and the decision model stays parked for the whole job; two headed tank runs finished in about 4 minutes with no pauses.</li>
       <li><b>The "foreign reasoning" on the training box is the model's own.</b> A memorized coding-agent passage sits in 6% of Flash-Next's thinking steps, back to 11-22. A crosstalk test found 0 leaks in 300 replies, and tool calls are unaffected.</li>
     </ul>
 
@@ -301,13 +303,9 @@
     <p class="sub">What still fails or feels wrong. The new ones were found this week; the older ones are carried from 11-25 and not rechecked since.</p>
     <div class="split">
       <div class="list">
-        <h3>Found this week (7)</h3>
+        <h3>Found this week (3)</h3>
         <ul>
           <li><span class="x">The film's opener fails every run. b15-l got the logo's size right by 3 s but shrinks it too far and puts the lens on the logo; the compare now names the shrink. b17-l is the test.</span><span class="w">this session</span></li>
-          <li><span class="x">The guardian stopped a low 3D job twice after admission let it in, with Spark 4B loaded.</span><span class="w">gen-queue</span></li>
-          <li><span class="x">The idle d1-2B decision model restarts around 3D jobs (three times in one run).</span><span class="w">gen-queue</span></li>
-          <li><span class="x">A main-process stall about 1 s after the window gains focus (18 of 40 recorded stalls).</span><span class="w">UI queue</span></li>
-          <li><span class="x">Every streamed token re-renders the whole chat: at 630 messages main is 98% busy while streaming. Fix written, not built.</span><span class="w">UI queue</span></li>
           <li><span class="x">Film run b12-l lost its page at 47 minutes with no close, crash or hang on record.</span><span class="w">unexplained</span></li>
           <li><span class="x">Fixed: the ship script's packaged checks took no lock and at 18:04 started a 9B beside b15-l, so the guard killed both. They now take the heavy lock (<code>3692e11d</code>), and the lock's orphan check now sees an MLX server left behind through uv (<code>1919ab16</code>).</span><span class="w">fixed</span></li>
         </ul>
