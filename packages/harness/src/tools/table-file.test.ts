@@ -112,3 +112,32 @@ describe('xlsx, read with no library', () => {
     expect(() => readXlsx(buf, 'Q4')).toThrow(/no sheet called "Q4"; its sheets: Summary, Sales/);
   });
 });
+
+describe('a log of rows, as people keep them', () => {
+  // The training bank's sales.csv: id, region, product, units, unit_price — one row a sale.
+  const bank = path.join(here, '../../../../tools/harness-train/docs/files/sales.csv');
+  it('never charts the id; rows with the same label are summed, and said', async () => {
+    const t = await readTableFile(bank);
+    const { data, note } = tableToChartData(t, 'region: units');
+    const regions = data.series[0]?.points.map((p) => p.label) ?? [];
+    expect(new Set(regions).size).toBe(regions.length);
+    expect(note).toMatch(/Charted units by region, \d+ rows summed into \d+/);
+    const total = t.rows.reduce((s, r) => s + Number(r[3]), 0);
+    expect(data.series[0]?.points.reduce((s, p) => s + p.value, 0)).toBe(total);
+    expect(tableToChartData(t).data.series.map((s) => s.name)).not.toContain('id');
+  });
+  it('mean(x) and count group the same way', async () => {
+    const t = await readTableFile(put('log.csv', 'shop,price\nA,10\nB,4\nA,20\n'));
+    expect(tableToChartData(t, 'shop: mean(price)').data.series).toEqual([
+      { name: 'Mean price', points: [{ label: 'A', value: 15 }, { label: 'B', value: 4 }] },
+    ]);
+    expect(tableToChartData(t, 'shop: count').data.series[0]?.points).toEqual([
+      { label: 'A', value: 2 },
+      { label: 'B', value: 1 },
+    ]);
+  });
+  it('a year column beside a text column is not summed as a series', async () => {
+    const t = await readTableFile(put('ry.csv', 'Region,Year,Units\nN,2021,5\nS,2022,7\n'));
+    expect(tableToChartData(t).data.series.map((s) => s.name)).toEqual(['Units']);
+  });
+});

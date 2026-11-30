@@ -894,7 +894,8 @@ export function registerChartTool(pi: ExtensionAPI, deps: ChartToolDeps): void {
       ),
       columns: Type.Optional(
         Type.String({
-          description: 'With file: which columns, "Year: Revenue, Cost" (labels: values).',
+          description:
+            'With file: which columns, "Year: Revenue, Cost" (labels: values). Rows with the same label are summed; mean(x) or count instead.',
         }),
       ),
       sheet: Type.Optional(Type.String({ description: 'With an .xlsx file: the sheet name.' })),

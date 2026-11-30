@@ -327,6 +327,34 @@ function isNumeric(cell: string): boolean {
   return cell !== '' && parseNumber(cell) !== null;
 }
 
+type Agg = 'sum' | 'mean' | 'count';
+
+/** "units" → sum of units; "mean(unit_price)", "avg(x)", "count" → that. */
+function valueSpec(headers: string[], want: string): { col: number; agg: Agg; name: string } {
+  const w = want.trim();
+  if (/^count(?:\(\s*\*?\s*\))?$/i.test(w)) return { col: -1, agg: 'count', name: 'Count' };
+  const m = /^(sum|mean|avg|average|count)\s*\(\s*(.+?)\s*\)$/i.exec(w);
+  if (m === null) {
+    const col = findColumn(headers, w);
+    return { col, agg: 'sum', name: headers[col] ?? w };
+  }
+  const fn = (m[1] ?? '').toLowerCase();
+  const agg: Agg = fn === 'count' ? 'count' : fn === 'sum' ? 'sum' : 'mean';
+  const col = findColumn(headers, m[2] ?? '');
+  const head = headers[col] ?? '';
+  return { col, agg, name: agg === 'mean' ? `Mean ${head}` : agg === 'count' ? `Count of ${head}` : head };
+}
+
+/** An id column, one that only counts the rows (1, 2, 3, …), or a year or date: never a series. */
+function isRowNumber(headers: string[], rows: string[][], i: number): boolean {
+  const head = (headers[i] ?? '').trim();
+  if (/^(?:id|#|no\.?|num|index|row|row ?id|key)$/i.test(head)) return true;
+  if (/^(?:year|yr|fy|date|month|quarter|qtr|week|day|period|time)$/i.test(head)) return true;
+  const nums = rows.map((r) => parseNumber(r[i] ?? '')?.value);
+  if (nums.length > 2 && nums.every((n, k) => n === k + 1 || n === k)) return true;
+  return nums.length > 0 && nums.every((n) => n !== undefined && Number.isInteger(n) && n >= 1900 && n <= 2100);
+}
+
 function findColumn(headers: string[], want: string): number {
   const w = want.trim();
   const n = Number(w);
@@ -353,45 +381,67 @@ export function tableToChartData(
     rows.filter((r) => isNumeric(cell(r, i))).length /
     Math.max(1, rows.filter((r) => cell(r, i) !== '').length);
   let labelCol: number | undefined;
-  let valueCols: number[] = [];
+  let specs: { col: number; agg: Agg; name: string }[] = [];
   const c = columns?.trim() ?? '';
   if (c !== '') {
     const colon = c.indexOf(':');
     const [left, right] = colon >= 0 ? [c.slice(0, colon), c.slice(colon + 1)] : ['', c];
     if (left.trim() !== '') labelCol = findColumn(headers, left);
-    valueCols = right
-      .split(',')
+    specs = right
+      .split(/,(?![^(]*\))/)
       .filter((x) => x.trim() !== '')
-      .map((x) => findColumn(headers, x));
+      .map((x) => valueSpec(headers, x));
   }
+  const taken = specs.map((v) => v.col);
   if (labelCol === undefined) {
-    const text = headers.findIndex((_, i) => !valueCols.includes(i) && share(i) < 0.5);
-    labelCol = text >= 0 ? text : valueCols.includes(0) ? undefined : 0;
+    const text = headers.findIndex((_, i) => !taken.includes(i) && share(i) < 0.5);
+    labelCol = text >= 0 ? text : taken.includes(0) ? undefined : 0;
   }
-  if (valueCols.length === 0) {
-    valueCols = headers.map((_, i) => i).filter((i) => i !== labelCol && share(i) >= 0.8);
+  if (specs.length === 0) {
+    specs = headers
+      .map((_, i) => i)
+      .filter((i) => i !== labelCol && share(i) >= 0.8 && !isRowNumber(headers, rows, i))
+      .map((i) => ({ col: i, agg: 'sum' as Agg, name: headers[i] ?? '' }));
   }
-  if (valueCols.length === 0) {
+  if (specs.length === 0) {
     throw new TableFileError(
       `it has no column of numbers to chart (columns: ${headers.join(', ')}); name them with --columns "Label: Value"`,
     );
   }
   // One set of rows for every series, so they line up: a row missing a number is left out.
+  const valueCols = specs.filter((v) => v.col >= 0).map((v) => v.col);
   const kept = rows.filter((r) => valueCols.every((i) => isNumeric(cell(r, i))));
   const dropped = rows.length - kept.length;
   const label = (r: string[], k: number): string =>
     labelCol !== undefined && cell(r, labelCol) !== '' ? cell(r, labelCol) : String(k + 1);
+  // Rows that share a label are one point: summed (or averaged, or counted), in the order
+  // the labels first appear. A sales log by region is four bars, not one bar per sale.
+  const order: string[] = [];
+  const groups = new Map<string, string[][]>();
+  kept.forEach((r, k) => {
+    const l = label(r, k);
+    if (!groups.has(l)) {
+      groups.set(l, []);
+      order.push(l);
+    }
+    groups.get(l)?.push(r);
+  });
+  const merged = order.length < kept.length;
+  const value = (rs: string[][], v: { col: number; agg: Agg }): number => {
+    if (v.agg === 'count') return rs.length;
+    const sum = rs.reduce((t, r) => t + (parseNumber(cell(r, v.col))?.value ?? 0), 0);
+    return v.agg === 'mean' ? sum / rs.length : sum;
+  };
+  const how = specs.some((v) => v.agg !== 'sum') ? 'combined' : 'summed';
   const note =
-    `Charted ${valueCols.map((i) => headers[i]).join(', ')} by ${labelCol !== undefined ? headers[labelCol] : 'row'}` +
+    `Charted ${specs.map((v) => v.name).join(', ')} by ${labelCol !== undefined ? headers[labelCol] : 'row'}` +
+    (merged ? `, ${kept.length} rows ${how} into ${order.length} (mean(x) or count in --columns for another way)` : '') +
     (dropped > 0 ? `; ${dropped} row(s) without a number there were left out.` : '.');
   return {
     data: {
-      series: valueCols.map((i) => ({
-        name: headers[i] ?? '',
-        points: kept.map((r, k) => ({
-          label: label(r, k),
-          value: parseNumber(cell(r, i))?.value ?? 0,
-        })),
+      series: specs.map((v) => ({
+        name: v.name,
+        points: order.map((l) => ({ label: l, value: value(groups.get(l) ?? [], v) })),
       })),
     },
     note,
