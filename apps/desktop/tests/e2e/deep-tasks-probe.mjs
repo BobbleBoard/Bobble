@@ -41,7 +41,7 @@ import {
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { launchApp, probeHome } from './harness.mjs';
-import { judgeStage, readStagesInPage, stageKey } from './media-stages.mjs';
+import { judgeModelFile, judgeStage, readStagesInPage, stageKey } from './media-stages.mjs';
 
 const MODEL = process.env.MODEL ?? 'qwen3.5-4b-mtp';
 const ENGINE = process.env.ENGINE ?? 'rapid-mlx/mtp';
@@ -722,6 +722,7 @@ try {
      */
     const stages = [];
     const stageKeys = new Map();
+    const fileJudged = new Map();
     const stageWatch = (async () => {
       if (process.env.STAGES !== '1') return;
       while (watching) {
@@ -741,6 +742,16 @@ try {
           const buf = await loc.screenshot({ timeout: 5000 }).catch(() => null);
           if (buf !== null) writeFileSync(path.join(SHOT_DIR, file), buf);
           const judged = buf === null ? null : judgeStage(buf, st.kind);
+          /* A 3D stage is judged on its FILE: what the viewer will shade against
+             its winding, and how much of it is open (media-stages.mjs). */
+          if (judged !== null && st.kind === 'model' && st.src !== '') {
+            if (!fileJudged.has(st.src)) fileJudged.set(st.src, judgeModelFile(st.src));
+            const f = fileJudged.get(st.src);
+            if (f !== null) {
+              judged.file = f;
+              judged.speckled = f.speckled;
+            }
+          }
           stages.push({
             secs: Math.round((Date.now() - t0) / 1000),
             id,
@@ -1223,8 +1234,18 @@ try {
       ok(
         'stages: no speckled 3D',
         speckled.length === 0,
-        speckled.map((x) => `${x.file} (${x.judged.speckle})`).join(', '),
+        speckled
+          .map((x) => `${x.file} (${x.judged.file.against}% of the surface against its winding)`)
+          .join(', '),
       );
+      const unread = judged.filter(
+        (x) =>
+          x.kind === 'model' && x.src !== '' && x.src !== 'grey' && x.judged.file === undefined,
+      );
+      if (unread.length > 0)
+        log(
+          `   stages: ${unread.length} 3D stage file(s) not read: ${unread.map((x) => x.src).join(', ')}`,
+        );
       const last = new Map();
       for (const x of stages) if (x.where === 'card') last.set(x.id, x);
       const stuck = [...last.values()].filter((x) => x.pending && x.done !== true);

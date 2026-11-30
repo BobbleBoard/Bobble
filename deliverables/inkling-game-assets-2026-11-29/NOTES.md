@@ -175,6 +175,76 @@ per-triangle atlas).
 - **Run 1 was killed 12 minutes after its job.** The freeze guard ended it at 74k swap pages/s: a probe from another session started beside it while Spark 4B was reading the 48 MB glb with Python.
 - **Run 2's turn was ended 3 s after its job finished.** The harness called `job wait 2` "stuck repeating the same tool call (3×)". The model then said nothing was made, because the job's last output line was still the "Waiting for memory" note.
 
+## The speckled preview: winding, not tearing (2026-11-29 evening, 11-30)
+
+**The report.** The user opened a chat-made tank while its job ran and saw the first
+stage, the untextured preview, as a white tank covered in grey triangles. They thought
+it was the tearing coming back.
+
+**The cause.** TRELLIS's surface comes out with neighbouring faces wound opposite ways,
+and our port of its `to_glb` skipped the last step, `unify_face_orientations`. Both 3D
+viewers (the chat's card and large view, and the studio) draw both sides and light each
+triangle with its vertex normals. A triangle whose winding fights those normals shades
+dark, wherever the camera is. On a file with no normals of its own (the preview and
+`geometry.glb`), three.js averages them per vertex, so every flipped face darkens.
+
+**The fix** (eaa452fe). `_meshclean.unify_orientations`: one parity per edge that exactly
+two faces share, a spanning tree over each piece, each piece turned to face out. It runs
+at the end of every clean-up and after the preview's decimation. It takes 0.3 s on 300K
+faces and 7.6 s on 3.1M.
+
+**Before and after, the same files** (`scripts/orient_check.py --fix` applies the fix to
+the run's own files):
+
+| stage | faces | shared edge pairs wound the same way, before → after | surface shaded against its winding, before → after |
+|---|---|---|---|
+| preview (`geometry-preview.glb`) | 200,050 | 17.80% → 4.60% | 4.84% → 1.87% |
+| model (`model.glb`, textured) | 289,795 | 14.99% → 3.09% | 0% → 0% |
+| geometry (`geometry.glb`) | 3,146,836 | 9.42% → 2.38% | 4.32% → 0.67% |
+
+- **Pairs** counts every pair of faces on a shared edge, including edges three or more
+  faces meet on (any of those has a wrong pair whatever is done). Over edges exactly
+  two faces share, the preview goes 16.0% → 1.8%.
+- **Against** is what the viewer actually shades dark (`apps/desktop/tests/e2e/glb-shading.mjs`).
+- **The model never speckled.** Its file gives every triangle its own three vertices
+  (869K vertices for 290K faces) and its own normals, so no normal is shared across a
+  flipped edge. It looks the same before and after, in Grey, Clay and Textured.
+
+**Pictures** (`speckle/`): every stage before | after in each viewer:
+
+- `card-before-after.png`: the chat card in Grey (preview, model, geometry) and the
+  preview in Color.
+- `large-view-before-after.png`: the card's large view in Grey.
+- `studio-before-after.png`: the studio in Clay (where the user's screenshot was taken)
+  and the model Textured.
+
+**What I see.** The preview and the geometry are speckled all over before. After, they
+are smooth: the barrel and the turret dome are clean. Two things remain:
+
+- **Seams.** A few thin dark lines are left on the glacis, around the turret ring and
+  along the track covers. They run where pieces meet across edges three or more faces
+  share, or round a knot that cannot be wound one way. That is the 1.87% left on the
+  preview.
+- **A real hole.** There is one at the left front fender, the same in every picture.
+
+**The preview's Color view hid it.** The preview has no material, so the viewer uses
+glTF's default: white, fully metallic. Lit by reflections only, it looked clean before
+the fix, and the seams show more after it. The user saw the studio's Clay.
+
+**The stage probe's speckle score was wrong.** It scored
+0.32 speckled and 0.30 fixed on the light card, so it could not tell them apart. Its
+calibration (0.24 vs 0.05–0.12) came from dark cards. Grid lines, panel lines and the
+leftover seams all jump pixel to pixel too. Its verdict now comes from the file.
+`deep-tasks-probe.mjs` with `STAGES=1` reads every 3D stage's `.glb` through
+`judgeModelFile`:
+
+- **Speckled:** more than 3% of the surface is shaded against its winding. Every file
+  made before the fix read 4.3–10.1%, and the same files after it read 0–1.87%.
+- **Torn:** recorded as numbers only for now: open edges, pieces, and the share of faces in
+  pieces under 50 faces. Open edges cannot be the measure. The torn tank (14,020
+  pieces) had 4.72% of its edges open and the cleaned one 9.30%; every tank stage has
+  5–9%. The piece counts are measured under the next heavy lease, and then set the limit.
+
 ## Scripts
 
 All in `scripts/`:

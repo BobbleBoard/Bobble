@@ -13,16 +13,63 @@
  * So the deep-tasks probe, with STAGES=1, watches every media card in the
  * thread and every 3D viewer on screen while a turn runs, keeps a picture each
  * time what one shows changes (a pending loader, a preview, the final file),
- * and judges each picture here:
+ * and judges each one here:
  *
- *   blank    the frame is one flat colour (a grey box, a black video frame)
- *   speckle  a 3D surface whose shading flickers pixel to pixel — the flipped
- *            faces above, or holes onto the background
- *   stuck    a card still pending when the turn has ended
+ *   blank     the frame is one flat colour (a grey box, a black video frame)
+ *   speckled  a 3D stage's FILE has more than AGAINST_LIMIT of its surface
+ *             wound against the normals the viewer shades it with — the
+ *             flipped faces above (glb-shading.mjs)
+ *   (torn)    a 3D stage file's open edges, pieces and flakes are recorded as
+ *             numbers; the limit that makes them a verdict is not set yet
+ *   stuck     a card still pending when the turn has ended
  *
- * Pure functions over pixels and DOM facts; the probe does the driving.
+ * Speckle is read from the file, not the picture. MEASURED 2026-11-30 on the
+ * tank, before and after the winding fix, on the light card: the pixel score
+ * below read 0.32 speckled and 0.30 fixed, because the grid, panel lines and
+ * the fixed file's few seams all jump pixel to pixel too. It stays in each
+ * record as `speckle`, a number to look at, with no verdict.
+ *
+ * Pure functions over pixels, files and DOM facts; the probe does the driving.
  */
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { AGAINST_LIMIT, shadingCensus } from './glb-shading.mjs';
 import { decodePng } from './png.mjs';
+
+/** `pd-file://f/Users/a%20b/x.glb` (or a plain path) → the path, if the file is there. */
+export function stageFilePath(src) {
+  const raw = String(src ?? '').trim();
+  let p = null;
+  const m = /^pd-file:\/\/f(\/.*)$/.exec(raw);
+  if (m !== null) {
+    try {
+      p = m[1]
+        .split('/')
+        .map((seg) => decodeURIComponent(seg))
+        .join('/');
+    } catch {
+      return null;
+    }
+  } else if (raw.startsWith('/')) {
+    p = raw;
+  }
+  return p !== null && existsSync(p) ? p : null;
+}
+
+/**
+ * A 3D stage's file, judged: the shading census plus the two verdicts. Null
+ * when the src names no local .glb, the file is compressed, or it is bigger
+ * than `maxBytes` (a 3M-face intermediate is not what a card shows).
+ */
+export function judgeModelFile(src, { maxBytes = 120 * 1024 * 1024 } = {}) {
+  const p = stageFilePath(src);
+  if (p === null || !/\.glb$/i.test(p) || statSync(p).size > maxBytes) return null;
+  const c = shadingCensus(readFileSync(p));
+  if (c === null) return null;
+  return {
+    ...c,
+    speckled: c.against > AGAINST_LIMIT,
+  };
+}
 
 /** What every media card and 3D viewer on screen shows now, for the page. */
 export function readStagesInPage() {
@@ -84,7 +131,8 @@ const lum = (d, i, ch) => (ch >= 3 ? 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d
  * `std` is the luminance spread over the frame; under BLANK_STD it is one flat
  * colour. `speckle` is, over the pixels that are not background, the mean jump
  * between a pixel and its four neighbours, as a share of the object's own
- * spread: a lit surface changes slowly, a speckled one every pixel.
+ * spread. It is a number to look at only: the 3D verdicts come from the file
+ * (judgeModelFile), see the header.
  */
 export function judgeStage(pngBuffer, kind) {
   const { width: w, height: h, channels: ch, data } = decodePng(pngBuffer);
@@ -143,11 +191,8 @@ export function judgeStage(pngBuffer, kind) {
     ...out,
     object: objN,
     speckle: Math.round(speckle * 1000) / 1000,
-    speckled: speckle > SPECKLE_LIMIT,
   };
 }
 
 /** One flat colour (MEASURED: a blank card frame reads 0–2). */
 export const BLANK_STD = 4;
-/** Calibrated on the tank of 2026-11-29 in the chat card — see the probe's notes. */
-export const SPECKLE_LIMIT = Number(process.env.SPECKLE_LIMIT ?? 0.18);
