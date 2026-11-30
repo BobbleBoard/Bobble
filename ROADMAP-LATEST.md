@@ -198,6 +198,11 @@ they cannot be one click; the rest already are, one "Add to Bobble"):
       tuning is parked. Or the box's GPU when it is free: a page in about 2 minutes
       there.
     - The motion-graphics and infographic demos are still to run.
+  - **Possible: tune this model, or a similar small coder, as the design subagent**
+    (the user, 2026-11-29). Train it on drafts that compile and decks that show, at a
+    length that fits the time cap, rather than patching its output afterwards.
+  - The Q8 model file was deleted 2026-11-29. Picking the branch back up means
+    downloading it again (4.48 GB).
 
 **Replayable demos that show real work** (the user, 2026-10-22: "the
 connectors page needs more real examples with actual work to show for it
