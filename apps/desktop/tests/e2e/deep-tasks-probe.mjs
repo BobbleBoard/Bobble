@@ -326,11 +326,13 @@ if (process.env.TASK_FILE !== undefined) {
   const re = (list) =>
     list === undefined ? undefined : [list].flat().map((r) => new RegExp(r, 'i'));
   const bank = path.resolve(import.meta.dirname, '../../../../tools/harness-train/docs');
+  const subst = (prompt) =>
+    prompt
+      .replaceAll('{FILES}', path.join(bank, 'files'))
+      .replaceAll('{PAGES}', `file://${path.join(bank, 'pages')}`);
   const fromGym = (t) => ({
     id: t.id,
-    prompt: t.prompt
-      .replaceAll('{FILES}', path.join(bank, 'files'))
-      .replaceAll('{PAGES}', `file://${path.join(bank, 'pages')}`),
+    prompt: subst(t.prompt),
     reply: t.verify?.reply,
     files: t.verify?.files?.map((f) => f.match),
     present: t.verify?.present === true,
@@ -345,7 +347,12 @@ if (process.env.TASK_FILE !== undefined) {
         .split('\n')
         .filter((l) => l.trim() !== '')
         .map((l) => fromGym(JSON.parse(l)))
-    : JSON.parse(raw);
+    : /* A .json list takes the same placeholders, and a gym-shaped entry (`verify`)
+         its checks: MEASURED 2026-11-30, a .json chart task sent the model a literal
+         "{FILES}/sales.csv" and it went looking with `find /`. */
+      JSON.parse(raw).map((t) =>
+        t.verify !== undefined ? fromGym(t) : { ...t, prompt: subst(t.prompt) },
+      );
   for (const t of list) {
     TASKS.push({ ...t, reply: re(t.reply), tools: re(t.tools), files: re(t.files) });
   }
