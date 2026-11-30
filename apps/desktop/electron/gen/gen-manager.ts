@@ -73,6 +73,7 @@ import { createLogger, registerIpcHandlers } from '@bobble/shared';
 import { type IpcMain, type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { bobbleDir, GENERATED_DIR, slug, uniqueName } from '../bobble-paths';
 import { tierChild } from '../inference/worker-tier';
+import { removedBlobLinks, removedBlobMessage } from '../storage/repo-links';
 import { holdHubRepos, runLibraryMigration } from '../storage/storage-main';
 import {
   type AssetConsent,
@@ -133,7 +134,7 @@ import {
 } from './video-dispatch';
 import { waitingNote } from './wait-notes';
 import { preparedDir } from './weights-on-shelf';
-import { adoptUserHubCopies, genWorkerHfEnv } from './worker-hf';
+import { adoptUserHubCopies, genWorkerHfEnv, workersHfHome } from './worker-hf';
 
 const log = createLogger('desktop:gen');
 
@@ -519,6 +520,15 @@ export function registerGenIpc(opts: GenManagerOptions): GenQueueControl {
       const repos = model === undefined ? [] : hubReposOf(model);
       const release = holdHubRepos(repos);
       try {
+        // A file the store cleanup removed is not fetched again behind the user's back (repo-links.ts).
+        const gone = await removedBlobLinks(path.join(workersHfHome(), 'hub'), repos);
+        if (gone.length > 0) {
+          log.warn('gen: a repo links to store blobs the cleanup removed', {
+            repos: [...new Set(gone.map((g) => g.repo))],
+            links: gone.map((g) => g.link),
+          });
+          throw new Error(removedBlobMessage(gone));
+        }
         // A copy the old leak left in the user's own cache is cloned in, not fetched again.
         const adopted = await adoptUserHubCopies(repos, {
           onSkip: (repo, reason) =>

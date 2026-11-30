@@ -19,13 +19,21 @@ import {
   type MigrationPlan,
   splitSelfContained,
 } from './library-migration';
-import { materializeOutsideLinks, outsideLinks, repairShelvedHubLinks } from './repo-links';
+import {
+  materializeOutsideLinks,
+  outsideLinks,
+  REMOVED_RECORD,
+  removedBlobLinks,
+  removedBlobMessage,
+  repairShelvedHubLinks,
+} from './repo-links';
 
 const made: string[] = [];
 afterEach(() => {
   for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
+const REPO = 'mlx-community/parakeet-tdt-0.6b-v3';
 const ENTRY = 'models--mlx-community--parakeet-tdt-0.6b-v3';
 const HASH = `ab${'0'.repeat(62)}`;
 // The real clone is APFS clonefile; a plain copy stands in so this runs anywhere.
@@ -173,4 +181,55 @@ describe('the boot pass, for a repo moved before the fix', () => {
       expect(weights(w.shelf)).toBe('model weights');
     },
   );
+});
+
+/** What the 2026-11-29 cleanup did to a blob: removed it from the store and recorded it. */
+function cleanUp(hub: string, hash = HASH): void {
+  rmSync(path.join(hub, 'blobs', hash.slice(0, 2), hash));
+  writeFileSync(
+    path.join(hub, 'blobs', REMOVED_RECORD),
+    JSON.stringify({
+      version: 1,
+      removed: [{ hash, bytes: 2_510_000_000, at: '2026-11-29', lastNamedBy: [ENTRY] }],
+    }),
+  );
+}
+
+describe('a store blob the cleanup removed, still linked (a missed one)', () => {
+  it('the boot pass leaves the link and says why, instead of dropping it for a silent fetch', async () => {
+    const w = sharedStoreWorld();
+    applyLibraryMigration({ moves: [w.move], unsorted: [] }); // shelved the old way: link points out
+    cleanUp(w.hub);
+    const outcomes = await repairShelvedHubLinks(w.hub, { clone: plainCopy });
+    expect(outcomes[0]?.dropped).toEqual([]);
+    expect(outcomes[0]?.failed).toHaveLength(1);
+    expect(outcomes[0]?.failed[0]?.reason).toMatch(
+      /store cleanup of 2026-11-29 removed ab0000000000/,
+    );
+    expect(lstatSync(path.join(w.shelf, 'blobs', 'etag1')).isSymbolicLink()).toBe(true);
+  });
+
+  it('a job using that repo is stopped before its worker, with what to do', async () => {
+    const w = sharedStoreWorld();
+    applyLibraryMigration({ moves: [w.move], unsorted: [] });
+    cleanUp(w.hub);
+    const found = await removedBlobLinks(w.hub, [REPO, 'someone/not-here']);
+    expect(found.map((f) => [f.repo, f.blob.hash])).toEqual([[REPO, HASH]]);
+    const said = removedBlobMessage(found);
+    expect(said).toContain(REPO);
+    expect(said).toContain('2.51 GB');
+    expect(said).toMatch(/cleanup of 2026-11-29/);
+    expect(said).toMatch(/Nothing was fetched again/);
+    expect(said).toMatch(/Manage Storage/);
+  });
+
+  it('finds nothing when no cleanup ran, or when the repo holds its own files', async () => {
+    const w = sharedStoreWorld();
+    expect(await removedBlobLinks(w.hub, [REPO])).toEqual([]); // no record at all
+    await materializeOutsideLinks(w.repo, w.repo, { clone: plainCopy });
+    applyLibraryMigration({ moves: [w.move], unsorted: [] });
+    cleanUp(w.hub); // removed, but the repo has its clone
+    expect(await removedBlobLinks(w.hub, [REPO])).toEqual([]);
+    expect(weights(w.shelf)).toBe('model weights');
+  });
 });
