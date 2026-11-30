@@ -100,3 +100,70 @@ test('an intention that opens with a moment or a connective is clean; one that o
   assert.equal(cleanQuote('The target shows the bar so I want it at 40%', 'Make a showcase.'), null);
   assert.equal(cleanQuote('the target tagline is 598 px wide', 'Make a showcase.'), null);
 });
+
+test('an edit pass that dies picks up where it stopped (b4-m, 2026-11-30)', async () => {
+  const { createServer } = await import('node:http');
+  const { mkdtempSync, writeFileSync, readFileSync, existsSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const path = await import('node:path');
+  const { JUDGE_RULES, LEAK: leakWords } = await import('./recon-trace.mjs');
+  const here = path.dirname(new URL(import.meta.url).pathname);
+  const dir = mkdtempSync(path.join(tmpdir(), 'recon-resume-'));
+  writeFileSync(path.join(dir, 'prompt.md'), 'Make a showcase.');
+  const leaky = 'I plan the logo first. The reference shows a navy bar at the top.';
+  assert.ok(leakWords.test(leaky));
+  writeFileSync(path.join(dir, '000.think.md'), leaky);
+  writeFileSync(path.join(dir, '001.think.md'), leaky);
+  writeFileSync(
+    path.join(dir, 'leaks.json'),
+    JSON.stringify([
+      { step: 0, id: null, part: 'think', hits: ['reference'] },
+      { step: 1, id: null, part: 'think', hits: ['reference'] },
+    ]),
+  );
+  let failFrom = 3; // the first edit and its judgement pass, then the box goes away
+  let n = 0;
+  const edits = [];
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => (body += d));
+    req.on('end', () => {
+      n += 1;
+      if (n >= failFrom) {
+        res.writeHead(503).end('asleep');
+        return;
+      }
+      const m = JSON.parse(body).messages;
+      const judge = m[0].content === JUDGE_RULES;
+      if (!judge) edits.push(m[1].content.includes('<<<') ? 'edit' : '?');
+      const content = judge ? 'CLEAN' : 'I plan the logo first. I want a navy bar at the top.';
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { content } }] }));
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const endpoint = `http://127.0.0.1:${server.address().port}/v1`;
+  const { spawn } = await import('node:child_process');
+  const run = () =>
+    new Promise((resolve) => {
+      const p = spawn(process.execPath, [path.join(here, 'recon-trace.mjs'), 'edit', dir, '--endpoint', endpoint, '--model', 'm'], {
+        env: { ...process.env, RECON_RETRY_WAIT_MS: '1', NO_PROXY: '*' },
+      });
+      p.on('exit', (code) => resolve(code));
+    });
+  try {
+    assert.notEqual(await run(), 0);
+    const saved = JSON.parse(readFileSync(path.join(dir, 'progress.json'), 'utf8'));
+    assert.deepEqual(saved.done, ['0.think']);
+    assert.equal(readFileSync(path.join(dir, '000.think.md'), 'utf8'), 'I plan the logo first. I want a navy bar at the top.');
+    failFrom = Infinity;
+    edits.length = 0;
+    assert.equal(await run(), 0);
+    assert.equal(edits.length, 1); // only step 1 is edited the second time
+    const log = JSON.parse(readFileSync(path.join(dir, 'edits.json'), 'utf8'));
+    assert.deepEqual(log.map((e) => [e.step, e.clean]), [[0, true], [1, true]]);
+    assert.ok(existsSync(path.join(dir, '001.think.md.orig')));
+  } finally {
+    server.close();
+  }
+});

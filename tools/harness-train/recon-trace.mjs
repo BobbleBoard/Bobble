@@ -552,7 +552,10 @@ Reply with exactly one line: "CLEAN", or "LEAK: <the shortest quote that leaks>"
  * died with nothing written. A network failure or a 5xx is tried again up to four
  * times, 5 s, 15 s, 45 s apart; a 4xx is the request's own fault and is not.
  */
-export async function withRetries(call, { tries = 4, waitMs = 5000, sleep } = {}) {
+export async function withRetries(
+  call,
+  { tries = 4, waitMs = Number(process.env.RECON_RETRY_WAIT_MS ?? 5000), sleep } = {},
+) {
   const pause = sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   for (let i = 1; ; i++) {
     try {
@@ -649,32 +652,54 @@ if (cmd === 'edit') {
       leaks.push({ step, id: null, part: 'think', hits: ['phantom'] });
     }
   }
+  /* A RUN THAT STOPS PICKS UP WHERE IT STOPPED. MEASURED 2026-11-30 (b4-m): the Mac
+     slept with its lid closed, every retry to the box fell in a sleep, and the pass died
+     with nothing kept. Verdicts go to judged.partial.json and finished edits to
+     progress.json as they come; a rerun on the same folder skips both. */
+  const partialFile = path.join(out, 'judged.partial.json');
+  const progressFile = path.join(out, 'progress.json');
   const flagged = new Set(leaks.map((l) => `${l.step}.${l.part}`));
-  const judged = [];
+  const judged = existsSync(partialFile) ? JSON.parse(readFileSync(partialFile, 'utf8')) : [];
+  const judgedKeys = new Set(judged.map((j) => `${j.step}.${j.part}`));
+  for (const j of judged)
+    if (j.leak) leaks.push({ step: j.step, id: null, part: j.part, hits: ['judge'], judge: j.verdict });
   for (const f of readdirSync(out)
     .filter((n) => /^\d{3}\.(think|text)\.md$/.test(n))
     .sort()) {
     const [stepS, part] = f.split('.');
     const step = Number(stepS);
-    if (flagged.has(`${step}.${part}`)) continue;
+    if (flagged.has(`${step}.${part}`) || judgedKeys.has(`${step}.${part}`)) continue;
     const t = readFileSync(path.join(out, f), 'utf8');
     if (t.trim().length < 20) continue;
     const verdict = await judge(step, t);
     const leak = /^LEAK/i.test(verdict.trim());
     judged.push({ step, part, leak, verdict: verdict.slice(0, 300) });
+    writeFileSync(partialFile, JSON.stringify(judged, null, 1));
     if (leak) leaks.push({ step, id: null, part, hits: ['judge'], judge: verdict.slice(0, 300) });
     process.stdout.write(leak ? 'J' : 'j');
   }
   writeFileSync(path.join(out, 'judged.json'), JSON.stringify(judged, null, 1));
-  const unresolved = [];
-  const log = [];
+  const progress = existsSync(progressFile)
+    ? JSON.parse(readFileSync(progressFile, 'utf8'))
+    : { done: [], log: [], unresolved: [] };
+  const unresolved = progress.unresolved;
+  const log = progress.log;
+  const done = new Set(progress.done);
+  const saveProgress = (key) => {
+    done.add(key);
+    writeFileSync(progressFile, JSON.stringify({ done: [...done], log, unresolved }, null, 1));
+  };
   for (const l of leaks) {
+    const key = `${l.step}.${l.part}`;
+    if (done.has(key)) continue;
     if (l.part === 'calls') {
       unresolved.push({ ...l, why: 'leak in a tool call: review by hand' });
+      saveProgress(key);
       continue;
     }
     const file = path.join(out, `${pad(l.step)}.${l.part}.md`);
-    const original = readFileSync(file, 'utf8');
+    // A step cut off mid-edit starts again from its original.
+    const original = readFileSync(existsSync(`${file}.orig`) ? `${file}.orig` : file, 'utf8');
     const callsFile = path.join(out, `${pad(l.step)}.calls.json`);
     const calls = existsSync(callsFile) ? readFileSync(callsFile, 'utf8').slice(0, 6000) : '(none)';
     let edited = original;
@@ -763,6 +788,7 @@ if (cmd === 'edit') {
         why: 'still flagged after 3 edits',
         hits: [...edited.matchAll(new RegExp(LEAK.source, 'gi'))].map((h) => h[0]),
       });
+    saveProgress(key);
     process.stdout.write(ok ? '.' : '!');
   }
   writeFileSync(path.join(out, 'edits.json'), JSON.stringify(log, null, 1));
