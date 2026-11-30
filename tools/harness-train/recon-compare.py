@@ -97,6 +97,9 @@ def main():
         # oversized logo as "the background?" and changed the halftone).
         for line in s.get('shapes', []):
             print(f'    drawn: {line}')
+        # How it changes over the piece (b15-l: two right sizes read as one size).
+        if s.get('change'):
+            print(f"    change: {s['change']}")
     if before is not None:
         fixed = [b for b in before if not any(overlaps(b, s) for s in d['spans'])]
         if fixed:

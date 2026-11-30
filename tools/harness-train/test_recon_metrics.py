@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from recon_metrics import local_defects, shape_gap, shapes  # noqa: E402
+from recon_metrics import local_defects, shape_change, shape_gap, shapes  # noqa: E402
 
 BG = 40.0
 
@@ -70,6 +70,31 @@ def test_a_shape_only_touching_another_is_not_the_same_thing():
 def test_one_compare_pixel_is_not_a_size_gap():
     # b5-l: a 60 px word one compare row shorter read "0.8x as tall".
     assert shape_gap(frame((74, 41, 87, 47)), frame((74, 41, 87, 46))) == ''
+
+
+def test_a_tween_that_shrinks_more_than_the_original_is_named():
+    # b15-l's opener: the original's logo shrinks to 0.72x from 0.38 to 2.25 s, ours to 0.45x.
+    # Told only "1.2x as wide" then "0.8x as wide", the teacher resized the art back and forth.
+    note = shape_change(frame((38, 33, 121, 58)), frame((28, 30, 131, 61)),
+                        frame((14, 36, 74, 54)), frame((25, 38, 71, 52)), (1920, 1080), 0.38, 2.25)
+    assert note.startswith("from 0.38 to 2.25 s the original's x 456-1452, y 396-696 shrinks to 0.72x "
+                           "(to x 168-888, y 432-648); yours shrinks to 0.45x")
+    assert note.endswith('Yours is 1.2x as wide at the start and 0.8x at the end, so no one size '
+                         'fixes both: set its size where the move starts and where it ends')
+
+
+def test_the_same_change_at_another_size_is_not_a_change_gap():
+    # Ours 1.2x the original at both moments: the per-frame note says so; the move is right.
+    note = shape_change(frame((40, 30, 120, 60)), frame((32, 24, 128, 66)),
+                        frame((50, 35, 110, 55)), frame((44, 31, 116, 59)), (1920, 1080), 1.0, 3.0)
+    assert note == ''
+
+
+def test_a_shape_that_slides_where_the_original_stays_put():
+    note = shape_change(frame((40, 40, 80, 50)), frame((40, 40, 80, 50)),
+                        frame((40, 40, 80, 50)), frame((60, 40, 100, 50)), (1920, 1080), 5.0, 6.5)
+    assert "the original's x 480-960, y 480-600 stays put" in note
+    assert note.endswith('yours moves 240 px right (x 480-960, y 480-600 to x 720-1200, y 480-600)')
 
 
 def _video(path, box, bg='0x282828'):

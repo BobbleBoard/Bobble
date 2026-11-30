@@ -100,6 +100,40 @@ def shapes(f, stand_out=50.0, grow=2, min_area=0.0015):
     return sorted(out, key=lambda s: -s['area'])
 
 
+def _box(s, size):
+    W, H = size
+    return f"x {s['x0'] * W:.0f}-{s['x1'] * W:.0f}, y {s['y0'] * H:.0f}-{s['y1'] * H:.0f}"
+
+
+def _overlap(p, q):
+    w = min(p['x1'], q['x1']) - max(p['x0'], q['x0'])
+    h = min(p['y1'], q['y1']) - max(p['y0'], q['y0'])
+    return max(0.0, w) * max(0.0, h)
+
+
+def _area(q):
+    return (q['x1'] - q['x0']) * (q['y1'] - q['y0'])
+
+
+def _centre(s):
+    return (s['x0'] + s['x1']) / 2, (s['y0'] + s['y1']) / 2
+
+
+def _match(s, pool):
+    """The shape in `pool` that is the same thing as `s`, or None. Overlapping only: the
+    nearest one instead read b14-l at 3.88 s as "the original's logo is your lens, 0.3x as
+    wide" (ours had dropped the logo already). Same thing: a fair share of both (IoU 0.2), or
+    one mostly inside the other (a logo drawn 3x too big holds the original's box whole, at
+    IoU 0.11); a box only touching the edge of another (the lens, half on the logo's box) is
+    a different thing."""
+    def same(q):
+        i = _overlap(s, q)
+        return i >= 0.2 * (_area(s) + _area(q) - i) or i >= 0.7 * min(_area(s), _area(q))
+
+    hits = [q for q in pool if same(q)]
+    return max(hits, key=lambda q: _overlap(s, q)) if hits else None
+
+
 def shape_gap(o, c, size=(1920, 1080), t=None):
     """What differs between the shapes of an original frame `o` and ours `c`, in pixels of the
     film, or '' when they match. MEASURED 2026-11-29 (b10-l to b14-l): the opener failed five
@@ -110,7 +144,7 @@ def shape_gap(o, c, size=(1920, 1080), t=None):
     a, b = shapes(o), shapes(c)
 
     def box(s):
-        return f"x {s['x0'] * W:.0f}-{s['x1'] * W:.0f}, y {s['y0'] * H:.0f}-{s['y1'] * H:.0f}"
+        return _box(s, size)
 
     at = f'at {t:.2f} s ' if t is not None else ''
     if not a and not b:
@@ -120,30 +154,7 @@ def shape_gap(o, c, size=(1920, 1080), t=None):
     if not b:
         return f"{at}yours shows nothing drawn; the original draws {box(a[0])}"
 
-    def overlap(p, q):
-        w = min(p['x1'], q['x1']) - max(p['x0'], q['x0'])
-        h = min(p['y1'], q['y1']) - max(p['y0'], q['y0'])
-        return max(0.0, w) * max(0.0, h)
-
-    def centre(s):
-        return (s['x0'] + s['x1']) / 2, (s['y0'] + s['y1']) / 2
-
-    def area(q):
-        return (q['x1'] - q['x0']) * (q['y1'] - q['y0'])
-
-    def match(s, pool):
-        # Overlapping only. The nearest one instead read b14-l at 3.88 s as "the original's
-        # logo is your lens, 0.3x as wide": ours had dropped the logo already.
-        # Same thing: a fair share of both (IoU 0.2), or one mostly inside the other (a logo
-        # drawn 3x too big holds the original's box whole, at IoU 0.11); a box only touching
-        # the edge of another (the lens, half on the logo's box) is a different thing.
-        def same(q):
-            i = overlap(s, q)
-            return i >= 0.2 * (area(s) + area(q) - i) or i >= 0.7 * min(area(s), area(q))
-
-        hits = [q for q in pool if same(q)]
-        return max(hits, key=lambda q: overlap(s, q)) if hits else None
-
+    overlap, centre, area, match = _overlap, _centre, _area, _match
     a, b = a[:3], b[:3]
     pairs = [(s, match(s, b)) for s in a]
     notes = []
@@ -182,6 +193,76 @@ def shape_gap(o, c, size=(1920, 1080), t=None):
         if not any(m is q for _, m in pairs) and q['area'] > 0.25 * b[0]['area']:
             notes.append(f'yours also draws {box(q)}, which the original does not')
     return (at + '; '.join(notes)) if notes else ''
+
+
+def shape_change(o1, c1, o2, c2, size=(1920, 1080), t1=0.0, t2=0.0):
+    """How the original's biggest shape grows, shrinks or moves between two moments, against
+    ours, or '' when ours changes the same way. MEASURED 2026-11-29 (b15-l): told the logo was
+    "1.2x as wide" at 0.38 s and "0.8x as wide" at 2.25 s, the teacher made the logo art
+    bigger (1.6x at 0.38 s), then smaller again. Both moments were right; the tween was not:
+    the original's logo shrinks to 0.72x over those 1.9 s and ours to 0.45x. One size cannot
+    fix two frames; the start and end of the move can."""
+    W, H = size
+    a1, a2, b1, b2 = shapes(o1), shapes(o2), shapes(c1), shapes(c2)
+    if not a1 or not a2 or not b1 or not b2:
+        return ''
+    s1 = a1[0]
+    s2 = _match(s1, a2[:3])
+    if s2 is None:
+        return ''
+    # Ours at each moment: the same thing as the original's there, by overlap only. Following
+    # ours by its own overlap instead read b14-l's 2.5-3.9 s as "yours shrinks to 0.40x and
+    # moves 594 px right": ours had dropped the logo, and its merged logo+word box held the
+    # lens. A shape that jumps clear of the original's is left to the per-moment notes.
+    m1, m2 = _match(s1, b1[:3]), _match(s2, b2[:3])
+    if m1 is None or m2 is None:
+        return ''
+
+    def wh(s):
+        return s['x1'] - s['x0'], s['y1'] - s['y0']
+
+    def ratio(p, q):
+        (pw, ph), (qw, qh) = wh(p), wh(q)
+        return qw / max(1e-6, pw), qh / max(1e-6, ph)
+
+    (ow, oh), (cw, ch) = ratio(s1, s2), ratio(m1, m2)
+    # The size ours would have at t2 had it changed as the original does, against what it has
+    # (in compare pixels: one is 12 px of a 1080p film, and the blur fringe is one more).
+    off_w = abs(wh(m1)[0] * ow - wh(m2)[0]) * 160
+    off_h = abs(wh(m1)[1] * oh - wh(m2)[1]) * 90
+    size_off = (not 0.85 <= cw / ow <= 1.18 and off_w > 2.5) or (not 0.85 <= ch / oh <= 1.18 and off_h > 2.5)
+
+    def scale(rw, rh):
+        if abs(rw - rh) <= 0.1:
+            r = (rw + rh) / 2
+            return 'keeps its size' if 0.93 <= r <= 1.07 else f"{'grows' if r > 1 else 'shrinks'} to {r:.2f}x"
+        return f'goes to {rw:.2f}x as wide and {rh:.2f}x as tall'
+
+    def move(p, q):
+        dx = (_centre(q)[0] - _centre(p)[0]) * W
+        dy = (_centre(q)[1] - _centre(p)[1]) * H
+        parts = [f"{abs(dx):.0f} px {'right' if dx > 0 else 'left'}" if abs(dx) > 0.03 * W else '',
+                 f"{abs(dy):.0f} px {'down' if dy > 0 else 'up'}" if abs(dy) > 0.03 * H else '']
+        return ', '.join(x for x in parts if x) or 'stays put', dx, dy
+
+    o_move, odx, ody = move(s1, s2)
+    c_move, cdx, cdy = move(m1, m2)
+    move_off = abs(cdx - odx) > 0.03 * W or abs(cdy - ody) > 0.03 * H
+    if not size_off and not move_off:
+        return ''
+    said_o = [scale(ow, oh) if size_off else '', f'moves {o_move}' if move_off and o_move != 'stays put' else (
+        'stays put' if move_off else '')]
+    said_c = [scale(cw, ch) if size_off else '', f'moves {c_move}' if move_off and c_move != 'stays put' else (
+        'stays put' if move_off else '')]
+    # Too big at one end and too small at the other (b15-l's logo, 1.2x then 0.8x): no one
+    # size fixes both, and resizing the art is what the teacher tried.
+    r1, r2 = wh(m1)[0] / max(1e-6, wh(s1)[0]), wh(m2)[0] / max(1e-6, wh(s2)[0])
+    flips = size_off and ((r1 > 1.18 and r2 < 0.85) or (r1 < 0.85 and r2 > 1.18))
+    return (f"from {t1:.2f} to {t2:.2f} s the original's {_box(s1, size)} "
+            f"{' and '.join(x for x in said_o if x)} (to {_box(s2, size)}); "
+            f"yours {' and '.join(x for x in said_c if x)} ({_box(m1, size)} to {_box(m2, size)})"
+            + (f". Yours is {r1:.1f}x as wide at the start and {r2:.1f}x at the end, so no one size "
+               "fixes both: set its size where the move starts and where it ends" if flips else ''))
 
 
 def local_defects(orig, ours, threshold=40.0, min_s=0.5):
@@ -256,7 +337,14 @@ def local_defects(orig, ours, threshold=40.0, min_s=0.5):
                     if b - 1 - k >= 4:
                         drawn.append(shape_gap(o[twin[b - 1]], c[b - 1], size, (b - 1) / 8))
                     drawn = [x for x in drawn if x]
-                    place = ('a drawn shape, not the background' if drawn else 'most of the frame (the background?)') \
+                    # How the drawn thing changes over the piece, ours against the original's
+                    # (b15-l: two right sizes at two moments, read as one size, were fixed by
+                    # resizing the art back and forth).
+                    t1 = a if k - a >= 4 else k
+                    t2 = b - 1 if b - 1 - k >= 4 else k
+                    change = shape_change(o[twin[t1]], c[t1], o[twin[t2]], c[t2], size, t1 / 8, t2 / 8) \
+                        if t2 > t1 else ''
+                    place =('a drawn shape, not the background' if drawn else 'most of the frame (the background?)') \
                         if wide else region(where[k])
                     # Which way the worst block is off. MEASURED 2026-11-28 (b10-l): the word
                     # "Inspector" was a dim grey where the original's is cream for 3-11 s; told
@@ -269,6 +357,8 @@ def local_defects(orig, ours, threshold=40.0, min_s=0.5):
                                   'where': place + (f'; {note}' if note else '')})
                     if drawn:
                         spans[-1]['shapes'] = drawn
+                    if change:
+                        spans[-1]['change'] = change
             start = None
     return {'median_block_diff': round(float(np.median(worst)), 1), 'spans': spans}
 
