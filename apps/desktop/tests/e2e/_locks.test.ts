@@ -364,6 +364,54 @@ describe('pacing a running heavy job', () => {
     }
   });
 
+  it('leaves the headed app’s window running, and stops what starts later (b15-l, 2026-11-29)', () => {
+    const APP = '/x/electron/dist/Electron.app/Contents';
+    let ps = [
+      '  900   1 node deep-tasks-probe.mjs',
+      `  910 900 ${APP}/MacOS/Electron --remote-debugging-port=0 /x/app`,
+      `  911 910 ${APP}/Frameworks/Electron Helper (Renderer).app/Contents/MacOS/Electron Helper (Renderer) --type=renderer`,
+      `  912 910 ${APP}/Frameworks/Electron Helper.app/Contents/MacOS/Electron Helper --type=gpu-process`,
+      '  920 910 pi',
+      '  921 920 /bin/bash -c motion render',
+      '  922 921 /x/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing --headless',
+    ].join('\n');
+    let batt = BATTERY;
+    const sent: string[] = [];
+    const pace = locks.paceHeavy(900, {
+      platform: 'darwin',
+      run: (cmd: string) => (cmd === 'pmset' ? batt : ps),
+      kill: (pid: number, sig: string) => sent.push(`${sig} ${pid}`),
+      log: () => {},
+      intervalMs: 60_000,
+    });
+    try {
+      pace.tick();
+      expect(sent).toEqual(['SIGSTOP 922', 'SIGSTOP 921', 'SIGSTOP 920', 'SIGSTOP 900']);
+      // The app's main starts a model server again while paused: the next check stops it.
+      ps += '\n  930 910 /x/.cache/bobble/llamacpp/llama-server -m d1.gguf';
+      pace.tick();
+      expect(sent.slice(4)).toEqual(['SIGSTOP 930']);
+      batt = AC;
+      pace.tick();
+      expect(pace.paused).toBe(false);
+      expect(sent.slice(5)).toEqual([
+        'SIGCONT 900',
+        'SIGCONT 920',
+        'SIGCONT 921',
+        'SIGCONT 922',
+        'SIGCONT 930',
+      ]);
+    } finally {
+      pace.stop();
+    }
+    expect(locks.isAppWindowProcess('/Applications/Bobble.app/Contents/MacOS/Bobble')).toBe(true);
+    expect(
+      locks.isAppWindowProcess(
+        '/Applications/Bobble.app/Contents/Frameworks/Bobble Helper (Renderer).app/Contents/MacOS/Bobble Helper (Renderer)',
+      ),
+    ).toBe(true);
+  });
+
   it('never pauses on AC, and stop() lets a paused job go on so it can be ended', () => {
     const sent: string[] = [];
     const onAc = locks.paceHeavy(900, {

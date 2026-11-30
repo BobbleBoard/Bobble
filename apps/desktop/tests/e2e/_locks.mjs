@@ -720,11 +720,23 @@ export function processTree(rows, root) {
  * heavy job's start; one that began on AC kept its model server and the GPU
  * busy after the charger came out (2026-09-25: an OmniSVG comparison ran on
  * into the battery, and an agent saw it at 2%). This checks the power every
- * `intervalMs`: on battery it stops the job's whole process tree (SIGSTOP —
- * nothing computes, nothing is lost), back on AC it lets it go on (SIGCONT).
+ * `intervalMs`: on battery it stops the job's process tree (SIGSTOP — nothing
+ * computes, nothing is lost), back on AC it lets it go on (SIGCONT).
  * `stop()` lets a paused job go on (so a signal meant to end it lands) and
  * stops watching; `tick()` is one check, for tests.
+ *
+ * EXCEPT THE APP'S WINDOW. MEASURED 2026-11-29 (film run b15-l): the whole tree
+ * included the headed app's main process and renderer, so the window the user
+ * opened to check on the run was a stopped process: a beachball, not even a
+ * scroll. The work is the agent (`pi`) and what it runs, the model servers and
+ * workers, and the probe; those stop, the window's own processes go on (the
+ * window shows the chat and waits). Every check on battery looks again and stops
+ * anything new in the tree, such as a server main starts again.
  */
+export function isAppWindowProcess(command) {
+  return /\/(?:Electron|Bobble)\.app\/Contents\/(?:MacOS|Frameworks)\//.test(command);
+}
+
 export function paceHeavy(pid, opts = {}) {
   const run = opts.run ?? defaultRun;
   const kill = opts.kill ?? ((p, sig) => process.kill(p, sig));
@@ -745,17 +757,26 @@ export function paceHeavy(pid, opts = {}) {
   };
   const tick = () => {
     const battery = onBattery(opts);
-    if (battery && paused.length === 0) {
+    if (battery) {
       let rows;
       try {
         rows = parseProcessRows(run('ps', ['-axo', 'pid=,ppid=,command=']));
       } catch {
         return;
       }
-      paused = processTree(rows, pid);
-      signal([...paused].reverse(), 'SIGSTOP');
-      log(`with-lock: on battery — the heavy job is paused (pid ${paused.join(' ')}) until AC`);
-    } else if (!battery && paused.length > 0) {
+      const command = new Map(rows.map((r) => [r.pid, r.command]));
+      const fresh = processTree(rows, pid).filter(
+        (p) => !paused.includes(p) && !isAppWindowProcess(command.get(p) ?? ''),
+      );
+      if (fresh.length === 0) return;
+      signal([...fresh].reverse(), 'SIGSTOP');
+      log(
+        paused.length === 0
+          ? `with-lock: on battery — the heavy job is paused (pid ${fresh.join(' ')}) until AC; the app's window stays open to look at`
+          : `with-lock: on battery — paused ${fresh.length} more (pid ${fresh.join(' ')})`,
+      );
+      paused.push(...fresh);
+    } else if (paused.length > 0) {
       resume();
       log('with-lock: on AC — the heavy job goes on');
     }
