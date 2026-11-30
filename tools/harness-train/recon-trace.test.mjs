@@ -1,7 +1,7 @@
 // node --test tools/harness-train/recon-trace.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LEAK, SEEN, withoutQuoted } from './recon-trace.mjs';
+import { LEAK, SEEN, withoutQuoted, withRetries } from './recon-trace.mjs';
 
 const PLAN = [
   'I picture the logo as five rounded pieces in a 2x3 grid, each in its own colour.',
@@ -51,4 +51,41 @@ test('a judge quote from the request or said as an intention is clean', async ()
   assert.equal(cleanQuote('"I want the pieces to be mid-assembly near center-top at 0.75s."', request), "the agent's own intention");
   assert.equal(cleanQuote('at 0.75s, the pieces are mid-assembly near center-top', request), null);
   assert.equal(cleanQuote('the reference shows a violet glow', request), null);
+});
+
+test("a quote about the agent's own render is clean only once it has looked", async () => {
+  const { cleanQuote } = await import('./recon-trace.mjs');
+  const q = 'In my frame, the left edge shows navy';
+  assert.equal(cleanQuote(q, 'Make a showcase.', true), "about the agent's own render, which it has looked at");
+  assert.equal(cleanQuote(q, 'Make a showcase.', false), null);
+  assert.equal(cleanQuote('From the frame: scene A navy #1b2a41', 'Make a showcase.', true), null);
+});
+
+test('a dropped request is tried again; a refused one is not (b4-m, 2026-11-30)', async () => {
+  const waits = [];
+  const sleep = async (ms) => waits.push(ms);
+  let n = 0;
+  const flaky = async () => {
+    n += 1;
+    if (n < 3) throw new Error('fetch failed', { cause: { code: 'ETIMEDOUT' } });
+    return 'CLEAN';
+  };
+  assert.equal(await withRetries(flaky, { sleep }), 'CLEAN');
+  assert.deepEqual(waits, [5000, 15000]);
+
+  let m = 0;
+  const down = async () => {
+    m += 1;
+    throw new Error('503 busy');
+  };
+  await assert.rejects(withRetries(down, { sleep }), /503/);
+  assert.equal(m, 4);
+
+  let k = 0;
+  const refused = async () => {
+    k += 1;
+    throw new Error('400 bad request');
+  };
+  await assert.rejects(withRetries(refused, { sleep }), /400/);
+  assert.equal(k, 1);
 });

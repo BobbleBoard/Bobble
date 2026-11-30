@@ -439,7 +439,7 @@ export function withoutQuoted(text, quotes, patterns = [], keep = 0.4) {
  * Why a quote the judge called a leak is clean by its own rules, or null: words from the
  * person's request, or the agent saying what it pictures, wants or will do. Pure.
  */
-export function cleanQuote(quote, request) {
+export function cleanQuote(quote, request, looked = false) {
   const norm = (t) =>
     t
       .toLowerCase()
@@ -451,6 +451,10 @@ export function cleanQuote(quote, request) {
   if (q.length >= 12 && norm(request).includes(q)) return "the person's own request";
   if (/^(?:i want|i'll|i will|i'd like|i picture|i imagine|i plan|my idea|my plan is|i'm going to|i am going to)\b/.test(q))
     return "the agent's own intention";
+  // b4-m: "In my frame, the left edge shows navy" refused after the agent had rendered
+  // and looked; only once it has looked can such a line be about its own output.
+  if (looked && /\b(?:my|mine)\b/.test(q) && /\b(?:render|frame|snapshot|shot|sheet|output|version|page|video)s?\b|\bmine\b/.test(q))
+    return "about the agent's own render, which it has looked at";
   return null;
 }
 
@@ -531,8 +535,34 @@ Everything about the agent's OWN work is CLEAN: looking at or re-rendering its o
 
 Reply with exactly one line: "CLEAN", or "LEAK: <the shortest quote that leaks>".`;
 
-async function callModel(endpoint, model, key, system, user) {
+/**
+ * A DROPPED REQUEST IS RETRIED, NOT THE END OF THE PASS. MEASURED 2026-11-30 (b4-m):
+ * one read to the box timed out (`fetch failed`, ETIMEDOUT) and the whole edit pass
+ * died with nothing written. A network failure or a 5xx is tried again up to four
+ * times, 5 s, 15 s, 45 s apart; a 4xx is the request's own fault and is not.
+ */
+export async function withRetries(call, { tries = 4, waitMs = 5000, sleep } = {}) {
+  const pause = sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  for (let i = 1; ; i++) {
+    try {
+      return await call();
+    } catch (e) {
+      const status = Number(String(e?.message ?? '').match(/^(\d{3}) /)?.[1]);
+      const retryable = Number.isNaN(status) || status >= 500;
+      if (!retryable || i >= tries) throw e;
+      console.error(`  (the model call failed: ${String(e?.cause?.code ?? e?.message ?? e).slice(0, 80)}; try ${i + 1} of ${tries})`);
+      await pause(waitMs * 3 ** (i - 1));
+    }
+  }
+}
+
+function callModel(endpoint, model, key, system, user) {
+  return withRetries(() => callModelOnce(endpoint, model, key, system, user));
+}
+
+async function callModelOnce(endpoint, model, key, system, user) {
   const res = await fetch(`${endpoint.replace(/\/$/, '')}/chat/completions`, {
+    signal: AbortSignal.timeout(10 * 60_000),
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -580,7 +610,7 @@ if (cmd === 'edit') {
     const appealed = [];
     for (let k = 0; k < 2 && /^LEAK/i.test(verdict.trim()); k++) {
       const quote = verdict.trim().replace(/^LEAK:\s*/i, '');
-      const why = cleanQuote(quote, prompt);
+      const why = cleanQuote(quote, prompt, !looked.startsWith('Before this step'));
       if (why === null || appealed.includes(quote)) break;
       appealed.push(quote);
       verdict = await callModel(
@@ -685,7 +715,7 @@ if (cmd === 'edit') {
     // "Standard Figma colors"), so the cut repeats while enough of the thought is left.
     if (!ok && l.part === 'think' && lastEdit !== '') {
       const beforeLook = lookedLine(out, l.step).startsWith('Before this step');
-      for (let round = 0; round < 4 && !ok; round++) {
+      for (let round = 0; round < 8 && !ok; round++) {
         const cut = withoutQuoted(lastEdit, quotes, beforeLook ? [LEAK, SEEN] : [LEAK]);
         if (cut === null) break;
         const verdict = (await judge(l.step, cut)).trim();
