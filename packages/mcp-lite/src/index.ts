@@ -33,6 +33,7 @@ export {
 } from './builtin-connectors';
 export {
   BOBBLE_3D_CONNECTOR,
+  BOBBLE_MOTION_CONNECTOR,
   MODEL_CONNECTORS,
   MODULE_CONNECTORS,
   OMNISVG_CONNECTOR,

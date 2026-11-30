@@ -10,14 +10,13 @@
  * sections — see connector-sections.ts):
  *   - Video editing is genuinely OURS (`firstParty:true`)
  *     — the "By us" section.
- *   - HyperFrames is HeyGen's official tool (github.com/heygen-com/hyperframes),
- *     bundled/preinstalled but NOT authored by us. It is `firstParty:false` +
- *     `official:true`, so it lands under "Official / Verified", never "By us".
+ *   (HyperFrames, HeyGen's motion-graphics tool, was preinstalled here until
+ *   2026-11-29; it is now the installable Bobble motion module connector —
+ *   BOBBLE_MOTION_CONNECTOR below.)
  *
  * Their static {@link KnownConnector.tools} lists are the "real content" the
  * detail view shows — no schema fetch / server spawn is needed to describe what
- * a builtin does. HyperFrames renders motion-graphics scenes to MP4 on-device
- * (its runtime tool is `motion_graphics_render`); Video editing is a typed
+ * a builtin does. Video editing is a typed
  * ffmpeg façade (`video_edit` / `extract_frames` / `probe`).
  *
  * The Apple apps and Google Workspace connectors are not here: they are
@@ -29,9 +28,10 @@
  */
 import type { KnownConnector } from './detect-apps';
 
-const HYPERFRAMES_DESCRIPTION =
-  'Motion-graphics video — the agent authors HTML/CSS/JS and renders it to MP4 ' +
-  '(ffmpeg + headless Chrome). Deterministic, on-device, no model weights.';
+const BOBBLE_MOTION_DESCRIPTION =
+  'Motion graphics in the chat — animated titles, charts and explainers written as HTML and ' +
+  "rendered to video on this Mac by HeyGen's HyperFrames (Apache-2.0), with its blocks and " +
+  "fonts. Uses this Mac's Chrome and FFmpeg when it has them; no model weights.";
 
 const VIDEO_EDITING_DESCRIPTION =
   'A typed ffmpeg façade — trim, concat, overlay, extract frames, and probe ' +
@@ -124,32 +124,6 @@ export const BUILTIN_CONNECTORS: KnownConnector[] = [
       name: 'CLI tools',
       icon: '⌨️',
       description: CLI_TOOLS_DESCRIPTION,
-      command: '',
-    },
-  },
-  {
-    id: 'hyperframes',
-    name: 'HyperFrames',
-    kind: 'builtin',
-    // HeyGen's tool — bundled/preinstalled, but NOT authored by us. Official
-    // (Verified), never "By us".
-    firstParty: false,
-    official: true,
-    category: 'creative',
-    icon: '🎞️',
-    homepage: 'https://github.com/heygen-com/hyperframes',
-    description: HYPERFRAMES_DESCRIPTION,
-    tools: [
-      {
-        name: 'motion_graphics_render',
-        description: 'Render an HTML/CSS/JS motion-graphics scene to an MP4 clip.',
-      },
-    ],
-    template: {
-      id: 'hyperframes',
-      name: 'HyperFrames',
-      icon: '🎞️',
-      description: HYPERFRAMES_DESCRIPTION,
       command: '',
     },
   },
@@ -277,12 +251,51 @@ export const BOBBLE_3D_CONNECTOR: KnownConnector = {
 };
 
 /**
+ * Bobble motion — a MODULE connector (`kind:'module'`) over HeyGen's
+ * HyperFrames. The user (2026-11-29): "upon fetching Bobble motion connector
+ * (have it as that) fetch fonts, for rendering and ffmpeg, try to use
+ * something on the system if possible otherwise install with motion module
+ * whats needed." Installing it fetches the module (desktop
+ * gen/motion-install.ts): the packages, the blocks, the font pack, and Chrome
+ * and FFmpeg only where the Mac has none. It was the preinstalled HyperFrames
+ * card, which had nothing behind it on a Mac that never ran the setup script.
+ * HyperFrames is HeyGen's; the module and its sealed commands are ours.
+ */
+export const BOBBLE_MOTION_CONNECTOR: KnownConnector = {
+  id: 'bobble-motion',
+  name: 'Bobble motion',
+  icon: '🎞️',
+  category: 'creative',
+  description: BOBBLE_MOTION_DESCRIPTION,
+  homepage: 'https://github.com/heygen-com/hyperframes',
+  kind: 'module',
+  moduleId: 'motion',
+  firstParty: true,
+  official: true,
+  tools: [
+    { name: 'motion_new', description: 'motion new — start a motion piece from a brief.' },
+    { name: 'motion_blocks', description: 'motion blocks — the ready-made blocks to build from.' },
+    { name: 'motion_make', description: 'motion make — write or change a scene.' },
+    { name: 'motion_render', description: 'motion render — render the piece to a video.' },
+    { name: 'motion_look', description: 'motion look — frames of the render, to check by eye.' },
+    { name: 'motion_check', description: 'motion check — lint the piece before rendering.' },
+  ],
+  template: {
+    id: 'bobble-motion',
+    name: 'Bobble motion',
+    icon: '🎞️',
+    description: 'Motion graphics for the chat, rendered on this Mac.',
+    command: '',
+  },
+};
+
+/**
  * Module connectors — the studios' engines as chat tools. Installable (the
  * engine, when it is missing) and switchable, never servers, never in the
  * registry; their state lives in settings (`moduleConnectors`) beside the
  * engine's own presence. Merged beside the model connectors.
  */
-export const MODULE_CONNECTORS: KnownConnector[] = [BOBBLE_3D_CONNECTOR];
+export const MODULE_CONNECTORS: KnownConnector[] = [BOBBLE_3D_CONNECTOR, BOBBLE_MOTION_CONNECTOR];
 
 const APPLE_APPS_DESCRIPTION =
   'Mail, Calendar, Contacts, Reminders, Notes and Messages on this Mac — read them, add to them, ' +

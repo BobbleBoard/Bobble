@@ -214,8 +214,8 @@ const NEUTRAL_ICON_SVGS: Record<string, string> = {
     '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="m7.5 9.5 3 2.5-3 2.5"/><path d="M12.5 14.5h4"/>',
     'green',
   ),
-  // Film strip / frames (motion-graphics render).
-  hyperframes: neutralSvg(
+  // Film strip / frames (motion-graphics render): Bobble motion.
+  'bobble-motion': neutralSvg(
     '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M7.75 5.5v13M16.25 5.5v13"/><path d="M3.5 9.5h4.25M3.5 14.5h4.25M16.25 9.5h4.25M16.25 14.5h4.25"/>',
     'rose',
   ),

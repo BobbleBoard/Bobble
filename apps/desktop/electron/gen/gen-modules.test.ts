@@ -189,7 +189,7 @@ describe('what the model reads', () => {
     expect(moduleForBackend('mlx-audio')).toBe('audio');
     expect(moduleForBackend('comfyui')).toBe('comfy');
     expect(moduleForBackend('hyperframes')).toBeUndefined();
-    expect(GEN_MODULE_IDS).toEqual(['image', 'audio', 'comfy', '3d', 'dictation']);
+    expect(GEN_MODULE_IDS).toEqual(['image', 'audio', 'comfy', '3d', 'dictation', 'motion']);
   });
 
   it("tidies uv's progress into one line", () => {

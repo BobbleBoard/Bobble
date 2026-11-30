@@ -47,7 +47,11 @@ export default function activate(pi: ExtensionAPI): void {
   /* HeyGen's HyperFrames, sealed: only where the motion module is installed
      (tools/motion-setup), as `godot` exists only where Godot does — and then
      `generate_video`'s motion-graphics path is made there too. */
-  const motion = readMotionInstall();
+  // Turned off in Connectors → Bobble motion (desktop pi-main): not offered.
+  const motion =
+    process.env.PI_BOBBLE_MOTION === '0'
+      ? { missing: ['Bobble motion, turned off'] }
+      : readMotionInstall();
   const composer = process.env.PI_MOTION_COMPOSER_READY === '1';
   const installed = isInstalled(motion) ? motion : null;
   registerGenTools(pi, {

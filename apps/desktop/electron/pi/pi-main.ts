@@ -237,6 +237,9 @@ function buildPiEnv(cwd: string | undefined): Record<string, string | undefined>
        it is off: `3d generate` is there and says how to turn it on (harness
        model-tools registerNotSetUp3d; MEASURED, a 4B with no tool denied 3D). */
     PI_BOBBLE_3D_READY: bobble3dOn() ? '1' : '0',
+    /* Bobble motion turned off (Connectors): its commands are not offered even
+       where the module is on disk. Unset or on, they are there wherever it is. */
+    PI_BOBBLE_MOTION: readSettings().moduleConnectors.motion === false ? '0' : '1',
     /* The bundled skills, for the ones the harness attaches itself (teach —
        packages/harness teach-skill.ts), installed or not. */
     BOBBLE_SKILLS_DIR: bundledSkillsDir(),

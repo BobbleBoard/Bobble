@@ -39,6 +39,7 @@ import {
 import { createLogger, type IpcHandlers, registerIpcHandlers } from '@bobble/shared';
 import type { IpcMain } from 'electron';
 import { GEN_MODULE_META, type GenModuleId, type GenModulesManager } from '../gen/gen-modules';
+import { motionModuleReady } from '../gen/motion-install';
 import { model3dReady } from '../gen3d/gen3d-main';
 import { deleteCatalogModel, downloadCatalogModel } from '../inference/llm-main';
 import { readSettings, writeSettingsPatch } from '../settings/settings-main';
@@ -175,7 +176,17 @@ let deps: ConnectorsDeps = {};
 /** Is the engine behind a module connector on this Mac? No boot, files only. */
 function moduleReady(id: GenModuleId | string): boolean {
   if (id === '3d') return model3dReady();
+  if (id === 'motion') return motionModuleReady();
   return false;
+}
+
+/**
+ * The person's switch. Bobble motion was the preinstalled HyperFrames card
+ * until 2026-11-29, its commands there wherever the module was: a Mac that has
+ * it keeps it on until it is turned off (pi-main reads the same).
+ */
+export function moduleSwitchOn(id: string, switches: Record<string, boolean>): boolean {
+  return switches[id] ?? id === 'motion';
 }
 
 function moduleConnectorState(c: KnownConnector): ModuleConnectorState {
@@ -183,7 +194,7 @@ function moduleConnectorState(c: KnownConnector): ModuleConnectorState {
   const meta = (GEN_MODULE_META as Record<string, { approxGB: number } | undefined>)[id];
   return {
     ready: moduleReady(id),
-    on: readSettings().moduleConnectors[id] === true,
+    on: moduleSwitchOn(id, readSettings().moduleConnectors),
     approxGB: meta?.approxGB ?? 0,
   };
 }
@@ -258,7 +269,10 @@ const handlers: IpcHandlers<ConnectorsInvokeMap> = {
         if (modules === null) {
           return {
             registry: read(),
-            error: 'the 3D engine is not installed — install it from the 3D studio first',
+            error:
+              moduleId === 'motion'
+                ? 'the motion module could not be fetched here — try again in a moment'
+                : 'the 3D engine is not installed — install it from the 3D studio first',
           };
         }
         try {
@@ -269,7 +283,13 @@ const handlers: IpcHandlers<ConnectorsInvokeMap> = {
           return { registry: read(), error: message };
         }
         if (!moduleReady(moduleId)) {
-          return { registry: read(), error: 'the 3D engine did not install — see the 3D studio' };
+          return {
+            registry: read(),
+            error:
+              moduleId === 'motion'
+                ? 'the motion module did not install — try again'
+                : 'the 3D engine did not install — see the 3D studio',
+          };
         }
       }
       writeSettingsPatch({ moduleConnectors: { [moduleId]: true } });

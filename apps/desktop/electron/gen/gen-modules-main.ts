@@ -78,6 +78,7 @@ import {
   uvLineToDetail,
   weightsModelId,
 } from './gen-modules';
+import { installMotion, motionModuleReady } from './motion-install';
 import {
   downloadedPath,
   preparedDir,
@@ -578,6 +579,8 @@ export function createGenModulePorts(
           return gen3dModuleReady();
         case 'dictation':
           return dictationReady();
+        case 'motion':
+          return motionModuleReady();
         default:
           return hasMarker(id);
       }
@@ -635,6 +638,10 @@ export function createGenModulePorts(
         }
         case 'dictation': {
           await installDictation(report);
+          return;
+        }
+        case 'motion': {
+          await installMotion(report);
           return;
         }
       }
