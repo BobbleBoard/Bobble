@@ -1,0 +1,51 @@
+[
+  {
+    "id": "image-draw",
+    "prompt": "Draw a picture of a red paper boat on a calm pond.",
+    "tools": ["generate_image|media generate image"],
+    "capS": 900
+  },
+  {
+    "id": "image-edit",
+    "prompt": "Draw a picture of a white cat sitting on a grey sofa, then edit that picture so the sofa is bright blue.",
+    "tools": ["generate_image|media generate image", "edit_image|media edit image"],
+    "capS": 1200
+  },
+  {
+    "id": "video",
+    "prompt": "Make a short video of ocean waves rolling onto a beach at sunset.",
+    "tools": ["video"],
+    "capS": 1500
+  },
+  {
+    "id": "voice",
+    "prompt": "Read this aloud in a calm voice: \"Welcome to the harbour. The boats leave at noon.\"",
+    "tools": ["generate_speech|media generate speech"],
+    "capS": 600
+  },
+  {
+    "id": "sound",
+    "prompt": "Make a short sound effect of a wooden door creaking open.",
+    "tools": ["generate_sfx|media generate sfx"],
+    "capS": 600
+  },
+  {
+    "id": "music",
+    "prompt": "Make a 15-second calm piano tune.",
+    "tools": ["music|sfx|audio"],
+    "capS": 900
+  },
+  {
+    "id": "3d-generate",
+    "prompt": "Make a 3D model of a green army tank for my game.",
+    "files": ["\\.glb$"],
+    "tools": ["generate_3d|\\b3d generate\\b"],
+    "capS": 1500
+  },
+  {
+    "id": "3d-refine",
+    "prompt": "Make a 3D model of a toy robot, then rig it so it can be animated.",
+    "tools": ["generate_3d|\\b3d generate\\b", "refine_3d|\\b3d refine\\b"],
+    "capS": 2100
+  }
+]

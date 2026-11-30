@@ -41,6 +41,7 @@ import {
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { launchApp, probeHome } from './harness.mjs';
+import { judgeModelFile, judgeStage, readStagesInPage, stageKey } from './media-stages.mjs';
 
 const MODEL = process.env.MODEL ?? 'qwen3.5-4b-mtp';
 const ENGINE = process.env.ENGINE ?? 'rapid-mlx/mtp';
@@ -400,7 +401,13 @@ if (process.env.REMOTE_MODELS !== undefined) {
 if (process.env.HF_MODELS !== undefined) {
   copyFileSync(process.env.HF_MODELS, path.join(home, '.bobble', 'hf-models.json'));
 }
-const { app, page: firstPage, shot: firstShot, check, finish } = await launchApp('deep-tasks', {
+const {
+  app,
+  page: firstPage,
+  shot: firstShot,
+  check,
+  finish,
+} = await launchApp('deep-tasks', {
   realCache: true,
   env: {
     HOME: home,
@@ -469,14 +476,19 @@ await app
     const watch = (w) => {
       const name = () => `#${w.id} "${w.isDestroyed() ? '' : w.getTitle()}"`;
       w.on('close', () =>
-        log(`window close ${name()} focused=${w.isFocused()} ${(new Error().stack ?? '').split('\n').slice(2, 6).join(' | ')}`),
+        log(
+          `window close ${name()} focused=${w.isFocused()} ${(new Error().stack ?? '').split('\n').slice(2, 6).join(' | ')}`,
+        ),
       );
       w.on('closed', () => log(`window closed #${w.id}`));
       w.webContents.on('destroyed', () => log(`webContents destroyed #${w.id}`));
-      w.webContents.on('render-process-gone', (_e, d) => log(`render gone #${w.id} ${d.reason} ${d.exitCode}`));
+      w.webContents.on('render-process-gone', (_e, d) =>
+        log(`render gone #${w.id} ${d.reason} ${d.exitCode}`),
+      );
       // A reload (⌘R, ⌘⇧R, the crash card's button) or a navigation also ends the page.
       w.webContents.on('did-start-navigation', (d) => {
-        if (d.isMainFrame && !d.isSameDocument) log(`navigation #${w.id} ${String(d.url).slice(0, 100)}`);
+        if (d.isMainFrame && !d.isSameDocument)
+          log(`navigation #${w.id} ${String(d.url).slice(0, 100)}`);
       });
       w.webContents.on('unresponsive', () => log(`unresponsive #${w.id}`));
     };
@@ -702,6 +714,58 @@ try {
        ask: an open card otherwise hides the composer and every later task fails. */
     const asks = [];
     let watching = true;
+    /*
+     * STAGES=1 — EVERY STAGE A MEDIA TOOL SHOWS (media-stages.mjs). Each media
+     * card and 3D viewer is pictured whenever what it shows changes (pending,
+     * a preview, the final file), so the untextured step of a 3D job is looked
+     * at, not only the file it ends with.
+     */
+    const stages = [];
+    const stageKeys = new Map();
+    const fileJudged = new Map();
+    const stageWatch = (async () => {
+      if (process.env.STAGES !== '1') return;
+      while (watching) {
+        const seen = await page.evaluate(readStagesInPage).catch(() => []);
+        for (const st of seen) {
+          const id = `${st.where}${st.index}`;
+          const key = stageKey(st);
+          if (stageKeys.get(id) === key) continue;
+          stageKeys.set(id, key);
+          // A viewer draws a frame or two after its file lands.
+          await sleep(st.kind === 'model' ? 1500 : 600);
+          const n = stages.filter((x) => x.id === id).length;
+          const file = `task-${task.id}-stage-${id}-${n}.png`;
+          const loc = page
+            .locator(st.where === 'card' ? '.pd-media-card' : '.pd-media-model')
+            .nth(st.index);
+          const buf = await loc.screenshot({ timeout: 5000 }).catch(() => null);
+          if (buf !== null) writeFileSync(path.join(SHOT_DIR, file), buf);
+          const judged = buf === null ? null : judgeStage(buf, st.kind);
+          /* A 3D stage is judged on its FILE: what the viewer will shade against
+             its winding, and how much of it is open (media-stages.mjs). */
+          if (judged !== null && st.kind === 'model' && st.src !== '') {
+            if (!fileJudged.has(st.src)) fileJudged.set(st.src, judgeModelFile(st.src));
+            const f = fileJudged.get(st.src);
+            if (f !== null) {
+              judged.file = f;
+              judged.speckled = f.speckled;
+            }
+          }
+          stages.push({
+            secs: Math.round((Date.now() - t0) / 1000),
+            id,
+            ...st,
+            file: buf === null ? null : file,
+            judged,
+          });
+          log(
+            `   stage ${id} ${st.kind}${st.pending ? ' (pending)' : ''} ${String(st.src).split('/').slice(-2).join('/')} ${judged === null ? '' : JSON.stringify(judged)}`,
+          );
+        }
+        await sleep(1500);
+      }
+    })();
     const cardWatch = (async () => {
       while (watching) {
         const reason = await page
@@ -954,6 +1018,42 @@ try {
     }
     watching = false;
     await cardWatch;
+    await stageWatch;
+    /* The finished 3D cards once more in Grey: a texture's own detail must not
+       read as speckle, and Grey is where a surface's shading is all there is. */
+    if (process.env.STAGES === '1') {
+      const models = page.locator('.pd-media-card:not(.pd-media-card--pending)[data-kind="model"]');
+      const count = await models.count().catch(() => 0);
+      for (let i = 0; i < count; i += 1) {
+        const card = models.nth(i);
+        await card
+          .locator('[data-testid="model-shading-grey"]')
+          .click({ timeout: 4000 })
+          .catch(() => {});
+        await sleep(1200);
+        const buf = await card.screenshot({ timeout: 5000 }).catch(() => null);
+        await card
+          .locator('[data-testid="model-shading-color"]')
+          .click({ timeout: 4000 })
+          .catch(() => {});
+        if (buf === null) continue;
+        const file = `task-${task.id}-stage-final${i}-grey.png`;
+        writeFileSync(path.join(SHOT_DIR, file), buf);
+        const judged = judgeStage(buf, 'model');
+        stages.push({
+          secs: Math.round((Date.now() - t0) / 1000),
+          id: `final${i}-grey`,
+          where: 'card',
+          kind: 'model',
+          pending: false,
+          done: true,
+          src: 'grey',
+          file,
+          judged,
+        });
+        log(`   stage final${i} grey ${JSON.stringify(judged)}`);
+      }
+    }
     /* A TURN AT THE CAP IS STOPPED, as a person would stop it. Left running, it
        kept the model busy, and the next task's prompt sat in a new chat's
        composer unsent (2026-10-22: Qwen3.5 4B's SVG turn looped for 36 minutes,
@@ -1122,6 +1222,40 @@ try {
       toolErrors.map((c) => `${c.command.slice(0, 60)} → ${c.result.slice(0, 120)}`).join(' | '),
     );
     ok('no turn errors', tail.errors.length === 0, tail.errors.join(' | '));
+    if (process.env.STAGES === '1') {
+      writeFileSync(
+        path.join(SHOT_DIR, `task-${task.id}-stages.json`),
+        `${JSON.stringify({ stages, calls: tail.calls.map((c) => ({ name: c.name, command: c.command, error: c.error, result: c.result })) }, null, 2)}\n`,
+      );
+      const judged = stages.filter((x) => x.judged !== null);
+      const blank = judged.filter((x) => x.kind !== 'audio' && x.judged.blank && !x.pending);
+      ok('stages: none blank', blank.length === 0, blank.map((x) => x.file).join(', '));
+      const speckled = judged.filter((x) => x.judged.speckled === true);
+      ok(
+        'stages: no speckled 3D',
+        speckled.length === 0,
+        speckled
+          .map((x) => `${x.file} (${x.judged.file.against}% of the surface against its winding)`)
+          .join(', '),
+      );
+      const unread = judged.filter(
+        (x) =>
+          x.kind === 'model' && x.src !== '' && x.src !== 'grey' && x.judged.file === undefined,
+      );
+      if (unread.length > 0)
+        log(
+          `   stages: ${unread.length} 3D stage file(s) not read: ${unread.map((x) => x.src).join(', ')}`,
+        );
+      const last = new Map();
+      for (const x of stages) if (x.where === 'card') last.set(x.id, x);
+      const stuck = [...last.values()].filter((x) => x.pending && x.done !== true);
+      ok(
+        'stages: every card finished',
+        stuck.length === 0,
+        stuck.map((x) => `${x.id} ${x.kind}`).join(', '),
+      );
+      ok('stages: something shown', stages.length > 0, `${stages.length} stage picture(s)`);
+    }
     ok('canvas ok', tail.canvasError === null, tail.canvasError ?? '');
     const passed = verdicts.filter((v) => v.pass).length;
     rows.push({

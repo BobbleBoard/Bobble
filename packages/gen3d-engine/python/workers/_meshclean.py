@@ -22,7 +22,8 @@ holes and non-manifold edges: the tank came back in 14,020 separate pieces
 cumesh is not available on this Mac, so this is the same chain in numpy:
 `fill_small_holes` closes each small boundary loop with a fan, `split_nonmanifold`
 removes the faces that make an edge shared by more than two, and `clean_decimate`
-runs the reference's order. The decimator is the one we already ship
+runs the reference's order, ending as it does with every face wound alike
+(`unify_orientations`). The decimator is the one we already ship
 (fast_simplification); what changes is what it is handed.
 """
 
@@ -222,6 +223,103 @@ def drop_specks(faces: np.ndarray, n_verts: int, fraction: float = SPECK_FACE_FR
     return faces[keep]
 
 
+def unify_orientations(verts: np.ndarray, faces: np.ndarray) -> np.ndarray:
+    """The reference's last step (to_glb Step 5, `mesh.unify_face_orientations`;
+    the CPU export's `trimesh.repair.fix_normals`): every face wound like its
+    neighbours, and every piece facing out.
+
+    MEASURED 2026-11-29 on a chat-made tank: 6.9% of neighbouring face pairs on
+    TRELLIS's surface (geometry.glb) and 11.9% on the preview and the baked
+    model face opposite ways. The viewer averages normals per vertex, so every
+    flipped triangle darkens its corners: the untextured preview showed as a
+    white tank covered in grey triangle speckles. A viewer or game engine that
+    culls back faces shows each one as a hole instead.
+
+    Winding: across every edge two faces share, the edge must run opposite
+    ways. That is a parity on each face pair; a spanning tree of the face
+    graph fixes every face's parity relative to its piece's first face
+    (pointer doubling, so it stays numpy over millions of faces). Where a piece
+    cannot be made consistent (a non-orientable knot of fins), the tree's
+    choice stands. Outward: a piece whose signed volume is negative is turned
+    over whole.
+    """
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import breadth_first_order, connected_components
+
+    faces = np.asarray(faces, dtype=np.int64)
+    n = len(faces)
+    if n == 0:
+        return faces
+    he = _edges(faces)
+    fid = np.tile(np.arange(n, dtype=np.int64), 3)
+    key = np.sort(he, axis=1)
+    order = np.lexsort((key[:, 1], key[:, 0]))
+    ks = key[order]
+    shared = np.all(ks[1:] == ks[:-1], axis=1)
+    # Only an edge exactly two faces share says which way they wind. MEASURED on
+    # the tank's preview: letting the 9,735 edges with three or more faces (fins,
+    # sheets meeting) vote as well left 5.8% of the clean edges disagreeing.
+    starts = np.flatnonzero(np.concatenate([[True], ~shared]))
+    counts = np.diff(np.concatenate([starts, [len(ks)]]))
+    per_edge = np.repeat(counts, counts)
+    two = shared & (per_edge[:-1] == 2)
+    i, j = order[:-1][two], order[1:][two]
+    fi, fj = fid[i], fid[j]
+    keep = fi != fj
+    # Same direction along the shared edge = the pair disagrees.
+    parity = (he[i, 0] == he[j, 0])[keep].astype(np.int8)
+    fi, fj = fi[keep], fj[keep]
+
+    _, comp = connected_components(
+        coo_matrix((np.ones(len(fi), np.int8), (fi, fj)), shape=(n, n)), directed=False
+    )
+    first = np.full(comp.max() + 1, -1, dtype=np.int64)
+    first[comp[::-1]] = np.arange(n, dtype=np.int64)[::-1]
+
+    # One tree over every piece: a super-root (node n) tied to each piece's first face.
+    roots = first
+    u = np.concatenate([fi, fj, np.full(len(roots), n), roots])
+    v = np.concatenate([fj, fi, roots, np.full(len(roots), n)])
+    p = np.concatenate([parity, parity, np.zeros(2 * len(roots), np.int8)])
+    graph = coo_matrix((np.ones(len(u), np.int8), (u, v)), shape=(n + 1, n + 1)).tocsr()
+    _, pred = breadth_first_order(graph, n, directed=False, return_predecessors=True)
+
+    # Each tree edge's parity, looked up by (pred, node).
+    code = u * (n + 1) + v
+    srt = np.argsort(code, kind="stable")
+    code, p = code[srt], p[srt]
+    nodes = np.arange(n, dtype=np.int64)
+    up = pred[:n].astype(np.int64)
+    up[up < 0] = n
+    at = np.searchsorted(code, up * (n + 1) + nodes)
+    at = np.clip(at, 0, len(code) - 1)
+    flip = np.zeros(n + 1, dtype=np.int8)
+    flip[:n] = np.where(code[at] == up * (n + 1) + nodes, p[at], 0)
+    anc = np.concatenate([up, [n]])
+    # Pointer doubling: each face's parity to the root.
+    for _ in range(64):
+        done = anc == n
+        if done.all():
+            break
+        flip = flip ^ np.where(done, 0, flip[anc])
+        anc = np.where(done, anc, anc[anc])
+    out = faces.copy()
+    turn = flip[:n].astype(bool)
+    out[turn] = out[turn][:, [0, 2, 1]]
+
+    # Outward: a piece with negative signed volume is turned over whole.
+    tri = np.asarray(verts, dtype=np.float64)[out]
+    centre = np.zeros(3)
+    if len(verts):
+        centre = np.asarray(verts, dtype=np.float64).mean(axis=0)
+    a, b, c = tri[:, 0] - centre, tri[:, 1] - centre, tri[:, 2] - centre
+    vol = np.einsum("ij,ij->i", a, np.cross(b, c))
+    per = np.bincount(comp, weights=vol, minlength=comp.max() + 1)
+    inside = per[comp] < 0
+    out[inside] = out[inside][:, [0, 2, 1]]
+    return out
+
+
 def compact(verts: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     used = np.unique(faces)
     remap = np.full(len(verts), -1, dtype=np.int64)
@@ -263,5 +361,6 @@ def clean_decimate(
             v, f = weld(np.asarray(v, dtype=np.float64), np.asarray(f, dtype=np.int64))
         v, f, filled = tidy(v, f)
         holes += filled
+    f = unify_orientations(v, f)
     note(f"Mended {holes:,} small holes; {len(f):,} faces")
     return v, f

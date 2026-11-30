@@ -97,3 +97,48 @@ def test_clean_decimate_keeps_one_piece():
     t.merge_vertices()
     assert len(t.split(only_watertight=False)) == 1
     assert _open_edges(np.asarray(t.faces)) == (0, 0)
+
+
+def _signed_volume(v, f):
+    t = np.asarray(v, float)[f]
+    return float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6)
+
+
+def test_flipped_faces_are_wound_like_their_neighbours_and_face_out():
+    # MEASURED 2026-11-29: 11.9% of neighbouring pairs on a chat tank faced
+    # opposite ways; the viewer drew that as grey triangle speckles.
+    s = trimesh.creation.icosphere(subdivisions=4, radius=0.5)
+    v, f = np.asarray(s.vertices, float), np.asarray(s.faces, np.int64).copy()
+    rng = np.random.default_rng(1)
+    bad = rng.choice(len(f), len(f) // 8, replace=False)
+    f[bad] = f[bad][:, [0, 2, 1]]
+    t = trimesh.Trimesh(v, f, process=False)
+    assert not t.is_winding_consistent
+    f2 = mc.unify_orientations(v, f)
+    t2 = trimesh.Trimesh(v, f2, process=False)
+    assert t2.is_winding_consistent
+    assert _signed_volume(v, f2) > 0
+    assert sorted(map(tuple, np.sort(f2, axis=1))) == sorted(map(tuple, np.sort(f, axis=1)))
+
+
+def test_each_piece_is_turned_out_on_its_own():
+    a = trimesh.creation.icosphere(subdivisions=3, radius=0.3)
+    b = trimesh.creation.box(extents=(0.4, 0.4, 0.4))
+    b.apply_translation((1.0, 0, 0))
+    v = np.vstack([a.vertices, b.vertices])
+    fa = np.asarray(a.faces, np.int64)[:, [0, 2, 1]]  # inside out, whole
+    fb = np.asarray(b.faces, np.int64) + len(a.vertices)
+    f2 = mc.unify_orientations(v, np.vstack([fa, fb]))
+    assert _signed_volume(v, f2[: len(fa)]) > 0
+    assert _signed_volume(v, f2[len(fa) :]) > 0
+
+
+def test_clean_decimate_ends_wound_alike():
+    s = trimesh.creation.icosphere(subdivisions=6, radius=0.5)
+    v, f = np.asarray(s.vertices, float), np.asarray(s.faces, np.int64).copy()
+    bad = np.random.default_rng(2).choice(len(f), len(f) // 10, replace=False)
+    f[bad] = f[bad][:, [0, 2, 1]]
+    v2, f2 = mc.clean_decimate(v, f, 8_000)
+    t = trimesh.Trimesh(v2, f2, process=False)
+    t.merge_vertices()
+    assert t.is_winding_consistent and t.volume > 0

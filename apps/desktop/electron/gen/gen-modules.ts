@@ -44,7 +44,7 @@
  * release fetched and quantized here, once), known to the manager the first
  * time a job asks.
  */
-export type GenRuntimeModuleId = 'image' | 'audio' | 'comfy' | '3d' | 'dictation';
+export type GenRuntimeModuleId = 'image' | 'audio' | 'comfy' | '3d' | 'dictation' | 'motion';
 export type GenModuleId = GenRuntimeModuleId | `weights:${string}`;
 
 export const GEN_MODULE_IDS: readonly GenRuntimeModuleId[] = [
@@ -53,6 +53,7 @@ export const GEN_MODULE_IDS: readonly GenRuntimeModuleId[] = [
   'comfy',
   '3d',
   'dictation',
+  'motion',
 ];
 
 /** The weights module of a catalog entry, or nothing when it neither lists
@@ -155,6 +156,20 @@ export const GEN_MODULE_META: Record<GenRuntimeModuleId, GenModuleMeta> = {
     blurb: 'Speech to text by NVIDIA Parakeet on MLX, already punctuated.',
     approxGB: 2.5,
     noun: 'Dictation',
+  },
+  /*
+   * BOBBLE MOTION (the user, 2026-11-29): HeyGen's HyperFrames, its blocks and
+   * their fonts; Chrome and FFmpeg from the Mac when it has them, fetched with
+   * the module when not (motion-install.ts). MEASURED on this Mac: the
+   * packages 182 MB and the registry with the skills 138 MB unpacked; a
+   * headless Chrome is 98 MB more and FFmpeg 57 MB where the Mac has neither.
+   */
+  motion: {
+    label: 'Bobble motion',
+    blurb:
+      "Motion graphics by HeyGen's HyperFrames, with its blocks and fonts. Uses this Mac's Chrome and FFmpeg when it has them.",
+    approxGB: 0.4,
+    noun: 'Motion graphics',
   },
 };
 

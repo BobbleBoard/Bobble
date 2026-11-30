@@ -21,6 +21,12 @@
  *              sealed render declares them locally and asks nobody for them
  *
  *   node tools/motion-setup/setup.mjs [--root <dir>] [--fonts]
+ *
+ * The APP fetches the same module itself when Bobble motion is turned on in
+ * Connectors (apps/desktop/electron/gen/motion-install.ts), with no npm or git:
+ * from the lockfile this script's npm install writes, turned into
+ * motion-lock.ts by lock-to-ts.mjs. Change the pinned versions here, run this,
+ * then lock-to-ts.mjs, and the app follows.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';

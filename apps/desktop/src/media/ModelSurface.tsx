@@ -205,6 +205,9 @@ export function ModelSurface({ src, testid, view: given }: ModelSurfaceProps): J
       src,
       (gltf) => {
         if (stopped) return;
+        // A probe seam: WHICH file is on screen — a 3D job shows its untextured
+        // preview first and the textured model after, in the same card.
+        host.dataset.pdSrc = src;
         const model = gltf.scene;
         /*
          * FRAME IT, rather than trusting the file's own scale. A TRELLIS mesh

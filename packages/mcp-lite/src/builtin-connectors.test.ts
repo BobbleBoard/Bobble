@@ -10,13 +10,8 @@ import { BRANDED_CONNECTOR_IDS } from './connector-icons';
 import { isBuiltinConnector, KNOWN_CONNECTORS, KNOWN_CONNECTORS_BY_ID } from './detect-apps';
 
 describe('built-in connectors', () => {
-  it('ships the CLI card, HyperFrames, Data visuals and Video editing (the mac-* cards are gone)', () => {
-    expect(BUILTIN_CONNECTOR_IDS).toEqual([
-      'cli-tools',
-      'hyperframes',
-      'data-visuals',
-      'video-editing',
-    ]);
+  it('ships the CLI card, Data visuals and Video editing (HyperFrames is now Bobble motion, a module)', () => {
+    expect(BUILTIN_CONNECTOR_IDS).toEqual(['cli-tools', 'data-visuals', 'video-editing']);
   });
 
   it('marks each builtin as kind:builtin with a sentinel empty command', () => {
@@ -27,21 +22,31 @@ describe('built-in connectors', () => {
     }
   });
 
-  it('scopes "By us" (firstParty) to our OWN tool, not the bundled third-party one', () => {
-    // Owner correction: HyperFrames is HeyGen's tool — bundled/preinstalled and
-    // "Official", but NEVER "By us". Video editing is genuinely ours.
-    const hf = KNOWN_CONNECTORS_BY_ID.hyperframes;
+  it('Bobble motion is our module over HeyGen\'s HyperFrames, installed rather than preinstalled', () => {
+    // The user (2026-11-29): "upon fetching Bobble motion connector (have it as that)".
+    expect(KNOWN_CONNECTORS_BY_ID.hyperframes).toBeUndefined();
+    const bm = KNOWN_CONNECTORS_BY_ID['bobble-motion'];
+    expect(bm?.name).toBe('Bobble motion');
+    expect(bm?.kind).toBe('module');
+    expect(bm?.moduleId).toBe('motion');
+    expect(bm?.homepage).toContain('heygen');
+    expect(bm?.description).toContain('HyperFrames');
+    expect(MODULE_CONNECTORS.map((c) => c.id)).toContain('bobble-motion');
     const ve = KNOWN_CONNECTORS_BY_ID['video-editing'];
-    expect(hf?.firstParty).toBe(false);
-    expect(hf?.official).toBe(true);
-    expect(hf?.homepage).toContain('heygen');
     expect(ve?.firstParty).toBe(true);
     expect(ve?.official).toBe(true);
   });
 
   it('carries a static tool list for the detail view', () => {
-    const hf = KNOWN_CONNECTORS_BY_ID.hyperframes;
-    expect(hf?.tools?.map((t) => t.name)).toEqual(['motion_graphics_render']);
+    const bm = KNOWN_CONNECTORS_BY_ID['bobble-motion'];
+    expect(bm?.tools?.map((t) => t.name)).toEqual([
+      'motion_new',
+      'motion_blocks',
+      'motion_make',
+      'motion_render',
+      'motion_look',
+      'motion_check',
+    ]);
     const ve = KNOWN_CONNECTORS_BY_ID['video-editing'];
     expect(ve?.tools?.map((t) => t.name)).toEqual(['video_edit', 'extract_frames', 'probe']);
     // Every tool has a one-line description.
@@ -52,9 +57,8 @@ describe('built-in connectors', () => {
 
   it('is merged to the FRONT of the exported catalog', () => {
     expect(KNOWN_CONNECTORS[0]?.id).toBe('cli-tools');
-    expect(KNOWN_CONNECTORS[1]?.id).toBe('hyperframes');
-    expect(KNOWN_CONNECTORS[2]?.id).toBe('data-visuals');
-    expect(KNOWN_CONNECTORS[3]?.id).toBe('video-editing');
+    expect(KNOWN_CONNECTORS[1]?.id).toBe('data-visuals');
+    expect(KNOWN_CONNECTORS[2]?.id).toBe('video-editing');
   });
 
   it('renders a neutral (non-brand) inline SVG mark, in a hue of its own', () => {
@@ -71,7 +75,8 @@ describe('built-in connectors', () => {
   });
 
   it('isBuiltinConnector is true only for the builtins', () => {
-    expect(isBuiltinConnector('hyperframes')).toBe(true);
+    expect(isBuiltinConnector('hyperframes')).toBe(false);
+    expect(isBuiltinConnector('bobble-motion')).toBe(false);
     expect(isBuiltinConnector('video-editing')).toBe(true);
     expect(isBuiltinConnector('apple-apps')).toBe(false);
     expect(isBuiltinConnector('github')).toBe(false);
@@ -159,7 +164,7 @@ describe('module connectors', () => {
   it('is neither a builtin nor a model connector: it is installable and switchable', () => {
     expect(BUILTIN_CONNECTOR_IDS).not.toContain('bobble-3d');
     expect(MODEL_CONNECTORS.map((c) => c.id)).not.toContain('bobble-3d');
-    expect(MODULE_CONNECTORS.map((c) => c.id)).toEqual(['bobble-3d']);
+    expect(MODULE_CONNECTORS.map((c) => c.id)).toEqual(['bobble-3d', 'bobble-motion']);
     expect(isBuiltinConnector('bobble-3d')).toBe(false);
   });
 });

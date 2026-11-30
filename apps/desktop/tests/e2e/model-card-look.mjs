@@ -505,6 +505,29 @@ try {
     .scrollIntoViewIfNeeded();
   await sleep(300);
   await shot('9-three-cards-light');
+  /* EXPANDED=1 — the model's card in Color and Grey once more, then the same
+     file "Open larger": the large viewer a person turns it in. The user's
+     speckled tank (2026-11-29) was a stage seen at that size. */
+  if (process.env.EXPANDED === '1') {
+    const card = page.locator('[data-testid="media-card"][data-kind="model"]').first();
+    for (const shading of ['color', 'grey']) {
+      await card
+        .locator(`[data-testid="model-shading-${shading}"]`)
+        .click({ timeout: 5000 })
+        .catch(() => {});
+      await sleep(900);
+      await clip(`10-card-${shading}`, '[data-testid="media-card"][data-kind="model"]');
+      await card.hover().catch(() => {});
+      await card
+        .locator('[data-testid="media-expand"]')
+        .click({ force: true, timeout: 5000 })
+        .catch(() => {});
+      await sleep(2500);
+      await shot(`11-expanded-${shading}`);
+      await page.keyboard.press('Escape');
+      await sleep(800);
+    }
+  }
   const strip = await page.evaluate(() => {
     const s = document.querySelector('[data-testid="model-controls"] .pd-segmented');
     const on = document.querySelector('[data-testid="model-controls"] .pd-segment[data-state]');
