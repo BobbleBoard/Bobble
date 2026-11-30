@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({ shell: { openExternal: vi.fn() } }));
 vi.mock('../settings/settings-main', () => ({ readSettings: vi.fn() }));
+/* The permission flow loads the computer-use helper, which resolves its path from
+   Electron's `app` the moment it loads (53fdbd23); nothing here asks for a permission. */
+vi.mock('../permissions/permissions-main', () => ({ startPermission: vi.fn() }));
 
 const { ALLOW_NOW_SCRIPT, checkAppleAccess, messagesHistoryState, PANE_URLS } = await import(
   './apple-apps-main'
