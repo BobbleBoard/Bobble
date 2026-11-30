@@ -281,6 +281,48 @@ export const RAON_VARIANT: LlamaCppVariant = {
   why: 'Raon-1 nano needs KRAFTON’s llama.cpp build — upstream does not read its architecture yet.',
 };
 
+/**
+ * UNSLOTH'S llama.cpp, for Inkling (Thinking Machines: `inkling` 1, and Inkling 2
+ * Mini's `inkling2` / looped `inkling2_loop`) — the user, 2026-11-29: "as an
+ * engine add unsloth fork off llama, they have a custom one". Upstream reads
+ * Inkling 2 since b12xxx (ggml-org#32694, 2026-11-20); Unsloth's prebuilds are
+ * upstream plus the parts that matter on a Mac: banded flash attention for the
+ * relative-bias attention with Metal decode kernels and quantized K/V caches
+ * (unslothai#431), the DSpark drafter in both layouts (#405), looped-layer
+ * placement with host weight views (#396), the older looped layout loading
+ * (#395) and `--moe-cache-mib auto` (#251). The catalog's Inkling entry names
+ * this build outright (`engineVariant`), so a pin that learns `inkling2` does
+ * not take Inkling off these kernels.
+ *
+ * Pinned to the automated prebuild b12827-mix-034de92 (2026-11-29, upstream
+ * b12827 + the merges its release note lists). CHECKED here 2026-11-29: the
+ * archive matched GitHub's published sha256, `llama-server --version` says
+ * "1.1.0-dev (build 12827, commit 27ded53d0) … Compiled by the Unsloth team",
+ * and its libllama holds `inkling`, `inkling2` and `inkling2_loop` (and the
+ * pin's later arches `spark2_5`, `lfm3`). The commit below is the release
+ * tag's, for the source fallback.
+ */
+export const UNSLOTH_VARIANT: LlamaCppVariant = {
+  id: 'unsloth',
+  displayName: 'llama.cpp (Unsloth)',
+  shortName: 'Unsloth’s llama.cpp',
+  architectures: ['inkling', 'inkling2', 'inkling2_loop'],
+  source: {
+    repo: 'unslothai/llama.cpp',
+    ref: 'b12827-mix-034de92',
+    commit: 'b5981a2d011ba8a19c3c8109c7124bf84cd6214e',
+  },
+  prebuilt: {
+    'darwin-arm64': {
+      name: 'llama-b12827-mix-034de92-bin-macos-arm64.tar.gz',
+      url: 'https://github.com/unslothai/llama.cpp/releases/download/b12827-mix-034de92/llama-b12827-mix-034de92-bin-macos-arm64.tar.gz',
+      sha256: '197c5216dcb69bcd4e14fb9172495fec4432e438b180a0b687ee91f82c3c9156',
+      sizeBytes: 13_521_121,
+    },
+  },
+  why: 'Inkling runs on Unsloth’s build of llama.cpp: the same project with Inkling’s own attention kernels for Apple GPUs and its speed-up drafter.',
+};
+
 /** Every declared variant. */
 export const LLAMACPP_VARIANTS: readonly LlamaCppVariant[] = [
   K2_HORIZON_VARIANT,
@@ -289,6 +331,7 @@ export const LLAMACPP_VARIANTS: readonly LlamaCppVariant[] = [
   UPSTREAM_B11960_VARIANT,
   DORY_VARIANT,
   RAON_VARIANT,
+  UNSLOTH_VARIANT,
 ];
 
 /** A declared variant by id. */

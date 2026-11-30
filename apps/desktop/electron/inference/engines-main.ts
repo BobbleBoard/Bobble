@@ -49,6 +49,7 @@ import {
   PRISM_TERNARY_VARIANT,
   prebuiltFor,
   RAON_VARIANT,
+  UNSLOTH_VARIANT,
   UPSTREAM_B11756_VARIANT,
   UPSTREAM_B11960_VARIANT,
 } from '@bobble/inference';
@@ -618,6 +619,7 @@ const OPS: Record<string, EngineOps> = {
   'llamacpp-b11960': variantOps(UPSTREAM_B11960_VARIANT),
   'llamacpp-dory': variantOps(DORY_VARIANT),
   'llamacpp-raon': variantOps(RAON_VARIANT),
+  'llamacpp-unsloth': variantOps(UNSLOTH_VARIANT),
   llamacpp: {
     installed: () => existsSync(llamaRoot()) && readdirSync(llamaRoot()).length > 0,
     bytes: () => (existsSync(llamaRoot()) ? dirBytes(llamaRoot()) : undefined),

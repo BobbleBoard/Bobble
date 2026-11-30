@@ -277,6 +277,22 @@ export const ENGINES: readonly EngineSpec[] = [
     modelBound: 'Raon-1 nano',
   },
   {
+    id: 'llamacpp-unsloth',
+    name: 'llama.cpp (Unsloth)',
+    blurb:
+      'Unsloth’s llama.cpp, which runs Inkling with its own Apple GPU attention kernels and drafter.',
+    role: 'general',
+    platforms: ['darwin'],
+    formats: ['gguf'],
+    gpuVendors: ['apple'],
+    wired: true,
+    modalities: ['text'],
+    requiresAppleSilicon: true,
+    approxBytes: 14 * MB,
+    autoInstalls: true,
+    modelBound: 'Inkling',
+  },
+  {
     id: 'rapid-mlx',
     name: 'rapid-mlx',
     blurb: 'Fastest with many agents at once. Batches requests; best prefill on Apple Silicon.',
