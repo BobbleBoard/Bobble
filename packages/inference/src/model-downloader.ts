@@ -6,10 +6,12 @@
  * Files land under `~/.cache/pi-desktop/models/<modelId>/`. Idempotent: already
  * present + verified files are skipped. Electron-free.
  */
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { type CatalogFile, type CatalogModel, hfResolveUrl, type LaunchMode } from './catalog.js';
 import { type DownloadProgress, downloadFile } from './download.js';
 import { hfHeadFile } from './hf-search.js';
+import { type MakeQuant, makeQuantFile } from './made-quant.js';
 import { modelDir } from './paths.js';
 
 /**
@@ -56,6 +58,12 @@ export interface ModelDownloadOptions {
   readonly fetchImpl?: typeof fetch;
   /** HF auth header for gated repos (public repos need none). */
   readonly hfToken?: string;
+  /**
+   * Makes a quant this machine builds rather than downloads (catalog
+   * `madeFrom`): the supervisor passes `llama-quantize` from the model's own
+   * engine. Without it such a quant cannot be had, and the download says so.
+   */
+  readonly makeQuant?: MakeQuant;
 }
 
 export interface DownloadedModel {
@@ -139,9 +147,18 @@ export async function downloadModel(
   const mode = opts.launchMode ?? 'fast-text';
   const all = opts.allCompanions === true;
 
-  const plan: PlannedFile[] = [
-    { kind: 'model', repo: model.hfRepo, file: pickFile(model, opts.quant) },
-  ];
+  /* A quant made here is fetched as its source, then made (after the loop). */
+  const wanted = pickFile(model, opts.quant);
+  const source = wanted.madeFrom === undefined ? wanted : pickFile(model, wanted.madeFrom.quant);
+  if (source.madeFrom !== undefined) {
+    throw new Error(`${model.id}: ${wanted.quant} is made from ${source.quant}, itself made here`);
+  }
+  // Already made: the source is not needed for it (and may have been removed).
+  const madePath = wanted.madeFrom === undefined ? undefined : join(dir, wanted.name);
+  const alreadyMade = madePath !== undefined && existsSync(madePath);
+  const plan: PlannedFile[] = alreadyMade
+    ? []
+    : [{ kind: 'model', repo: model.hfRepo, file: source }];
   if ((all || mode === 'multimodal') && model.mmproj !== undefined) {
     plan.push({ kind: 'mmproj', repo: model.hfRepo, file: model.mmproj });
   }
@@ -239,8 +256,23 @@ export async function downloadModel(
     doneBytes += fileReceived > 0 ? fileReceived : sizeOf(planned);
   }
 
-  const modelPath = paths.model;
+  let modelPath = alreadyMade ? madePath : paths.model;
   if (modelPath === undefined) throw new Error(`model ${model.id} produced no main file`);
+  if (madePath !== undefined && !alreadyMade) {
+    if (opts.makeQuant === undefined) {
+      throw new Error(
+        `${model.displayName} ${wanted.quant} is made on this machine from its ${source.quant}, and nothing here can make it`,
+      );
+    }
+    await makeQuantFile({
+      src: modelPath,
+      dest: madePath,
+      quant: wanted.quant,
+      make: opts.makeQuant,
+      ...(wanted.sha256 !== undefined ? { expectSha256: wanted.sha256 } : {}),
+    });
+    modelPath = madePath;
+  }
   return {
     model,
     dir,

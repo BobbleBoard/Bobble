@@ -460,7 +460,7 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
         repo: 'XHToken/Spark-X2.6-4B-GGUF',
         label: '4B',
         paramsB: 4,
-        note: 'Comes with a newer llama.cpp (16 MB), the same project.',
+        note: 'Comes with a newer llama.cpp (16 MB). Runs at 6 bits, made on this Mac from the 8-bit download.',
         approxBytes: 4_375_021_824,
         minMemoryGB: 6,
         engineVariant: 'upstream-b11756',
@@ -665,6 +665,33 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
         minMemoryGB: 12,
         mlx: true,
         engineVariant: 'prism-ternary',
+      },
+    ],
+  },
+  {
+    id: 'inkling2',
+    name: 'Inkling 2',
+    org: 'unsloth',
+    output: 'text',
+    blurb:
+      'A 26B mixture of experts that decodes like a 3B, with looped layers and vision. The Intelligent pick.',
+    /*
+     * The Intelligent default wherever it fits (the user, 2026-11-29). On the
+     * 3090 Ti box: 64 tok/s against 47 for Qwen3.8 27B. It runs on Unsloth's
+     * llama.cpp, which the Download names and fetches (`engineVariant`). The
+     * 15.7 GB IQ4_XS is the one that fits a 24 GB Mac's GPU.
+     */
+    variants: [
+      {
+        repo: 'unsloth/Inkling-2-Mini-GGUF',
+        label: 'Mini',
+        paramsB: 26.4,
+        allow: ['Inkling-2-Mini-UD-IQ4_XS.gguf', 'mmproj-F16.gguf'],
+        approxBytes: 15_733_756_512 + 639_348_160,
+        note: 'Comes with Unsloth’s llama.cpp (14 MB). Reads pictures.',
+        minMemoryGB: 24,
+        mlx: true,
+        engineVariant: 'unsloth',
       },
     ],
   },

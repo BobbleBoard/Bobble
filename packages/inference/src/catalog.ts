@@ -68,6 +68,15 @@ export interface CatalogFile {
   readonly quant: string;
   /** Lowercase hex sha256, when verified. */
   readonly sha256?: string;
+  /**
+   * MADE ON THIS MACHINE, NOT DOWNLOADED: `llama-quantize` (from the engine that
+   * runs the model) turns the named sibling quant into this one. The publisher
+   * ships no such file, or the one measured here was made this way. The download
+   * fetches the source, then makes this; a launch runs the source until it is
+   * made ({@link runnableFile}). `bytes` is what the measured make came to; a
+   * recorded `sha256` is checked, and a different result refused.
+   */
+  readonly madeFrom?: { readonly quant: string };
 }
 
 /**
@@ -1693,6 +1702,17 @@ const NANBEIGE42_3B: CatalogModel = {
   mlxRepo: 'mlx-community/Nanbeige4.2-3B-OptiQ-4bit',
   mlxDrafts: [{ method: 'dspark', repo: 'Nanbeige/Nanbeige4.2-3B-DSpark' }],
   files: [
+    /* 6-BIT BY DEFAULT (the user, 2026-11-29: "yes 6 bit default"), made here from
+       the Q8 — an exception to the 4B-and-under Q8 floor the user made by name.
+       MEASURED 2026-10-23 (tools/speed-bench, b11756): 44.8 tok/s plain against
+       35.7 at Q8, 65.1 with DSpark, the same top token as Q8 92.9% of the time
+       (mean KL 0.015). bartowski's own Q6_K is an imatrix build, not this one. */
+    {
+      name: 'Nanbeige_Nanbeige4.2-3B-Q6_K.gguf',
+      bytes: 3_424_947_424,
+      quant: 'Q6_K',
+      madeFrom: { quant: 'Q8_0' },
+    },
     {
       // bartowski keeps the org prefix in the file name; the bare name 404s.
       name: 'Nanbeige_Nanbeige4.2-3B-Q8_0.gguf',
@@ -1750,6 +1770,16 @@ const SPARK_X26_4B: CatalogModel = {
   hfRepo: 'XHToken/Spark-X2.6-4B-GGUF',
   architecture: 'spark2_5',
   files: [
+    /* 6-BIT BY DEFAULT (the user, 2026-11-29: "yes 6 bit default"). The publisher
+       ships Q4_K_M, Q8_0 and BF16, so it is made here from the Q8. MEASURED
+       2026-10-23 (tools/speed-bench, b11756): 64.5 tok/s against 53.2 at Q8, the
+       same top token as Q8 94.5% of the time (mean KL 0.008); Q4_K_M was 83.8%. */
+    {
+      name: 'Spark-X2.6-4B-Q6_K.gguf',
+      bytes: 3_379_173_184,
+      quant: 'Q6_K',
+      madeFrom: { quant: 'Q8_0' },
+    },
     {
       name: 'Spark-X2.6-4B-Q8_0.gguf',
       bytes: 4_375_021_824,
@@ -2366,6 +2396,86 @@ export const SENSENOVA_LOOP_9B: CatalogModel = {
   quantRange: 'MLX 6-bit (routers fp32)',
 };
 
+/**
+ * Inkling 2 Mini (Thinking Machines, 2026-11): a 26.4B mixture of experts with
+ * 3.4B active (128 experts, 8 used), looped layers (blocks 6–18 run three
+ * times), a 1,024-token sliding window on most layers, and vision. THE
+ * INTELLIGENT DEFAULT wherever it fits (the user, 2026-11-29: "inkling as
+ * default 'intelligent' for now actually not bonsai").
+ *
+ * Unsloth's GGUFs (re-uploaded 2026-11-23, imatrix) on Unsloth's llama.cpp
+ * (`engineVariant: 'unsloth'`), which carries Inkling's Metal attention
+ * kernels and its DSpark drafter. The header read 2026-11-29:
+ * `general.architecture = inkling2_loop`, 24 blocks, `loop.count` 3, a
+ * 1,048,576-token trained window, its own reasoning chat template, sampling
+ * temp 1.0 / top_p 1.0. MEASURED on a 24 GB 3090 Ti (2026-11-21, ggml-org's
+ * IQ4_NL): 64 tok/s decode, 1,215 / 923 prefill at 4K / 16K, 64K out of memory,
+ * so 32K here. On this Mac llama.cpp may give the GPU 18,186 MiB: the files are
+ * ordered by what fits it (IQ4_XS for 24 GB, Q4_K_XL from 32 GB, Q8_K_XL from
+ * 48 GB in the tier table). The DSpark drafter is offered as a variant, not the
+ * default, until it is measured on a Mac.
+ */
+const INKLING2_MINI: CatalogModel = {
+  id: 'inkling-2-mini',
+  displayName: 'Inkling 2 Mini',
+  hfRepo: 'unsloth/Inkling-2-Mini-GGUF',
+  architecture: 'inkling2_loop',
+  engineVariant: 'unsloth',
+  files: [
+    {
+      name: 'Inkling-2-Mini-UD-IQ4_XS.gguf',
+      bytes: 15_733_756_512,
+      quant: 'UD-IQ4_XS',
+      sha256: '374970bf6f151fc50da49419751c3e77b82e373a3b9445ded617bd386cd12163',
+    },
+    {
+      name: 'Inkling-2-Mini-UD-Q4_K_M.gguf',
+      bytes: 16_610_544_608,
+      quant: 'UD-Q4_K_M',
+      sha256: '78fcedcf93c5d1bfe83e225513b71392bb52259be0eaa5f8899c856a2e5834ae',
+    },
+    {
+      name: 'Inkling-2-Mini-UD-Q4_K_XL.gguf',
+      bytes: 17_629_760_736,
+      quant: 'UD-Q4_K_XL',
+      sha256: 'e64276656f072e9b2197a61723667cbdb71da66a716ffd966e572c21088f3cd3',
+    },
+    {
+      name: 'Inkling-2-Mini-UD-Q8_K_XL.gguf',
+      bytes: 22_867_452_896,
+      quant: 'UD-Q8_K_XL',
+      sha256: '2da51788d43a17e1f033bec420fa83ba9cb87ac1f0130dc9135a4d2ed2678b68',
+    },
+  ],
+  mmproj: {
+    name: 'mmproj-F16.gguf',
+    bytes: 639_348_160,
+    quant: 'F16',
+    sha256: '3bff75ffeb2d6e0371ba7bd42e30d26a7d98aea681fa44b03b5a20891cfa2c5f',
+  },
+  variants: [
+    {
+      method: 'dspark',
+      draftRepo: 'unsloth/Inkling-2-Mini-GGUF',
+      draftModel: {
+        name: 'dspark-Inkling-2-Mini-Q8_0.gguf',
+        bytes: 503_889_952,
+        quant: 'Q8_0',
+        sha256: '3da00cf7c31bbe5662b3c0d373ecf782d74d32ef43990acc158ce60c2add72e0',
+      },
+    },
+  ],
+  license: 'Apache-2.0',
+  minRamGB: 24,
+  contextWindow: 32_768,
+  input: ['text', 'image'],
+  verified: true,
+  engine: 'llamacpp',
+  publisher: UNSLOTH,
+  tier: 'intelligent',
+  quantRange: 'UD-IQ1_S–UD-Q8_K_XL',
+};
+
 export const CATALOG: readonly CatalogModel[] = [
   OMNISVG_1_1_4B,
   ORQO_HYPE_V1,
@@ -2399,6 +2509,7 @@ export const CATALOG: readonly CatalogModel[] = [
   QWEN36_27B_EAGLE3,
   QWEN38_27B_MTP,
   TERNARY_BONSAI_2_27B,
+  INKLING2_MINI,
   NEMOTRON3_NANO_30B_A3B,
   MLX_QWEN35_4B,
   MLX_QWEN35_9B,
@@ -2420,6 +2531,22 @@ export function getCatalogModel(id: string): CatalogModel | undefined {
 /** Find a specific quant within a model, by exact quant label. */
 export function getCatalogFile(model: CatalogModel, quant: string): CatalogFile | undefined {
   return model.files.find((f) => f.quant === quant);
+}
+
+/**
+ * The file a launch of `file` actually loads: itself, or — for a quant made on
+ * this machine ({@link CatalogFile.madeFrom}) that is not made yet — the
+ * source it will be made from, when that is on disk. So a Mac that has only the
+ * Q8 keeps running it rather than failing, and says so by its quant.
+ */
+export function runnableFile(
+  model: CatalogModel,
+  file: CatalogFile,
+  onDisk: (f: CatalogFile) => boolean,
+): CatalogFile {
+  if (file.madeFrom === undefined || onDisk(file)) return file;
+  const source = getCatalogFile(model, file.madeFrom.quant);
+  return source !== undefined && onDisk(source) ? source : file;
 }
 
 /** The inference engine for a model (defaults to 'llamacpp' when unset). */

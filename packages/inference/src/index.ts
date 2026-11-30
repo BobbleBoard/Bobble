@@ -24,6 +24,7 @@ export * from './llamacpp-manager.js';
 export * from './llamacpp-manifest.js';
 export * from './llamacpp-source-build.js';
 export * from './llamacpp-variants.js';
+export * from './made-quant.js';
 export * from './mlx-manager.js';
 export * from './mmproj.js';
 export * from './model-downloader.js';

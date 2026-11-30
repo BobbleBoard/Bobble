@@ -362,49 +362,58 @@ function tierTable(tier: BudgetTier): Record<ModelTier, { modelId: string; quant
   /* FAST is Spark-X2.6 4B up to 32GB (the user's pick, 2026-10-22, after the
      office comparison: its decks and reports were the cleanest of the three
      4Bs). It sees no images, so vision comes from the balanced/intelligent
-     picks. */
+     picks. At 6 bits, made here from the Q8 (the user, 2026-11-29: "yes 6 bit
+     default"; catalog `madeFrom`): 64.5 tok/s against 53.2, 94.5% the same top
+     token. */
+  const SPARK = { modelId: 'spark-x2.6-4b', quant: 'Q6_K' };
+  /* INTELLIGENT is Inkling 2 Mini wherever it fits (the user, 2026-11-29:
+     "inkling as default 'intelligent' for now actually not bonsai"); below
+     24GB it does not, and the earlier picks stay. The quant is the largest
+     that leaves room on the machine: on 24GB llama.cpp may give the GPU
+     18,186 MiB, which the 15.7 GB IQ4_XS fits with its 32K window. */
+  const INKLING = (quant: string) => ({ modelId: 'inkling-2-mini', quant });
   switch (tier) {
     case '<8GB':
       return {
-        fast: { modelId: 'spark-x2.6-4b', quant: S },
+        fast: SPARK,
         // The vision pick: Spark sees no images.
         balanced: { modelId: 'qwen3.5-4b-mtp', quant: S },
         intelligent: { modelId: 'gemma-4-e4b-it', quant: S },
       };
     case '8GB':
       return {
-        fast: { modelId: 'spark-x2.6-4b', quant: S },
+        fast: SPARK,
         balanced: { modelId: 'gemma-4-e4b-it', quant: S },
         // 8GB cannot hold the 9B balanced pick, so the step UP stays the 12B.
         intelligent: { modelId: 'gemma-4-12b-it', quant: 'Q4_K_M' },
       };
     case '16GB':
       return {
-        fast: { modelId: 'spark-x2.6-4b', quant: S },
+        fast: SPARK,
         balanced: { modelId: 'qwen3.5-9b-mtp', quant: S },
         intelligent: { modelId: 'gemma-4-12b-it', quant: 'Q4_K_M' },
       };
     case '24GB':
       return {
-        fast: { modelId: 'spark-x2.6-4b', quant: S },
+        fast: SPARK,
         /* SenseNova-Loop 9B (the user, 2026-11-17: "wire sensenova 9b as the
            balanced default"). On MLX, text only until MLX launches get a vision
            path, so pictures come from the intelligent pick here. */
         balanced: { modelId: 'sensenova-loop-9b', quant: 'MLX-6bit' },
-        intelligent: { modelId: 'qwen3.6-27b-mtp', quant: 'Q4_K_M' },
+        intelligent: INKLING('UD-IQ4_XS'),
       };
     case '32GB':
       return {
-        fast: { modelId: 'spark-x2.6-4b', quant: S },
+        fast: SPARK,
         balanced: { modelId: 'sensenova-loop-9b', quant: 'MLX-6bit' },
-        intelligent: { modelId: 'qwen3.6-35b-a3b-mtp', quant: 'UD-Q4_K_M' },
+        intelligent: INKLING('UD-Q4_K_XL'),
       };
     default:
       // 48 / 64 / 96 / 128GB
       return {
         fast: { modelId: 'qwen3.5-9b-mtp', quant: S },
         balanced: { modelId: 'gemma-4-26b-a4b-it', quant: 'UD-Q4_K_M' },
-        intelligent: { modelId: 'qwen3.6-35b-a3b-mtp', quant: 'UD-Q4_K_M' },
+        intelligent: INKLING('UD-Q8_K_XL'),
       };
   }
 }

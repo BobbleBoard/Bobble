@@ -754,7 +754,14 @@ const handlers: IpcHandlers<LlmInvokeMap> = {
       model === undefined
         ? undefined
         : (model.files.find((f) => f.quant === req.quant) ?? model.files[0]);
-    const refusal = await spaceRefusal(file?.bytes);
+    // A quant made on this Mac (catalog `madeFrom`) needs its source beside it.
+    const source =
+      file?.madeFrom === undefined
+        ? undefined
+        : model?.files.find((f) => f.quant === file.madeFrom?.quant);
+    const refusal = await spaceRefusal(
+      file === undefined ? undefined : file.bytes + (source?.bytes ?? 0),
+    );
     if (refusal !== null) return { success: false, error: refusal };
     return request({
       type: 'download-model',
