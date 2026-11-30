@@ -192,14 +192,14 @@
   <p class="lede">The whole project on one page: what changed this week, who is working on what, every goal with its state, what is waiting on you, and the ideas and limits we work by.</p>
   <div class="meta">
     <span class="chip">Updated <b>2026-11-29, night</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>c2973636</b> · 584 commits ahead of main</span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>c6f24f0a</b> · 589 commits ahead of main</span>
     <span class="chip">Installed build <b>11-27 morning</b>, about 120 commits behind</span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
 
   <div class="glance">
     <div class="stat"><div class="k">Roadmap</div><div class="v">Step 1 of 6</div><div class="n">The corp harness acceptance run is still open; this week went to step 6, training data by reconstruction</div></div>
-    <div class="stat"><div class="k">Reconstruction runs</div><div class="v">4 of 5 · 1 of 14</div><div class="n">Short pieces pass. The 45-second film passed once; its opener keeps failing. b15-l is running</div></div>
+    <div class="stat"><div class="k">Reconstruction runs</div><div class="v">4 of 5 · 1 of 15</div><div class="n">Short pieces pass. The 45-second film passed once; its opener keeps failing. b15-l was killed mid-run; b16-l waits for AC</div></div>
     <div class="stat"><div class="k">Waiting on you</div><div class="v">15 items</div><div class="n">New: the instant-reply films, ship the Dock icon, the training-data thoughts, the HyperFrames picks, CCORE's parked file</div></div>
     <div class="stat"><div class="k">Teammates</div><div class="v">6 sessions</div><div class="n">Generation, UI queue, downloads, computer use, the Dock icon, CCORE</div></div>
     <div class="stat"><div class="k">Free disk</div><div class="v">141 GB</div><div class="n">From 85.7 GB on 11-27: caches, a model sweep, old builds and store copies removed</div></div>
@@ -212,7 +212,7 @@
     <ul>
       <li><b>One command per run, ending in a scorecard.</b> <code>recon-run.sh</code> runs a model headed against a finished HyperFrames piece, then <code>recon-score.py</code> checks it: presented or not, the render gate, motion timing, local defects, thin lines and text, and the trace. A pass becomes an installed chat.</li>
       <li><b>The model checks itself while it works.</b> A hidden <code>compare</code> lists every stretch that still differs, tagged NEW, WORSE or still there. Since tonight it also names the drawn shape that differs, in pixels of the film ("1.8x as wide, runs into Inspector"), where it used to guess "the background?" for five runs running.</li>
-      <li><b>Short pieces pass</b> (a stat, an ad, a push transition, a logo outro). <b>The 45-second film passed once in 14 runs</b>: its middle and end match by eye, and the opener is wrong every time. b15-l is testing the new compare on it now.</li>
+      <li><b>Short pieces pass</b> (a stat, an ad, a push transition, a logo outro). <b>The 45-second film passed once in 15 runs</b>: its middle and end match by eye, and the opener is wrong every time. b15-l used the compare's shape notes on every pass and got the logo's size right by 3 s, but the freeze guard killed it mid-run (another session's packaged checks ran beside it). b16-l has a further note on how a shape grows or shrinks, and waits for AC.</li>
     </ul>
 
     <h4>3D and generation</h4>
@@ -234,13 +234,15 @@
     <h4>Keeping the Mac well</h4>
     <ul>
       <li><b>The freeze guard</b> survives lid-open (it had been down nine hours), stops flapping after a resume, and no longer pauses test apps.</li>
-      <li><b>On battery, a heavy run pauses its work, not its window.</b> Tonight b15-l's window was a beachball you could not scroll. Now the window stays live while the agent, its tools and model servers wait for AC.</li>
+      <li><b>On battery, a heavy run pauses its work, not its window.</b> Tonight b15-l's window was a beachball you could not scroll, twice: the second time (17:24) because that run's lock wrapper had loaded the code before the fix. Runs started from now on keep the window live while the agent, its tools and model servers wait for AC.</li>
+      <li><b>The compare says how a shape changes, not only how big it is</b> (<code>c6f24f0a</code>). b15-l was told its logo was 1.2x too wide at 0.4 s and 0.8x at 2.3 s, and resized the art back and forth. The real gap was the shrink: 0.72x in the original, 0.45x in ours. A <code>change:</code> line now says that, and that no one size fixes both ends.</li>
       <li><b>Why the app freezes</b> is written up (focus ships the whole conversation to pre-load; every token re-renders the chat). Both fixes are queued with the UI session.</li>
     </ul>
 
     <div class="shots">
       <figure><a href="images/soldier-1024-1129.jpg" target="_blank" rel="noopener"><img src="images/soldier-1024-1129.jpg" alt="A soldier model from seven angles in three rows: what the chat delivered at 512 with pinholes, the fixed pipeline at 1024, and the CUDA reference export"></a><figcaption>3D in the chat: before, fixed at 1024, the CUDA reference</figcaption></figure>
       <figure><a href="images/hi3d-seal-1129.jpg" target="_blank" rel="noopener"><img src="images/hi3d-seal-1129.jpg" alt="Six models refined by Hi3D under the old seal, no seal and the new seal; the new seal has no rings and keeps rotors and the canopy whole"></a><figcaption>Hi3D: old seal, no seal, new seal</figcaption></figure>
+      <figure><a href="images/film-b15-sheet-1129.jpg" target="_blank" rel="noopener"><img src="images/film-b15-sheet-1129.jpg" alt="Contact sheet of film run b15-l from 0 to 21 seconds: the original above and the reconstruction below; the logo is closer in size, the lens sits on the logo, and a sentence has lost its word spaces"></a><figcaption>Film run b15-l, 0–21 s: original above, ours below</figcaption></figure>
       <figure><a href="images/film-b14-sheet-1129.jpg" target="_blank" rel="noopener"><img src="images/film-b14-sheet-1129.jpg" alt="Contact sheet of film run b14-l: the original above and the reconstruction below, every three seconds; only the opening frames differ clearly"></a><figcaption>Film run b14-l: original above, ours below</figcaption></figure>
       <figure><a href="images/film-opener-1129.jpg" target="_blank" rel="noopener"><img src="images/film-opener-1129.jpg" alt="The film's opener at 2.4 seconds: the original's logo small and left, ours larger and running into the word Inspector"></a><figcaption>The opener at 2.4 s, the stretch the compare now names</figcaption></figure>
     </div>
@@ -266,7 +268,7 @@
     <p class="sub">Every session working on Bobble, from their own check-ins tonight. Each runs one heavy job at a time behind the shared lock.</p>
     <div class="table team">
       <div class="row head"><span>Session</span><span>Where it stands</span><span>State</span></div>
-      <div class="row"><span class="t">Harness and film runs<br><span class="d">this session</span></span><div class="d">Film run b15-l is running with the new compare (paused on battery 16:39–17:00, ends by about 18:55). Tonight: the compare names drawn shapes, <code>pwd</code>, the battery pause, and three teammates' branches merged. The design spec for the box's live labeller view is in the box's shared folder for the RealTimeLLM session.</div><span class="pill" data-s="progress">Running</span></div>
+      <div class="row"><span class="t">Harness and film runs<br><span class="d">this session</span></span><div class="d">Film run b15-l was killed at 18:04 by the freeze guard when another session's packaged checks started beside it; b16-l is queued with a new change note and waits for AC. Tonight: the compare names drawn shapes and how they change, <code>pwd</code>, the battery pause, and three teammates' branches merged. The design spec for the box's live labeller view is in the box's shared folder for the RealTimeLLM session.</div><span class="pill" data-s="progress">Queued</span></div>
       <div class="row"><span class="t">Generation queue</span><div class="d">Merged this week: the generation queue (11-28), admission, Hi3D's seal, 3D chat quality and memory waits. Now on: the guardian stopping a low 3D job it had admitted while Spark 4B was loaded, and the idle d1-2B decision model restarting around 3D jobs. Its check-in reply is still to come.</div><span class="pill" data-s="progress">Working</span></div>
       <div class="row"><span class="t">UI/UX queue</span><div class="d">D30–D40 are in the installed app. D41–D68 are committed, not installed (storage page, sidebar, background tasks, loaders, timing, present, offline tools). D65 is filmed headed: a reply appears with its first token in 53–140 ms. D69–D70 (attachment paths, hover preview) are written and unit-tested. The streaming freeze is confirmed (a 400-token stream keeps main 98% busy in a 630-message chat) and its fix is written; the focus-stall lead looks weak on CPU, so stall logging now names the handler. Its film, build and probes wait on the heavy lock.</div><span class="pill" data-s="progress">Queued on lock</span></div>
       <div class="row"><span class="t">Downloads and envs</span><div class="d">Removed 19 orphaned store copies (15.3 GB freed) with a guard so nothing is fetched again unasked (merged). With your OK it also cleared three copies from your Hugging Face cache (0.35 GB freed; two still share blocks with Bobble's clones). Open: load a model to confirm, once the lock is free.</div><span class="pill" data-s="partly">Check pending</span></div>
@@ -310,13 +312,13 @@
       <div class="list">
         <h3>Found this week (7)</h3>
         <ul>
-          <li><span class="x">The film's opener fails every run: the logo drawn too big too early, then run into "Inspector". The compare now names it; b15-l is the test.</span><span class="w">this session</span></li>
+          <li><span class="x">The film's opener fails every run. b15-l got the logo's size right by 3 s but shrinks it too far and puts the lens on the logo; the compare now names the shrink. b16-l is the test.</span><span class="w">this session</span></li>
           <li><span class="x">The guardian stopped a low 3D job twice after admission let it in, with Spark 4B loaded.</span><span class="w">gen-queue</span></li>
           <li><span class="x">The idle d1-2B decision model restarts around 3D jobs (three times in one run).</span><span class="w">gen-queue</span></li>
           <li><span class="x">A main-process stall about 1 s after the window gains focus (18 of 40 recorded stalls).</span><span class="w">UI queue</span></li>
           <li><span class="x">Every streamed token re-renders the whole chat: at 630 messages main is 98% busy while streaming. Fix written, not built.</span><span class="w">UI queue</span></li>
           <li><span class="x">Film run b12-l lost its page at 47 minutes with no close, crash or hang on record.</span><span class="w">unexplained</span></li>
-          <li><span class="x">An unlocked rebuild landed during b15-l's start. The UI session now builds under the lock.</span><span class="w">watching</span></li>
+          <li><span class="x">The ship script's packaged checks take no lock: at 18:04 they started a packaged app beside b15-l and the guard killed both. The Dock icon session has been told (it owns the script).</span><span class="w">with that session</span></li>
         </ul>
       </div>
       <div class="list">
@@ -363,8 +365,8 @@
         <div class="r"><b>Push transition</b><span class="ok">pass</span></div>
         <div class="r"><b>Logo outro</b><span>1 of 2 <span class="ok">pass</span></span></div>
         <div class="r"><b>Film b2-l</b><span class="ok">pass</span></div>
-        <div class="r"><b>Film b1, b3–b14</b><span class="no">13 fail</span></div>
-        <div class="r"><b>Film b15-l</b><span class="live">running</span></div>
+        <div class="r"><b>Film b1, b3–b15</b><span class="no">14 fail</span></div>
+        <div class="r"><b>Film b16-l</b><span class="live">queued</span></div>
       </div>
       <h3 style="margin-top:16px">Plans on file</h3>
       <ul>
@@ -519,7 +521,7 @@
         <ul>
           <li><span class="x">main</span><span class="w"><code>8aaa5454</code>, the same as GitHub's</span></li>
           <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w"><code>c2973636</code>, 584 ahead of main</span></li>
-          <li><span class="x">Installed build</span><span class="w">11-27 morning; the next install waits for b15-l to end</span></li>
+          <li><span class="x">Installed build</span><span class="w">11-27 morning; the next install waits for b16-l to end</span></li>
           <li><span class="x">Merged this week</span><span class="w">model sweep, generation queue, 3D quality, memory waits, store guard</span></li>
           <li><span class="x">Tests on the last merges</span><span class="w">harness 2,471 · storage and generation 496 · lock 27 · compare 9</span></li>
         </ul>
