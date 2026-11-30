@@ -192,7 +192,7 @@
   <p class="lede">The whole project on one page: what changed this week, who is working on what, every goal with its state, what is waiting on you, and the ideas and limits we work by.</p>
   <div class="meta">
     <span class="chip">Updated <b>2026-11-29, night</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>c0261ba6</b> · about 610 commits ahead of main</span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>7cd680c9</b> · about 610 commits ahead of main</span>
     <span class="chip">Installed build <b>11-29 18:55</b>, the Dock icon ship</span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
@@ -232,6 +232,8 @@
       <li><b>Training traces keep the planning.</b> Thoughts that described the hidden reference are rewritten as the agent's own ideas ("I picture the logo as…"), every detail kept, instead of cut. The logo outro keeps 87% of its thinking (it was 30%), read by hand with no leaks (<code>b99bd43b</code>).</li>
       <li><b>Two freezes fixed</b> (UI queue, <code>63343f1c</code>, not yet in the installed app). Streaming in a 630-message chat took main from 98% to 38% busy (the Activity tab re-read every bash line on every token). The stall after focusing the window was a 78.5 MB copy of each request, screenshots included, made for the Advanced panel; pictures are left out of it now. The quick panel rework from your notes is in the same commit (its probe passes 82 of 83).</li>
       <li><b>3D jobs no longer run into the memory guard</b> (gen-queue, merged <code>c0261ba6</code>). A job is admitted only if memory stays above the guard's pause line at its peak, and the decision model stays parked for the whole job; two headed tank runs finished in about 4 minutes with no pauses.</li>
+      <li><b>Why your tank looked speckled:</b> 7–12% of its triangles face the wrong way, so the viewer shades them grey. Our port of TRELLIS.2's clean-up left out the step that turns every face outward; gen-queue has written it and shows before and after next.</li>
+      <li><b>Pictures draw with Qwen-Image Turbo now</b> (37 s instead of 97 s at 1024²); edits stay on the base model (merged <code>7cd680c9</code>). The "Bobble motion" connector is built and waits on one fix: its HyperFrames download must be checked against a hash before it installs.</li>
       <li><b>The "foreign reasoning" on the training box is the model's own.</b> A memorized coding-agent passage sits in 6% of Flash-Next's thinking steps, back to 11-22. A crosstalk test found 0 leaks in 300 replies, and tool calls are unaffected.</li>
     </ul>
 
