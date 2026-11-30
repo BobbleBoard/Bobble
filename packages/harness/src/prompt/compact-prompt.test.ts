@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { alsoFoldersSentence } from './capability-prompt.js';
 import { compactParts, compactPrompt, promptMode } from './compact-prompt.js';
 
 const FULL = readFileSync(new URL('./fixtures/full-prompt-cli.md', import.meta.url), 'utf8');
@@ -47,5 +48,24 @@ describe('compactPrompt', () => {
   it('is only on when asked for', () => {
     expect(promptMode({})).toBe('full');
     expect(promptMode({ BOBBLE_PROMPT: 'compact' })).toBe('compact');
+  });
+});
+
+describe('folders added beside the working folder (Add a folder…, 2026-11-29)', () => {
+  it('are said the way the person would say them, and only when there are some', () => {
+    expect(alsoFoldersSentence([], '/Users/x')).toBe('');
+    expect(alsoFoldersSentence(['/Users/x/site', '/Volumes/d/assets/'], '/Users/x')).toBe(
+      ' Also yours to work in: `~/site`, `/Volumes/d/assets` (use these paths).',
+    );
+  });
+
+  it('the minimal prompt carries them under the working folder', () => {
+    const full = FULL.replace(
+      'say paths that way too. `pwd` prints where it is on disk.',
+      'say paths that way too. `pwd` prints where it is on disk. Also yours to work in: `~/site` (use these paths).',
+    );
+    expect(compactParts(full).also).toBe('`~/site`');
+    expect(compactPrompt(full)).toContain('Also yours to work in: `~/site` (use these paths).');
+    expect(compactParts(FULL).also).toBeNull();
   });
 });

@@ -471,31 +471,109 @@ try {
     (await page.textContent('[data-testid="lightbox-count"]'))?.trim() === '1 of 3',
     '‹ steps back again',
   );
-  // D72 (the user, 2026-11-29: "hscroll support on image viewer"): a sideways swipe
-  // steps. A trackpad gesture is a run of small wheel events, then its momentum.
+  // D72 (the user, 2026-11-29: "hscroll support on image viewer", then "not snap,
+  // partial swipe movement with snap (swipe) to nearest, also bottom buttons are
+  // uncentered"). A trackpad gesture is a run of small wheel events, then its momentum.
   {
     const count = async () => (await page.textContent('[data-testid="lightbox-count"]'))?.trim();
-    const size = page.viewportSize() ?? { width: 1280, height: 800 };
+    // The page's own size: viewportSize() is null for an Electron window.
+    const size = await page.evaluate(() => ({
+      width: window.innerWidth,
+      height: window.innerHeight,
+    }));
+    const centreX = () =>
+      page.evaluate(() => {
+        const r = document
+          .querySelector('[data-testid="lightbox-current"]')
+          ?.getBoundingClientRect();
+        return r === undefined ? null : r.left + r.width / 2;
+      });
     await page.mouse.move(size.width / 2, size.height / 2);
     const swipe = async (dx, n) => {
       for (let i = 0; i < n; i++) {
         await page.mouse.wheel(dx, 0);
-        await sleep(16);
+        await sleep(12);
       }
     };
-    await swipe(12, 8);
-    await swipe(5, 12);
-    await sleep(500);
+    const mid = size.width / 2;
+    // The bottom buttons sit in the middle.
+    const nav = await page.evaluate(() => {
+      const r = document.querySelector('.pd-lightbox-nav')?.getBoundingClientRect();
+      return r === undefined ? null : r.left + r.width / 2;
+    });
+    check(
+      nav !== null && Math.abs(nav - mid) <= 2,
+      `the bottom buttons are centred (${nav?.toFixed(1)} vs ${mid})`,
+    );
+    await shot('3e-lightbox-centred');
+    // A short swipe: the picture follows partway, then springs back.
+    await swipe(10, 8);
+    const partway = await centreX();
+    await shot('3f-lightbox-mid-swipe');
+    check(
+      partway !== null && mid - partway > 40 && mid - partway < size.width / 2,
+      `a swipe carries the picture with the fingers (${(mid - (partway ?? mid)).toFixed(0)} px)`,
+    );
+    await sleep(600);
+    const back = await centreX();
+    check(
+      (await count()) === '1 of 3' && back !== null && Math.abs(back - mid) <= 2,
+      `a short swipe springs back to where it was (${await count()}, ${back?.toFixed(0)})`,
+    );
+    // How far the strip travels to bring the neighbour on `slot`'s side to the middle
+    // (its centre less the current one's, at rest). A long swipe is sized from it,
+    // not from a guess: a slow swipe goes on only past half way.
+    const reachTo = (slot) =>
+      page.evaluate((s) => {
+        const c = (el) => {
+          const r = el?.getBoundingClientRect();
+          return r === undefined ? null : r.left + r.width / 2;
+        };
+        const a = c(document.querySelector('[data-testid="lightbox-current"]'));
+        const b = c(document.querySelector(`.pd-lightbox-slide[data-slot="${s}"]`));
+        return a === null || b === null ? null : Math.abs(b - a);
+      }, slot);
+    const reachNext = (await reachTo(1)) ?? size.width;
+    // A long swipe: past half way, it settles on the next picture, in the middle.
+    await swipe(24, Math.ceil((reachNext * 0.6) / 24));
+    await sleep(700);
+    const next = await centreX();
+    check(
+      (await count()) === '2 of 3' && next !== null && Math.abs(next - mid) <= 2,
+      `a long swipe (0.6 of ${reachNext.toFixed(0)} px) settles on the next picture (${await count()}, ${next?.toFixed(0)})`,
+    );
+    const reachPrev = (await reachTo(-1)) ?? size.width;
+    await swipe(-24, Math.ceil((reachPrev * 0.6) / 24));
+    await sleep(700);
+    check((await count()) === '1 of 3', `swiping the other way goes back (${await count()})`);
+    // A flick: short of half way but quick, it goes on. Sent in the page on a fixed
+    // beat (8 ms, a 120 Hz trackpad's), so the speed is the flick's and not how long
+    // each round trip to the page took.
+    const flickBy = Math.ceil((reachNext * 0.25) / 30);
+    await page.evaluate(async (n) => {
+      for (let i = 0; i < n; i++) {
+        window.dispatchEvent(new WheelEvent('wheel', { deltaX: 30, deltaY: 0, cancelable: true }));
+        await new Promise((r) => setTimeout(r, 8));
+      }
+    }, flickBy);
+    await sleep(700);
     check(
       (await count()) === '2 of 3',
-      `a sideways swipe steps one picture, and its momentum no further (${await count()})`,
+      `a quick flick a quarter of the way goes on (${flickBy * 30} px, ${await count()})`,
     );
-    await swipe(-12, 8);
+    await page.keyboard.press('ArrowLeft');
     await sleep(500);
-    check((await count()) === '1 of 3', `a swipe the other way steps back (${await count()})`);
+    // At the first picture: nothing before it, the strip gives a little and comes back.
+    await swipe(-20, 10);
+    const give = await centreX();
+    await sleep(600);
+    check(
+      give !== null && give - mid > 5 && give - mid <= 60 && (await count()) === '1 of 3',
+      `at the first picture it gives a little and comes back (${((give ?? mid) - mid).toFixed(0)} px)`,
+    );
     await page.mouse.wheel(0, 240);
     await sleep(400);
-    check((await count()) === '1 of 3', 'scrolling up and down does not step');
+    check((await count()) === '1 of 3', 'scrolling up and down does not move it');
   }
   await page.keyboard.press('Escape');
   await sleep(300);

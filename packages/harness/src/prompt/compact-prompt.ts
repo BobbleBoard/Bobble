@@ -18,6 +18,8 @@ import { TIME_PROMPT_LINE, timeStampsEnabled } from '../time/stamps.js';
 export interface CompactParts {
   readonly date: string | null;
   readonly folder: string | null;
+  /** The folders added beside it, as the full prompt says them, or null. */
+  readonly also: string | null;
   readonly on: readonly string[];
   readonly off: readonly { name: string; how: string }[];
 }
@@ -41,7 +43,8 @@ export function compactParts(full: string): CompactParts {
   }
   const date = /^Current date: (.+)$/m.exec(full)?.[1]?.trim() ?? null;
   const folder = /working folder `([^`]+)`/.exec(full)?.[1] ?? null;
-  return { date, folder, on, off };
+  const also = /Also yours to work in: ([^\n]+?) \(use these paths\)\./.exec(full)?.[1] ?? null;
+  return { date, folder, also, on, off };
 }
 
 export function compactPrompt(full: string): string {
@@ -53,6 +56,8 @@ export function compactPrompt(full: string): string {
       `Working folder: \`${p.folder}\` — every path is relative to it, and every command starts in it.`,
     );
   }
+  // The folders added beside it (Add a folder…): theirs too, by these paths.
+  if (p.also !== null) lines.push(`Also yours to work in: ${p.also} (use these paths).`);
   if (p.on.length > 0) lines.push(`Commands (run with bash): ${p.on.join(', ')}.`);
   if (p.off.length > 0) {
     lines.push(

@@ -41,8 +41,11 @@ export function queuedReasonWords(reason: QueueReason | undefined): string | nul
 function waited(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  return `${m}m ${String(s % 60).padStart(2, '0')}s`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = `${String(s % 60).padStart(2, '0')}s`;
+  // Past an hour, hours (the user, 2026-11-29: "hours please").
+  return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m ${ss}` : `${m}m ${ss}`;
 }
 
 export function QueuedMeta({

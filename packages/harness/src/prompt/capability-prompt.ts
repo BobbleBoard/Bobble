@@ -34,6 +34,8 @@
  *
  * Kept deliberately tight — a system-prompt change affects all behavior.
  */
+import * as os from 'node:os';
+import { alsoFolders } from '../tools/sandbox-fs.js';
 import { attributeGuidelines, type GuidelineSource } from './guidelines.js';
 
 /**
@@ -332,13 +334,31 @@ const SCHEMA_ONLY_LINES: readonly RegExp[] = [
  * never needed to get there, and a `cd` never carries to the next command.
  */
 /** "the chat's working folder `name`" — the folder said by name, never by its full path. */
-export function workingFolderLine(root: string | undefined): string {
+export function workingFolderLine(
+  root: string | undefined,
+  also: readonly string[] = alsoFolders(),
+): string {
   const own = root === undefined ? '' : root.replace(/\/+$/, '').split('/').filter(Boolean).at(-1);
   const named = own === undefined || own === '' ? '' : ` \`${own}\``;
   return (
     `the chat's working folder${named}. Every path you write or read is relative to it; ` +
-    'say paths that way too. `pwd` prints where it is on disk.'
+    'say paths that way too. `pwd` prints where it is on disk.' +
+    alsoFoldersSentence(also)
   );
+}
+
+/**
+ * THE FOLDERS ADDED BESIDE IT (Add a folder…, the user, 2026-11-29): yours to read
+ * and write too, said the way the person would say them (`~/…`), by the path to use.
+ * Nothing when there are none — the prompt is then exactly what it was.
+ */
+export function alsoFoldersSentence(also: readonly string[], home: string = os.homedir()): string {
+  if (also.length === 0) return '';
+  const said = also.map((f) => {
+    const p = f.replace(/\/+$/, '');
+    return `\`${p === home ? '~' : p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p}\``;
+  });
+  return ` Also yours to work in: ${said.join(', ')} (use these paths).`;
 }
 
 export const SHELL_CWD_TRUTH =

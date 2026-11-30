@@ -592,10 +592,41 @@ export function resolveWorkspaceRoot(
   return normalizeRoot(fallback);
 }
 
-/** The allowed write roots for a resolved workspace root: the root itself plus the
- * per-conversation sandbox base (so a sandbox write is always permitted). */
-export function allowedWriteRoots(root: string, home: string = os.homedir()): string[] {
-  return [normalizeRoot(root), normalizeRoot(sandboxBaseDir(home))];
+/** The env the desktop names the folders added beside the working folder in (a JSON list). */
+export const ALSO_FOLDERS_ENV = 'BOBBLE_ALSO_FOLDERS';
+
+/**
+ * The folders the person added beside the working folder (Add a folder…, the user,
+ * 2026-11-29: "a single or few folders that by default are the only placed the
+ * model can access"). Absolute paths, from the desktop at spawn; none for a plain
+ * CLI pi.
+ */
+export function alsoFolders(env: NodeJS.ProcessEnv = process.env): string[] {
+  const raw = env[ALSO_FOLDERS_ENV];
+  if (raw === undefined || raw === '') return [];
+  try {
+    const list = JSON.parse(raw) as unknown;
+    return Array.isArray(list)
+      ? list.filter((f): f is string => typeof f === 'string' && path.isAbsolute(f))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/** The allowed write roots for a resolved workspace root: the root itself, the
+ * per-conversation sandbox base (so a sandbox write is always permitted), and the
+ * folders added beside it. */
+export function allowedWriteRoots(
+  root: string,
+  home: string = os.homedir(),
+  also: readonly string[] = alsoFolders(),
+): string[] {
+  return [
+    normalizeRoot(root),
+    normalizeRoot(sandboxBaseDir(home)),
+    ...also.map((f) => normalizeRoot(f)),
+  ];
 }
 
 /** A ToolDefinition with the default (widest) generics — what `registerTool`

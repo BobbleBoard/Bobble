@@ -12,9 +12,12 @@ function copyText(text: string): void {
 /** mm:ss, because "127s" is not how anyone reads a wait. */
 function _clock(ms: number): string {
   const total = Math.max(0, Math.round(ms / 1000));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `${s}s`;
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, '0');
+  // h:mm:ss past an hour (the user, 2026-11-29: "hours please").
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${s}`;
+  return m > 0 ? `${m}:${s}` : `${total}s`;
 }
 
 /**

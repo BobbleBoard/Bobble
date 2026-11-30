@@ -86,6 +86,7 @@ import SentIcon from '@hugeicons/core-free-icons/SentIcon';
 import Settings01Icon from '@hugeicons/core-free-icons/Settings01Icon';
 import Share03Icon from '@hugeicons/core-free-icons/Share03Icon';
 import Shield01Icon from '@hugeicons/core-free-icons/Shield01Icon';
+import ShieldAlertIcon from '@hugeicons/core-free-icons/ShieldAlertIcon';
 import SidebarLeftIcon from '@hugeicons/core-free-icons/SidebarLeftIcon';
 import SlidersHorizontalIcon from '@hugeicons/core-free-icons/SlidersHorizontalIcon';
 import SmartPhone01Icon from '@hugeicons/core-free-icons/SmartPhone01Icon';
@@ -529,6 +530,11 @@ export function IconCheckCircle(props: IconProps) {
 /** Kept safe: permissions, privacy. */
 export function IconShield(props: IconProps) {
   return <Huge icon={Shield01Icon} {...props} />;
+}
+
+/** A shield with a ! in it: no sandbox at all (Full Access, and the Bypass permission mode). */
+export function IconShieldAlert(props: IconProps) {
+  return <Huge icon={ShieldAlertIcon} {...props} />;
 }
 
 /** A key or a token. */

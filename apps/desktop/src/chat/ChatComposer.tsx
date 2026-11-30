@@ -14,13 +14,15 @@ import type { Model } from '@bobble/engine';
 import { CAPABILITIES } from '@bobble/harness/presets/capabilities';
 import {
   ComposerAddMenu,
-  type GenActionKey,
   Glyph,
   IconButton,
   IconClose,
+  IconFolderPlus,
   IconPauseSolid,
+  IconPencil,
   IconPlus,
   IconReturn,
+  IconShieldAlert,
   IconStopSolid,
 } from '@bobble/ui';
 import type { SerializedEditorState } from 'lexical';
@@ -29,6 +31,7 @@ import { isVolatilePath } from '../../electron/attachments/attachments-contract'
 import { useFeatureTipAt, useOneTimeTip } from '../intro/FeatureTip';
 import { ModuleCard } from '../media/ModuleCard';
 import { usePictureViewer } from '../media/picture-viewer';
+import { lazyRoute } from '../RouteBoundary';
 import { IconMic } from '../settings/icons';
 import { useConnectorsStore } from '../state/connectors-store';
 import { abortCorpTask } from '../state/corp-connect';
@@ -48,6 +51,7 @@ import {
   viewedChatWorkspace,
 } from '../state/pi-connect';
 import { usePiStore } from '../state/pi-slice';
+import { useProjectStore } from '../state/project-store';
 import { queueReasonForSend } from '../state/running-chats';
 import {
   corpForceEnabled,
@@ -57,7 +61,7 @@ import {
 } from '../state/settings-store';
 import { useThemeStore } from '../store/theme';
 import { AttachedFileCard } from './AttachedFileCard';
-import { ComposerBar } from './ComposerBar';
+import { ComposerBar, pickFolders } from './ComposerBar';
 import { ComposerFooter } from './ComposerFooter';
 import { ComposerPill } from './ComposerPill';
 import { AttachmentCard } from './composer/AttachmentCard';
@@ -95,7 +99,6 @@ import {
   useComposerActionsVersion,
   useComposerModeChips,
 } from './composer-entries';
-import { GEN_ACTION_PLANS } from './composer-gen-actions';
 import { DictationBar } from './DictationBar';
 import { HELP_TEXT, parseSlashCommand } from './slash-commands';
 import { followToLatest } from './thread-follow';
@@ -189,6 +192,12 @@ function typingElsewhere(): boolean {
   if (!(el instanceof HTMLElement) || el.closest('.pd-composer-root') !== null) return false;
   return el.isContentEditable || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA';
 }
+
+/* The sketch pad loads when it is opened: a composer that never sketches pays nothing. */
+const SketchPadLazy = lazyRoute('Sketch', () => import('../media/markup/SketchPad'), {
+  pick: (m) => m.SketchPad,
+  variant: 'inline',
+});
 
 /** Built-in commands shown unconditionally — so `/` always offers something,
  * even before pi's session RPC is live enough to answer `get_commands`. */
@@ -1197,24 +1206,6 @@ export function ChatComposer({
     close: () => setToken(EMPTY_TOKEN),
   }).current;
 
-  // A composer "+" modality force-action: (a) prefill the tiny prompt scaffold
-  // and focus, and (b) pin the harness class for the next send — eagerly over the
-  // `/harness preset` seam (so the toolset preset loads and the active-class UI
-  // reflects it now) AND by stashing the class for submit() to feed the Auto-route
-  // classify. Deterministic: "+ → Generate video" ⇒ advanced-video regardless of
-  // what the user then types.
-  const onGenAction = (key: GenActionKey) => {
-    const plan = GEN_ACTION_PLANS[key];
-    /*
-     * A PILL, NOT A TYPED SCAFFOLD. The user: "including for buttons in the + menu
-     * no raw text." The words the model receives are the same — the pill's
-     * payload IS the scaffold — but in the box it is one object: it removes with
-     * one click or one backspace, and a stray keystroke cannot leave "Generate
-     * an imag" behind.
-     */
-    apiRef.current?.insertPill({ label: plan.pill, payload: plan.scaffold, icon: plan.icon });
-  };
-
   /* What features add to the composer (./composer-entries.ts): + menu rows,
      the chip of a mode that is on. Nothing until one registers. */
   useComposerActionsVersion();
@@ -1230,7 +1221,40 @@ export function ChatComposer({
     '[aria-label="Add to message"]',
     appleMigrated !== null,
   );
+  /*
+   * REAL THINGS IN THE + (the user, 2026-11-29): a folder for the model to work in,
+   * and Full Access — "a button in the + menu that is 'Full Access' with a shield w/
+   * ! in it icon". Full Access is a switch (the menu stays open, its state on the
+   * row) and the folder chip turns red for as long as it is on.
+   */
+  /* Sketch (the + menu): a drawing pad with the picture markup's tools (SketchPad). */
+  const [sketchOpen, setSketchOpen] = useState(false);
+  const fullAccess = useProjectStore((s) => s.fullAccess);
+  const setFullAccess = useProjectStore((s) => s.setFullAccess);
   const extraMenuEntries = [
+    {
+      key: 'sketch',
+      label: 'Sketch',
+      icon: <IconPencil size={16} />,
+      testid: 'add-sketch',
+      onSelect: () => setSketchOpen(true),
+    },
+    {
+      key: 'add-folder',
+      label: 'Add a folder…',
+      icon: <IconFolderPlus size={16} />,
+      testid: 'add-folder',
+      onSelect: () => void pickFolders(),
+    },
+    {
+      key: 'full-access',
+      label: 'Full Access',
+      icon: <IconShieldAlert size={16} />,
+      testid: 'add-full-access',
+      switchOn: fullAccess,
+      onSelect: () => void setFullAccess(!fullAccess),
+    },
+    { key: 'access-rule', label: '', separator: true as const },
     connectorsEntry,
     ...composerMenuEntries((glyph) => <Glyph name={glyph} size={16} />),
   ];
@@ -1552,6 +1576,7 @@ export function ChatComposer({
           imageOnBlindModel={blindness !== null && hasImageAttached ? blindness : false}
         />
         {picture.viewer}
+        {sketchOpen ? <SketchPadLazy onClose={() => setSketchOpen(false)} /> : null}
         <Autocomplete
           items={token.mode !== null ? items : []}
           selectedIndex={selectedIndex}
@@ -1764,10 +1789,6 @@ export function ChatComposer({
               side="top"
               align="start"
               onAddFiles={() => fileInputRef.current?.click()}
-              onGenerateImage={() => onGenAction('image')}
-              onGenerateVideo={() => onGenAction('video')}
-              onGenerateMotion={() => onGenAction('motion')}
-              onPerception={() => onGenAction('perception')}
               {...(extraMenuEntries.length > 0 ? { entries: extraMenuEntries } : {})}
               trigger={
                 <IconButton

@@ -27,6 +27,45 @@ export function setTooltipPointerProbe(probe: PointerProbe | null): void {
   pointerProbe = probe;
 }
 
+/**
+ * WHETHER TAB BROUGHT THE FOCUS. A tooltip opens on focus only when the keyboard
+ * moved it there: Tab, just before (TAB_FOCUS_MS). Any other focus is handed over by
+ * a script or the window — a menu closing gives it back to its trigger, the window
+ * returning gives it back to what had it — and `:focus-visible` cannot tell those
+ * apart: a text field always matches it, and focus a script moves from a field
+ * inherits it, so a menu opened while typing in the composer handed back a
+ * "visible" focus and its trigger's name popped up. A pointer press forgets the Tab.
+ */
+const TAB_FOCUS_MS = 600;
+let tabbedAt = Number.NEGATIVE_INFINITY;
+let watching = false;
+function watchTab(): void {
+  if (watching || typeof window === 'undefined') return;
+  watching = true;
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Tab') tabbedAt = performance.now();
+    },
+    true,
+  );
+  window.addEventListener(
+    'pointerdown',
+    () => {
+      tabbedAt = Number.NEGATIVE_INFINITY;
+    },
+    true,
+  );
+}
+/** True when a Tab press came within TAB_FOCUS_MS of `now`. */
+export function focusCameFromTab(now: number = performance.now()): boolean {
+  return now - tabbedAt < TAB_FOCUS_MS;
+}
+/** For tests: as if Tab were pressed at `at` (or forgotten, with -Infinity). */
+export function noteTabForTest(at: number): void {
+  tabbedAt = at;
+}
+
 /** Mount once near the app root. */
 export const TooltipProvider = RadixTooltip.Provider;
 
@@ -62,6 +101,7 @@ export function Tooltip({
   className,
   children,
 }: TooltipProps) {
+  watchTab();
   const controlled = open !== undefined;
   const [innerOpen, setInnerOpen] = useState(defaultOpen ?? false);
   const shown = controlled ? open : innerOpen;
@@ -95,7 +135,22 @@ export function Tooltip({
       delayDuration={delayDuration}
       disableHoverableContent={disableHoverableContent}
     >
-      <RadixTooltip.Trigger asChild ref={triggerRef}>
+      <RadixTooltip.Trigger
+        asChild
+        ref={triggerRef}
+        /*
+         * A NAME ON FOCUS ONLY WHEN THE KEYBOARD BROUGHT IT THERE. A menu that closes
+         * hands focus back to its trigger, and the window coming back to the front
+         * gives focus back too; Radix opened the tooltip on any focus, so a name
+         * popped up with the pointer nowhere near (the user's recording, 2026-11-29:
+         * the permission chip's "Asks before risky commands" after its menu closed,
+         * and again when the window returned). Tab still shows it (focusCameFromTab);
+         * a hover still does. Preventing the event's default skips Radix's own open.
+         */
+        onFocus={(e) => {
+          if (!focusCameFromTab()) e.preventDefault();
+        }}
+      >
         {children}
       </RadixTooltip.Trigger>
       <RadixTooltip.Portal>

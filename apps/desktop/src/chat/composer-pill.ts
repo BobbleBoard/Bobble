@@ -25,10 +25,17 @@
 
 export type PillTone = 'busy' | 'warn';
 
-/** 0:07 — mm:ss so the width never changes under the eye. */
+/** 0:07 — mm:ss so the width never changes under the eye; h:mm:ss past an hour. */
 function clock(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+  return hms(Math.max(0, Math.floor(ms / 1000)));
+}
+
+/** m:ss under an hour, h:mm:ss past one (the user, 2026-11-29: "hours please"). */
+function hms(total: number): string {
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
 /**

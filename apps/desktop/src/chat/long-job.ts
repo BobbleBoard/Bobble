@@ -154,10 +154,17 @@ export function estimateText(est: JobEstimate): string {
   return `about ${saySeconds(mid)} on your Mac`;
 }
 
-/** 0 → "0:00"; 154_000 → "2:34". Always mm:ss, so its width never jumps. */
+/** 0 → "0:00"; 154_000 → "2:34"; past an hour "1:21:36". Its width only grows once. */
 export function timerText(elapsedMs: number): string {
-  const total = Math.max(0, Math.floor(elapsedMs / 1000));
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+  return hms(Math.max(0, Math.floor(elapsedMs / 1000)));
+}
+
+/** m:ss under an hour, h:mm:ss past one (the user, 2026-11-29: "hours please"). */
+function hms(total: number): string {
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
 
 /** Everything the card renders, derived in one place so the copy is testable. */

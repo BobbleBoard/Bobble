@@ -44,8 +44,21 @@ interface ProjectState {
    * it follows whichever project is selected.
    */
   fullAccess: boolean;
+  /** The folders added beside the active one (Add a folder…); empty in the sandbox. */
+  alsoFolders: string[];
+  /** Full access for a chat with no folder — the sandbox's own switch. */
+  sandboxFullAccess: boolean;
   /** Load the persisted list + active id (no working-folder side effect). */
   load: () => Promise<void>;
+  /**
+   * ADD A FOLDER (the user, 2026-11-29: "'add a folder' and then the user can add a
+   * single or few folders that by default are the only placed the model can
+   * access"). The first folder of a sandboxed chat becomes its working folder; any
+   * more are added beside it. One pi restart, after everything is written.
+   */
+  addFolders: (paths: readonly string[]) => Promise<void>;
+  /** Take a folder away: the working folder's place goes to the next, or back to the sandbox. */
+  removeFolder: (path: string) => Promise<void>;
   /**
    * Turn FULL ACCESS on or off for the ACTIVE project and restart pi, because
    * the fence is decided at spawn (electron/pi-main buildPiEnv). No-op when no
@@ -94,6 +107,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   projectMissing: false,
   usingSandbox: true,
   fullAccess: false,
+  alsoFolders: [],
+  sandboxFullAccess: false,
   loaded: false,
 
   load: async () => {
@@ -111,19 +126,32 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       activePath: active?.path ?? null,
       projectMissing: res.activeMissing,
       usingSandbox: res.usingSandbox,
-      fullAccess: active?.fullAccess === true,
+      fullAccess:
+        active === null || res.usingSandbox
+          ? res.sandboxFullAccess === true
+          : active.fullAccess === true,
+      alsoFolders: active === null || res.usingSandbox ? [] : (active.alsoFolders ?? []),
+      sandboxFullAccess: res.sandboxFullAccess === true,
       loaded: true,
     });
   },
 
   setFullAccess: async (next) => {
-    const id = get().activeId;
-    if (id === null) return;
-    const res = await window.piDesktop
-      .invoke('project:set-full-access', { id, fullAccess: next })
-      .catch(() => null);
-    if (res === null) return;
-    set({ projects: res.projects, fullAccess: res.project?.fullAccess === true });
+    const id = get().usingSandbox ? null : get().activeId;
+    if (id === null) {
+      // No folder: the sandbox's own switch (the + menu's Full Access).
+      const res = await window.piDesktop
+        .invoke('project:set-sandbox-full-access', { fullAccess: next })
+        .catch(() => null);
+      if (res === null) return;
+      set({ sandboxFullAccess: res.sandboxFullAccess, fullAccess: res.sandboxFullAccess });
+    } else {
+      const res = await window.piDesktop
+        .invoke('project:set-full-access', { id, fullAccess: next })
+        .catch(() => null);
+      if (res === null) return;
+      set({ projects: res.projects, fullAccess: res.project?.fullAccess === true });
+    }
     // The fence is installed (or not) when pi SPAWNS, so the running child has
     // to be replaced for the change to mean anything. Same session, so the
     // conversation is untouched.
@@ -182,6 +210,79 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     if (changed) await applyWorkingFolder(res.project.path);
   },
 
+  addFolders: async (paths) => {
+    const picked = paths.filter((p) => p !== '');
+    if (picked.length === 0) return;
+    const st = get();
+    const inFolder = !st.usingSandbox && st.activeId !== null && st.activePath !== null;
+    let id = st.activeId;
+    let main = st.activePath;
+    let also = inFolder ? st.alsoFolders : [];
+    if (!inFolder) {
+      // The first becomes the working folder — written, not yet applied.
+      const res = await window.piDesktop
+        .invoke('project:set', { path: picked[0] })
+        .catch(() => null);
+      if (res === null || res.project === null) return;
+      id = res.project.id;
+      main = res.project.path;
+      also = res.project.alsoFolders ?? [];
+      set({
+        projects: res.projects,
+        activeId: res.project.id,
+        activePath: res.project.path,
+        projectMissing: res.activeMissing,
+        usingSandbox: res.usingSandbox,
+        fullAccess: res.project.fullAccess === true,
+      });
+    }
+    const next = [...new Set([...also, ...picked])].filter((p) => p !== main);
+    if (id !== null) {
+      const res = await window.piDesktop
+        .invoke('project:set-also-folders', { id, folders: next })
+        .catch(() => null);
+      if (res !== null)
+        set({ projects: res.projects, alsoFolders: res.project?.alsoFolders ?? [] });
+    }
+    await applyWorkingFolder(main);
+  },
+
+  removeFolder: async (path) => {
+    const st = get();
+    if (st.usingSandbox || st.activeId === null) return;
+    if (path !== st.activePath) {
+      const folders = st.alsoFolders.filter((p) => p !== path);
+      const res = await window.piDesktop
+        .invoke('project:set-also-folders', { id: st.activeId, folders })
+        .catch(() => null);
+      if (res !== null)
+        set({ projects: res.projects, alsoFolders: res.project?.alsoFolders ?? [] });
+      await applyWorkingFolder(st.activePath);
+      return;
+    }
+    const [nextMain, ...rest] = st.alsoFolders;
+    if (nextMain === undefined) {
+      await get().clearProject();
+      return;
+    }
+    // The next folder takes the working folder's place, the rest stay beside it.
+    const res = await window.piDesktop.invoke('project:set', { path: nextMain }).catch(() => null);
+    if (res === null || res.project === null) return;
+    const also = await window.piDesktop
+      .invoke('project:set-also-folders', { id: res.project.id, folders: rest })
+      .catch(() => null);
+    set({
+      projects: also?.projects ?? res.projects,
+      activeId: res.project.id,
+      activePath: res.project.path,
+      projectMissing: res.activeMissing,
+      usingSandbox: res.usingSandbox,
+      alsoFolders: also?.project?.alsoFolders ?? [],
+      fullAccess: res.project.fullAccess === true,
+    });
+    await applyWorkingFolder(res.project.path);
+  },
+
   clearProject: async () => {
     const res = await window.piDesktop.invoke('project:clear', undefined).catch(() => null);
     const wasActive = get().activeId !== null;
@@ -192,6 +293,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       // No active project → never "missing" (the chip shows the sandbox default).
       projectMissing: false,
       usingSandbox: true,
+      alsoFolders: [],
+      fullAccess: get().sandboxFullAccess,
     });
     if (wasActive) await applyWorkingFolder(null);
   },

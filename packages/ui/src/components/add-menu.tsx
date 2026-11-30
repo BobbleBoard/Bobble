@@ -132,6 +132,20 @@ export function selectGenAction(key: GenActionKey, handlers: GenActionHandlers):
   }
 }
 
+/** Whether a gen-action has a handler to run (a row exists only if it can act). */
+export function hasGenHandler(key: GenActionKey, handlers: GenActionHandlers): boolean {
+  switch (key) {
+    case 'image':
+      return handlers.onGenerateImage !== undefined;
+    case 'video':
+      return handlers.onGenerateVideo !== undefined;
+    case 'motion':
+      return handlers.onGenerateMotion !== undefined;
+    case 'perception':
+      return handlers.onPerception !== undefined;
+  }
+}
+
 /** Row icon per gen-action (video/motion share the film glyph family). */
 const GEN_ACTION_ICON: Record<GenActionKey, ReactElement> = {
   image: <IconImage size={16} />,
@@ -378,18 +392,24 @@ export function ComposerAddMenu({
                   </DropdownMenuItem>
                 ) : null,
               ],
+          /* A force-action row only when its handler is wired, like every other row
+             here. The chat no longer wires them (the user, 2026-11-29: the rows that
+             put inline pills in "are redundant, (generate <media tool> and find and
+             segment in video)" — asking for the thing does the same). */
           variant !== 'full'
             ? []
-            : COMPOSER_GEN_ACTIONS.map((action) => (
-                <DropdownMenuItem
-                  key={action.key}
-                  data-testid={action.testid}
-                  icon={GEN_ACTION_ICON[action.key]}
-                  onSelect={() => selectGenAction(action.key, genHandlers)}
-                >
-                  {action.label}
-                </DropdownMenuItem>
-              )),
+            : COMPOSER_GEN_ACTIONS.filter((action) => hasGenHandler(action.key, genHandlers)).map(
+                (action) => (
+                  <DropdownMenuItem
+                    key={action.key}
+                    data-testid={action.testid}
+                    icon={GEN_ACTION_ICON[action.key]}
+                    onSelect={() => selectGenAction(action.key, genHandlers)}
+                  >
+                    {action.label}
+                  </DropdownMenuItem>
+                ),
+              ),
           variant !== 'full'
             ? []
             : [

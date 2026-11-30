@@ -41,6 +41,8 @@ interface ProjectsDoc {
   version: 1;
   projects: ProjectEntry[];
   activeId: string | null;
+  /** Full access for a chat with no folder (see the contract). */
+  sandboxFullAccess?: boolean;
 }
 
 /** Stable, filesystem-independent id for a folder path (short base36 hash). */
@@ -105,7 +107,12 @@ function readDoc(): ProjectsDoc {
       typeof parsed.activeId === 'string' && projects.some((p) => p.id === parsed.activeId)
         ? parsed.activeId
         : null;
-    return { version: 1, projects, activeId };
+    return {
+      version: 1,
+      projects,
+      activeId,
+      ...(parsed.sandboxFullAccess === true ? { sandboxFullAccess: true } : {}),
+    };
   } catch {
     return { version: 1, projects: [], activeId: null };
   }
@@ -139,8 +146,27 @@ export function activeProjectPath(): string | null {
 export function activeProjectFullAccess(): boolean {
   const doc = readDoc();
   const active = doc.projects.find((p) => p.id === doc.activeId) ?? null;
-  if (active === null || pathMissing(active)) return false;
+  // No folder: the sandbox's own switch (the + menu's Full Access, 2026-11-29).
+  if (active === null || pathMissing(active)) return doc.sandboxFullAccess === true;
   return active.fullAccess === true;
+}
+
+/**
+ * The active project's extra folders that still exist — read at pi spawn
+ * (`BOBBLE_ALSO_FOLDERS`): the harness lets the model write there and says where
+ * they are. None without a project: a sandboxed chat has only its own folder.
+ */
+export function activeProjectAlsoFolders(): string[] {
+  const doc = readDoc();
+  const active = doc.projects.find((p) => p.id === doc.activeId) ?? null;
+  if (active === null || pathMissing(active)) return [];
+  return (active.alsoFolders ?? []).filter((f) => {
+    try {
+      return fs.statSync(f).isDirectory();
+    } catch {
+      return false;
+    }
+  });
 }
 
 function writeDoc(doc: ProjectsDoc): void {
@@ -210,6 +236,7 @@ const handlers: IpcHandlers<ProjectInvokeMap> = {
       activeId: doc.activeId,
       activeMissing: pathMissing(active),
       usingSandbox: usingSandbox(active),
+      sandboxFullAccess: doc.sandboxFullAccess === true,
     };
   },
 
@@ -312,6 +339,36 @@ const handlers: IpcHandlers<ProjectInvokeMap> = {
     });
     if (picked.canceled || picked.filePaths.length === 0) return { path: null };
     return { path: picked.filePaths[0] ?? null };
+  },
+
+  'project:pick-folders': async () => {
+    const picked = await dialog.showOpenDialog({
+      title: 'Add a folder',
+      buttonLabel: 'Add',
+      properties: ['openDirectory', 'createDirectory', 'multiSelections'],
+    });
+    return { paths: picked.canceled ? [] : picked.filePaths };
+  },
+
+  'project:set-also-folders': (req) => {
+    const doc = readDoc();
+    const folders = [...new Set(req.folders.filter((f) => typeof f === 'string' && f !== ''))];
+    const projects = doc.projects.map((p) =>
+      p.id === req.id
+        ? { ...p, ...(folders.length > 0 ? { alsoFolders: folders } : { alsoFolders: [] }) }
+        : p,
+    );
+    writeDoc({ ...doc, projects });
+    log.warn('project folders changed', { id: req.id, folders: folders.length });
+    return { projects, project: projects.find((p) => p.id === req.id) ?? null };
+  },
+
+  'project:set-sandbox-full-access': (req) => {
+    const doc = readDoc();
+    const next: ProjectsDoc = { ...doc, sandboxFullAccess: req.fullAccess === true };
+    writeDoc(next);
+    log.warn('sandbox full access changed', { fullAccess: req.fullAccess });
+    return { sandboxFullAccess: next.sandboxFullAccess === true };
   },
 
   'project:project-sandbox': (req) => {

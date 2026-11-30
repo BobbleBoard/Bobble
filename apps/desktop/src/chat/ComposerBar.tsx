@@ -1,52 +1,28 @@
-/**
- * ComposerBar (round-12 W2, the user #6) — the thin "sticking-out" bar fused to the
- * bottom edge of the input card and protruding below it. Two regions pushed to
- * opposite ends by an empty flex spacer in the middle:
- *   LEFT   — the active-folder (project) button, relocated here from above the
- *            composer and slimmed (reuses the canvas ProjectPicker verbatim).
- *   CENTER — an empty flex spacer (round-15): the routed tier now lives entirely
- *            on the footer model chip ("Auto · <tier>"), so the bar no longer
- *            renders a center tier control.
- *   RIGHT  — the context-fullness ring (round-A #5, moved here from the input-bar
- *            footer so it sits just LEFT of Effort) followed by the "Effort"
- *            button; the effort SLIDER (blue→hot temperature pill) opens in a
- *            popover (round-14 #2). The button reads the labeled "Effort · <Level>"
- *            ("Effort · Balanced" by default, mirroring the model chip); a drag
- *            pins an explicit level (max only reachable by an explicit drag).
- *
- * Reads harness status (`useHarnessStatus`), the project store, and settings;
- * writes effort through the existing settings-store `update` (which persists +
- * pushes `/harness effort`). Imports the tier/effort mapping — it does not
- * redefine it (state/model-selection + composer-bar-logic own that).
- */
-import { ProjectPicker } from '@bobble/canvas';
 import {
   ContextGauge,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
   EffortSlider,
   IconCheck,
   IconChevronDown,
+  IconClose,
+  IconFolder,
+  IconFolderPlus,
   IconGauge,
   IconShield,
+  IconShieldAlert,
   Popover,
   PopoverContent,
   PopoverTrigger,
   Tooltip,
 } from '@bobble/ui';
-import { type ReactNode, useMemo, useState } from 'react';
-import { assignChat, createProject, useChatOrg } from '../state/chat-org';
-import { restartPi } from '../state/pi-connect';
+import { type ReactNode, useState } from 'react';
 import { usePiStore } from '../state/pi-slice';
 import { useProjectStore } from '../state/project-store';
 import { useEffortMode, useSettingsStore } from '../state/settings-store';
-import {
-  activeVisibleProjectId,
-  autoProjectPath,
-  useVisibleProjects,
-} from '../state/visible-projects';
 import { ContextPopoverBody } from './composer/ContextPopover';
 import { contextLine } from './composer/context-words';
 import {
@@ -59,197 +35,140 @@ import { InstructionsChip } from './InstructionsChip';
 import { PERMISSION_CHOICES, permissionChoice } from './permission-choices';
 import { useContextGauge } from './use-context-gauge';
 
-/** LEFT: the relocated project (working-folder) chip, slimmed for the bar. When
- * the selected project folder is MISSING and pi fell back to the conversation
- * sandbox, the chip drops the stale name for a subtle "Sandbox" warn state
- * (The user #13) instead of pretending the dead folder is the working dir. */
-function ProjectRegion() {
+/** A folder as the person would say it: `~/…` under their home (macOS: /Users/<name>). */
+function saidFolder(p: string): string {
+  return p.replace(/\/+$/, '').replace(/^\/Users\/[^/]+(?=\/|$)/, '~');
+}
+
+function baseName(p: string): string {
+  const clean = p.replace(/\/+$/, '');
+  return clean.slice(clean.lastIndexOf('/') + 1) || clean;
+}
+
+/**
+ * LEFT: WHERE THE MODEL MAY WORK — folders, not projects (the user, 2026-11-29: "why
+ * don't we make instead of projects, 'add a folder' and then the user can add a
+ * single or few folders that by default are the only placed the model can access,
+ * by default it says 'Sandbox'"). No folder: the chat's own folder, "Sandbox". Add
+ * one (or several at once): the first is the working folder, every command starts
+ * there, and the rest are the model's too (the harness lets it write there and
+ * says where they are). Full Access (the + menu) is red here for as long as it is
+ * on, with the shield and its !: the mode that can touch anything on the Mac.
+ */
+function FolderRegion() {
   const activePath = useProjectStore((s) => s.activePath);
-  // The user #6: drive the sandbox/"No project" chip off the STORE FLAG, not a stale
-  // folder name. The project store already tracks `projectMissing` (the selected
-  // project's folder is gone on disk → pi ran in the conversation sandbox); the
-  // CRITICAL wave may also expose an explicit `usingSandbox`. Prefer the explicit
-  // flag, fall back to `projectMissing`, and only then to the session-cwd sniff.
   const projectMissing = useProjectStore((s) => s.projectMissing);
-  const sandboxFlag = useProjectStore(
-    (s) => (s as unknown as { usingSandbox?: boolean }).usingSandbox,
-  );
-  const sessionCwd = usePiStore((s) => s.session?.cwd);
-  const sessionFile = usePiStore((s) => s.session?.sessionFile);
-  const selectProjectPath = useProjectStore((s) => s.selectPath);
-  const clearProject = useProjectStore((s) => s.clearProject);
-  // FULL ACCESS (the user): offered only when a real project is selected, because
-  // the mode belongs to a folder — there is nothing to grant it to in a sandbox.
+  const usingSandbox = useProjectStore((s) => s.usingSandbox);
+  const alsoFolders = useProjectStore((s) => s.alsoFolders);
   const fullAccess = useProjectStore((s) => s.fullAccess);
-  const activeProjectId = useProjectStore((s) => s.activeId);
-  const setFullAccess = useProjectStore((s) => s.setFullAccess);
-
-  // When the viewed chat belongs to a sidebar chat-org project, the chip shows
-  // that project's NAME (the user: "just named their project name as far as the user
-  // is concerned") — this is what turns the "Sandbox" placeholder into the project
-  // name for a projectless project's shared-sandbox chats.
-  const chatOrg = useChatOrg();
-  // The sidebar's user-made projects (e.g. "mac") are ALSO selectable here, so
-  // the picker lists everything the user thinks of as a project — not just the
-  // electron working folders (the user: "mac project doesn't show as selectable").
-  const orgProjectId = useMemo(() => {
-    if (sessionFile === undefined || sessionFile.length === 0) return null;
-    const pid = chatOrg.assignments[sessionFile];
-    return pid !== undefined && chatOrg.projects.some((p) => p.id === pid) ? pid : null;
-  }, [chatOrg, sessionFile]);
-  const orgProjectName =
-    orgProjectId === null
-      ? null
-      : (chatOrg.projects.find((p) => p.id === orgProjectId)?.name ?? null);
-
-  /*
-   * EXACTLY WHAT THE SIDEBAR LISTS. This used to be the electron project store —
-   * every working folder the app had ever been pointed at — unioned with the
-   * sidebar's manual projects. After a day of probe runs that meant eight
-   * throwaway `unify-*` directories in the dropdown, none of them in the sidebar.
-   * The user: "nothing should be in this dropdown if it isn't in the left sidebar."
-   * One derivation now, shared, so the two cannot drift apart again.
-   */
-  const visible = useVisibleProjects();
-  const items = useMemo(() => visible.map((p) => ({ id: p.id, name: p.name })), [visible]);
-  /** An auto folder is selected by its PATH; a real project by its id. The path
-   * is decoded by the list that encoded it, so only one module knows the shape. */
-  const autoPathById = useMemo(() => {
-    const out = new Map<string, string>();
-    for (const p of visible) {
-      const path = autoProjectPath(p);
-      if (path !== null) out.set(p.id, path);
-    }
-    return out;
-  }, [visible]);
-  const orgIds = useMemo(() => new Set(chatOrg.projects.map((p) => p.id)), [chatOrg.projects]);
-
-  /** Create a sidebar project by name and put this chat in it. */
-  const createNamedProject = async (name: string) => {
-    const id = await createProject(name);
-    if (sessionFile !== undefined && sessionFile.length > 0) {
-      await assignChat(sessionFile, id);
-    }
-  };
-
-  /** Selecting a FOLDER makes it this chat's project too. The rows are radios, so
-   * a manual assignment left behind would keep ITS check mark and the click would
-   * again look ignored; dropping it also lets the chat's sidebar row follow the
-   * folder it now lives in. */
-  const selectAutoFolder = async (path: string) => {
-    if (orgProjectId !== null && sessionFile !== undefined && sessionFile.length > 0) {
-      await assignChat(sessionFile, null);
-    }
-    await selectProjectPath(path);
-  };
-
-  // Selecting a sidebar project = put THIS chat in it (assign + root at its
-  // folder / shared sandbox) — the same "this chat's project" meaning the chip
-  // already has for working folders.
-  const selectOrgProject = async (id: string) => {
-    const project = chatOrg.projects.find((p) => p.id === id);
-    if (project === undefined) return;
-    if (sessionFile !== undefined && sessionFile.length > 0) {
-      await assignChat(sessionFile, project.id);
-    }
-    let cwd = project.cwd;
-    if (cwd === undefined || cwd.length === 0) {
-      const res = await window.piDesktop
-        .invoke('project:project-sandbox', { id: project.id })
-        .catch(() => null);
-      cwd = res?.path ?? undefined;
-    }
-    if (typeof cwd === 'string' && cwd.length > 0) {
-      await restartPi({
-        cwd,
-        ...(sessionFile !== undefined && sessionFile.length > 0
-          ? { sessionPath: sessionFile }
-          : {}),
-      });
-    }
-    if (project.cwd !== undefined && project.cwd.length > 0) {
-      await window.piDesktop.invoke('project:set', { path: project.cwd }).catch(() => null);
-      await useProjectStore
-        .getState()
-        .load()
-        .catch(() => {});
-    }
-  };
-
-  const sandbox = usesSandbox(activePath, sessionCwd, sandboxFlag ?? projectMissing);
-  /** The working folder's own name, for when it has no row of its own yet. Not
-   * used in a sandbox: there is genuinely no project then, and "No project" is
-   * the honest answer. */
-  const workingFolderName = useMemo(() => {
-    if (sandbox) return null;
-    const dir = (activePath ?? '').replace(/\/+$/, '');
-    if (dir.length === 0) return null;
-    const base = dir.slice(dir.lastIndexOf('/') + 1);
-    return base.length > 0 ? base : null;
-  }, [activePath, sandbox]);
-  const className = [
-    'pd-project-picker--bar',
-    sandbox && orgProjectName === null ? 'pd-project-picker--sandbox' : '',
-    // Red for as long as it is on — the user asked for the mode to be unmissable,
-    // and a switch buried in a menu is exactly the kind of thing left on.
-    fullAccess ? 'pd-project-picker--fullaccess' : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const addFolders = useProjectStore((s) => s.addFolders);
+  const removeFolder = useProjectStore((s) => s.removeFolder);
+  const clearProject = useProjectStore((s) => s.clearProject);
+  const sessionCwd = usePiStore((s) => s.session?.cwd);
+  const sandbox = usesSandbox(activePath, sessionCwd, usingSandbox || projectMissing);
+  const folders = sandbox || activePath === null ? [] : [activePath, ...alsoFolders];
+  const first = folders[0];
+  const named =
+    first === undefined
+      ? 'Sandbox'
+      : `${baseName(first)}${folders.length > 1 ? ` +${folders.length - 1}` : ''}`;
+  const label = fullAccess ? `Full access · ${named}` : named;
   return (
-    <ProjectPicker
-      className={className}
-      projects={items}
-      // The active entry is the chat's org project (if it's in one), else the
-      // selected working folder (unless pi fell back to the sandbox) — resolved
-      // against the LIST's ids, not the electron project store's, which is a
-      // different id space that no row could ever match (activeVisibleProjectId).
-      active={activeVisibleProjectId(visible, {
-        orgProjectId,
-        workingPath: sandbox ? null : activePath,
-      })}
-      // The list holds exactly two kinds of id: a directory-derived folder,
-      // selected by its PATH, and a project the user made, selected by its id.
-      onSelect={(id) => {
-        const autoPath = autoPathById.get(id);
-        if (autoPath !== undefined) void selectAutoFolder(autoPath);
-        else if (orgIds.has(id)) void selectOrgProject(id);
-      }}
-      /* A NAMED project, in both places at once. This used to call the electron
-         `project:new` folder picker, which registered a working directory that the
-         sidebar never listed — the source of the clutter the user found. Creating a
-         real chat-org project puts it in `org.projects`, which IS the sidebar's
-         list and now the picker's, and assigns this chat to it. */
-      onNew={(name) => {
-        if (name === undefined || name.trim().length === 0) return;
-        void createNamedProject(name.trim());
-      }}
-      onClear={() => void clearProject()}
-      /* "Sandbox" and "No project" were two labels for one state — a chat with
-         no working folder, whose files go to its own private folder. The user: call
-         it "No project". The distinction only ever mattered internally. */
-      /* The chip must never name a different place from where the work lands.
-       *
-       * MEASURED: with pi rooted at ~/bobble-testbed/corp-godot — project:set
-       * returning that project, the store's activePath holding it — the chip
-       * read "No project". The LIST is derived from the chats that exist, so a
-       * folder with no chats in it yet has no row, nothing matches, and the
-       * label falls through to the placeholder. corp-headed-run refused to
-       * start over it, correctly: the guard is there because a run once went to
-       * the previous session's folder while the log claimed otherwise.
-       *
-       * The dropdown keeps the user's rule ("nothing should be in this dropdown if
-       * it isn't in the left sidebar") — this changes only the LABEL, which is
-       * a status readout of the working folder, not a list entry. A folder with
-       * no chats yet is exactly the case where a user most needs to be told
-       * where their first message is about to write. */
-      placeholder={orgProjectName ?? workingFolderName ?? 'No project'}
-      fullAccess={fullAccess}
-      {...(activeProjectId !== null && !sandbox
-        ? { onToggleFullAccess: (next: boolean) => void setFullAccess(next) }
-        : {})}
-    />
+    <DropdownMenu>
+      <Tooltip
+        label={
+          fullAccess
+            ? 'Full access: the model can work anywhere on this Mac'
+            : folders.length === 0
+              ? "The model works only in this chat's own folder"
+              : 'The model works only in these folders'
+        }
+      >
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className={[
+              'pd-project-chip',
+              'pd-folder-chip',
+              fullAccess ? 'pd-folder-chip--fullaccess' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            data-testid="composer-folders"
+            data-full-access={fullAccess || undefined}
+            aria-label={`Folders: ${label}`}
+          >
+            {fullAccess ? <IconShieldAlert size={14} /> : <IconFolder size={14} />}
+            <span className="pd-project-chip-label">{label}</span>
+            <IconChevronDown size={11} className="pd-permission-caret" />
+          </button>
+        </DropdownMenuTrigger>
+      </Tooltip>
+      <DropdownMenuContent
+        side="top"
+        align="start"
+        sideOffset={8}
+        className="pd-menu--instant pd-qm pd-folder-menu"
+        data-testid="composer-folders-menu"
+      >
+        <DropdownMenuLabel>
+          {folders.length === 0 ? 'Sandbox: this chat’s own folder' : 'The model works only in'}
+        </DropdownMenuLabel>
+        {folders.map((f, i) => (
+          <DropdownMenuItem
+            key={f}
+            icon={<IconFolder size={16} />}
+            description={i === 0 ? `${saidFolder(f)} · working folder` : saidFolder(f)}
+            data-testid="composer-folder-row"
+            onSelect={(e) => e.preventDefault()}
+            hint={
+              <button
+                type="button"
+                className="pd-folder-remove pd-focusable"
+                aria-label={`Remove ${baseName(f)}`}
+                data-testid="composer-folder-remove"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void removeFolder(f);
+                }}
+              >
+                <IconClose size={12} />
+              </button>
+            }
+          >
+            {baseName(f)}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuItem
+          icon={<IconFolderPlus size={16} />}
+          data-testid="composer-folders-add"
+          onSelect={() => void pickFolders(addFolders)}
+        >
+          Add a folder…
+        </DropdownMenuItem>
+        {folders.length > 0 ? (
+          <DropdownMenuItem
+            icon={<IconFolder size={16} />}
+            data-testid="composer-folders-sandbox"
+            onSelect={() => void clearProject()}
+          >
+            Sandbox only
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
+}
+
+/** The native picker (one or several folders), then add them. Exported for the + menu. */
+export async function pickFolders(
+  add: (paths: readonly string[]) => Promise<void> = useProjectStore.getState().addFolders,
+): Promise<void> {
+  const res = await window.piDesktop
+    .invoke('project:pick-folders', undefined)
+    .catch(() => ({ paths: [] as string[] }));
+  if (res.paths.length > 0) await add(res.paths);
 }
 
 /**
@@ -331,7 +250,8 @@ function PermissionRegion() {
             data-mode={mode}
             aria-label={`Permissions: ${current.name}`}
           >
-            <IconShield size={14} />
+            {/* Bypass runs everything without asking: the same shield-with-! as Full Access. */}
+            {mode === 'bypass' ? <IconShieldAlert size={14} /> : <IconShield size={14} />}
             <span>{current.name}</span>
             <IconChevronDown size={11} className="pd-permission-caret" />
           </button>
@@ -468,7 +388,7 @@ export function ComposerBar({ modelChip }: { modelChip?: ReactNode } = {}) {
   return (
     <div className="pd-composer-bar" data-testid="composer-bar">
       <div className="pd-composer-bar-left">
-        <ProjectRegion />
+        <FolderRegion />
         {/* What ELSE the model was told, next to the folder it was told it
             about. Absent when the project has no instruction files. */}
         <InstructionsChip />

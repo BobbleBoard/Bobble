@@ -1701,7 +1701,11 @@ export interface ActivityStepProps {
 export function elapsedLabel(ms: number): string | null {
   const secs = Math.max(0, Math.round(ms / 1000));
   if (secs < 2) return null; // don't flicker a "0s" onto every quick step
-  return secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${secs % 60}s`;
+  if (secs < 60) return `${secs}s`;
+  // Past an hour, hours (the user, 2026-11-29, on a run's clock reading "81m 36s":
+  // "hours please"): 1h 21m 36s.
+  if (secs < 3600) return `${Math.floor(secs / 60)}m ${secs % 60}s`;
+  return `${Math.floor(secs / 3600)}h ${Math.floor((secs % 3600) / 60)}m ${secs % 60}s`;
 }
 
 /**

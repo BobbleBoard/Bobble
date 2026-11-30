@@ -16,6 +16,7 @@ import type { ExtensionContext } from '@mariozechner/pi-coding-agent';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   allowedWriteRoots,
+  alsoFolders,
   createSandboxFileTools,
   dropOwnFolderCd,
   FS_FENCE_ENV,
@@ -1145,5 +1146,26 @@ describe('saidPath', () => {
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+});
+
+describe('folders added beside the working folder (Add a folder…, 2026-11-29)', () => {
+  it('are read from the desktop, absolute paths only', () => {
+    expect(
+      alsoFolders({ BOBBLE_ALSO_FOLDERS: JSON.stringify(['/Users/x/site', 'rel/no']) }),
+    ).toEqual(['/Users/x/site']);
+    expect(alsoFolders({})).toEqual([]);
+    expect(alsoFolders({ BOBBLE_ALSO_FOLDERS: 'not json' })).toEqual([]);
+  });
+
+  it('are writable beside the working folder and the sandbox base', () => {
+    const roots = allowedWriteRoots('/Users/x/app', '/Users/x', [
+      '/Users/x/site',
+      '/Volumes/d/assets',
+    ]);
+    expect(roots).toContain('/Users/x/app');
+    expect(roots).toContain('/Users/x/site');
+    expect(roots).toContain('/Volumes/d/assets');
+    expect(allowedWriteRoots('/Users/x/app', '/Users/x', [])).toHaveLength(2);
   });
 });

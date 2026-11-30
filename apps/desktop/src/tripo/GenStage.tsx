@@ -111,9 +111,12 @@ function useElapsed(jobId: string | null, done: boolean, startedAt: number | nul
   if (startedAt === null || jobId === null) return null;
   const secs = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
   if (secs < 3) return null;
-  return secs < 60
-    ? `${secs}s`
-    : `${Math.floor(secs / 60)}m ${String(secs % 60).padStart(2, '0')}s`;
+  if (secs < 60) return `${secs}s`;
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const ss = `${String(secs % 60).padStart(2, '0')}s`;
+  // Past an hour, hours (the user, 2026-11-29: "hours please").
+  return h > 0 ? `${h}h ${String(m).padStart(2, '0')}m ${ss}` : `${m}m ${ss}`;
 }
 
 /**

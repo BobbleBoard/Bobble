@@ -16,7 +16,7 @@ import { dialog } from 'electron';
 import { messageSummary } from '../src/chat/attached-files';
 import { readGitBranch } from './git-branch';
 import type { FsInvokeMap, FsTreeNode, SessionSummary } from './ipc-contract';
-import { activeProjectFullAccess } from './project/project-main';
+import { activeProjectAlsoFolders, activeProjectFullAccess } from './project/project-main';
 import { sandboxBaseDir } from './sandbox';
 import { renderSessionMarkdown } from './session-export';
 import { createSessionTombstones } from './session-tombstones';
@@ -905,6 +905,8 @@ function allowedWriteRoots(): string[] {
   if (activeProjectFullAccess()) return [path.parse(HOME).root];
   const roots = new Set<string>();
   for (const p of projectRoots()) roots.add(normalizeRoot(p));
+  // The folders added beside the active project's (Add a folder…): its own to write.
+  for (const p of activeProjectAlsoFolders()) roots.add(normalizeRoot(p));
   for (const p of sessionCwdRoots()) roots.add(normalizeRoot(p));
   roots.add(normalizeRoot(AGENT_DIR));
   // Per-conversation sandbox base (Wave D): pi is spawned rooted at

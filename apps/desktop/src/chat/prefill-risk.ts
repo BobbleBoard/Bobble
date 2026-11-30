@@ -55,6 +55,12 @@ export function formatTokens(tokens: number): string {
 export function formatSeconds(seconds: number | null): string | null {
   if (seconds === null || !Number.isFinite(seconds) || seconds <= 0) return null;
   if (seconds < 60) return `${Math.max(1, Math.round(seconds))}s`;
+  if (seconds >= 3600) {
+    // Past an hour, hours (the user, 2026-11-29: "hours please").
+    const h = Math.floor(seconds / 3600);
+    const m = Math.round((seconds % 3600) / 60);
+    return m === 0 ? `${h}h` : `${h}h ${m}m`;
+  }
   const m = Math.floor(seconds / 60);
   const s = Math.round(seconds % 60);
   return s === 0 ? `${m}m` : `${m}m ${s}s`;

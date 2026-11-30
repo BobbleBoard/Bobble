@@ -18,7 +18,7 @@
  * A SWITCH APPLIES TO THIS CHAT (../connectors/apply-to-chat.ts): the chat's own
  * session is re-opened once the person stops flipping and no reply is running.
  */
-import { type AddMenuEntry, IconCompass, IconConnector, IconSettings } from '@bobble/ui';
+import { type AddMenuEntry, IconConnector, IconSettings } from '@bobble/ui';
 import { useEffect, useMemo } from 'react';
 import {
   APPLE_APPS_ID,
@@ -132,16 +132,12 @@ export function useConnectorsMenuEntry(): AddMenuEntry {
   return useMemo(() => {
     const list = switchableConnectors({ registry, catalog, moduleConnectors }, apps);
     const children: AddMenuEntry[] = [
-      {
-        key: 'connectors-browse',
-        label: 'Browse connectors',
-        icon: <IconCompass size={16} />,
-        testid: 'add-connectors-browse',
-        onSelect: () => navigate({ kind: 'view', view: 'connectors' }),
-      },
+      /* ONE ROW TO THE PAGE. "Browse connectors" and "Manage connectors" both opened
+         the same page (the user, 2026-11-29: "there's a literal duplicate connecters
+         button we should rename extensions") — and the sidebar calls it Extensions. */
       {
         key: 'connectors-manage',
-        label: 'Manage connectors',
+        label: 'Manage extensions',
         icon: <IconSettings size={16} />,
         testid: 'add-connectors-manage',
         onSelect: () => navigate({ kind: 'view', view: 'connectors' }),
@@ -180,7 +176,7 @@ export function useConnectorsMenuEntry(): AddMenuEntry {
     ];
     return {
       key: 'connectors',
-      label: 'Connectors',
+      label: 'Extensions',
       icon: <IconConnector size={16} />,
       testid: 'add-connectors',
       children,

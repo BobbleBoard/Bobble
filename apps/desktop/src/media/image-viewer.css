@@ -442,3 +442,56 @@ body[data-media-expanded="true"] .pd-menu {
   font-size: var(--pd-font-size-caption);
   line-height: var(--pd-leading-caption);
 }
+
+/* ── SKETCH (the composer's + → Sketch): the markup bar's own pill gains a line
+   weight and the paper. The paper is white whatever the theme: it is paper. ── */
+.pd-sketch-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+.pd-sketch-weight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.pd-sketch-weight-dot {
+  flex: none;
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-text-primary);
+}
+.pd-sketch-weight input[type="range"] {
+  width: 84px;
+  accent-color: var(--pd-accent-primary);
+  cursor: pointer;
+}
+.pd-sketch-papers {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--pd-radius-full);
+  background: var(--pd-bg-inset, var(--pd-bg-hover));
+}
+.pd-sketch-paper {
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--pd-radius-full);
+  background: transparent;
+  color: var(--pd-text-secondary);
+  font: inherit;
+  font-size: var(--pd-font-size-caption);
+  cursor: pointer;
+}
+.pd-sketch-paper[aria-pressed="true"] {
+  background: var(--pd-bg-raised);
+  color: var(--pd-text-primary);
+  box-shadow: var(--pd-shadow-hairline);
+}
+.pd-sketch .pd-sketch-paper-img {
+  background: #ffffff;
+  cursor: crosshair;
+}

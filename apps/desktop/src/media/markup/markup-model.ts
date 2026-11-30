@@ -11,10 +11,23 @@
 export type MarkTool = 'pen' | 'box' | 'arrow' | 'text' | 'note';
 export type Point = readonly [number, number];
 
+/** A line's own weight in the picture's pixels (the sketch pad's slider); absent: strokeFor. */
+type Weighted = { readonly w?: number };
+
 export type Mark =
-  | { readonly kind: 'pen'; readonly color: string; readonly points: readonly Point[] }
-  | { readonly kind: 'box'; readonly color: string; readonly a: Point; readonly b: Point }
-  | { readonly kind: 'arrow'; readonly color: string; readonly a: Point; readonly b: Point }
+  | ({ readonly kind: 'pen'; readonly color: string; readonly points: readonly Point[] } & Weighted)
+  | ({
+      readonly kind: 'box';
+      readonly color: string;
+      readonly a: Point;
+      readonly b: Point;
+    } & Weighted)
+  | ({
+      readonly kind: 'arrow';
+      readonly color: string;
+      readonly a: Point;
+      readonly b: Point;
+    } & Weighted)
   | { readonly kind: 'text'; readonly color: string; readonly at: Point; readonly text: string }
   /** A numbered comment pin: its words live in the notes list beside the picture. */
   | { readonly kind: 'note'; readonly at: Point; readonly n: number; readonly text: string };
@@ -82,7 +95,7 @@ export function drawMarks(
   for (const m of marks) {
     if (m.kind === 'pen') {
       ctx.strokeStyle = m.color;
-      ctx.lineWidth = stroke;
+      ctx.lineWidth = m.w ?? stroke;
       ctx.beginPath();
       for (const [i, p] of m.points.entries()) {
         if (i === 0) ctx.moveTo(p[0], p[1]);
@@ -91,14 +104,14 @@ export function drawMarks(
       ctx.stroke();
     } else if (m.kind === 'box') {
       ctx.strokeStyle = m.color;
-      ctx.lineWidth = stroke;
+      ctx.lineWidth = m.w ?? stroke;
       const x = Math.min(m.a[0], m.b[0]);
       const y = Math.min(m.a[1], m.b[1]);
       ctx.strokeRect(x, y, Math.abs(m.b[0] - m.a[0]), Math.abs(m.b[1] - m.a[1]));
     } else if (m.kind === 'arrow') {
       ctx.strokeStyle = m.color;
-      ctx.lineWidth = stroke;
-      const [l, r] = arrowHead(m.a, m.b, stroke * 5);
+      ctx.lineWidth = m.w ?? stroke;
+      const [l, r] = arrowHead(m.a, m.b, (m.w ?? stroke) * 5);
       ctx.beginPath();
       ctx.moveTo(m.a[0], m.a[1]);
       ctx.lineTo(m.b[0], m.b[1]);

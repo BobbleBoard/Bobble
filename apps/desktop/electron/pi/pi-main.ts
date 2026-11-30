@@ -47,6 +47,7 @@ import { releaseMacBrake } from '../mac/mac-agent';
 import { officeGenEnv, primeOfficeGen } from '../office/office-gen-env';
 import { regionIsBlank } from '../office/office-grid';
 import {
+  activeProjectAlsoFolders,
   activeProjectFullAccess,
   activeProjectPath,
   currentWorkspaceDir,
@@ -201,6 +202,9 @@ function buildPiEnv(cwd: string | undefined): Record<string, string | undefined>
      * is why the renderer restarts pi when it is flipped.
      */
     BOBBLE_FS_FENCE: activeProjectFullAccess() ? '0' : '1',
+    /* The folders added beside the working folder (Add a folder…, 2026-11-29): the
+       harness lets the model write there too and tells it where they are. */
+    BOBBLE_ALSO_FOLDERS: JSON.stringify(activeProjectAlsoFolders()),
     // The sampling-override sidecar the provider's advanced-params hook reads for
     // live per-request sampling (power-user panel). Pointing at a stable path;
     // the file may not exist yet (default profile) — the hook no-ops then.

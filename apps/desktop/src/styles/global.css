@@ -2308,6 +2308,46 @@ h2.text-heading {
   transform: translateX(12px);
 }
 
+/* The folder chip (folders, not projects — 2026-11-29): the same chip, its own
+   menu. Full Access paints it red with the shield and its ! for as long as it is on. */
+.pd-composer-bar .pd-folder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 220px;
+  border: 0;
+  border-radius: var(--pd-composer-corner, 8px);
+  font: inherit;
+  font-size: var(--pd-font-size-caption);
+  cursor: pointer;
+}
+.pd-composer-bar .pd-folder-chip.pd-folder-chip--fullaccess,
+.pd-composer-bar .pd-folder-chip.pd-folder-chip--fullaccess:hover {
+  color: var(--pd-status-danger-fg);
+}
+.pd-composer-bar .pd-folder-chip.pd-folder-chip--fullaccess:hover {
+  background: var(--pd-status-danger-bg);
+}
+.pd-folder-menu {
+  min-width: 260px;
+  max-width: 340px;
+}
+.pd-folder-remove {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pd-text-muted);
+  cursor: pointer;
+}
+.pd-folder-remove:hover {
+  background: var(--pd-composer-hover);
+  color: var(--pd-text-primary);
+}
+
 /* The chip, while the mode is on. */
 .pd-project-picker--fullaccess .pd-project-chip,
 .pd-project-picker--fullaccess .pd-project-chip .pd-project-chip-icon {
@@ -11117,6 +11157,10 @@ button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
     filter var(--pd-duration-slow) var(--pd-easing-standard),
     box-shadow var(--pd-duration-slow) var(--pd-easing-standard);
 }
+/* A swipe under the fingers: the pictures follow it at once, no transition. */
+.pd-lightbox-track[data-dragging="true"] .pd-lightbox-slide {
+  transition: none;
+}
 .pd-lightbox-track .pd-lightbox-slide img {
   display: block;
   width: 100%;
@@ -11225,7 +11269,9 @@ button.pd-chain-row-thumb.pd-focusable:not(:disabled) {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
+  /* No width: left and right make it. A `width: 100%` beside them won over
+     `right`, the strip ran 48 px past the window, and ‹ n of m › sat 48 px right
+     of the middle (the user, 2026-11-29: "bottom buttons are uncentered"). */
   min-height: 40px;
   color: rgba(255, 255, 255, 0.9);
 }

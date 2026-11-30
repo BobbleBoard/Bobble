@@ -80,18 +80,47 @@ interface LightboxState {
   readonly close: () => void;
   /** One picture along. Stops at either end: the track does not wrap. */
   readonly step: (by: 1 | -1) => void;
+  /** How far a swipe in progress has carried the pictures, in px (negative: toward the next). */
+  readonly drag: number;
+  /** A swipe is under the fingers: the pictures follow it with no transition. */
+  readonly dragging: boolean;
+  readonly drift: (px: number) => void;
+  /**
+   * The swipe is over: one picture along (or back where it was), the drag gone and
+   * the slide's transition back on, in ONE update — so the pictures slide from where
+   * the fingers left them to their new places, never jumping first.
+   */
+  readonly settle: (by: 1 | -1 | 0) => void;
 }
 
 export const useLightboxStore = create<LightboxState>((set, get) => ({
   items: [],
   index: 0,
-  open: (items, index) => set({ items, index: Math.max(0, Math.min(index, items.length - 1)) }),
-  close: () => set({ items: [], index: 0 }),
+  drag: 0,
+  dragging: false,
+  open: (items, index) =>
+    set({
+      items,
+      index: Math.max(0, Math.min(index, items.length - 1)),
+      drag: 0,
+      dragging: false,
+    }),
+  close: () => set({ items: [], index: 0, drag: 0, dragging: false }),
   step: (by) => {
     const { items, index } = get();
     const next = index + by;
     if (next < 0 || next >= items.length) return;
     set({ index: next });
+  },
+  drift: (px) => set({ drag: px, dragging: true }),
+  settle: (by) => {
+    const { items, index } = get();
+    const next = index + by;
+    set({
+      index: next < 0 || next >= items.length ? index : next,
+      drag: 0,
+      dragging: false,
+    });
   },
 }));
 
@@ -483,10 +512,12 @@ function useViewport(): Size {
   return vp;
 }
 
-/** How far a sideways swipe travels before the lightbox steps one picture. */
-const SWIPE_PX = 50;
-/** How long the scrolling must rest before the next swipe can step again. */
-const SWIPE_QUIET_MS = 180;
+/** How long the scrolling must rest for a swipe to be over and settle. */
+const SWIPE_QUIET_MS = 140;
+/** How far the strip gives at either end, where there is no picture to go to. */
+const EDGE_GIVE = 56;
+/** A swipe faster than this (px per ms) is a flick: it goes on to the neighbour. */
+const FLICK_SPEED = 1;
 
 /** The picture large, the chain's others peeking in at the edges. Mount once (App). */
 export function ImageLightbox(): JSX.Element | null {
@@ -494,6 +525,8 @@ export function ImageLightbox(): JSX.Element | null {
   const index = useLightboxStore((s) => s.index);
   const close = useLightboxStore((s) => s.close);
   const step = useLightboxStore((s) => s.step);
+  const drag = useLightboxStore((s) => s.drag);
+  const dragging = useLightboxStore((s) => s.dragging);
   const openNow = items.length > 0;
   const vp = useViewport();
   const closeRef = useRef<() => void>(close);
@@ -518,39 +551,64 @@ export function ImageLightbox(): JSX.Element | null {
   }, [openNow, close, step]);
 
   /*
-   * A SIDEWAYS SWIPE STEPS, as the arrows do (the user, 2026-11-29: "hscroll support
-   * on image viewer"). Two fingers across the trackpad (or a sideways wheel): once
-   * they have travelled SWIPE_PX one way, one picture along. One swipe is one picture
-   * — the trackpad keeps sending its momentum after the fingers lift, so after a step
-   * nothing more counts until the scrolling has been quiet for SWIPE_QUIET_MS. Up and
-   * down is left alone.
+   * A SIDEWAYS SWIPE CARRIES THE PICTURES, THEN SNAPS TO THE NEAREST (the user,
+   * 2026-11-29: "hscroll support on image viewer", then "not snap, partial swipe
+   * movement with snap (swipe) to nearest"). Two fingers across the trackpad (or a
+   * sideways wheel) move the whole strip with them, the next picture coming in at
+   * the edge. When the scrolling has been quiet for SWIPE_QUIET_MS (the fingers up
+   * and the trackpad's momentum spent) the strip settles on the nearest picture:
+   * past half the way to the neighbour it goes there, short of it it springs back —
+   * and a flick (faster than FLICK_SPEED, a little way along) goes on, as a photo
+   * viewer does, so a quick swipe need not travel half a picture. At either end there
+   * is no neighbour: the strip gives a little and springs back. Up and down is left
+   * alone.
    */
+  const reachRef = useRef<(dir: 1 | -1) => number | null>(() => null);
   useEffect(() => {
     if (!openNow) return;
-    let travelled = 0;
-    let spent = false;
+    const { drift, settle } = useLightboxStore.getState();
+    let raw = 0;
+    let shown = 0;
+    let active = false;
     let quiet = 0;
+    /** When the last event came, and the fastest the fingers went (px per ms). */
+    let lastAt = 0;
+    let peak = 0;
+    const release = () => {
+      active = false;
+      const dir: 1 | -1 = shown < 0 ? 1 : -1;
+      const reach = reachRef.current(dir);
+      const far = reach !== null && Math.abs(shown) > reach / 2;
+      const flick = reach !== null && peak > FLICK_SPEED && Math.abs(shown) > reach * 0.15;
+      raw = 0;
+      shown = 0;
+      peak = 0;
+      settle(far || flick ? dir : 0);
+    };
     const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      if (!active && Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
       e.preventDefault();
+      const now = performance.now();
+      if (active) peak = Math.max(peak, Math.abs(e.deltaX) / Math.max(4, now - lastAt));
+      lastAt = now;
+      active = true;
       window.clearTimeout(quiet);
-      quiet = window.setTimeout(() => {
-        travelled = 0;
-        spent = false;
-      }, SWIPE_QUIET_MS);
-      if (spent) return;
-      travelled += e.deltaX;
-      if (Math.abs(travelled) < SWIPE_PX) return;
-      step(travelled > 0 ? 1 : -1);
-      spent = true;
-      travelled = 0;
+      quiet = window.setTimeout(release, SWIPE_QUIET_MS);
+      raw -= e.deltaX;
+      const dir: 1 | -1 = raw < 0 ? 1 : -1;
+      const reach = reachRef.current(dir);
+      shown =
+        reach === null
+          ? Math.sign(raw) * Math.min(EDGE_GIVE, Math.abs(raw) * 0.3)
+          : Math.sign(raw) * Math.min(reach, Math.abs(raw));
+      drift(shown);
     };
     window.addEventListener('wheel', onWheel, { passive: false, capture: true });
     return () => {
       window.removeEventListener('wheel', onWheel, true);
       window.clearTimeout(quiet);
     };
-  }, [openNow, step]);
+  }, [openNow]);
 
   /*
    * OPEN AND CLOSE ARE MOVES, NOT CUTS (the user, 2026-11-25, D7: "simple size up/fade
@@ -589,6 +647,12 @@ export function ImageLightbox(): JSX.Element | null {
     const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
     if (w > 0 && sizes[path]?.w !== w) setSizes((s) => ({ ...s, [path]: { w, h } }));
   };
+  // How far the strip travels to bring the neighbour on `dir`'s side to the middle.
+  reachRef.current = (dir) => {
+    const n = items[index + dir];
+    if (n === undefined) return null;
+    return Math.abs(slotX(dir, fitSize(sizes[visualKey(n)], maxW, maxH), vp.w));
+  };
   // The current picture and two either side: enough for a step to slide in.
   const shown = items
     .map((v, i) => ({ v, slot: i - index }))
@@ -621,10 +685,14 @@ export function ImageLightbox(): JSX.Element | null {
       >
         <IconClose size={18} />
       </button>
-      <div className="pd-lightbox-track" data-dim="true">
+      <div
+        className="pd-lightbox-track"
+        data-dim="true"
+        data-dragging={dragging ? 'true' : undefined}
+      >
         {shown.map(({ v, slot }) => {
           const size = fitSize(sizes[visualKey(v)], maxW, maxH);
-          const x = slotX(slot, size, vp.w);
+          const x = slotX(slot, size, vp.w) + drag;
           const style = {
             width: size.w,
             height: size.h,

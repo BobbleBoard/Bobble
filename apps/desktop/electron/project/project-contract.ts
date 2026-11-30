@@ -28,6 +28,13 @@ export interface ProjectEntry {
    * on by accident.
    */
   fullAccess?: boolean;
+  /**
+   * More folders the model may work in beside this one (the user, 2026-11-29:
+   * "'add a folder' and then the user can add a single or few folders that by
+   * default are the only placed the model can access"). This folder stays the
+   * working folder; these are writable too, and the model is told where they are.
+   */
+  alsoFolders?: string[];
 }
 
 export type ProjectInvokeMap = {
@@ -48,6 +55,8 @@ export type ProjectInvokeMap = {
       activeId: string | null;
       activeMissing: boolean;
       usingSandbox: boolean;
+      /** FULL ACCESS for a chat with no folder (the sandbox): see `project:set-sandbox-full-access`. */
+      sandboxFullAccess: boolean;
     };
   };
   /** Activate a project by id (or by adding/reusing a path). Returns the active
@@ -94,6 +103,25 @@ export type ProjectInvokeMap = {
     request: undefined;
     response: { path: string | null };
   };
+  /** Native picker for one or several folders (Add a folder…). Empty when cancelled. */
+  'project:pick-folders': {
+    request: undefined;
+    response: { paths: string[] };
+  };
+  /** The active project's extra folders (`ProjectEntry.alsoFolders`), replaced. Read at spawn. */
+  'project:set-also-folders': {
+    request: { id: string; folders: string[] };
+    response: { projects: ProjectEntry[]; project: ProjectEntry | null };
+  };
+  /**
+   * FULL ACCESS with no folder — the + menu's Full Access in a sandboxed chat (the
+   * user, 2026-11-29). The sandbox's own switch, kept apart from every folder's.
+   * Read at spawn, like a project's.
+   */
+  'project:set-sandbox-full-access': {
+    request: { fullAccess: boolean };
+    response: { sandboxFullAccess: boolean };
+  };
   /** Ensure (mkdir -p) and return a STABLE shared sandbox directory for a sidebar
    * chat-org project that has no working folder — `~/.bobble/sandbox/project-<id>`.
    * All of that project's projectless chats root here, so they share files while the
@@ -129,6 +157,9 @@ export const PROJECT_INVOKE_CHANNELS = [
   'project:clear',
   'project:set-full-access',
   'project:pick-folder',
+  'project:pick-folders',
+  'project:set-also-folders',
+  'project:set-sandbox-full-access',
   'project:project-sandbox',
   'project:resolve-workspace',
 ] as const satisfies readonly (keyof ProjectInvokeMap)[];

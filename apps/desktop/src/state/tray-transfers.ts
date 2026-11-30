@@ -105,7 +105,11 @@ export function percentText(fraction: number): string {
 export function elapsedText(ms: number): string {
   const secs = Math.max(0, Math.floor(ms / 1000));
   if (secs < 60) return `${secs} s`;
-  return `${Math.floor(secs / 60)} m ${String(secs % 60).padStart(2, '0')} s`;
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const ss = `${String(secs % 60).padStart(2, '0')} s`;
+  // Past an hour, hours (the user, 2026-11-29: "hours please").
+  return h > 0 ? `${h} h ${String(m).padStart(2, '0')} m ${ss}` : `${m} m ${ss}`;
 }
 
 export function llmDownloadRow(d: LlmDownloadState, name: string): TransferRow {

@@ -15,6 +15,7 @@ import { Button, Glyph, IconCheck, IconClose, IconCopy, IconPencil, IconTrash } 
 import {
   type CSSProperties,
   type JSX,
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   useEffect,
@@ -76,12 +77,23 @@ const TOOLS: readonly { id: MarkTool; label: string; icon: JSX.Element }[] = [
   { id: 'note', label: 'Numbered note', icon: <Glyph name="comment" size={16} /> },
 ];
 
+const INK_NAMES: Record<string, string> = {
+  '#ff3b30': 'Red',
+  '#ffcc00': 'Yellow',
+  '#4152f5': 'Blue',
+  '#1d1d1f': 'Black',
+};
+
 export function MarkupLayer({
   picture,
   room,
   source,
   onExit,
   onAttached,
+  inks = MARK_COLORS,
+  weight,
+  extra,
+  attachName,
 }: {
   picture: RefObject<HTMLImageElement | null>;
   room: RefObject<HTMLDivElement | null>;
@@ -90,6 +102,14 @@ export function MarkupLayer({
   onExit: () => void;
   /** Handed to the composer: the viewer closes. */
   onAttached: () => void;
+  /** The inks offered (the sketch pad starts with black: it draws on white). */
+  inks?: readonly string[];
+  /** The line weight new marks take, in the picture's pixels (the sketch pad's slider). */
+  weight?: number;
+  /** More controls in the bar, before Undo (the sketch pad's slider and backgrounds). */
+  extra?: ReactNode;
+  /** The attached file's name when there are marks (default `<name>-marked.png`). */
+  attachName?: string;
 }): JSX.Element {
   const [tool, setTool] = useState<MarkTool>('pen');
   const [color, setColor] = useState(0);
@@ -160,7 +180,7 @@ export function MarkupLayer({
     return [((e.clientX - r.left) / r.width) * w, ((e.clientY - r.top) / r.height) * h];
   };
 
-  const ink = MARK_COLORS[color] ?? MARK_COLORS[0];
+  const ink = inks[color] ?? inks[0] ?? MARK_COLORS[0];
   const commitWords = (): void => {
     if (words !== null && words.value.trim() !== '') {
       const text = words.value.trim();
@@ -189,8 +209,9 @@ export function MarkupLayer({
       return;
     }
     e.currentTarget.setPointerCapture(e.pointerId);
-    if (tool === 'pen') setDraft({ kind: 'pen', color: ink, points: [p] });
-    else setDraft({ kind: tool, color: ink, a: p, b: p });
+    const w = weight !== undefined ? { w: weight } : {};
+    if (tool === 'pen') setDraft({ kind: 'pen', color: ink, points: [p], ...w });
+    else setDraft({ kind: tool, color: ink, a: p, b: p, ...w });
   };
   const onMove = (e: ReactPointerEvent<HTMLDivElement>): void => {
     if (draft === null) return;
@@ -239,7 +260,7 @@ export function MarkupLayer({
     if (said !== '') usePiStore.setState({ composerText: said });
     await sendToChat({
       path,
-      name: marks.length > 0 ? `${stem}-marked.png` : source.name,
+      name: marks.length > 0 ? (attachName ?? `${stem}-marked.png`) : source.name,
       kind: 'image',
     });
     setBusy(null);
@@ -258,7 +279,7 @@ export function MarkupLayer({
           d={penPath(m.points)}
           fill="none"
           stroke={m.color}
-          strokeWidth={sw}
+          strokeWidth={m.w ?? sw}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -275,15 +296,16 @@ export function MarkupLayer({
           height={Math.abs(m.b[1] - m.a[1])}
           fill="none"
           stroke={m.color}
-          strokeWidth={sw}
+          strokeWidth={m.w ?? sw}
           strokeLinejoin="round"
         />
       );
     }
     if (m.kind === 'arrow') {
-      const [l, r] = arrowHead(m.a, m.b, sw * 5);
+      const lw = m.w ?? sw;
+      const [l, r] = arrowHead(m.a, m.b, lw * 5);
       return (
-        <g key={key} data-mark="arrow" stroke={m.color} strokeWidth={sw} strokeLinecap="round">
+        <g key={key} data-mark="arrow" stroke={m.color} strokeWidth={lw} strokeLinecap="round">
           <line x1={m.a[0]} y1={m.a[1]} x2={m.b[0]} y2={m.b[1]} />
           <polyline
             points={`${l[0]},${l[1]} ${m.b[0]},${m.b[1]} ${r[0]},${r[1]}`}
@@ -355,12 +377,12 @@ export function MarkupLayer({
           </button>
         ))}
         <span className="pd-markup-sep" aria-hidden="true" />
-        {MARK_COLORS.map((c, i) => (
+        {inks.map((c, i) => (
           <button
             key={c}
             type="button"
             className="pd-markup-swatch pd-focusable"
-            aria-label={['Red', 'Yellow', 'Blue'][i]}
+            aria-label={INK_NAMES[c] ?? c}
             aria-pressed={color === i}
             data-testid={`markup-color-${i}`}
             style={{ '--mk-swatch': c } as CSSProperties}
@@ -368,6 +390,12 @@ export function MarkupLayer({
           />
         ))}
         <span className="pd-markup-sep" aria-hidden="true" />
+        {extra !== undefined ? (
+          <>
+            {extra}
+            <span className="pd-markup-sep" aria-hidden="true" />
+          </>
+        ) : null}
         <button
           type="button"
           className="pd-markup-btn pd-focusable"
