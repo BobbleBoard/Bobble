@@ -197,7 +197,26 @@ def weld_and_clean(mesh_out, label: str):
     )
     tm.merge_vertices()
     tm = drop_debris(tm, label)
-    return np.asarray(tm.vertices), np.asarray(tm.faces)
+    verts, faces = np.asarray(tm.vertices), np.asarray(tm.faces)
+    # Every face wound like its neighbours, before anyone sees the surface: the
+    # geometry file, the viewer's preview and the bake all start from here.
+    return verts, oriented(verts, faces)
+
+
+def oriented(verts, faces):
+    """`faces` wound alike and facing out (_meshclean.unify_orientations).
+
+    MEASURED 2026-11-29: 6.9% of neighbouring face pairs on a tank's surface
+    faced opposite ways, and the viewer drew the preview as a white tank
+    speckled grey. Never fails a run: on any error the faces go on as they were.
+    """
+    try:
+        from _meshclean import unify_orientations
+
+        return unify_orientations(verts, faces)
+    except Exception as err:  # noqa: BLE001 — orientation is a finish, not a stage
+        progress("geometry", f"could not unify face orientations ({err})")
+        return faces
 
 
 def to_gltf_up(verts):
@@ -291,6 +310,12 @@ def export_preview_glb(verts, faces, out_path: Path, full_faces: int) -> Path | 
         # Decimation detaches a few new slivers of its own (measured: 660
         # components / 1.7% of faces on an already-clean input) — sweep again.
         reduced = drop_debris(reduced, "preview")
+        # Quadric decimation flips a few faces of its own.
+        reduced = trimesh.Trimesh(
+            vertices=reduced.vertices,
+            faces=oriented(reduced.vertices, reduced.faces),
+            process=False,
+        )
         reduced.export(str(out_path))
         progress(
             "geometry",
