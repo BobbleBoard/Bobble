@@ -757,6 +757,8 @@ try {
             if (f !== null) {
               judged.file = f;
               judged.speckled = f.speckled;
+              // The preview is TRELLIS's raw surface; only a finished model can be torn.
+              if (!st.pending) judged.torn = f.torn;
             }
           }
           stages.push({
@@ -1243,6 +1245,17 @@ try {
         speckled.length === 0,
         speckled
           .map((x) => `${x.file} (${x.judged.file.against}% of the surface against its winding)`)
+          .join(', '),
+      );
+      const torn = judged.filter((x) => x.judged.torn === true);
+      ok(
+        'stages: no torn 3D',
+        torn.length === 0,
+        torn
+          .map(
+            (x) =>
+              `${x.file} (${x.judged.file.nonManifold}% of edges on 3+ faces, ${x.judged.file.pieces} pieces)`,
+          )
           .join(', '),
       );
       const unread = judged.filter(

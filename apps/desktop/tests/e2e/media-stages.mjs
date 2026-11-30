@@ -19,8 +19,9 @@
  *   speckled  a 3D stage's FILE has more than AGAINST_LIMIT of its surface
  *             wound against the normals the viewer shades it with — the
  *             flipped faces above (glb-shading.mjs)
- *   (torn)    a 3D stage file's open edges, pieces and flakes are recorded as
- *             numbers; the limit that makes them a verdict is not set yet
+ *   torn      a FINISHED 3D model's file has more than TORN_NONMANIFOLD_LIMIT of
+ *             its edges with three or more faces on them (the old decimation's
+ *             fins and folds); open edges, pieces and flakes are kept as numbers
  *   stuck     a card still pending when the turn has ended
  *
  * Speckle is read from the file, not the picture. MEASURED 2026-11-30 on the
@@ -32,7 +33,7 @@
  * Pure functions over pixels, files and DOM facts; the probe does the driving.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { AGAINST_LIMIT, shadingCensus } from './glb-shading.mjs';
+import { AGAINST_LIMIT, shadingCensus, TORN_NONMANIFOLD_LIMIT } from './glb-shading.mjs';
 import { decodePng } from './png.mjs';
 
 /** `pd-file://f/Users/a%20b/x.glb` (or a plain path) → the path, if the file is there. */
@@ -68,6 +69,7 @@ export function judgeModelFile(src, { maxBytes = 120 * 1024 * 1024 } = {}) {
   return {
     ...c,
     speckled: c.against > AGAINST_LIMIT,
+    torn: c.nonManifold !== null && c.nonManifold > TORN_NONMANIFOLD_LIMIT,
   };
 }
 
