@@ -330,7 +330,8 @@ describe('processes', () => {
 });
 
 describe('pacing a running heavy job', () => {
-  const BATTERY = "Now drawing from 'Battery Power'\n\t38%; discharging;";
+  const BATTERY = "Now drawing from 'Battery Power'\n\t28%; discharging;";
+  const HIGH = "Now drawing from 'Battery Power'\n\t62%; discharging;";
   // The job (900) → its model client (910) → the model server (920); 930 is a
   // sibling of the job's, never touched.
   const TREE = [
@@ -418,9 +419,76 @@ describe('pacing a running heavy job', () => {
     expect(locks.isAppWindowProcess('/Applications/Bobble.app/Contents/MacOS/Bobble')).toBe(true);
     expect(
       locks.isAppWindowProcess(
-        '/Applications/Bobble.app/Contents/Frameworks/Bobble Helper (Renderer).app/Contents/MacOS/Bobble Helper (Renderer)',
+        '/Applications/Bobble.app/Contents/Frameworks/Bobble Helper (Renderer).app/Contents/MacOS/Bobble Helper (Renderer) --type=renderer',
       ),
     ).toBe(true);
+  });
+
+  it('runs on above the floor and pauses once the battery reaches it (b17-l, 2026-11-30)', () => {
+    let batt = HIGH;
+    const sent: string[] = [];
+    const pace = locks.paceHeavy(900, {
+      platform: 'darwin',
+      run: (cmd: string) => (cmd === 'pmset' ? batt : TREE),
+      kill: (pid: number, sig: string) => sent.push(`${sig} ${pid}`),
+      log: () => {},
+      intervalMs: 60_000,
+    });
+    try {
+      pace.tick();
+      expect(sent).toEqual([]);
+      batt = "Now drawing from 'Battery Power'\n\t30%; discharging;";
+      pace.tick();
+      expect(sent).toEqual(['SIGSTOP 920', 'SIGSTOP 910', 'SIGSTOP 900']);
+      // Back over the floor on battery is not a charge: it stays paused until AC.
+      batt = "Now drawing from 'Battery Power'\n\t31%; discharging;";
+      pace.tick();
+      expect(pace.paused).toBe(true);
+      expect(sent).toHaveLength(3);
+      batt = AC;
+      pace.tick();
+      expect(pace.paused).toBe(false);
+    } finally {
+      pace.stop();
+    }
+  });
+
+  it('pauses a script the app’s binary runs, with its Chromes (b17-l, 2026-11-30)', () => {
+    const APP = '/x/electron/dist/Electron.app/Contents';
+    const HELPER = `${APP}/Frameworks/Electron Helper.app/Contents/MacOS/Electron Helper`;
+    const ps = [
+      '  900   1 node deep-tasks-probe.mjs',
+      `  910 900 ${APP}/MacOS/Electron --inspect=0 --remote-debugging-port=0 /x/apps/desktop`,
+      `  911 910 ${HELPER} --type=gpu-process`,
+      '  920 910 pi',
+      `  921 920 ${HELPER} /x/.cache/bobble/gen/hyperframes/pkg/node_modules/hyperframes/bin/hyperframes.mjs render --quiet -c index.html -o renders/v50.mp4 --workers 2`,
+      '  922 921 /x/.cache/puppeteer/chrome-headless-shell/chrome-headless-shell --headless=old',
+      `  923 920 ${APP}/MacOS/Electron /x/tools/some-cli.mjs --flag`,
+    ].join('\n');
+    const sent: string[] = [];
+    const pace = locks.paceHeavy(900, {
+      platform: 'darwin',
+      run: (cmd: string) => (cmd === 'pmset' ? BATTERY : ps),
+      kill: (pid: number, sig: string) => sent.push(`${sig} ${pid}`),
+      log: () => {},
+      intervalMs: 60_000,
+    });
+    try {
+      pace.tick();
+      expect(sent).toEqual([
+        'SIGSTOP 922',
+        'SIGSTOP 923',
+        'SIGSTOP 921',
+        'SIGSTOP 920',
+        'SIGSTOP 900',
+      ]);
+    } finally {
+      pace.stop();
+    }
+    expect(locks.isAppWindowProcess(`${HELPER} --type=gpu-process`)).toBe(true);
+    expect(locks.isAppWindowProcess(`${HELPER} /x/hyperframes.mjs render`)).toBe(false);
+    expect(locks.isAppWindowProcess(`${APP}/MacOS/Electron /x/apps/desktop`)).toBe(true);
+    expect(locks.isAppWindowProcess(`${APP}/MacOS/Electron /x/tools/some-cli.mjs`)).toBe(false);
   });
 
   it('never pauses on AC, and stop() lets a paused job go on so it can be ended', () => {

@@ -777,14 +777,20 @@ export function processTree(rows, root) {
 }
 
 /**
- * ON BATTERY NOTHING HEAVY RUNS — not only "starts". The AC gate above holds a
- * heavy job's start; one that began on AC kept its model server and the GPU
- * busy after the charger came out (2026-09-25: an OmniSVG comparison ran on
- * into the battery, and an agent saw it at 2%). This checks the power every
- * `intervalMs`: on battery it stops the job's process tree (SIGSTOP — nothing
- * computes, nothing is lost), back on AC it lets it go on (SIGCONT).
- * `stop()` lets a paused job go on (so a signal meant to end it lands) and
- * stops watching; `tick()` is one check, for tests.
+ * A RUNNING HEAVY JOB PAUSES ON A LOW BATTERY, NOT ON EVERY UNPLUG. The AC gate
+ * above holds a heavy job's start; one that began on AC kept its model server
+ * and the GPU busy after the charger came out (2026-09-25: an OmniSVG
+ * comparison ran on into the battery, and an agent saw it at 2%). This checks
+ * the power every `intervalMs`: on battery at or below `floorPercent` (30) it
+ * stops the job's process tree (SIGSTOP — nothing computes, nothing is lost),
+ * back on AC it lets it go on (SIGCONT). `stop()` lets a paused job go on (so a
+ * signal meant to end it lands) and stops watching; `tick()` is one check.
+ *
+ * WHY A FLOOR. MEASURED 2026-11-30 (film run b17-l): the Mac was unplugged at
+ * 80%, the job paused at once, and the run's window sat on one `motion render`
+ * for 70 minutes with nothing to say why. A paused agent's clocks stop too, so
+ * not even the bash tool's five-minute hand-back could fire. A battery above the
+ * floor has hours in it; the floor is what keeps the 2% case away.
  *
  * EXCEPT THE APP'S WINDOW. MEASURED 2026-11-29 (film run b15-l): the whole tree
  * included the headed app's main process and renderer, so the window the user
@@ -793,10 +799,23 @@ export function processTree(rows, root) {
  * workers, and the probe; those stop, the window's own processes go on (the
  * window shows the chat and waits). Every check on battery looks again and stops
  * anything new in the tree, such as a server main starts again.
+ *
+ * THE WINDOW IS THE APP'S MAIN AND ITS CHROMIUM HELPERS, NOT EVERY PROCESS OF
+ * THE APP'S BINARY. MEASURED 2026-11-30 (b17-l): HyperFrames' render runs as
+ * `Electron Helper …/hyperframes.mjs render` (the app's own Node), so the rule
+ * "any Electron.app process" left the render running while its Chromes were
+ * stopped; it lost them, and would never have finished at AC either. A helper
+ * of the window carries `--type=`; the main runs no script.
  */
 export function isAppWindowProcess(command) {
-  return /\/(?:Electron|Bobble)\.app\/Contents\/(?:MacOS|Frameworks)\//.test(command);
+  if (!/\/(?:Electron|Bobble)\.app\/Contents\/(?:MacOS|Frameworks)\//.test(command)) return false;
+  if (/\s--type=/.test(command)) return true;
+  const main = /\/(?:Electron|Bobble)\.app\/Contents\/MacOS\/(?:Electron|Bobble)(?:\s|$)/.test(command);
+  return main && !/\s\S+\.[mc]?js(?:\s|$)/.test(command);
 }
+
+/** The battery level a heavy job pauses at, in percent. */
+export const PAUSE_FLOOR_PERCENT = 30;
 
 export function paceHeavy(pid, opts = {}) {
   const run = opts.run ?? defaultRun;
@@ -816,8 +835,25 @@ export function paceHeavy(pid, opts = {}) {
     signal(paused, 'SIGCONT');
     paused = [];
   };
+  const floor = opts.floorPercent ?? PAUSE_FLOOR_PERCENT;
+  /** On battery at or below the floor (an unread level counts as low). */
+  const low = () => {
+    if ((opts.platform ?? process.platform) !== 'darwin') return false;
+    let batt;
+    try {
+      batt = run('pmset', ['-g', 'batt']);
+    } catch {
+      return false;
+    }
+    if (batt.includes("'AC Power'")) return false;
+    const pct = batteryPercent(batt);
+    return pct === null || pct <= floor;
+  };
+  const stamp = () => new Date().toISOString().slice(11, 19);
   const tick = () => {
-    const battery = onBattery(opts);
+    /* Once paused, only AC lets it go on: a battery climbing back over the
+       floor on its own is a reading's wobble, not a charge. */
+    const battery = paused.length > 0 ? onBattery(opts) : low();
     if (battery) {
       let rows;
       try {
@@ -833,13 +869,13 @@ export function paceHeavy(pid, opts = {}) {
       signal([...fresh].reverse(), 'SIGSTOP');
       log(
         paused.length === 0
-          ? `with-lock: on battery — the heavy job is paused (pid ${fresh.join(' ')}) until AC; the app's window stays open to look at`
-          : `with-lock: on battery — paused ${fresh.length} more (pid ${fresh.join(' ')})`,
+          ? `${stamp()} with-lock: battery at ${floor}% or less — the heavy job is paused (pid ${fresh.join(' ')}) until AC; the app's window stays open to look at`
+          : `${stamp()} with-lock: battery low — paused ${fresh.length} more (pid ${fresh.join(' ')})`,
       );
       paused.push(...fresh);
     } else if (paused.length > 0) {
       resume();
-      log('with-lock: on AC — the heavy job goes on');
+      log(`${stamp()} with-lock: on AC — the heavy job goes on`);
     }
   };
   const timer = setInterval(tick, opts.intervalMs ?? 20_000);
