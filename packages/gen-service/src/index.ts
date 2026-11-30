@@ -17,9 +17,13 @@ export type {
 } from './catalog.js';
 export {
   activeModels,
+  DRAW_MODEL_ID,
   default3dModel,
+  defaultDrawModel,
+  defaultEditModel,
   defaultImageModel,
   defaultVideoModel,
+  EDIT_MODEL_ID,
   getModel,
   jobFootprintGB,
   MODALITY_CATALOG,

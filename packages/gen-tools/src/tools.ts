@@ -13,7 +13,8 @@ import { copyFile, mkdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import {
-  defaultImageModel,
+  defaultDrawModel,
+  defaultEditModel,
   defaultVideoModel,
   type GenOutput,
   getModel,
@@ -351,7 +352,7 @@ export function registerGenTools(pi: ExtensionAPI, options: GenToolsOptions): vo
        * and a missing pick put a download card in front of the person for a
        * model they never chose. The app runs its default.
        */
-      const model = defaultImageModel();
+      const model = defaultDrawModel();
 
       try {
         /*
@@ -373,7 +374,9 @@ export function registerGenTools(pi: ExtensionAPI, options: GenToolsOptions): vo
           signal,
         );
 
-        return await imageResult(result, model, params.save_to, params.prompt, readImage);
+        // The footnote names the model that drew it (a Mac without Turbo draws on the base).
+        const drew = getModel(result.outputs[0]?.model ?? '') ?? model;
+        return await imageResult(result, drew, params.save_to, params.prompt, readImage);
       } catch (err) {
         return errResult(messageOf(err));
       }
@@ -442,7 +445,7 @@ export function registerGenTools(pi: ExtensionAPI, options: GenToolsOptions): vo
       } catch {
         return errResult(`there is no picture at ${imagePath}`, EDIT_IMAGE_TOOL);
       }
-      const model = defaultImageModel();
+      const model = defaultEditModel();
       try {
         const result = await bridge.request<GenerateImageResult>(
           'generate',
