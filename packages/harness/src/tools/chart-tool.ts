@@ -78,6 +78,7 @@ import {
   titleFromData,
 } from '@bobble/charts';
 import { loadProjectKit } from '@bobble/design-kit';
+import { readTableFile, TableFileError, tableToChartData } from './table-file.js';
 import type { ExtensionAPI } from '@mariozechner/pi-coding-agent';
 import { Type } from '@sinclair/typebox';
 import { HELP_EXAMPLE_REFUSAL, isHelpExampleChart } from './chart-example-data.js';
@@ -826,7 +827,8 @@ export function registerChartTool(pi: ExtensionAPI, deps: ChartToolDeps): void {
       "colours; left alone, it wears the conversation's look. Never image generation for a chart (a " +
       'painting cannot put a value on an axis), never matplotlib, never hand-written SVG, never a ' +
       'whole deck for one chart. It writes a .svg (and the spec beside it) into the project, so the ' +
-      'same chart can go into a page or document. To change a chart afterwards, use chart_edit.',
+      'same chart can go into a page or document. A table the user has (CSV, TSV, XLSX, JSON) is --file, ' +
+      'never retyped. To change a chart afterwards, use chart_edit.',
     promptSnippet:
       'chart: an interactive chart of data in the chat (bar, line, donut, …), with a look',
     promptGuidelines: [
@@ -884,6 +886,18 @@ export function registerChartTool(pi: ExtensionAPI, deps: ChartToolDeps): void {
             'Instead of labels/values: the whole spec as JSON — {"series":[{"name":"…","points":[{"label":"…","value":1}]}]}, or [{"label":"…","value":1}, …].',
         }),
       ),
+      file: Type.Optional(
+        Type.String({
+          description:
+            'Instead of labels/values: a table file to chart (CSV, TSV, XLSX or JSON). The first text column gives the labels; each number column is a series.',
+        }),
+      ),
+      columns: Type.Optional(
+        Type.String({
+          description: 'With file: which columns, "Year: Revenue, Cost" (labels: values).',
+        }),
+      ),
+      sheet: Type.Optional(Type.String({ description: 'With an .xlsx file: the sheet name.' })),
       ...styleParams(),
       out: Type.Optional(
         Type.String({
@@ -893,8 +907,29 @@ export function registerChartTool(pi: ExtensionAPI, deps: ChartToolDeps): void {
       ),
     }),
     async execute(_id, params, _signal, _onUpdate, ctx) {
-      const p = params as Record<string, unknown>;
+      let p = params as Record<string, unknown>;
       const root = deps.root(ctx?.cwd);
+      // A table the user already has, charted from the file (table-file.ts).
+      let fileNote = '';
+      if (typeof p.file === 'string' && p.file.trim() !== '') {
+        try {
+          const table = await readTableFile(
+            resolveAgainst(root, p.file),
+            typeof p.sheet === 'string' ? p.sheet : undefined,
+          );
+          const fromTable = tableToChartData(
+            table,
+            typeof p.columns === 'string' ? p.columns : undefined,
+          );
+          const { labels: _l, values: _v, file: _f, columns: _c, sheet: _s, ...rest } = p;
+          p = { ...rest, data: fromTable.data };
+          fileNote = `${table.note} ${fromTable.note}`;
+        } catch (err) {
+          if (err instanceof TableFileError)
+            return errorResult(`chart could not read ${p.file}: ${sentence(err.message)}`);
+          throw err;
+        }
+      }
       let spec: ChartSpec;
       try {
         // STRICT: a value that is not a number, a list that reads two ways, or
@@ -912,7 +947,7 @@ export function registerChartTool(pi: ExtensionAPI, deps: ChartToolDeps): void {
       if (isHelpExampleChart(spec) && !(typeof p.note === 'string' && p.note.trim() !== '')) {
         return errorResult(HELP_EXAMPLE_REFUSAL);
       }
-      const notes: string[] = [];
+      const notes: string[] = fileNote !== '' ? [fileNote] : [];
       let imageNote = '';
       if (typeof p.from_image === 'string' && p.from_image.trim() !== '') {
         const img = await styleFromImage(deps.bridge, resolveAgainst(root, p.from_image));

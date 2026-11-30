@@ -1,6 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { normalizeChartSpec as normalize } from '@bobble/charts';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { CAPABILITIES } from '../presets/capabilities.js';
@@ -32,6 +33,7 @@ type Exec = (
 ) => Promise<{ content: Array<{ type: string; text?: string }>; isError?: boolean }>;
 
 const root = mkdtempSync(path.join(tmpdir(), 'chart-tool-'));
+const here = path.dirname(fileURLToPath(import.meta.url));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe('the chart command, as a person types it', () => {
@@ -517,5 +519,68 @@ describe('chart_edit — every change a user asks for', () => {
     const r = await edit('2', { file: 'same.svg' });
     expect(r.isError).toBe(true);
     expect(r.content[0]?.text).toContain('--add');
+  });
+});
+
+describe('chart --file: a table the user has, charted from the file (2026-11-29)', () => {
+  const { pi, tools } = collect();
+  registerChartTool(pi, { bridge: null, root: () => root });
+  const exec = tools.find((t) => t.name === CHART_TOOL)?.execute as Exec;
+  const cli = buildCli(
+    [CAPABILITIES.find((c) => c.name === 'chart')].filter((c) => c !== undefined),
+    tools.map((t) => ({
+      name: t.name as string,
+      description: t.description as string,
+      parameters: t.parameters as never,
+    })),
+  );
+
+  it('`chart bar "Sales" --file sales.xlsx --sheet Sales --columns "Year: Revenue"` reaches the tool', () => {
+    const r = resolveCli(cli, [
+      'chart',
+      'bar',
+      'Sales',
+      '--file',
+      'sales.xlsx',
+      '--sheet',
+      'Sales',
+      '--columns',
+      'Year: Revenue',
+    ]);
+    expect(r.kind).toBe('call');
+    if (r.kind !== 'call') return;
+    expect(r.args).toMatchObject({ file: 'sales.xlsx', sheet: 'Sales', columns: 'Year: Revenue' });
+  });
+
+  it('draws a CSV in the project, its rows and columns said back', async () => {
+    writeFileSync(path.join(root, 'units.csv'), 'Year,Units sold\n2021,12\n2022,19\n2023,27\n2024,35\n');
+    const res = await exec('c1', { type: 'bar', file: 'units.csv' }, undefined, undefined, { cwd: root });
+    const text = res.content[0]?.text ?? '';
+    expect(res.isError).not.toBe(true);
+    expect(text).toMatch(/^Drew a bar chart/);
+    expect(text).toContain('Read units.csv: 4 rows, columns Year, Units sold.');
+    expect(text).toContain('Charted Units sold by Year.');
+    expect(text).toMatch(/Data: .*2021.*12.*2024.*35/);
+  });
+
+  it('draws two series from an xlsx sheet', async () => {
+    copyFileSync(path.join(here, 'fixtures/sales.xlsx'), path.join(root, 'sales.xlsx'));
+    const res = await exec(
+      'c2',
+      { type: 'bar', title: 'Revenue and cost', file: 'sales.xlsx', sheet: 'Sales', columns: 'Year: Revenue, Cost' },
+      undefined,
+      undefined,
+      { cwd: root },
+    );
+    const text = res.content[0]?.text ?? '';
+    expect(res.isError).not.toBe(true);
+    expect(text).toContain('sheet "Sales"');
+    expect(text).toMatch(/Revenue: .*12\.5.*Cost: .*2023 14\.3/s);
+  });
+
+  it('a file it cannot read is named back, with the way forward', async () => {
+    const res = await exec('c3', { type: 'bar', file: 'missing.csv' }, undefined, undefined, { cwd: root });
+    expect(res.isError).toBe(true);
+    expect(res.content[0]?.text).toMatch(/^chart could not read missing\.csv: There is no file/);
   });
 });
