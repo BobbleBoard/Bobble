@@ -1,13 +1,9 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}  .plans { margin-top: 20px; background: var(--surface); box-shadow: var(--shadow); border-radius: 12px; padding: 16px 18px; }
-  .plans h3 { margin: 0 0 4px; font-size: 15px; }
-  .plans ul { margin: 8px 0 0; padding-left: 18px; }
-  .plans li { margin: 6px 0; line-height: 1.5; overflow-wrap: anywhere; }
-</style></head><body>
 <title>Bobble Status</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+  /* Layout: one reading column; summary tiles, then what changed, the team, and the standing sections. */
   :root {
     --bg: #f7f7f5;
     --surface: #ffffff;
@@ -61,12 +57,13 @@
     -webkit-font-smoothing: antialiased;
   }
   .wrap { max-width: 980px; margin: 0 auto; padding: 40px 16px 96px; }
-  h1, h2, h3 { font-family: Fraunces, Georgia, serif; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+  h1, h2, h3 { font-family: Fraunces, Georgia, serif; font-weight: 600; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
   h1 { font-size: 40px; line-height: 1.1; }
   h2 { font-size: 24px; line-height: 1.2; margin-bottom: 4px; }
   h3 { font-size: 16px; font-family: Inter, sans-serif; font-weight: 600; letter-spacing: 0; }
   p { margin: 0; }
   a { color: var(--accent); }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
   .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
   .lede { color: var(--muted); margin-top: 12px; max-width: 64ch; }
   .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
@@ -81,17 +78,18 @@
   .sub { color: var(--muted); font-size: 14px; margin-bottom: 16px; max-width: 70ch; }
 
   .glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 28px; }
-  .stat { background: var(--surface); box-shadow: var(--shadow); border-radius: 14px; padding: 14px 16px; }
+  .stat { background: var(--surface); box-shadow: var(--shadow); border-radius: 14px; padding: 14px 16px; min-width: 0; }
   .stat .k { font-size: 12.5px; color: var(--muted); }
-  .stat .v { font-family: Fraunces, Georgia, serif; font-size: 26px; font-weight: 600; margin-top: 2px; line-height: 1.15; }
+  .stat .v { font-family: Fraunces, Georgia, serif; font-size: 26px; font-weight: 600; margin-top: 2px; line-height: 1.15; font-variant-numeric: tabular-nums; }
   .stat .n { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
 
-  .changed { background: var(--surface); box-shadow: var(--shadow); border-radius: 14px; padding: 16px 18px; margin-top: 16px; border-left: 3px solid var(--accent); }
-  .changed ul { margin: 6px 0 0; padding-left: 18px; }
-  .changed li { margin: 3px 0; }
-  .changed li.earlier { list-style: none; margin: 16px 0 2px -18px; color: var(--muted); }
-  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-top: 14px; }
-  .shots figure { margin: 0; }
+  .changed { background: var(--surface); box-shadow: var(--shadow); border-radius: 14px; padding: 16px 18px; margin-top: 16px; }
+  .changed h4 { font: 600 12px/1.4 Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin: 16px 0 4px; }
+  .changed h4:first-of-type { margin-top: 10px; }
+  .changed ul { margin: 4px 0 0; padding-left: 18px; }
+  .changed li { margin: 4px 0; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; margin-top: 16px; }
+  .shots figure { margin: 0; min-width: 0; }
   .shots img { display: block; width: 100%; height: auto; border-radius: 8px; box-shadow: var(--shadow); }
   .shots figcaption { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
 
@@ -107,15 +105,19 @@
 
   .table { background: var(--surface); box-shadow: var(--shadow); border-radius: 14px; overflow: hidden; }
   .row { display: grid; gap: 4px 16px; padding: 13px 16px; border-top: 1px solid var(--line); }
+  .row > * { min-width: 0; }
   .row:first-child { border-top: 0; }
   .row.head { background: var(--inset); font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 9px 16px; }
   .limits .row { grid-template-columns: 1.1fr 1.6fr 1.6fr; }
   .road .row { grid-template-columns: 36px 1fr 130px; align-items: start; }
   .pillars .row { grid-template-columns: 1fr 2.4fr; }
   .decide .row { grid-template-columns: 1.5fr 1.5fr 70px; }
+  .team .row { grid-template-columns: 1.1fr 2.6fr 120px; align-items: start; }
   .row .t { font-weight: 600; }
   .row .d { color: var(--muted); font-size: 14px; }
   .row .d b { color: var(--text); font-weight: 600; }
+  .row .d ul { margin: 4px 0 0; padding-left: 18px; }
+  .row .d li { margin: 2px 0; }
   .road .idx { font-family: Fraunces, Georgia, serif; font-size: 22px; font-weight: 600; color: var(--faint); line-height: 1.1; }
   .road .row.now { background: linear-gradient(90deg, var(--accent-soft), transparent 70%); }
   .road .row.now .idx { color: var(--accent); }
@@ -131,17 +133,27 @@
   .pill[data-s="watch"] { color: var(--watch); background: var(--watch-bg); }
 
   .split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .list { background: var(--surface); box-shadow: var(--shadow); border-radius: 14px; padding: 6px 0; }
+  .list { background: var(--surface); box-shadow: var(--shadow); border-radius: 14px; padding: 6px 0; min-width: 0; }
   .list h3 { padding: 10px 16px 6px; }
+  .list .note { padding: 0 16px 8px; font-size: 12.5px; color: var(--muted); }
   .list ul { list-style: none; margin: 0; padding: 0; }
   .list li { padding: 9px 16px; border-top: 1px solid var(--line); font-size: 14px; display: flex; gap: 10px; align-items: baseline; }
-  .list li .x { flex: 1; }
+  .list li .x { flex: 1; min-width: 0; }
   .list li .w { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
 
   .ideas .row { grid-template-columns: 1.4fr 2fr 100px; }
-  .measure { margin-top: 12px; }
-  .measure .row { grid-template-columns: 1.3fr 1fr 1fr 1fr; padding: 9px 16px; font-variant-numeric: tabular-nums; }
-  .measure .row .d { font-size: 13.5px; }
+
+  .plans { margin-top: 20px; background: var(--surface); box-shadow: var(--shadow); border-radius: 12px; padding: 16px 18px; }
+  .plans h3 { margin: 0 0 4px; font-size: 15px; }
+  .plans ul { margin: 8px 0 0; padding-left: 18px; }
+  .plans li { margin: 6px 0; line-height: 1.5; overflow-wrap: anywhere; }
+
+  .tally { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 6px; margin-top: 12px; }
+  .tally .r { background: var(--inset); border-radius: 8px; padding: 6px 9px; font-size: 12.5px; font-variant-numeric: tabular-nums; display: flex; justify-content: space-between; gap: 8px; }
+  .tally .r b { font-weight: 600; }
+  .tally .r .ok { color: var(--done); font-weight: 600; }
+  .tally .r .no { color: var(--wait); font-weight: 600; }
+  .tally .r .live { color: var(--prog); font-weight: 600; }
 
   .log { border-left: 2px solid var(--line); margin-left: 6px; padding-left: 20px; display: grid; gap: 18px; }
   .log .e { position: relative; }
@@ -149,20 +161,21 @@
   .log .when { font-size: 12.5px; color: var(--muted); font-weight: 500; }
   .log .what { font-weight: 600; margin-top: 2px; }
   .log .det { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .log .tag { font-size: 11.5px; font-weight: 600; border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; }
+  .log .tag.in { color: var(--done); background: var(--done-bg); }
+  .log .tag.out { color: var(--part); background: var(--part-bg); }
 
   .rules { columns: 2 280px; column-gap: 24px; background: var(--surface); box-shadow: var(--shadow); border-radius: 14px; padding: 14px 18px; margin: 0; list-style: none; }
   .rules li { break-inside: avoid; padding: 6px 0; font-size: 14px; border-bottom: 1px solid var(--line); }
   .rules li b { font-weight: 600; }
 
-  code { font: 12.5px ui-monospace, "SF Mono", Menlo, monospace; background: var(--inset); padding: 1px 5px; border-radius: 5px; }
+  code { font: 12.5px ui-monospace, "SF Mono", Menlo, monospace; background: var(--inset); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
   footer { margin-top: 56px; color: var(--faint); font-size: 13px; }
 
   @media (max-width: 720px) {
     h1 { font-size: 32px; }
     .wrap { padding-top: 28px; }
-    .limits .row, .pillars .row, .decide .row, .ideas .row { grid-template-columns: 1fr; }
-    .measure .row { grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 4px 8px; padding: 9px 12px; }
-    .measure .row.head { display: grid; font-size: 10.5px; letter-spacing: .02em; }
+    .limits .row, .pillars .row, .decide .row, .ideas .row, .team .row { grid-template-columns: 1fr; }
     .road .row { grid-template-columns: 28px 1fr; }
     .road .row .pill { grid-column: 2; }
     .road .milestone { padding-left: 16px; }
@@ -176,52 +189,236 @@
 <div class="wrap">
   <div class="eyebrow">Bobble · living status</div>
   <h1>Where we are</h1>
-  <p class="lede">The whole project on one page: the ideas we build by, the limits we work inside, every goal with its state, what is waiting on you, and what changed. Refreshed at the end of every task.</p>
+  <p class="lede">The whole project on one page: what changed this week, who is working on what, every goal with its state, what is waiting on you, and the ideas and limits we work by.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-11-25, night</b></span>
-    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>776e6459</b> · installed build <b>776e6459</b></span>
-    <span class="chip">Installed in <b>/Applications/Bobble.app</b></span>
+    <span class="chip">Updated <b>2026-11-29, night</b></span>
+    <span class="chip">branch <b>fix/chat-area-polish</b> · <b>c2973636</b> · 584 commits ahead of main</span>
+    <span class="chip">Installed build <b>11-27 morning</b>, about 120 commits behind</span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
   </div>
 
   <div class="glance">
-    <div class="stat"><div class="k">Roadmap</div><div class="v">Step 1 of 6</div><div class="n">The corp harness has never run the 3D-game prompt end to end</div></div>
-    <div class="stat"><div class="k">Waiting on you</div><div class="v">13 items</div><div class="n">The image-generation animation, The motion font pack and module sources, disk for Bolt's vision, the 3D weights, a Google round trip, 6-bit as default, a push, the loop fixes, a palette, D′, Bonsai and Turbo, CI</div></div>
-    <div class="stat"><div class="k">Reliability gaps</div><div class="v">8 open</div><div class="n">Loops, the 27B's cold start, compaction, swap</div></div>
-    <div class="stat"><div class="k">Smaller bugs</div><div class="v">7 known</div><div class="n">None that blocks a task</div></div>
-    <div class="stat"><div class="k">Roadmap step 6</div><div class="v">Started</div><div class="n">A harness LoRA on Spark: 45/46 held-out runs on a quarter of the prompt, 61/62 on new families</div></div>
+    <div class="stat"><div class="k">Roadmap</div><div class="v">Step 1 of 6</div><div class="n">The corp harness acceptance run is still open; this week went to step 6, training data by reconstruction</div></div>
+    <div class="stat"><div class="k">Reconstruction runs</div><div class="v">4 of 5 · 1 of 14</div><div class="n">Short pieces pass. The 45-second film passed once; its opener keeps failing. b15-l is running</div></div>
+    <div class="stat"><div class="k">Waiting on you</div><div class="v">14 items</div><div class="n">New: ship the Dock icon, the training-data thoughts, the HyperFrames picks, CCORE's parked file</div></div>
+    <div class="stat"><div class="k">Teammates</div><div class="v">6 sessions</div><div class="n">Generation, UI queue, downloads, computer use, the Dock icon, CCORE</div></div>
+    <div class="stat"><div class="k">Free disk</div><div class="v">141 GB</div><div class="n">From 85.7 GB on 11-27: caches, a model sweep, old builds and store copies removed</div></div>
   </div>
 
   <div class="changed">
-    <h3>What changed in this update</h3>
+    <h3>What changed since 11-25</h3>
+
+    <h4>Training data by reconstruction</h4>
     <ul>
-      <li><b>Pictures: Qwen-Image 2.1 draws and edits by default.</b> One command for both (its own reference editing). A missing part asks one question, "Install image generation?" or "Repair". Music and sound effects now ask the same way, ACE-Step music no longer fails on a negative prompt it has no place for, and a graph refused for a missing file says so in one sentence instead of ComfyUI's JSON.</li>
-      <li><b>The harness talks less, and never as you.</b> Its notes go in <code>&lt;harness&gt;</code> tags with one prompt line saying what they mean (Inkling had answered a nudge as if you wrote it). The read-streak steer is gone: only the loop guard answers repeats, by rewinding the loop at a higher temperature, then collapsing it with a note.</li>
-      <li><b><code>read</code> takes several files at once</b> (<code>paths</code>, or several lines of <code>path</code>, which is how Inkling Fast asked for four frames).</li>
-      <li><b>Prefill churn fixed.</b> On Flash-Next's 64K window the overflow trim moved content in the middle of the prompt every step, so each step re-read about half of it. The trim is now one oldest-first pass, so earlier trims stay put.</li>
-      <li><b>Inkling-2-Mini Fast vs base vs Flash-Next</b> on one motion graphic: Fast 3.8 min and a third of base's thinking a step, base 7.2 min and more checking (19 renders vs 5), both presented; Flash-Next iterated 20 cycles and never finished within the hour.</li>
-      <li><b>Your UI drop-ins</b>: code blocks keep their border, an opened step has one scroll area, pictures in steps show the magnifier, and the lightbox grows in over a darkening backdrop and closes on a click under the picture.</li>
+      <li><b>One command per run, ending in a scorecard.</b> <code>recon-run.sh</code> runs a model headed against a finished HyperFrames piece, then <code>recon-score.py</code> checks it: presented or not, the render gate, motion timing, local defects, thin lines and text, and the trace. A pass becomes an installed chat.</li>
+      <li><b>The model checks itself while it works.</b> A hidden <code>compare</code> lists every stretch that still differs, tagged NEW, WORSE or still there. Since tonight it also names the drawn shape that differs, in pixels of the film ("1.8x as wide, runs into Inspector"), where it used to guess "the background?" for five runs running.</li>
+      <li><b>Short pieces pass</b> (a stat, an ad, a push transition, a logo outro). <b>The 45-second film passed once in 14 runs</b>: its middle and end match by eye, and the opener is wrong every time. b15-l is testing the new compare on it now.</li>
     </ul>
+
+    <h4>3D and generation</h4>
+    <ul>
+      <li><b>Torn 3D models in the chat: three causes, all fixed.</b> The chat asked for 512; TRELLIS.2's hole fill needs a library the Mac lacks; and one decimation pass shattered the mesh. Now TRELLIS.2's reference clean-up runs on the CPU, big subjects step from 1024 to 768, and 1024 matches the CUDA reference by eye.</li>
+      <li><b>Hi3D's wood-grain rings fixed.</b> The seal before Hi3D left a hollow one-voxel skin. A new seal floods the outside and keeps the inside solid.</li>
+      <li><b>Jobs are admitted on their measured peak</b> (512 geometry traced at 8.4 GB, from 19.3), wait while a chat model loads, and park it when they need the room. A job that waits now tells the model so in its tool call.</li>
+      <li><b>Voices on Qwen3-TTS CustomVoice 0.6B</b>, a voice isolator, and Qwen-Image Turbo rebuilt with an 8-bit text encoder (12 of 13 words right first time).</li>
+      <li><b>Speech and dictation had broken</b> when models moved to <code>~/Bobble/Models</code> (relative store links). Repaired from the store, with nothing downloaded, and new downloads no longer share links.</li>
+    </ul>
+
+    <h4>Harness</h4>
+    <ul>
+      <li><b>Slow tool results carry a time stamp</b>, and a page whose script throws now says so in <code>motion check</code> and <code>motion look</code>. The 9-second ad went from 179 calls to 77.</li>
+      <li><b><code>pwd</code> says what "." is</b> ("the workspace: every command starts here"). Inkling had called the bare "." bizarre.</li>
+      <li><b>The "foreign reasoning" on the training box is the model's own.</b> A memorized coding-agent passage sits in 6% of Flash-Next's thinking steps, back to 11-22. A crosstalk test found 0 leaks in 300 replies, and tool calls are unaffected.</li>
+    </ul>
+
+    <h4>Keeping the Mac well</h4>
+    <ul>
+      <li><b>The freeze guard</b> survives lid-open (it had been down nine hours), stops flapping after a resume, and no longer pauses test apps.</li>
+      <li><b>On battery, a heavy run pauses its work, not its window.</b> Tonight b15-l's window was a beachball you could not scroll. Now the window stays live while the agent, its tools and model servers wait for AC.</li>
+      <li><b>Why the app freezes</b> is written up (focus ships the whole conversation to pre-load; every token re-renders the chat). Both fixes are queued with the UI session.</li>
+    </ul>
+
     <div class="shots">
-      <figure><a href="images/motion-compare-1125.jpg" target="_blank" rel="noopener"><img src="images/motion-compare-1125.jpg" alt="Three contact sheets of the same motion-graphic task: Inkling base, Inkling Fast and Flash-Next, with each run's time, calls, renders and looks"></a><figcaption>Inkling base, Fast and Flash-Next, one motion graphic</figcaption></figure>
-      <figure><a href="images/fighter-before-after-1125.jpg" target="_blank" rel="noopener"><img src="images/fighter-before-after-1125.jpg" alt="The fight-game sheet before and after Inkling made the character generic with Qwen-Image 2.1 edits"></a><figcaption>The fighter test: edit, look, re-edit</figcaption></figure>
-      <figure><a href="images/lightbox-opening-1125.png" target="_blank" rel="noopener"><img src="images/lightbox-opening-1125.png" alt="The picture lightbox caught mid-open: the backdrop half dark and the picture fading in"></a><figcaption>The lightbox, mid-open</figcaption></figure>
-      <figure><a href="images/failed-call-1125.png" target="_blank" rel="noopener"><img src="images/failed-call-1125.png" alt="An opened failed command: the command on top and its long error list below, one frame with one scroll area"></a><figcaption>A failed call: one frame, one scroll area</figcaption></figure>
+      <figure><a href="images/soldier-1024-1129.jpg" target="_blank" rel="noopener"><img src="images/soldier-1024-1129.jpg" alt="A soldier model from seven angles in three rows: what the chat delivered at 512 with pinholes, the fixed pipeline at 1024, and the CUDA reference export"></a><figcaption>3D in the chat: before, fixed at 1024, the CUDA reference</figcaption></figure>
+      <figure><a href="images/hi3d-seal-1129.jpg" target="_blank" rel="noopener"><img src="images/hi3d-seal-1129.jpg" alt="Six models refined by Hi3D under the old seal, no seal and the new seal; the new seal has no rings and keeps rotors and the canopy whole"></a><figcaption>Hi3D: old seal, no seal, new seal</figcaption></figure>
+      <figure><a href="images/film-b14-sheet-1129.jpg" target="_blank" rel="noopener"><img src="images/film-b14-sheet-1129.jpg" alt="Contact sheet of film run b14-l: the original above and the reconstruction below, every three seconds; only the opening frames differ clearly"></a><figcaption>Film run b14-l: original above, ours below</figcaption></figure>
+      <figure><a href="images/film-opener-1129.jpg" target="_blank" rel="noopener"><img src="images/film-opener-1129.jpg" alt="The film's opener at 2.4 seconds: the original's logo small and left, ours larger and running into the word Inspector"></a><figcaption>The opener at 2.4 s, the stretch the compare now names</figcaption></figure>
     </div>
   </div>
 
   <nav class="toc" aria-label="Sections">
-    <a href="#ideas">Core ideas</a>
-    <a href="#limits">Hard limits</a>
-    <a href="#roadmap">Roadmap</a>
-    <a href="#pillars">Product today</a>
+    <a href="#team">Teammates</a>
     <a href="#waiting">Waiting on you</a>
     <a href="#gaps">Open gaps</a>
-    <a href="#watch">Ideas and watch items</a>
+    <a href="#roadmap">Roadmap</a>
+    <a href="#pillars">Product today</a>
     <a href="#recent">Recently done</a>
+    <a href="#ideas">Core ideas</a>
+    <a href="#limits">Hard limits</a>
+    <a href="#watch">Watch items</a>
     <a href="#how">How we work</a>
     <a href="#house">Housekeeping</a>
   </nav>
+
+  <!-- ============ TEAM ============ -->
+  <section id="team">
+    <h2>Teammates</h2>
+    <p class="sub">Every session working on Bobble, from their own check-ins tonight. Each runs one heavy job at a time behind the shared lock.</p>
+    <div class="table team">
+      <div class="row head"><span>Session</span><span>Where it stands</span><span>State</span></div>
+      <div class="row"><span class="t">Harness and film runs<br><span class="d">this session</span></span><div class="d">Film run b15-l is running with the new compare (paused on battery until AC). Tonight: the compare names drawn shapes, <code>pwd</code>, the battery pause, and three teammates' branches merged. A subagent is writing the design spec for the box's live labeller view.</div><span class="pill" data-s="progress">Running</span></div>
+      <div class="row"><span class="t">Generation queue</span><div class="d">Merged this week: the generation queue (11-28), admission, Hi3D's seal, 3D chat quality and memory waits. Now on: the guardian stopping a low 3D job it had admitted while Spark 4B was loaded, and the idle d1-2B decision model restarting around 3D jobs. Its check-in reply is still to come.</div><span class="pill" data-s="progress">Working</span></div>
+      <div class="row"><span class="t">UI/UX queue</span><div class="d">D30–D40 are in the installed app. D41–D68 are committed, not installed (storage page, sidebar, background tasks, loaders, timing, present, offline tools). D69–D70 (attachment paths, hover preview) are written and unit-tested. Queued: the two freeze fixes and a real focus test. Its film, build and probes wait on the heavy lock.</div><span class="pill" data-s="progress">Queued on lock</span></div>
+      <div class="row"><span class="t">Downloads and envs</span><div class="d">Removed 19 orphaned store copies (15.3 GB freed) with a guard so nothing is fetched again unasked (merged). With your OK it also cleared three copies from your Hugging Face cache (0.35 GB freed; two still share blocks with Bobble's clones). Open: load a model to confirm, once the lock is free.</div><span class="pill" data-s="partly">Check pending</span></div>
+      <div class="row"><span class="t">Computer use</span><div class="d">All its work is on the branch and in the installed app (the 11-27 ship). Open: the arrow tag and glow not yet seen live; hand drags and trackpad scrolls unmeasured; the model wrote a file instead of typing into TextEdit twice; apps Bobble opened land on your screen when it quits. Nothing waits on you.</div><span class="pill" data-s="partly">Idle</span></div>
+      <div class="row"><span class="t">Dock icon</span><div class="d">Three rounds; G3 agreed on 11-28, G5 kept as the alternate. Files in <code>d55-dock-icon/final/</code> (1024 art, the iconset, <code>Bobble.icns</code>). Not committed, not in the app. Needs a check on macOS 26 that the system doesn't put it in a grey box.</div><span class="pill" data-s="waiting">Waits on /ship</span></div>
+      <div class="row"><span class="t">CCORE Web Coder 4B</span><div class="d">Shelved. At Q8: 143 tok/s on the box (228 with its drafter), 46 on the Mac. Landing pages strong, decks blank 3 of 3, the dashboard broken. It can't drive tools, and as a draft subagent only 1 of 3 drafts was usable. Two issues filed (a thinking-budget splice, the window closing mid-reply).</div><span class="pill" data-s="todo">Shelved</span></div>
+    </div>
+    <p class="sub" style="margin-top:10px">Dormant: the Kapitsa LFM3 fork (since 11-08) and a side chat (since 11-01). On the box, the RealTimeLLM session runs its labeller on Strata and shows it live at port 8803.</p>
+  </section>
+
+  <!-- ============ WAITING ============ -->
+  <section id="waiting">
+    <h2>Waiting on you</h2>
+    <p class="sub">Decisions only you can make, newest first. Nothing else is blocked on you.</p>
+    <div class="table decide">
+      <div class="row head"><span>Decision</span><span>Options</span><span>Since</span></div>
+      <div class="row"><span class="t">Ship the new Dock icon</span><span class="d">G3 is agreed and built. Type <code>/ship</code> in the Dock icon session to put it in the app.</span><span class="d">11-28</span></div>
+      <div class="row"><span class="t">CCORE Web Coder 4B's parked file</span><span class="d">4.5 GB in <code>~/Bobble/.staged/</code>. Keep it for later, or delete it.</span><span class="d">11-29</span></div>
+      <div class="row"><span class="t">Planning thoughts in the training data</span><span class="d">The leak cleaner drops most planning thinking (72–89% of its characters), because those thoughts describe the hidden reference. Keep them by having the teacher restate them as its own plan, or accept the loss.</span><span class="d">11-26</span></div>
+      <div class="row"><span class="t">Which HyperFrames pieces to learn from</span><span class="d">About 20,000 compositions in 3,331 public repos, with the top permissive picks in <code>hf-harvest/REPORT.md</code>.</span><span class="d">11-26</span></div>
+      <div class="row"><span class="t">Push to GitHub, and CI</span><span class="d">The branch is 584 commits ahead of main; CI needs the push. Three harness commits from the 10-19 bench agent (file-write loops) are still in their own worktree.</span><span class="d">10-21</span></div>
+      <div class="row"><span class="t">Fetch the motion font pack?</span><span class="d">The ten Google Fonts families HyperFrames' blocks name, a few MB, fetched once at install, so no render asks the network for anything.</span><span class="d">10-25</span></div>
+      <div class="row"><span class="t">Where the motion module's Chrome and FFmpeg come from</span><span class="d">Chrome's headless shell from Chrome for Testing, and FFmpeg from a static build or Homebrew. This Mac uses Puppeteer's copy and Homebrew's.</span><span class="d">10-25</span></div>
+      <div class="row"><span class="t">Bolt E4B's vision</span><span class="d">Its BF16 release (15.9 GB) carries the vision tower the GGUF lacks. Disk is no longer the blocker (141 GB free). Yes fetches it and converts a projector.</span><span class="d">10-25</span></div>
+      <div class="row"><span class="t">A Google round-trip test</span><span class="d">Upload a sample as a Doc, Sheet and Slides deck, export them back and compare. It puts three files in your Drive.</span><span class="d">10-23</span></div>
+      <div class="row"><span class="t">6-bit by default for the fast models?</span><span class="d">About 21% faster for Spark and Nanbeige with almost no drift from 8-bit, within the 6-bit floor. Made on this Mac, no download.</span><span class="d">10-23</span></div>
+      <div class="row"><span class="t">Qwen-Image Turbo as the picture default?</span><span class="d">Now rebuilt with the 8-bit encoder: 37 s against the default's 97 s at 1024², and 12 of 13 words right first time (13 of 13 with the text check). A one-line switch.</span><span class="d">10-16</span></div>
+      <div class="row"><span class="t">The quick panel's D′, and a neutral palette</span><span class="d">D′ puts the app and Commands ⌘K inside the bar. Palettes: Today (current), Linen, Tidepool or Graphite. Also open: the model's name in the composer instead of "Balanced", sentence-case rail labels, two Overview cards instead of five.</span><span class="d">10-17</span></div>
+      <div class="row"><span class="t">Bonsai as the default 27B?</span><span class="d">7.2 GB against Q3's 13, 25 tok/s against 16, the same tool scores. Since 11-07 the 27B runs on Kapitsa by default, so this is only for llama.cpp.</span><span class="d">10-16</span></div>
+      <div class="row"><span class="t">Try the rebuilt quick panel</span><span class="d">⌘; over any app. Only a person can judge the feel, click-through, dragging by the field's edge, captures and full-screen apps.</span><span class="d">10-09</span></div>
+    </div>
+    <p class="sub" style="margin-top:12px">Settled this week: the image-generation animation rework is specified (D46–D48, a fine grid animated by size, rounded squares) and with the UI queue; the 3D weights are on disk and 3D runs; the 81 GB and 12 GB deletions and the store clean-up were approved and done.</p>
+  </section>
+
+  <!-- ============ GAPS ============ -->
+  <section id="gaps">
+    <h2>Open gaps</h2>
+    <p class="sub">What still fails or feels wrong. The new ones were found this week; the older ones are carried from 11-25 and not rechecked since.</p>
+    <div class="split">
+      <div class="list">
+        <h3>Found this week (7)</h3>
+        <ul>
+          <li><span class="x">The film's opener fails every run: the logo drawn too big too early, then run into "Inspector". The compare now names it; b15-l is the test.</span><span class="w">this session</span></li>
+          <li><span class="x">The guardian stopped a low 3D job twice after admission let it in, with Spark 4B loaded.</span><span class="w">gen-queue</span></li>
+          <li><span class="x">The idle d1-2B decision model restarts around 3D jobs (three times in one run).</span><span class="w">gen-queue</span></li>
+          <li><span class="x">A main-process stall about 1 s after the window gains focus (18 of 40 recorded stalls).</span><span class="w">UI queue</span></li>
+          <li><span class="x">Every streamed token re-renders the whole chat; long chats get slow.</span><span class="w">UI queue</span></li>
+          <li><span class="x">Film run b12-l lost its page at 47 minutes with no close, crash or hang on record.</span><span class="w">unexplained</span></li>
+          <li><span class="x">An unlocked rebuild landed during b15-l's start. The UI session now builds under the lock.</span><span class="w">watching</span></li>
+        </ul>
+      </div>
+      <div class="list">
+        <h3>Carried from 11-25 (14)</h3>
+        <ul>
+          <li><span class="x">A 2B looped 26 minutes with no identical calls; the loop guard needs a no-progress budget.</span></li>
+          <li><span class="x">The 27B's first send on llama.cpp waits ~122 s.</span></li>
+          <li><span class="x">Compaction summarizes nothing on a small window and still costs a call.</span></li>
+          <li><span class="x">"Thought for 1m 28s" shown over ~20 minutes of thinking.</span></li>
+          <li><span class="x">An inline maths page isn't rebuilt after an app restart.</span></li>
+          <li><span class="x">The 4B writes research into <code>notes.md</code> instead of answering.</span></li>
+          <li><span class="x">"What time is it" sometimes runs <code>date</code> instead of the connector.</span></li>
+          <li><span class="x">Quitting Bobble with a model loaded took 83 s.</span></li>
+          <li><span class="x">The office chip flickers (1 of 15 probe runs).</span></li>
+          <li><span class="x">Image-to-image edits come out too subtle.</span></li>
+          <li><span class="x">A finished card remounts into the chain when the next tool starts.</span></li>
+          <li><span class="x">A picture embedded in a reply shows twice.</span></li>
+          <li><span class="x">⌘Z into a turn that is already answering keeps the partial reply.</span></li>
+          <li><span class="x">A message with only a picture can't be rewound.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ROADMAP ============ -->
+  <section id="roadmap">
+    <h2>The roadmap</h2>
+    <p class="sub">The order you set in <code>ROADMAP-LATEST.md</code>. You pulled the harness LoRA forward on 2026-11-15, and most of this week went to its training data.</p>
+    <div class="table road">
+      <div class="row now"><span class="idx">1</span><div><div class="t">Corp harness</div><div class="d">Done only when <b>the full 3D-game prompt runs end to end, autonomously, without collapse</b>. That has never happened. Built: the agent mesh, phases 1 and 2a–c, the preflight gate, submit verification. Open: phase 3 (emergent concurrency, messages mid tool call, file attachments), coarser decomposition at the top efforts, inter-agent Q&amp;A with KV caching, and the acceptance run itself. No corp runs since the 10-25 batch.</div></div><span class="pill" data-s="progress">In progress</span></div>
+      <div class="row"><span class="idx">2</span><div><div class="t">Lemonade (AMD) as a backend</div><div class="d">An alternative inference server behind the existing <code>baseUrl</code> seam: the fastest route to hardware we can't test.</div></div><span class="pill" data-s="todo">Not started</span></div>
+      <div class="row"><span class="idx">3</span><div><div class="t">Connectors with zero instructions</div><div class="d">Done: connectors as CLI commands, + › Connectors, demo cards, Blender in one click, the <code>godot</code> command. Next: Unity, Photoshop and Resolve, and replayable demos that end on real work.</div></div><span class="pill" data-s="partly">Partly</span></div>
+      <div class="row"><span class="idx">4</span><div><div class="t">Access from anywhere, universal hotkey UI</div><div class="d">The quick panel: ⌘; over any app with every kind of context under +, computer use on the app in front, a command palette. Verified headless (76/76 and a motion probe); its feel needs your hands.</div></div><span class="pill" data-s="done">Built</span></div>
+      <div class="milestone">After step 4, the original vision of the project is fulfilled.</div>
+      <div class="row"><span class="idx">5</span><div><div class="t">Ubuntu and Windows, then clustering over Tailscale</div><div class="d">Groundwork: a per-platform uv installer and a Tailscale Devices backend with no UI. Every Mac computer-use idea is mapped to Windows and Linux in ROADMAP §5. Sized at about two weeks to a Linux build without desktop control, five to six with it. Meanwhile the Linux box already serves remote models to the app.</div></div><span class="pill" data-s="partly">Groundwork</span></div>
+      <div class="row"><span class="idx">6</span><div><div class="t">Autonomous fine-tuning</div><div class="d">The gym and the LoRA pipeline are built; a Spark LoRA with a short prompt passes 45/46 held-out runs (44/46 untuned with the full prompt) and 61/62 on unseen families. <b>This week:</b> training data by reconstruction became a system with a scorecard and a self-check; short pieces pass, and two are installed as chats. The long film is the open case.</div></div><span class="pill" data-s="progress">In progress</span></div>
+    </div>
+    <div class="plans">
+      <h3>Reconstruction runs, by piece</h3>
+      <p class="sub">Each run is scored against the original video. Short pieces finish in 3–5 minutes; the 45-second film takes 1–3 hours.</p>
+      <div class="tally">
+        <div class="r"><b>Stat, 7 s</b><span class="ok">pass</span></div>
+        <div class="r"><b>Answer rank</b><span class="ok">pass</span></div>
+        <div class="r"><b>Push transition</b><span class="ok">pass</span></div>
+        <div class="r"><b>Logo outro</b><span>1 of 2 <span class="ok">pass</span></span></div>
+        <div class="r"><b>Film b2-l</b><span class="ok">pass</span></div>
+        <div class="r"><b>Film b1, b3–b14</b><span class="no">13 fail</span></div>
+        <div class="r"><b>Film b15-l</b><span class="live">running</span></div>
+      </div>
+      <h3 style="margin-top:16px">Plans on file</h3>
+      <ul>
+        <li><b>Compaction at the highest quality.</b> <code>packages/harness/src/compaction/README.md</code>, a scaffold with 55 tests, not wired yet. The end of the conversation stays word for word (up to 30% of the window, newest four pictures).</li>
+        <li><b>A <code>memory</code> command.</b> <code>docs/memory-command.md</code>: write, search and read by name and category. Not built.</li>
+        <li><b>A defaults extension.</b> A command that lets a model install models and engines and change other tools' defaults.</li>
+        <li><b>Computer use, what is left.</b> ROADMAP §5: hand checks of the Dock, ⌘-Tab and Spotlight; the model typing instead of writing files; apps that land on your screen at quit; then each idea on Windows and Linux.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============ PILLARS ============ -->
+  <section id="pillars">
+    <h2>The product today</h2>
+    <p class="sub">What each part of Bobble can do now, and what is still open in it.</p>
+    <div class="table pillars">
+      <div class="row"><div><div class="t">Chat and harness</div><span class="pill" data-s="done">Daily use</span></div><div class="d">The minimal prompt by default (about 2K characters), thinking capped on every step, idle unload, queued sends, background runs, child agents, projects. Claude Code and Codex run in the chat on Bobble's cards. This week: time stamps on slow results, a broken page's error reaches the model, <code>pwd</code> in words, memory waits in the tool call.</div></div>
+      <div class="row"><div><div class="t">Generation</div><span class="pill" data-s="done">One model per kind</span></div><div class="d">After the 11-27 sweep: pictures on Qwen-Image 2.1 (plus Turbo and FLUX.2 klein); video on LTX-2.5, with HyperFrames for motion graphics; speech on Qwen3-TTS (CustomVoice 0.6B voices) and MOSS-TTSD; music and sound on Stable Audio 3 small; 3D on TRELLIS.2 with an opt-in Hi3D refine, Pixal3D and Idol. The chat's 3D defaults to medium at 32 GB and up, low on 24 GB.</div></div>
+      <div class="row"><div><div class="t">Studios</div><span class="pill" data-s="partly">Editors to come</span></div><div class="d">Image, 3D Studio (generate, rig, retopo, texture, finish) and audio. Right-drag pans a 3D card. Studios as editors with click-to-comment are prototyped, not built.</div></div>
+      <div class="row"><div><div class="t">Quick panel</div><span class="pill" data-s="done">Rebuilt 10-09</span></div><div class="d">⌘; over any app: one field with window, area, screen, selection, clipboard, Finder and browser context, computer use and the command palette under +. Ready for your second try.</div></div>
+      <div class="row"><div><div class="t">Computer use</div><span class="pill" data-s="done">In the app</span></div><div class="d">Background control by app, windows made on an agent display, focus handed back in about 30 ms with every key you type arriving, an arrow tag and glow. Still open: the model's own choices (typing instead of writing a file) and hand checks.</div></div>
+      <div class="row"><div><div class="t">Connectors and tools</div><span class="pill" data-s="partly">Growing</span></div><div class="d">Connectors as CLI commands, Blender in one click, <code>godot</code>, <code>office</code>, <code>chart</code>, <code>math</code>, <code>svg</code>, dictation, Apple apps and Google (read only by default). Next: Unity, Photoshop, Resolve.</div></div>
+      <div class="row"><div><div class="t">Models</div><span class="pill" data-s="done">Working</span></div><div class="d">The Models page, a library on shelves in <code>~/Bobble/Models</code>, Manage Storage, the engine menu with calibration. Spark-X2.6 4B is the fast default, the 27B runs on Kapitsa, and models on the Linux box show in the picker under "On other computers".</div></div>
+      <div class="row"><div><div class="t">Design language</div><span class="pill" data-s="partly">Mostly wired</span></div><div class="d">Teal, Fraunces, hue tags, intro cards, the quick tour. The planet mark and loader are in; the new Dock icon waits on /ship. Left: the Made card, the toolbar, and tables and inline cards at the same level.</div></div>
+      <div class="row"><div><div class="t">Keeping the Mac well</div><span class="pill" data-s="done">Working</span></div><div class="d">Admission on measured peaks, the guardian, the memory guard, low-power pacing, the orphan reaper, a strict freeze guard, and one heavy job at a time behind a machine-wide lock that waits for AC. Open: the guardian stopping a job admission let in.</div></div>
+    </div>
+  </section>
+
+  <!-- ============ RECENT ============ -->
+  <section id="recent">
+    <h2>Recently done</h2>
+    <p class="sub">Newest first. "Installed" means it is in the app on this Mac; everything else is committed and waits for the next install.</p>
+    <div class="log">
+      <div class="e"><div class="when">2026-11-29</div><div class="what">The compare names the drawn shape that differs<span class="tag out">not installed</span></div><div class="det">Boxes in pixels of the film, at a stretch's peak and end: too big, moved, missing, extra or run together. 9 tests. <code>88b8ea5f</code></div></div>
+      <div class="e"><div class="when">2026-11-29</div><div class="what">A battery pause leaves the run's window open<span class="tag out">not installed</span></div><div class="det">The agent, tools, servers and probe stop; the window's own processes keep running. <code>93c45670</code></div></div>
+      <div class="e"><div class="when">2026-11-29</div><div class="what"><code>pwd</code> says what "." is<span class="tag out">not installed</span></div><div class="det">2,471 harness tests pass. <code>8d860ade</code></div></div>
+      <div class="e"><div class="when">2026-11-29</div><div class="what">Store clean-up, and nothing fetched again unasked<span class="tag out">not installed</span></div><div class="det">12 GB old Turbo build and 15.3 GB of orphaned store copies removed; a job that needs a removed file stops with what to do. <code>da76be6b</code></div></div>
+      <div class="e"><div class="when">2026-11-29</div><div class="what">A job waiting for memory tells the model<span class="tag out">not installed</span></div><div class="det">"Waiting for memory … starts by itself" in the tool call; a waiting command hands back as a background job. Headed on Spark 4B. <code>538462bc</code></div></div>
+      <div class="e"><div class="when">2026-11-29</div><div class="what">3D in the chat: whole models at 1024<span class="tag out">not installed</span></div><div class="det">TRELLIS.2's clean-up on the CPU, a token budget, medium by default at 32 GB. <code>ea4abd1b</code></div></div>
+      <div class="e"><div class="when">2026-11-29</div><div class="what">Hi3D without rings<span class="tag out">not installed</span></div><div class="det">A seal that floods the outside and keeps the inside solid. <code>e5044e51</code></div></div>
+      <div class="e"><div class="when">2026-11-29</div><div class="what">Admission reads real free memory and parks the chat model<span class="tag out">not installed</span></div><div class="det">Waits while a model loads; pictures and audio too. A 512 chain in 103 s with no pause beside an idle 9B. <code>17bf1e97</code> <code>26152b36</code> <code>4aa14bea</code></div></div>
+      <div class="e"><div class="when">2026-11-29</div><div class="what">Speech and dictation repaired after the shelf move<span class="tag out">not installed</span></div><div class="det">Eight broken repos fixed from the store with nothing downloaded; a clip dictated back exactly. <code>a66a6780</code></div></div>
+      <div class="e"><div class="when">2026-11-29</div><div class="what">Strata's "foreign reasoning" traced to the model<span class="tag out">tools</span></div><div class="det">0 leaks in 300 replies, text and pictures; the passage is in 221 of 3,704 of our own steps. <code>64131659</code> <code>0f73707e</code></div></div>
+      <div class="e"><div class="when">2026-11-28</div><div class="what">The generation queue<span class="tag out">not installed</span></div><div class="det">Hi3D refine on MLX, 3D admitted by measured peak, the voice isolator, built-in voices on CustomVoice 0.6B, Turbo with an 8-bit encoder. <code>35680099</code></div></div>
+      <div class="e"><div class="when">2026-11-28</div><div class="what">The freeze guard holds up<span class="tag out">dev tool</span></div><div class="det">No more test-app pauses, no flapping after a resume, survives lid-open. <code>f52e3a1f</code> <code>ad8ddce0</code> <code>fe08f3a6</code></div></div>
+      <div class="e"><div class="when">2026-11-28</div><div class="what">The film runs' driver and compare<span class="tag out">tools</span></div><div class="det">Darker or brighter there; the compare tied to the block-out; a lost page found again. <code>7625d396</code> <code>80b4a983</code> <code>0e9045a7</code></div></div>
+      <div class="e"><div class="when">2026-11-27</div><div class="what">Reconstruction as a system<span class="tag out">tools</span></div><div class="det">One command to a scorecard; WORSE and NEW stretches; thin lines and text checked. <code>9055a43e</code> <code>ad7d242c</code></div></div>
+      <div class="e"><div class="when">2026-11-27</div><div class="what">Your UI items D30–D40, and the installed build<span class="tag in">installed</span></div><div class="det">The ship of 11-27 morning, with the computer-use arrow tag. D41–D68 came after it.</div></div>
+      <div class="e"><div class="when">2026-11-26</div><div class="what">Time stamps and page errors reach the model<span class="tag in">installed</span></div><div class="det">The 9-second ad from 179 calls to 77. <code>2eb61cca</code></div></div>
+      <div class="e"><div class="when">2026-11-26</div><div class="what">Reconstructed chats installed<span class="tag in">installed</span></div><div class="det">The logo outro, the grid and the scale showcases, cleaned of everything the model was secretly shown. <code>6bc6b35e</code></div></div>
+      <div class="e"><div class="when">2026-11-26</div><div class="what">Apps Bobble drives never take your screen or your typing<span class="tag in">installed</span></div><div class="det">Windows made on the agent display; focus handed back in about 30 ms with every key arriving. <code>d42328c1</code> <code>8d6b0c2c</code> <code>18d2f0e0</code></div></div>
+      <div class="e"><div class="when">2026-11-25</div><div class="what">Codex in the chat; both agents on Bobble's cards<span class="tag in">installed</span></div><div class="det"><code>9c89a836</code></div></div>
+      <div class="e"><div class="when">2026-11-23</div><div class="what">Claude Code in the chat, one click<span class="tag in">installed</span></div><div class="det"><code>022947c6</code></div></div>
+    </div>
+  </section>
 
   <!-- ============ CORE IDEAS ============ -->
   <section id="ideas">
@@ -234,17 +431,17 @@
     <div class="cards">
       <div class="card"><span class="num">01</span><h3>Local, and only local</h3><p>No cloud model, no fallback, no bring-your-own-key, no hosted tier, even where local can't match frontier quality.</p><div class="how">Gaps are closed with local levers: harness reliability, renderers, MoE models, effort limits, local tool channels, LoRA on the Mac.</div></div>
       <div class="card"><span class="num">02</span><h3>Prompt pressure is a finished fix</h3><p>The system is non-deterministic. A well-aimed prompt that moves the odds beats task-specific machinery that narrows what the harness can do.</p><div class="how">Hard rules are reserved for the harness's own honesty: refuse unparseable writes, refuse commands that never return, keep paths in the workspace, report what is true.</div></div>
-      <div class="card"><span class="num">03</span><h3>Aim at the moment of action</h3><p>Measured on the 4B: a guideline line in the system prompt changed nothing. The same point made in a tool's result, at the moment of the call, worked.</p><div class="how">"Don't do X" goes in the tool's answer. The system prompt only says which tool to reach for. Re-run the same task to see whether a line moved the model.</div></div>
-      <div class="card"><span class="num">04</span><h3>Every role is an agent with tools</h3><p>Never a bare completion. Running bare, qwen overthinks: about 15,400-token turns, against about 1,300 inside a harness.</p><div class="how">The agent mesh: any role can talk to any peer. Robustness checks (import graph, verify) become tools that agents call, not gates.</div></div>
+      <div class="card"><span class="num">03</span><h3>Aim at the moment of action</h3><p>Measured on the 4B: a guideline line in the system prompt changed nothing. The same point made in a tool's result, at the moment of the call, worked.</p><div class="how">The film runs show it again: the model fixed what the compare named and ignored what it only hinted at.</div></div>
+      <div class="card"><span class="num">04</span><h3>Every role is an agent with tools</h3><p>Never a bare completion. Running bare, qwen overthinks: about 15,400-token turns, against about 1,300 inside a harness.</p><div class="how">The agent mesh: any role can talk to any peer. Robustness checks become tools that agents call, not gates.</div></div>
       <div class="card"><span class="num">05</span><h3>Per-step reliability is the lever</h3><p>A 30-step task where each step succeeds 95% of the time finishes 21% of the time. At 99% per step it finishes 74% of the time.</p><div class="how">Long tasks are won by making each step dependable: catch loops, recover empty replies, keep files true.</div></div>
-      <div class="card"><span class="num">06</span><h3>The corporation shape</h3><p>A hierarchy that grows with the task: the CEO holds the vision, managers write contracts, engineers build, specialists review.</p><div class="how">Scope sets the depth, memory sets the width, effort sets how much review. The hierarchy only runs at the top two efforts.</div></div>
-      <div class="card"><span class="num">07</span><h3>CLI over MCP, code over screenshots</h3><p>Models are trained on bash and <code>--help</code>. In bash-CLI mode the prompt prefix is 1,770 tokens instead of 8,185.</p><div class="how">Every connector is a command. Blender and Godot are driven through code, not by clicking screenshots.</div></div>
-      <div class="card"><span class="num">08</span><h3>The machine comes first</h3><p>A generation once froze your Mac. Now the guardian admits each job by its real memory footprint, and holds or sheds jobs before the machine suffers.</p><div class="how">Low power slows a job down instead of stopping it. Heavy workers run behind the pointer at QoS tiers 5/5.</div></div>
-      <div class="card"><span class="num">09</span><h3>Prefill is the number people feel</h3><p>The wait for the first token is what makes a chat feel slow or fast. Warming the prompt when a model is selected took turn-1 first token from 2,021 ms to 101 ms.</p><div class="how">No chat or harness change is done until its time to first token is logged and every re-prefill fixed.</div></div>
-      <div class="card"><span class="num">10</span><h3>No raw red errors</h3><p>Every failure is said in plain words with its fix as a button. Where the app can fix it itself, it does.</p><div class="how"><code>plainError</code>, turn-problem cards, held sends, amber toasts with actions.</div></div>
+      <div class="card"><span class="num">06</span><h3>The corporation shape</h3><p>A hierarchy that grows with the task: the CEO holds the vision, managers write contracts, engineers build, specialists review.</p><div class="how">Scope sets the depth, memory sets the width, effort sets how much review.</div></div>
+      <div class="card"><span class="num">07</span><h3>CLI over MCP, code over screenshots</h3><p>Models are trained on bash and <code>--help</code>. In bash-CLI mode the prompt prefix is 1,770 tokens instead of 8,185.</p><div class="how">Every connector is a command. Blender and Godot are driven through code.</div></div>
+      <div class="card"><span class="num">08</span><h3>The machine comes first</h3><p>A generation once froze your Mac. Now every job is admitted on its measured peak, and the guardian holds or sheds work before the machine suffers.</p><div class="how">One heavy job at a time, paused on battery with its window left open. Low power slows a job instead of stopping it.</div></div>
+      <div class="card"><span class="num">09</span><h3>Prefill is the number people feel</h3><p>Warming the prompt when a model is selected took turn-1 first token from 2,021 ms to 101 ms.</p><div class="how">No chat or harness change is done until its time to first token is logged and every re-prefill fixed.</div></div>
+      <div class="card"><span class="num">10</span><h3>No raw red errors</h3><p>Every failure is said in plain words with its fix as a button. Where the app can fix it itself, it does.</p><div class="how">A job missing a removed file says which model and what to do, and fetches nothing behind your back.</div></div>
       <div class="card"><span class="num">11</span><h3>Reference-quality UI, Bobble's own language</h3><p>Teal accent, Fraunces titles, Hugeicons at 1px, grounded shadows. No emoji anywhere. Never a hand-drawn brand logo.</p><div class="how">Components are built from reference specs on one shared core, so one fix lands everywhere.</div></div>
-      <div class="card"><span class="num">12</span><h3>Your attention is the scarce resource</h3><p>You judge only feel and first impressions. Everything an agent can verify, an agent verifies.</p><div class="how">Headless by default, reports with images, decisions batched for you below.</div></div>
-      <div class="card"><span class="num">13</span><h3>Keep it modular</h3><p>Every capability is a part that can be added, swapped or removed without reaching into another. Your words, 2026-10-09.</p><div class="how">Engines behind <code>baseUrl</code>, connectors as commands, generation features as modules, engine fixes as start-up patches, the quick panel as its own window, one shared UI core.</div></div>
+      <div class="card"><span class="num">12</span><h3>Your attention is the scarce resource</h3><p>You judge only feel and first impressions. Everything an agent can verify, an agent verifies.</p><div class="how">Teammate sessions each own an area; decisions are batched for you above.</div></div>
+      <div class="card"><span class="num">13</span><h3>Keep it modular</h3><p>Every capability is a part that can be added, swapped or removed without reaching into another. Your words, 2026-10-09.</p><div class="how">Engines behind <code>baseUrl</code>, connectors as commands, generation features as modules, one model per kind after the sweep.</div></div>
     </div>
   </section>
 
@@ -254,185 +451,39 @@
     <p class="sub">The real constraints we design inside, with the measured numbers and what we do about each one.</p>
     <div class="table limits">
       <div class="row head"><span>Limit</span><span>The number</span><span>What we do about it</span></div>
-      <div class="row"><span class="t">Memory</span><span class="d">M5 Pro, <b>24 GB unified</b>, shared by the chat model, the generation models and macOS. An image model listed at 4.3 GB actually uses about 19 GB at 1024².</span><span class="d">Jobs are admitted by real footprint (the drop in free memory). One heavy job at a time. The guardian parks idle models.</span></div>
-      <div class="row"><span class="t">The 27B's start-up</span><span class="d">First send waits <b>~122 s</b> from cold. Back from an idle unload in <b>~2 s</b> while its weights are cached; Enter at once from unloaded <b>~39 s</b>.</span><span class="d">Idle unload with load and prefill on the first keystroke: first token <b>0.6 s</b> if typing outlasts the load. No more parking between turns.</span></div>
-      <div class="row"><span class="t">Context window</span><span class="d"><b>128k</b> automatically for the 4Bs when memory is free, up to <b>~192k</b> by hand. Writing slows with depth: Spark 57 tok/s empty, 23 at 120k, 14 at 179k.</span><span class="d">Sized from the model file's real cost and the memory free at launch. Compaction is sized from the live window.</span></div>
-      <div class="row"><span class="t">Prompt prefix</span><span class="d"><b>~9,400 tokens</b> with tool schemas, an 11.5 s warm-up. <b>1,770</b> in bash-CLI mode.</span><span class="d">Bash-CLI mode, warm-up on model select, and a price kept per tool.</span></div>
-      <div class="row"><span class="t">One decode slot</span><span class="d">One conversation decodes at a time. The prompt cache reuses <b>92–99%</b> when a chat comes back, but it is a cliff: below ~1.5 GiB of cache, reuse drops to 0%.</span><span class="d">Never shrink <code>--cache-ram</code>. Keep background calls off the chat's slot: any call with a different prefix evicts it.</span></div>
-      <div class="row"><span class="t">Vision</span><span class="d">The vision projector loads on demand, which means a relaunch when a picture arrives.</span><span class="d">Text chats pay nothing for vision. When it isn't available, a held send offers to send without the picture.</span></div>
-      <div class="row"><span class="t">Apple GPU</span><span class="d">MPS refuses fp8, so <b>GGUF is the only quant path</b> for ComfyUI. MLX "fp32" matmul is off by ~8e-4. Background QoS (<code>-b</code>) means E-cores only, <b>12× slower</b>.</span><span class="d">GGUF text encoders, QoS tiers 5/5, and the Metal precision flag where it matters.</span></div>
-      <div class="row"><span class="t">Generation time</span><span class="d">Image <b>97 s</b> at 1024² (Qwen-Image 2.1). 3D <b>225 s</b> (TRELLIS 512, 82 s of that is loading). Video <b>521 s</b> (512², 49 frames). Music 6 s.</span><span class="d">Low power paces a job and never stops it. Step previews run only when they fit in memory.</span></div>
-      <div class="row"><span class="t">Small models</span><span class="d">The 4B is the default. Below 12B: Q8 by default, Q6 as the floor, never Q4. The 27B can spend its whole output budget thinking (20k characters).</span><span class="d">Quant policy in the catalog. A thinking cap is waiting on your decision.</span></div>
+      <div class="row"><span class="t">Memory</span><span class="d">M5 Pro, <b>24 GB unified</b>, shared by the chat model, the generation models and macOS. A 512 3D job's geometry peaks at <b>8.4 GB</b> (it was 19.3 before the trace); a 1024 job alone at about 12 GB.</span><span class="d">Admission on measured peaks, read from available memory rather than the pressure level; the chat model parks for room. One heavy job at a time.</span></div>
+      <div class="row"><span class="t">The 27B</span><span class="d">On Kapitsa by default since 11-07, about 3× llama.cpp, one slot, 16K. On llama.cpp the first send waits <b>~122 s</b> from cold.</span><span class="d">Idle unload with load and prefill on the first keystroke.</span></div>
+      <div class="row"><span class="t">Context window</span><span class="d"><b>128k</b> automatically for the 4Bs when memory is free, up to <b>~192k</b> by hand. Writing slows with depth: Spark 57 tok/s empty, 23 at 120k.</span><span class="d">Sized from the model file's real cost and the memory free at launch.</span></div>
+      <div class="row"><span class="t">Prompt prefix</span><span class="d">The minimal prompt: about <b>2K characters</b> plus four tools, a third of the full prompt's ~3.9K tokens. About 0.9K with the tuned model's short prompt.</span><span class="d">Full prompt one switch away; subagents and corp roles keep it.</span></div>
+      <div class="row"><span class="t">One decode slot</span><span class="d">The prompt cache reuses <b>92–99%</b> when a chat comes back, but below ~1.5 GiB of cache reuse drops to 0%.</span><span class="d">Never shrink <code>--cache-ram</code>; keep background calls off the chat's slot.</span></div>
+      <div class="row"><span class="t">Apple GPU</span><span class="d">MPS refuses fp8, so <b>GGUF is the only quant path</b> for ComfyUI. TRELLIS.2's own hole fill needs a CUDA library.</span><span class="d">GGUF encoders, QoS tiers, and the reference clean-up rewritten for the CPU.</span></div>
+      <div class="row"><span class="t">Generation time</span><span class="d">Picture <b>97 s</b> at 1024² (Turbo 37 s). 3D 512 in <b>91–114 s</b> beside a chat model. Video <b>521 s</b> (512², 49 frames). Music 6 s.</span><span class="d">Low power paces a job and never stops it.</span></div>
+      <div class="row"><span class="t">Small models</span><span class="d">The 4B is the default. Under 4B always Q8; a 4B no lighter than Q6.</span><span class="d">Quant policy in the catalog; thinking capped on every step.</span></div>
+      <div class="row"><span class="t">The training box</span><span class="d">Strata serves Flash-Next one request at a time, first in first out, shared with the RealTimeLLM project. A film run takes 1–3 hours of it.</span><span class="d">A priority file on the box during our runs; notices in its shared folder.</span></div>
+      <div class="row"><span class="t">Sleep and battery</span><span class="d">A closed lid stalls a run; a sleeping display fails every request to the box after eight minutes. On battery, heavy work pauses.</span><span class="d">Check power, lid and other servers before a heavy run; the window stays open while it waits.</span></div>
       <div class="row"><span class="t">Non-determinism</span><span class="d">Every fix changes the odds. Some failures always remain.</span><span class="d">Judge a change by re-running the same task, not by a single success.</span></div>
-      <div class="row"><span class="t">Hardware we can't test</span><span class="d">AMD, NVIDIA and Intel GPUs. Windows and Linux.</span><span class="d">Lemonade behind <code>baseUrl</code> (roadmap 2). A per-platform uv installer.</span></div>
-      <div class="row"><span class="t">The Hub</span><span class="d">A catalog repo can disappear. OmniSVG 1.1's GGUF is not on the Hub, so a fresh install can't fetch it.</span><span class="d">Offline-first uv launches and mirror support. The OmniSVG entry still needs a working source.</span></div>
-      <div class="row"><span class="t">Blender</span><span class="d">Its MCP add-on serves only while Blender's <b>Allow Online Access</b> is on.</span><span class="d">The connector's message names that first.</span></div>
-      <div class="row"><span class="t">Sleep</span><span class="d">With the lid closed, a headless run stalls (the Mac only DarkWakes). A sleeping display does the same to runs against the training box: every request fails after eight minutes.</span><span class="d">Check clamshell, keep-awake, battery and other model servers before any heavy run. The training gym holds caffeinate for itself.</span></div>
-    </div>
-  </section>
-
-  <!-- ============ ROADMAP ============ -->
-  <section id="roadmap">
-    <h2>The roadmap</h2>
-    <p class="sub">The order you set in <code>ROADMAP-LATEST.md</code>. Fine-tuning came last; you pulled the harness LoRA forward on 2026-11-15.</p>
-    <div class="table road">
-      <div class="row now"><span class="idx">1</span><div><div class="t">Corp harness</div><div class="d">Done only when <b>the full 3D-game prompt runs end to end, autonomously, without collapse</b>. That has never happened yet. 10-25: twelve hours of runs on Spark-X2.6 4B, seven harness defects fixed so far. Built: the agent mesh, phases 1 and 2a–c (every role a persistent agent, one CEO↔manager channel, gated to the top efforts), the preflight gate, submit verification. Open: phase 3 (emergent concurrency, injecting messages mid tool call, file attachments), coarser decomposition at xhigh/max, inter-agent Q&A with KV caching, and the acceptance run itself.</div></div><span class="pill" data-s="progress">In progress</span></div>
-      <div class="row"><span class="idx">2</span><div><div class="t">Lemonade (AMD) as a backend</div><div class="d">An alternative inference server behind the existing <code>baseUrl</code> seam: the fastest route to hardware we can't test.</div></div><span class="pill" data-s="todo">Not started</span></div>
-      <div class="row"><span class="idx">3</span><div><div class="t">Connectors with zero instructions</div><div class="d">Done so far: connectors are named in the prompt and shaped as CLI commands, with switches under + › Connectors, a demo card on every connector page, <b>Blender in one click</b> and <b>a <code>godot</code> command</b> (2026-10-22). Next: Unity, Photoshop and Resolve, and replayable demos on each connector page that end on real work from a good run (your 10-22 note).</div></div><span class="pill" data-s="partly">Partly</span></div>
-      <div class="row"><span class="idx">4</span><div><div class="t">Access from anywhere, universal hotkey UI</div><div class="d">The quick panel: ⌘; over any app, one field with everything else under +. Ask with the window, any window on screen (or Use it), a dragged area, the screen, selected text, the clipboard, Finder files or the browser page. Computer use on the app in front, a command palette, pinned and large modes, per-action hotkeys with conflict checks. Rebuilt after your try on 10-09 (no white flash, the answer as a card). Verified headless (76/76 and a frame-by-frame motion probe); click-through, dragging and ⌘; need your hands.</div></div><span class="pill" data-s="done">Built</span></div>
-      <div class="milestone">After step 4, the original vision of the project is fulfilled.</div>
-      <div class="row"><span class="idx">5</span><div><div class="t">Ubuntu and Windows, then clustering over Tailscale</div><div class="d">Groundwork only: a per-platform uv installer, and a Tailscale Devices backend (safe reads, adapter, pairing, tokens, trust) with no UI yet. Sized 10-25: about two weeks to a Linux build doing everything but driving the desktop, five to six with computer use (X11 first). <b>11-26:</b> every Mac computer-use idea is mapped to Windows and Linux in ROADMAP-LATEST §5 (an off-screen desktop or display, the focus guard, observe, loose app names, the measuring tools).</div></div><span class="pill" data-s="partly">Groundwork</span></div>
-      <div class="row"><span class="idx">6</span><div><div class="t">Autonomous fine-tuning</div><div class="d">Started 2026-11-16 (<code>tools/harness-train</code>, ROADMAP §6). A LoRA of Spark-X2.6 4B with a short prompt passes 45/46 held-out runs against 44/46 untuned with the full prompt, in 43% fewer steps, and 61/62 against 53/62 on families it never trained on. Next: measure long work, widen the bank (computer use, browser, Blender, longer work), slimmer tool schemas, a separate macOS user for the gym. Vision: the SparkVL encoder on the box needs more data.</div></div><span class="pill" data-s="progress">Started</span></div>
-    </div>
-    <div class="plans">
-      <h3>Plans on file</h3>
-      <p class="sub">Each is written out in the repo and pointed at from <code>ROADMAP-LATEST.md</code>.</p>
-      <ul>
-        <li><b>Compaction at the highest quality.</b> <code>packages/harness/src/compaction/README.md</code>, with a scaffold and 55 tests, not wired yet. It fires at a high-water mark and compacts once to a low-water mark: old tool outputs masked first, then one summary written as a cache hit. <b>The end of the conversation stays word for word</b>: as much as fits, up to 30% of the window (48K at most), cut at the nearest turn end, keeping only the newest four pictures (your rule, 11-25).</li>
-        <li><b>A <code>memory</code> command.</b> <code>docs/memory-command.md</code>. Write, search and read, by name and category (standing instruction, guideline, lesson, preference, other). Standing instructions and preferences are always in the prompt, capped at about 400 tokens, with the names of the rest; guidelines and lessons are fetched when needed. Not built.</li>
-        <li><b>A defaults extension.</b> ROADMAP-LATEST, under Connectors: a command that lets a model install models and engines and change other tools' defaults.</li>
-        <li><b>Computer use, what is left.</b> ROADMAP-LATEST §5, "Computer use: what is left" (11-26). On the Mac: hand checks of a real Dock click, ⌘-Tab and Spotlight; the model side (in two real runs the 4B wrote a file instead of typing into TextEdit, and without a picture described Godot from memory); apps Bobble opened land on your screen when Bobble quits (122 s in the second run); a matrix of app types × acts; clicks during the 30 ms steal; five more <code>NSScreen.main</code> uses to check; apps already open on your screen. Then a table of each idea on Windows and Linux.</li>
-        <li><b>Training data by reconstruction.</b> <code>tools/harness-train</code> (built 11-22): the teacher rebuilds a finished reference from its user message alone (greybox, pieces, look, edit) in our harness. Runs 2–6 never converged (73% and 26% matched, then cut off). Run 7 restarted on the fixed probe (a probe bug had cut earlier runs between steps) and is running.</li>
-      </ul>
-    </div>
-  </section>
-
-  <!-- ============ PILLARS ============ -->
-  <section id="pillars">
-    <h2>The product today</h2>
-    <p class="sub">What each part of Bobble can do now, and what is still open in it.</p>
-    <div class="table pillars">
-      <div class="row"><div><div class="t">Chat and harness</div><span class="pill" data-s="done">Daily use</span></div><div class="d">Thinking capped on every step, ending in words. Idle models unload after five minutes and load back on the first keystroke. Streaming, queued sends, per-chat state, background runs, child agents, projects, cooperative Stop. Since 10-08: a send that can't go out is held with the reason and a fix; a turn that doesn't finish gets a card with a fix button; tool chains are collapsed with picture thumbnails, a hover card and a lightbox. Still open: the reliability gaps below.</div></div>
-      <div class="row"><div><div class="t">Quick panel</div><span class="pill" data-s="done">Rebuilt 10-09</span></div><div class="d">⌘; over any app: one field that works at once, with every way to add context (window, area, screen, selection, clipboard, Finder, browser), computer use on the app in front, the command palette and recent threads under +. The answer is a card under the field in the chat's own style. A transparent window with CSS motion, so nothing flashes white. Installed; ready for your second try.</div></div>
-      <div class="row"><div><div class="t">Onboarding</div><span class="pill" data-s="done">Redone 10-09</span></div><div class="d">Four pages that hold still: welcome, look, how hands-on (guidance and computer use), get running. One "Download and finish" with the real size starts the engine and the 4B in the background; "Skip for now" lands on an empty chat that offers the same download in one click. Fraunces titles, plain words, one model.</div></div>
-      <div class="row"><div><div class="t">Visual quality</div><span class="pill" data-s="partly">Pinned 09-24</span></div><div class="d"><b>Checked 10-23</b> across three fast models: the pipeline's layouts, charts and motion cards are good; drawings, workbooks and overflowing deck text are weak; 3D untested (weights missing). <b>Done:</b> maths pages that play themselves (the <code>math</code> extension); SVG (OmniSVG pictures plus VFIG figures); inline charts in twelve looks; office renderers fixed. <b>Partly:</b> HyperFrames animations; widgets (built, never run by the model). <b>Not started:</b> websites and UI screens, 3D for games, mixes (a deck with diagrams, data and images), Ming design models, and one generation of each kind we're proud of.</div></div>
-      <div class="row"><div><div class="t">Studios</div><span class="pill" data-s="partly">Editors to come</span></div><div class="d">Image (Qwen-Image 2.1 by default), 3D Studio (generate, rig, retopo, texture, Finish in Grey, Color or PBR), audio. Studios as editors with click-to-comment are prototyped; image editor A is redrawn with the chat composer as its input and one "Picture settings" chip. Not built in the app yet.</div></div>
-      <div class="row"><div><div class="t">Connectors and tools</div><span class="pill" data-s="partly">Growing</span></div><div class="d">Connectors as CLI commands, Blender in one click, the <code>godot</code> command, <code>office</code>, <code>chart</code>, <code>math</code>, <code>svg</code>, the dictation module, and computer use (background, by app, with an app chooser). Google reads the accounts on this Mac and lists them on its page; Apple apps stay as you set them. Next: Unity, Photoshop and Resolve, and demos that end on real work (roadmap 3).</div></div>
-      <div class="row"><div><div class="t">Models</div><span class="pill" data-s="done">Working</span></div><div class="d">The Models page (This Mac, Filters, Recommended, Hub), a library in <code>~/Bobble/Models</code>, Manage Storage, the engine menu (llama.cpp, MLX) with calibration and a Low power switch, onboarding presets, and the quick model menu. Spark-X2.6 4B is the fast default; a drafter on disk is used without calibrating; <code>tools/speed-bench</code> measures any model's quants and speed-ups.</div></div>
-      <div class="row"><div><div class="t">Design language</div><span class="pill" data-s="partly">Mostly wired</span></div><div class="d">Wired on 10-08: teal, Fraunces, hue tags, intro cards, the pop-out, the quick tour, Try-it demos. The five prototypes are redrawn in it. Still to do: the Made card, the toolbar, and tables, office documents and inline cards brought to the same level.</div></div>
-      <div class="row"><div><div class="t">Keeping the Mac well</div><span class="pill" data-s="done">Working</span></div><div class="d">The guardian, the memory guard (pause, resume, terminate), low-power pacing, the orphan-server reaper, the stream-stall watchdog, a stable signing identity so computer-use permission survives updates.</div></div>
-      <div class="row"><div><div class="t">The 09-23 big-push tracks</div><span class="pill" data-s="partly">Mixed</span></div><div class="d"><b>Training UI:</b> parity study with Unsloth Studio done (133 rows), prototypes not built. <b>Tailscale Devices:</b> backend merged, no UI. <b>Linux and Windows:</b> installer only. <b>Hindsight memory, bobble help, workflows:</b> prototypes only. <b>Ming:</b> an engine spike. <b>Harness LoRA:</b> plan only.</div></div>
-    </div>
-  </section>
-
-  <!-- ============ WAITING ============ -->
-  <section id="waiting">
-    <h2>Waiting on you</h2>
-    <p class="sub">Decisions only you can make. Nothing else is blocked on you.</p>
-    <div class="table decide">
-      <div class="row head"><span>Decision</span><span>Options</span><span>Since</span></div>
-      <div class="row" hidden><span class="t">Install Codex, for Codex in the chat</span><span class="d">Claude Code already runs in Bobble's chat with one click. Codex gets the same bridge once it is on this Mac to test against: <code>npm install -g @openai/codex</code> (a download from npm). Yes installs it and builds and verifies the Codex bridge.</span><span class="d">11-25</span></div>
-      <div class="row"><span class="t">The image-generation animation</span><span class="d">You asked for a rework on 11-21 without saying what to change. What bothers you in it: the shape, the motion, the timing, how it hands over to the finished picture?</span><span class="d">11-21</span></div>
-      <div class="row"><span class="t">Fetch the motion font pack?</span><span class="d">The ten Google Fonts families HyperFrames' blocks name (Inter, Lato, Space Mono, JetBrains Mono, Bebas Neue, DM Sans and four more), a few MB, fetched once at install. Without it those blocks render in the Mac's fonts; with it no render asks the network for anything.</span><span class="d">10-25</span></div>
-      <div class="row"><span class="t">Where the motion module's Chrome and FFmpeg come from</span><span class="d">For an install button: Chrome's headless shell from Google's Chrome for Testing, and FFmpeg from a static build or Homebrew. This Mac uses Puppeteer's copy and Homebrew's.</span><span class="d">10-25</span></div>
-      <div class="row"><span class="t">Disk for Bolt E4B's vision</span><span class="d">Its BF16 release (15.9 GB) carries the vision tower its GGUF lacks; converting it to a projector needs ~16 GB more than the 19 GB free.</span><span class="d">10-25</span></div>
-      <div class="row"><span class="t">The 3D weights, for a 3D run</span><span class="d">The default 3D model is missing 8.5 GB of weights (Comfy-Org/TRELLIS.2 on Hugging Face). Yes downloads them and runs the 3D test on Spark.</span><span class="d">10-23</span></div>
-      <div class="row"><span class="t">A Google round-trip test</span><span class="d">Upload one of our sample files as a Doc, Sheet and Slides deck, export them back and compare. It puts three files in your Drive.</span><span class="d">10-23</span></div>
-      <div class="row"><span class="t">6-bit by default for the fast models?</span><span class="d">About 21% faster for Spark and Nanbeige with almost no drift from 8-bit, within the 6-bit floor. The files would be made on this Mac from the 8-bit ones, with no download.</span><span class="d">10-23</span></div>
-      <div class="row"><span class="t">The quick panel's D′?</span><span class="d">A stays shipped. D′ puts the app and Commands ⌘K inside the bar and drops A's ledge when ⌘K opens; the side-by-side is above.</span><span class="d">10-17</span></div>
-      <div class="row"><span class="t">Push, and the bench agent's loop fixes</span><span class="d">The branch is well ahead of main. Three harness commits from the 10-19 bench agent (five causes of file-write loops) are still in their own worktree.</span><span class="d">10-21</span></div>
-      <div class="row"><span class="t">CI</span><span class="d">Needs a push to the public GitHub repo</span><span class="d">09-23</span></div>
-      <div class="row"><span class="t">Bonsai as the default 27B? Qwen-Image Turbo as the image default?</span><span class="d">Both are now in the app and recommended. Bonsai: 7.2 GB against Q3's 13, 25 tok/s against 16, the same tool scores; still to run a long agent task. Turbo: 37 s against 97 s, 6.5 GB against 7.4, exact text where the default garbled it. Each is a one-line switch.</span><span class="d">10-16</span></div>
-      <div class="row"><span class="t">Which neutral palette?</span><span class="d">Today, Linen (warm paper, soft charcoal dark), Tidepool (greys tinted by the teal) or Graphite (true neutral); the sheets are above. Today stays until you pick; any of them is one token set. Still open from 10-14: name the model in the composer instead of "Balanced", sentence-case rail labels, two Overview cards instead of five.</span><span class="d">10-17</span></div>
-      <div class="row"><span class="t">Try the rebuilt quick panel</span><span class="d">⌘; over any app. Only a person can judge the feel, click-through on the empty part, dragging by the field's edge, captures and full-screen apps.</span><span class="d">10-09</span></div>
-    </div>
-    <p class="sub" style="margin-top:12px">Decided 10-09: no parking between turns (idle unload instead), thinking capped with an end message, Blender may be touched (verified), "Got it" stays, deep research is the plan card docked above the input, image editor A with a new input bar. Later: rewrite the history, fix all twelve onboarding points, apply the design opinions to the prototypes.</p>
-  </section>
-
-  <!-- ============ GAPS ============ -->
-  <section id="gaps">
-    <h2>Open gaps</h2>
-    <p class="sub">What still fails or feels wrong. The reliability gaps matter most to the corp harness.</p>
-    <div class="split">
-      <div class="list">
-        <h3>Reliability gaps (8)</h3>
-        <ul>
-          <li><span class="x">A 2B looped for 26 minutes with no identical calls. The loop guard needs a wall-clock "no progress" budget.</span></li>
-                    <li><span class="x">The 27B's first send waits ~122 s on "starting up".</span></li>
-          <li><span class="x">Compaction summarizes nothing on a small window and still costs a model call.</span></li>
-          <li><span class="x">"Thought for 1m 28s" shown over ~20 minutes of thinking.</span></li>
-          <li><span class="x">The renderer page was replaced mid-turn under swap (10–13% memory free).</span></li>
-          <li><span class="x">An inline maths page isn't rebuilt after an app restart.</span></li>
-          <li><span class="x">The 4B writes research into <code>notes.md</code> instead of answering (3 of 4 runs).</span></li>
-          <li><span class="x">"What time is it" sometimes runs <code>date</code> instead of the connector.</span></li>
-        </ul>
-      </div>
-      <div class="list">
-        <h3>Smaller known bugs (8)</h3>
-        <ul>
-          <li><span class="x">Quitting Bobble with a model loaded took 83 s, and the quit request by app id never reaches it.</span></li>
-          <li><span class="x">The office chip flickers (1 of 15 probe runs).</span></li>
-          <li><span class="x">Image-to-image edits come out too subtle.</span></li>
-          <li><span class="x">A finished card remounts into the chain when the next tool starts.</span></li>
-          <li><span class="x">A picture embedded in a reply shows twice.</span></li>
-          <li><span class="x">⌘Z into a turn that is already answering keeps the partial reply.</span></li>
-          <li><span class="x">A message with only a picture can't be rewound.</span></li>
-          <li><span class="x">Ladle build in the bundle (excluded, unconfirmed).</span></li>
-        </ul>
-      </div>
+      <div class="row"><span class="t">Hardware we can't test</span><span class="d">AMD, NVIDIA and Intel GPUs on the Mac side; Windows.</span><span class="d">Lemonade behind <code>baseUrl</code> (roadmap 2); the Linux box for Linux.</span></div>
+      <div class="row"><span class="t">The Hub</span><span class="d">A catalog repo can disappear; shared-blob links break when a repo moves.</span><span class="d">Offline-first uv launches, mirror support, downloads without shared blobs.</span></div>
     </div>
   </section>
 
   <!-- ============ WATCH ============ -->
   <section id="watch">
     <h2>Ideas and watch items</h2>
-    <p class="sub">From the strategy talks: things to build when their turn comes, and outside work to keep an eye on.</p>
+    <p class="sub">Things to build when their turn comes, and outside work to keep an eye on.</p>
     <div class="table ideas">
       <div class="row head"><span>Idea</span><span>Where it stands</span><span></span></div>
-      <div class="row"><span class="t">One model, one engine, made fast on the Mac</span><span class="d">An inference engine hyper-optimized for a single model, as NInfer is for a 5090. Wait for Qwen4 27B (announced; hoped to bring the attention upgrades and native drafters) and start the day it lands. Qwen3.8 27B at Q4 is the fallback: likely better than the 4B across the board if it can be made fast enough.</span><span class="pill" data-s="watch">Pinned</span></div>
-      <div class="row"><span class="t">Orqo Hype v1</span><span class="d">A 7B that writes only HyperFrames compositions. Tested 10-25: staged, 12 of 12 render and half the guided ones are presentable; the bare brief gives nothing. A candidate <code>motion compose</code> path, not a default.</span><span class="pill" data-s="watch">Tested</span></div>
-      <div class="row"><span class="t">MOSS-Image</span><span class="d">A new image model you dropped in (10-17). Noted to poke at later; nothing tested yet.</span><span class="pill" data-s="watch">Watch</span></div>
-      <div class="row"><span class="t">Idol (image to 3D splat)</span><span class="d">One picture to a 3D Gaussian splat in seconds on a big GPU; Apache-2.0, with a 5-step Turbo. The app's ComfyUI already has its nodes and there is a 3.34 GB ungated repack. A splat, not a mesh, so a fast preview before TRELLIS rather than a replacement. Not downloaded.</span><span class="pill" data-s="todo">Next to test</span></div>
-      <div class="row"><span class="t">Vimoo-1.0-Lite (video)</span><span class="d">A 9.5B text- and image-to-video model, Apache-2.0, with an official MLX port. Its own eval puts it above LTX-2.5 overall, below on motion; silent. BF16 only (19.3 GB transformer, ~42 GB to fetch), so it needs an MLX quantization to fit 24 GB.</span><span class="pill" data-s="watch">Watch</span></div>
-      <div class="row"><span class="t">SparseRead (reading big files)</span><span class="d">A gate plus readers that hand the model cited passages instead of a whole file. Pure Python, no model, nothing sent. Its Pi extension adds six tools and targets a newer pi; the idea fits behind our own read, where one full read can be ~13K tokens.</span><span class="pill" data-s="todo">Idea</span></div>
-      <div class="row"><span class="t">mlx-serve (MLX engine)</span><span class="d">A Zig server with 8-bit MLX builds of TRELLIS.2, Hunyuan3D-2.1, Pixal3D, Idol, LTX-2.5 and MiniMax-H3. Third-party: read its code and ask before running it.</span><span class="pill" data-s="watch">Watch</span></div>
-      <div class="row"><span class="t">Two image models</span><span class="d">Support and suggest SenseNova-U1.5-8B-MoT and Qwen-Image-2.1-Turbo.</span><span class="pill" data-s="todo">Pinned</span></div>
-      <div class="row"><span class="t">Godot through code</span><span class="d">The Blender command is the model for it (UE5 doesn't fit in 24 GB). A Godot connector isn't started.</span><span class="pill" data-s="todo">Idea</span></div>
-      <div class="row"><span class="t">Hot-swapping LoRAs</span><span class="d">llama.cpp loads adapters at launch and switches between them per request. Not built.</span><span class="pill" data-s="todo">Idea</span></div>
-      <div class="row"><span class="t">Semantic search over long video</span><span class="d">Embed a 2-hour film with a multimodal embedding model (embeddinggemma2) and search it, instead of tokenizing it.</span><span class="pill" data-s="todo">Idea</span></div>
-      <div class="row"><span class="t">d1 decision models</span><span class="d">d1-3B untuned: grid zoom 9 of 20, directional moves 0 of 20. Tuning not started. d1-omni-600M (audio-visual) noted for later.</span><span class="pill" data-s="partly">Tested</span></div>
-      <div class="row"><span class="t">Memory via Hindsight</span><span class="d">You called it "a good pick". There is a Memory prototype in the gallery.</span><span class="pill" data-s="partly">Prototype</span></div>
-      <div class="row"><span class="t">Context Language Models (arXiv 2609.37725)</span><span class="d">The model edits its own context as a file. Suffix Cache Reuse keeps the KV cache valid after edits. Zero-shot works on Qwen3.6-27B, weaker on 9B without RL. Could ease our memory and window limits.</span><span class="pill" data-s="watch">Watch</span></div>
-      <div class="row"><span class="t">Nemotron-3.5-Bolt-E4B</span><span class="d">NVIDIA's post-train of Gemma 4 E4B: Q4_K_M 6.18 GB, a DFlash drafter of its own, 64K window. Noted 10-23, not downloaded.</span><span class="pill" data-s="watch">Watch</span></div>
-      <div class="row"><span class="t">Kapitsa engine</span><span class="d">An Apache-2.0 C++ engine with tree speculative decoding (KFlash); claims Qwen3.5 4B at 201 tok/s on an M4 Pro. Third-party: read its code and ask you before running it.</span><span class="pill" data-s="watch">Watch</span></div>
-      <div class="row"><span class="t">Visual grounding models</span><span class="d">Xiaomi Lens 0, Falcon Perception, LocateAnything, WeVisOne-VL-4B: for finding things on screen (computer use). Watch only, as you asked.</span><span class="pill" data-s="watch">Watch</span></div>
-      <div class="row"><span class="t">Dory at 2 loops</span><span class="d">42 tok/s with little drift from its 4. A second bake-off at 2 loops, and a loop setting, if it holds up.</span><span class="pill" data-s="todo">Idea</span></div>
-      <div class="row"><span class="t">Sublinear attention, 5–10× faster decoding</span><span class="d">Expected in the next Qwen and Gemma releases (DeepSeek-style attention). It could give us a much better base model by the end of the year.</span><span class="pill" data-s="watch">Watch</span></div>
-    </div>
-  </section>
-
-  <!-- ============ RECENT ============ -->
-  <section id="recent">
-    <h2>Recently done</h2>
-    <p class="sub">Each item below is verified on screen by a probe, merged to main and installed.</p>
-    <div class="log">
-      <div class="e"><div class="when">2026-11-26</div><div class="what">Apps Bobble drives never take your screen or your typing</div><div class="det">Windows are created on the agent display (0 ms on your screen). An app that grabs focus is handed back in about 30 ms, with every key you typed arriving (Godot: 300+ ms and 26 lost keys before). Your own ⌘-Tab brings the app to you. "Godot Engine" opens Godot. <code>d42328c1</code> <code>8d6b0c2c</code> <code>18d2f0e0</code></div></div>
-      <div class="e"><div class="when">2026-11-25</div><div class="what">Codex in the chat; both agents on Bobble's cards</div><div class="det">app-server protocol, a Responses translator, approvals and questions as cards. <code>9c89a836</code></div></div>
-      <div class="e"><div class="when">2026-11-25</div><div class="what">Working reply GPU 67% → 40%</div><div class="det">Animated parts on their own layers. <code>5165ad7f</code></div></div>
-      <div class="e"><div class="when">2026-11-25</div><div class="what">Strict freeze guard</div><div class="det">Pause at the first sign of lag, kill if worse; agent workloads only. <code>1b2f8a55</code></div></div>
-      <div class="e"><div class="when">2026-11-25</div><div class="what">A freeze leaves a record</div><div class="det">Main stalls, the window's long tasks, hung renderers and dead GPU processes, each with the memory picture. <code>babf0b8d</code></div></div>
-      <div class="e"><div class="when">2026-11-25</div><div class="what">A chat keeps its folder</div><div class="det">A second session file follows its lineage to the chat's folder instead of an empty "-2". <code>babf0b8d</code></div></div>
-      <div class="e"><div class="when">2026-11-23</div><div class="what">Claude Code in the chat, one click</div><div class="det">A bridge that speaks pi's commands and events; headed check on Flash-Next. <code>022947c6</code></div></div>
-      <div class="e"><div class="when">2026-11-23</div><div class="what">Session stopped, Resume, auto-resume</div><div class="det">One card, the agent path, the chat's model started on resume. <code>dda076d9</code> <code>022947c6</code></div></div>
-      <div class="e"><div class="when">2026-10-11</div><div class="what">"What is this?" beside every permission; Google annotated</div><div class="det">The local model explains one request from its facts; sketches of Google's pages with arrows. <code>73c1fa90</code></div></div>
-      <div class="e"><div class="when">2026-10-11</div><div class="what">The quick panel at the bottom of the screen</div><div class="det">The answer grows up from the field, as in the chat. <code>831ac73a</code></div></div>
-      <div class="e"><div class="when">2026-10-11</div><div class="what">Messages and Gmail read only by default</div><div class="det">Strict: no send command at all while on; Gmail asks Google only to read. <code>eabf94ac</code></div></div>
-      <div class="e"><div class="when">2026-10-11</div><div class="what">The composer's buttons, and the panel as the composer</div><div class="det">Stop is the send disc with a solid square; the quick panel takes the composer's anatomy and ledge. <code>2ef677c3</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">Every window pickable, a spring in, no ✕</div><div class="det">Every window on screen outlined and named, with Use; a 460 ms spring in, a shrink out. 76/76. <code>22898628</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">The quick panel rebuilt after your try</div><div class="det">Transparent window, CSS motion, one field with everything else under +, the answer as a card in the chat's style, ⌘; to summon. 74/74 and a motion probe. <code>2493563f</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">The bash reviewer lets a download through</div><div class="det">The other session's fix: the 27B's flags on download-only commands went from 9 of 12 to 0, and dangerous commands are still all caught. <code>81b30c5e</code> <code>7c77d097</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">Apple apps and Google Workspace connectors</div><div class="det">Both opt-in and offered at onboarding; Notes, readable iMessages, Google over its own APIs with your key. Every send asks. <code>7e73143b</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">The quick panel decluttered</div><div class="det">One context row, keys on ⌘, a thread that fits its answer, four header tools. 69/69. <code>903a8c2a</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">The 27B at Q4 on dflash-mlx</div><div class="det">37–39 tok/s isolated with a 4-bit drafter, fitted automatically on a full Mac. <code>8ce7c7e1</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">Harness fixes from the FLIP test</div><div class="det">Dropped streams, failures said in words, folder listings for repeated misses, trim markers refused, downloads let through. <code>5b0cc4de</code> <code>dff5536d</code> <code>727e691d</code> <code>e2190c52</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">Onboarding redone</div><div class="det">Four pages, a footer and head that never move, one download in the background, and the first model one click from the empty chat. Look probe in light and dark, the functional probe, and 3,789 unit tests. <code>91d6bf79</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">History without personal details</div><div class="det">Two filter-repo passes over 1,708 commits; every object scanned clean; 6.5 GB to 381 MB; force-pushed to GitHub. The repo has its own neutral git identity.</div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">No Electron ghosts in the Dock</div><div class="det">99 cleared. Dev Electron is an agent app from install, and a killed probe takes its app with it. <code>fdc31157</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">The quick panel</div><div class="det">Roadmap step 4, built by a subagent, reviewed, rebased and merged. Its input wakes an unloaded model. 63/63 headless checks. <code>5f61926a</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">Idle unload, and the guard keeps a model in use</div><div class="det">Five minutes without input unloads. The first keystroke loads the model back and re-reads the conversation, so the 27B's first token comes 0.6 s after Enter. The composer's prime now works on rapid-mlx. <code>0b4c361c</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">Thinking capped, ending in words</div><div class="det">The budget is sized to the window and always ends with the message; on rapid-mlx through a start-up patch, tool turns included. <code>17fe7e49</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">A model builds a Blender scene</div><div class="det">The 27B made a plane, a red cube, a blue sphere, a sun and a camera in 10 commands, checked against Blender's own object list. <code>f3ccd07d</code></div></div>
-      <div class="e"><div class="when">2026-10-09</div><div class="what">No personal details in the repo</div><div class="det">About 1,300 files, three re-signed engine wheels, 125 painted-over screenshots, test fixtures made generic. <code>5556b7a1</code></div></div>
+      <div class="row"><span class="t">One model, one engine, made fast on the Mac</span><span class="d">Wait for Qwen4 27B and start the day it lands. Qwen3.8 27B at Q4 is the fallback.</span><span class="pill" data-s="watch">Pinned</span></div>
+      <div class="row"><span class="t">Inkling-2-Mini</span><span class="d">On the box: 134/176 tok/s, vision and tool calls work. Fast mode takes half the time of base on a motion graphic and checks its work less. It built a game's 3D assets headed this week.</span><span class="pill" data-s="partly">Tested</span></div>
+      <div class="row"><span class="t">CCORE Web Coder 4B</span><span class="d">Strong landing pages, unreliable elsewhere, can't drive tools. Shelved 11-29.</span><span class="pill" data-s="todo">Shelved</span></div>
+      <div class="row"><span class="t">Orqo Hype v1</span><span class="d">A 7B that writes only HyperFrames. Staged, 12 of 12 render and half are presentable. A candidate <code>motion compose</code> path.</span><span class="pill" data-s="watch">Tested</span></div>
+      <div class="row"><span class="t">Vimoo-1.0-Lite (video)</span><span class="d">9.5B, Apache-2.0, an MLX port; above LTX-2.5 overall by its own eval. BF16 only, so it needs a quantization to fit 24 GB.</span><span class="pill" data-s="watch">Watch</span></div>
+      <div class="row"><span class="t">SparseRead and the reading layer</span><span class="d">Cited passages instead of whole files. Our own reading layer (outline and matching passages behind <code>read</code>) is built; SparseRead stays an idea.</span><span class="pill" data-s="partly">Partly</span></div>
+      <div class="row"><span class="t">mlx-serve (MLX engine)</span><span class="d">8-bit MLX builds of TRELLIS.2, Hunyuan3D-2.1, Pixal3D, Idol and LTX-2.5. Third-party: read its code and ask before running it.</span><span class="pill" data-s="watch">Watch</span></div>
+      <div class="row"><span class="t">Hot-swapping LoRAs</span><span class="d">llama.cpp loads adapters at launch and switches per request. Useful once the harness LoRA ships.</span><span class="pill" data-s="todo">Idea</span></div>
+      <div class="row"><span class="t">d1 decision models</span><span class="d">d1-2B runs idle in the app; d1-3B untuned scored 9 of 20 on grid zoom. Tuning not started; an injection-detector tune is an idea.</span><span class="pill" data-s="partly">Tested</span></div>
+      <div class="row"><span class="t">Context Language Models</span><span class="d">The model edits its own context as a file, with the KV cache kept valid. Could ease our memory and window limits.</span><span class="pill" data-s="watch">Watch</span></div>
+      <div class="row"><span class="t">Sublinear attention</span><span class="d">Expected in the next Qwen and Gemma releases, 5–10× faster decoding. Qwen3.8's latent-attention retrofit is vLLM-only for now.</span><span class="pill" data-s="watch">Watch</span></div>
     </div>
   </section>
 
@@ -441,19 +492,19 @@
     <h2>How we work</h2>
     <p class="sub">The standing agreements. All of them are in force.</p>
     <ul class="rules">
-      <li><b>Headless by default.</b> I never take your screen or focus. Probes run unseen.</li>
+      <li><b>Local only.</b> No cloud inference, fallback or hosted tier, ever.</li>
+      <li><b>One heavy thing at a time</b>, behind the machine-wide lock, with the strict freeze guard always on.</li>
+      <li><b>Model runs are headed</b>, with vision on. Everything else runs unseen.</li>
       <li><b>Reproduce, fix, reproduce again, look.</b> Before and after images in every report.</li>
-      <li><b>Report only when done</b>, with images. No "next step" handed back to you.</li>
-      <li><b>This summary at the end of every task</b>, plus a STATUS table each time it is updated.</li>
-      <li><b>Install after milestones.</b> Bobble is quit gracefully, never killed.</li>
+      <li><b>Report only when done</b>, with images.</li>
+      <li><b>STATUS and this page refreshed</b> at the end of every task.</li>
       <li><b>Prefill logged</b> for every chat or harness change.</li>
-      <li><b>Your benchmark prompts, word for word.</b> I never invent a brief.</li>
-      <li><b>No time limit</b> unless you set one.</li>
-      <li><b>Never touch your settings file or pasteboard</b> from a probe. Never print the HF token.</li>
-      <li><b>Your open Blender scene</b> is changed only with your OK.</li>
-      <li><b>A branch is not done until it is on main.</b></li>
-      <li><b>No personal details in the repo.</b> "The user" (they), generic paths and hosts, no session traces.</li>
-      <li><b>Don't stop for "context".</b> Long tasks keep going.</li>
+      <li><b>Your benchmark prompts, word for word.</b> No invented briefs.</li>
+      <li><b>Quit Bobble before an install</b>, never kill it.</li>
+      <li><b>Security scan before every commit</b>; no personal details in the repo.</li>
+      <li><b>Never push without your OK</b>; deletions only with your yes.</li>
+      <li><b>Never print a key</b> or touch your settings file or pasteboard from a probe.</li>
+      <li><b>No time limit</b> unless you set one, and no stopping for "context".</li>
     </ul>
   </section>
 
@@ -465,26 +516,24 @@
       <div class="list">
         <h3>State</h3>
         <ul>
-          <li><span class="x">main</span><span class="w"><code>8aaa5454</code>, the same as GitHub's main</span></li>
-          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w"><code>71b68c50</code> and this update, 195 commits ahead of main (a push waits on your OK)</span></li>
-          <li><span class="x">Branch <code>claude/goofy-fermi-c3cf42</code>: the reviewer download fix</span><span class="w">merged; safe to drop</span></li>
-          <li><span class="x">Installed build</span><span class="w"><code>fac1f903</code> (Spark default, the Google page, snappy motion, low power switch); <code>f897c8c5</code> not yet</span></li>
-          <li><span class="x">Lint, typecheck, unit suites</span><span class="w">clean</span></li>
+          <li><span class="x">main</span><span class="w"><code>8aaa5454</code>, the same as GitHub's</span></li>
+          <li><span class="x">Working branch <code>fix/chat-area-polish</code></span><span class="w"><code>c2973636</code>, 584 ahead of main</span></li>
+          <li><span class="x">Installed build</span><span class="w">11-27 morning; the next install waits for b15-l to end</span></li>
+          <li><span class="x">Merged this week</span><span class="w">model sweep, generation queue, 3D quality, memory waits, store guard</span></li>
+          <li><span class="x">Tests on the last merges</span><span class="w">harness 2,471 · storage and generation 496 · lock 27 · compare 9</span></li>
         </ul>
       </div>
       <div class="list">
-        <h3>Branches to check before dropping</h3>
+        <h3>Loose ends</h3>
         <ul>
-          <li><span class="x"><code>claude/practical-dhawan-bf1d62</code>: the 09-17 code-block frame (later work may supersede it)</span></li>
-          <li><span class="x"><code>claude/loving-driscoll-74b4e8</code>: fixed differently on main</span></li>
-          <li><span class="x"><code>push/vq-office-w1</code>, <code>push/w0-b</code>, <code>push/wf-00b</code>, <code>bench/bench-1</code>: unverified work in progress from 09-23</span></li>
-          <li><span class="x">Four agent branches whose fixes are already on main in another form: safe to drop. The quick-panel branch is merged.</span></li>
+          <li><span class="x"><code>ccore-design-subagent</code>: one commit, shelved with the model</span></li>
+          <li><span class="x">The Dock icon's final files are untracked until it ships</span></li>
+          <li><span class="x">UI items D69–D70 are written but not committed</span></li>
+          <li><span class="x"><code>claude/practical-dhawan-bf1d62</code>, <code>claude/loving-driscoll-74b4e8</code>, <code>push/*</code> and <code>bench/bench-1</code> from September: check before dropping</span></li>
         </ul>
       </div>
     </div>
   </section>
 
-  <footer>Built from STATUS.md, ROADMAP-LATEST.md and our notes. Republished to this same link after every task.</footer>
+  <footer>Built from STATUS.md, ROADMAP-LATEST.md and the teammates' check-ins. Republished to this same link after every task.</footer>
 </div>
-
-</body></html>
