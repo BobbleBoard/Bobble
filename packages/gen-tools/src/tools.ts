@@ -197,7 +197,25 @@ function resolveVideoModelId(explicit: string | undefined, prompt: string): stri
     const hf = modelsForModality('video').find((m) => m.backend === 'hyperframes');
     if (hf !== undefined) return hf.id;
   }
-  return defaultVideoModel().id;
+  return footageVideoModelId();
+}
+
+/**
+ * The model for FOOTAGE: anything that is not motion graphics. MEASURED
+ * 2026-11-30 in the media-stages probe: "aerial shot of ocean waves rolling
+ * onto a beach, photorealistic, cinematic" went to `defaultVideoModel()`, which
+ * is HyperFrames (listed first, recommended, runnable with no weights). With
+ * Bobble motion installed, HyperFrames answers "write a HyperFrames page", so
+ * every footage request without a model was refused. HyperFrames writes
+ * pages; it cannot film a wave. Footage goes to a usable footage model even
+ * when its weights are not here yet: the app asks to download them and
+ * continues (gen-manager, ensureAsset).
+ */
+function footageVideoModelId(): string {
+  const footage = modelsForModality('video').filter((m) => m.backend !== 'hyperframes');
+  const usable = footage.filter((m) => m.reserved !== true);
+  const pick = usable.find((m) => m.recommended === true) ?? usable[0] ?? footage[0];
+  return (pick ?? defaultVideoModel()).id;
 }
 
 /**
@@ -497,7 +515,7 @@ export function registerGenTools(pi: ExtensionAPI, options: GenToolsOptions): vo
      * video model cannot spell the channel's name.
      */
     promptGuidelines: [
-      'Every animation or clip the user asks for is made with generate_video — never answered with still pictures. Words, titles and logos that move are motion graphics: model hyperframes, with the words to show in quotes. Real-world footage uses the default model.',
+      'Every animation or clip the user asks for is made with generate_video — never answered with still pictures. Words, titles and logos that move are motion graphics: model hyperframes, with the words to show in quotes. Real-world footage needs no model named: it goes to the footage model.',
     ],
     parameters: Type.Object({
       prompt: Type.String({
@@ -597,7 +615,17 @@ export function registerGenTools(pi: ExtensionAPI, options: GenToolsOptions): vo
           },
         };
       } catch (err) {
-        return videoErrResult(messageOf(err));
+        const message = messageOf(err);
+        /* The footage model's weights are not here and the download was turned
+           down (asset-gate's AssetDeclinedError). Say how to get them, and that
+           HyperFrames is no substitute, rather than leave the model to retry
+           the motion path. */
+        if (/download declined/i.test(message) && model.backend !== 'hyperframes') {
+          return videoErrResult(
+            `${message} ${model.label} is the model that makes footage, and it is not on this Mac yet. Ask again and accept its download (about ${model.approxSizeGB} GB) to make this video. HyperFrames writes motion graphics (titles, text, charts), not footage.`,
+          );
+        }
+        return videoErrResult(message);
       }
     },
   });

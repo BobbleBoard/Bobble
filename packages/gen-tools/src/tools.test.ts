@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { defaultVideoModel, getModel } from '@bobble/gen-service';
+import { getModel } from '@bobble/gen-service';
 import type { ExtensionAPI, ToolDefinition } from '@mariozechner/pi-coding-agent';
 import { describe, expect, it } from 'vitest';
 import type { GenBridge } from './gen-bridge-client.ts';
@@ -276,19 +276,73 @@ describe('generate_video tool', () => {
   });
 
   /*
-   * This pinned `wan2.1-t2v-1.3b`, which is `reserved: true` — a backend that is
-   * not installed and cannot execute. So any prompt missing the motion-graphics
-   * regex was routed to a dead model and failed. The assertion is now the
-   * INTENT: a non-motion prompt goes to whatever the catalog's default is, and
-   * that default must be something that can actually run.
+   * FOOTAGE GOES TO A FOOTAGE MODEL. This pinned `defaultVideoModel()`, which is
+   * HyperFrames: listed first, recommended and runnable with no weights. MEASURED
+   * 2026-11-30 in the media-stages probe: "aerial shot of ocean waves rolling onto
+   * a beach, photorealistic" was answered "Motion graphics are written as a
+   * HyperFrames page" wherever Bobble motion is installed, so every footage
+   * request without a model was refused. Earlier still it pinned a `reserved`
+   * model that could not run; a footage model must be runnable too.
    */
-  it('routes a photoreal prompt to the default video model, which must be runnable', async () => {
-    const bridge = new FakeBridge().on('generateVideo', okVideo);
-    const tools = collectTools(bridge, async () => Buffer.from('x'));
-    await runVideo(tools, { prompt: 'a photoreal drone shot over a canyon at sunset' });
-    const chosen = bridge.calls[0]?.params?.model;
-    expect(chosen).toBe(defaultVideoModel().id);
-    expect(getModel(chosen as string)?.reserved).not.toBe(true);
+  describe('footage and motion graphics, with Bobble motion installed', () => {
+    const LTX = 'ltx-2.5-distilled';
+    function withMotion(bridge: GenBridge) {
+      const motionCalls: string[] = [];
+      const tools = new Map<string, ToolDefinition>();
+      const pi = {
+        registerTool: (def: ToolDefinition) => tools.set(def.name, def),
+      } as unknown as ExtensionAPI;
+      registerGenTools(pi, {
+        bridge,
+        readImage: async () => Buffer.from('x'),
+        motion: async ({ prompt }) => {
+          motionCalls.push(prompt);
+          return { content: [{ type: 'text', text: 'motion page written' }], details: {} };
+        },
+      });
+      return { tools, motionCalls };
+    }
+
+    it('footage, with LTX installed: LTX makes the clip', async () => {
+      const bridge = new FakeBridge().on('generateVideo', okVideo);
+      const { tools, motionCalls } = withMotion(bridge);
+      const res = await runVideo(tools, {
+        prompt: 'Aerial shot of ocean waves rolling onto a sandy beach at sunset, photorealistic',
+      });
+      expect(bridge.calls[0]?.params?.model).toBe(LTX);
+      expect(getModel(LTX)?.reserved).not.toBe(true);
+      expect(motionCalls).toEqual([]);
+      expect(details(res).ok).toBe(true);
+      const text = (res.content.find((c) => c.type === 'text') as { text: string }).text;
+      expect(text).toContain('/out/clip.mp4');
+    });
+
+    it('footage, without LTX: says to fetch it, never "write a page"', async () => {
+      // What the app throws when the footage model's download is turned down
+      // (apps/desktop/electron/gen/asset-gate.ts, AssetDeclinedError).
+      const bridge = new FakeBridge().on('generateVideo', () => {
+        throw new Error(
+          `Download declined for "${getModel(LTX)?.label}" (${LTX}); generation cannot continue.`,
+        );
+      });
+      const { tools, motionCalls } = withMotion(bridge);
+      const res = await runVideo(tools, { prompt: 'a fox running through snow, cinematic' });
+      expect(bridge.calls[0]?.params?.model).toBe(LTX);
+      expect(motionCalls).toEqual([]);
+      expect(details(res).ok).toBe(false);
+      const error = details(res).error as string;
+      expect(error).toContain('not on this Mac yet');
+      expect(error).toContain(`accept its download (about ${getModel(LTX)?.approxSizeGB} GB)`);
+      expect(error).not.toContain('motion new');
+    });
+
+    it('a motion-graphics prompt still goes to HyperFrames, the motion path', async () => {
+      const bridge = new FakeBridge().on('generateVideo', okVideo);
+      const { tools, motionCalls } = withMotion(bridge);
+      await runVideo(tools, { prompt: 'an animated title card with kinetic typography' });
+      expect(motionCalls).toEqual(['an animated title card with kinetic typography']);
+      expect(bridge.calls).toHaveLength(0);
+    });
   });
 
   it('enqueues via the bridge and returns the path + footnote + the poster-frame image', async () => {
