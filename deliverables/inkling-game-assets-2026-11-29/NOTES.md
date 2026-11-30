@@ -240,10 +240,25 @@ leftover seams all jump pixel to pixel too. Its verdict now comes from the file.
 
 - **Speckled:** more than 3% of the surface is shaded against its winding. Every file
   made before the fix read 4.3–10.1%, and the same files after it read 0–1.87%.
-- **Torn:** recorded as numbers only for now: open edges, pieces, and the share of faces in
-  pieces under 50 faces. Open edges cannot be the measure. The torn tank (14,020
-  pieces) had 4.72% of its edges open and the cleaned one 9.30%; every tank stage has
-  5–9%. The piece counts are measured under the next heavy lease, and then set the limit.
+- **Torn**, finished models only: more than 0.5% of a model's edges have three or more
+  faces on them. The pieces are joined across edges exactly two faces share, as
+  trimesh's `face_adjacency` joins them, and are welded at one step in a million of
+  the model's size. That reproduces this file's own counts:
+
+  | asset | torn bake (old decimation): edges on 3+ faces, pieces | cleaned: edges on 3+ faces, pieces |
+  |---|---|---|
+  | tank | 8.07%, 14,020 | 0%, 1,247 |
+  | soldier | 1.35%, 1,505 | 0%, 273 |
+  | armoured car | 1.50%, 2,706 | 0%, 274 |
+  | helicopter | 3.04%, 3,078 | 0%, 656 |
+  | fighting vehicle | 2.79%, 5,158 | 0%, 363 |
+
+  Every finished model since reads 0%: this tank, the 768 tank and the 1024 soldier.
+  - Piece counts alone overlap. The 768 tank's model has 2,274 pieces, more than the
+    torn soldier's 1,505.
+  - Open edges run the wrong way. The cleaned tank has 9.30% and the torn one 4.72%.
+  - The preview is not judged torn. It is TRELLIS's raw surface by design, at
+    0.5–4.5% on 3+-face edges with 4–58 pieces.
 
 ## Scripts
 

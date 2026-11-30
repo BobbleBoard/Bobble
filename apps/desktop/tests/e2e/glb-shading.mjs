@@ -18,8 +18,10 @@
  *
  *   against   share of surface area whose winding fights its shading normal
  *   open      share of edges (welded by position) with one face: holes, tears
- *   pieces    separate pieces (faces joined through welded corners)
+ *   nonManifold  share of edges three or more faces meet on: fins, folds
+ *   pieces    separate pieces (faces joined across edges exactly two share)
  *   crumbs    share of faces in pieces under CRUMB_FACES: the flakes of a torn mesh
+ *   largest   share of faces in the largest piece (one primitive only)
  *
  * Pure node, no dependencies. Compressed meshes (Draco, meshopt) are not read:
  * `null`, never a guess.
@@ -111,6 +113,9 @@ export function shadingCensus(buf, { maxFaces = 1_500_000 } = {}) {
   let openKnown = true;
   let pieces = 0;
   let crumbFaces = 0;
+  let liveFaces = 0;
+  let nonManifold = 0;
+  let largestFaces = 0;
   let fileNormals = true;
   for (const { positions: P, indices: F, normals } of meshes) {
     const nf = Math.floor(F.length / 3);
@@ -182,14 +187,14 @@ export function shadingCensus(buf, { maxFaces = 1_500_000 } = {}) {
       }
     }
     const span = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) || 1;
-    const Q = 2 ** 17 - 1;
+    // One step in a million of the model's size: the weld NOTES.md's piece counts used
+    // (scripts/decimate_ab.py). A coarser grid closes the old decimation's hairline
+    // cracks and reads its 14,020 pieces as 130.
+    const Q = 1e6;
     const weld = new Map();
     const id = new Uint32Array(nv);
     for (let i = 0; i < nv; i += 1) {
-      const key =
-        Math.round(((P[i * 3] - lo[0]) / span) * Q) * 2 ** 34 +
-        Math.round(((P[i * 3 + 1] - lo[1]) / span) * Q) * 2 ** 17 +
-        Math.round(((P[i * 3 + 2] - lo[2]) / span) * Q);
+      const key = `${Math.round(((P[i * 3] - lo[0]) / span) * Q)},${Math.round(((P[i * 3 + 1] - lo[1]) / span) * Q)},${Math.round(((P[i * 3 + 2] - lo[2]) / span) * Q)}`;
       let w = weld.get(key);
       if (w === undefined) {
         w = weld.size;
@@ -199,26 +204,30 @@ export function shadingCensus(buf, { maxFaces = 1_500_000 } = {}) {
     }
     const W = weld.size;
     const keys = new Float64Array(nf * 3);
+    const owner = new Uint32Array(nf * 3);
     let n = 0;
+    const live = new Uint8Array(nf);
     for (let f = 0; f < nf; f += 1) {
+      const x = id[F[f * 3]];
+      const y = id[F[f * 3 + 1]];
+      const z = id[F[f * 3 + 2]];
+      if (x === y || y === z || x === z) continue; // collapsed by the weld
+      live[f] = 1;
       for (let k = 0; k < 3; k += 1) {
         const a = id[F[f * 3 + k]];
         const b = id[F[f * 3 + ((k + 1) % 3)]];
-        if (a === b) continue;
         keys[n] = Math.min(a, b) * W + Math.max(a, b);
+        owner[n] = f;
         n += 1;
       }
     }
-    const sorted = keys.subarray(0, n).sort();
-    for (let i = 0; i < n; ) {
-      let j = i + 1;
-      while (j < n && sorted[j] === sorted[i]) j += 1;
-      edges += 1;
-      if (j - i === 1) openEdges += 1;
-      i = j;
-    }
-    // Pieces: faces joined through welded corners (union-find, path halving).
-    const parent = Int32Array.from({ length: W }, (_, i) => i);
+    const order = new Uint32Array(n);
+    for (let i = 0; i < n; i += 1) order[i] = i;
+    order.sort((x, y) => keys[x] - keys[y]);
+    // Pieces: faces joined across a shared edge (union-find, path halving). A
+    // tear is a crack along edges, so faces touching only at a corner are apart.
+    const parent = new Int32Array(nf);
+    for (let f = 0; f < nf; f += 1) parent[f] = f;
     const find = (x) => {
       let r = x;
       while (parent[r] !== r) {
@@ -227,18 +236,30 @@ export function shadingCensus(buf, { maxFaces = 1_500_000 } = {}) {
       }
       return r;
     };
-    for (let f = 0; f < nf; f += 1) {
-      const a = find(id[F[f * 3]]);
-      for (let k = 1; k < 3; k += 1) {
-        const b = find(id[F[f * 3 + k]]);
+    for (let i = 0; i < n; ) {
+      const key = keys[order[i]];
+      let j = i + 1;
+      while (j < n && keys[order[j]] === key) j += 1;
+      edges += 1;
+      if (j - i === 1) openEdges += 1;
+      if (j - i > 2) nonManifold += 1;
+      // Joined only across an edge exactly two faces share, as trimesh's
+      // face_adjacency does: a fin or fold where three faces meet is a break.
+      if (j - i === 2) {
+        const a = find(owner[order[i]]);
+        const b = find(owner[order[i + 1]]);
         if (a !== b) parent[b] = a;
       }
+      i = j;
     }
     const size = new Map();
     for (let f = 0; f < nf; f += 1) {
-      const r = find(id[F[f * 3]]);
+      if (live[f] === 0) continue;
+      const r = find(f);
       size.set(r, (size.get(r) ?? 0) + 1);
+      liveFaces += 1;
     }
+    for (const s of size.values()) largestFaces = Math.max(largestFaces, s);
     pieces += size.size;
     for (const s of size.values()) if (s < CRUMB_FACES) crumbFaces += s;
   }
@@ -249,8 +270,10 @@ export function shadingCensus(buf, { maxFaces = 1_500_000 } = {}) {
     against: pct(againstArea, area),
     againstFaces: pct(againstFaces, faces),
     open: openKnown ? pct(openEdges, edges) : null,
+    nonManifold: openKnown ? pct(nonManifold, edges) : null,
     pieces: openKnown ? pieces : null,
-    crumbs: openKnown ? pct(crumbFaces, faces) : null,
+    crumbs: openKnown ? pct(crumbFaces, liveFaces) : null,
+    largest: openKnown && meshes.length === 1 ? pct(largestFaces, liveFaces) : null,
   };
 }
 
@@ -265,6 +288,15 @@ const CRUMB_FACES = 50;
  * assets 5.2–10.1), and the same files after it read 0–1.87%.
  */
 export const AGAINST_LIMIT = Number(process.env.AGAINST_LIMIT ?? 3);
+
+/**
+ * A FINISHED 3D model is torn when more than this share of its edges have three
+ * or more faces on them. MEASURED 2026-11-30 against NOTES.md's torn bakes (the
+ * old one-pass decimation): five assets read 1.35–8.07% (the tank 8.07%, 14,020
+ * pieces), and the same surfaces cleaned read 0, as does every finished model since.
+ * Not for the preview: it is TRELLIS's raw surface by design (0.5–4.5%).
+ */
+export const TORN_NONMANIFOLD_LIMIT = Number(process.env.TORN_NONMANIFOLD_LIMIT ?? 0.5);
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const file of process.argv.slice(2)) {

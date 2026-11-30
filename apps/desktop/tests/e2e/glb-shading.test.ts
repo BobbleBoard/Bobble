@@ -66,7 +66,15 @@ function glb(faces: number[][], pos = CUBE_POS): Buffer {
 describe('shadingCensus — what the viewer will shade wrong, from the file', () => {
   it('reads a closed cube wound alike as clean and closed', () => {
     const c = shadingCensus(glb(CUBE_FACES));
-    expect(c).toMatchObject({ faces: 12, fileNormals: false, against: 0, open: 0, pieces: 1 });
+    expect(c).toMatchObject({
+      faces: 12,
+      fileNormals: false,
+      against: 0,
+      open: 0,
+      nonManifold: 0,
+      pieces: 1,
+      largest: 100,
+    });
   });
 
   it('sees a face wound against its neighbours on a smooth surface', () => {
@@ -100,6 +108,49 @@ describe('shadingCensus — what the viewer will shade wrong, from the file', ()
     ];
     const faces = [...CUBE_FACES, ...CUBE_FACES.map((f) => f.map((v) => v + 8))];
     expect(shadingCensus(glb(faces, two))).toMatchObject({ faces: 24, pieces: 2, crumbs: 100 });
+  });
+
+  it('keeps faces that touch only at a corner apart (a tear is a crack along edges)', () => {
+    const pos = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [0, 1, 0],
+      [-1, 0, 0],
+      [0, -1, 0],
+    ];
+    expect(
+      shadingCensus(
+        glb(
+          [
+            [0, 1, 2],
+            [0, 3, 4],
+          ],
+          pos,
+        ),
+      ),
+    ).toMatchObject({ pieces: 2 });
+  });
+
+  it('sees a fin: three faces on one edge break the pieces apart', () => {
+    const pos = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [0.5, 1, 0],
+      [0.5, -1, 0],
+      [0.5, 0, 1],
+    ];
+    const c = shadingCensus(
+      glb(
+        [
+          [0, 1, 2],
+          [1, 0, 3],
+          [0, 1, 4],
+        ],
+        pos,
+      ),
+    );
+    expect(c.nonManifold).toBeGreaterThan(0);
+    expect(c.pieces).toBe(3);
   });
 
   it('returns null for something that is not a glb', () => {
