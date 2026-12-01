@@ -913,11 +913,27 @@ export function ChatThread() {
    * per-render layout read that used to feed it.
    */
 
-  // Keep the newest content in view ONLY while pinned (never fights a scroll-up).
+  /*
+   * Keep the newest content in view ONLY while pinned (never fights a scroll-up).
+   *
+   * ONCE A FRAME, not once a render. `follow` reads scrollHeight, which lays the
+   * whole thread out on the spot; run after every commit, a long chat streaming at
+   * 100 tokens a second paid that layout per token, on top of the frame's own (the
+   * hottest function in stream-render-probe, d57 item 5). In requestAnimationFrame
+   * it runs before the frame is painted, on the layout the frame needs anyway, so
+   * the reader sees no lag. Content that grows without a render is the
+   * ResizeObserver's below.
+   */
+  const followFrame = useRef(0);
   useEffect(() => {
-    if (applyRestore()) return;
-    if (pinnedRef.current) follow();
+    if (followFrame.current !== 0) return;
+    followFrame.current = requestAnimationFrame(() => {
+      followFrame.current = 0;
+      if (applyRestore()) return;
+      if (pinnedRef.current) follow();
+    });
   });
+  useEffect(() => () => cancelAnimationFrame(followFrame.current), []);
   // A toggle just clicked stays put through the render its click caused.
   useLayoutEffect(() => {
     holdAnchor();

@@ -190,9 +190,32 @@ function withPendingInstructions(message: string): string {
   return `${preamble}${message}`;
 }
 
+/**
+ * The next frame for streamed deltas (pi-slice `batchDeltas`), or 50 ms when no frame
+ * comes: a hidden or occluded window gets no animation frames, and its chat must still
+ * keep up (a background notification, the sidebar's spinner, a probe reading the store).
+ */
+function nextFrame(flush: () => void): () => void {
+  let done = false;
+  const run = (): void => {
+    if (done) return;
+    done = true;
+    cancelAnimationFrame(raf);
+    clearTimeout(timer);
+    flush();
+  };
+  const raf = requestAnimationFrame(run);
+  const timer = setTimeout(run, 50);
+  return () => {
+    done = true;
+    cancelAnimationFrame(raf);
+    clearTimeout(timer);
+  };
+}
+
 export function connectPi(): () => void {
   if (disconnect !== null) return disconnect;
-  const router = createEventRouter(createPiSink(usePiStore, { refuseUiRequest }));
+  const router = createEventRouter(createPiSink(usePiStore, { refuseUiRequest, frame: nextFrame }));
   // Subscribing at module-init time (pre-mount) — the preload event hub
   // buffers anything main pushed before this point and flushes it here.
   const unsubscribe = window.piDesktop.onEvent('pi:event', (event) => router.handleEvent(event));

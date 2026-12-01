@@ -561,6 +561,11 @@ export function createPiSink(
   opts: {
     /** Answer a dialog "no answer" without showing it (pi-connect wires the IPC). */
     readonly refuseUiRequest?: (id: string) => void;
+    /**
+     * Apply streamed deltas once per frame instead of one store update each
+     * (`batchDeltas`): schedules the flush, returns its cancel. None: at once.
+     */
+    readonly frame?: (flush: () => void) => () => void;
   } = {},
 ): StoreSink {
   const set = store.setState;
@@ -574,7 +579,7 @@ export function createPiSink(
         ? { bgRun: { ...s.bgRun, messages: mutate(s.bgRun.messages) } }
         : { messages: mutate(s.messages) },
     );
-  return {
+  const sink: StoreSink = {
     // `agent_start` flips isStreaming true (that now governs steer-routing), so
     // the renderer-side in-flight bridge has done its job — clear it.
     agentStart: () => set({ bridgeExited: null, promptInFlight: false }),
@@ -927,5 +932,92 @@ export function createPiSink(
           ? { bridgeExited: { code: info.code, signal: info.signal }, ...cleared }
           : cleared;
       }),
+  };
+  return opts.frame === undefined ? sink : batchDeltas(sink, threadSet, opts.frame);
+}
+
+/** A streamed piece waiting for the frame: consecutive ones for one block merge. */
+type PendingDelta =
+  | { kind: 'text' | 'thinking'; id: string; text: string; at: number }
+  | { kind: 'args'; id: string; callId: string; text: string; at: number };
+
+/** A tool call's streamed arguments, appended (the sink's `appendToolCallArgs`). */
+function appendArgs(msgs: ChatMsg[], id: string, callId: string, text: string): ChatMsg[] {
+  return mutateAssistant(msgs, id, (m) => ({
+    ...m,
+    blocks: m.blocks.map((b) =>
+      b.type === 'toolCall' && b.id === callId ? { ...b, argsText: (b.argsText ?? '') + text } : b,
+    ),
+  }));
+}
+
+/**
+ * STREAMED DELTAS, ONE STORE UPDATE A FRAME.
+ *
+ * Each delta was its own store update, so each was its own React commit of the
+ * thread: at 100 tokens a second, about two commits a frame in a long chat, every
+ * one re-rendering the live turn (the d57 freeze report, item 5). Deltas now wait
+ * for the next frame and land together, consecutive ones for the same block merged
+ * first. Order is kept: any other event applies the waiting deltas before itself.
+ * Each delta lands where the thread is routed at the flush (the viewed chat, or the
+ * background run's buffer), which is where it would have gone a frame earlier: a
+ * chat switch moves the streaming chat's thread into that buffer whole.
+ */
+function batchDeltas(
+  sink: StoreSink,
+  threadSet: (mutate: (msgs: ChatMsg[]) => ChatMsg[]) => void,
+  frame: (flush: () => void) => () => void,
+): StoreSink {
+  let pending: PendingDelta[] = [];
+  let cancel: (() => void) | null = null;
+  const flush = (): void => {
+    cancel?.();
+    cancel = null;
+    if (pending.length === 0) return;
+    const run = pending;
+    pending = [];
+    threadSet((msgs) =>
+      run.reduce((acc, p) => {
+        if (p.kind === 'args') return appendArgs(acc, p.id, p.callId, p.text);
+        // The reply's decode clock starts at its first token's arrival, not the frame.
+        const timed = mutateAssistant(acc, p.id, (m) =>
+          m.firstTokenAt === undefined ? { ...m, firstTokenAt: p.at } : m,
+        );
+        return appendOrMergeBlock(timed, p.id, p.kind, p.text);
+      }, msgs),
+    );
+  };
+  const queue = (next: PendingDelta): void => {
+    const last = pending[pending.length - 1];
+    if (
+      last !== undefined &&
+      last.kind === next.kind &&
+      last.id === next.id &&
+      (last.kind !== 'args' || (next.kind === 'args' && last.callId === next.callId))
+    ) {
+      last.text += next.text;
+    } else {
+      pending.push(next);
+    }
+    cancel ??= frame(flush);
+  };
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(sink)) {
+    out[key] =
+      typeof value === 'function'
+        ? (...args: unknown[]) => {
+            flush();
+            return (value as (...a: unknown[]) => unknown)(...args);
+          }
+        : value;
+  }
+  const batched = out as unknown as StoreSink;
+  return {
+    ...batched,
+    appendTextDelta: (id, delta) => queue({ kind: 'text', id, text: delta, at: Date.now() }),
+    appendThinkingDelta: (id, delta) =>
+      queue({ kind: 'thinking', id, text: delta, at: Date.now() }),
+    appendToolCallArgs: (id, callId, argsDelta) =>
+      queue({ kind: 'args', id, callId, text: argsDelta, at: Date.now() }),
   };
 }
