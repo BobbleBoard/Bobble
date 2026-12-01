@@ -1,0 +1,18 @@
+{
+  "label": "after",
+  "appPid": 93700,
+  "appFromWorktree": true,
+  "guardWouldTake": {
+    "driver": "probe scripts",
+    "app": "test apps"
+  },
+  "survivedDriver30s": false,
+  "goneAfterMs": 502,
+  "watch": [
+    {
+      "t": 502,
+      "alive": false,
+      "ppid": null
+    }
+  ]
+}
