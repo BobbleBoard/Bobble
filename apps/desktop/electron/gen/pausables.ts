@@ -28,7 +28,7 @@
  *
  * Nothing in here decides. It signals what it is told, and reports what it did.
  */
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { createLogger } from '@bobble/shared';
 
 const log = createLogger('desktop:pausables');
@@ -84,21 +84,33 @@ export interface Pausable {
   readonly spareDepth?: number;
 }
 
+/**
+ * The process table, read WITHOUT HOLDING MAIN.
+ *
+ * It was `execFileSync('ps', …)` with a 2 s timeout, once per entry, on every
+ * pause and terminate — and those come exactly when the Mac is swapping, when
+ * starting `ps` is slowest. Main (every window, every stream) waited for it: the
+ * d57 freeze report, item 7. Null when it cannot be read.
+ */
+export function readProcessTable(): Promise<string | null> {
+  return new Promise((resolve) => {
+    execFile(
+      'ps',
+      ['-axo', 'pid=,ppid='],
+      { encoding: 'utf8', timeout: 2000, maxBuffer: 8 * 1024 * 1024 },
+      (error, stdout) => resolve(error === null ? stdout : null),
+    );
+  });
+}
+
 /** Every pid under `root` with its depth (root = 0), root first — from one `ps` read. */
 export function processTreeWithDepth(
   root: number,
-  psOutput?: string,
+  psOutput: string | null,
 ): { pid: number; depth: number }[] {
-  let out = psOutput;
-  if (out === undefined) {
-    try {
-      out = execFileSync('ps', ['-axo', 'pid=,ppid='], { encoding: 'utf8', timeout: 2000 });
-    } catch {
-      return [{ pid: root, depth: 0 }];
-    }
-  }
+  if (psOutput === null) return [{ pid: root, depth: 0 }];
   const children = new Map<number, number[]>();
-  for (const line of out.split('\n')) {
+  for (const line of psOutput.split('\n')) {
     const m = /^\s*(\d+)\s+(\d+)/.exec(line);
     if (m === null) continue;
     const pid = Number(m[1]);
@@ -119,19 +131,14 @@ export function processTreeWithDepth(
 }
 
 /** Every pid under `root`, root first — from one `ps` read. */
-export function processTree(root: number, psOutput?: string): number[] {
+export function processTree(root: number, psOutput: string | null): number[] {
   return processTreeWithDepth(root, psOutput).map((s) => s.pid);
 }
 
-function signalTree(root: number, signal: NodeJS.Signals, spareDepth = -1): number[] {
-  const pids = processTreeWithDepth(root)
-    .filter((s) => s.depth > spareDepth)
-    .map((s) => s.pid);
-  // Children first for a stop (so a parent cannot spawn a fresh, unstopped
-  // child in the gap); the order is immaterial for a kill.
-  const ordered = signal === 'SIGSTOP' ? [...pids].reverse() : pids;
+/** Send `signal` to each pid; the ones it reached. */
+function signalAll(pids: readonly number[], signal: NodeJS.Signals): number[] {
   const hit: number[] = [];
-  for (const pid of ordered) {
+  for (const pid of pids) {
     try {
       process.kill(pid, signal);
       hit.push(pid);
@@ -147,7 +154,11 @@ export interface PausablesRegistry {
   /** Anything registered right now — the guard samples fast while this is true. */
   readonly active: () => boolean;
   readonly list: () => readonly Pausable[];
-  /** Stop every registered tree in place. Returns the labels that were stopped. */
+  /**
+   * Stop every registered tree in place. Returns the labels that were stopped.
+   * Each root stops at once; its descendants follow as soon as the process
+   * table is read (off main) — see `whenStopped`.
+   */
   readonly pauseAll: (reason: string) => string[];
   /** Let every stopped tree run again. */
   readonly resumeAll: () => string[];
@@ -155,35 +166,80 @@ export interface PausablesRegistry {
   readonly terminateAll: (reason: string) => Promise<string[]>;
   /** Whether a pause is in force. */
   readonly paused: () => boolean;
+  /** Settles once every stopped root's descendants are stopped too. */
+  readonly whenStopped: () => Promise<void>;
 }
 
-export function createPausables(): PausablesRegistry {
+/**
+ * One entry's pause: the pids it stopped, root first and then by depth, so a
+ * resume continues parents before children (the reverse of the stop).
+ */
+interface Stop {
+  readonly pids: number[];
+  /** Its descendants have been read and stopped. */
+  tree: boolean;
+}
+
+export function createPausables(
+  readTable: () => Promise<string | null> = readProcessTable,
+): PausablesRegistry {
   const entries = new Map<string, Pausable>();
   /** pids stopped by the last pause, per entry — resumed exactly, never guessed. */
-  const stopped = new Map<string, number[]>();
+  const stopped = new Map<string, Stop>();
   let paused = false;
+
+  /*
+   * THE ROOT AT ONCE, THE TREE A MOMENT LATER. Stopping the root needs no
+   * process table and cannot block, and a stopped root spawns no new children;
+   * the children already running are stopped when the table comes back — they
+   * ran through the old synchronous read too, which also held up main.
+   */
+  let treeRead: Promise<void> | null = null;
+  const stopDescendants = (): Promise<void> => {
+    if (treeRead !== null) return treeRead;
+    treeRead = (async () => {
+      // Again while a stop arrived during the read (bounded: a table per pass).
+      for (let pass = 0; pass < 4 && [...stopped.values()].some((s) => !s.tree); pass++) {
+        const waiting = [...stopped.values()].filter((s) => !s.tree);
+        const table = await readTable();
+        for (const stop of waiting) {
+          // Resumed (or resumed and paused afresh) while the table was read.
+          if (![...stopped.values()].includes(stop)) continue;
+          stop.tree = true;
+          const below = processTreeWithDepth(stop.pids[0] as number, table)
+            .filter((t) => t.depth > 0)
+            .sort((a, b) => a.depth - b.depth);
+          // Deepest first, so no parent continues a child it is about to make.
+          const hit = new Set(
+            signalAll(
+              [...below].reverse().map((t) => t.pid),
+              'SIGSTOP',
+            ),
+          );
+          stop.pids.push(...below.map((t) => t.pid).filter((pid) => hit.has(pid)));
+        }
+      }
+    })().finally(() => {
+      treeRead = null;
+    });
+    return treeRead;
+  };
 
   const pauseEntry = (e: Pausable): boolean => {
     const root = e.pid();
     if (root === undefined) return false;
-    const hit = signalTree(root, 'SIGSTOP');
-    if (hit.length === 0) return false;
-    stopped.set(e.id, hit);
+    if (signalAll([root], 'SIGSTOP').length === 0) return false;
+    stopped.set(e.id, { pids: [root], tree: false });
+    void stopDescendants();
     return true;
   };
 
   const resumeEntry = (id: string): boolean => {
-    const pids = stopped.get(id);
+    const stop = stopped.get(id);
     stopped.delete(id);
-    if (pids === undefined) return false;
+    if (stop === undefined) return false;
     // Parents first, then children — the reverse of the stop.
-    for (const pid of [...pids].reverse()) {
-      try {
-        process.kill(pid, 'SIGCONT');
-      } catch {
-        // gone
-      }
-    }
+    signalAll(stop.pids, 'SIGCONT');
     return true;
   };
 
@@ -201,6 +257,7 @@ export function createPausables(): PausablesRegistry {
     active: () => [...entries.values()].some((e) => e.light !== true),
     list: () => [...entries.values()],
     paused: () => paused,
+    whenStopped: () => treeRead ?? Promise.resolve(),
     pauseAll(reason) {
       paused = true;
       const labels: string[] = [];
@@ -238,7 +295,12 @@ export function createPausables(): PausablesRegistry {
         // uncatchable; a run that does not end here has already ended.
         if (root !== undefined) {
           await new Promise((r) => setTimeout(r, 400));
-          const hit = signalTree(root, 'SIGKILL', e.spareDepth ?? -1);
+          const spare = e.spareDepth ?? -1;
+          const tree = processTreeWithDepth(root, await readTable());
+          const hit = signalAll(
+            tree.filter((t) => t.depth > spare).map((t) => t.pid),
+            'SIGKILL',
+          );
           if (hit.length > 0) log.info('killed', { id: e.id, pids: hit, reason });
         }
         labels.push(e.label);
