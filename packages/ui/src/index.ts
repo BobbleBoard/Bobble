@@ -166,6 +166,7 @@ export {
   DropdownMenuSubTrigger,
   DropdownMenuSwitchItem,
   DropdownMenuTrigger,
+  MENU_GAP,
 } from './components/dropdown-menu.tsx';
 export type { EffortSliderProps } from './components/effort-slider.tsx';
 export { EffortSlider, pointerToIndex } from './components/effort-slider.tsx';

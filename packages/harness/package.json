@@ -45,6 +45,7 @@
     "@bobble/mac-connectors": "workspace:*",
     "@bobble/mathviz": "workspace:*",
     "@bobble/tool-bus": "workspace:*",
+    "@bobble/vm": "workspace:*",
     "@mariozechner/pi-ai": "0.68.1",
     "@mariozechner/pi-coding-agent": "0.68.1",
     "@sinclair/typebox": "^0.34.49",

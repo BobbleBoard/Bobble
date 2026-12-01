@@ -117,6 +117,7 @@ import { resolveBaseTools } from './presets/presets.js';
 import { augmentSystemPrompt } from './prompt/capability-prompt.js';
 import { promptMode, sentPrompt } from './prompt/compact-prompt.js';
 import { folderContentsLine } from './prompt/folder-contents.js';
+import { readOutputStyle } from './prompt/output-style.js';
 import { sameWording } from './prompt/same-wording.js';
 import {
   cliPageCommand,
@@ -285,6 +286,7 @@ import {
 import { withRepeatNotice } from './tools/repeat-notice.js';
 import {
   allowedWriteRoots,
+  alsoFolders,
   canonicalPath,
   dropOwnFolderCd,
   nestsOwnFolder,
@@ -292,7 +294,9 @@ import {
   resolveWorkspaceRoot,
   WORKSPACE_ROOT_ENV,
 } from './tools/sandbox-fs.js';
+import { registerSandboxScreen } from './tools/sandbox-screen.js';
 import { inlineSvgBlocks, inspectSvg, svgCheckNote } from './tools/svg-inspect.js';
+import { inVm, vmShellConfig, withVmRoots } from './tools/vm-shell.js';
 
 /** An SVG write to check on its result: where it is, and the tool to point at. */
 interface SvgCheck {
@@ -2735,7 +2739,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       withDefaultTimeout(
         withJobs(
           createBashToolDefinition(process.cwd(), {
-            operations: createJobBashOperations(jobs, () => getShellConfig()),
+            /* In the sandbox computer when the app set one up (vm-shell.ts). */
+            operations: createJobBashOperations(jobs, () => vmShellConfig() ?? getShellConfig()),
             spawnHook: (c) => ({
               ...c,
               /* `$412,000` in an `office` brief must reach the pipeline as
@@ -2744,7 +2749,7 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
                 ? protectShimDollars(c.command, toolCliShimCommands(toolCliGroups()))
                 : c.command,
               cwd: liveRoot(),
-              env: cleanChildEnv(c.env),
+              env: withVmRoots(cleanChildEnv(c.env), [liveRoot(), ...alsoFolders()]),
             }),
           }),
           jobs,
@@ -2819,6 +2824,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
    */
   // `guide <topic>`: the rules on demand (the minimal prompt's other half).
   registerGuideTool(pi);
+  // The sandbox computer's desktop, when this chat's commands run in it.
+  registerSandboxScreen(pi);
   registerCapabilityTool(pi, {
     /*
      * WHAT EXISTS, from pi — not from our own capture.
@@ -3458,7 +3465,9 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
       const cwd = liveRoot();
       return {
         cwd,
-        roots: allowedWriteRoots(cwd),
+        /* In the sandbox computer a write outside the folders lands on the VM's
+           own disk, not the Mac's: nothing there for a reviewer to guard. */
+        roots: inVm() ? ['/'] : allowedWriteRoots(cwd),
         own: ownCommandNames,
         scratch: chatScratch(cwd),
       };
@@ -4380,6 +4389,8 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
      * (tools/harness-train). Unset — every real chat — this adds nothing.
      */
     const trainBrief = readTrainBrief(process.env.BOBBLE_TRAIN_BRIEF_FILE);
+    /* The person's output style (the menu by the chat's name), when one is set. */
+    const styleNote = readOutputStyle(process.env.BOBBLE_OUTPUT_STYLE_FILE);
     /*
      * A MODEL TUNED TO THIS HARNESS gets the short prompt (prompt/compact-prompt.ts):
      * the guidance is in its weights, so only the date, its folder and which
@@ -4389,13 +4400,19 @@ export function wireHarness(pi: ExtensionAPI, options: WireHarnessOptions = {}):
     // Replace the turn's system prompt with the capability-affirming version.
     return {
       systemPrompt: trainBrief === null ? turnPrompt : `${turnPrompt}\n\n${trainBrief}`,
-      ...(workspaceNote !== null || teach !== null || medical !== null || offlineNote !== null
+      ...(workspaceNote !== null ||
+      teach !== null ||
+      medical !== null ||
+      offlineNote !== null ||
+      styleNote !== null
         ? {
             message: {
               // One hidden note per turn: the folder's, the skill's, or both.
               customType: workspaceNote !== null ? HARNESS_WORKSPACE_NOTE : HARNESS_SKILL_NOTE,
               content: harnessTag(
-                [workspaceNote, teach, medical, offlineNote].filter((n) => n !== null).join('\n\n'),
+                [workspaceNote, teach, medical, offlineNote, styleNote]
+                  .filter((n) => n !== null)
+                  .join('\n\n'),
               ),
               display: false,
               details: {

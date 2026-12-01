@@ -8,6 +8,7 @@ import type { useModelSelectionStore } from '../state/model-selection-store';
 import type { useOverviewStore } from '../state/overview-store';
 import type { usePiStore } from '../state/pi-slice';
 import type { useProjectStore } from '../state/project-store';
+import type { useVmStore } from '../state/vm-store';
 import type { useSettingsStore } from '../state/settings-store';
 
 declare global {
@@ -62,6 +63,7 @@ declare global {
      * working folder without a native dialog. Present only with ?piE2E=1 (see
      * state/project-store.ts). */
     __pi_project?: () => typeof useProjectStore;
+    __pi_vm?: () => typeof useVmStore;
     /** E2E hook: accessor for the chat overview panel's open state. Present
      * only with ?piE2E=1 (see state/overview-store.ts). */
     __overview_store?: () => typeof useOverviewStore;

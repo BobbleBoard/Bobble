@@ -22,6 +22,7 @@ import { memorySection } from './memory';
 import { permissionsSection } from './permissions';
 import { personalizationSection } from './personalization';
 import { quickPanelSection } from './quick-panel';
+import { sandboxSection } from './sandbox';
 import { searchSection } from './search';
 import type { SettingsSection, SettingsSectionDef } from './types';
 
@@ -38,6 +39,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
   devicesSection,
   quickPanelSection,
   permissionsSection,
+  sandboxSection,
   searchSection,
   connectorsSection,
   capabilitiesSection,

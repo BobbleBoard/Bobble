@@ -80,6 +80,8 @@ const COMMAND_NAMES: Readonly<Record<string, string>> = {
   generation: 'media',
   'web-research': 'web',
   'computer-use': 'mac',
+  /* `sandbox screen --action click …`: the tool says the rest. */
+  'sandbox-desktop': 'sandbox',
   connectors: 'mcp',
 };
 

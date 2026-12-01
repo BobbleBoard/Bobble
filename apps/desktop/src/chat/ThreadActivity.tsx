@@ -45,7 +45,7 @@ import {
   useHarnessStatus,
 } from './harness-status';
 import { RunInBackground } from './RunInBackground';
-import { chainGroups, useHarnessSteps } from './step-groups';
+import { chainGroups, kindGroups, useHarnessSteps } from './step-groups';
 
 /** When each live chain stopped being the live one, for the life of the
  * renderer — its "Worked for" end (see the note on the clock below). */
@@ -228,7 +228,20 @@ export function ThreadActivityChain({
    * renders as a "Thought" row with nothing under it — the user screenshotted three
    * in a row. Drop them BEFORE the running flags are computed, so the indices
    * stay aligned and they also stop inflating the collapsed summary's count. */
-  const blocks = allBlocks.filter((b) => !isEmptyThinking(b));
+  /*
+   * SHOW THOUGHTS, OFF (the menu by the chat's name; the user, 2026-11-30: "either
+   * strips or keeps reasoning blocks completely, it can show 'thinking' as the
+   * status while doing so, but just keep the tool list clean and without thoughts
+   * if this is off"). Every thought leaves the chain — its rows, its count, its
+   * "thought for" — except the one being thought right now, which stays as a bare
+   * "Thinking" row with nothing in it, so the chain still says what is happening.
+   */
+  const showThoughts = useSettingsStore((st) => st.settings.chatView.showThoughts);
+  const lastBlock = allBlocks.at(-1);
+  const blocks = allBlocks
+    .filter((b) => !isEmptyThinking(b))
+    .filter((b) => showThoughts || b.type !== 'thinking' || (streaming && b === lastBlock))
+    .map((b) => (!showThoughts && b.type === 'thinking' ? { ...b, thinking: '' } : b));
   /* No key from the caller: this mount's own, so a timer never inherits another
      chain's start (a remount restarts the clock — honest, where a borrowed
      start time is not). */
@@ -486,8 +499,17 @@ export function ThreadActivityChain({
 
   /* Named steps over these rows (the timeline), unless the person keeps every call. */
   const chainView = useSettingsStore((st) => st.settings.chainView);
+  const actionDisplay = useSettingsStore((st) => st.settings.chatView.actionDisplay);
   const harnessSteps = useHarnessSteps();
-  const groups = chainView === 'calls' ? undefined : chainGroups(blocks, harnessSteps);
+  const groups =
+    actionDisplay === 'compact'
+      ? kindGroups(steps.map((s) => s.data))
+      : chainView === 'calls'
+        ? undefined
+        : chainGroups(blocks, harnessSteps);
+
+  // Nothing left to show (a chain of thoughts, with thoughts hidden): no chain.
+  if (blocks.length === 0) return null;
 
   return (
     <ActivityChain

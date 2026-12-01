@@ -26,7 +26,15 @@
  */
 
 import { sayIfRaw } from '@bobble/shared';
-import { Glyph, IconButton, Popover, PopoverContent, PopoverTrigger, Switch } from '@bobble/ui';
+import {
+  Glyph,
+  IconButton,
+  MENU_GAP,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Switch,
+} from '@bobble/ui';
 import { useEffect, useMemo, useState } from 'react';
 import type { EngineState, LlmCompanion } from '../../electron/ipc-contract';
 import {
@@ -758,7 +766,7 @@ export function EngineMenu() {
           className="pd-engine-menu"
           side="bottom"
           align="start"
-          sideOffset={6}
+          sideOffset={MENU_GAP}
           data-testid="engine-menu"
         >
           <div className="pd-engine-head">

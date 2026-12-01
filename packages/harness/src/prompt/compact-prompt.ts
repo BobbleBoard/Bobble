@@ -20,6 +20,8 @@ export interface CompactParts {
   readonly folder: string | null;
   /** The folders added beside it, as the full prompt says them, or null. */
   readonly also: string | null;
+  /** The sandbox computer's sentence, as the full prompt says it, or null. */
+  readonly vm: string | null;
   readonly on: readonly string[];
   readonly off: readonly { name: string; how: string }[];
 }
@@ -44,7 +46,11 @@ export function compactParts(full: string): CompactParts {
   const date = /^Current date: (.+)$/m.exec(full)?.[1]?.trim() ?? null;
   const folder = /working folder `([^`]+)`/.exec(full)?.[1] ?? null;
   const also = /Also yours to work in: ([^\n]+?) \(use these paths\)\./.exec(full)?.[1] ?? null;
-  return { date, folder, also, on, off };
+  const vm =
+    /(Commands run in a Linux computer of their own[^\n]*?sandbox-desktop group\.|Commands run in a Linux computer of their own[^\n]*?no macOS apps or commands\.)/.exec(
+      full,
+    )?.[1] ?? null;
+  return { date, folder, also, vm, on, off };
 }
 
 export function compactPrompt(full: string): string {
@@ -58,6 +64,8 @@ export function compactPrompt(full: string): string {
   }
   // The folders added beside it (Add a folder…): theirs too, by these paths.
   if (p.also !== null) lines.push(`Also yours to work in: ${p.also} (use these paths).`);
+  // Where commands run, when that is the sandbox computer.
+  if (p.vm !== null) lines.push(p.vm);
   if (p.on.length > 0) lines.push(`Commands (run with bash): ${p.on.join(', ')}.`);
   if (p.off.length > 0) {
     lines.push(
@@ -86,6 +94,7 @@ export function compactPrompt(full: string): string {
  */
 const GLOSS: Readonly<Record<string, string>> = {
   browser: 'the built-in web browser',
+  sandbox: "the sandbox computer's own Linux desktop, with Firefox",
   mac: 'use any app on this Mac',
   chrome: "the user's own Chrome, only when they say so",
   apple: 'Mail, Calendar, Contacts, Reminders, Notes, Messages',
@@ -122,6 +131,11 @@ export function minimalPrompt(full: string): string {
       `Off on this Mac: ${p.off.map((o) => `${o.name} (\`${o.how}\` says how to turn it on)`).join(', ')}.`,
     );
   }
+  /* Where commands run, when that is the sandbox computer — only then, so the
+     prompt's bytes are unchanged everywhere else. MEASURED 2026-11-30 (Spark 4B,
+     headed): without it, asked to "use the sandbox desktop to open … in Firefox",
+     it drove the app's own browser on the Mac instead. */
+  if (p.vm !== null) lines.push(p.vm);
   /*
    * WHICH COMMAND MAKES WHAT — the one block that earns its place up front.
    * MEASURED 2026-11-22 (Spark 4B, headed, "a seamless tileable brick-wall texture"):
@@ -137,6 +151,11 @@ export function minimalPrompt(full: string): string {
     '- a picture of anything (photo, art, texture, background, icon without words): `media generate image`. Never draw one in code.',
     '- a chart of numbers: `chart`. A flowchart or org chart: `diagram`. A maths or physics visual: `math`.',
     '- a deck, document, spreadsheet or PDF: `office make`. A 3D model: `3d generate`. A video or animation: `media generate video`.',
+    ...(p.vm === null
+      ? []
+      : [
+          "- anything on the sandbox computer's screen (its Firefox, a window there, a click or typing): `sandbox screen`. `browser` is the app's own browser on this Mac.",
+        ]),
     '- a page, app or script: write it yourself and run it. To see a drawing or page, render it to a PNG in the workspace (`qlmanage -t -s 1280 -o . page.svg`; a page whose scripts must run: `browser navigate` it, then `browser snapshot --screenshot`) and `read` the PNG.',
     '',
     /* The user (2026-11-22): "write a file initially with the draft and prefer edits

@@ -84,6 +84,7 @@ import {
 } from './permissions/permissions-contract';
 import { PI_INVOKE_CHANNELS, type PiEventMap, type PiInvokeMap } from './pi/contract';
 import { PROJECT_INVOKE_CHANNELS, type ProjectInvokeMap } from './project/project-contract';
+import { VM_INVOKE_CHANNELS, type VmEventMap, type VmInvokeMap } from './vm/vm-contract';
 import {
   QUICK_INVOKE_CHANNELS,
   type QuickEventMap,
@@ -1382,7 +1383,8 @@ export type AppInvokeMap = CoreInvokeMap &
   DevicesInvokeMap &
   EditorInvokeMap &
   WorkflowsInvokeMap &
-  QuickInvokeMap;
+  QuickInvokeMap &
+  VmInvokeMap;
 
 /** Runtime allowlist for the preload's invoke passthrough: only channels in
  * the contract ever reach ipcMain (see preload.ts). `satisfies` checks
@@ -1444,6 +1446,7 @@ export const APP_INVOKE_CHANNELS = [
   ...EDITOR_INVOKE_CHANNELS,
   ...WORKFLOWS_INVOKE_CHANNELS,
   ...QUICK_INVOKE_CHANNELS,
+  ...VM_INVOKE_CHANNELS,
 ] as const satisfies readonly (keyof AppInvokeMap)[];
 
 type MissingChannels = Exclude<keyof AppInvokeMap, (typeof APP_INVOKE_CHANNELS)[number]>;
@@ -1584,7 +1587,8 @@ export type AppEventMap = {
   DevicesEventMap &
   EditorEventMap &
   WorkflowsEventMap &
-  QuickEventMap;
+  QuickEventMap &
+  VmEventMap;
 
 /** Shape of `window.piDesktop` as exposed by the preload script. */
 export interface PiDesktopBridge {

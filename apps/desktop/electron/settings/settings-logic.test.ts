@@ -93,6 +93,7 @@ describe('clampSettings', () => {
       assignments: {},
       pinned: [],
       titles: {},
+      archived: [],
     });
     expect(clampSettings({}).hideDeleteChatConfirm).toBe(false);
   });

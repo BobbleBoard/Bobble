@@ -94,7 +94,7 @@ const DEFAULTS: DesktopSettings = {
   modelSpec: {},
   contextOverrides: {},
   modelsRoot: null,
-  chatOrg: { projects: [], assignments: {}, pinned: [], titles: {} },
+  chatOrg: { projects: [], assignments: {}, pinned: [], titles: {}, archived: [] },
   hideDeleteChatConfirm: false,
   hideDeleteModelConfirm: false,
   computerUse: { enabled: true, apps: [] },

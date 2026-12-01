@@ -45,6 +45,7 @@ import {
   useCanvasStore,
 } from '../state/canvas-store';
 import { productionHome } from '../state/chat-jobs';
+import { renameChat, useChatOrg } from '../state/chat-org';
 import { useChildAgentStore } from '../state/child-agent-store';
 import { resetCorpChildren, syncCorpChildren } from '../state/corp-child-bridge';
 import {
@@ -71,11 +72,13 @@ import { connectPresent } from '../state/present-store';
 import { useProjectStore } from '../state/project-store';
 import { applySavedHarnessConfig, useUserMode } from '../state/settings-store';
 import { useTaskTray } from '../state/task-tray';
+import { useVmStore } from '../state/vm-store';
 import { useStudioUiStore } from '../studio/studio-ui-store';
 import { WorkspaceLayoutToggle } from '../studio/WorkspaceLayoutToggle';
 import { useLayoutOf } from '../studio/workspace-layout';
 import { AdvancedParamsPanel } from './AdvancedParamsPanel';
 import { AskCard } from './AskCard';
+import { messageSummary } from './attached-files';
 import { preloadFastestModel } from './auto-router';
 import { ChatComposer } from './ChatComposer';
 import { ChatThread } from './ChatThread';
@@ -583,6 +586,8 @@ export function ChatApp({
   // the lowest TTFT (round-A #4; a no-op unless Auto + something downloaded + no
   // server yet). Preload runs last so it respawns pi onto the just-started session.
   useEffect(() => {
+    // The sandbox computer's status, and its pushes from here on (the folder chip).
+    void useVmStore.getState().load();
     void useProjectStore
       .getState()
       .load()
@@ -659,6 +664,7 @@ export function ChatApp({
      it across launches — the folder is the chat's, not the window's. */
   const resumedChat = usePiStore((s) => s.messages.some((m) => m.kind === 'assistant'));
   const chatSessionFile = usePiStore((s) => s.session?.sessionFile ?? '');
+  const chatOrg = useChatOrg();
   const projectsLoaded = useProjectStore((s) => s.loaded);
   // biome-ignore lint/correctness/useExhaustiveDependencies: chatSessionFile re-runs it once the chat's session file is known, so main records which folder is this chat's (syncWorkspace reads it from the store)
   useEffect(() => {
@@ -901,7 +907,17 @@ export function ChatApp({
     });
   };
 
-  const title = windowTitle ?? (messageCount > 0 ? 'Chat' : 'New chat');
+  /* The chat's own name, as the sidebar says it (the user, 2026-11-30: "chat name
+     should be in the top left not 'chat' literally"): a rename from the sidebar,
+     then the session's name, then its first message as the sidebar titles it. */
+  const firstLine =
+    firstUserText !== ''
+      ? messageSummary(firstUserText).slice(0, 80).replace(/\s+/g, ' ').trim()
+      : '';
+  const title =
+    (chatSessionFile !== '' ? chatOrg.titles[chatSessionFile] : undefined) ??
+    windowTitle ??
+    (firstLine !== '' ? firstLine : messageCount > 0 ? 'Chat' : 'New chat');
   // A queued (not-yet-sent) message should show the THREAD (its queued bubble), not
   // the empty greeting — otherwise a deferred send reads as a blank chat.
   const empty = messageCount === 0 && queuedCount === 0;
@@ -1029,7 +1045,12 @@ export function ChatApp({
                     ) : (
                       <ChatTitle
                         title={viewedChildId !== null ? (viewedChildTitle ?? 'Subagent') : title}
-                        onRename={(name) => void setSessionName(name)}
+                        onRename={(name) => {
+                          void setSessionName(name);
+                          /* The sidebar's name too, so the two never disagree. */
+                          if (chatSessionFile !== '') void renameChat(chatSessionFile, name);
+                        }}
+                        menu={viewedChildId === null}
                       />
                     )}
                     {/* Right of the name, on the chat and in the studios: the

@@ -39,7 +39,7 @@ import { IconMoon, IconSun } from '../settings/icons';
 import type { SettingsSection } from '../settings/SettingsView';
 import { useActivePlace } from '../state/active-place';
 import { navigate } from '../state/app-nav-store';
-import { deleteChatNow } from '../state/chat-delete';
+import { deleteChatNow, REQUEST_DELETE_CHAT_EVENT } from '../state/chat-delete';
 import {
   assignChat,
   createProject,
@@ -49,6 +49,7 @@ import {
   renameChat,
   renameProject,
   setProjectCwd,
+  toggleArchive,
   togglePin,
   useChatOrg,
 } from '../state/chat-org';
@@ -547,6 +548,7 @@ export function SessionSidebar({
   const [renameDraft, setRenameDraft] = useState('');
   // The chat pending a delete confirmation (null = dialog closed).
   const [deleteTarget, setDeleteTarget] = useState<SessionSummary | null>(null);
+  const [archivedOpen, setArchivedOpen] = useState(false);
   const [dontAskDelete, setDontAskDelete] = useState(false);
   /*
    * What features add to a chat's ⋯ menu and to "Delete chat?" — memory's
@@ -929,6 +931,20 @@ export function SessionSidebar({
     }
     setDeleteTarget(s);
   };
+  /* The menu by the chat's name asks for the same Delete (and its dialog). */
+  const requestDeleteRef = useRef(requestDeleteChat);
+  requestDeleteRef.current = requestDeleteChat;
+  const sessionsRef = useRef(filtered);
+  sessionsRef.current = filtered;
+  useEffect(() => {
+    const on = (e: Event) => {
+      const file = (e as CustomEvent<{ file?: string }>).detail?.file;
+      const s = sessionsRef.current.find((x) => x.file === file);
+      if (s !== undefined) requestDeleteRef.current(s);
+    };
+    window.addEventListener(REQUEST_DELETE_CHAT_EVENT, on);
+    return () => window.removeEventListener(REQUEST_DELETE_CHAT_EVENT, on);
+  }, []);
   const confirmDeleteChat = () => {
     if (deleteTarget === null) return;
     const target = deleteTarget;
@@ -1100,6 +1116,13 @@ export function SessionSidebar({
                 </DropdownMenuItem>
                 <DropdownMenuItem shortcut="R" onSelect={() => beginRenameChat(s)}>
                   Rename
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  shortcut="A"
+                  data-testid={`chat-archive-${title}`}
+                  onSelect={() => void toggleArchive(s.file)}
+                >
+                  {(org.archived ?? []).includes(s.file) ? 'Unarchive' : 'Archive'}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuSub>
@@ -1573,12 +1596,32 @@ export function SessionSidebar({
             <div className="px-2 py-1.5 text-footnote text-text-muted">No chats yet.</div>
           ) : grouped.ungrouped.length === 0 ? (
             <div className="px-2 py-1.5 text-footnote text-text-muted">
-              All chats are in projects.
+              {grouped.projects.some((g) => g.chats.length > 0)
+                ? 'All chats are in projects.'
+                : 'All chats are archived.'}
             </div>
           ) : (
             grouped.ungrouped.map(renderChat)
           )}
         </SidebarSection>
+
+        {/* ARCHIVED: out of the list, still on disk, one click from back (the
+            user, 2026-11-28: "archive, delete" in the menu by the chat's name). */}
+        {grouped.archived.length > 0 ? (
+          <div className="pd-sidebar-section" data-testid="archived-chats">
+            <button
+              type="button"
+              className="pd-sidebar-section-header pd-sidebar-section-toggle pd-focusable"
+              data-testid="archived-toggle"
+              aria-expanded={archivedOpen}
+              onClick={() => setArchivedOpen((o) => !o)}
+            >
+              <span>Archived · {grouped.archived.length}</span>
+              <IconChevronDown size={12} className={archivedOpen ? '' : '-rotate-90'} />
+            </button>
+            {archivedOpen ? grouped.archived.map(renderChat) : null}
+          </div>
+        ) : null}
       </SidebarScroll>
 
       {/* Delete-chat confirmation (B2), skippable via "Don't ask again". */}

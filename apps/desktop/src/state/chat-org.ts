@@ -97,6 +97,14 @@ export async function togglePin(file: string): Promise<void> {
   await write({ ...c, pinned });
 }
 
+/** Archive a chat, or bring it back: out of the list, still on disk. */
+export async function toggleArchive(file: string): Promise<void> {
+  const c = current();
+  const was = c.archived ?? [];
+  const archived = was.includes(file) ? was.filter((f) => f !== file) : [...was, file];
+  await write({ ...c, archived });
+}
+
 /** Rename a chat (empty clears the override → falls back to the derived title). */
 export async function renameChat(file: string, title: string): Promise<void> {
   const c = current();
@@ -161,6 +169,8 @@ export interface GroupedChats {
   projects: ProjectGroup[];
   /** Chats in no folder: sandbox / unknown-cwd chats (unless manually assigned). */
   ungrouped: SessionSummary[];
+  /** Archived chats, newest first: in none of the above. */
+  archived: SessionSummary[];
 }
 
 /** Pinned chats float to the top of their container; order is otherwise preserved. */
@@ -203,8 +213,14 @@ export function groupChats(sessions: SessionSummary[], org: ChatOrganization): G
   const byManual = new Map<string, SessionSummary[]>();
   const byCwd = new Map<string, { name: string; chats: SessionSummary[]; recent: string }>();
   const ungrouped: SessionSummary[] = [];
+  const archivedSet = new Set(org.archived ?? []);
+  const archived: SessionSummary[] = [];
 
   for (const s of sessions) {
+    if (archivedSet.has(s.file)) {
+      archived.push(s);
+      continue;
+    }
     const pid = org.assignments[s.file];
     if (pid !== undefined && known.has(pid)) {
       const arr = byManual.get(pid);
@@ -239,7 +255,7 @@ export function groupChats(sessions: SessionSummary[], org: ChatOrganization): G
     chats: pinnedFirst(byManual.get(project.id) ?? [], pinned),
     auto: false,
   }));
-  return { projects: manual, ungrouped: pinnedFirst(ungrouped, pinned) };
+  return { projects: manual, ungrouped: pinnedFirst(ungrouped, pinned), archived };
 }
 
 /** Chats in one working folder before we OFFER to make it a project. */

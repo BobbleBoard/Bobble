@@ -9,6 +9,7 @@
  * an edit to that group's file only.
  */
 import { type AppleAppsSettings, appleAppsSettings } from './apple-apps-settings';
+import { type ChatViewSettings, chatViewSettings } from './chat-view-settings';
 import { type DesignSettings, designSettings } from './design-settings';
 import { type DevicesSettings, devicesSettings } from './devices-settings';
 import { type EditorSettings, editorSettings } from './editor-settings';
@@ -22,6 +23,7 @@ import { type WorkflowsSettings, workflowsSettings } from './workflows-settings'
 export type { FeatureSettingsGroup } from './feature-group';
 export type {
   AppleAppsSettings,
+  ChatViewSettings,
   DesignSettings,
   DevicesSettings,
   EditorSettings,
@@ -43,6 +45,7 @@ export interface FeatureSettings {
   quickPanel: QuickPanelSettings;
   appleApps: AppleAppsSettings;
   googleWorkspace: GoogleWorkspaceSettings;
+  chatView: ChatViewSettings;
 }
 
 /** A patch names the groups it changes, and within a group the fields. */
@@ -65,6 +68,7 @@ export const FEATURE_SETTINGS: {
   quickPanel: quickPanelSettings,
   appleApps: appleAppsSettings,
   googleWorkspace: googleWorkspaceSettings,
+  chatView: chatViewSettings,
 };
 
 export const FEATURE_SETTINGS_KEYS = Object.keys(FEATURE_SETTINGS) as FeatureSettingsKey[];
@@ -80,6 +84,7 @@ export const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
   quickPanel: quickPanelSettings.defaults,
   appleApps: appleAppsSettings.defaults,
   googleWorkspace: googleWorkspaceSettings.defaults,
+  chatView: chatViewSettings.defaults,
 };
 
 /** Each group of an untrusted document, clamped; an absent group reads as its defaults. */
@@ -94,6 +99,7 @@ export function clampFeatureSettings(o: Record<string, unknown>): FeatureSetting
     quickPanel: quickPanelSettings.clamp(o.quickPanel),
     appleApps: appleAppsSettings.clamp(o.appleApps),
     googleWorkspace: googleWorkspaceSettings.clamp(o.googleWorkspace),
+    chatView: chatViewSettings.clamp(o.chatView),
   };
 }
 
@@ -112,5 +118,6 @@ export function mergeFeatureSettings(
     quickPanel: quickPanelSettings.merge(current.quickPanel, patch.quickPanel),
     appleApps: appleAppsSettings.merge(current.appleApps, patch.appleApps),
     googleWorkspace: googleWorkspaceSettings.merge(current.googleWorkspace, patch.googleWorkspace),
+    chatView: chatViewSettings.merge(current.chatView, patch.chatView),
   };
 }

@@ -4,6 +4,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   EffortSlider,
   IconCheck,
@@ -12,17 +13,21 @@ import {
   IconFolder,
   IconFolderPlus,
   IconGauge,
+  IconSandboxComputer,
   IconShield,
   IconShieldAlert,
+  MENU_GAP,
   Popover,
   PopoverContent,
   PopoverTrigger,
   Tooltip,
 } from '@bobble/ui';
 import { type ReactNode, useState } from 'react';
+import { navigate } from '../state/app-nav-store';
 import { usePiStore } from '../state/pi-slice';
 import { useProjectStore } from '../state/project-store';
 import { useEffortMode, useSettingsStore } from '../state/settings-store';
+import { useVmStore, vmInUse } from '../state/vm-store';
 import { ContextPopoverBody } from './composer/ContextPopover';
 import { contextLine } from './composer/context-words';
 import {
@@ -73,15 +78,23 @@ function FolderRegion() {
       ? 'Sandbox'
       : `${baseName(first)}${folders.length > 1 ? ` +${folders.length - 1}` : ''}`;
   const label = fullAccess ? `Full access · ${named}` : named;
+  /* The sandbox computer (2026-11-30): when it is set up and on, commands run in
+     it — the chip wears its icon and the menu says so; when it is not, the menu
+     offers it. Full Access runs commands on the Mac either way. */
+  const vm = useVmStore((s) => s.status);
+  const openSheet = useVmStore((s) => s.openSheet);
+  const inVm = vmInUse(vm) && !fullAccess;
   return (
     <DropdownMenu>
       <Tooltip
         label={
           fullAccess
             ? 'Full access: the model can work anywhere on this Mac'
-            : folders.length === 0
-              ? "The model works only in this chat's own folder"
-              : 'The model works only in these folders'
+            : inVm
+              ? 'Commands run in the sandbox computer, which sees only these folders'
+              : folders.length === 0
+                ? "The model works only in this chat's own folder"
+                : 'The model works only in these folders'
         }
       >
         <DropdownMenuTrigger asChild>
@@ -96,9 +109,16 @@ function FolderRegion() {
               .join(' ')}
             data-testid="composer-folders"
             data-full-access={fullAccess || undefined}
+            data-vm={inVm || undefined}
             aria-label={`Folders: ${label}`}
           >
-            {fullAccess ? <IconShieldAlert size={14} /> : <IconFolder size={14} />}
+            {fullAccess ? (
+              <IconShieldAlert size={14} />
+            ) : inVm ? (
+              <IconSandboxComputer size={14} />
+            ) : (
+              <IconFolder size={14} />
+            )}
             <span className="pd-project-chip-label">{label}</span>
             <IconChevronDown size={11} className="pd-permission-caret" />
           </button>
@@ -107,7 +127,7 @@ function FolderRegion() {
       <DropdownMenuContent
         side="top"
         align="start"
-        sideOffset={8}
+        sideOffset={MENU_GAP}
         className="pd-menu--instant pd-qm pd-folder-menu"
         data-testid="composer-folders-menu"
       >
@@ -156,6 +176,41 @@ function FolderRegion() {
             Sandbox only
           </DropdownMenuItem>
         ) : null}
+        <DropdownMenuSeparator />
+        {vm === null ||
+        vm.phase === 'absent' ||
+        vm.phase === 'error' ||
+        vm.phase === 'unsupported' ? (
+          <DropdownMenuItem
+            icon={<IconSandboxComputer size={16} />}
+            description="Commands run in Linux"
+            data-testid="composer-folders-vm-setup"
+            disabled={vm?.phase === 'unsupported'}
+            onSelect={openSheet}
+          >
+            Set up a sandbox computer…
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem
+            icon={<IconSandboxComputer size={16} />}
+            description={
+              fullAccess
+                ? 'Not used: Full Access runs commands on this Mac'
+                : vm.phase === 'installing'
+                  ? vm.line
+                  : vm.enabled
+                    ? vm.line
+                    : 'Off: commands run on this Mac'
+            }
+            data-testid="composer-folders-vm"
+            onSelect={() => {
+              if (vm.phase === 'installing') openSheet();
+              else navigate('settings:sandbox');
+            }}
+          >
+            Sandbox computer
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -214,7 +269,7 @@ function ContextRegion() {
       <PopoverContent
         side="top"
         align="end"
-        sideOffset={8}
+        sideOffset={MENU_GAP}
         className="pd-context-popover"
         data-testid="composer-context-popover"
       >
@@ -263,7 +318,7 @@ function PermissionRegion() {
       <DropdownMenuContent
         side="top"
         align="end"
-        sideOffset={8}
+        sideOffset={MENU_GAP}
         className="pd-menu--instant pd-qm pd-permission-menu"
         data-testid="composer-permission-menu"
       >
@@ -345,7 +400,7 @@ function EffortRegion() {
         className="pd-menu--instant pd-effort-popover"
         side="top"
         align="end"
-        sideOffset={8}
+        sideOffset={MENU_GAP}
         // The user #14: land the popover's initial focus on the slider thumb (not the
         // "?" help button) so arrow keys nudge effort immediately. The help button
         // is already out of the tab order (EffortSlider), but focus the track

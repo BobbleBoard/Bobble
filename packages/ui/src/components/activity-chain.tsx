@@ -2600,8 +2600,11 @@ export const ActivityChain = forwardRef<HTMLDivElement, ActivityChainProps>(func
               const failed = rowsOf.filter((st) => st.failed === true).length;
               const open = groupChoice.get(g.id) ?? running;
               const calls = rowsOf.filter((st) => st.kind !== 'thinking');
-              /* What the step's calls were, once it is over (while it runs its rows are open). */
-              const meta = calls.length > 0 && !running ? summarizeActivity(calls) : '';
+              /* What the step's calls were, once it is over (while it runs its rows are open).
+                 Not when that IS the name — a group by kind (Compact) is named for
+                 its calls, and "Ran 3 commands  Ran 3 commands" says it twice. */
+              const summary = calls.length > 0 && !running ? summarizeActivity(calls) : '';
+              const meta = summary === g.done ? '' : summary;
               return (
                 <div
                   key={`group:${g.id}`}

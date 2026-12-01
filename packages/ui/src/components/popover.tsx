@@ -2,6 +2,7 @@ import { clsx } from 'clsx';
 import { Popover as RP } from 'radix-ui';
 import type { ComponentPropsWithoutRef, CSSProperties } from 'react';
 import { forwardRef } from 'react';
+import { MENU_GAP } from './dropdown-menu.tsx';
 
 /**
  * Popover — a non-menu floating surface on Radix, the sibling of
@@ -35,7 +36,7 @@ export interface PopoverContentProps extends ComponentPropsWithoutRef<typeof RP.
 
 export const PopoverContent = forwardRef<HTMLDivElement, PopoverContentProps>(
   function PopoverContent(
-    { className, sideOffset = 4, collisionPadding = 8, style, portal = true, ...rest },
+    { className, sideOffset = MENU_GAP, collisionPadding = 8, style, portal = true, ...rest },
     ref,
   ) {
     const content = (

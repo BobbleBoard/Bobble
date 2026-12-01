@@ -36,6 +36,7 @@
  */
 import * as os from 'node:os';
 import { alsoFolders } from '../tools/sandbox-fs.js';
+import { inVm, vmPromptSentence } from '../tools/vm-shell.js';
 import { attributeGuidelines, type GuidelineSource } from './guidelines.js';
 
 /**
@@ -343,7 +344,8 @@ export function workingFolderLine(
   return (
     `the chat's working folder${named}. Every path you write or read is relative to it; ` +
     'say paths that way too. `pwd` prints where it is on disk.' +
-    alsoFoldersSentence(also)
+    alsoFoldersSentence(also, os.homedir(), !inVm()) +
+    vmPromptSentence()
   );
 }
 
@@ -352,10 +354,17 @@ export function workingFolderLine(
  * and write too, said the way the person would say them (`~/…`), by the path to use.
  * Nothing when there are none — the prompt is then exactly what it was.
  */
-export function alsoFoldersSentence(also: readonly string[], home: string = os.homedir()): string {
+export function alsoFoldersSentence(
+  also: readonly string[],
+  home: string = os.homedir(),
+  /* `~` only where `~` is this Mac's home: in the sandbox computer it is the
+     guest's, so the folders are named by their whole path there. */
+  tilde = true,
+): string {
   if (also.length === 0) return '';
   const said = also.map((f) => {
     const p = f.replace(/\/+$/, '');
+    if (!tilde) return `\`${p}\``;
     return `\`${p === home ? '~' : p.startsWith(`${home}/`) ? `~${p.slice(home.length)}` : p}\``;
   });
   return ` Also yours to work in: ${said.join(', ')} (use these paths).`;

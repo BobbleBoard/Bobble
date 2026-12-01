@@ -176,6 +176,38 @@ function writeDoc(doc: ProjectsDoc): void {
   } catch (error) {
     log.warn('projects write failed', { error: String(error) });
   }
+  for (const fn of folderListeners) {
+    try {
+      fn();
+    } catch (error) {
+      log.warn('folders listener failed', { error: String(error) });
+    }
+  }
+}
+
+/**
+ * Every folder the person has given the model: each project's folder and the
+ * folders added beside it. The sandbox computer shares a command's folders only
+ * when they are among these (or a chat's own sandbox folder).
+ */
+export function knownFolders(): string[] {
+  const doc = readDoc();
+  const out = new Set<string>();
+  for (const p of doc.projects) {
+    if (!pathMissing(p)) out.add(p.path);
+    for (const f of p.alsoFolders ?? []) out.add(f);
+  }
+  return [...out];
+}
+
+const folderListeners = new Set<() => void>();
+/**
+ * Told whenever the folders change (the working folder, the folders beside it,
+ * Full Access): the sandbox computer re-shares what it can see (vm-main.ts).
+ */
+export function onFoldersChanged(fn: () => void): () => void {
+  folderListeners.add(fn);
+  return () => folderListeners.delete(fn);
 }
 
 /** Add (or reuse) a project for `abs`, persist it as active, and return the doc. */

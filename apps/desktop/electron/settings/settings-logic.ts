@@ -182,7 +182,7 @@ export const DEFAULT_SETTINGS: DesktopSettings = {
   modelSpec: {},
   contextOverrides: {},
   modelsRoot: null,
-  chatOrg: { projects: [], assignments: {}, pinned: [], titles: {} },
+  chatOrg: { projects: [], assignments: {}, pinned: [], titles: {}, archived: [] },
   hideDeleteChatConfirm: false,
   hideDeleteModelConfirm: false,
   // On, with no pre-approved apps: exactly what the app did before the chooser
@@ -258,6 +258,7 @@ function clampChatOrg(value: unknown): ChatOrganization {
     assignments: strMap(o.assignments),
     pinned: strArray(o.pinned),
     titles: strMap(o.titles),
+    archived: strArray(o.archived),
   };
 }
 

@@ -122,3 +122,12 @@ export async function deleteChatNow(
   );
   return res;
 }
+
+/**
+ * Ask the sidebar to delete a chat — its own flow, with its confirmation (the
+ * menu by the chat's name uses this, so there is one Delete and one dialog).
+ */
+export const REQUEST_DELETE_CHAT_EVENT = 'pd:request-delete-chat';
+export function requestDeleteChat(file: string): void {
+  window.dispatchEvent(new CustomEvent(REQUEST_DELETE_CHAT_EVENT, { detail: { file } }));
+}

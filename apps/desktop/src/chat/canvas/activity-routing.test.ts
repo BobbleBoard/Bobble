@@ -28,6 +28,7 @@ import {
   activitySpec,
   detectActivity,
   morphActivityTab,
+  SANDBOX_DESKTOP_LABEL,
 } from './activity-routing';
 import { plainMirrorText } from './agent-surfaces';
 
@@ -317,6 +318,28 @@ describe('detectActivity — newest wins, across kinds', () => {
     );
     expect(tool.focus?.kind).toBe('computer-use');
     expect(tool.focus?.kind === 'computer-use' && tool.focus.label).toBe('mac click');
+  });
+
+  it('the sandbox computer’s desktop is the computer-use surface, labelled as the sandbox', () => {
+    const messages = [user('u1')];
+    const tool = detectActivity(
+      [...messages, assistant('a1', [call('c1', 'sandbox_screen', { action: 'screenshot' })])],
+      {},
+      CWD,
+    );
+    expect(tool.focus?.kind === 'computer-use' && tool.focus.label).toBe(SANDBOX_DESKTOP_LABEL);
+    const cli = detectActivity(
+      [
+        ...messages,
+        assistant('a1', [
+          call('c1', 'bash', { command: 'sandbox screen --action click --x 4 --y 5' }),
+        ]),
+      ],
+      {},
+      CWD,
+    );
+    expect(cli.focus?.kind === 'computer-use' && cli.focus.label).toBe(SANDBOX_DESKTOP_LABEL);
+    expect(activitySpec(tool, CWD)?.subtitle).toBe(SANDBOX_DESKTOP_LABEL);
   });
 
   it('reading the manual (`mac --help`, bare `mac`) is not driving anything', () => {

@@ -127,6 +127,11 @@ asarUnpack:
   # is what binds the Accessibility + Screen-Recording TCC grants to the signed
   # Bobble.app bundle.
   - node_modules/@bobble/pi-mac/**
+  # The `bobble-vm` Swift helper (the sandbox computer: a Linux VM, and the exec
+  # client pi's bash spawns) is a mach-o too, and its guest agent is read from
+  # the package at install time. ship-local.sh signs it with the virtualization
+  # entitlement, which a plain or --deep signature would not carry.
+  - node_modules/@bobble/vm/**
   # The gen3d 3D-engine sidecar is a uv/Python program (packages/gen3d-engine,
   # rides along as a `dependencies` entry). uv + python cannot exec server.py
   # from inside the asar, so unpack the package to real disk; gen3d-main.ts

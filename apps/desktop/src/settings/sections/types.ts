@@ -24,6 +24,7 @@ export type SettingsSection =
   | 'computer-use'
   | 'quick-panel'
   | 'permissions'
+  | 'sandbox'
   | 'devices'
   | 'design'
   | 'experimental';

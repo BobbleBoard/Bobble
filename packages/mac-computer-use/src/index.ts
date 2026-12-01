@@ -62,6 +62,14 @@ export function registerMacComputerUse(pi: ExtensionAPI, options: MacComputerUse
  * ONLY: the headless probes (tests/e2e/mac-computeruse-probe.mjs) have no
  * human to click the dialog. The app never sets it for real sessions. */
 export default function activate(pi: ExtensionAPI): void {
+  /*
+   * NOT IN THE SANDBOX COMPUTER. The user (2026-11-28): "real computer control eg.
+   * computer use, bash, on user's system is not available by default". When the
+   * app runs this chat's commands in the sandbox VM (it sets BOBBLE_VM_SHELL only
+   * then, and never under Full Access), the model uses the VM's own desktop
+   * (`sandbox_screen`) and this Mac's apps are not offered at all.
+   */
+  if ((process.env.BOBBLE_VM_SHELL ?? '') !== '') return;
   const bridge: MacBridge | null = MacAgentClient.fromEnv();
   const preConsented = process.env.PI_MAC_PRECONSENT === '1';
   // The person's standing policy lives in the app's settings; the app answers

@@ -9,7 +9,12 @@
  * before them rather than flashing up as loose rows; calls before any named
  * step are loose rows, exactly as the chain drew them before.
  */
-import type { ActivityGroup } from '@bobble/ui';
+import {
+  type ActivityGroup,
+  type ActivityStepData,
+  activitySummary,
+  summarizeActivity,
+} from '@bobble/ui';
 import { useMemo } from 'react';
 import { usePiStore } from '../state/pi-slice';
 import type { ActivityBlock } from './activity-mapping';
@@ -117,4 +122,43 @@ export function chainGroups(
     from.push(s);
   });
   return groups.length === 0 ? undefined : groups;
+}
+
+/**
+ * COMPACT: RUNS OF THE SAME KIND IN ONE ROW (the menu by the chat's name, Action
+ * display › Compact; the user, 2026-11-30: "a 'compact' tool mode", with Claude's
+ * "Ran 3 commands ›" for reference). Two or more calls of one kind in a row become
+ * a group named for what they did — "Ran 3 commands", "Read 4 files" — that opens
+ * to its steps; a call on its own stays a row. A thought joins the run of the call
+ * it led to, so it never breaks a run in two. Undefined when nothing groups.
+ */
+export function kindGroups(steps: readonly ActivityStepData[]): ActivityGroup[] | undefined {
+  const kinds = steps.map((s) => (s.kind === 'thinking' ? null : s.kind));
+  // A thought takes the kind of the next call after it.
+  let next: ActivityStepData['kind'] | null = null;
+  for (let i = kinds.length - 1; i >= 0; i--) {
+    if (kinds[i] === null) kinds[i] = next;
+    else next = kinds[i] ?? null;
+  }
+  const groups: ActivityGroup[] = [];
+  let i = 0;
+  while (i < steps.length) {
+    const kind = kinds[i];
+    let j = i;
+    while (j + 1 < steps.length && kinds[j + 1] === kind) j++;
+    const indices = Array.from({ length: j - i + 1 }, (_, k) => i + k);
+    const calls = indices
+      .map((k) => steps[k])
+      .filter((s): s is ActivityStepData => s?.kind !== 'thinking' && s !== undefined);
+    if (kind !== null && calls.length >= 2) {
+      groups.push({
+        id: `kind:${steps[i]?.id ?? i}`,
+        doing: activitySummary(calls),
+        done: summarizeActivity(calls),
+        indices,
+      });
+    }
+    i = j + 1;
+  }
+  return groups.length > 0 ? groups : undefined;
 }

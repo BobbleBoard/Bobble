@@ -46,6 +46,7 @@ import {
   registerCanvasSchemesAsPrivileged,
   registerFileProtocol,
 } from './canvas/canvas-main';
+import { registerChatViewMain } from './chat-view/chat-view-main';
 import { registerConnectorsIpc } from './connectors/connectors-main';
 import { registerCorpIpc } from './corp/corp-main';
 import { registerDevicesIpc } from './devices/devices-main';
@@ -146,6 +147,7 @@ import {
   registerTrustedSender,
   type ValidatableIpcEvent,
 } from './trusted-senders';
+import { registerVmIpc } from './vm/vm-main';
 import { TRAFFIC_LIGHTS } from './window-chrome';
 import { resolveRendererTarget, resolveSecondInstanceWindow } from './window-policy';
 import { registerWorkflowsIpc } from './workflows/workflows-main';
@@ -1377,6 +1379,15 @@ function registerAppIpc(): void {
 
   // Projects (working folders): list/set/new/clear, persisted to projects.json.
   registerProjectIpc(ipcMain, allowSender);
+
+  // The chat menu's output style (a line for the harness) and keep-awake.
+  registerChatViewMain();
+
+  // The sandbox computer: a Linux VM the model's commands run in, once set up.
+  registerVmIpc(ipcMain, allowSender, (channel, payload) => {
+    const wc = mainWindow?.webContents;
+    if (wc !== undefined) events.send(wc, channel, payload);
+  });
 
   /* Scheduled tasks: storage + a 30s tick + HEADLESS execution. A due (or
      run-now) task runs in a throwaway top-level pi bridge here in main — no

@@ -7,16 +7,20 @@
  * the RPC) on Enter/blur; Escape cancels.
  */
 import { useEffect, useRef, useState } from 'react';
+import { ChatMenu } from './ChatMenu';
 
 export function ChatTitle({
   title,
   project = '',
   onRename,
+  menu = false,
 }: {
   title: string;
   /** Owning project label; "" until projects ship (breadcrumb prefix hidden). */
   project?: string;
   onRename: (name: string) => void;
+  /** The ▾ with the chat's options beside the name (ChatMenu.tsx). */
+  menu?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(title);
@@ -64,20 +68,23 @@ export function ChatTitle({
   }
 
   return (
-    <button
-      type="button"
-      className="pd-chat-title pd-focusable [-webkit-app-region:no-drag]"
-      data-testid="chat-title"
-      title="Rename chat"
-      onClick={start}
-    >
-      {project.length > 0 ? (
-        <span className="pd-chat-title-crumb" aria-hidden>
-          <span className="pd-chat-title-project">{project}</span>
-          <span className="pd-chat-title-sep">/</span>
-        </span>
-      ) : null}
-      <span className="pd-chat-title-name">{title}</span>
-    </button>
+    <span className="pd-chat-title-wrap">
+      <button
+        type="button"
+        className="pd-chat-title pd-focusable [-webkit-app-region:no-drag]"
+        data-testid="chat-title"
+        title="Rename chat"
+        onClick={start}
+      >
+        {project.length > 0 ? (
+          <span className="pd-chat-title-crumb" aria-hidden>
+            <span className="pd-chat-title-project">{project}</span>
+            <span className="pd-chat-title-sep">/</span>
+          </span>
+        ) : null}
+        <span className="pd-chat-title-name">{title}</span>
+      </button>
+      {menu ? <ChatMenu title={title} onRename={start} /> : null}
+    </span>
   );
 }

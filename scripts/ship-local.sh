@@ -13,6 +13,8 @@ pnpm --filter @bobble/afm build:swift
 # Build the Mac computer-use Swift helper (pi-mac) the same way — it is
 # asarUnpack'd and spawned by main (pi-mac --serve). arm64/macOS-only.
 pnpm --filter @bobble/pi-mac build:swift
+# The sandbox computer's helper (bobble-vm: the Linux VM and the exec client).
+pnpm --filter @bobble/vm build:swift
 # THE OFFICE EDITORS ARE BUILD OUTPUTS, NOT SOURCES. vendor/genoffice's out/
 # folders and the sheets sidecar are ignored by git, so a fresh worktree has none
 # of them — and electron-builder packages their absence without a word
@@ -64,6 +66,19 @@ if [ -f "$MAC_HELPER" ]; then
   echo "ship-local: signed pi-mac helper"
 else
   echo "ship-local: WARNING pi-mac helper not bundled at $MAC_HELPER" >&2
+fi
+
+# The sandbox computer's helper: signed WITH the virtualization entitlement (a
+# process that creates a VM must carry it), before the enclosing bundle. --deep
+# below does not visit app.asar.unpacked mach-os, so this signature stays.
+VM_HELPER="$APP_SRC/Contents/Resources/app.asar.unpacked/node_modules/@bobble/vm/swift/.build/release/bobble-vm"
+if [ -f "$VM_HELPER" ]; then
+  sign --identifier bobble-vm --entitlements packages/vm/vm.entitlements --options runtime "$VM_HELPER"
+  codesign -d --entitlements - "$VM_HELPER" 2>/dev/null | grep -q com.apple.security.virtualization \
+    || { echo "ship-local: bobble-vm lost its virtualization entitlement" >&2; exit 1; }
+  echo "ship-local: signed bobble-vm helper (virtualization)"
+else
+  echo "ship-local: WARNING bobble-vm helper not bundled at $VM_HELPER" >&2
 fi
 
 # The sheets editor's Rust sidecar (vendored GenOffice, shipped as a resource

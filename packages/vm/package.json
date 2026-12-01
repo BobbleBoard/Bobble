@@ -1,0 +1,23 @@
+{
+  "name": "@bobble/vm",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "description": "The sandbox computer: a Swift bobble-vm helper (Linux VM via Apple's Virtualization framework, and the exec client commands run through), the guest agent, and the electron-free pieces main builds the VM from (cloud-init seed, sizes, image checksum).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build:swift": "bash scripts/build-signed.sh"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.2",
+    "@types/node": "^24.13.2",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.10"
+  }
+}

@@ -107,6 +107,9 @@ importers:
       '@bobble/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@bobble/vm':
+        specifier: workspace:*
+        version: link:../../packages/vm
       '@bobble/web-tools':
         specifier: workspace:*
         version: link:../../packages/web-tools
@@ -644,6 +647,9 @@ importers:
       '@bobble/tool-bus':
         specifier: workspace:*
         version: link:../tool-bus
+      '@bobble/vm':
+        specifier: workspace:*
+        version: link:../vm
       '@mariozechner/pi-ai':
         specifier: 0.68.1
         version: 0.68.1(ws@8.21.0)(zod@4.4.3)
@@ -1181,6 +1187,21 @@ importers:
         version: 4.1.10(@types/node@24.13.2)(jsdom@29.1.1(@noble/hashes@2.2.0))(msw@2.14.6(@types/node@24.13.2)(typescript@6.0.3))(vite@8.1.3(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
 
   packages/visual-lint:
+    devDependencies:
+      '@biomejs/biome':
+        specifier: ^2.5.2
+        version: 2.5.2
+      '@types/node':
+        specifier: ^24.13.2
+        version: 24.13.2
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^4.1.10
+        version: 4.1.10(@types/node@24.13.2)(jsdom@29.1.1(@noble/hashes@2.2.0))(msw@2.14.6(@types/node@24.13.2)(typescript@6.0.3))(vite@8.1.3(@types/node@24.13.2)(esbuild@0.28.1)(jiti@2.7.0)(yaml@2.9.0))
+
+  packages/vm:
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.5.2

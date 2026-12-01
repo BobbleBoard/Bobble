@@ -36,6 +36,8 @@
  * every definition (execute included) as it is registered, and `use` dispatches
  * through that. Then activation is pure text and costs nothing.
  */
+
+import { inVm } from '../tools/vm-shell.js';
 import { threeD } from './capabilities/3d.js';
 import { apple } from './capabilities/apple.js';
 import { blender } from './capabilities/blender.js';
@@ -52,6 +54,7 @@ import { math } from './capabilities/math.js';
 import { memory } from './capabilities/memory.js';
 import { motion } from './capabilities/motion.js';
 import { office } from './capabilities/office.js';
+import { sandboxDesktop } from './capabilities/sandbox-screen.js';
 import { svg } from './capabilities/svg.js';
 import type { Capability } from './capabilities/types.js';
 import { webResearch } from './capabilities/web-research.js';
@@ -81,6 +84,10 @@ export const CAPABILITY_TOOL_NAME = 'capability';
 export const CAPABILITIES: readonly Capability[] = [
   browser,
   computerUse,
+  /* Only where it can be used: commands run in the sandbox computer (the tool
+     registers then and only then). Listed otherwise, every chat's tool list
+     would name it — a prompt change for a group it cannot have. */
+  inVm() ? sandboxDesktop : undefined,
   chrome,
   apple,
   google,

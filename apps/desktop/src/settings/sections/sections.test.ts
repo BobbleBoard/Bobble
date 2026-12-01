@@ -45,7 +45,9 @@ const OLD_TITLES: Record<string, string> = {
 describe('the settings section registry', () => {
   it('lists exactly the old nav, in the old order, with the old words', () => {
     // Sections added since keep the old ones exactly as they were around them.
-    const old = SETTINGS_NAV.filter((s) => s.id !== 'quick-panel' && s.id !== 'permissions');
+    const old = SETTINGS_NAV.filter(
+      (s) => s.id !== 'quick-panel' && s.id !== 'permissions' && s.id !== 'sandbox',
+    );
     expect(old.map((s) => [s.id, s.label])).toEqual(OLD_NAV);
   });
 
@@ -59,6 +61,12 @@ describe('the settings section registry', () => {
     const nav = SETTINGS_NAV.map((s) => s.id);
     expect(nav.indexOf('permissions')).toBe(nav.indexOf('quick-panel') + 1);
     expect(settingsSection('permissions').title).toBe('Permissions');
+  });
+
+  it('puts Sandbox right after Permissions (where the model may work, then what it runs in)', () => {
+    const nav = SETTINGS_NAV.map((s) => s.id);
+    expect(nav.indexOf('sandbox')).toBe(nav.indexOf('permissions') + 1);
+    expect(settingsSection('sandbox').title).toBe('Sandbox');
   });
 
   it('titles every old section as before', () => {

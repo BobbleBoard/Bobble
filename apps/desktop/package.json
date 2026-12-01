@@ -45,6 +45,7 @@
     "@bobble/mcp-lite": "workspace:*",
     "@bobble/model-store": "workspace:*",
     "@bobble/pi-mac": "workspace:*",
+    "@bobble/vm": "workspace:*",
     "@bobble/provider-afm": "workspace:*",
     "@bobble/provider-llamacpp": "workspace:*",
     "@bobble/provider-mlx": "workspace:*",

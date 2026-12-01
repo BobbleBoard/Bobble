@@ -77,6 +77,7 @@ import {
 } from './file-tabs';
 import { basename, detectFileWrites, dirname, type FileWriteEvent } from './file-writes';
 import { macMonitorFeed } from './mac-monitor';
+import { isSandboxDesktopCall, sandboxDesktopFeed } from './sandbox-desktop-feed';
 
 export { ACTIVITY_TAB_KEY, ACTIVITY_TITLE };
 
@@ -255,6 +256,9 @@ export interface DetectActivityOptions {
   readonly executing?: ReadonlyArray<string>;
 }
 
+/** The Activity tab's subtitle while it shows the sandbox computer's desktop. */
+export const SANDBOX_DESKTOP_LABEL = 'Sandbox desktop';
+
 /** What one tool call is to the Activity tab, from the call alone. */
 type CallClass =
   | { kind: 'browser'; label: string }
@@ -318,6 +322,11 @@ function classifyCallNow(block: ToolCallBlock): CallClass {
   }
   if (isComputerUseCall(block.name, rawCommand)) {
     return { kind: 'computer-use', label: computerUseLabel(block.name, rawCommand) };
+  }
+  /* The sandbox computer's desktop: the same surface, fed from the VM. The label
+     says which feed (see the spec's `macMonitor` below). */
+  if (isSandboxDesktopCall(block.name, rawCommand)) {
+    return { kind: 'computer-use', label: SANDBOX_DESKTOP_LABEL };
   }
   const command = rawCommand ?? commandOf(block);
   // Still arriving: a line that so far is only `cd site && ` is not a
@@ -779,13 +788,15 @@ export function useActivityCanvasRouting(controller: CanvasController): void {
      */
     const session = macMonitorFeed.getSession();
     const spec =
-      pure?.kind === 'computer-use'
-        ? {
-            ...pure,
-            macMonitor: macMonitorFeed,
-            ...(session.active && session.appName !== '' ? { subtitle: session.appName } : {}),
-          }
-        : pure;
+      pure?.kind === 'computer-use' && pure.subtitle === SANDBOX_DESKTOP_LABEL
+        ? { ...pure, macMonitor: sandboxDesktopFeed }
+        : pure?.kind === 'computer-use'
+          ? {
+              ...pure,
+              macMonitor: macMonitorFeed,
+              ...(session.active && session.appName !== '' ? { subtitle: session.appName } : {}),
+            }
+          : pure;
     if (spec === undefined) {
       /*
        * NOTHING TO SHOW — and if the tab is still up, it is showing something

@@ -6,6 +6,7 @@ import { CandidatesRoute, candidateSet } from './candidates/CandidatesRoute';
 import { ChatApp } from './chat/ChatApp';
 import { CanvasPopoutView } from './chat/canvas/CanvasPopoutView';
 import { HoverPreview, ImageLightbox } from './chat/chain-visuals';
+import { SandboxSetupDialog } from './sandbox/SandboxSetup';
 import { useGenStream } from './chat/gen-stream';
 import { runThemeCascade } from './chat/theme-cascade';
 import { GoogleSetupDialog } from './connectors/GoogleSetupDialog';
@@ -485,6 +486,8 @@ export function App() {
               <GoogleSetupDialog />
               {/* Every macOS permission asks here first (electron/permissions). */}
               <PermissionSheet />
+              {/* Set up a sandbox computer (the folder chip, Settings › Sandbox). */}
+              <SandboxSetupDialog />
               <ImageLightbox />
               <HoverPreview />
               {/* The Model hub renders INSIDE the chat shell so the sidebar and

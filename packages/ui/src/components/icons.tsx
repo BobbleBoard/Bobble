@@ -36,6 +36,7 @@ import ClipboardIcon from '@hugeicons/core-free-icons/ClipboardIcon';
 import Clock01Icon from '@hugeicons/core-free-icons/Clock01Icon';
 import CommandIcon from '@hugeicons/core-free-icons/CommandIcon';
 import CommandLineIcon from '@hugeicons/core-free-icons/CommandLineIcon';
+import ComputerProtectionIcon from '@hugeicons/core-free-icons/ComputerProtectionIcon';
 import Copy01Icon from '@hugeicons/core-free-icons/Copy01Icon';
 import CornerDownLeftIcon from '@hugeicons/core-free-icons/CornerDownLeftIcon';
 import CpuIcon from '@hugeicons/core-free-icons/CpuIcon';
@@ -535,6 +536,11 @@ export function IconShield(props: IconProps) {
 /** A shield with a ! in it: no sandbox at all (Full Access, and the Bypass permission mode). */
 export function IconShieldAlert(props: IconProps) {
   return <Huge icon={ShieldAlertIcon} {...props} />;
+}
+
+/** A computer with a shield: the sandbox computer (a Linux VM the model's commands run in). */
+export function IconSandboxComputer(props: IconProps) {
+  return <Huge icon={ComputerProtectionIcon} {...props} />;
 }
 
 /** A key or a token. */

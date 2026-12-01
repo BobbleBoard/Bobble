@@ -10,6 +10,17 @@ import { MenuRowContent, menuItemClass } from './menu-parts.tsx';
  * shared .pd-menu* family; motion is the tokenized flavor preset (claude
  * panel-in w/ 30ms stagger vs codex dropdown-enter).
  */
+
+/**
+ * HOW FAR EVERY MENU OPENS FROM ITS BUTTON, in px — one number for all of them
+ * (the user, 2026-11-30: menus "need to have their menus to be uniformly close to
+ * their buttons, currently they feel too far"). MEASURED before: 4.9 px under the
+ * composer's +, 8.9 px for the chips under the composer (which then sat on the
+ * composer's own edge, "snapped to the bottom of the composer"), 7 px for the ▾
+ * by the chat's name.
+ */
+export const MENU_GAP = 4;
+
 export const DropdownMenu = RD.Root;
 export const DropdownMenuGroup = RD.Group;
 export const DropdownMenuSub = RD.Sub;
@@ -51,7 +62,7 @@ export const DropdownMenuContent = forwardRef<
   HTMLDivElement,
   ComponentPropsWithoutRef<typeof RD.Content>
 >(function DropdownMenuContent(
-  { className, sideOffset = 4, collisionPadding = 8, style, onKeyDown, ...rest },
+  { className, sideOffset = MENU_GAP, collisionPadding = 8, style, onKeyDown, ...rest },
   ref,
 ) {
   return (

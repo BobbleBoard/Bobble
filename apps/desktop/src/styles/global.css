@@ -1009,6 +1009,33 @@ body {
 .pd-chat-title:hover {
   background: var(--pd-bg-hover);
 }
+/* The ▾ beside the name (chat/ChatMenu.tsx): the chat's options. Close to the
+   name, quieter than it, the same height so the two read as one control. */
+.pd-chat-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.pd-chat-menu-trigger {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 28px;
+  margin-left: -4px;
+  border: 0;
+  border-radius: var(--pd-radius-md);
+  background: transparent;
+  color: var(--pd-text-muted);
+  cursor: pointer;
+}
+.pd-chat-menu-trigger:hover,
+.pd-chat-menu-trigger[data-state="open"] {
+  background: var(--pd-bg-hover);
+  color: var(--pd-text-primary);
+}
+.pd-chat-menu {
+  min-width: 268px;
+}
 
 /* A studio's name in the title slot. Same metrics as `.pd-chat-title` minus the
    affordances of something you can click and rename — because you cannot. */
@@ -2331,6 +2358,37 @@ h2.text-heading {
 .pd-folder-menu {
   min-width: 260px;
   max-width: 340px;
+}
+
+/* The sandbox computer's setup sheet (sandbox/SandboxSetup.tsx): the system
+   picker reads like a field (name left, chevron right), and the steps under the
+   progress bar fill in as they pass. */
+.pd-sandbox-system {
+  width: 100%;
+  justify-content: space-between;
+}
+.pd-sandbox-steps {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--pd-font-size-footnote);
+  line-height: var(--pd-leading-footnote);
+}
+.pd-sandbox-steps li {
+  flex: 1;
+  padding-top: 6px;
+  border-top: 2px solid var(--pd-border-subtle);
+  color: var(--pd-text-muted);
+}
+.pd-sandbox-steps li[data-state="done"] {
+  border-top-color: var(--pd-border-strong);
+  color: var(--pd-text-secondary);
+}
+.pd-sandbox-steps li[data-state="now"] {
+  border-top-color: var(--pd-text-primary);
+  color: var(--pd-text-primary);
 }
 .pd-folder-remove {
   display: grid;

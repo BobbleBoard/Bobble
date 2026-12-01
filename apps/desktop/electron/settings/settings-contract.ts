@@ -346,6 +346,12 @@ export interface ChatOrganization {
   pinned: string[];
   /** sessionFile → user rename (overrides the first-message-derived title). */
   titles: Record<string, string>;
+  /**
+   * Archived session files: out of the list, in the sidebar's Archived section,
+   * still whole on disk (the user, 2026-11-28: the menu by the chat's name has
+   * "archive, delete"). Absent in a document written before it existed.
+   */
+  archived?: string[];
 }
 
 /** The whole live desktop-settings document. Seeded from onboarding.json on the

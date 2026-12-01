@@ -11,7 +11,7 @@ import {
 
 /** The six groups the W0-A pre-wire planned, all shipped off. The quick panel
  * and the app connectors (Apple apps, Google Workspace) have their own tests. */
-const OWN_TESTS = new Set(['quickPanel', 'appleApps', 'googleWorkspace']);
+const OWN_TESTS = new Set(['quickPanel', 'appleApps', 'googleWorkspace', 'chatView']);
 const PUSH_KEYS = FEATURE_SETTINGS_KEYS.filter((k) => !OWN_TESTS.has(k));
 
 describe('the feature settings groups (W0-A pre-wire)', () => {
@@ -26,6 +26,7 @@ describe('the feature settings groups (W0-A pre-wire)', () => {
       'quickPanel',
       'appleApps',
       'googleWorkspace',
+      'chatView',
     ]);
     for (const key of FEATURE_SETTINGS_KEYS) expect(FEATURE_SETTINGS[key].key).toBe(key);
   });
@@ -33,7 +34,7 @@ describe('the feature settings groups (W0-A pre-wire)', () => {
   it('default to everything off', () => {
     // The quick panel ships on (see quick-panel-settings.test.ts).
     for (const key of PUSH_KEYS) {
-      expect(DEFAULT_FEATURE_SETTINGS[key].enabled, key).toBe(false);
+      expect((DEFAULT_FEATURE_SETTINGS[key] as { enabled?: boolean }).enabled, key).toBe(false);
       expect(DEFAULT_SETTINGS[key]).toEqual(DEFAULT_FEATURE_SETTINGS[key]);
     }
     // Groups whose lanes have not added keys yet are the bare switch.
