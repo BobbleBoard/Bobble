@@ -47,6 +47,8 @@
  */
 import type { ContentBlock } from '@bobble/engine';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { PiInvokeMap } from '../../../electron/pi/contract';
+import { type HeldPrime, primeRequestParts } from '../../../electron/pi/prefill-delta';
 import { useLlmStore } from '../../state/llm-store';
 import { usePiStore } from '../../state/pi-slice';
 import { prefillSeconds, recordPrefillRate } from '../prefill-speed';
@@ -404,6 +406,16 @@ export function useAttachmentPrefill(
   const lastFireAt = useRef(0);
   /** The base of the prime in flight (null when none is). */
   const inFlightBase = useRef<string | null>(null);
+  /**
+   * WHAT MAIN HOLDS FROM US: the last prime's messages and its token, so the next
+   * prime sends only the messages after the ones it shares (prefill-delta.ts). The
+   * resident history is one array per turn, so its messages are the same objects
+   * from prime to prime; only the draft at the end is new.
+   */
+  const sentPrime = useRef<HeldPrime | null>(null);
+  const primeTokens = useRef({ id: Math.random().toString(36).slice(2), n: 0 });
+  /** The system message of a chat without a turn yet, one object per prompt. */
+  const systemMessage = useMemo(() => ({ role: 'system', content: system }), [system]);
 
   /*
    * COMING BACK TO THE WINDOW RE-PRIMES.
@@ -590,7 +602,7 @@ export function useAttachmentPrefill(
       const kind: 'base' | 'typed' = completed.current?.base === base ? 'typed' : 'base';
       const oaiMessages: Array<Record<string, unknown>> = [
         // The wire copy carries its own system message; the rendering does not.
-        ...(resident !== null ? [] : [{ role: 'system', content: system }]),
+        ...(resident !== null ? [] : [systemMessage]),
         ...history,
         // Only when there IS one. An empty user turn would render as an empty
         // `<|im_start|>user` block that the real turn does not begin with, so
@@ -655,8 +667,19 @@ export function useAttachmentPrefill(
         pictures: pictures.uris.length,
         tools: decision.tools.length,
       });
-      void window.piDesktop
-        .invoke('pi:prefill', { messages: oaiMessages, tools: decision.tools })
+      primeTokens.current.n += 1;
+      const token = `${primeTokens.current.id}:${primeTokens.current.n}`;
+      const parts = primeRequestParts(sentPrime.current, oaiMessages, token);
+      sentPrime.current = { token, messages: oaiMessages };
+      const send = (whole: boolean): Promise<PiInvokeMap['pi:prefill']['response']> =>
+        window.piDesktop
+          .invoke('pi:prefill', {
+            ...(whole ? { messages: oaiMessages, token } : parts),
+            tools: decision.tools,
+          })
+          // Main no longer holds what this built on: the whole, once.
+          .then((res) => (res.resend === true && !whole ? send(true) : res));
+      void send(parts.base === undefined)
         .then((res) => {
           // A refusal is not a prime: it logged "primed" on every MLX engine
           // while nothing was read (prefill-completion's chat fallback).
@@ -733,6 +756,7 @@ export function useAttachmentPrefill(
     slotEpoch,
     modelId,
     elsewhere,
+    systemMessage,
   ]);
 
   return { abortPrefill, inFlight, estimatedMs };

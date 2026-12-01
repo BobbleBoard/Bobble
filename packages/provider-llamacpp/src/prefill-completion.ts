@@ -106,6 +106,106 @@ function llamaServerRoot(baseUrl: string): string {
   return baseUrl.replace(/\/+$/, '').replace(/\/v1$/, '');
 }
 
+/*
+ * EACH MESSAGE IS ENCODED ONCE, AND SENT AS BYTES.
+ *
+ * A prime goes out often — after a turn, while someone types, on a return to the
+ * window — and its history is the same each time; in a chat with screenshots that
+ * history is tens of megabytes of base64. JSON-encoding it twice a prime (the
+ * template request, then the pictures beside the prompt) and handing fetch a string
+ * it must convert to bytes was what a prime cost main: MEASURED on a 630-message
+ * chat with 59 screenshots (87 MB), ~190 ms of main per prime, a 74-158 ms block at
+ * worst (the d57 freeze report, item 4). The caller keeps the history's message
+ * objects from one prime to the next (desktop prefill-delta.ts), so each one's
+ * encoding is kept beside it as bytes (off the JS heap, dropped with the message),
+ * and a body is a Blob of those bytes: nothing is copied into a string again.
+ * A message is a value: nothing changes one after it is handed here.
+ */
+const utf8 = new TextEncoder();
+const messageBytes = new WeakMap<object, Uint8Array>();
+const messagePictures = new WeakMap<object, { data: string[] | null; bytes: Uint8Array | null }>();
+
+/** `JSON.stringify(messages)` as Blob parts, each message's bytes kept. */
+function messagesParts(messages: ReadonlyArray<Record<string, unknown>>): BlobPart[] {
+  const parts: BlobPart[] = ['['];
+  messages.forEach((m, i) => {
+    let bytes = messageBytes.get(m);
+    if (bytes === undefined) {
+      bytes = utf8.encode(JSON.stringify(m));
+      messageBytes.set(m, bytes);
+    }
+    if (i > 0) parts.push(',');
+    parts.push(bytes as BlobPart);
+  });
+  parts.push(']');
+  return parts;
+}
+
+/**
+ * `JSON.stringify(body)` as a Blob, its `messages` from each message's kept bytes.
+ * Key order kept.
+ */
+export function encodeBody(body: Record<string, unknown>): Blob {
+  const messages = body.messages;
+  if (!Array.isArray(messages)) return new Blob([JSON.stringify(body)]);
+  const parts: BlobPart[] = ['{'];
+  let first = true;
+  for (const [key, value] of Object.entries(body)) {
+    if (value === undefined) continue;
+    parts.push(`${first ? '' : ','}${JSON.stringify(key)}:`);
+    first = false;
+    if (key === 'messages') parts.push(...messagesParts(messages));
+    else parts.push(JSON.stringify(value));
+  }
+  parts.push('}');
+  return new Blob(parts);
+}
+
+/** base64 needs no JSON escaping: it is quoted as it is. */
+const BASE64 = /^[A-Za-z0-9+/=]*$/;
+
+/** One message's inline pictures (null when one is not inline data), kept. */
+function picturesOf(m: Record<string, unknown>): {
+  data: string[] | null;
+  bytes: Uint8Array | null;
+} {
+  const held = messagePictures.get(m);
+  if (held !== undefined) return held;
+  const data: string[] = [];
+  let inline = true;
+  if (Array.isArray(m.content)) {
+    for (const part of m.content as Array<{ type?: unknown; image_url?: unknown }>) {
+      if (part?.type !== 'image_url') continue;
+      const ref = part.image_url;
+      const url =
+        typeof ref === 'string'
+          ? ref
+          : typeof (ref as { url?: unknown } | undefined)?.url === 'string'
+            ? (ref as { url: string }).url
+            : '';
+      const match = /^data:[^;,]+;base64,/.exec(url);
+      if (match === null || url.length === match[0].length) {
+        inline = false;
+        break;
+      }
+      data.push(url.slice(match[0].length));
+    }
+  }
+  const out = inline
+    ? {
+        data,
+        bytes:
+          data.length === 0
+            ? null
+            : utf8.encode(
+                data.map((d) => (BASE64.test(d) ? `"${d}"` : JSON.stringify(d))).join(','),
+              ),
+      }
+    : { data: null, bytes: null };
+  messagePictures.set(m, out);
+  return out;
+}
+
 /**
  * Truncate the rendered prompt to END right after the fixed prefix — the last
  * message's verbatim content — so the primed KV is a true prefix of the real
@@ -160,22 +260,24 @@ export function countMediaMarkers(rendered: string): number {
 export function pictureData(messages: ReadonlyArray<Record<string, unknown>>): string[] | null {
   const out: string[] = [];
   for (const m of messages) {
-    if (!Array.isArray(m.content)) continue;
-    for (const part of m.content as Array<{ type?: unknown; image_url?: unknown }>) {
-      if (part?.type !== 'image_url') continue;
-      const ref = part.image_url;
-      const url =
-        typeof ref === 'string'
-          ? ref
-          : typeof (ref as { url?: unknown } | undefined)?.url === 'string'
-            ? (ref as { url: string }).url
-            : '';
-      const data = /^data:[^;,]+;base64,(.+)$/s.exec(url);
-      if (data === null) return null;
-      out.push(data[1] as string);
-    }
+    const pictures = picturesOf(m);
+    if (pictures.data === null) return null;
+    out.push(...pictures.data);
   }
   return out;
+}
+
+/** The pictures of `messages` as JSON array parts, from each message's kept bytes. */
+function picturesParts(messages: ReadonlyArray<Record<string, unknown>>): BlobPart[] {
+  const parts: BlobPart[] = ['['];
+  for (const m of messages) {
+    const bytes = picturesOf(m).bytes;
+    if (bytes === null) continue;
+    if (parts.length > 1) parts.push(',');
+    parts.push(bytes as BlobPart);
+  }
+  parts.push(']');
+  return parts;
 }
 
 /** True when an error is (or the signal reports) a caller-initiated abort. */
@@ -217,7 +319,7 @@ export async function prefillCompletion(
     const tmplRes = await doFetch(`${root}/apply-template`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
+      body: encodeBody({
         messages,
         // No generation prompt: we prime up to (and truncate within) the user
         // message; the assistant framing belongs to the real turn.
@@ -294,13 +396,15 @@ export async function prefillCompletion(
     const compRes = await doFetch(`${root}/completion`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        prompt:
-          pictures.length > 0 ? { prompt_string: rawPrefix, multimodal_data: pictures } : rawPrefix,
-        cache_prompt: true,
-        stream: false,
-        n_predict: 1,
-      }),
+      body:
+        pictures.length > 0
+          ? // As JSON.stringify would write it, each message's pictures from its kept bytes.
+            new Blob([
+              `{"prompt":{"prompt_string":${JSON.stringify(rawPrefix)},"multimodal_data":`,
+              ...picturesParts(messages),
+              '},"cache_prompt":true,"stream":false,"n_predict":1}',
+            ])
+          : JSON.stringify({ prompt: rawPrefix, cache_prompt: true, stream: false, n_predict: 1 }),
       ...signalInit,
     });
     if (!compRes.ok) throw new Error(`prefill completion: server returned ${compRes.status}`);
@@ -371,7 +475,7 @@ async function primePicturesOverChat(
   const res = await doFetch(`${opts.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    body: encodeBody(body),
     ...signalInit,
   });
   if (!res.ok) throw new Error(`prefill chat (picture): server returned ${res.status}`);
@@ -420,7 +524,7 @@ async function primeOverChat(
   const res = await doFetch(`${opts.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    body: encodeBody(body),
     ...signalInit,
   });
   if (!res.ok) throw new Error(`prefill chat: server returned ${res.status}`);
