@@ -19,9 +19,13 @@
  *   speckled  a 3D stage's FILE has more than AGAINST_LIMIT of its surface
  *             wound against the normals the viewer shades it with — the
  *             flipped faces above (glb-shading.mjs)
- *   torn      a FINISHED 3D model's file has more than TORN_NONMANIFOLD_LIMIT of
- *             its edges with three or more faces on them (the old decimation's
- *             fins and folds); open edges, pieces and flakes are kept as numbers
+ *   torn      more than TORN_SEE_THROUGH_LIMIT of TRELLIS's own surface (the
+ *             job's geometry.glb) can be seen through the stage's file: drawn
+ *             in depth from eight directions, the model shows something farther
+ *             away than the raw surface does. Holes and tears, as a viewer
+ *             sees them. Edges on three or more faces, open edges, pieces and
+ *             flakes are kept as numbers; none of them tells a torn model from
+ *             a sound one (glb-shading.mjs, 2026-12-01)
  *   stuck     a card still pending when the turn has ended
  *
  * Speckle is read from the file, not the picture. MEASURED 2026-11-30 on the
@@ -33,7 +37,13 @@
  * Pure functions over pixels, files and DOM facts; the probe does the driving.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { AGAINST_LIMIT, shadingCensus, TORN_NONMANIFOLD_LIMIT } from './glb-shading.mjs';
+import path from 'node:path';
+import {
+  AGAINST_LIMIT,
+  seeThrough,
+  shadingCensus,
+  TORN_SEE_THROUGH_LIMIT,
+} from './glb-shading.mjs';
 import { decodePng } from './png.mjs';
 
 /** `pd-file://f/Users/a%20b/x.glb` (or a plain path) → the path, if the file is there. */
@@ -57,19 +67,40 @@ export function stageFilePath(src) {
 }
 
 /**
- * A 3D stage's file, judged: the shading census plus the two verdicts. Null
- * when the src names no local .glb, the file is compressed, or it is bigger
- * than `maxBytes` (a 3M-face intermediate is not what a card shows).
+ * TRELLIS's raw surface for a 3D job's file: the geometry.glb in the same job
+ * folder, when there is one. A file the model copied elsewhere (its workspace)
+ * has none beside it; the probe passes the job's own file for that.
  */
-export function judgeModelFile(src, { maxBytes = 120 * 1024 * 1024 } = {}) {
+export function rawSurfaceBeside(src) {
+  const p = stageFilePath(src);
+  if (p === null) return null;
+  const g = path.join(path.dirname(p), 'geometry.glb');
+  return g !== p && existsSync(g) ? g : null;
+}
+
+/**
+ * A 3D stage's file, judged: the shading census, how much of TRELLIS's own
+ * surface can be seen through it (when `raw`, that surface's geometry.glb, is
+ * known), and the two verdicts. `torn` is null when no raw surface was found: not judged,
+ * never a guess. Null when the src names no local .glb, the file is compressed,
+ * or it is bigger than `maxBytes`.
+ */
+export function judgeModelFile(src, { maxBytes = 120 * 1024 * 1024, raw = null } = {}) {
   const p = stageFilePath(src);
   if (p === null || !/\.glb$/i.test(p) || statSync(p).size > maxBytes) return null;
-  const c = shadingCensus(readFileSync(p));
+  const buf = readFileSync(p);
+  const c = shadingCensus(buf);
   if (c === null) return null;
+  const rawPath = raw ?? rawSurfaceBeside(p);
+  const m =
+    rawPath !== null && rawPath !== p && existsSync(rawPath)
+      ? seeThrough(readFileSync(rawPath), buf)
+      : null;
   return {
     ...c,
+    seeThrough: m === null ? null : m.seeThrough,
     speckled: c.against > AGAINST_LIMIT,
-    torn: c.nonManifold !== null && c.nonManifold > TORN_NONMANIFOLD_LIMIT,
+    torn: m === null ? null : m.seeThrough > TORN_SEE_THROUGH_LIMIT,
   };
 }
 

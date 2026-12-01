@@ -41,7 +41,13 @@ import {
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { launchApp, probeHome } from './harness.mjs';
-import { judgeModelFile, judgeStage, readStagesInPage, stageKey } from './media-stages.mjs';
+import {
+  judgeModelFile,
+  judgeStage,
+  rawSurfaceBeside,
+  readStagesInPage,
+  stageKey,
+} from './media-stages.mjs';
 
 const MODEL = process.env.MODEL ?? 'qwen3.5-4b-mtp';
 const ENGINE = process.env.ENGINE ?? 'rapid-mlx/mtp';
@@ -723,6 +729,7 @@ try {
     const stages = [];
     const stageKeys = new Map();
     const fileJudged = new Map();
+    const rawById = new Map();
     const stageWatch = (async () => {
       if (process.env.STAGES !== '1') return;
       while (watching) {
@@ -745,13 +752,19 @@ try {
           /* A 3D stage is judged on its FILE: what the viewer will shade against
              its winding, and how much of it is open (media-stages.mjs). */
           if (judged !== null && st.kind === 'model' && st.src !== '') {
-            if (!fileJudged.has(st.src)) fileJudged.set(st.src, judgeModelFile(st.src));
+            /* Torn is measured against TRELLIS's own surface, the job's
+               geometry.glb. The preview comes from the job folder, where it
+               sits; a finished model the chat copied into its workspace does
+               not, so each card keeps the one it saw first. */
+            const beside = rawSurfaceBeside(st.src);
+            if (beside !== null && !rawById.has(id)) rawById.set(id, beside);
+            if (!fileJudged.has(st.src))
+              fileJudged.set(st.src, judgeModelFile(st.src, { raw: rawById.get(id) ?? null }));
             const f = fileJudged.get(st.src);
             if (f !== null) {
               judged.file = f;
               judged.speckled = f.speckled;
-              // The preview is TRELLIS's raw surface; only a finished model can be torn.
-              if (!st.pending) judged.torn = f.torn;
+              judged.torn = f.torn;
             }
           }
           stages.push({
@@ -1247,10 +1260,17 @@ try {
         torn
           .map(
             (x) =>
-              `${x.file} (${x.judged.file.nonManifold}% of edges on 3+ faces, ${x.judged.file.pieces} pieces)`,
+              `${x.file} (${x.judged.file.seeThrough}% of TRELLIS's surface seen through, ${x.judged.file.open}% open edges)`,
           )
           .join(', '),
       );
+      const unjudged = judged.filter(
+        (x) => x.kind === 'model' && x.judged.file !== undefined && x.judged.torn === null,
+      );
+      if (unjudged.length > 0)
+        log(
+          `   stages: ${unjudged.length} 3D stage(s) not judged for tearing (no geometry.glb found): ${unjudged.map((x) => x.file).join(', ')}`,
+        );
       const unread = judged.filter(
         (x) =>
           x.kind === 'model' && x.src !== '' && x.src !== 'grey' && x.judged.file === undefined,

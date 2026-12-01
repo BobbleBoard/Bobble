@@ -20,11 +20,25 @@ holes and non-manifold edges: the tank came back in 14,020 separate pieces
 (4). That is what the user saw in the card as models "torn apart".
 
 cumesh is not available on this Mac, so this is the same chain in numpy:
-`fill_small_holes` closes each small boundary loop with a fan, `split_nonmanifold`
-removes the faces that make an edge shared by more than two, and `clean_decimate`
+`fill_small_holes` closes each small boundary loop with a fan, and `clean_decimate`
 runs the reference's order, ending as it does with every face wound alike
 (`unify_orientations`). The decimator is the one we already ship
 (fast_simplification); what changes is what it is handed.
+
+NO FACE IS CUT OFF A NON-MANIFOLD EDGE (2026-12-01). The tidy step used to drop
+every face past the second on an edge shared by three or more (`split_nonmanifold`).
+The user zoomed in on a chat-made tank and saw a fender "torn": shards with holes
+through them. MEASURED on that tank's raw surface (3.9M faces, 7 pieces, 2.96% open
+edges, fender intact): the decimator folds thin plates, so its first pass to 3x the
+target leaves 9.5% of edges on three or more faces. Cutting those faces removed
+53,011 of them and opened holes far bigger than the 0.03 fill. The finished model
+had 1,254 pieces, 8.04% open edges, and a fender full of holes, while the 3+-face
+edge count read 0%, which is why it passed for clean. Kept instead, the same
+fender is one closed plate again, in clay, in the textured bake and in the card's
+Color view: 3.85% open edges at the same 300K faces. The cost is 8% of edges on
+three or more faces, the folds the decimator left, which no viewer shows.
+A higher target (1M: 1,965 pieces, 4.67% open) and gentler decimator settings
+(agg 3 or 1, preserve_border) did not fix it while the cut stayed.
 """
 
 from __future__ import annotations
@@ -63,7 +77,8 @@ def remove_duplicate_faces(faces: np.ndarray) -> np.ndarray:
 
 
 def split_nonmanifold(verts: np.ndarray, faces: np.ndarray) -> np.ndarray:
-    """Keep at most two faces on every edge.
+    """Keep at most two faces on every edge. NOT used by `tidy` any more: on a
+    decimated surface it cuts holes through thin plates (module docstring).
 
     An edge shared by three or more faces is where a decimator's quadrics stop
     meaning anything. The reference repairs them; here the extra faces go (the
@@ -359,9 +374,13 @@ def compact(verts: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarra
 
 
 def tidy(verts: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarray, int]:
-    """The reference's clean-up step: duplicates, non-manifold edges, specks, holes."""
+    """The reference's clean-up step: duplicates, specks, holes.
+
+    Not `split_nonmanifold`: after a decimation the faces on an edge shared by
+    three or more are the folds of a thin plate, and cutting them is what tore
+    the tank's fender (the module docstring has the numbers).
+    """
     faces = remove_duplicate_faces(faces)
-    faces = split_nonmanifold(verts, faces)
     faces = drop_specks(faces, len(verts))
     verts, faces = compact(verts, faces)
     verts, faces, filled = fill_small_holes(verts, faces)

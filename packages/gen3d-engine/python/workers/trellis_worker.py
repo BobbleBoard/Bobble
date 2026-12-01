@@ -330,9 +330,14 @@ def export_preview_glb(verts, faces, out_path: Path, full_faces: int) -> Path | 
             return out_path
         tm = trimesh.Trimesh(vertices=to_gltf_up(verts), faces=faces, process=False)
         reduced = tm.simplify_quadric_decimation(face_count=PREVIEW_FACE_BUDGET)
-        # Decimation detaches a few new slivers of its own (measured: 660
-        # components / 1.7% of faces on an already-clean input) — sweep again.
-        reduced = drop_debris(reduced, "preview")
+        # NO second debris sweep. Decimation folds thin plates into small
+        # pieces, and sweeping those as "slivers" (it used to: drop_debris
+        # here) threw away whole plates. MEASURED 2026-12-01 on a chat-made
+        # tank: the sweep took 239,999 faces to 200,245 and both front fenders
+        # with them, so the viewer looked straight down at the tracks; 7.81% of
+        # the raw surface was see-through (glb-shading.mjs seeThrough), 0.52%
+        # without the sweep, which is also a second faster. The input is
+        # already de-specked once (weld_and_clean).
         # Quadric decimation flips a few faces of its own; then the seams the
         # winding cannot close are split so no normal straddles one.
         v_out, f_out = shading_split(
