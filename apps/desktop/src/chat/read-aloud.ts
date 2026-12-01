@@ -24,20 +24,38 @@ export const useReadAloud = create<ReadAloudState>(() => ({ reading: null }));
 /** Bumped on every start and stop, so a cancelled reading's late `end` is ignored. */
 let generation = 0;
 
+/*
+ * THE SPEECH ENGINE IS TOUCHED ONLY WHEN SOMEONE ASKS TO HEAR A REPLY.
+ *
+ * The first use of `window.speechSynthesis` makes Chromium start the Mac's speech
+ * engine in the app's main process, on its main thread — MEASURED in a trace while
+ * a long chat opened: one 298 ms main-process task answering a SpeechSynthesis
+ * message, a stall in the stall log every time a chat was opened (the d57 freeze
+ * report, item 6). It came from here: every chat switch stopped "whatever is being
+ * read" (`cancel()`), and every finished reply's bar asked whether reading aloud is
+ * possible. Neither needs the engine: `in` does not read the property, and there is
+ * nothing to cancel before anything was spoken.
+ */
+let engineStarted = false;
+
 function synth(): SpeechSynthesis | null {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window
-    ? window.speechSynthesis
-    : null;
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  engineStarted = true;
+  return window.speechSynthesis;
 }
 
 export function canReadAloud(): boolean {
-  return synth() !== null && typeof SpeechSynthesisUtterance !== 'undefined';
+  return (
+    typeof window !== 'undefined' &&
+    'speechSynthesis' in window &&
+    typeof SpeechSynthesisUtterance !== 'undefined'
+  );
 }
 
 /** Stop whatever is being read. */
 export function stopReading(): void {
   generation += 1;
-  synth()?.cancel();
+  if (engineStarted) synth()?.cancel();
   if (useReadAloud.getState().reading !== null) useReadAloud.setState({ reading: null });
 }
 
