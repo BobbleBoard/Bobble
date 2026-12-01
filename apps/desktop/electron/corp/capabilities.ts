@@ -19,10 +19,13 @@
  * list of "these needed you" rather than a failed run or an agent that installed
  * something he did not sanction.
  *
- * Node child_process only. Never throws.
+ * Node child_process only. Never throws. Never holds main: the probes were
+ * `execFileSync` with a 20 s timeout each, up to six in a row at every team-task
+ * start (the d57 freeze report, item 7) — a cold `python3` alone is a second.
+ * They run side by side now, off main.
  */
 
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 
 /** One probed capability. */
 export interface Capability {
@@ -102,22 +105,29 @@ const PROBES: readonly Probe[] = [
 ];
 
 /** Run one probe. Present only if it exits 0. */
-function probe(p: Probe): Capability {
-  try {
-    const out = execFileSync(p.command, [...p.args], {
-      encoding: 'utf8',
-      timeout: 20_000,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    const detail = out.trim().split('\n')[0]?.slice(0, 120) ?? '';
-    return { name: p.name, present: true, ...(detail !== '' ? { detail } : {}) };
-  } catch {
-    return {
+function probe(p: Probe): Promise<Capability> {
+  return new Promise((resolve) => {
+    const absent = (): Capability => ({
       name: p.name,
       present: false,
       ...(p.ifMissing !== '' ? { ifMissing: p.ifMissing } : {}),
-    };
-  }
+    });
+    try {
+      const child = execFile(
+        p.command,
+        [...p.args],
+        { encoding: 'utf8', timeout: 20_000 },
+        (error, stdout) => {
+          if (error !== null) return resolve(absent());
+          const detail = stdout.trim().split('\n')[0]?.slice(0, 120) ?? '';
+          resolve({ name: p.name, present: true, ...(detail !== '' ? { detail } : {}) });
+        },
+      );
+      child.stdin?.end();
+    } catch {
+      resolve(absent());
+    }
+  });
 }
 
 /**
@@ -125,11 +135,13 @@ function probe(p: Probe): Capability {
  * ones; the rest only when the task mentions something they relate to, so a
  * "write me a CSV converter" run does not spend time looking for Godot.
  */
-export function probeCapabilities(task: string): Capability[] {
+export function probeCapabilities(task: string): Promise<Capability[]> {
   const lower = task.toLowerCase();
-  return PROBES.filter(
-    (p) => p.relevantTo.length === 0 || p.relevantTo.some((word) => lower.includes(word)),
-  ).map(probe);
+  return Promise.all(
+    PROBES.filter(
+      (p) => p.relevantTo.length === 0 || p.relevantTo.some((word) => lower.includes(word)),
+    ).map(probe),
+  );
 }
 
 /**
