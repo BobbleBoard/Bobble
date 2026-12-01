@@ -191,7 +191,7 @@
   <h1>Where we are</h1>
   <p class="lede">The whole project on one page: what changed this week, who is working on what, every goal with its state, what is waiting on you, and the ideas and limits we work by.</p>
   <div class="meta">
-    <span class="chip">Updated <b>2026-11-29, night</b></span>
+    <span class="chip">Updated <b>2026-11-30</b></span>
     <span class="chip">branch <b>fix/chat-area-polish</b> · <b>7cd680c9</b> · about 610 commits ahead of main</span>
     <span class="chip">Installed build <b>11-29 18:55</b>, the Dock icon ship</span>
     <span class="chip">Detail: <b>STATUS.md</b> · <b>ROADMAP-LATEST.md</b></span>
@@ -199,7 +199,7 @@
 
   <div class="glance">
     <div class="stat"><div class="k">Roadmap</div><div class="v">Step 1 of 6</div><div class="n">The corp harness acceptance run is still open; this week went to step 6, training data by reconstruction</div></div>
-    <div class="stat"><div class="k">Reconstruction runs</div><div class="v">4 of 5 · 1 of 16</div><div class="n">Short pieces pass. The 45-second film passed once; its opener keeps failing. b17-l plateaued at 0.84 and was stopped after a broken battery pause</div></div>
+    <div class="stat"><div class="k">Reconstruction runs</div><div class="v">4 of 5 · 1 of 17</div><div class="n">Short pieces pass. The 45-second film passed once; its opener keeps failing. b17-l plateaued at 0.84 and was stopped after a broken battery pause</div></div>
     <div class="stat"><div class="k">Waiting on you</div><div class="v">4 items</div><div class="n">12 answered tonight. Left: the push, a Google sign-in, the HyperFrames picks, the box's full disk</div></div>
     <div class="stat"><div class="k">Teammates</div><div class="v">6 sessions</div><div class="n">Generation, UI queue, downloads, computer use, the Dock icon, CCORE</div></div>
     <div class="stat"><div class="k">Free disk</div><div class="v">141 GB</div><div class="n">From 85.7 GB on 11-27: caches, a model sweep, old builds and store copies removed</div></div>
@@ -275,7 +275,7 @@
     <div class="table team">
       <div class="row head"><span>Session</span><span>Where it stands</span><span>State</span></div>
       <div class="row"><span class="t">Harness and film runs<br><span class="d">this session</span></span><div class="d">Shipped from a clean worktree at <code>05195c49</code> (installed 01:14 PST; suites 2,496 / 4,580 / 493). b17-l stopped after a battery pause froze its render; fixed: no command holds a call past 5 minutes, a run pauses only at 30% battery, and the pause takes the render with it. Queued behind the tank check: the chart file check and RingLoop headed. The leak cleaner is re-tested on b4-m.</div><span class="pill" data-s="progress">Running</span></div>
-      <div class="row"><span class="t">Generation queue</span><div class="d">Merged this week: the generation queue (11-28), admission, Hi3D's seal, 3D chat quality and memory waits. Now on: the guardian stopping a low 3D job it had admitted while Spark 4B was loaded, and the idle d1-2B decision model restarting around 3D jobs. Its check-in reply is still to come.</div><span class="pill" data-s="progress">Working</span></div>
+      <div class="row"><span class="t">Generation queue</span><div class="d">Merged this week: the generation queue (11-28), admission, Hi3D's seal, 3D chat quality, memory waits, and on 11-30 the tank preview's seam split and the card's studio ground (<code>321ca5c2</code>). Now on: the media-stages probe.</div><span class="pill" data-s="progress">Working</span></div>
       <div class="row"><span class="t">UI/UX queue</span><div class="d">D30–D78 are in the installed app (shipped 11-30 from 05195c49), including the storage page, sidebar, background tasks, loaders, the + menu, folders and Sketch. D65 is filmed headed: a reply appears with its first token in 53–140 ms. D69–D70 (attachment paths, hover preview) are written and unit-tested. The streaming freeze is confirmed (a 400-token stream keeps main 98% busy in a 630-message chat) and its fix is written; the focus-stall lead looks weak on CPU, so stall logging now names the handler. Its film, build and probes wait on the heavy lock.</div><span class="pill" data-s="progress">Queued on lock</span></div>
       <div class="row"><span class="t">Downloads and envs</span><div class="d">Removed 19 orphaned store copies (15.3 GB freed) with a guard so nothing is fetched again unasked (merged). With your OK it also cleared three copies from your Hugging Face cache (0.35 GB freed; two still share blocks with Bobble's clones). Open: load a model to confirm, once the lock is free.</div><span class="pill" data-s="partly">Check pending</span></div>
       <div class="row"><span class="t">Computer use</span><div class="d">All its work is on the branch and in the installed app (the 11-27 ship). Open: the arrow tag and glow not yet seen live; hand drags and trackpad scrolls unmeasured; the model wrote a file instead of typing into TextEdit twice; apps Bobble opened land on your screen when it quits. Nothing waits on you.</div><span class="pill" data-s="partly">Idle</span></div>
@@ -356,8 +356,7 @@
         <div class="r"><b>Push transition</b><span class="ok">pass</span></div>
         <div class="r"><b>Logo outro</b><span>1 of 2 <span class="ok">pass</span></span></div>
         <div class="r"><b>Film b2-l</b><span class="ok">pass</span></div>
-        <div class="r"><b>Film b1, b3–b16</b><span class="no">15 fail</span></div>
-        <div class="r"><b>Film b17-l</b><span class="live">running</span></div>
+        <div class="r"><b>Film b1, b3–b17</b><span class="no">16 fail</span></div>
       </div>
       <h3 style="margin-top:16px">Plans on file</h3>
       <ul>
@@ -391,6 +390,7 @@
     <h2>Recently done</h2>
     <p class="sub">Newest first. "Installed" means it is in the app on this Mac; everything else is committed and waits for the next install.</p>
     <div class="log">
+      <div class="e"><div class="when">2026-11-30</div><div class="what">3D: no crack lines on the preview, and the card has a ground<span class="tag out">next install</span></div><div class="det">The preview splits its vertices along seams no winding closes: surface shaded against its winding 1.71% → 0.35% on the 200,050-face tank, geometry unchanged. The chat card takes the studio's backdrop and a soft ground shadow, so light clay no longer sits white on white. <code>554c1f04</code>, <code>22047106</code></div></div>
       <div class="e"><div class="when">2026-11-30</div><div class="what">Shipped: everything on the line up to <code>05195c49</code><span class="tag in">installed</span></div><div class="det">Built from a clean worktree so other sessions' unfinished edits stay out. Includes the UI queue's freeze fixes, the + menu, folders and Sketch, Turbo pictures, and tonight's lock and bash fixes.</div></div>
       <div class="e"><div class="when">2026-11-30</div><div class="what">No command holds its call past five minutes<span class="tag in">installed</span></div><div class="det">Past five minutes it goes on as a background job and the call returns its number, whatever timeout the model asked. <code>34fa28df</code></div></div>
       <div class="e"><div class="when">2026-11-30</div><div class="what">A run pauses only at 30% battery, render included<span class="tag in">installed</span></div><div class="det">b17-l froze 70 minutes on an unplug, and the pause had missed the render, which lost its Chromes. <code>a5baa52d</code></div></div>
