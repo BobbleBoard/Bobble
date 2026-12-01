@@ -17,6 +17,8 @@ past rows are memoised (`FrozenRow`) and the Activity tab is cached per tool cal
 | 4. Launch: chat listing | `183d3870`, `cb4359dd` | **776–777 ms main stall** (`fs:list-sessions` 1.35–1.46 s) | **no stall ≥50 ms** | `session-list-stall-probe` (real app, headless, this Mac's 419 chats, 181 MB, largest 55 MB) |
 | 6. Re-list after a turn | same | two listings 1.30–1.32 s, stalls of 148–256 ms | 23–33 ms, no stall | same probe |
 | 6. Open the 55 MB chat | `183d3870` | 73 ms stall (59 ms synchronous read) | no stall (63–64 ms, async) | same probe |
+| 6. Open the 86.7 MB picture chat (real pi child) | `30ea5439` | 258–294 ms main stall: one 298 ms main-thread task starting the Mac's speech engine (`blink.mojom.SpeechSynthesis`) | no SpeechSynthesis message; longest main-thread task 31–32 ms | Chromium trace (`contentTracing`) over the open |
+| 4. Focus, real model (headed, LFM3-Omni 2B, the 630-message chat) | `fe719422` and before | 18 of 40 logged stalls began 0.8–1.2 s after focus (report) | four quick looks away and one 65 s absence: **0 main stalls ≥150 ms**; the 65 s return re-primed and the prime succeeded through the new delta path; a turn, 0 stalls | `focus-stall-probe` |
 | 4. Focus prime: typed prime or return to the window | `fe719422` | 87 MB sent, worst main block 66–79 ms | 0 MB sent, 3–5 ms | `prefill-prime-bench.test.ts` (630 messages, 59 screenshots) |
 | 4. Focus prime: first prime after a turn | same | worst block 152–158 ms | 82 ms | same bench |
 | 5. Follow effect (per-commit `scrollHeight` read) | `bfdad41d` | 69–76 ms own time per stream | 6–12 ms | `stream-render-probe`, 630-message chat, 400 deltas |
@@ -31,7 +33,7 @@ stream-render sets ran under the same load: another session's model run kept the
 50%. Frames in the long chat were already smooth after the 11-29 fix: p95 9.1–9.3 ms
 (120 Hz) before and after, none over 50 ms after.
 
-Tests: apps/desktop 4,614 passed (10 skipped); provider-llamacpp 287 passed (2 skipped);
+Tests: apps/desktop 4,615 passed (10 skipped); provider-llamacpp 287 passed (2 skipped);
 both apps/desktop typechecks and the provider's are clean; biome is clean on every
 changed file.
 
@@ -56,9 +58,18 @@ changed file.
 
 ## Not done, or not verified
 
-- **The prime change has not been checked against a real model in the app.** The heavy
-  slot was held by another session's model probes the whole time. One headed
-  `focus-stall-probe` run is queued behind them.
+- **The real-model run did not exercise the prime's biggest case.** In `focus-stall-probe`
+  the harness published no resident conversation (0 MB, as on 11-29), so the picture
+  history the delta saves was not re-sent in that run. The prime it made succeeded; the
+  87 MB case is measured by the bench only.
+- **Opening a chat: the remaining lateness in probes is the probe.** After the speech fix,
+  the stall log still showed 100–258 ms during the switch in headless probes. The trace
+  puts it on ~295 `blink.mojom.DevToolsSessionHost` messages (~610 ms, none over 11 ms):
+  Playwright's DevTools traffic, the same before and after, and absent when no debugger is
+  attached.
+- **Tried and reverted: reading a chat file in parts.** Sending a big chat as 8 MB byte
+  parts instead of one string did not change the open stall (261–270 ms against 294 ms;
+  each part took 1–2 ms), so the cause was elsewhere (above) and the change was dropped.
 - **The Markdown memo is not exercised by `stream-render-probe`.** Its reply is a single
   run of text; the memo helps replies where text and tool calls alternate.
 - **`content-visibility: auto` was tried and not adopted.** Applied to 373 of 377 past
