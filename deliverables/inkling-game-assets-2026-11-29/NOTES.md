@@ -399,8 +399,29 @@ What works is what a viewer sees (`glb-shading.mjs` `seeThrough`):
 - **Rule:** torn above 0.6% (`TORN_SEE_THROUGH_LIMIT`), for every 3D stage, the preview
   included. The margin is narrow: 0.52 sound against 0.73 holed.
 - **Where the raw surface comes from:** the probe judges against the job's
-  `geometry.glb`, found beside the preview. A finished model the chat copied into its
-  workspace is judged against the one its card's preview came from.
+  `geometry.glb`. For a finished model the chat copied into its workspace, it is the
+  job whose `model.glb` matches that copy byte for byte (7bcae893).
+
+**The re-run in the app** (6cbab26e, the 3d-generate task, headed, Spark-X2.6-4B
+Q8_0). TRELLIS made a different tank this time.
+
+| file | faces | pieces | open | 3+-face edges | see-through |
+|---|---|---|---|---|---|
+| raw surface | 2,715,544 | 7 | 2.91% | 1.26% | — |
+| preview (no second sweep: all 240,000 kept) | 240,000 | 11,456 | 4.51% | 7.52% | 0.08% |
+| finished model | 310,201 | 19,117 | 3.31% | 6.24% | 0.05% |
+
+- In clay, both front fenders are closed plates in the preview and the model, seen
+  from the near side, the front and the far side (`tearing/rerun-fenders-clay.png`).
+- The card's large view still showed a few white gaps on a fender top
+  (`tearing/rerun-card-large-view-fender.png`). Seen from straight above, the raw
+  surface has the same gaps in the same places (`tearing/rerun-fender-tops-raw-vs-model.png`):
+  holes TRELLIS leaves itself, bigger than the 0.03 fill. The model reproduces them; it
+  adds none.
+- The card already draws every file's material double-sided (ModelSurface,
+  2026-09-18), so culling is not the cause.
+- Not fixed here: TRELLIS's own larger holes. A bigger fill size would also close real
+  openings (hatches, the muzzle).
 
 ## Scripts
 
