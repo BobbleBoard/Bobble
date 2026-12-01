@@ -104,12 +104,17 @@ const pdUrl = (abs) => `pd-file://f${abs.split('/').map(encodeURIComponent).join
 const resultText = (verb, abs) =>
   `${pdUrl(abs)}\n${verb} ${abs}\nRefer to it as "out/${path.basename(abs)}" — the path relative to the working folder; the model is shown in the chat as a card the user can turn.`;
 
-const user = (id, text, ts) => ({ kind: 'user', id, text, timestamp: ts });
+/* `ts` is a step number, a second apart, from a few minutes before the run. Raw
+   1, 2, 3 are milliseconds after the epoch, and every card's footer read
+   "Dec 31, 1969" in the pictures (the app hides only a time of 0). */
+const T0 = Date.now() - 5 * 60_000;
+const at = (ts) => T0 + ts * 1000;
+const user = (id, text, ts) => ({ kind: 'user', id, text, timestamp: at(ts) });
 const call = (id, name, args, ts) => ({
   kind: 'assistant',
   id: `a-${id}`,
   blocks: [{ type: 'toolCall', id, name, arguments: args }],
-  timestamp: ts,
+  timestamp: at(ts),
   isStreaming: false,
 });
 const result = (id, name, text, ts) => ({
@@ -119,7 +124,7 @@ const result = (id, name, text, ts) => ({
   toolName: name,
   text,
   isError: false,
-  timestamp: ts,
+  timestamp: at(ts),
 });
 
 /** The viewport's own account of what it loaded, per card, in thread order. */
@@ -246,7 +251,7 @@ try {
             arguments: { prompt: 'a low-poly fox' },
           },
         ],
-        timestamp: 2,
+        timestamp: at(2),
         isStreaming: true,
       },
     ],
