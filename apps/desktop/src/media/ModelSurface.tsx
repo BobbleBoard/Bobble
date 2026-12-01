@@ -118,7 +118,7 @@ export function ModelSurface({ src, testid, view: given }: ModelSurfaceProps): J
       );
     });
 
-    // The studio's rig, minus its shadows: hemisphere fill, warm key, cool rim.
+    // The studio's rig: hemisphere fill, warm key, cool rim.
     scene.add(new THREE.HemisphereLight(0xffffff, 0x222222, 0.5));
     const key = new THREE.DirectionalLight(0xffffff, 2.2);
     key.position.set(3, 5, 3);
@@ -126,6 +126,38 @@ export function ModelSurface({ src, testid, view: given }: ModelSurfaceProps): J
     const rim = new THREE.DirectionalLight(0xffffff, 1.1);
     rim.position.set(-3, 2, -3);
     scene.add(rim);
+
+    /*
+     * AND THE STUDIO'S GROUND: the key casts a soft shadow onto a catcher under
+     * the model. oss-harness, 2026-11-30, on the light card in Grey: "the tank is
+     * white on white with a pale grid: the after picture is barely visible at
+     * card size". The clay is a fixed near-white and the light card was white;
+     * the studio, where the same clay reads, grounds it with this shadow on a
+     * tinted backdrop (`.pd-media-model` carries the backdrop). The map is drawn
+     * when the model lands and while Explode moves the parts, not every frame:
+     * nothing else here moves relative to the light.
+     */
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.near = 0.5;
+    key.shadow.camera.far = 14;
+    key.shadow.camera.left = -2.4;
+    key.shadow.camera.right = 2.4;
+    key.shadow.camera.top = 2.4;
+    key.shadow.camera.bottom = -2.4;
+    key.shadow.bias = -0.0006;
+    key.shadow.radius = 3;
+    const ground = new THREE.Mesh(
+      new THREE.CircleGeometry(4, 48),
+      new THREE.ShadowMaterial({ opacity: 0.28 }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.002; // just under the grid's lines
+    ground.receiveShadow = true;
+    scene.add(ground);
 
     /*
      * THE GRID IS NOT DECORATION. The user asked for it, and the reason it matters
@@ -343,6 +375,10 @@ export function ModelSurface({ src, testid, view: given }: ModelSurfaceProps): J
           }
         }
         fileFacts(view, { hasSkeleton: skinned, parts: partCount });
+        model.traverse((o) => {
+          if ((o as { isMesh?: boolean }).isMesh === true) o.castShadow = true;
+        });
+        renderer.shadowMap.needsUpdate = true;
         applyView();
         // A probe seam: framing is arithmetic on numbers only this closure has,
         // and reading them back beats inferring them from a screenshot.
@@ -381,6 +417,7 @@ export function ModelSurface({ src, testid, view: given }: ModelSurfaceProps): J
         for (const p of parts) {
           p.mesh.position.copy(p.base).addScaledVector(p.offset, explodeNow);
         }
+        renderer.shadowMap.needsUpdate = true;
       }
       renderer.render(scene, camera);
       raf = requestAnimationFrame(tick);
@@ -397,6 +434,8 @@ export function ModelSurface({ src, testid, view: given }: ModelSurfaceProps): J
       renderer.domElement.remove();
       normalMat.dispose();
       clayMat.dispose();
+      ground.geometry.dispose();
+      (ground.material as THREE.Material).dispose();
       envTexture.dispose();
       pmrem.dispose();
       scene.traverse((o) => {

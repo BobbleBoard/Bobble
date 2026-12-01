@@ -73,7 +73,11 @@ def test_a_torus_comes_back_as_a_coloured_watertight_torus():
         assert abs(ext[2] - 2 * r) < 0.04, ext
         # Genus 1: the hole in the middle is still a hole (Euler characteristic 0).
         assert mesh.euler_number == 0, mesh.euler_number
-        assert not mesh.contains([[0.0, 0.0, 0.0]])[0]
+        # And nothing spans it: no surface comes within reach of the axis. (This
+        # was `mesh.contains([[0, 0, 0]])`, whose ray test needs rtree, which the
+        # provisioned venvs do not ship: ModuleNotFoundError, not a wrong torus.)
+        radial = np.hypot(mesh.vertices[:, 0], mesh.vertices[:, 1])
+        assert radial.min() > (R - r) - 0.04, radial.min()
         # Each half keeps its colour.
         lin = np.asarray(mesh.visual.vertex_colors)[:, :3].astype(np.float64) / 255.0
         # COLOR_0 is linear; compare in display terms.
