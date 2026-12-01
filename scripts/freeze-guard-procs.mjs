@@ -38,6 +38,17 @@ export const TARGETS = [
     'generation workers',
     /\.cache\/bobble\/.*python|gen-worker|mflux|gen-service\/python\/(worker|qwen21_export)\.py|\/pd-home-[\w-]+\/|ComfyUI\/main\.py|hyperframes|chrome-headless-shell/,
   ],
+  /* An agent's own experiment: a program run from a session's scratchpad (`/tmp/claude-
+     <uid>/…`), such as a venv's python, or an interpreter handed a script there. MEASURED
+     2026-12-01: the Unlimited-SVG session's MPS runs (a scratchpad venv's python) matched
+     nothing. Free memory fell from 80% to 34% in 8 s with 30-45k pages/s swapped out, and
+     the guard logged "KILL nothing of ours" (05:54, 06:06, 06:33Z), or, at 05:26Z, ended
+     five builds and a generation worker that had not caused it. The shell that runs a
+     command (`zsh -c …`) is not matched; it goes with what runs under it. */
+  [
+    'scratch runs',
+    /^\S*\/tmp\/claude-\d+\/\S+|^\S*\b(?:python[\d.]*|node|bun|deno)\s+(?:-\S+\s+)*\S*\/tmp\/claude-\d+\/\S+\.(?:py|mjs|cjs|js|ts)(?:\s|$)/,
+  ],
   [
     'builds',
     /swift-frontend|swift-build|swiftc|xcodebuild|vite(\.js)? build|esbuild|electron-builder|tsc( |$)|\bbiome(\.js)?( |$)|@biomejs|vitest/,
@@ -172,4 +183,34 @@ export function killPlan(procs, opts, targets = TARGETS) {
     under++;
   }
   return { plan, under };
+}
+
+/**
+ * WHETHER THE MAC IS CALM ON THIS READING: enough free memory, no swapping out, no
+ * stall, and under WARNING a margin over the line that pauses. Ten calm seconds in a
+ * row resume what was paused.
+ *
+ * MEASURED 2026-11-27 06:35-06:43: free hovering 28-37% paused and resumed a film's
+ * render 18 times in 8 minutes, each resume paging the workers back in; hence the margin.
+ */
+export function calmNow(r, lag, t) {
+  return (
+    r.freePct > t.freeResume &&
+    r.swapOutRate < 300 &&
+    lag < t.lagMs &&
+    (r.level < 2 || r.freePct >= t.warnFreeMax + 5)
+  );
+}
+
+/**
+ * WHETHER A PAUSE HAS GONE ON TOO LONG: past the limit, and the Mac not calm on this
+ * reading. A Mac that is calm now gets its ten seconds to resume; if the calm breaks
+ * first, the kill goes ahead, so this waits at most ten seconds past the limit.
+ *
+ * MEASURED 2026-12-01 06:39:26Z: two paused generation workers were killed at the 90 s
+ * mark with macOS back at level 1, 29% free and nothing swapping out. The Mac had calmed
+ * a moment before; the old rule asked for ten calm seconds already counted.
+ */
+export function pauseOverdue({ pausedAt, now, limitMs, calm }) {
+  return pausedAt !== null && now - pausedAt > limitMs && !calm;
 }

@@ -32,10 +32,12 @@ import { execFile } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import {
+  calmNow,
   descendantsOf,
   hostApp,
   killPlan,
   parseProcs,
+  pauseOverdue,
   TARGETS,
   workloadsIn,
 } from './freeze-guard-procs.mjs';
@@ -330,13 +332,21 @@ for (;;) {
   gpuPinned = r.gpu >= 98 ? gpuPinned + 1 : 0;
   const desc = `swap ${r.swapRate}/s (out ${r.swapOutRate}/s), free ${r.freePct}%, level ${r.level}, gpu ${r.gpu}%, stall ${Math.max(0, lag)}ms`;
   const close = r.swapOutRate > SWAP_PAUSE / 2 || r.freePct < FREE_PAUSE + 5 || stalls.length > 0;
+  /* Judged on THIS reading, before the kill (freeze-guard-procs.mjs, pauseOverdue): the
+     06:39:26Z kill came on the first calm reading after a pause, from last tick's count. */
+  const isCalm = calmNow(r, lag, {
+    freeResume: FREE_RESUME,
+    lagMs: LAG_MS,
+    warnFreeMax: WARN_FREE_MAX,
+  });
+  calm = isCalm ? calm + 1 : 0;
 
   let kill = null;
   let newestOnly = false;
   if (swapVeryHigh >= 3) kill = `swapping out ${r.swapOutRate} pages/s`;
   else if (r.freePct < FREE_KILL) kill = `only ${r.freePct}% of memory free`;
   else if (critFor >= 2) kill = 'macOS memory pressure CRITICAL';
-  else if (pausedAt !== null && Date.now() - pausedAt > PAUSE_MAX_S * 1000 && !(calm >= 10)) {
+  else if (pauseOverdue({ pausedAt, now: Date.now(), limitMs: PAUSE_MAX_S * 1000, calm: isCalm })) {
     kill = `paused ${PAUSE_MAX_S}s and the Mac has not recovered`;
     newestOnly = true;
   }
@@ -359,15 +369,6 @@ for (;;) {
   else if (kill !== null) await killAll(`${kill} (${desc})`);
   else if (pause !== null) await stopAll(`${pause} (${desc})`);
 
-  const isCalm =
-    r.freePct > FREE_RESUME &&
-    r.swapOutRate < 300 &&
-    lag < LAG_MS &&
-    /* Resuming under WARNING needs a margin over the line that paused. MEASURED
-       2026-11-27 06:35-06:43: free hovering 28-37% paused and resumed a film's render
-       18 times in 8 minutes, each resume paging the workers back in. */
-    (r.level < 2 || r.freePct >= WARN_FREE_MAX + 5);
-  calm = isCalm ? calm + 1 : 0;
   if (paused.size > 0 && calm >= 10) {
     resumeAll(`calm for 10 s (${desc})`);
     /* A resume starts the count afresh. MEASURED 2026-11-28 (D57, the UI session's

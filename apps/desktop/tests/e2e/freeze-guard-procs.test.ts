@@ -154,3 +154,82 @@ describe('the host app', () => {
     );
   });
 });
+
+/** The Unlimited-SVG session's run, 2026-12-01: a scratchpad venv's python on a worktree script. */
+const SCRATCH = '/private/tmp/claude-1000/-Users-someone-Desktop-OSS-harness/304f40a6/scratchpad';
+const labelsOf = (rows: Row[]) =>
+  guard
+    .killPlan(table(rows), opts)
+    .plan.map((x: { pid: number; label: string }) => [x.pid, x.label]);
+
+describe('scratch runs', () => {
+  it('takes a session scratchpad program and what runs under it', () => {
+    const rows: Row[] = [
+      [100, 1, CLAUDE],
+      [110, 100, SESSION],
+      [300, 110, `/bin/zsh -c source /Users/someone/.claude/shell-snapshots/s.sh && eval 'x'`],
+      [301, 300, `${SCRATCH}/venvs/usvg/bin/python ${WT}/deliverables/u/scripts/usvg_mps.py in`],
+      [302, 301, `${SCRATCH}/venvs/usvg/bin/python -c from multiprocessing import spawn`],
+      [310, 300, `node ${SCRATCH}/probe-guard.mjs --dry`],
+      [311, 300, `python3 -u /tmp/claude-1000/x/scratchpad/bench.py`],
+    ];
+    expect(labelsOf(rows)).toEqual([
+      [301, 'scratch runs'],
+      [302, 'scratch runs'],
+      [310, 'scratch runs'],
+      [311, 'scratch runs'],
+    ]);
+  });
+
+  it('leaves the shell, readers of scratchpad files and the agent sessions alone', () => {
+    const rows: Row[] = [
+      [100, 1, CLAUDE],
+      [110, 100, SESSION],
+      [300, 110, `/bin/zsh -c cd ${SCRATCH} && python3 bench.py > ${SCRATCH}/out.log`],
+      [301, 300, `tail -f ${SCRATCH}/out.log`],
+      [302, 300, `grep -c PASS ${SCRATCH}/run.txt`],
+      [303, 110, `${SESSION} --add-dir ${SCRATCH}`],
+    ];
+    expect(labelsOf(rows)).toEqual([]);
+  });
+});
+
+/** Readings from the guard's log, 2026-12-01 (UTC). */
+const limits = { freeResume: 25, lagMs: 900, warnFreeMax: 30 };
+const reading = (freePct: number, level: number, swapOutRate = 0) => ({
+  freePct,
+  level,
+  swapOutRate,
+});
+
+describe('the pause limit', () => {
+  const pausedAt = 0;
+  const pausedFor = (s: number) => ({ pausedAt, now: s * 1000, limitMs: 90_000 });
+
+  it('does not kill on a calm reading (06:39:26Z: level 1, 29% free, nothing swapping)', () => {
+    const calm = guard.calmNow(reading(29, 1), 1, limits);
+    expect(calm).toBe(true);
+    expect(guard.pauseOverdue({ ...pausedFor(90.1), calm })).toBe(false);
+  });
+
+  it('still kills when the Mac has not calmed (04:31:26Z: WARNING at 31% free)', () => {
+    const calm = guard.calmNow(reading(31, 2), 1, limits);
+    expect(calm).toBe(false);
+    expect(guard.pauseOverdue({ ...pausedFor(90.1), calm })).toBe(true);
+  });
+
+  it('waits only for the limit, and never without a pause', () => {
+    expect(guard.pauseOverdue({ ...pausedFor(89), calm: false })).toBe(false);
+    expect(guard.pauseOverdue({ pausedAt: null, now: 1e9, limitMs: 90_000, calm: false })).toBe(
+      false,
+    );
+  });
+
+  it('is not calm while swapping out, stalling, or under WARNING without the margin', () => {
+    expect(guard.calmNow(reading(40, 1, 300), 1, limits)).toBe(false);
+    expect(guard.calmNow(reading(40, 1), 900, limits)).toBe(false);
+    expect(guard.calmNow(reading(34, 2), 1, limits)).toBe(false);
+    expect(guard.calmNow(reading(35, 2), 1, limits)).toBe(true);
+    expect(guard.calmNow(reading(25, 1), 1, limits)).toBe(false);
+  });
+});
