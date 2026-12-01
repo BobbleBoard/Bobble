@@ -13,7 +13,10 @@ import {
   modelEngine,
   RELIABLE_PUBLISHERS,
   reliableAuthorsForDomains,
+  runnableFile,
 } from './catalog.js';
+import { PINNED_LLAMACPP } from './llamacpp-manifest.js';
+import { variantForArchitecture } from './llamacpp-variants.js';
 import { modelSupportsVision } from './mmproj.js';
 
 describe('catalog', () => {
@@ -140,6 +143,19 @@ describe('catalog', () => {
       } else if (m.verified) {
         for (const f of m.files) {
           expect(f.bytes).toBeGreaterThan(0);
+          if (f.madeFrom !== undefined) {
+            // Made on this machine from a sibling, which IS checked. Its own
+            // digest belongs to the build that made it, so it lives in `made`,
+            // never as a top-level sha a later engine's make would fail.
+            const source = m.files.find((s) => s.quant === f.madeFrom?.quant);
+            expect(source?.madeFrom).toBeUndefined();
+            expect(source?.sha256).toMatch(/^[0-9a-f]{64}$/);
+            expect(f.sha256).toBeUndefined();
+            if (f.madeFrom.made !== undefined) {
+              expect(f.madeFrom.made.sha256).toMatch(/^[0-9a-f]{64}$/);
+            }
+            continue;
+          }
           expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
         }
       } else {
@@ -371,5 +387,73 @@ describe('Qwen3.8 27B thinks at medium effort (the user, 2026-10-02)', () => {
     expect(getCatalogModel('qwen3.8-27b-mtp')?.chatTemplateKwargs).toEqual({
       reasoning_effort: 'medium',
     });
+  });
+});
+
+describe('the 6-bit fast defaults, made here (the user, 2026-11-29: "yes 6 bit default")', () => {
+  const spark = getCatalogModel('spark-x2.6-4b');
+  const nanbeige = getCatalogModel('nanbeige4.2-3b');
+  if (spark === undefined || nanbeige === undefined) throw new Error('fast models missing');
+
+  it('lead with a Q6_K made from the verified Q8, which stays listed', () => {
+    for (const m of [spark, nanbeige]) {
+      expect(m.files[0]?.quant).toBe('Q6_K');
+      expect(m.files[0]?.madeFrom?.quant).toBe('Q8_0');
+      expect(getCatalogFile(m, 'Q8_0')?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    }
+    // Spark 1.7B stays at Q8 (the quant floor under 4B).
+    expect(getCatalogModel('spark-x2.6-1.7b')?.files[0]?.quant).toBe('Q8_0');
+  });
+
+  it('record what the engine that runs each one made on 2026-11-30', () => {
+    // The build the app makes it with is the one that runs it: the catalog's
+    // named variant, else its architecture's, else the pin. A digest under any
+    // other build would never be checked.
+    for (const m of [spark, nanbeige]) {
+      const runs =
+        m.engineVariant ??
+        (m.architecture === undefined ? undefined : variantForArchitecture(m.architecture)?.id) ??
+        PINNED_LLAMACPP.tag;
+      expect(m.files[0]?.madeFrom?.made?.by, m.id).toBe(runs);
+    }
+    expect(spark.files[0]?.bytes).toBe(3_379_172_864);
+    expect(nanbeige.files[0]?.bytes).toBe(3_424_947_360);
+  });
+
+  it('run the Q8 until the Q6_K is made, then the Q6_K', () => {
+    const q6 = getCatalogFile(spark, 'Q6_K');
+    if (q6 === undefined) throw new Error('no Q6_K');
+    const onDisk = (names: string[]) => (f: { name: string }) => names.includes(f.name);
+    expect(runnableFile(spark, q6, onDisk(['Spark-X2.6-4B-Q8_0.gguf'])).quant).toBe('Q8_0');
+    expect(
+      runnableFile(spark, q6, onDisk(['Spark-X2.6-4B-Q8_0.gguf', 'Spark-X2.6-4B-Q6_K.gguf'])).quant,
+    ).toBe('Q6_K');
+    // Neither on disk: the Q6_K is what gets asked for (and downloaded, then made).
+    expect(runnableFile(spark, q6, onDisk([])).quant).toBe('Q6_K');
+  });
+});
+
+describe('Inkling 2 Mini', () => {
+  const inkling = getCatalogModel('inkling-2-mini');
+  if (inkling === undefined) throw new Error('inkling-2-mini missing');
+
+  it('runs on Unsloth’s llama.cpp by name, with its own architecture as the routing key', () => {
+    expect(inkling.engineVariant).toBe('unsloth');
+    expect(inkling.architecture).toBe('inkling2_loop');
+  });
+
+  it('lists its quants smallest first, and asks for 32 GB', () => {
+    const bytes = inkling.files.map((f) => f.bytes);
+    expect(bytes).toEqual([...bytes].sort((a, b) => a - b));
+    expect(inkling.files[0]?.quant).toBe('UD-IQ4_XS');
+    // Measured 2026-11-30: even the IQ4_XS took a 24 GB Mac to 6% free.
+    expect(inkling.minRamGB).toBe(32);
+  });
+
+  it('sees pictures and offers its DSpark drafter without making it the default', () => {
+    expect(inkling.input).toContain('image');
+    expect(inkling.mmproj?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(inkling.spec).toBeUndefined();
+    expect(inkling.variants?.map((v) => v.method)).toEqual(['dspark']);
   });
 });

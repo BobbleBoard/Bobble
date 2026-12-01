@@ -88,6 +88,7 @@ import {
   listHfGgufFiles,
   listHfRepoFiles,
   MANAGED_LLAMA_FLAGS,
+  type MakeQuant,
   maxFittingContext,
   mlxWeightsHaveVision,
   mmprojFileFor,
@@ -106,11 +107,14 @@ import {
   prebuiltFor,
   probeServerFeatures,
   profileOf,
+  quantizeArgs,
+  quantizerBeside,
   REASONING_BUDGET_MESSAGE,
   readGgufNumbers,
   readGgufStrings,
   recommend,
   resolveTierModels,
+  runnableFile,
   type SpecMethod,
   type StartResult,
   sampleFromServerTimings,
@@ -605,6 +609,35 @@ function pickFile(model: CatalogModel, quant?: string): CatalogFile | undefined 
   return quant !== undefined ? getCatalogFile(model, quant) : model.files[0];
 }
 
+/**
+ * The file a launch or a calibration of `quant` loads NOW: a quant made on this
+ * Mac (catalog `madeFrom`) that is not made yet runs as its source, so a Mac
+ * with only the Q8 keeps working on it and reports Q8.
+ */
+function launchFile(model: CatalogModel, quant?: string): CatalogFile | undefined {
+  const file = pickFile(model, quant);
+  return file === undefined ? undefined : runnableFile(model, file, (f) => isDownloaded(model, f));
+}
+
+/**
+ * MAKES A QUANT FOR THIS MODEL (catalog `madeFrom`): `llama-quantize` from the
+ * engine that runs it, which is the build that knows its architecture. Answers
+ * with that build (the variant id, else the pinned tag), which decides whether
+ * the catalog's recorded digest applies.
+ */
+function makeQuantFor(model: CatalogModel): MakeQuant {
+  return async (src, dest, quant) => {
+    const engine = await ensureEngineFor(model, { execFileImpl: execFileAsync, modelPath: src });
+    const by = engine.variantId ?? PINNED_LLAMACPP.tag;
+    console.log(`[download] ${model.id}: making ${quant} from ${src} on this Mac (${by})`);
+    await execFileAsync(quantizerBeside(engine.serverPath), quantizeArgs(src, dest, quant), {
+      timeout: 3_600_000,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return by;
+  };
+}
+
 /** What the status says while the chat model is parked for a generation. */
 const PARKED_NOTES: Record<ParkReason, string> = {
   room: 'Paused to make room for a generation — back when it finishes',
@@ -1088,7 +1121,13 @@ async function downloadOne(
   const extrasTotal = extras.reduce((sum, e) => sum + e.total, 0);
   const extrasFiles = extras.reduce((sum, e) => sum + e.fileCount, 0);
   const free = freeDiskBytes(modelDir(model.id));
-  const modelBytes = pickFile(model, quant)?.bytes ?? 0;
+  const wantedFile = pickFile(model, quant);
+  // A quant made here downloads its source (catalog `madeFrom`).
+  const modelBytes =
+    (wantedFile?.madeFrom === undefined
+      ? wantedFile
+      : getCatalogFile(model, wantedFile.madeFrom.quant)
+    )?.bytes ?? 0;
   if (extras.length > 0 && free !== null && free < modelBytes + extrasTotal + 4 * 1024 ** 3) {
     console.log(
       `[download] not enough disk for the MLX extras of ${model.id} (${(extrasTotal / 1024 ** 3).toFixed(1)} GB); fetching the GGUF only`,
@@ -1138,6 +1177,7 @@ async function downloadOne(
     }
     await downloadModel(model, {
       quant,
+      makeQuant: makeQuantFor(model),
       /*
        * A DOWNLOAD FETCHES WHAT THE MODEL NEEDS, not what the next launch
        * happens to want. This was `launchMode: 'fast-text'`, which skips the
@@ -2579,7 +2619,7 @@ async function calibrationPlan(
 }> {
   const model = getModel(modelId);
   if (model === undefined) return { candidates: [], skips: [] };
-  const file = pickFile(
+  const file = launchFile(
     model,
     quant ?? (current?.model.id === modelId ? current.file.quant : undefined),
   );
@@ -2610,7 +2650,7 @@ async function calibrate(modelId?: string, quant?: string): Promise<LlmCalibrate
   if (id === undefined) return { ok: false, error: 'no model is running' };
   const model = getModel(id);
   if (model === undefined) return { ok: false, error: `unknown model: ${id}` };
-  const file = pickFile(
+  const file = launchFile(
     model,
     quant ?? (current?.model.id === id ? current.file.quant : undefined),
   );
@@ -3018,7 +3058,7 @@ async function startServerExclusive(
 ): Promise<{ success: boolean; baseUrl?: string; error?: string }> {
   const model = getModel(modelId);
   if (model === undefined) return { success: false, error: `unknown model: ${modelId}` };
-  const file = pickFile(model, quant);
+  const file = launchFile(model, quant);
   if (file === undefined) return { success: false, error: `unknown quant for ${modelId}` };
   if (model.remote !== undefined) return startRemote(model, file);
   /*

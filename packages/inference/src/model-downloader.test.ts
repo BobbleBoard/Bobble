@@ -6,7 +6,7 @@
  * itself fully downloaded with no projector on disk, and paid for it mid-chat
  * the first time it was shown an image.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -188,5 +188,107 @@ describe('downloadModel job progress', () => {
       onProgress: (_f, p) => totals.push(p.jobTotal),
     });
     expect(totals.every((t) => t === null)).toBe(true);
+  });
+});
+
+/**
+ * A QUANT MADE ON THIS MACHINE (catalog `madeFrom`): the 6-bit Spark and
+ * Nanbeige defaults (the user, 2026-11-29: "yes 6 bit default"). The publisher
+ * ships no such file, so the download fetches the source and makes it.
+ */
+describe('a quant made here', () => {
+  const MADE = {
+    id: 'made-model',
+    displayName: 'Made',
+    hfRepo: 'org/Made-GGUF',
+    files: [
+      { name: 'Made-Q6_K.gguf', bytes: 3, quant: 'Q6_K', madeFrom: { quant: 'Q8_0' } },
+      { name: 'Made-Q8_0.gguf', bytes: 3, quant: 'Q8_0' },
+    ],
+  } as unknown as CatalogModel;
+
+  const fresh = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pi-made-'));
+    dirs.push(dir);
+    return dir;
+  };
+
+  it('fetches the source, never the made name, then makes it beside', async () => {
+    const dir = fresh();
+    const seen: string[] = [];
+    const made: string[][] = [];
+    const out = await downloadModel(MADE, {
+      dir,
+      fetchImpl: recordingFetch(seen),
+      makeQuant: async (src, dest, quant) => {
+        made.push([src, dest, quant]);
+        writeFileSync(dest, 'six');
+        return 'b1';
+      },
+    });
+    expect(seen).toEqual(['Made-Q8_0.gguf']);
+    expect(made).toEqual([
+      [join(dir, 'Made-Q8_0.gguf'), join(dir, 'Made-Q6_K.gguf.making'), 'Q6_K'],
+    ]);
+    expect(out.modelPath).toBe(join(dir, 'Made-Q6_K.gguf'));
+    expect(readFileSync(out.modelPath, 'utf8')).toBe('six');
+    expect(existsSync(join(dir, 'Made-Q6_K.gguf.making'))).toBe(false);
+  });
+
+  it('says so when nothing can make it, and leaves the source for the launch to run', async () => {
+    const dir = fresh();
+    await expect(downloadModel(MADE, { dir, fetchImpl: recordingFetch([]) })).rejects.toThrow(
+      /Made Q6_K is made on this machine from its Q8_0, and nothing here can make it/,
+    );
+    expect(existsSync(join(dir, 'Made-Q8_0.gguf'))).toBe(true);
+    expect(existsSync(join(dir, 'Made-Q6_K.gguf'))).toBe(false);
+  });
+
+  const recorded = (by: string) =>
+    ({
+      ...MADE,
+      files: [
+        { ...MADE.files[0], madeFrom: { quant: 'Q8_0', made: { by, sha256: '0'.repeat(64) } } },
+        MADE.files[1],
+      ],
+    }) as unknown as CatalogModel;
+
+  it('refuses a make whose digest is not what the same build recorded, keeping nothing of it', async () => {
+    const dir = fresh();
+    await expect(
+      downloadModel(recorded('b1'), {
+        dir,
+        fetchImpl: recordingFetch([]),
+        makeQuant: async (_src, dest) => {
+          writeFileSync(dest, 'other bytes');
+          return 'b1';
+        },
+      }),
+    ).rejects.toThrow(/does not match the sha256 recorded for b1/);
+    expect(existsSync(join(dir, 'Made-Q6_K.gguf'))).toBe(false);
+    expect(existsSync(join(dir, 'Made-Q6_K.gguf.making'))).toBe(false);
+  });
+
+  it('takes another build’s make: the digest recorded is that build’s, not this one’s', async () => {
+    const dir = fresh();
+    const out = await downloadModel(recorded('b1'), {
+      dir,
+      fetchImpl: recordingFetch([]),
+      makeQuant: async (_src, dest) => {
+        writeFileSync(dest, 'newer metadata');
+        return 'b2';
+      },
+    });
+    expect(out.modelPath).toBe(join(dir, 'Made-Q6_K.gguf'));
+    expect(readFileSync(out.modelPath, 'utf8')).toBe('newer metadata');
+  });
+
+  it('once made, needs nothing fetched (the source may be gone)', async () => {
+    const dir = fresh();
+    writeFileSync(join(dir, 'Made-Q6_K.gguf'), 'six');
+    const seen: string[] = [];
+    const out = await downloadModel(MADE, { dir, fetchImpl: recordingFetch(seen) });
+    expect(seen).toEqual([]);
+    expect(out.modelPath).toBe(join(dir, 'Made-Q6_K.gguf'));
   });
 });

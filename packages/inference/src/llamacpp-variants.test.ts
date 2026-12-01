@@ -8,6 +8,7 @@ import {
   PRISM_TERNARY_VARIANT,
   prebuiltFor,
   resolveEngine,
+  UNSLOTH_VARIANT,
   variantArchitectures,
   variantById,
   variantForArchitecture,
@@ -170,5 +171,27 @@ describe('engines chosen by what the FILE carries', () => {
 
   it('finds every declared variant by id', () => {
     for (const v of LLAMACPP_VARIANTS) expect(variantById(v.id)).toBe(v);
+  });
+});
+
+describe('Unsloth’s llama.cpp (Inkling)', () => {
+  it('takes every Inkling architecture, Inkling 2 Mini’s looped one included', () => {
+    for (const arch of ['inkling', 'inkling2', 'inkling2_loop']) {
+      expect(variantForArchitecture(arch)).toBe(UNSLOTH_VARIANT);
+    }
+  });
+
+  it('stays Inkling’s engine when a pin learns inkling2, if the entry names it', () => {
+    const pinKnows = architecturesIn(libWith('inkling2', 'inkling2_loop'), ['inkling2_loop']);
+    expect(resolveEngine('inkling2_loop', pinKnows).kind).toBe('pinned');
+    const named = resolveEngine('inkling2_loop', pinKnows, { variantId: 'unsloth' });
+    expect(named.kind === 'variant' && named.variant).toBe(UNSLOTH_VARIANT);
+  });
+
+  it('pins the macOS prebuild by the digest GitHub published, from its own release tag', () => {
+    const asset = prebuiltFor(UNSLOTH_VARIANT, 'darwin-arm64');
+    expect(asset?.sha256).toBe('197c5216dcb69bcd4e14fb9172495fec4432e438b180a0b687ee91f82c3c9156');
+    expect(asset?.url).toContain(`/releases/download/${UNSLOTH_VARIANT.source.ref}/`);
+    expect(UNSLOTH_VARIANT.source.repo).toBe('unslothai/llama.cpp');
   });
 });
