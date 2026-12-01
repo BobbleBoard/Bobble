@@ -142,10 +142,10 @@ The app's `omniSvgPicture` flattens transparency onto white but leaves a near-wh
   - Even so, the Mac swapped at up to 12k pages/s in the second smoke run and 46k pages/s on the cat. The freeze guard paused the photo run many times and **killed the segmented run at 06:54 UTC**.
 - **Speed:** 6–11 tok/s, 40–313 s a picture.
 
-**Other workloads the guard killed while these runs were loading or holding memory.** I can't tell from its log whose they were:
-- 05:26 UTC: builds and a generation worker (61042), as the first smoke test loaded (Mac swapping ~38k pages/s).
-- 06:39 UTC: generation workers 12042/12043, after a 90 s pause.
-- 06:54 UTC: a scratch run, 63818, together with mine.
+**What these runs did to the Mac.** The freeze guard's log (deliverables/session-2026-11-25/freeze-guard.log) shows bursts during these runs at 05:26, 05:54, 06:06 and 06:33Z. In each, free memory fell from about 80% to 34% within seconds while 30–45k pages/s were swapped out.
+- Until 06:46Z, a python from a scratchpad venv matched none of the guard's classes. So it either stopped nothing ("KILL nothing of ours") or ended other sessions' work that hadn't caused it: builds and generation worker 61042 at 05:26Z. Fixed in the guard (43225026, restarted 06:46:09Z). Scratch runs are now paused and ended like any workload; it killed the segmented run at 06:54Z.
+- The 06:39Z kill of generation workers 12042/12043 was a guard bug (it ended paused workers on the first calm reading), fixed in the same commit. They were not this test's: the OmniSVG comparison had finished at 06:18Z (10/10) and the white-ground check at 06:32:55Z (6/6). Nothing here needed rerunning.
+- **07:56Z, a load I should not have tried.** Loading the weights straight onto MPS (`load_file(device="mps")` with `low_cpu_mem_usage=True`, to avoid the CPU copy) failed in transformers on the file's missing metadata. Before failing, it took the process to 19.5 GB in 11.7 s and the Mac to 0% free (swap 90–131k pages/s, a 111 ms stall). The guard killed it within a second; nothing else was hit, and the Mac was back at 67% free six seconds later. The script is back on the authors' load, refuses to start below 70% free, and says in its header that it is a reference path only.
 
 **The GGUF fits the budget.**
 - 3.9 GB of files.
@@ -227,7 +227,7 @@ The same shape as OmniSVG, behind the `svg` command:
 - **OmniSVG:** snap near-white to white in `omniSvgPicture`. It fixed the apple and BEAN THERE here.
 - **mtmd's DeepSeek-OCR:** a single-2048-view mode, with a chunked or flash global attention at 128 × 128 patches. Then re-check BEAN THERE, ALPINE CO. and the chart against `renders/usvg-bf16/`.
 - **The box:** speed numbers on the 3090 Ti, when Strata frees, with the authors' vLLM path. This also gives the CUDA BF16 reference for the photos and organic pictures that the MPS port couldn't finish.
-- **The freeze guard:** it logged "nothing of ours running" while the first PyTorch run swapped the Mac at 8–12k pages/s (it did act later, on the segmented run).
+- **A low-memory MPS load,** if the 2048 reference is ever needed on the Mac again: build the model on meta and copy the safetensors in one tensor at a time. Test it on a quiet Mac with the guard running. The two-copy load and the direct-to-MPS `load_file` are both measured bad above. The box (CUDA, vLLM) is the better place for that reference.
 
 ## Pictures behind each claim
 

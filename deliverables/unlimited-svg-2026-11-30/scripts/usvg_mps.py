@@ -2,6 +2,14 @@
 
     python usvg_mps.py MODEL_DIR OUT_DIR IMAGE... [--temp T] [--max-new N] [--cap-s S] [--tag TAG]
 
+A REFERENCE PATH ONLY, and a heavy one on a 24 GB Mac: two copies of the 6.7 GB
+weights while loading, ~14 GB at the 2048 encoder, and ~4 MB more per generated
+token that is never given back (see LoopOrCap). It pushed the Mac into swap
+four times on 2026-11-30. Use usvg_llama.py (the GGUF under llama.cpp) for
+anything but the authors' 2048 reference. Run it only under
+`node scripts/with-lock.mjs heavy -- …`, alone; it refuses to start below 70%
+free memory.
+
 The authors ship CUDA-only inference (README: transformers 4.46.3 + torch 2.6, or
 vLLM). This is their transformers path with four changes, none of which alters
 the arithmetic:
@@ -235,6 +243,8 @@ def main() -> None:
         args.remove("--resume")
     model_dir, out_dir, images = args[0], Path(args[1]), args[2:]
     out_dir.mkdir(parents=True, exist_ok=True)
+    if free_pct() < 70:
+        sys.exit(f"usvg_mps: only {free_pct()}% of memory is free; this load needs a quiet Mac (>= 70%)")
     peak = Peak()
 
     t0 = time.time()
@@ -244,6 +254,16 @@ def main() -> None:
     if len(weights) == 1:
         with safe_open(weights[0], framework="pt", device="cpu") as shard:
             if shard.metadata() is None:
+                # The file carries no metadata, which transformers refuses to read
+                # itself, so the state dict is handed in, as the authors' README
+                # does: onto the CPU, low_cpu_mem_usage=False, then moved to MPS —
+                # two copies while it loads (MEASURED 2026-11-30: the Mac went
+                # from ~80% to 34% free in seconds, freeze-guard log 05:26Z).
+                # TRIED AND WORSE: load_file(device="mps") with
+                # low_cpu_mem_usage=True failed in transformers on the missing
+                # metadata ('NoneType' … 'get') after the process had reached a
+                # 19.5 GB footprint in 11.7 s; the Mac hit 0% free and the guard
+                # killed it (07:56Z). Do not retry that here.
                 options = {"low_cpu_mem_usage": False, "state_dict": load_file(weights[0])}
     model = AutoModel.from_pretrained(
         model_dir, trust_remote_code=True, use_safetensors=True, torch_dtype=torch.bfloat16,
