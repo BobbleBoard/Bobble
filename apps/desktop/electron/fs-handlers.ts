@@ -232,17 +232,37 @@ interface SessionCacheEntry {
   haystack?: string;
 }
 
-/** Sessions kept in the cache. Oldest-inserted is dropped past this. */
-const SESSION_CACHE_MAX = 400;
+/*
+ * EVERY CHAT STAYS CACHED; only the text kept for search is bounded.
+ *
+ * The cap was 400 chats, and a listing walks the files in the same order every
+ * time: with more chats than that (the user had 419), each insert evicted the next
+ * file the listing was about to read, so EVERY listing missed on EVERY file and read
+ * and parsed the whole history again — MEASURED in their stall log, a 1.3 s
+ * `fs:list-sessions` at launch. A summary is a few hundred bytes and the search text
+ * of all 419 chats was 2.5 MB, so the bound is on that text (oldest-inserted dropped
+ * past it), and a listing forgets the chats whose files are gone.
+ */
+const SESSION_CACHE_TEXT_MAX = 64 * 1024 * 1024;
 
 const sessionCache = new Map<string, SessionCacheEntry>();
+let sessionCacheText = 0;
+
+function uncacheSession(file: string): void {
+  const was = sessionCache.get(file);
+  if (was === undefined) return;
+  sessionCacheText -= was.scan.searchableLength;
+  sessionCache.delete(file);
+}
 
 function cacheSession(file: string, entry: SessionCacheEntry): void {
-  sessionCache.delete(file);
+  uncacheSession(file);
   sessionCache.set(file, entry);
-  if (sessionCache.size > SESSION_CACHE_MAX) {
+  sessionCacheText += entry.scan.searchableLength;
+  while (sessionCacheText > SESSION_CACHE_TEXT_MAX && sessionCache.size > 1) {
     const oldest = sessionCache.keys().next();
-    if (!oldest.done) sessionCache.delete(oldest.value);
+    if (oldest.done) break;
+    uncacheSession(oldest.value);
   }
 }
 
@@ -346,6 +366,7 @@ async function listAllSessions(filterCwd?: string, query?: string): Promise<Sess
   tombstones.sweep();
   // Forks whose header lost the link back (workspace/chat-parents.ts).
   const parents = readChatParents(HOME);
+  const seen = new Set<string>();
   for (const p of await listDirAsync(SESSIONS_DIR)) {
     const dir = path.join(SESSIONS_DIR, p);
     const files = (await listDirAsync(dir))
@@ -357,6 +378,7 @@ async function listAllSessions(filterCwd?: string, query?: string): Promise<Sess
     for (let i = 0; i < files.length; i++) {
       const st = stats[i];
       if (st === null || st === undefined || !st.isFile()) continue;
+      seen.add(files[i] as string);
       const entry = await refreshSession(files[i] as string, st);
       if (entry === null) continue;
       const summary: SessionSummary = { ...entry.summary };
@@ -375,6 +397,10 @@ async function listAllSessions(filterCwd?: string, query?: string): Promise<Sess
       }
       out.push(summary);
     }
+  }
+  // Chats deleted (or moved) since the last listing are not kept.
+  for (const file of [...sessionCache.keys()]) {
+    if (!seen.has(file) && !scanning.has(file)) uncacheSession(file);
   }
   out.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
   return keepChainTips(out);
