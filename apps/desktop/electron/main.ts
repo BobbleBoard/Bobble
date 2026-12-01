@@ -50,6 +50,7 @@ import { registerConnectorsIpc } from './connectors/connectors-main';
 import { registerCorpIpc } from './corp/corp-main';
 import { registerDevicesIpc } from './devices/devices-main';
 import { createStallLog, timeInvokeHandlers } from './diagnostics/stall-log';
+import { watchDriver } from './driver-watch';
 import { registerEditorIpc } from './editor/editor-main';
 import { macVision } from './editor/mac-vision-main';
 import { registerExplainIpc } from './explain/explain-main';
@@ -411,6 +412,23 @@ if (lifeLogFile !== undefined) {
     process.on(sig, () => lifeLog(`signal ${sig}`));
   }
 }
+
+/* A test app whose driver died quits, model server and all (driver-watch.ts): a probe
+   killed by the freeze guard left its app running, and the app started its model again
+   four times in 13 s (2026-12-01 01:27:59Z). */
+watchDriver({
+  env: process.env,
+  debugPort: app.commandLine.hasSwitch('remote-debugging-port')
+    ? app.commandLine.getSwitchValue('remote-debugging-port')
+    : null,
+  ppid: () => process.ppid,
+  quit: () => app.quit(),
+  exit: (code) => app.exit(code),
+  log: (message) => {
+    log.warn(message);
+    lifeLog(message);
+  },
+});
 
 function applyUiScale(win: BrowserWindow): void {
   if (win.isDestroyed()) return;

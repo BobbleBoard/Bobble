@@ -1,0 +1,88 @@
+{
+  "label": "before",
+  "appPid": 89753,
+  "appFromWorktree": true,
+  "guardWouldTake": {
+    "driver": "probe scripts",
+    "app": "test apps"
+  },
+  "survivedDriver30s": true,
+  "goneAfterMs": null,
+  "watch": [
+    {
+      "t": 501,
+      "alive": true,
+      "ppid": 1
+    },
+    {
+      "t": 2532,
+      "alive": true,
+      "ppid": 1
+    },
+    {
+      "t": 4557,
+      "alive": true,
+      "ppid": 1
+    },
+    {
+      "t": 6580,
+      "alive": true,
+      "ppid": 1
+    },
+    {
+      "t": 8597,
+      "alive": true,
+      "ppid": 1
+    },
+    {
+      "t": 10618,
+      "alive": true,
+      "ppid": 1
+    },
+    {
+      "t": 12634,
+      "alive": true,
+      "ppid": 1
+    },
+    {
+      "t": 14655,
+      "alive": true,
+      "ppid": 1
+    },
+    {
+      "t": 16678,
+      "alive": true,
+      "ppid": 1
+    },
+    {
+      "t": 18693,
+      "alive": true,
+      "ppid": 1
+    },
+    {
+      "t": 20711,
+      "alive": true,
+      "ppid": 1
+    },
+    {
+      "t": 22738,
+      "alive": true,
+      "ppid": 1
+    },
+    {
+      "t": 24769,
+      "alive": true,
+      "ppid": 1
+    },
+    {
+      "t": 26803,
+      "alive": true,
+      "ppid": 1
+    },
+    {
+      "t": 28827,
+      "alive": true,
+      "ppid": 1
+    }
+  ]
+}

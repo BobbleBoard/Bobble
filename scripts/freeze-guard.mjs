@@ -31,6 +31,14 @@
 import { execFile } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { promisify } from 'node:util';
+import {
+  descendantsOf,
+  hostApp,
+  killPlan,
+  parseProcs,
+  TARGETS,
+  workloadsIn,
+} from './freeze-guard-procs.mjs';
 
 const run = promisify(execFile);
 const LOG = process.env.LOG ?? 'freeze-guard.log';
@@ -65,68 +73,17 @@ async function sh(cmd, args) {
   }
 }
 
-/** The agents' workloads, in the order they are stopped and ended. */
-const TARGETS = [
-  [
-    'model servers',
-    /llama-server|rapid-mlx|dflash|mlx_lm\.server|mlx-dspark|vllm-mlx|omlx|kapitsa/i,
-  ],
-  // pd-home-: anything under a probe's throwaway HOME (its uv builds Python there, and that
-  // job read as "nothing of ours" while it swapped the Mac, 2026-11-25).
-  [
-    'generation workers',
-    /\.cache\/bobble\/.*python|gen-worker|mflux|gen-service\/python\/(worker|qwen21_export)\.py|\/pd-home-[\w-]+\/|ComfyUI\/main\.py|hyperframes|chrome-headless-shell/,
-  ],
-  [
-    'builds',
-    /swift-frontend|swift-build|swiftc|xcodebuild|vite(\.js)? build|esbuild|electron-builder|tsc( |$)|\bbiome(\.js)?( |$)|@biomejs|vitest/,
-  ],
-  ['test apps', /OSS-harness\/node_modules\/\.pnpm\/electron@[^/]+\/node_modules\/electron\/dist/],
-  ['agent CLIs', /\/codex( |$)|codex app-server|claude -p/],
-  ['probe scripts', /tests\/e2e\/[\w-]+\.mjs/],
-];
-const INSTALLED_APP = /^\/Applications\/[^/]+\.app\//;
-const appOf = (cmd) => /^\/Applications\/[^/]+\.app/.exec(cmd)?.[0] ?? null;
+/** The agents' workloads, which processes may be touched, and what a kill takes:
+    freeze-guard-procs.mjs (pure, unit-tested). */
+async function snapshot() {
+  const procs = parseProcs(await sh('ps', ['-axo', 'pid=,ppid=,command=']));
+  return { procs, opts: { selfPid: process.pid, host: hostApp(procs, process.pid) } };
+}
 
 /** Processes matching `re` that descend from the agent host, never from another app. */
 async function workloads(re) {
-  const out = await sh('ps', ['-axo', 'pid=,ppid=,command=']);
-  const procs = out
-    .split('\n')
-    .map((l) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l))
-    .filter((m) => m !== null)
-    .map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), cmd: m[3] }));
-  const byPid = new Map(procs.map((p) => [p.pid, p]));
-  const nearestApp = (p) => {
-    for (let q = p, hops = 0; q !== undefined && q.pid > 1 && hops < 64; hops++) {
-      if (INSTALLED_APP.test(q.cmd)) return appOf(q.cmd);
-      q = byPid.get(q.ppid);
-    }
-    return null;
-  };
-  /* Detached (nohup, reparented to launchd), the guard has no app above it, and every
-     agent workload under the host app read as another app's: "nothing of ours" while a
-     probe's picture job swapped the Mac (2026-11-25). The host is then named. */
-  const host =
-    nearestApp(byPid.get(process.pid)) ?? process.env.GUARD_HOST_APP ?? '/Applications/Claude.app';
-  return procs.filter((p) => {
-    if (p.pid === process.pid || /freeze-guard|oom-watchdog/.test(p.cmd)) return false;
-    /* A with-lock wrapper is never a workload: while it waits it runs nothing (MEASURED
-       2026-11-28 01:45: the guard KILLED b9-l's wrapper as a "probe script" while it still
-       queued for the lock, throwing the queued run away), and once its job runs, the job
-       itself is matched by its own command. Its arguments name the job, so without this the
-       wrapper also read as a "generation worker". */
-    if (/scripts\/with-lock\.mjs/.test(p.cmd)) return false;
-    // macOS's own daemons are never ours (`biome` matched /usr/libexec/biomesyncd, 01:17Z).
-    if (/^\/(usr\/libexec|usr\/sbin|sbin|System)\//.test(p.cmd)) return false;
-    // The agent sessions themselves (and the app hosting them) are never stopped.
-    if (/Application Support\/Claude\/claude-code|\/Applications\/Claude\.app\//.test(p.cmd))
-      return false;
-    if (!re.test(p.cmd)) return false;
-    const app = nearestApp(p);
-    // The person's own apps (an installed app that is not the agent host) are never touched.
-    return app === null || app === host;
-  });
+  const { procs, opts } = await snapshot();
+  return workloadsIn(procs, re, opts);
 }
 
 async function reading(prev) {
@@ -232,22 +189,44 @@ process.on('uncaughtException', (e) => {
   process.exit(1);
 });
 
-async function killAll(why) {
-  const hit = [];
-  for (const [label, re] of TARGETS) {
-    for (const p of await workloads(re)) {
-      try {
-        process.kill(p.pid, 'SIGCONT');
-        process.kill(p.pid, 'SIGKILL');
-        hit.push(`${label}:${p.pid}`);
-      } catch {
-        /* gone */
-      }
+/**
+ * End `pids` together: all stopped first, so none can start another (a supervisor
+ * relaunching its model server between two kills), then all killed.
+ */
+function endTogether(pids) {
+  const gone = new Set();
+  for (const pid of pids) {
+    try {
+      process.kill(pid, 'SIGSTOP');
+    } catch {
+      gone.add(pid);
     }
   }
+  for (const pid of pids) {
+    if (gone.has(pid)) continue;
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      gone.add(pid);
+    }
+  }
+  return gone;
+}
+
+/* A KILL TAKES EVERYTHING UNDER WHAT IT ENDS (freeze-guard-procs.mjs, killPlan): one
+   snapshot, the workloads and every process below them, so a probe's app (from any
+   checkout) and the model server its supervisor started go with the probe. */
+async function killAll(why) {
+  const { procs, opts } = await snapshot();
+  const { plan, under } = killPlan(procs, opts);
+  const gone = endTogether(plan.map((x) => x.pid));
+  const hit = plan.filter((x) => x.label !== 'under' && !gone.has(x.pid));
+  const below = plan.filter((x) => x.label === 'under' && !gone.has(x.pid)).length;
   paused.clear();
   pausedAt = null;
-  say(`KILL ${hit.length > 0 ? hit.join(' ') : 'nothing of ours'} — ${why}`);
+  const named = hit.map((x) => `${x.label}:${x.pid}`).join(' ');
+  const rest = under > 0 ? ` and ${below} under them` : '';
+  say(`KILL ${hit.length > 0 || below > 0 ? `${named}${rest}` : 'nothing of ours'} — ${why}`);
 }
 
 /** `ps` etime (`[[dd-]hh:]mm:ss`) in seconds. */
@@ -283,25 +262,37 @@ async function killNewest(why) {
   }
   const known = [...ages.values()].filter((a) => Number.isFinite(a));
   const youngest = known.length > 0 ? Math.min(...known) : 0;
-  const hit = [];
+  const newest = [];
   const kept = [];
   for (const [pid, label] of paused) {
     const age = ages.get(pid);
-    const newest = age === undefined || !Number.isFinite(age) || age <= youngest + 60;
+    if (age === undefined || !Number.isFinite(age) || age <= youngest + 60)
+      newest.push({ pid, label });
+    else kept.push({ pid, label });
+  }
+  // The newest go with everything under them (a worker's own children), stopped together.
+  const { procs, opts } = await snapshot();
+  const below = descendantsOf(
+    procs,
+    newest.map((x) => x.pid),
+    opts,
+  ).filter((p) => !paused.has(p.pid));
+  const gone = endTogether([...newest.map((x) => x.pid), ...below.map((p) => p.pid)]);
+  const back = [];
+  for (const { pid, label } of kept) {
     try {
       process.kill(pid, 'SIGCONT');
-      if (newest) {
-        process.kill(pid, 'SIGKILL');
-        hit.push(`${label}:${pid}`);
-      } else kept.push(`${label}:${pid}`);
+      back.push(`${label}:${pid}`);
     } catch {
       /* gone */
     }
   }
+  const hit = newest.filter((x) => !gone.has(x.pid)).map((x) => `${x.label}:${x.pid}`);
+  const rest = below.filter((p) => !gone.has(p.pid)).length;
   paused.clear();
   pausedAt = null;
   say(
-    `KILL newest ${hit.join(' ') || 'nothing'} (kept running: ${kept.join(' ') || 'none'}) — ${why}`,
+    `KILL newest ${hit.join(' ') || 'nothing'}${rest > 0 ? ` and ${rest} under them` : ''} (kept running: ${back.join(' ') || 'none'}) — ${why}`,
   );
 }
 
