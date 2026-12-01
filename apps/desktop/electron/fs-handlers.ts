@@ -707,17 +707,17 @@ async function projectInstructions(cwd: string): Promise<{
  * so a caller that shows every failure as a toast does not tell someone who
  * changed their mind that the export broke.
  */
-function exportSession(req: {
+async function exportSession(req: {
   file: string;
   format: 'markdown' | 'jsonl';
   title: string;
   to: 'file' | 'clipboard';
-}): { ok: boolean; savedTo?: string; text?: string; error?: string } {
+}): Promise<{ ok: boolean; savedTo?: string; text?: string; error?: string }> {
   const resolved = resolveUserPath(req.file);
   if (!resolved.startsWith(SESSIONS_DIR + path.sep) || !resolved.endsWith('.jsonl')) {
     return { ok: false, error: 'refused: not a session file' };
   }
-  const jsonl = safeRead(resolved);
+  const jsonl = await fs.promises.readFile(resolved, 'utf8').catch(() => null);
   if (jsonl === null) return { ok: false, error: 'that chat could not be read' };
   const text = req.format === 'jsonl' ? jsonl : renderSessionMarkdown(jsonl, req.title);
   if (req.to === 'clipboard') return { ok: true, text };
@@ -728,15 +728,20 @@ function exportSession(req: {
       .replace(/[^\w\s-]/g, '')
       .replace(/\s+/g, '-')
       .slice(0, 60) || 'chat';
-  /* Sync, like every other handler in this file. A save dialog is modal to the
-     user anyway, so there is nothing to keep responsive behind it, and the
-     alternative makes every caller of this map await. */
-  const filePath = dialog.showSaveDialogSync({
+  /*
+   * NOT the synchronous dialog. It was `showSaveDialogSync`, on the grounds that a
+   * save dialog is modal to the person anyway — but it is modal to MAIN too: while
+   * it was open no IPC was answered, so a reply streaming in another chat, a
+   * generation's progress, every window stood still until the dialog closed (the
+   * d57 freeze report, item 7).
+   */
+  const picked = await dialog.showSaveDialog({
     defaultPath: `${safeTitle}.${req.format === 'jsonl' ? 'jsonl' : 'md'}`,
   });
-  if (filePath === undefined) return { ok: false };
+  const filePath = picked.canceled ? undefined : picked.filePath;
+  if (filePath === undefined || filePath === '') return { ok: false };
   try {
-    fs.writeFileSync(filePath, text, 'utf8');
+    await fs.promises.writeFile(filePath, text, 'utf8');
     return { ok: true, savedTo: filePath };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
@@ -1070,7 +1075,10 @@ export { writeFileFenced };
  * map as possibly-async to accommodate it would make every caller await a
  * synchronous read, so that one key is singled out instead.
  */
-type AsyncFsChannel = 'fs:project-instructions' | 'fs:list-sessions';
+type AsyncFsChannel =
+  | 'fs:project-instructions'
+  | 'fs:list-sessions'
+  | 'fs:export-session';
 
 export const fsHandlers: {
   [K in Exclude<keyof FsInvokeMap, AsyncFsChannel>]: (
