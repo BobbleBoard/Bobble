@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g id="background">
+    <path fill="#fff" d="M0 128H1024V896H0Z"/>
+  </g>
+  <g id="bars" fill="#4285f4">
+    <path d="M134 683H248V832H134Z"/>
+    <path d="M248 525H362V832H248Z"/>
+    <path d="M420 683H534V832H420Z"/>
+    <path d="M564 525H677V832H564Z"/>
+    <path d="M706 355H821V832H706Z"/>
+    <path d="M848 216H962V832H848Z"/>
+  </g>
+  <g id="axes" fill="none" stroke="#000" stroke-width="1">
+    <path d="M93 183V816H1005"/>
+    <path d="M85 816H93M85 695H93M85 573H93M85 451H93M85 330H93M85 208H93"/>
+    <path d="M192 816V823M335 816V823M477 816V823M621 816V823M763 816V823M905 816V823"/>
+  </g>
+  <g id="tick-labels" fill="#000" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    <g text-anchor="end">
+      <text x="80" y="821">0</text>
+      <text x="80" y="700">50</text>
+      <text x="80" y="578">100</text>
+      <text x="80" y="457">150</text>
+      <text x="80" y="335">200</text>
+      <text x="80" y="213">250</text>
+    </g>
+    <g text-anchor="middle">
+      <text x="192" y="842">Jan</text>
+      <text x="335" y="842">Feb</text>
+      <text x="477" y="842">Mar</text>
+      <text x="621" y="842">Apr</text>
+      <text x="763" y="842">May</text>
+      <text x="905" y="842">Jun</text>
+    </g>
+  </g>
+  <g id="chart-title" fill="#000" font-family="Arial, Helvetica, sans-serif" font-size="16">
+    <text x="573" y="171" text-anchor="middle" font-size="32">Monthly visitors</text>
+  </g>
+  <g id="axis-labels" fill="#000" font-family="Arial, Helvetica, sans-serif" font-size="24" text-anchor="middle">
+    <text x="546" y="871">Month</text>
+    <text y="128" transform="rotate(-90 203 295)">Visitors (thousands)</text>
+  </g>
+  <g id="value-labels" fill="#000" font-family="Arial, Helvetica, sans-serif" font-size="21" text-anchor="middle" letter-spacing="1">
+    <text x="192" y="515">120</text>
+    <text x="335" y="477">135</text>
+    <text x="477" y="417">160</text>
+    <text x="621" y="441">150</text>
+    <text x="763" y="347">190</text>
+    <text x="905" y="246">230</text>
+  </g>
+</svg>

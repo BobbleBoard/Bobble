@@ -1,0 +1,62 @@
+{
+ "inputs": "inputs",
+ "rows": [
+  "icon-apple",
+  "icon-gear",
+  "logo-beanthere",
+  "logo-alpine",
+  "diagram-fig31",
+  "diagram-chart",
+  "photo-mug",
+  "photo-sneaker",
+  "organic-catmoon",
+  "organic-fox"
+ ],
+ "per_sheet": 5,
+ "out": "sheet-trace",
+ "columns": [
+  {
+   "key": "gguf",
+   "label": "Unlimited-SVG  Q8_0 GGUF\nllama.cpp b10603 (Metal)",
+   "renders": "renders/usvg-gguf",
+   "results": [
+    "runs/usvg-gguf/results.jsonl"
+   ]
+  },
+  {
+   "key": "bf16",
+   "label": "Unlimited-SVG  BF16\nPyTorch on MPS, the authors' 2048",
+   "renders": "renders/usvg-bf16",
+   "results": [
+    "runs/usvg/results.jsonl",
+    "runs/usvg-seg/summary.jsonl"
+   ],
+   "missing_text": "not finished: the guard\nstopped it (swap)"
+  },
+  {
+   "key": "omni",
+   "label": "OmniSVG 1.1 4B  Q8_0\nthe app's job, as shipped",
+   "renders": "renders/omni",
+   "results": [
+    "runs/omni/results.jsonl"
+   ]
+  },
+  {
+   "key": "omniw",
+   "label": "OmniSVG 1.1 4B  Q8_0\nground snapped to white",
+   "renders": "renders/omni-whitened",
+   "results": [
+    "runs/omni-whitened/results.jsonl"
+   ],
+   "missing_text": "not run: this input's\nground is already white"
+  },
+  {
+   "key": "hand",
+   "label": "Hand-written: Qwen3.5 4B\nMLX 6-bit, sees the picture",
+   "renders": "renders/hand",
+   "results": [
+    "runs/hand/results-labelled.jsonl"
+   ]
+  }
+ ]
+}

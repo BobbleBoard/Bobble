@@ -1,0 +1,26 @@
+[
+ {
+  "id": "camera",
+  "text": "A camera icon."
+ },
+ {
+  "id": "leafcup",
+  "text": "A logo for a tea shop named \"LEAF & CUP\", with a tea cup and a leaf above the name."
+ },
+ {
+  "id": "koi",
+  "text": "A koi fish swimming among lily pads."
+ },
+ {
+  "id": "radio",
+  "text": "A vintage radio."
+ },
+ {
+  "id": "cell",
+  "text": "A simple diagram of a plant cell with the labels \"Nucleus\", \"Cell wall\" and \"Chloroplast\"."
+ },
+ {
+  "id": "skyline",
+  "text": "A city skyline at sunset."
+ }
+]

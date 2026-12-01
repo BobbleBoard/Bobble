@@ -1,0 +1,2 @@
+{"image": "icon-apple.png", "name": "icon-apple", "model": "Qwen3.5-4B", "quant": "MLX 6-bit (g64)", "tokens": 8192, "prompt_tokens": 1089, "tok_s": 62.3, "total_s": 134.9, "svg_complete": false, "xml_valid": false, "peak_gb": 5.51, "load_s": 1.5}
+{"image": "icon-gear.png", "name": "icon-gear", "model": "Qwen3.5-4B", "quant": "MLX 6-bit (g64)", "tokens": 2706, "prompt_tokens": 1089, "tok_s": 64.1, "total_s": 43.2, "svg_complete": true, "xml_valid": true, "peak_gb": 5.51, "load_s": 1.5}

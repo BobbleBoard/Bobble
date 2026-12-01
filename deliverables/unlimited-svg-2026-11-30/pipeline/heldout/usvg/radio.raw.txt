@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="handleMetal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b9bdbd"/>
+      <stop offset="1" stop-color="#a5a8a7"/>
+    </linearGradient>
+    <linearGradient id="handleInset" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8c8e8b"/>
+      <stop offset="1" stop-color="#92948f"/>
+    </linearGradient>
+    <linearGradient id="caseEdge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6b5b40"/>
+      <stop offset="1" stop-color="#5e4e35"/>
+    </linearGradient>
+    <linearGradient id="caseFace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6b5a40"/>
+      <stop offset="1" stop-color="#6b593e"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f5e3a0"/>
+      <stop offset="1" stop-color="#f0d98e"/>
+    </linearGradient>
+    <linearGradient id="dialGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f0d68b"/>
+      <stop offset="0.5" stop-color="#f5dda0"/>
+      <stop offset="1" stop-color="#f0d68e"/>
+    </linearGradient>
+    <linearGradient id="rimMetal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b9bdbd"/>
+      <stop offset="0.5" stop-color="#aeb3b5"/>
+      <stop offset="1" stop-color="#b9bdbe"/>
+    </linearGradient>
+    <linearGradient id="dialBevel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#302b25"/>
+      <stop offset="1" stop-color="#3b352c"/>
+    </linearGradient>
+    <linearGradient id="needleGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b99a5e"/>
+      <stop offset="1" stop-color="#d0b77b"/>
+    </linearGradient>
+    <path id="longRule" d="M234 382H784L783 393H234Z"/>
+    <path id="shortRule" d="M234 382H795L799 384V393H234Z"/>
+    <path id="dialMark" d="M0 0H1V5H0Z"/>
+  </defs>
+  <g id="background">
+    <path fill="#faffff" d="M0 0H1024V1024H0Z"/>
+  </g>
+  <g id="carrying-handle">
+    <path fill="url(#handleMetal)" d="M195 278V262C195 205 239 158 291 158H727C782 158 827 205 827 262V278H797V262C797 221 765 190 727 190H291C253 190 223 221 223 262V278Z"/>
+    <path fill="url(#handleInset)" d="M203 278V262C203 210 243 170 291 170H727C776 170 817 210 817 262V278H797V262C797 221 765 190 727 190H291C253 190 223 221 223 262V278Z"/>
+    <path fill="#d0d2d0" opacity="0.3" d="M291 158H727C782 158 827 205 827 262V278H825V262C825 207 781 161 727 161H291C237 161 197 207 197 262V278H195V262C195 205 239 158 291 158Z"/>
+  </g>
+  <g id="feet">
+    <path fill="#4b3b27" d="M221 825H298V870H221Z"/>
+    <path fill="#4b3b27" d="M722 825H798V870H722Z"/>
+  </g>
+  <g id="safe-case">
+    <path fill="url(#caseEdge)" d="M230 275H791C845 275 888 318 888 372V778C888 822 852 856 807 856H227C173 856 133 817 133 768V372C133 318 176 275 230 275Z"/>
+    <path fill="url(#caseFace)" d="M230 276H791C844 276 887 319 887 372V778C887 821 852 855 807 855H227C174 855 134 816 134 768V372C134 319 177 276 230 276Z"/>
+  </g>
+  <g id="door-grooves" fill="#4e3e28">
+    <use href="#longRule" transform="translate(0 2)"/>
+    <use href="#shortRule" transform="translate(0 30)"/>
+    <use href="#longRule" transform="translate(0 59)"/>
+    <use href="#shortRule" transform="translate(0 87)"/>
+    <use href="#longRule" transform="translate(0 116)"/>
+    <use href="#shortRule" transform="translate(0 144)"/>
+    <use href="#longRule" transform="translate(0 173)"/>
+    <use href="#shortRule" transform="translate(0 201)"/>
+    <use href="#longRule" transform="translate(0 230)"/>
+    <use href="#shortRule" transform="translate(0 258)"/>
+    <path d="M234 417H797Q801 417 801 421V424Q801 427 797 427H234Q230 427 230 424V421Q230 417 234 417Z"/>
+    <path d="M224 480H797Q801 480 801 484V487Q801 490 797 490H224Q220 490 220 487V484Q220 480 224 480Z"/>
+    <path d="M224 543H593L563 557H224Q220 557 220 553V547Q220 543 224 543Z"/>
+    <path d="M727 543H797Q801 543 801 547V553Q801 557 797 557H768Z"/>
+    <path d="M224 579H529L528 585H224Q220 585 220 582V581Q220 579 224 579Z"/>
+    <path d="M224 607H513Q516 607 514 611L512 616Q511 618 508 618H224Q220 618 220 615V610Q220 607 224 607Z"/>
+    <path d="M224 637H483L481 647H224Q220 647 220 644V640Q220 637 224 637Z"/>
+    <path d="M224 670H473Q476 670 475 673L473 681Q472 683 469 683H224Q220 683 220 680V673Q220 670 224 670Z"/>
+    <path d="M224 754H459Q462 754 462 757V761Q462 764 459 764H224Q220 764 220 761V757Q220 754 224 754Z"/>
+  </g>
+  <g id="gold-door-ridges" fill="url(#gold)">
+    <use href="#longRule" transform="translate(0 2)"/>
+    <use href="#shortRule" transform="translate(0 59)"/>
+    <use href="#longRule" transform="translate(0 116)"/>
+    <use href="#shortRule" transform="translate(0 173)"/>
+    <use href="#longRule" transform="translate(0 230)"/>
+    <use href="#shortRule" transform="translate(0 258)"/>
+  </g>
+  <g id="dial-shadow">
+    <path fill="#4e3e28" opacity="0.7" d="M795 686C795 761 735 822 662 822 589 822 529 761 529 686 529 613 589 553 662 553 735 553 795 613 795 686Z"/>
+  </g>
+  <g id="combination-dial">
+    <circle cx="665" cy="676" r="127" fill="url(#rimMetal)"/>
+    <circle cx="665" cy="676" r="109" fill="url(#dialBevel)"/>
+    <circle cx="665" cy="676" r="102" fill="url(#dialFace)"/>
+    <path fill="#fff0b9" opacity="0.2" d="M563 676C563 624 609 579 665 579 721 579 767 624 767 676 767 628 721 583 665 583 609 583 563 628 563 676Z"/>
+  </g>
+  <g id="dial-graduations" fill="#fff0b9" opacity="0.8">
+    <use href="#dialMark" transform="translate(703 638) rotate(45)"/>
+    <use href="#dialMark" transform="translate(727 663) rotate(45)"/>
+    <use href="#dialMark" transform="translate(729 680) rotate(45)"/>
+    <use href="#dialMark" transform="translate(729 697) rotate(45)"/>
+    <use href="#dialMark" transform="translate(727 714) rotate(45)"/>
+    <use href="#dialMark" transform="translate(724 731) rotate(45)"/>
+    <use href="#dialMark" transform="translate(720 748) rotate(45)"/>
+    <use href="#dialMark" transform="translate(715 764) rotate(45)"/>
+    <use href="#dialMark" transform="translate(709 780) rotate(45)"/>
+    <use href="#dialMark" transform="translate(702 795) rotate(45)"/>
+    <use href="#dialMark" transform="translate(695 810) rotate(45)"/>
+    <use href="#dialMark" transform="translate(687 824) rotate(45)"/>
+    <use href="#dialMark" transform="translate(678 838) rotate(45)"/>
+    <use href="#dialMark" transform="translate(669 851) rotate(45)"/>
+    <use href="#dialMark" transform="translate(659 864) rotate(45)"/>
+    <use href="#dialMark" transform="translate(649 876) rotate(45)"/>
+    <use href="#dialMark" transform="translate(638 888) rotate(45)"/>
+    <use href="#dialMark" transform="translate(627 899) rotate(45)"/>
+    <use href="#dialMark" transform="translate(616 910) rotate(45)"/>
+    <use href="#dialMark" transform="translate(604 920) rotate(45)"/>
+    <use href="#dialMark" transform="translate(592 930) rotate(45)"/>
+    <use href="#dialMark" transform="translate(580 939) rotate(45)"/>
+    <use href="#dialMark" transform="translate(568 948) rotate(45)"/>
+    <use href="#dialMark" transform="translate(556 957) rotate(45)"/>
+    <use href="#dialMark" transform="translate(544 965) rotate(45)"/>
+    <use href="#dialMark" transform="translate(532 973) rotate(45)"/>
+    <use href="#dialMark" transform="translate(520 981) rotate(45)"/>
+    <use href="#dialMark" transform="translate(508 989) rotate(45)"/>
+    <use href="#dialMark" transform="translate(496 997) rotate(45)"/>
+    <use href="#dialMark" transform="translate(484 1005) rotate(45)"/>
+    <use href="#dialMark" transform="translate(472 1013) rotate(45)"/>
+    <use href="#dialMark" transform="translate(460 1021) rotate(45)"/>
+  </g>
+  <g id="handle-pivot">
+    <circle cx="665" cy="681" r="26" fill="#c9ae70"/>
+    <circle cx="665" cy="680" r="26" fill="#4b3b27"/>
+  </g>
+  <g id="pointed-controls">
+    <path fill="#b99a5e" d="M593 615 599 617 607 625 613 628 620 635 627 639 634 646 641 650 649 658 641 666 633 658 626 652 619 645 612 639 605 632 599 625Z"/>
+    <path fill="url(#needleGold)" d="M593 615 599 617 607 625 613 628 620 635 627 639 634 646 641 650 649 658 641 666 633 658 626 652 619 645 612 639 605 632 599 625Z"/>
+    <path fill="#e0c58a" opacity="0.5" d="M599 617 607 625 613 628 620 635 627 639 634 646 641 650 649 658 647 660 639 652 632 648 625 641 618 637 611 630 605 627Z"/>
+    <path fill="#b99a5e" d="M695 639 701 627 705 618 709 609 713 599 716 592 719 591 719 595 716 603 713 611 709 620 705 629 701 637 698 642Z"/>
+    <path fill="url(#needleGold)" d="M695 639 701 627 705 618 709 609 713 599 716 592 719 591 719 595 716 603 713 611 709 620 705 629 701 637 698 642Z"/>
+    <path fill="#e0c58a" opacity="0.5" d="M716 592 719 591 719 595 716 603 713 611 709 620 705 629 701 637 698 642 697 640 701 631 705 622 709 613 713 604Z"/>
+  </g>
+</svg>

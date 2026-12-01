@@ -1,0 +1,6 @@
+{"image":"prompt","name":"camera","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":1,"kept_tokens":85,"kept_stop":"eos","kept_tok_s":69.41867643376426,"total_s":4.7,"svg_bytes":566}
+{"image":"prompt","name":"leafcup","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":52,"kept_tokens":1536,"kept_stop":"limit","kept_tok_s":68.02282766330198,"total_s":69.4,"svg_bytes":11156}
+{"image":"prompt","name":"koi","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":5,"kept_tokens":239,"kept_stop":"eos","kept_tok_s":66.3008974300045,"total_s":30,"svg_bytes":1645}
+{"image":"prompt","name":"radio","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":49,"kept_tokens":1281,"kept_stop":"eos","kept_tok_s":65.45556819779854,"total_s":49.4,"svg_bytes":7792}
+{"image":"prompt","name":"cell","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":2,"kept_tokens":780,"kept_stop":"eos","kept_tok_s":65.61232130328474,"total_s":47.8,"svg_bytes":4853}
+{"image":"prompt","name":"skyline","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":30,"kept_tokens":1038,"kept_stop":"eos","kept_tok_s":66.43163832079269,"total_s":30.8,"svg_bytes":7738}

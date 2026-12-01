@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#ffffff"/>
+  <circle cx="200" cy="150" r="100" fill="#1f6f5c"/>
+  <path d="M120 205 L175 120 L200 155 L225 105 L285 205 Z" fill="#ffffff"/>
+  <path d="M225 105 L240 128 L229 124 L221 134 L212 125 Z" fill="#1f6f5c" opacity="0.25"/>
+  <text x="200" y="310" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="54" fill="#17324a" letter-spacing="4">ALPINE CO.</text>
+  <text x="200" y="350" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="22" fill="#5b6b78" letter-spacing="6">OUTDOOR SUPPLY</text>
+</svg>

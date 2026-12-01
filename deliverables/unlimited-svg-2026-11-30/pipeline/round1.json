@@ -1,0 +1,62 @@
+[
+ {
+  "id": "r1-lighthouse-A",
+  "seed": 2001,
+  "prompt": "A lighthouse on a small rocky island with waves. Flat vector illustration in SVG style: a few solid colour shapes with crisp hard edges, no gradients, no shading, no texture, no outlines, plain white background, centred."
+ },
+ {
+  "id": "r1-lighthouse-B",
+  "seed": 2001,
+  "prompt": "A lighthouse on a small rocky island with waves. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "r1-lighthouse-C",
+  "seed": 2001,
+  "prompt": "A lighthouse on a small rocky island with waves. Clean vector art for an SVG file: thick uniform dark outlines around flat solid colour fills, simple cartoon shapes, no gradients, no texture, no shading, plain white background."
+ },
+ {
+  "id": "r1-balloon-A",
+  "seed": 2001,
+  "prompt": "A hot air balloon with stripes floating over hills. Flat vector illustration in SVG style: a few solid colour shapes with crisp hard edges, no gradients, no shading, no texture, no outlines, plain white background, centred."
+ },
+ {
+  "id": "r1-balloon-B",
+  "seed": 2001,
+  "prompt": "A hot air balloon with stripes floating over hills. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "r1-balloon-C",
+  "seed": 2001,
+  "prompt": "A hot air balloon with stripes floating over hills. Clean vector art for an SVG file: thick uniform dark outlines around flat solid colour fills, simple cartoon shapes, no gradients, no texture, no shading, plain white background."
+ },
+ {
+  "id": "r1-owl-A",
+  "seed": 2001,
+  "prompt": "An owl sleeping on a tree branch. Flat vector illustration in SVG style: a few solid colour shapes with crisp hard edges, no gradients, no shading, no texture, no outlines, plain white background, centred."
+ },
+ {
+  "id": "r1-owl-B",
+  "seed": 2001,
+  "prompt": "An owl sleeping on a tree branch. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "r1-owl-C",
+  "seed": 2001,
+  "prompt": "An owl sleeping on a tree branch. Clean vector art for an SVG file: thick uniform dark outlines around flat solid colour fills, simple cartoon shapes, no gradients, no texture, no shading, plain white background."
+ },
+ {
+  "id": "r1-crumb-A",
+  "seed": 2001,
+  "prompt": "A round badge for a bakery named \"CRUMB\", with a loaf of bread and the name written on it. Flat vector illustration in SVG style: a few solid colour shapes with crisp hard edges, no gradients, no shading, no texture, no outlines, plain white background, centred."
+ },
+ {
+  "id": "r1-crumb-B",
+  "seed": 2001,
+  "prompt": "A round badge for a bakery named \"CRUMB\", with a loaf of bread and the name written on it. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "r1-crumb-C",
+  "seed": 2001,
+  "prompt": "A round badge for a bakery named \"CRUMB\", with a loaf of bread and the name written on it. Clean vector art for an SVG file: thick uniform dark outlines around flat solid colour fills, simple cartoon shapes, no gradients, no texture, no shading, plain white background."
+ }
+]

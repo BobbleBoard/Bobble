@@ -1,0 +1,47 @@
+{
+ "inputs": "pipeline/heldout/turbo",
+ "rows": [
+  "camera",
+  "leafcup",
+  "koi",
+  "radio",
+  "cell",
+  "skyline"
+ ],
+ "per_sheet": 6,
+ "out": "sheet-pipeline",
+ "columns": [
+  {
+   "key": "gguf",
+   "label": "Turbo picture -> Unlimited-SVG\nQ8_0 GGUF, llama.cpp",
+   "renders": "pipeline/heldout/renders/usvg",
+   "results": [
+    "pipeline/heldout/usvg/results-labelled.jsonl"
+   ]
+  },
+  {
+   "key": "omni-trace",
+   "label": "Turbo picture -> OmniSVG\nQ8_0, the app's job",
+   "renders": "pipeline/heldout/renders/omni-trace",
+   "results": [
+    "pipeline/heldout/omni-trace/results.jsonl"
+   ]
+  },
+  {
+   "key": "omni-text",
+   "label": "Shipped today: OmniSVG\ntext mode, bare prompt",
+   "renders": "pipeline/heldout/renders/omni-text",
+   "results": [
+    "pipeline/heldout/omni-text/results.jsonl"
+   ]
+  },
+  {
+   "key": "spark",
+   "label": "Shipped today: Spark 4B Q6_K\nwrites SVG, bare prompt",
+   "renders": "pipeline/heldout/renders/spark-text",
+   "results": [
+    "pipeline/heldout/spark-text/results.jsonl"
+   ]
+  }
+ ]
+}

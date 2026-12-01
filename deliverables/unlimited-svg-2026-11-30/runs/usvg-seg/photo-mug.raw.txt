@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+  <linearGradient id="wood" x1="0" y1="0" x2=".65" y2="1">
+    <stop stop-color="#ad9567"/>
+    <stop offset=".23" stop-color="#d2c19a"/>
+    <stop offset=".52" stop-color="#e1d5b6"/>
+    <stop offset=".76" stop-color="#c5b18a"/>
+    <stop offset="1" stop-color="#bca27a"/>
+  </linearGradient>
+  <radialGradient id="tableLight" cx=".1" cy=".68" r=".9">
+    <stop stop-color="#fff9e8" stop-opacity=".45"/>
+    <stop offset=".65" stop-color="#f7eacd" stop-opacity=".05"/>
+    <stop offset="1" stop-color="#7f663c" stop-opacity=".17"/>
+  </radialGradient>
+  <linearGradient id="woodBand" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#b19a71" stop-opacity="0"/>
+    <stop offset=".5" stop-color="#ad9366" stop-opacity=".17"/>
+    <stop offset="1" stop-color="#fff8e3" stop-opacity="0"/>
+  </linearGradient>
+  <pattern id="grain" width="276" height="58" patternUnits="userSpaceOnUse" patternTransform="matrix(0.956304755963035 -0.292371704722737 0.292371704722737 0.956304755963035 0 0)" x="0" y="0">
+    <g fill="none" stroke-linecap="round">
+      <path d="M-24 5C48 2 103 9 172 5S258 2 296 4M-18 18C59 15 102 23 172 18S254 14 300 17M-24 36C46 31 114 39 178 35S258 32 296 34M-8 50C50 50 100 46 164 50S246 52 292 48" stroke="#7d643e" stroke-width="1" opacity=".16"/>
+      <path d="M0 8C70 6 116 11 195 8S248 6 288 7M0 22C70 18 138 24 212 20S262 20 292 19M0 39C70 36 146 43 222 38S258 38 290 38M0 54C50 53 130 56 204 54S258 52 292 54" stroke="#fff6d9" stroke-width="1" opacity=".3"/>
+      <path d="M14 12 81 12M112 14 224 12M30 27 134 27M177 28 264 26M9 43 110 42M150 46 242 44M56 2 130 2" stroke="#8e754c" stroke-width="1" opacity=".22"/>
+    </g>
+  </pattern>
+  <linearGradient id="shadowFade" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#392b15" stop-opacity=".65"/>
+    <stop offset="1" stop-color="#59401c" stop-opacity="0"/>
+  </linearGradient>
+  <radialGradient id="contact">
+    <stop stop-color="#221a0e" stop-opacity=".7"/>
+    <stop offset=".6" stop-color="#4e3718" stop-opacity=".43"/>
+    <stop offset="1" stop-color="#6d5028" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="bodyBlue" x1="0" y1="0" x2="1" y2=".06">
+    <stop stop-color="#8baacb"/>
+    <stop offset=".055" stop-color="#4e8cd0"/>
+    <stop offset=".16" stop-color="#0872d0"/>
+    <stop offset=".33" stop-color="#0057b5"/>
+    <stop offset=".55" stop-color="#06458d"/>
+    <stop offset=".74" stop-color="#032c62"/>
+    <stop offset=".9" stop-color="#071c30"/>
+    <stop offset="1" stop-color="#182127"/>
+  </linearGradient>
+  <linearGradient id="bodyVertical" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#002c60" stop-opacity="0"/>
+    <stop offset=".46" stop-color="#004c9d" stop-opacity="0"/>
+    <stop offset=".83" stop-color="#003f83" stop-opacity=".16"/>
+    <stop offset="1" stop-color="#001629" stop-opacity=".32"/>
+  </linearGradient>
+  <linearGradient id="sideReflection" x1="0" y1="0" x2="1" y2="0">
+    <stop stop-color="#d3e1ed" stop-opacity="0"/>
+    <stop offset=".45" stop-color="#d3e1ed" stop-opacity=".16"/>
+    <stop offset="1" stop-color="#d3e1ed" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="handleBlue" x1="0" y1="0" x2="1" y2=".3">
+    <stop stop-color="#001a2c"/>
+    <stop offset=".2" stop-color="#06416b"/>
+    <stop offset=".42" stop-color="#064b8b"/>
+    <stop offset=".66" stop-color="#063b72"/>
+    <stop offset=".84" stop-color="#111e29"/>
+    <stop offset="1" stop-color="#272b28"/>
+  </linearGradient>
+  <linearGradient id="handleEdge" x1="0" y1="0" x2="1" y2="0">
+    <stop stop-color="#0c1c24"/>
+    <stop offset=".5" stop-color="#6d7367"/>
+    <stop offset="1" stop-color="#171b1c"/>
+  </linearGradient>
+  <linearGradient id="handleCurl" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#d9e9e8"/>
+    <stop offset=".18" stop-color="#4b8eae"/>
+    <stop offset=".42" stop-color="#005eab"/>
+    <stop offset=".68" stop-color="#002d57"/>
+    <stop offset=".85" stop-color="#0d1d28"/>
+    <stop offset="1" stop-color="#8c9280"/>
+  </linearGradient>
+  <linearGradient id="handleShine" x1="0" y1="0" x2="1" y2="0">
+    <stop stop-color="#bde6ec

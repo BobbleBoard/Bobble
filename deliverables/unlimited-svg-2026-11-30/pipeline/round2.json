@@ -1,0 +1,62 @@
+[
+ {
+  "id": "r2-teapot-B",
+  "seed": 2002,
+  "prompt": "A teapot with steam rising from the spout. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "r2-teapot-D",
+  "seed": 2002,
+  "prompt": "A teapot with steam rising from the spout. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background. The subject is large and centred, filling most of the frame. Every area is one flat colour: no speckles, no fine detail, no hatching. Pure white #FFFFFF background."
+ },
+ {
+  "id": "r2-teapot-E",
+  "seed": 2002,
+  "prompt": "A teapot with steam rising from the spout. Flat vector graphic drawn the way an SVG file would draw it: a large centred subject built from a few bold solid-colour shapes with crisp edges, at most six colours, no gradients, no shadows, no texture, no speckles, no fine detail, pure white background."
+ },
+ {
+  "id": "r2-rocket-B",
+  "seed": 2002,
+  "prompt": "A rocket launching with a trail of smoke. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "r2-rocket-D",
+  "seed": 2002,
+  "prompt": "A rocket launching with a trail of smoke. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background. The subject is large and centred, filling most of the frame. Every area is one flat colour: no speckles, no fine detail, no hatching. Pure white #FFFFFF background."
+ },
+ {
+  "id": "r2-rocket-E",
+  "seed": 2002,
+  "prompt": "A rocket launching with a trail of smoke. Flat vector graphic drawn the way an SVG file would draw it: a large centred subject built from a few bold solid-colour shapes with crisp edges, at most six colours, no gradients, no shadows, no texture, no speckles, no fine detail, pure white background."
+ },
+ {
+  "id": "r2-turtle-B",
+  "seed": 2002,
+  "prompt": "A sea turtle swimming. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "r2-turtle-D",
+  "seed": 2002,
+  "prompt": "A sea turtle swimming. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background. The subject is large and centred, filling most of the frame. Every area is one flat colour: no speckles, no fine detail, no hatching. Pure white #FFFFFF background."
+ },
+ {
+  "id": "r2-turtle-E",
+  "seed": 2002,
+  "prompt": "A sea turtle swimming. Flat vector graphic drawn the way an SVG file would draw it: a large centred subject built from a few bold solid-colour shapes with crisp edges, at most six colours, no gradients, no shadows, no texture, no speckles, no fine detail, pure white background."
+ },
+ {
+  "id": "r2-spoke-B",
+  "seed": 2002,
+  "prompt": "A shop sign for a bike shop named \"SPOKE\", with a bicycle wheel and the name written on it. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "r2-spoke-D",
+  "seed": 2002,
+  "prompt": "A shop sign for a bike shop named \"SPOKE\", with a bicycle wheel and the name written on it. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background. The subject is large and centred, filling most of the frame. Every area is one flat colour: no speckles, no fine detail, no hatching. Pure white #FFFFFF background."
+ },
+ {
+  "id": "r2-spoke-E",
+  "seed": 2002,
+  "prompt": "A shop sign for a bike shop named \"SPOKE\", with a bicycle wheel and the name written on it. Flat vector graphic drawn the way an SVG file would draw it: a large centred subject built from a few bold solid-colour shapes with crisp edges, at most six colours, no gradients, no shadows, no texture, no speckles, no fine detail, pure white background."
+ }
+]

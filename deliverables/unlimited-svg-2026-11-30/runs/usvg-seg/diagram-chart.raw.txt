@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g id="background">
+    <path fill="#fff" d="M0 128H1024V896H0Z"/>
+  </g>
+  <g id="visitor-bars" fill="#4285f4">
+    <path d="M136 523H250V832H136Z"/>
+    <path d="M279 488H393V832H279Z"/>
+    <path d="M422 401H536V832H422Z"/>
+    <path d="M564 450H678V832H564Z"/>
+    <path d="M707 353H821V832H707Z"/>
+    <path d="M849 255H963V832H849Z"/>
+  </g>
+  <g id="axes" fill="#000">
+    <path d="M95 181H97V832H95Z"/>
+    <path d="M95 831H1006V833H95Z"/>
+    <path d="M90 203H96V205H90Z"/>
+    <path d="M90 281H96V282H90Z"/>
+    <path d="M90 360H96V361H90Z"/>
+    <path d="M90 449H96V450H90Z"/>
+    <path d="M90 528H96V529H90Z"/>
+    <path d="M90 607H96V608H90Z"/>
+    <path d="M90 694H96V695H90Z"/>
+    <path d="M90 832H96V833H90Z"/>
+    <path d="M193 832H194V838H193Z"/>
+    <path d="M336 832H337V838H336Z"/>
+    <path d="M479 832H480V838H479Z"/>
+    <path d="M621 832H622V838H621Z"/>
+    <path d="M764 832H765V838H764Z"/>
+    <path d="M906 832H907V838H906Z"/>
+  </g>
+  <g id="tick-labels" fill="#000" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    <g text-anchor="end">
+      <text x="81" y="210" data-ocr="250">250</text>
+      <text x="81" y="289" data-ocr="200">200</text>
+      <text x="81" y="368" data-ocr="150">150</text>
+      <text x="81" y="456" data-ocr="150">150</text>
+      <text x="81" y="535" data-ocr="100">100</text>
+      <text x="81" y="614" data-ocr="50">50</text>
+      <text x="81" y="701" data-ocr="50">50</text>
+      <text x="81" y="839" data-ocr="0">0</text>
+    </g>
+    <g text-anchor="middle">
+      <text x="193" y="833" data-ocr="Jan">Jan</text>
+      <text x="336" y="833" data-ocr="Feb">Feb</text>
+      <text x="479" y="833" data-ocr="Mar">Mar</text>
+      <text x="621" y="833" data-ocr="Apr">Apr</text>
+      <text x="764" y="833" data-ocr="May">May</text>
+      <text x="906" y="833" data-ocr="Jun">Jun</text>
+    </g>
+  </g>
+  <g id="chart-title" fill="#000" font-family="Arial, Helvetica, sans-serif" font-size="16">
+    <text x="555" y="171" text-anchor="middle" font-size="33" data-ocr="Monthly visitors">Monthly visitors</text>
+  </g>
+  <g id="axis-labels" fill="#000" font-family="Arial, Helvetica, sans-serif" font-size="24" text-anchor="middle">
+    <text x="550" y="871" data-ocr="Month">Month</text>
+    <text data-ocr="Visitors (thousands)" y="128" transform="rotate(-90 203 290)">Visitors (thousands)</text>
+  </g>
+  <g id="value-labels" fill="#000" font-family="Arial, Helvetica, sans-serif" font-size="22" text-anchor="middle">
+    <text x="193" y="500" data-ocr="120">120</text>
+    <text x="336" y="477" data-ocr="135">135</text>
+    <text x="479" y="400" data-ocr="160">160</text>
+    <text x="621" y="441" data-ocr="150">150</text>
+    <text x="764" y="343" data-ocr="190">190</text>
+    <text x="906" y="246" data-ocr="230">230</text>
+  </g>
+</svg>

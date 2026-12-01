@@ -1,0 +1,6 @@
+{"image":"icon-apple.png","name":"icon-apple","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":4,"kept_tokens":268,"kept_stop":"eos","kept_tok_s":70.47979051400092,"total_s":27.9,"svg_bytes":2045}
+{"image":"logo-beanthere.png","name":"logo-beanthere","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":2,"kept_tokens":544,"kept_stop":"eos","kept_tok_s":68.37150532523368,"total_s":75.9,"svg_bytes":3155}
+{"image":"photo-mug.png","name":"photo-mug","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":40,"kept_tokens":1536,"kept_stop":"limit","kept_tok_s":67.65760298677243,"total_s":63.8,"svg_bytes":10454}
+{"image":"photo-sneaker.png","name":"photo-sneaker","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":1,"kept_tokens":48,"kept_stop":"loop","kept_tok_s":null,"total_s":21.1,"svg_bytes":537}
+{"image":"organic-catmoon.png","name":"organic-catmoon","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":1,"kept_tokens":1441,"kept_stop":"loop","kept_tok_s":null,"total_s":36.6,"svg_bytes":12348}
+{"image":"organic-fox.png","name":"organic-fox","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":2,"kept_tokens":40,"kept_stop":"loop","kept_tok_s":null,"total_s":35.7,"svg_bytes":436}

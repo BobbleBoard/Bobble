@@ -1,0 +1,8 @@
+[
+  {"id": "icon-apple", "kind": "flat icon", "seed": 1130, "prompt": "A flat vector icon of a red apple with one green leaf, bold simple shapes, no outline, centred on a plain white background"},
+  {"id": "logo-beanthere", "kind": "logo with text", "seed": 1130, "prompt": "A minimal flat logo for a coffee shop: a brown coffee bean above the words \"BEAN THERE\" in bold dark brown capital letters, plain white background"},
+  {"id": "photo-mug", "kind": "photo-like object", "seed": 1130, "prompt": "A photo of a blue ceramic coffee mug on a light wooden table, soft daylight, shallow depth of field"},
+  {"id": "photo-sneaker", "kind": "photo-like object", "seed": 1130, "prompt": "A studio product photo of a red sneaker with white sole, side view, on a plain white background"},
+  {"id": "organic-catmoon", "kind": "organic illustration", "seed": 1130, "prompt": "A flat vector illustration of a cat sitting on a crescent moon in a dark blue night sky with a few stars"},
+  {"id": "organic-fox", "kind": "organic illustration", "seed": 1130, "prompt": "A flat vector illustration of an orange fox sitting in green grass with two small trees, simple shapes, white background"}
+]
