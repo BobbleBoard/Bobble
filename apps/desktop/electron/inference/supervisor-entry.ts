@@ -621,16 +621,20 @@ function launchFile(model: CatalogModel, quant?: string): CatalogFile | undefine
 
 /**
  * MAKES A QUANT FOR THIS MODEL (catalog `madeFrom`): `llama-quantize` from the
- * engine that runs it, which is the build that knows its architecture.
+ * engine that runs it, which is the build that knows its architecture. Answers
+ * with that build (the variant id, else the pinned tag), which decides whether
+ * the catalog's recorded digest applies.
  */
 function makeQuantFor(model: CatalogModel): MakeQuant {
   return async (src, dest, quant) => {
     const engine = await ensureEngineFor(model, { execFileImpl: execFileAsync, modelPath: src });
-    console.log(`[download] ${model.id}: making ${quant} from ${src} on this Mac`);
+    const by = engine.variantId ?? PINNED_LLAMACPP.tag;
+    console.log(`[download] ${model.id}: making ${quant} from ${src} on this Mac (${by})`);
     await execFileAsync(quantizerBeside(engine.serverPath), quantizeArgs(src, dest, quant), {
       timeout: 3_600_000,
       maxBuffer: 64 * 1024 * 1024,
     });
+    return by;
   };
 }
 

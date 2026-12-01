@@ -367,10 +367,11 @@ function tierTable(tier: BudgetTier): Record<ModelTier, { modelId: string; quant
      token. */
   const SPARK = { modelId: 'spark-x2.6-4b', quant: 'Q6_K' };
   /* INTELLIGENT is Inkling 2 Mini wherever it fits (the user, 2026-11-29:
-     "inkling as default 'intelligent' for now actually not bonsai"); below
-     24GB it does not, and the earlier picks stay. The quant is the largest
-     that leaves room on the machine: on 24GB llama.cpp may give the GPU
-     18,186 MiB, which the 15.7 GB IQ4_XS fits with its 32K window. */
+     "inkling as default 'intelligent' for now actually not bonsai"), which is
+     from 32GB: MEASURED 2026-11-30 on a 24GB Mac, even its smallest file (the
+     15.7 GB IQ4_XS) took the machine to 6% free and the freeze guard killed
+     it, so up to 24GB the earlier picks stay. The quant is the largest that
+     leaves room on the machine. */
   const INKLING = (quant: string) => ({ modelId: 'inkling-2-mini', quant });
   switch (tier) {
     case '<8GB':
@@ -400,7 +401,7 @@ function tierTable(tier: BudgetTier): Record<ModelTier, { modelId: string; quant
            balanced default"). On MLX, text only until MLX launches get a vision
            path, so pictures come from the intelligent pick here. */
         balanced: { modelId: 'sensenova-loop-9b', quant: 'MLX-6bit' },
-        intelligent: INKLING('UD-IQ4_XS'),
+        intelligent: { modelId: 'qwen3.6-27b-mtp', quant: 'Q4_K_M' },
       };
     case '32GB':
       return {

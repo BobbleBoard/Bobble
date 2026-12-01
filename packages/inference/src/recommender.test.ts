@@ -165,7 +165,7 @@ describe('resolveTierModels (per-hardware 3-tier resolution)', () => {
     }
   });
 
-  it('the dev M5 Pro 24GB resolves fast=spark-x2.6-4b, balanced=sensenova-loop-9b (MLX), intelligent=inkling-2-mini', () => {
+  it('the dev M5 Pro 24GB resolves fast=spark-x2.6-4b, balanced=sensenova-loop-9b (MLX), intelligent=qwen3.6-27b-mtp', () => {
     const p = resolveTierModels({ totalRamGB: 24 });
     // The user, 2026-10-22: Spark-X2.6 4B is the fast pick. Text only, so the
     // vision this machine has comes from balanced and intelligent.
@@ -173,20 +173,28 @@ describe('resolveTierModels (per-hardware 3-tier resolution)', () => {
     expect(p.fast.vision).toBe(false);
     // The user, 2026-11-29: "yes 6 bit default" — made here from the Q8.
     expect(p.fast.file.quant).toBe('Q6_K');
-    expect(p.fast.file.madeFrom).toEqual({ quant: 'Q8_0' });
+    expect(p.fast.file.madeFrom?.quant).toBe('Q8_0');
     // The user, 2026-11-17: SenseNova-Loop 9B is the balanced pick. It runs on
     // MLX, which has no vision path yet, so it is text here and pictures come
     // from the intelligent pick.
     expect(p.balanced.model.id).toBe('sensenova-loop-9b');
     expect(p.balanced.vision).toBe(false);
     expect(p.balanced.file.quant).toBe('MLX-6bit');
+    // Inkling 2 Mini does not fit here (measured 2026-11-30: its smallest file
+    // took this Mac to 6% free), so the earlier pick stays.
+    expect(p.intelligent.vision).toBe(true);
+    expect(p.intelligent.model.id).toBe('qwen3.6-27b-mtp');
+    expect(p.intelligent.file.quant).toBe('Q4_K_M');
+  });
+
+  it('from 32GB the intelligent pick is Inkling 2 Mini on Unsloth’s llama.cpp', () => {
     // The user, 2026-11-29: "inkling as default 'intelligent' for now actually
-    // not bonsai". The IQ4_XS is the quant that fits this Mac's GPU, on
-    // Unsloth's llama.cpp; its DSpark drafter waits for a Mac measurement.
+    // not bonsai". Its DSpark drafter waits for a Mac measurement.
+    const p = resolveTierModels({ totalRamGB: 32 });
     expect(p.intelligent.vision).toBe(true);
     expect(p.intelligent.model.id).toBe('inkling-2-mini');
     expect(p.intelligent.model.engineVariant).toBe('unsloth');
-    expect(p.intelligent.file.quant).toBe('UD-IQ4_XS');
+    expect(p.intelligent.file.quant).toBe('UD-Q4_K_XL');
     expect(p.intelligent.spec).toBeUndefined();
   });
 
@@ -217,11 +225,12 @@ describe('resolveTierModels (per-hardware 3-tier resolution)', () => {
       balanced: 'qwen3.5-9b-mtp',
       intel: 'gemma-4-12b-it',
     });
-    // Inkling 2 Mini is the step up wherever it fits: 24GB and every Mac above.
+    // Inkling 2 Mini is the step up wherever it fits: 32GB and every Mac
+    // above. 24GB keeps Qwen3.6 27B (Inkling measured 6% free there).
     expect(id(24)).toEqual({
       fast: 'spark-x2.6-4b',
       balanced: 'sensenova-loop-9b',
-      intel: 'inkling-2-mini',
+      intel: 'qwen3.6-27b-mtp',
     });
     expect(id(32)).toEqual({
       fast: 'spark-x2.6-4b',
@@ -233,10 +242,10 @@ describe('resolveTierModels (per-hardware 3-tier resolution)', () => {
       balanced: 'gemma-4-26b-a4b-it',
       intel: 'inkling-2-mini',
     });
-    // The quant grows with the machine: what fits a 24GB GPU, then Unsloth's
-    // best 4-bit, then 8-bit where there is room for it.
+    // Inkling's quant grows with the machine: Unsloth's best 4-bit, then
+    // 8-bit where there is room for it.
     const q = (ram: number) => resolveTierModels({ totalRamGB: ram }).intelligent.file.quant;
-    expect([q(24), q(32), q(64)]).toEqual(['UD-IQ4_XS', 'UD-Q4_K_XL', 'UD-Q8_K_XL']);
+    expect([q(32), q(64)]).toEqual(['UD-Q4_K_XL', 'UD-Q8_K_XL']);
   });
 
   it('is deterministic (same input → identical resolution)', () => {

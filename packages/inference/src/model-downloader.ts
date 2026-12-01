@@ -269,7 +269,7 @@ export async function downloadModel(
       dest: madePath,
       quant: wanted.quant,
       make: opts.makeQuant,
-      ...(wanted.sha256 !== undefined ? { expectSha256: wanted.sha256 } : {}),
+      ...(wanted.madeFrom?.made !== undefined ? { expect: wanted.madeFrom.made } : {}),
     });
     modelPath = madePath;
   }

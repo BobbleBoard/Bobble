@@ -1,0 +1,55 @@
+{
+  "models": [
+    {
+      "id": "spark-x2.6-4b",
+      "file": "Spark-X2.6-4B-Q6_K.gguf",
+      "before": "1b534c609c16f5c18f72c5078bf6839b9d56a70d4aada92d96eefd812cdffb94",
+      "download": {
+        "success": true
+      },
+      "makeSeconds": 14.174,
+      "makeLog": [
+        "[download] spark-x2.6-4b: making Q6_K from <library>/spark-x2.6-4b/Spark-X2.6-4B-Q8_0.gguf on this Mac (upstream-b11756)"
+      ],
+      "madeBy": "upstream-b11756",
+      "after": "1b534c609c16f5c18f72c5078bf6839b9d56a70d4aada92d96eefd812cdffb94",
+      "sameAsSetAside": true,
+      "loadSeconds": 3.057,
+      "quant": "Q6_K",
+      "engineBuild": null,
+      "loadsMadeFile": true,
+      "error": null,
+      "decodeTps": 61.994999070075025,
+      "decodeTokens": 256
+    },
+    {
+      "id": "nanbeige4.2-3b",
+      "file": "Nanbeige_Nanbeige4.2-3B-Q6_K.gguf",
+      "before": "3de9b992ccb8e2010f9a10b6b46ebe822d9d1ae091cf2a9e8d692b2cb6c6a51e",
+      "download": {
+        "success": true
+      },
+      "makeSeconds": 11.459,
+      "makeLog": [
+        "[download] nanbeige4.2-3b: making Q6_K from <library>/nanbeige4.2-3b/Nanbeige_Nanbeige4.2-3B-Q8_0.gguf on this Mac (upstream-b11756)",
+        "[download] nanbeige4.2-3b: engine upstream-b11756 ready"
+      ],
+      "madeBy": "upstream-b11756",
+      "after": "3de9b992ccb8e2010f9a10b6b46ebe822d9d1ae091cf2a9e8d692b2cb6c6a51e",
+      "sameAsSetAside": true,
+      "loadSeconds": 16.912,
+      "quant": null,
+      "engineBuild": null,
+      "loadsMadeFile": false,
+      "error": "llama-server never became healthy on port 60860",
+      "capped": {
+        "free": 11,
+        "pids": [
+          "6402"
+        ],
+        "at": "2026-12-01T01:35:54.590Z"
+      },
+      "failure": "the launch took the Mac to 11% free; stopped at the cap"
+    }
+  ]
+}

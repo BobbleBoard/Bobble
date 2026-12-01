@@ -678,8 +678,9 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
     /*
      * The Intelligent default wherever it fits (the user, 2026-11-29). On the
      * 3090 Ti box: 64 tok/s against 47 for Qwen3.8 27B. It runs on Unsloth's
-     * llama.cpp, which the Download names and fetches (`engineVariant`). The
-     * 15.7 GB IQ4_XS is the one that fits a 24 GB Mac's GPU.
+     * llama.cpp, which the Download names and fetches (`engineVariant`). Not on
+     * 24 GB: measured 2026-11-30, even this 15.7 GB IQ4_XS took a 24 GB Mac to
+     * 6% free and the freeze guard killed it, so it asks for 32 GB.
      */
     variants: [
       {
@@ -689,7 +690,7 @@ export const RECOMMENDED_FAMILIES: readonly RecommendedFamily[] = [
         allow: ['Inkling-2-Mini-UD-IQ4_XS.gguf', 'mmproj-F16.gguf'],
         approxBytes: 15_733_756_512 + 639_348_160,
         note: 'Comes with Unsloth’s llama.cpp (14 MB). Reads pictures.',
-        minMemoryGB: 24,
+        minMemoryGB: 32,
         mlx: true,
         engineVariant: 'unsloth',
       },

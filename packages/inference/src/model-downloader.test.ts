@@ -223,6 +223,7 @@ describe('a quant made here', () => {
       makeQuant: async (src, dest, quant) => {
         made.push([src, dest, quant]);
         writeFileSync(dest, 'six');
+        return 'b1';
       },
     });
     expect(seen).toEqual(['Made-Q8_0.gguf']);
@@ -243,21 +244,43 @@ describe('a quant made here', () => {
     expect(existsSync(join(dir, 'Made-Q6_K.gguf'))).toBe(false);
   });
 
-  it('refuses a make whose digest is not the recorded one, keeping nothing of it', async () => {
-    const dir = fresh();
-    const pinned = {
+  const recorded = (by: string) =>
+    ({
       ...MADE,
-      files: [{ ...MADE.files[0], sha256: '0'.repeat(64) }, MADE.files[1]],
-    } as unknown as CatalogModel;
+      files: [
+        { ...MADE.files[0], madeFrom: { quant: 'Q8_0', made: { by, sha256: '0'.repeat(64) } } },
+        MADE.files[1],
+      ],
+    }) as unknown as CatalogModel;
+
+  it('refuses a make whose digest is not what the same build recorded, keeping nothing of it', async () => {
+    const dir = fresh();
     await expect(
-      downloadModel(pinned, {
+      downloadModel(recorded('b1'), {
         dir,
         fetchImpl: recordingFetch([]),
-        makeQuant: async (_src, dest) => writeFileSync(dest, 'other bytes'),
+        makeQuant: async (_src, dest) => {
+          writeFileSync(dest, 'other bytes');
+          return 'b1';
+        },
       }),
-    ).rejects.toThrow(/does not match its recorded sha256/);
+    ).rejects.toThrow(/does not match the sha256 recorded for b1/);
     expect(existsSync(join(dir, 'Made-Q6_K.gguf'))).toBe(false);
     expect(existsSync(join(dir, 'Made-Q6_K.gguf.making'))).toBe(false);
+  });
+
+  it('takes another build’s make: the digest recorded is that build’s, not this one’s', async () => {
+    const dir = fresh();
+    const out = await downloadModel(recorded('b1'), {
+      dir,
+      fetchImpl: recordingFetch([]),
+      makeQuant: async (_src, dest) => {
+        writeFileSync(dest, 'newer metadata');
+        return 'b2';
+      },
+    });
+    expect(out.modelPath).toBe(join(dir, 'Made-Q6_K.gguf'));
+    expect(readFileSync(out.modelPath, 'utf8')).toBe('newer metadata');
   });
 
   it('once made, needs nothing fetched (the source may be gone)', async () => {

@@ -73,10 +73,19 @@ export interface CatalogFile {
    * runs the model) turns the named sibling quant into this one. The publisher
    * ships no such file, or the one measured here was made this way. The download
    * fetches the source, then makes this; a launch runs the source until it is
-   * made ({@link runnableFile}). `bytes` is what the measured make came to; a
-   * recorded `sha256` is checked, and a different result refused.
+   * made ({@link runnableFile}).
+   *
+   * What a make comes to depends on the quantizer's build (its metadata, not
+   * the weights: the 2026-10-23 bench makes differ from 2026-11-30's by 64 and
+   * 320 bytes), so the file carries no top-level `sha256` — a verify would call
+   * a later engine's make corrupt. `made` is what build `by` (the pinned tag or
+   * a variant id, the engine that runs the model) made from the verified source
+   * on 2026-11-30; a make by that build must match it, and `bytes` is its size.
    */
-  readonly madeFrom?: { readonly quant: string };
+  readonly madeFrom?: {
+    readonly quant: string;
+    readonly made?: { readonly by: string; readonly sha256: string };
+  };
 }
 
 /**
@@ -1709,9 +1718,16 @@ const NANBEIGE42_3B: CatalogModel = {
        (mean KL 0.015). bartowski's own Q6_K is an imatrix build, not this one. */
     {
       name: 'Nanbeige_Nanbeige4.2-3B-Q6_K.gguf',
-      bytes: 3_424_947_424,
+      bytes: 3_424_947_360,
       quant: 'Q6_K',
-      madeFrom: { quant: 'Q8_0' },
+      // Its engine is the b11756 variant (below); the pinned b10603 makes the same bytes.
+      madeFrom: {
+        quant: 'Q8_0',
+        made: {
+          by: 'upstream-b11756',
+          sha256: '3de9b992ccb8e2010f9a10b6b46ebe822d9d1ae091cf2a9e8d692b2cb6c6a51e',
+        },
+      },
     },
     {
       // bartowski keeps the org prefix in the file name; the bare name 404s.
@@ -1776,9 +1792,15 @@ const SPARK_X26_4B: CatalogModel = {
        same top token as Q8 94.5% of the time (mean KL 0.008); Q4_K_M was 83.8%. */
     {
       name: 'Spark-X2.6-4B-Q6_K.gguf',
-      bytes: 3_379_173_184,
+      bytes: 3_379_172_864,
       quant: 'Q6_K',
-      madeFrom: { quant: 'Q8_0' },
+      madeFrom: {
+        quant: 'Q8_0',
+        made: {
+          by: 'upstream-b11756',
+          sha256: '1b534c609c16f5c18f72c5078bf6839b9d56a70d4aada92d96eefd812cdffb94',
+        },
+      },
     },
     {
       name: 'Spark-X2.6-4B-Q8_0.gguf',
@@ -2410,10 +2432,12 @@ export const SENSENOVA_LOOP_9B: CatalogModel = {
  * 1,048,576-token trained window, its own reasoning chat template, sampling
  * temp 1.0 / top_p 1.0. MEASURED on a 24 GB 3090 Ti (2026-11-21, ggml-org's
  * IQ4_NL): 64 tok/s decode, 1,215 / 923 prefill at 4K / 16K, 64K out of memory,
- * so 32K here. On this Mac llama.cpp may give the GPU 18,186 MiB: the files are
- * ordered by what fits it (IQ4_XS for 24 GB, Q4_K_XL from 32 GB, Q8_K_XL from
- * 48 GB in the tier table). The DSpark drafter is offered as a variant, not the
- * default, until it is measured on a Mac.
+ * so 32K here. NOT ON 24 GB: MEASURED 2026-11-30 on the 24 GB M5 (headed, the
+ * IQ4_XS, the smallest file listed), the load took the Mac from 71% free to 6%
+ * at 53k pages/s of swap and the freeze guard killed it, twice; the guardian's
+ * line is 25%. So 32 GB is its floor: Q4_K_XL from 32 GB, Q8_K_XL from 48 GB in
+ * the tier table. The DSpark drafter is offered as a variant, not the default,
+ * until it is measured on a Mac.
  */
 const INKLING2_MINI: CatalogModel = {
   id: 'inkling-2-mini',
@@ -2466,7 +2490,7 @@ const INKLING2_MINI: CatalogModel = {
     },
   ],
   license: 'Apache-2.0',
-  minRamGB: 24,
+  minRamGB: 32,
   contextWindow: 32_768,
   input: ['text', 'image'],
   verified: true,
