@@ -88,6 +88,23 @@ def test_nonmanifold_edges_are_mended():
     assert len(f2) >= len(f) - 2
 
 
+def test_tidy_keeps_the_faces_on_a_fin():
+    """MEASURED 2026-12-01: after a decimation the faces on an edge three or more
+    share are the folds of a thin plate. Cutting them (split_nonmanifold in tidy)
+    left the tank's fender full of holes: 53,011 faces gone, the finished model at
+    8.04% open edges against the raw surface's 2.96%. Tidy must keep them."""
+    s = trimesh.creation.icosphere(subdivisions=3, radius=0.5)
+    v, f = np.asarray(s.vertices, float), np.asarray(s.faces, np.int64)
+    a, b = f[0, 0], f[0, 1]
+    tip = len(v)
+    v = np.vstack([v, (v[a] + v[b]) / 2 * 1.5])
+    f = np.vstack([f, [[a, b, tip]]])
+    assert _open_edges(f)[1] == 1
+    v2, f2, filled = mc.tidy(v, f)
+    assert filled == 0
+    assert len(f2) == len(f)  # nothing cut: no face on the fin, none of the sphere's
+
+
 def test_clean_decimate_keeps_one_piece():
     s = trimesh.creation.icosphere(subdivisions=6, radius=0.5)  # 81,920 faces
     v, f = np.asarray(s.vertices, float), np.asarray(s.faces, np.int64)

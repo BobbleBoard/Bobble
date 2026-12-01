@@ -29,6 +29,29 @@ import trellis_worker as tw  # noqa: E402
 from test_meshclean import _heavy_sided_seam, _shaded_against  # noqa: E402
 
 
+def test_a_decimated_preview_is_not_swept_for_debris_again():
+    """MEASURED 2026-12-01: decimation folds a tank's thin fenders into small
+    pieces, and a second drop_debris after it threw them away: 239,999 faces to
+    200,245, both front fenders gone, 7.81% of the raw surface see-through. The
+    input is de-specked once already (weld_and_clean); the preview keeps every
+    piece the decimator leaves."""
+    s = trimesh.creation.icosphere(subdivisions=5, radius=0.5)  # 20,480 faces
+    v, f = np.asarray(s.vertices, float), np.asarray(s.faces, np.int64)
+    swept = []
+    real_sweep, real_budget = tw.drop_debris, tw.PREVIEW_FACE_BUDGET
+    tw.drop_debris = lambda tm, label: swept.append(label) or tm
+    tw.PREVIEW_FACE_BUDGET = 4_000
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "geometry-preview.glb"
+            assert tw.export_preview_glb(v, f, out, len(f)) == out
+            m = trimesh.load(str(out), force="mesh", process=False)
+            assert len(m.faces) <= 4_100
+    finally:
+        tw.drop_debris, tw.PREVIEW_FACE_BUDGET = real_sweep, real_budget
+    assert swept == []
+
+
 def test_a_small_mesh_still_gets_a_split_preview():
     v, f = _heavy_sided_seam()
     assert _shaded_against(v, f) > 0

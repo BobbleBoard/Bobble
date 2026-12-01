@@ -303,6 +303,126 @@ leftover seams all jump pixel to pixel too. Its verdict now comes from the file.
   - The preview is not judged torn. It is TRELLIS's raw surface by design, at
     0.5–4.5% on 3+-face edges with 4–58 pieces.
 
+  **That torn rule was wrong** (next section). It passed the tank whose fender the
+  user could see through.
+
+## The fender you could see through (2026-12-01)
+
+**The report.** In the media probe a chat-made tank looked sound from five sides. The
+user zoomed into the front fender and the track front and asked: "this all appears to me
+to be clear tearing, is it not?" It was. The fender was shards with holes through it,
+and the probe had passed it.
+
+**Where it tears.** The same fender close-up was rendered in clay on each file the job
+wrote (`tearing/fender-stages.png`):
+
+| stage file | faces | pieces | open edges | the fender |
+|---|---|---|---|---|
+| raw TRELLIS surface (`geometry.glb`) | 3,919,464 | 7 | 2.96% | one closed, smooth plate |
+| preview (`geometry-preview.glb`) | 200,245 | 24 | 5.12% | **missing**: the viewer looks down at the track |
+| finished model (`model.glb`) | 289,473 | 1,254 | 8.04% | shredded, holes and shards |
+
+TRELLIS's surface is sound. Both of our own reductions tore it.
+
+**The finished model: our clean-up cut the decimator's folds.**
+
+- `clean_decimate` runs `fast_simplification` to 900K, tidies, runs it again to 300K,
+  and tidies again.
+- With the tidy off, the first pass already leaves 9.5% of edges on three or more
+  faces. That is a 13× cut folding thin plates onto themselves.
+- The tidy then deleted every face past the second on those edges (`split_nonmanifold`):
+  53,011 faces in the first pass. The holes were bigger than the 0.03 fill, so they
+  stayed open.
+- The A/B, all on this tank's raw surface (`tearing/ab-fender-cut.png`, `tearing/ab-fender-keep.png`):
+
+  | variant | faces | pieces | open | 3+-face edges | see-through |
+  |---|---|---|---|---|---|
+  | what shipped (cut fins, 300K) | 289,472 | 1,255 | 8.04% | 0% | 1.46% |
+  | cut fins, 600K / 1M | 585,938 / 985,378 | 1,709 / 1,965 | 6.05% / 4.67% | 0% | 0.93% / 0.73% |
+  | cut fins, halving to 300K | 294,070 | 1,649 | 7.21% | 0% | — |
+  | **keep fins, 300K (the fix)** | 309,787 | 25,649 | 3.85% | 8.24% | **0.32%** |
+  | keep fins, 600K | 623,515 | 39,371 | 3.05% | 5.73% | 0.23% |
+  | keep fins, agg 3 / agg 1 / preserve_border | 315K / 677K (misses target) / 311K | 22K / 34K / 13K | 5.88 / 4.76 / 24.97% | | |
+
+- With the fins kept, the fender is a closed plate again in clay, in the real textured
+  bake (`--bake-only` from the job's colour volume: same 150 s) and in the card's Color
+  view, where single-sided culling applies (`tearing/bake-fender-textured.png`, `tearing/bake-card-color.png`, `tearing/bake-textured-views.png`).
+- The 8% of edges on three or more faces are folds no viewer shows.
+- A bigger budget does not fix it while the cut stays, and neither do gentler
+  decimator settings.
+- The track links stay crumpled at 300K: any 13× cut loses them.
+
+**The preview: a second debris sweep threw the fenders away.**
+
+- `export_preview_glb` decimates once to 240K, then ran `drop_debris` again.
+- The decimator folds the fenders into small pieces, and the sweep took them as
+  slivers: 239,999 faces down to 200,245.
+- Without the sweep, the fender is back (`tearing/preview-fender.png`), see-through falls from
+  7.81% to 0.52%, and the preview takes 1.8 s instead of 2.8 s.
+- Running the preview through the fixed `clean_decimate` gets 0.34% but takes 15.7 s:
+  too slow for the first thing the user sees.
+
+**The torn check, rebuilt.** Nothing counted from the topology tells torn from sound
+on these meshes:
+
+- Edges on three or more faces read 0% on the torn bake and 8.24% on the fixed one.
+- Open edges are 8.04% against 3.85%, but 4.67% on the visibly holed 1M bake.
+- Pieces are 1,254 against 25,649.
+- Hole area from filling every boundary loop runs backwards (1.5% torn, 14% fixed: it
+  measures the folds' flaps).
+- The distance from raw surface points to the model can't see slits one triangle wide
+  (0.01% on both).
+
+What works is what a viewer sees (`glb-shading.mjs` `seeThrough`):
+
+- **Method:** draw the raw surface and the model into depth buffers from eight
+  directions, and count pixels where the model shows something farther away than the
+  raw surface, by more than 1% of the model's size.
+- **Exclusions:** the raw surface's outline and depth steps, where any re-mesh moves
+  by a pixel.
+- **Why folds and pinholes don't count:** a fold can only bring the surface nearer,
+  and the raw surface's own pinholes make the raw side deeper, never the model.
+- **Validated in the masks** (`tearing/see-through-masks.png`): the shipped bake lights up exactly on
+  both front fenders, the fix does not, and the shipped preview's fenders are solid
+  see-through.
+- **Calibration:**
+
+  | file | see-through |
+  |---|---|
+  | raw against itself | 0 |
+  | holes visible: shipped bake / 600K / 1M (cut fins) | 1.46 / 0.93 / 0.73% |
+  | shipped preview | 7.81% |
+  | sound: fixed bake / 600K | 0.32 / 0.23% |
+  | fixed preview | 0.52% |
+  | earlier five assets: old one-pass / cut-fins clean-up / fixed | 0.01–0.07 / 0.05–0.57 / 0.01–0.09% |
+
+- **Rule:** torn above 0.6% (`TORN_SEE_THROUGH_LIMIT`), for every 3D stage, the preview
+  included. The margin is narrow: 0.52 sound against 0.73 holed.
+- **Where the raw surface comes from:** the probe judges against the job's
+  `geometry.glb`. For a finished model the chat copied into its workspace, it is the
+  job whose `model.glb` matches that copy byte for byte (7bcae893).
+
+**The re-run in the app** (6cbab26e, the 3d-generate task, headed, Spark-X2.6-4B
+Q8_0). TRELLIS made a different tank this time.
+
+| file | faces | pieces | open | 3+-face edges | see-through |
+|---|---|---|---|---|---|
+| raw surface | 2,715,544 | 7 | 2.91% | 1.26% | — |
+| preview (no second sweep: all 240,000 kept) | 240,000 | 11,456 | 4.51% | 7.52% | 0.08% |
+| finished model | 310,201 | 19,117 | 3.31% | 6.24% | 0.05% |
+
+- In clay, both front fenders are closed plates in the preview and the model, seen
+  from the near side, the front and the far side (`tearing/rerun-fenders-clay.png`).
+- The card's large view still showed a few white gaps on a fender top
+  (`tearing/rerun-card-large-view-fender.png`). Seen from straight above, the raw
+  surface has the same gaps in the same places (`tearing/rerun-fender-tops-raw-vs-model.png`):
+  holes TRELLIS leaves itself, bigger than the 0.03 fill. The model reproduces them; it
+  adds none.
+- The card already draws every file's material double-sided (ModelSurface,
+  2026-09-18), so culling is not the cause.
+- Not fixed here: TRELLIS's own larger holes. A bigger fill size would also close real
+  openings (hatches, the muzzle).
+
 ## Scripts
 
 All in `scripts/`:
