@@ -19,7 +19,7 @@ import { prefillCompletion } from '@bobble/provider-llamacpp/prefill';
 import { createIpcEventSender, createLogger } from '@bobble/shared';
 import { type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { chatActivity } from '../activity/chat-activity';
-import { noteMainWork } from '../diagnostics/stall-log';
+import { noteMainWork, notePrime } from '../diagnostics/stall-log';
 import { getInferenceUtility } from '../inference/llm-main';
 import type { AppEventMap } from '../ipc-contract';
 import { isTrustedIpcEvent } from '../trusted-senders';
@@ -122,7 +122,9 @@ export function registerPrefillIpc(): void {
         ...(req.tools !== undefined ? { tools: req.tools } : {}),
         signal: controller.signal,
       });
-      noteMainWork({ what: 'pi:prefill build', at, blockMs: performance.now() - t0, info: size });
+      const blockMs = performance.now() - t0;
+      noteMainWork({ what: 'pi:prefill build', at, blockMs, info: size });
+      notePrime({ ...size, blockMs: Math.round(blockMs) });
       const result = await sending;
       return {
         success: true,
