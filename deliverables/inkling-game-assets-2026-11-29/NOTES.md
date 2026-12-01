@@ -224,12 +224,55 @@ are smooth: the barrel and the turret dome are clean. Two things remain:
 - **Seams.** A few thin dark lines are left on the glacis, around the turret ring and
   along the track covers. They run where pieces meet across edges three or more faces
   share, or round a knot that cannot be wound one way. That is the 1.87% left on the
-  preview.
+  preview. The seam split below, measured on the raw preview unified again (1.71%),
+  leaves 0.35%.
 - **A real hole.** There is one at the left front fender, the same in every picture.
 
 **The preview's Color view hid it.** The preview has no material, so the viewer uses
 glTF's default: white, fully metallic. Lit by reflections only, it looked clean before
 the fix, and the seams show more after it. The user saw the studio's Clay.
+
+**The seams, split (554c1f04; pictures 11-30).** A vertex on a seam that no winding
+closes gets one normal from faces that face opposite ways, and that normal fights half
+of them. `_meshclean.split_shading_seams` gives each side of such a seam its own copy
+of the vertex. It walks each vertex's fan of faces and crosses only edges that exactly
+two faces share and that agree in direction. The preview is the only file that gets
+it: `geometry.glb` stays welded for the stages after it. A mesh under the preview
+budget used to get no preview at all, so the viewer showed `geometry.glb`, seams and
+all. It now gets a split copy too.
+
+| tank preview, 200,050 faces | vertices | surface shaded against its winding | faces with any corner against |
+|---|---|---|---|
+| unified only | 97,336 | 1.71% | 3.92% |
+| unified + seam split | 125,750 (+28,414) | 0.35% | 1.17% |
+
+Open edges (5.5%), edges on 3+ faces (3.26%) and pieces (28) do not change: the split
+moves no surface. The pictures (`speckle/`):
+
+- `seam-split-studio.png`: the studio's Clay, whole tank and 2x on the glacis and
+  turret.
+- `seam-split-card-large.png`: the chat card in Grey on the light theme, and its large
+  view.
+
+**What I see.** The grey cracks across the glacis, round the turret ring and over the
+dome are gone in every viewer. Where a seam was cut, a faint crease is left at 2x, a
+step in shade rather than a dark line. The hole at the left front fender is real
+geometry, the same before and after. The rough patches on the turret roof and along
+the track covers are the surface itself.
+
+**The card's ground (11-30).** On the light theme in Grey, the card showed the
+near-white clay on a white card: "white on white with a pale grid". The studio shows
+the same clay under the same lights on a tinted backdrop, with the key light casting
+a soft shadow on a catcher. The card now has both:
+
+- `.pd-media-model` carries the studio viewport's radial backdrop.
+- `ModelSurface` adds the key's shadow on a `ShadowMaterial` disc at opacity 0.28 (the
+  studio's is 0.3). The shadow map is drawn when the model lands and while Explode
+  moves the parts, not every frame.
+
+See `card-ground-before-after.png`, the same file before and after. The tank now sits
+on a shadow against a grey field instead of floating on white. The clay is still a
+light object; it reads by its outline and its shadow, as it does in the studio.
 
 **The stage probe's speckle score was wrong.** It scored
 0.32 speckled and 0.30 fixed on the light card, so it could not tell them apart. Its
