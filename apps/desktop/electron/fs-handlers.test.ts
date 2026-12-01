@@ -187,8 +187,10 @@ describe('fs handlers expand ~ (run G: the blank canvas editor)', () => {
 
   /* Expansion must not become an escape hatch: the sessions fence still judges
    * the REAL path, so a ~ path outside the sessions dir is still refused. */
-  it('still refuses a ~ path outside the sessions fence', () => {
-    expect(fsHandlers['fs:read-session']({ file: `~/${path.basename(file)}` }).text).toBeNull();
+  it('still refuses a ~ path outside the sessions fence', async () => {
+    expect(
+      (await fsHandlers['fs:read-session']({ file: `~/${path.basename(file)}` })).text,
+    ).toBeNull();
     expect(fsHandlers['fs:delete-session']({ file: `~/${path.basename(file)}` }).ok).toBe(false);
     expect(fs.existsSync(file)).toBe(true);
   });
