@@ -44,7 +44,7 @@ import { launchApp, probeHome } from './harness.mjs';
 import {
   judgeModelFile,
   judgeStage,
-  rawSurfaceBeside,
+  rawSurfaceFor,
   readStagesInPage,
   stageKey,
 } from './media-stages.mjs';
@@ -753,11 +753,11 @@ try {
              its winding, and how much of it is open (media-stages.mjs). */
           if (judged !== null && st.kind === 'model' && st.src !== '') {
             /* Torn is measured against TRELLIS's own surface, the job's
-               geometry.glb. The preview comes from the job folder, where it
-               sits; a finished model the chat copied into its workspace does
-               not, so each card keeps the one it saw first. */
-            const beside = rawSurfaceBeside(st.src);
-            if (beside !== null && !rawById.has(id)) rawById.set(id, beside);
+               geometry.glb: beside the file, or for a copy the chat made in its
+               workspace, beside the identical file in the app's 3D job folders.
+               Each card keeps the one it found first. */
+            const raw = rawSurfaceFor(st.src, [path.join(home, '.bobble', 'sandbox', 'gen3d')]);
+            if (raw !== null && !rawById.has(id)) rawById.set(id, raw);
             if (!fileJudged.has(st.src))
               fileJudged.set(st.src, judgeModelFile(st.src, { raw: rawById.get(id) ?? null }));
             const f = fileJudged.get(st.src);

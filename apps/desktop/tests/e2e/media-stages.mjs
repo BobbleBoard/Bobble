@@ -36,7 +36,7 @@
  *
  * Pure functions over pixels, files and DOM facts; the probe does the driving.
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import {
   AGAINST_LIMIT,
@@ -68,14 +68,35 @@ export function stageFilePath(src) {
 
 /**
  * TRELLIS's raw surface for a 3D job's file: the geometry.glb in the same job
- * folder, when there is one. A file the model copied elsewhere (its workspace)
- * has none beside it; the probe passes the job's own file for that.
+ * folder. A file the chat copied into its workspace has none beside it, so
+ * then the job folders under each of `roots` (the app's sandbox/gen3d) are
+ * searched for the job whose model.glb or preview is that same file, byte for
+ * byte. MEASURED 2026-12-01: in the re-run the card's first stage carried no
+ * src and the finished model was the chat's workspace copy, so without the
+ * search no stage was judged for tearing at all.
  */
-export function rawSurfaceBeside(src) {
+export function rawSurfaceFor(src, roots = []) {
   const p = stageFilePath(src);
   if (p === null) return null;
-  const g = path.join(path.dirname(p), 'geometry.glb');
-  return g !== p && existsSync(g) ? g : null;
+  const beside = path.join(path.dirname(p), 'geometry.glb');
+  if (beside !== p && existsSync(beside)) return beside;
+  const size = statSync(p).size;
+  let bytes = null;
+  for (const root of roots) {
+    if (!existsSync(root)) continue;
+    for (const job of readdirSync(root)) {
+      const dir = path.join(root, job);
+      const g = path.join(dir, 'geometry.glb');
+      if (!existsSync(g)) continue;
+      for (const name of ['model.glb', 'geometry-preview.glb']) {
+        const f = path.join(dir, name);
+        if (!existsSync(f) || statSync(f).size !== size) continue;
+        bytes ??= readFileSync(p);
+        if (readFileSync(f).equals(bytes)) return g;
+      }
+    }
+  }
+  return null;
 }
 
 /**
@@ -91,7 +112,7 @@ export function judgeModelFile(src, { maxBytes = 120 * 1024 * 1024, raw = null }
   const buf = readFileSync(p);
   const c = shadingCensus(buf);
   if (c === null) return null;
-  const rawPath = raw ?? rawSurfaceBeside(p);
+  const rawPath = raw ?? rawSurfaceFor(p);
   const m =
     rawPath !== null && rawPath !== p && existsSync(rawPath)
       ? seeThrough(readFileSync(rawPath), buf)
