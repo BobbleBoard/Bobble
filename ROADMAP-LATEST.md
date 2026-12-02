@@ -287,7 +287,7 @@ Automation in place of AT-SPI. A Linux box is also the 3090 Ti, so stage 1 is
 what lets that machine serve models to the Mac (clustering) and run Bobble's
 own harness for training data.
 
-**Started 2026-11-18: models another computer serves** (64ba4343, 8a3da421,
+**Started 2026-11-18: models another computer serves** (17c4a078, 7a3ef0a4,
 installed). `~/.bobble/remote-models.json` lists a box's OpenAI-compatible
 server; the model appears under "On other computers" in More models, and
 picking it launches nothing on the Mac. Running on the box now: Spark,
@@ -306,7 +306,7 @@ the GPU icon and the engine choices in the chat.
 
 ### Computer use: what is left, and what carries to Windows and Linux (2026-11-26)
 
-**Built and measured on the Mac** (d42328c1, 8d6b0c2c, 18d2f0e0; README in
+**Built and measured on the Mac** (5866d9b5, bcccce53, 5e2f28e0; README in
 `packages/desktop-helper`):
 - **Born out of sight.** An app Bobble opens is bound to the agent display's
   Space while it starts (the window server's app → Space binding, the Dock's
@@ -331,14 +331,14 @@ four findings:
    TextEdit" is one of the forms the `mac` help advertises.
 2. It went to the `godot` command first (headless) and then asked `mac` for
    "Godot Engine". That launch failed with `open`'s raw error; fixed in
-   18d2f0e0, not yet re-run with the model.
+   5e2f28e0, not yet re-run with the model.
 3. `mac snapshot` with no app took control of the person's front app (a
    remote-desktop window). It is read-only, but it is the person's app.
 4. Fast commands (`which godot`, `ps aux | grep …`) were moved to the
    background as if they would never return. That is the bash runner, not
    computer use.
 
-**The same prompt again on the shipped fix (18d2f0e0).** 27 calls; the task
+**The same prompt again on the shipped fix (5e2f28e0).** 27 calls; the task
 was half done:
 - **What worked.** `open -a TextEdit` and `open -a Godot` were both turned into
   hidden launches. `mac snapshot Godot` read "Godot Engine - Project Manager",
@@ -906,7 +906,7 @@ and move an item out when it is tested or dropped.
 | **Nemotron Dory 1.0 4B** (NVIDIA) | Looped nGPT: 20 shared layers run 1–4 times; 256K context. Card: SWE-bench Verified 59.5 at 2 loops (Qwen3.5 4B 54.7). Q5_K_M 3.67 GB. llama.cpp support is the open PR ggml-org/llama.cpp#30306; MLX ports need dory-mlx or mlx-lm PR 1988 | **Testing (2026-10-23).** In the catalog on NVIDIA's llama.cpp (the `dory` variant, built here at the PR head 3834b4a). 10-16 at 98a74c9: tools 7/10, 16.6 / 10.6 / 6.2 tok/s at 1 / 2 / 4 loops |
 | **Nemotron-3.5 Bolt E4B 4GB** (NVIDIA, 2026-10-23) | Gemma-4-E4B post-trained by NVIDIA: better multi-turn tool use and instruction following; 8B total, 4B effective; 64K context; thinking budget; Q4_K_M GGUF 6.18 GB; a companion DFlash drafter | **Tested 2026-10-25** (`deliverables/bolt-2026-10-25/REPORT.md`): in the catalog on upstream-b11756; 62.5 tok/s, 91.9 with its DFlash drafter, the fastest small model measured here; the four-task bake-off in under 3 minutes. Text only: its vision needs the 15.9 GB BF16 release and the disk room to convert it |
 | **Orqo Hype v1** (cristianoaredes, 2026-07) | A Qwen2.5-Coder-7B LoRA that writes HyperFrames compositions only: design → storyboard → scene HTML with a GSAP timeline. Q4_K_M GGUF 4.68 GB; also MLX 4-bit | **Tested 2026-10-25** (`deliverables/orqo-2026-10-25/REPORT.md`): 52–58 tok/s. The brief alone gives no composition (0/6). Prompted in stages, 12/12 rendered through the sealed renderer, and half of the guided ones are presentable. A candidate `motion compose` path beside the blocks, with a lint → fix loop and the font pack; not a default. In the library, not in the catalog |
-| **Kapitsa** (nace-ai/kapitsa, Apache-2.0, C++) | An Apple Silicon engine for Qwen and Nemotron with OpenAI and Anthropic APIs. Its "KFlash" is tree speculative decoding: the drafter proposes branches of tokens, not one line, and the target checks the whole tree in one pass. Claimed on an M4 Pro, v0.2: Qwen3.5 4B 201 tok/s, Qwen3.6 35B-A3B 161, Qwen3.8 27B 63 | **Measured 2026-11-01/02, the 27B's default engine since 381fc732** (`deliverables/engines-2026-11-01/`). Qwen3.5 4B 6-bit + DFlash2: 208 / 126 / 99 tok/s (code, 4K, 30K of prompt) vs llama.cpp Q8 54 / 43 / 34. Qwen3.8 27B 4-bit + MTP head with KFlash: 42 / 33 vs llama.cpp UD-Q3 14 / 11; the claim of ~70 needs DFlash2, whose 2.04 GB does not fit beside a 16K conversation on 24 GB. KFlash is the verify method (a tree of a published drafter's guesses), not a drafter. Runs Qwen3.5/3.8, Dory, Flint; refuses LFM3 and Spark (fork card started; hit a session limit). On 24 GB: one slot, no Neural Engine split, no decision model beside it |
+| **Kapitsa** (nace-ai/kapitsa, Apache-2.0, C++) | An Apple Silicon engine for Qwen and Nemotron with OpenAI and Anthropic APIs. Its "KFlash" is tree speculative decoding: the drafter proposes branches of tokens, not one line, and the target checks the whole tree in one pass. Claimed on an M4 Pro, v0.2: Qwen3.5 4B 201 tok/s, Qwen3.6 35B-A3B 161, Qwen3.8 27B 63 | **Measured 2026-11-01/02, the 27B's default engine since 5505ea26** (`deliverables/engines-2026-11-01/`). Qwen3.5 4B 6-bit + DFlash2: 208 / 126 / 99 tok/s (code, 4K, 30K of prompt) vs llama.cpp Q8 54 / 43 / 34. Qwen3.8 27B 4-bit + MTP head with KFlash: 42 / 33 vs llama.cpp UD-Q3 14 / 11; the claim of ~70 needs DFlash2, whose 2.04 GB does not fit beside a 16K conversation on 24 GB. KFlash is the verify method (a tree of a published drafter's guesses), not a drafter. Runs Qwen3.5/3.8, Dory, Flint; refuses LFM3 and Spark (fork card started; hit a session limit). On 24 GB: one slot, no Neural Engine split, no decision model beside it |
 | **LFM3-1.7B, LFM3-Omni-2B** (Liquid AI, 2026-10-27) | Tri-hybrid (gated short convolutions, Liquid attention); 128K window; Omni adds vision and audio towers. Needs llama.cpp b11960 | **Measured 2026-10-31** (`deliverables/models-2026-10-31/`). 1.7B Q4: 170 / 132 / 87 tok/s at 1K / 30K / 100K of prompt, so "100+ at 100K" holds only near 30K; 24/30 strict tool calls, 3/3 agent tasks. In-app bake-off: see STATUS |
 | **Spark-X2.6-1.7B** (XHToken) | The 4B favourite's edge version. Q4 is 1.77 GB | **Measured 2026-10-31.** 127 / 97 / 65 tok/s, follow-up latency 21–49 ms (better prefix reuse than LFM3). llama-server b11960 rejects its template with tools, so it stays on b11756 |
 | **d1-2B, d1-Omni-2B** (Liquid AI) | Decision models: one forward pass, no tokens generated (`/v1/systemone`). Boxes, extraction and estimates are not in llama.cpp yet, only Transformers with remote code | **d1-2B measured 2026-10-31.** Health 15/15, 1 false alarm in 16, 74 ms. Dangerous tool calls with a "choice" question: held-out 11/12 caught, 0/12 false alarms, 92 ms, no chat KV eviction. A candidate for the reviewer gate |

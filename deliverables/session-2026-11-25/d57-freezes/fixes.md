@@ -1,10 +1,10 @@
 # d57 freezes: the fixes (items 4–7 and instrumentation item 1)
 
-Branch `claude/eager-chebyshev-9adb4f`, built on `fix/chat-area-polish` at `dd46a50f`.
+Branch `claude/eager-chebyshev-9adb4f`, built on `fix/chat-area-polish` at `56325314`.
 One commit per fix. Nothing is pushed or shipped. The investigation is `report.md` beside
 this file.
 
-Already on the active line before this (63343f1c, 11-29): every IPC handler is timed
+Already on the active line before this (19c573c4, 11-29): every IPC handler is timed
 and named in the stall log; the provider's per-request copy leaves out pictures (78.5 MB
 a request, the focus-stall cause found then); a return re-primes only after 60 s away;
 past rows are memoised (`FrozenRow`) and the Activity tab is cached per tool call.
@@ -13,20 +13,20 @@ past rows are memoised (`FrozenRow`) and the Activity tab is cached per tool cal
 
 | Item | Commit | Before | After | How measured |
 |---|---|---|---|---|
-| 1. Stall log | `8c17ac81` | a stall line named only work that crossed its floor inside the stall | adds `slowestHandler2s`, `sinceFocusGainedMs`, `lastPrime` (messages, pictures, MB, sent, build block, age) | unit tests; the session-list probe's stall lines show the new fields |
-| 4. Launch: chat listing | `183d3870`, `cb4359dd` | **776–777 ms main stall** (`fs:list-sessions` 1.35–1.46 s) | **no stall ≥50 ms** | `session-list-stall-probe` (real app, headless, this Mac's 419 chats, 181 MB, largest 55 MB) |
+| 1. Stall log | `a33eea1b` | a stall line named only work that crossed its floor inside the stall | adds `slowestHandler2s`, `sinceFocusGainedMs`, `lastPrime` (messages, pictures, MB, sent, build block, age) | unit tests; the session-list probe's stall lines show the new fields |
+| 4. Launch: chat listing | `b8426237`, `e8bcf684` | **776–777 ms main stall** (`fs:list-sessions` 1.35–1.46 s) | **no stall ≥50 ms** | `session-list-stall-probe` (real app, headless, this Mac's 419 chats, 181 MB, largest 55 MB) |
 | 6. Re-list after a turn | same | two listings 1.30–1.32 s, stalls of 148–256 ms | 23–33 ms, no stall | same probe |
-| 6. Open the 55 MB chat | `183d3870` | 73 ms stall (59 ms synchronous read) | no stall (63–64 ms, async) | same probe |
-| 6. Open the 86.7 MB picture chat (real pi child) | `30ea5439` | 258–294 ms main stall: one 298 ms main-thread task starting the Mac's speech engine (`blink.mojom.SpeechSynthesis`) | no SpeechSynthesis message; longest main-thread task 31–32 ms | Chromium trace (`contentTracing`) over the open |
-| 4. Focus, real model (headed, LFM3-Omni 2B, the 630-message chat) | `fe719422` and before | 18 of 40 logged stalls began 0.8–1.2 s after focus (report) | four quick looks away and one 65 s absence: **0 main stalls ≥150 ms**; the 65 s return re-primed and the prime succeeded through the new delta path; a turn, 0 stalls | `focus-stall-probe` |
-| 4. Focus prime: typed prime or return to the window | `fe719422` | 87 MB sent, worst main block 66–79 ms | 0 MB sent, 3–5 ms | `prefill-prime-bench.test.ts` (630 messages, 59 screenshots) |
+| 6. Open the 55 MB chat | `b8426237` | 73 ms stall (59 ms synchronous read) | no stall (63–64 ms, async) | same probe |
+| 6. Open the 86.7 MB picture chat (real pi child) | `6f280d4b` | 258–294 ms main stall: one 298 ms main-thread task starting the Mac's speech engine (`blink.mojom.SpeechSynthesis`) | no SpeechSynthesis message; longest main-thread task 31–32 ms | Chromium trace (`contentTracing`) over the open |
+| 4. Focus, real model (headed, LFM3-Omni 2B, the 630-message chat) | `7546b926` and before | 18 of 40 logged stalls began 0.8–1.2 s after focus (report) | four quick looks away and one 65 s absence: **0 main stalls ≥150 ms**; the 65 s return re-primed and the prime succeeded through the new delta path; a turn, 0 stalls | `focus-stall-probe` |
+| 4. Focus prime: typed prime or return to the window | `7546b926` | 87 MB sent, worst main block 66–79 ms | 0 MB sent, 3–5 ms | `prefill-prime-bench.test.ts` (630 messages, 59 screenshots) |
 | 4. Focus prime: first prime after a turn | same | worst block 152–158 ms | 82 ms | same bench |
-| 5. Follow effect (per-commit `scrollHeight` read) | `bfdad41d` | 69–76 ms own time per stream | 6–12 ms | `stream-render-probe`, 630-message chat, 400 deltas |
+| 5. Follow effect (per-commit `scrollHeight` read) | `294b5e1e` | 69–76 ms own time per stream | 6–12 ms | `stream-render-probe`, 630-message chat, 400 deltas |
 | 5. Streaming at 200 deltas/s | same | 253 store updates, renderer 71–77% busy | 171–181 updates, 62–63% busy | same probe, `STEP_MS=5` |
 | 5. Streaming at 100 deltas/s | same | 44.5–45.1% busy | 44.4–44.6% (no change) | same probe |
-| 7. Pause (`ps`) | `9cd3c334` | ~9.5 ms of main per entry, up to 2 s when swapping | under 1 ms (root stopped at once, tree read async) | scratch timing of the old and new calls |
-| 7. Team-task capability probes | `266c7d3f` | 160 ms of main (six probes in a row) | worst timer lateness 4.5 ms (77 ms wall, in parallel) | same |
-| 7. Export save dialog | `d06af8f6` | main held for as long as the dialog was open | async dialog | by construction; not timed |
+| 7. Pause (`ps`) | `a30d9ea3` | ~9.5 ms of main per entry, up to 2 s when swapping | under 1 ms (root stopped at once, tree read async) | scratch timing of the old and new calls |
+| 7. Team-task capability probes | `3a7d9a69` | 160 ms of main (six probes in a row) | worst timer lateness 4.5 ms (77 ms wall, in parallel) | same |
+| 7. Export save dialog | `fc272e06` | main held for as long as the dialog was open | async dialog | by construction; not timed |
 
 The real-app "before" rows ran the pre-d57 `fs-handlers.ts` against this branch. Both
 stream-render sets ran under the same load: another session's model run kept the GPU near

@@ -188,7 +188,7 @@ triangle with its vertex normals. A triangle whose winding fights those normals 
 dark, wherever the camera is. On a file with no normals of its own (the preview and
 `geometry.glb`), three.js averages them per vertex, so every flipped face darkens.
 
-**The fix** (eaa452fe). `_meshclean.unify_orientations`: one parity per edge that exactly
+**The fix** (d230af2a). `_meshclean.unify_orientations`: one parity per edge that exactly
 two faces share, a spanning tree over each piece, each piece turned to face out. It runs
 at the end of every clean-up and after the preview's decimation. It takes 0.3 s on 300K
 faces and 7.6 s on 3.1M.
@@ -232,7 +232,7 @@ are smooth: the barrel and the turret dome are clean. Two things remain:
 glTF's default: white, fully metallic. Lit by reflections only, it looked clean before
 the fix, and the seams show more after it. The user saw the studio's Clay.
 
-**The seams, split (554c1f04; pictures 11-30).** A vertex on a seam that no winding
+**The seams, split (acf75c30; pictures 11-30).** A vertex on a seam that no winding
 closes gets one normal from faces that face opposite ways, and that normal fights half
 of them. `_meshclean.split_shading_seams` gives each side of such a seam its own copy
 of the vertex. It walks each vertex's fan of faces and crosses only edges that exactly
@@ -400,9 +400,9 @@ What works is what a viewer sees (`glb-shading.mjs` `seeThrough`):
   included. The margin is narrow: 0.52 sound against 0.73 holed.
 - **Where the raw surface comes from:** the probe judges against the job's
   `geometry.glb`. For a finished model the chat copied into its workspace, it is the
-  job whose `model.glb` matches that copy byte for byte (7bcae893).
+  job whose `model.glb` matches that copy byte for byte (8ed3b127).
 
-**The re-run in the app** (6cbab26e, the 3d-generate task, headed, Spark-X2.6-4B
+**The re-run in the app** (bf017d5d, the 3d-generate task, headed, Spark-X2.6-4B
 Q8_0). TRELLIS made a different tank this time.
 
 | file | faces | pieces | open | 3+-face edges | see-through |

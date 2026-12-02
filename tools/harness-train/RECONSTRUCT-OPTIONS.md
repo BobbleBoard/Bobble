@@ -1,6 +1,6 @@
 # Reconstruction: how a run should start (brainstorm, 2026-11-25)
 
-Status: options only. Nothing here is built; the runtime paste guard is gone (66ad4608).
+Status: options only. Nothing here is built; the runtime paste guard is gone (c2065d8c).
 
 ## The constraint (the user)
 

@@ -1,4 +1,4 @@
-# A test app outlived its driver (fixed 2026-11-30, `56824185`)
+# A test app outlived its driver (fixed 2026-11-30, `7218baf1`)
 
 ## What happened
 
@@ -48,9 +48,9 @@ The probe works in four steps:
 
 | Build | Guard dry run would take | App after the driver is killed |
 |---|---|---|
-| 11-30 ship (`d2a95092`) | driver as "probe scripts", app as "test apps" (the old pattern: not the app) | **alive for the full 30 s**, parent launchd (`result-before.json`) |
-| `56824185` | the same | **gone after 0.5 s** (`result-after.json`) |
-| `56824185`, life log on | the same | gone after 0.5 s. The log reads `driver 94601 is gone (parent now 1): quitting`, then `before-quit` from the watch's timer, `quit code 0`, `process exit 0` (`result-after-lifelog.json`) |
+| 11-30 ship (`b0100c7c`) | driver as "probe scripts", app as "test apps" (the old pattern: not the app) | **alive for the full 30 s**, parent launchd (`result-before.json`) |
+| `7218baf1` | the same | **gone after 0.5 s** (`result-after.json`) |
+| `7218baf1`, life log on | the same | gone after 0.5 s. The log reads `driver 94601 is gone (parent now 1): quitting`, then `before-quit` from the watch's timer, `quit code 0`, `process exit 0` (`result-after-lifelog.json`) |
 
 The guard's old and new patterns, checked on this worktree app's command line: old
 `false`, new `true`.
