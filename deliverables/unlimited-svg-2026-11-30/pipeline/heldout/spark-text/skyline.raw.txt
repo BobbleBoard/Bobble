@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="30%" stop-color="#4c1d95"/>
+      <stop offset="55%" stop-color="#b45309"/>
+      <stop offset="75%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fde68a"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.9"/>
+      <stop offset="60%" stop-color="#fde68a" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#fde68a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="building" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2a1a4a"/>
+      <stop offset="100%" stop-color="#120a26"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="800" height="500" fill="url(#sky)"/>
+
+  <g opacity="0.4">
+    <ellipse cx="140" cy="80" rx="70" ry="18" fill="#ffffff"/>
+    <ellipse cx="320" cy="55" rx="90" ry="20" fill="#ffffff"/>
+    <ellipse cx="620" cy="100" rx="80" ry="16" fill="#ffffff"/>
+  </g>
+
+  <circle cx="400" cy="330" r="60" fill="url(#sunGlow)"/>
+  <circle cx="400" cy="330" r="40" fill="#fde68a"/>
+  <circle cx="400" cy="330" r="20" fill="#fff7ed"/>
+
+  <g fill="url(#building)">
+    <polygon points="0,380 120,250 120,380"/>
+    <polygon points="130,380 230,330 230,380"/>
+    <polygon points="240,380 320,220 320,380"/>
+    <polygon points="330,380 430,280 430,380"/>
+    <polygon points="440,380 540,340 540,380"/>
+    <polygon points="550,380 650,240 650,380"/>
+    <polygon points="660,380 800,310 800,380"/>
+  </g>
+
+  <g fill="#fbbf24" opacity="0.8">
+    <rect x="20" y="270" width="10" height="12"/>
+    <rect x="40" y="270" width="10" height="12"/>
+    <rect x="20" y="292" width="10" height="12"/>
+    <rect x="40" y="292" width="10" height="12"/>
+    <rect x="20" y="314" width="10" height="12"/>
+    <rect x="40" y="314" width="10" height="12"/>
+
+    <rect x="150" y="300" width="10" height="12"/>
+    <rect x="170" y="300" width="10" height="12"/>
+    <rect x="150" y="322" width="10" height="12"/>
+    <rect x="170" y="322" width="10" height="12"/>
+
+    <rect x="260" y="240" width="10" height="12"/>
+    <rect x="280" y="240" width="10" height="12"/>
+    <rect x="260" y="262" width="10" height="12"/>
+    <rect x="280" y="262" width="10" height="12"/>
+    <rect x="260" y="284" width="10" height="12"/>
+    <rect x="280" y="284" width="10" height="12"/>
+
+    <rect x="350" y="260" width="10" height="12"/>
+    <rect x="370" y="260" width="10" height="12"/>
+    <rect x="350" y="282" width="10" height="12"/>
+    <rect x="370" y="282" width="10" height="12"/>
+
+    <rect x="460" y="300" width="10" height="12"/>
+    <rect x="480" y="300" width="10" height="12"/>
+    <rect x="460" y="322" width="10" height="12"/>
+    <rect x="480" y="322" width="10" height="12"/>
+
+    <rect x="570" y="260" width="10" height="12"/>
+    <rect x="590" y="260" width="10" height="12"/>
+    <rect x="570" y="282" width="10" height="12"/>
+    <rect x="590" y="282" width="10" height="12"/>
+    <rect x="570" y="304" width="10" height="12"/>
+    <rect x="590" y="304" width="10" height="12"/>
+
+    <rect x="680" y="270" width="10" height="12"/>
+    <rect x="700" y="270" width="10" height="12"/>
+    <rect x="680" y="292" width="10" height="12"/>
+    <rect x="700" y="292" width="10" height="12"/>
+  </g>
+
+  <rect x="0" y="380" width="800" height="120" fill="#120a26"/>
+</svg>

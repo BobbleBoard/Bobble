@@ -1,0 +1,146 @@
+diff --git a/tools/mtmd/clip.cpp b/tools/mtmd/clip.cpp
+index 90de195..3b06f7c 100644
+--- a/tools/mtmd/clip.cpp
++++ b/tools/mtmd/clip.cpp
+@@ -1879,6 +1879,11 @@ struct clip_model_loader {
+                         GGML_ASSERT(hparams.preproc_min_tiles >= 0
+                                     && hparams.preproc_min_tiles <= hparams.preproc_max_tiles
+                                     && hparams.preproc_max_tiles <= 256);
++                        // a fine-tune may name its own global view: Unlimited-SVG takes one
++                        // 2048 view (preproc_image_size 2048) and no tiles (max_tiles 0)
++                        get_u32(KEY_PREPROC_IMAGE_SIZE, hparams.image_size, false);
++                        GGML_ASSERT(hparams.image_size % (hparams.patch_size * 4) == 0);
++                        hparams.warmup_image_size = hparams.image_size;
+                      } break;
+                 case PROJECTOR_TYPE_HUNYUANVL:
+                     {
+diff --git a/tools/mtmd/models/deepseekocr.cpp b/tools/mtmd/models/deepseekocr.cpp
+index b784cda..ba0e82e 100644
+--- a/tools/mtmd/models/deepseekocr.cpp
++++ b/tools/mtmd/models/deepseekocr.cpp
+@@ -191,34 +191,85 @@ ggml_tensor * clip_graph_deepseekocr::build_sam(ggml_tensor * inp_raw) {
+             V = ggml_view_3d(ctx0, cur, n_embd, W * H, B, cur->nb[2], cur->nb[3], 2 * cur->nb[1]);
+             V = ggml_reshape_4d(ctx0, ggml_cont(ctx0, V), d_heads, n_heads, W * H, B);
+ 
+-            ggml_tensor * mask;
+-            ggml_tensor * rw;
+-            ggml_tensor * rh;
+-            ggml_tensor * qr;
+-
+-            rw = get_rel_pos(ctx0, layer.rel_pos_w, indices, W, W); // [W, W, C]
+-            rh = get_rel_pos(ctx0, layer.rel_pos_h, indices, H, H); // [H, H, C]
+-            qr = ggml_permute(ctx0, Q, 0, 2, 1, 3);
+-            qr = ggml_reshape_4d(ctx0, ggml_cont(ctx0, qr), d_heads, W, H, B * n_heads);
+-
+-            rw = ggml_mul_mat(ctx0, rw,
+-                              ggml_cont(ctx0, ggml_permute(ctx0, qr, 0, 2, 1, 3))); // [B*n_heads, W, H, W]
+-            rw   = ggml_cont(ctx0, ggml_permute(ctx0, rw, 0, 2, 1, 3)); // [B*n_heads, H, W, W]
+-            rw   = ggml_reshape_4d(ctx0, rw, W, 1, W * H, n_heads * B);
+-            rw   = ggml_repeat_4d(ctx0, rw, W, H, W * H, n_heads * B);
+-            rh   = ggml_mul_mat(ctx0, rh, qr); // [B*n_heads, H, W, H]
+-            rh   = ggml_reshape_4d(ctx0, rh, 1, H, W * H, n_heads * B);
+-            mask = ggml_add(ctx0, rw, rh); // [B*n_heads, H*W, H, W]
+-            mask = ggml_reshape_4d(ctx0, mask, W * H, W * H, n_heads, B);
+-            // casting mask to F16 only required when flash-attn is enabled
+-            if (flash_attn_type == CLIP_FLASH_ATTN_TYPE_ENABLED) {
+-                mask = ggml_cast(ctx0, mask, GGML_TYPE_F16);
+-            }
+-
+             const float scale = 1.0f / sqrtf(static_cast<float>(d_heads));
+ 
+-            cur = build_attn(layer.o_w, layer.o_b, Q, K, V, mask, scale,
+-                             il); // [B, H*W, n_embd]
++            // A global layer over a large view is computed a band of image rows of
++            // queries at a time. The decomposed relative-position mask is
++            // [W*H keys, W*H queries, n_heads]: 805 MB at the 1024 view (64x64
++            // patches) but 12.9 GB at a 2048 view (128x128), which Unlimited-SVG
++            // (a DeepSeek-OCR fine-tune) is made for. Attention rows are
++            // independent, so each band builds only its own rows of the mask.
++            // Views up to 64x64 patches keep the single pass below unchanged.
++            const bool banded = hparams.is_global_attn(il) && B == 1 && W * H > 64 * 64;
++
++            if (!banded) {
++                ggml_tensor * mask;
++                ggml_tensor * rw;
++                ggml_tensor * rh;
++                ggml_tensor * qr;
++
++                rw = get_rel_pos(ctx0, layer.rel_pos_w, indices, W, W); // [W, W, C]
++                rh = get_rel_pos(ctx0, layer.rel_pos_h, indices, H, H); // [H, H, C]
++                qr = ggml_permute(ctx0, Q, 0, 2, 1, 3);
++                qr = ggml_reshape_4d(ctx0, ggml_cont(ctx0, qr), d_heads, W, H, B * n_heads);
++
++                rw = ggml_mul_mat(ctx0, rw,
++                                  ggml_cont(ctx0, ggml_permute(ctx0, qr, 0, 2, 1, 3))); // [B*n_heads, W, H, W]
++                rw   = ggml_cont(ctx0, ggml_permute(ctx0, rw, 0, 2, 1, 3)); // [B*n_heads, H, W, W]
++                rw   = ggml_reshape_4d(ctx0, rw, W, 1, W * H, n_heads * B);
++                rw   = ggml_repeat_4d(ctx0, rw, W, H, W * H, n_heads * B);
++                rh   = ggml_mul_mat(ctx0, rh, qr); // [B*n_heads, H, W, H]
++                rh   = ggml_reshape_4d(ctx0, rh, 1, H, W * H, n_heads * B);
++                mask = ggml_add(ctx0, rw, rh); // [B*n_heads, H*W, H, W]
++                mask = ggml_reshape_4d(ctx0, mask, W * H, W * H, n_heads, B);
++                // casting mask to F16 only required when flash-attn is enabled
++                if (flash_attn_type == CLIP_FLASH_ATTN_TYPE_ENABLED) {
++                    mask = ggml_cast(ctx0, mask, GGML_TYPE_F16);
++                }
++
++                cur = build_attn(layer.o_w, layer.o_b, Q, K, V, mask, scale,
++                                 il); // [B, H*W, n_embd]
++            } else {
++                ggml_tensor * rw_tbl = get_rel_pos(ctx0, layer.rel_pos_w, indices, W, W); // [C, Wk, Wq]
++                ggml_tensor * rh_tbl = get_rel_pos(ctx0, layer.rel_pos_h, indices, H, H); // [C, Hk, Hq]
++
++                // rows per band: about 512 MiB of F32 mask
++                const int64_t row_bytes = W * H * W * (int64_t) n_heads * (int64_t) sizeof(float);
++                const int64_t band      = std::max<int64_t>(1, (int64_t) 512 * 1024 * 1024 / row_bytes);
++
++                ggml_tensor * out = nullptr;
++                for (int64_t r0 = 0; r0 < H; r0 += band) {
++                    const int64_t n = std::min<int64_t>(band, H - r0);
++
++                    // the band's queries: image rows [r0, r0 + n), all columns
++                    ggml_tensor * Qb = ggml_cont(ctx0, ggml_view_4d(ctx0, Q, d_heads, n_heads, W * n, B,
++                                                                     Q->nb[1], Q->nb[2], Q->nb[3], r0 * W * Q->nb[2]));
++
++                    ggml_tensor * qr = ggml_permute(ctx0, Qb, 0, 2, 1, 3);
++                    qr = ggml_reshape_4d(ctx0, ggml_cont(ctx0, qr), d_heads, W, n, B * n_heads);
++
++                    ggml_tensor * rw = ggml_mul_mat(ctx0, rw_tbl,
++                                                    ggml_cont(ctx0, ggml_permute(ctx0, qr, 0, 2, 1, 3))); // [Wk, n, Wq, BN]
++                    rw = ggml_cont(ctx0, ggml_permute(ctx0, rw, 0, 2, 1, 3)); // [Wk, Wq, n, BN]
++                    rw = ggml_reshape_4d(ctx0, rw, W, 1, W * n, n_heads * B);
++                    rw = ggml_repeat_4d(ctx0, rw, W, H, W * n, n_heads * B);
++
++                    ggml_tensor * rh_q = ggml_view_3d(ctx0, rh_tbl, rh_tbl->ne[0], rh_tbl->ne[1], n,
++                                                      rh_tbl->nb[1], rh_tbl->nb[2], r0 * rh_tbl->nb[2]); // [C, Hk, n]
++                    ggml_tensor * rh = ggml_mul_mat(ctx0, rh_q, qr); // [Hk, W, n, BN]
++                    rh = ggml_reshape_4d(ctx0, rh, 1, H, W * n, n_heads * B);
++
++                    ggml_tensor * mask = ggml_add(ctx0, rw, rh); // [Wk, Hk, W*n, BN]
++                    mask = ggml_reshape_4d(ctx0, mask, W * H, W * n, n_heads, B);
++                    if (flash_attn_type == CLIP_FLASH_ATTN_TYPE_ENABLED) {
++                        mask = ggml_cast(ctx0, mask, GGML_TYPE_F16);
++                    }
++
++                    ggml_tensor * o = build_attn(layer.o_w, layer.o_b, Qb, K, V, mask, scale, il); // [n_embd, W*n]
++                    out = out == nullptr ? o : ggml_concat(ctx0, out, o, 1);
++                }
++                cur = out;
++            }
+             cur = ggml_reshape_4d(ctx0, ggml_cont(ctx0, cur), n_embd, W, H, B);
+         }
+ 
+diff --git a/tools/mtmd/mtmd-image.cpp b/tools/mtmd/mtmd-image.cpp
+index 0dda877..a5df1ec 100644
+--- a/tools/mtmd/mtmd-image.cpp
++++ b/tools/mtmd/mtmd-image.cpp
+@@ -1109,7 +1109,8 @@ mtmd_image_preproc_out mtmd_image_preprocessor_deepseekocr::preprocess(const cli
+     output.overview.add_viewsep = true;
+ 
+     // if this condition doesn't hold, the output is overview only, no tiles
+-    if (img_size.width > tile_size || img_size.height > tile_size) {
++    // max_tiles == 0: the model takes the global view alone (Unlimited-SVG)
++    if (max_tiles > 0 && (img_size.width > tile_size || img_size.height > tile_size)) {
+         const float           aspect_ratio  = static_cast<float>(img_size.width) / img_size.height;
+         const auto            target_ratios = get_target_ratios();
+         const clip_image_size grid =

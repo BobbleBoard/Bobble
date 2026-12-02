@@ -1,0 +1,14 @@
+{
+  "note": "Written 2026-11-30 21:45 PST, before round 1 was seen. Each round and the held-out set use only their own subjects and seeds; nothing is redrawn after a style line changes.",
+  "round1": {"seed": 2001, "subjects": ["A lighthouse on a small rocky island with waves.", "A hot air balloon with stripes floating over hills.", "An owl sleeping on a tree branch.", "A round badge for a bakery named \"CRUMB\", with a loaf of bread and the name written on it."]},
+  "round2": {"seed": 2002, "subjects": ["A teapot with steam rising from the spout.", "A rocket launching with a trail of smoke.", "A sea turtle swimming.", "A shop sign for a bike shop named \"SPOKE\", with a bicycle wheel and the name written on it."]},
+  "round3": {"seed": 2003, "subjects": ["A cactus in a clay pot.", "A small cabin in snowy mountains at night.", "An astronaut helmet.", "A jar label reading \"WILD HONEY\" with a bee."]},
+  "heldout": {"seed": 2004, "subjects": [
+    {"id": "camera", "kind": "flat icon", "text": "A camera icon."},
+    {"id": "leafcup", "kind": "logo with text", "text": "A logo for a tea shop named \"LEAF & CUP\", with a tea cup and a leaf above the name."},
+    {"id": "koi", "kind": "organic illustration", "text": "A koi fish swimming among lily pads."},
+    {"id": "radio", "kind": "object", "text": "A vintage radio."},
+    {"id": "cell", "kind": "diagram", "text": "A simple diagram of a plant cell with the labels \"Nucleus\", \"Cell wall\" and \"Chloroplast\"."},
+    {"id": "skyline", "kind": "scene", "text": "A city skyline at sunset."}
+  ]}
+}

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <marker id="arrowhead" markerWidth="16" markerHeight="16" refX="14" refY="8" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 16 8 0 16Z" fill="#171717"/>
+    </marker>
+  </defs>
+  <g id="background">
+    <path d="M0 187H1024V837H0Z" fill="#fff"/>
+  </g>
+  <g id="hidden-edges" fill="none" stroke="#252525" stroke-width="3" stroke-dasharray="12 10">
+    <path d="M486 219V557H884"/>
+    <path d="M310 685 486 557"/>
+  </g>
+  <g id="solid">
+    <path d="M310 355 486 223H817V557L639 685H310Z" fill="#fff"/>
+    <path d="M639 355 817 223V557L639 685Z" fill="#d9d9d9"/>
+    <path d="M310 355 486 223H817V557L639 685H310ZM310 355H639L817 223M639 355V685" fill="none" stroke="#111" stroke-width="4" stroke-linejoin="miter"/>
+  </g>
+  <g id="dimension-lines" fill="none" stroke="#252525" stroke-width="3">
+    <path d="M819 223H970M819 557H970" stroke-dasharray="10 8"/>
+    <path d="M949 253V536"/>
+    <path d="M939 253 949 235 959 253Z" fill="#171717" stroke="none"/>
+    <path d="M939 536 949 554 959 536Z" fill="#171717" stroke="none"/>
+  </g>
+  <g id="molecule">
+    <path d="M193 408 464 508" fill="none" stroke="#111" stroke-width="2"/>
+    <circle cx="464" cy="508" r="12" fill="#171717"/>
+    <path d="M476 508H567" fill="none" stroke="#171717" stroke-width="3" marker-end="url(#arrowhead)"/>
+  </g>
+  <g id="labels" fill="#111" font-size="32">
+    <text x="36" y="408" font-family="Arial, Helvetica, sans-serif" font-size="32">molecule</text>
+    <text x="504" y="488" font-family="Arial, Helvetica, sans-serif" font-size="36" font-style="italic">u</text>
+    <text x="970" y="404" font-family="Arial, Helvetica, sans-serif" font-size="36" font-style="italic">L</text>
+    <text x="500" y="808" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="700">Fig. 3.1</text>
+  </g>
+</svg>

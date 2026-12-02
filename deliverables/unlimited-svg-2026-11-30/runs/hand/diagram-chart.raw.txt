@@ -1,0 +1,58 @@
+<svg height="400" width="650" viewBox="0 0 650 400" xmlns="http://www.w3.org/2000/svg">
+    <text x="325" y="30" text-anchor="middle" font-size="18" font-weight="bold">Monthly visitors</text>
+    <g id="bars">
+        <rect x="100" y="120" width="50" height="240"/>
+        <rect x="175" y="113" width="50" height="247"/>
+        <rect x="250" y="100" width="50" height="260"/>
+        <rect x="325" y="113" width="50" height="247"/>
+        <rect x="400" y="80" width="50" height="280"/>
+        <rect x="475" y="60" width="50" height="300"/>
+    </g>
+    <text x="150" y="380" text-anchor="middle">Jan</text>
+    <text x="225" y="380" text-anchor="middle">Feb</text>
+    <text x="300" y="380" text-anchor="middle">Mar</text>
+    <text x="375" y="380" text-anchor="middle">Apr</text>
+    <text x="450" y="380" text-anchor="middle">May</text>
+    <text x="525" y="380" text-anchor="middle">Jun</text>
+    <g id="labels">
+        <text x="150" y="45" text-anchor="middle">120</text>
+        <text x="225" y="45" text-anchor="middle">135</text>
+        <text x="300" y="45" text-anchor="middle">160</text>
+        <text x="375" y="45" text-anchor="middle">150</text>
+        <text x="450" y="45" text-anchor="middle">190</text>
+        <text x="525" y="45" text-anchor="middle">230</text>
+    </g>
+    <g id="axes" transform="translate(0, 5)">
+        <line x1="50" y1="280" x2="600" y2="280" stroke="black"/>
+        <line x1="50" y1="280" x2="50" y2="40" stroke="black"/>
+        <line x1="600" y1="280" x2="600" y2="40" stroke="black"/>
+        <line x1="50" y1="280" x2="50" y2="40" stroke="black"/>
+        <line x1="600" y1="280" x2="600" y2="40" stroke="black"/>
+    </g>
+    <g id="ticks">
+        <line x1="50" y1="280" x2="50" y2="290" stroke="black"/>
+        <line x1="600" y1="280" x2="600" y2="290" stroke="black"/>
+        <line x1="50" y1="240" x2="50" y2="250" stroke="black"/>
+        <line x1="600" y1="240" x2="600" y2="250" stroke="black"/>
+        <line x1="50" y1="200" x2="50" y2="210" stroke="black"/>
+        <line x1="600" y1="200" x2="600" y2="210" stroke="black"/>
+        <line x1="50" y1="160" x2="50" y2="170" stroke="black"/>
+        <line x1="600" y1="160" x2="600" y2="170" stroke="black"/>
+        <line x1="50" y1="120" x2="50" y2="130" stroke="black"/>
+        <line x1="600" y1="120" x2="600" y2="130" stroke="black"/>
+        <line x1="50" y1="80" x2="50" y2="90" stroke="black"/>
+        <line x1="600" y1="80" x2="600" y2="90" stroke="black"/>
+        <line x1="50" y1="40" x2="50" y2="50" stroke="black"/>
+        <line x1="600" y1="40" x2="600" y2="50" stroke="black"/>
+    </g>
+    <g id="text">
+        <text x="50" y="320" text-anchor="middle" font-size="14">0</text>
+        <text x="50" y="280" text-anchor="middle" font-size="14">50</text>
+        <text x="50" y="240" text-anchor="middle" font-size="14">100</text>
+        <text x="50" y="200" text-anchor="middle" font-size="14">150</text>
+        <text x="50" y="160" text-anchor="middle" font-size="14">200</text>
+        <text x="50" y="120" text-anchor="middle" font-size="14">250</text>
+        <text x="650" y="180" text-anchor="middle" font-size="14">Visitors (thousands)</text>
+        <text x="325" y="380" text-anchor="middle" font-size="14">Month</text>
+    </g>
+</svg>

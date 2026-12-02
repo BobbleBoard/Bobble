@@ -1,0 +1,62 @@
+[
+ {
+  "id": "teapot-B",
+  "colours95": 3,
+  "white": 0.76
+ },
+ {
+  "id": "teapot-D",
+  "colours95": 6,
+  "white": 0.75
+ },
+ {
+  "id": "teapot-E",
+  "colours95": 4,
+  "white": 0.75
+ },
+ {
+  "id": "rocket-B",
+  "colours95": 17,
+  "white": 0.9
+ },
+ {
+  "id": "rocket-D",
+  "colours95": 25,
+  "white": 0.92
+ },
+ {
+  "id": "rocket-E",
+  "colours95": 49,
+  "white": 0.86
+ },
+ {
+  "id": "turtle-B",
+  "colours95": 27,
+  "white": 0.76
+ },
+ {
+  "id": "turtle-D",
+  "colours95": 106,
+  "white": 0.75
+ },
+ {
+  "id": "turtle-E",
+  "colours95": 45,
+  "white": 0.75
+ },
+ {
+  "id": "spoke-B",
+  "colours95": 38,
+  "white": 0.78
+ },
+ {
+  "id": "spoke-D",
+  "colours95": 49,
+  "white": 0.77
+ },
+ {
+  "id": "spoke-E",
+  "colours95": 39,
+  "white": 0.73
+ }
+]

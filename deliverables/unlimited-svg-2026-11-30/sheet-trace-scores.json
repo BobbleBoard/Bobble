@@ -1,0 +1,452 @@
+[
+ {
+  "picture": "icon-apple",
+  "column": "gguf",
+  "ssim": 0.974,
+  "mean_err": 2.7,
+  "tokens": 433,
+  "seconds": 5.1,
+  "stop": "eos"
+ },
+ {
+  "picture": "icon-apple",
+  "column": "bf16",
+  "ssim": 0.985,
+  "mean_err": 2.1,
+  "tokens": 403,
+  "seconds": 40.6,
+  "stop": "eos"
+ },
+ {
+  "picture": "icon-apple",
+  "column": "omni",
+  "ssim": 0.327,
+  "mean_err": 125.7,
+  "tokens": 1536,
+  "seconds": 40.5,
+  "stop": "limit"
+ },
+ {
+  "picture": "icon-apple",
+  "column": "omniw",
+  "ssim": 0.916,
+  "mean_err": 14.7,
+  "tokens": 268,
+  "seconds": 27.9,
+  "stop": "eos"
+ },
+ {
+  "picture": "icon-apple",
+  "column": "hand",
+  "ssim": 0.83,
+  "mean_err": 48.3,
+  "tokens": 8192,
+  "seconds": 137.6,
+  "stop": "cap; salvaged"
+ },
+ {
+  "picture": "icon-gear",
+  "column": "gguf",
+  "ssim": 0.912,
+  "mean_err": 7.1,
+  "tokens": 1158,
+  "seconds": 7.1,
+  "stop": "eos"
+ },
+ {
+  "picture": "icon-gear",
+  "column": "bf16",
+  "ssim": 0.932,
+  "mean_err": 4.9,
+  "tokens": 1254,
+  "seconds": 221.2,
+  "stop": "eos"
+ },
+ {
+  "picture": "icon-gear",
+  "column": "omni",
+  "ssim": 0.913,
+  "mean_err": 5.9,
+  "tokens": 612,
+  "seconds": 28.6,
+  "stop": "eos"
+ },
+ {
+  "picture": "icon-gear",
+  "column": "omniw",
+  "ssim": null,
+  "mean_err": null,
+  "tokens": null,
+  "seconds": null,
+  "stop": ""
+ },
+ {
+  "picture": "icon-gear",
+  "column": "hand",
+  "ssim": 0.828,
+  "mean_err": 18.7,
+  "tokens": 2641,
+  "seconds": 43.8,
+  "stop": "done"
+ },
+ {
+  "picture": "logo-beanthere",
+  "column": "gguf",
+  "ssim": 0.932,
+  "mean_err": 6.3,
+  "tokens": 721,
+  "seconds": 5.7,
+  "stop": "eos"
+ },
+ {
+  "picture": "logo-beanthere",
+  "column": "bf16",
+  "ssim": 0.975,
+  "mean_err": 3.4,
+  "tokens": 864,
+  "seconds": 125.1,
+  "stop": "eos"
+ },
+ {
+  "picture": "logo-beanthere",
+  "column": "omni",
+  "ssim": 0.886,
+  "mean_err": 20.0,
+  "tokens": 488,
+  "seconds": 55.7,
+  "stop": "loop"
+ },
+ {
+  "picture": "logo-beanthere",
+  "column": "omniw",
+  "ssim": 0.951,
+  "mean_err": 6.3,
+  "tokens": 544,
+  "seconds": 75.9,
+  "stop": "eos"
+ },
+ {
+  "picture": "logo-beanthere",
+  "column": "hand",
+  "ssim": 0.878,
+  "mean_err": 21.4,
+  "tokens": 8192,
+  "seconds": 137.1,
+  "stop": "cap; salvaged"
+ },
+ {
+  "picture": "logo-alpine",
+  "column": "gguf",
+  "ssim": 0.902,
+  "mean_err": 11.7,
+  "tokens": 1759,
+  "seconds": 9.5,
+  "stop": "eos"
+ },
+ {
+  "picture": "logo-alpine",
+  "column": "bf16",
+  "ssim": 0.972,
+  "mean_err": 2.0,
+  "tokens": 1612,
+  "seconds": 313.1,
+  "stop": "eos"
+ },
+ {
+  "picture": "logo-alpine",
+  "column": "omni",
+  "ssim": 0.916,
+  "mean_err": 8.6,
+  "tokens": 1070,
+  "seconds": 89.3,
+  "stop": "eos"
+ },
+ {
+  "picture": "logo-alpine",
+  "column": "omniw",
+  "ssim": null,
+  "mean_err": null,
+  "tokens": null,
+  "seconds": null,
+  "stop": ""
+ },
+ {
+  "picture": "logo-alpine",
+  "column": "hand",
+  "ssim": 0.911,
+  "mean_err": 8.6,
+  "tokens": 7606,
+  "seconds": 127.0,
+  "stop": "done"
+ },
+ {
+  "picture": "diagram-fig31",
+  "column": "gguf",
+  "ssim": 0.942,
+  "mean_err": 3.4,
+  "tokens": 549,
+  "seconds": 4.9,
+  "stop": "eos"
+ },
+ {
+  "picture": "diagram-fig31",
+  "column": "bf16",
+  "ssim": 0.958,
+  "mean_err": 2.5,
+  "tokens": 586,
+  "seconds": 75.3,
+  "stop": "eos"
+ },
+ {
+  "picture": "diagram-fig31",
+  "column": "omni",
+  "ssim": 0.911,
+  "mean_err": 7.0,
+  "tokens": 1536,
+  "seconds": 90,
+  "stop": "limit"
+ },
+ {
+  "picture": "diagram-fig31",
+  "column": "omniw",
+  "ssim": null,
+  "mean_err": null,
+  "tokens": null,
+  "seconds": null,
+  "stop": ""
+ },
+ {
+  "picture": "diagram-fig31",
+  "column": "hand",
+  "ssim": 0.892,
+  "mean_err": 11.6,
+  "tokens": 8192,
+  "seconds": 135.6,
+  "stop": "cap; salvaged"
+ },
+ {
+  "picture": "diagram-chart",
+  "column": "gguf",
+  "ssim": 0.892,
+  "mean_err": 12.7,
+  "tokens": 655,
+  "seconds": 5.2,
+  "stop": "eos"
+ },
+ {
+  "picture": "diagram-chart",
+  "column": "bf16",
+  "ssim": 0.932,
+  "mean_err": 5.0,
+  "tokens": 893,
+  "seconds": 139.7,
+  "stop": "eos"
+ },
+ {
+  "picture": "diagram-chart",
+  "column": "omni",
+  "ssim": 0.839,
+  "mean_err": 31.0,
+  "tokens": 434,
+  "seconds": 89.3,
+  "stop": "loop"
+ },
+ {
+  "picture": "diagram-chart",
+  "column": "omniw",
+  "ssim": null,
+  "mean_err": null,
+  "tokens": null,
+  "seconds": null,
+  "stop": ""
+ },
+ {
+  "picture": "diagram-chart",
+  "column": "hand",
+  "ssim": 0.632,
+  "mean_err": 53.9,
+  "tokens": 1532,
+  "seconds": 25.2,
+  "stop": "done"
+ },
+ {
+  "picture": "photo-mug",
+  "column": "gguf",
+  "ssim": 0.683,
+  "mean_err": 20.6,
+  "tokens": 4510,
+  "seconds": 22.9,
+  "stop": "eos"
+ },
+ {
+  "picture": "photo-mug",
+  "column": "bf16",
+  "ssim": null,
+  "mean_err": null,
+  "tokens": 449,
+  "seconds": 49.0,
+  "stop": "mem"
+ },
+ {
+  "picture": "photo-mug",
+  "column": "omni",
+  "ssim": 0.589,
+  "mean_err": 118.6,
+  "tokens": 604,
+  "seconds": 53,
+  "stop": "loop"
+ },
+ {
+  "picture": "photo-mug",
+  "column": "omniw",
+  "ssim": 0.28,
+  "mean_err": 111.1,
+  "tokens": 1536,
+  "seconds": 63.8,
+  "stop": "limit"
+ },
+ {
+  "picture": "photo-mug",
+  "column": "hand",
+  "ssim": 0.607,
+  "mean_err": 94.5,
+  "tokens": 8192,
+  "seconds": 137.0,
+  "stop": "cap; salvaged"
+ },
+ {
+  "picture": "photo-sneaker",
+  "column": "gguf",
+  "ssim": 0.878,
+  "mean_err": 5.2,
+  "tokens": 7138,
+  "seconds": 37.5,
+  "stop": "eos"
+ },
+ {
+  "picture": "photo-sneaker",
+  "column": "bf16",
+  "ssim": null,
+  "mean_err": null,
+  "tokens": 1,
+  "seconds": 5.1,
+  "stop": "mem"
+ },
+ {
+  "picture": "photo-sneaker",
+  "column": "omni",
+  "ssim": 0.849,
+  "mean_err": 30.4,
+  "tokens": 1536,
+  "seconds": 74,
+  "stop": "limit"
+ },
+ {
+  "picture": "photo-sneaker",
+  "column": "omniw",
+  "ssim": 0.849,
+  "mean_err": 30.4,
+  "tokens": 48,
+  "seconds": 21.1,
+  "stop": "loop"
+ },
+ {
+  "picture": "photo-sneaker",
+  "column": "hand",
+  "ssim": 0.849,
+  "mean_err": 30.4,
+  "tokens": 8192,
+  "seconds": 136.7,
+  "stop": "cap; salvaged"
+ },
+ {
+  "picture": "organic-catmoon",
+  "column": "gguf",
+  "ssim": 0.946,
+  "mean_err": 4.7,
+  "tokens": 4283,
+  "seconds": 20.5,
+  "stop": "eos"
+ },
+ {
+  "picture": "organic-catmoon",
+  "column": "bf16",
+  "ssim": null,
+  "mean_err": null,
+  "tokens": 1,
+  "seconds": 2.5,
+  "stop": "mem"
+ },
+ {
+  "picture": "organic-catmoon",
+  "column": "omni",
+  "ssim": 0.335,
+  "mean_err": 195.2,
+  "tokens": 47,
+  "seconds": 18,
+  "stop": "loop"
+ },
+ {
+  "picture": "organic-catmoon",
+  "column": "omniw",
+  "ssim": 0.335,
+  "mean_err": 195.2,
+  "tokens": 1441,
+  "seconds": 36.6,
+  "stop": "loop"
+ },
+ {
+  "picture": "organic-catmoon",
+  "column": "hand",
+  "ssim": 0.741,
+  "mean_err": 38.4,
+  "tokens": 8192,
+  "seconds": 135.6,
+  "stop": "cap; salvaged"
+ },
+ {
+  "picture": "organic-fox",
+  "column": "gguf",
+  "ssim": 0.908,
+  "mean_err": 7.4,
+  "tokens": 4293,
+  "seconds": 20.5,
+  "stop": "eos"
+ },
+ {
+  "picture": "organic-fox",
+  "column": "bf16",
+  "ssim": null,
+  "mean_err": null,
+  "tokens": 1,
+  "seconds": 2.6,
+  "stop": "mem"
+ },
+ {
+  "picture": "organic-fox",
+  "column": "omni",
+  "ssim": 0.772,
+  "mean_err": 60.1,
+  "tokens": 563,
+  "seconds": 32.8,
+  "stop": "loop"
+ },
+ {
+  "picture": "organic-fox",
+  "column": "omniw",
+  "ssim": 0.848,
+  "mean_err": 28.2,
+  "tokens": 40,
+  "seconds": 35.7,
+  "stop": "loop"
+ },
+ {
+  "picture": "organic-fox",
+  "column": "hand",
+  "ssim": 0.769,
+  "mean_err": 53.1,
+  "tokens": 8192,
+  "seconds": 136.2,
+  "stop": "cap; salvaged"
+ }
+]

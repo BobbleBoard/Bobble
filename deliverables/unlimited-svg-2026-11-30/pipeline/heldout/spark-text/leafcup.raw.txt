@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" width="640" height="440">
+  <defs>
+    <linearGradient id="leafGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5b8c5a"/>
+      <stop offset="100%" stop-color="#3a6b42"/>
+    </linearGradient>
+    <linearGradient id="cupGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e3c9a0"/>
+      <stop offset="100%" stop-color="#c09a6a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Leaf -->
+  <path d="M190 220 C190 150, 250 150, 250 220 C250 270, 390 270, 390 220 C390 150, 350 150, 350 220 C350 270, 290 270, 290 220 C290 150, 250 150, 250 220 Z" fill="url(#leafGrad)"/>
+  <path d="M250 220 L350 220" stroke="#2c5236" stroke-width="4" stroke-linecap="round" fill="none"/>
+
+  <!-- Name -->
+  <text x="320" y="150" text-anchor="middle" dominant-baseline="middle" font-family="Georgia, 'Times New Roman', serif" font-size="52" fill="#2e2218">LEAF &amp; CUP</text>
+
+  <!-- Cup -->
+  <ellipse cx="320" cy="350" rx="130" ry="20" fill="#e6d3b3"/>
+  <path d="M250 310 L390 310 L382 265 L258 265 Z" fill="url(#cupGrad)"/>
+  <path d="M382 265 C410 265, 415 310, 388 325" fill="none" stroke="#8a5a3a" stroke-width="12" stroke-linecap="round"/>
+</svg>

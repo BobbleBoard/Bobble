@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect x="30" y="30" width="340" height="340" fill="#f5f5f5" stroke="#222" stroke-width="8"/>
+  <circle cx="200" cy="160" r="60" fill="#f6c6c6" stroke="#222" stroke-width="2"/>
+  <ellipse cx="280" cy="290" rx="40" ry="20" fill="#a8e6a1" stroke="#222" stroke-width="2"/>
+  <ellipse cx="120" cy="290" rx="35" ry="18" fill="#a8e6a1" stroke="#222" stroke-width="2"/>
+  <text x="200" y="10" text-anchor="middle" font-size="20" font-weight="bold" fill="#222">Cell wall</text>
+  <text x="200" y="130" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">Nucleus</text>
+  <text x="280" y="320" text-anchor="middle" font-size="16" font-weight="bold" fill="#222">Chloroplast</text>
+  <text x="120" y="320" text-anchor="middle" font-size="16" font-weight="bold" fill="#222">Chloroplast</text>
+</svg>

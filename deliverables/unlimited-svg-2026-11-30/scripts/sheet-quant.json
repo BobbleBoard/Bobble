@@ -1,0 +1,36 @@
+{
+ "inputs": "inputs",
+ "rows": [
+  "logo-beanthere",
+  "logo-alpine",
+  "diagram-chart"
+ ],
+ "per_sheet": 3,
+ "out": "sheet-quant",
+ "columns": [
+  {
+   "key": "q8",
+   "label": "GGUF Q8_0 (llama.cpp)",
+   "renders": "renders/usvg-gguf",
+   "results": [
+    "runs/usvg-gguf/results.jsonl"
+   ]
+  },
+  {
+   "key": "bf16g",
+   "label": "GGUF BF16 (llama.cpp)",
+   "renders": "renders/usvg-gguf-bf16",
+   "results": [
+    "runs/usvg-gguf-bf16/results.jsonl"
+   ]
+  },
+  {
+   "key": "bf16",
+   "label": "BF16 PyTorch (authors' 2048)",
+   "renders": "renders/usvg-bf16",
+   "results": [
+    "runs/usvg-seg/summary.jsonl"
+   ]
+  }
+ ]
+}

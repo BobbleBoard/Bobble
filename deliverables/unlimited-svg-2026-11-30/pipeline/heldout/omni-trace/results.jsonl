@@ -1,0 +1,6 @@
+{"image":"camera.png","name":"camera","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":10,"kept_tokens":418,"kept_stop":"eos","kept_tok_s":69.82013696467253,"total_s":16.4,"svg_bytes":3175}
+{"image":"cell.png","name":"cell","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":2,"kept_tokens":1536,"kept_stop":"limit","kept_tok_s":69.22170363316087,"total_s":69,"svg_bytes":9297}
+{"image":"koi.png","name":"koi","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":57,"kept_tokens":1451,"kept_stop":"eos","kept_tok_s":66.82841601398732,"total_s":76.7,"svg_bytes":8814}
+{"image":"leafcup.png","name":"leafcup","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":2,"kept_tokens":271,"kept_stop":"loop","kept_tok_s":null,"total_s":23.5,"svg_bytes":1565}
+{"image":"radio.png","name":"radio","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":8,"kept_tokens":646,"kept_stop":"eos","kept_tok_s":67.77376423997713,"total_s":58.7,"svg_bytes":3597}
+{"image":"skyline.png","name":"skyline","quant":"Q8_0 (+ mmproj F16)","device":"metal","candidates":3,"kept_paths":41,"kept_tokens":1536,"kept_stop":"limit","kept_tok_s":65.07544002867897,"total_s":69.3,"svg_bytes":10430}

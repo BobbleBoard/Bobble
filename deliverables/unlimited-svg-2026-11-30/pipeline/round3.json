@@ -1,0 +1,62 @@
+[
+ {
+  "id": "r3-cactus-B",
+  "seed": 2003,
+  "prompt": "A cactus in a clay pot. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "r3-cactus-F",
+  "seed": 2003,
+  "prompt": "A cactus in a clay pot. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, smooth solid fills, plain white background."
+ },
+ {
+  "id": "r3-cactus-G",
+  "seed": 2003,
+  "prompt": "A cactus in a clay pot. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background. Smooth uniform fills, as exported from a vector editor."
+ },
+ {
+  "id": "r3-cabin-B",
+  "seed": 2003,
+  "prompt": "A small cabin in snowy mountains at night. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "r3-cabin-F",
+  "seed": 2003,
+  "prompt": "A small cabin in snowy mountains at night. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, smooth solid fills, plain white background."
+ },
+ {
+  "id": "r3-cabin-G",
+  "seed": 2003,
+  "prompt": "A small cabin in snowy mountains at night. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background. Smooth uniform fills, as exported from a vector editor."
+ },
+ {
+  "id": "r3-helmet-B",
+  "seed": 2003,
+  "prompt": "An astronaut helmet. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "r3-helmet-F",
+  "seed": 2003,
+  "prompt": "An astronaut helmet. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, smooth solid fills, plain white background."
+ },
+ {
+  "id": "r3-helmet-G",
+  "seed": 2003,
+  "prompt": "An astronaut helmet. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background. Smooth uniform fills, as exported from a vector editor."
+ },
+ {
+  "id": "r3-honey-B",
+  "seed": 2003,
+  "prompt": "A jar label reading \"WILD HONEY\" with a bee. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "r3-honey-F",
+  "seed": 2003,
+  "prompt": "A jar label reading \"WILD HONEY\" with a bee. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, smooth solid fills, plain white background."
+ },
+ {
+  "id": "r3-honey-G",
+  "seed": 2003,
+  "prompt": "A jar label reading \"WILD HONEY\" with a bee. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background. Smooth uniform fills, as exported from a vector editor."
+ }
+]

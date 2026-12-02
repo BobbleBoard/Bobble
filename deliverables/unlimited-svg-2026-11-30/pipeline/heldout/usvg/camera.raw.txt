@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="camera-finish" x1="102" y1="148" x2="918" y2="876" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#223c46"/>
+      <stop offset="1" stop-color="#203740"/>
+    </linearGradient>
+    <linearGradient id="lens-rim-finish" x1="512" y1="348" x2="512" y2="818" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#aeb8be"/>
+      <stop offset="1" stop-color="#b9c0c4"/>
+    </linearGradient>
+    <linearGradient id="lens-face-finish" x1="512" y1="358" x2="512" y2="788" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#bdc5c9"/>
+      <stop offset="1" stop-color="#c5cacf"/>
+    </linearGradient>
+    <linearGradient id="lens-center-finish" x1="512" y1="358" x2="512" y2="700" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#203740"/>
+      <stop offset="1" stop-color="#2b4149"/>
+    </linearGradient>
+  </defs>
+  <g id="background">
+    <path fill="#f8fdfc" d="M0 0H1024V1024H0Z"/>
+  </g>
+  <g id="camera-body">
+    <path fill="url(#camera-finish)" stroke="#1b3039" d="M213 348H299C319 348 332 335 332 315V178C332 171 337 164 343 164H666C672 164 676 168 678 174L717 261C719 266 721 268 726 268H800C866 268 918 320 918 386V762C918 827 866 876 800 876H213C148 876 102 827 102 762V386C102 320 148 268 213 268Z" stroke-width="2"/>
+  </g>
+  <g id="viewfinder">
+    <path fill="#f0f3f4" stroke="#1b3039" d="M441 180H583C590 180 595 185 595 192V258C595 265 590 270 583 270H441C434 270 429 265 429 258V192C429 185 434 180 441 180Z" stroke-width="2"/>
+  </g>
+  <g id="lens-outer-rim">
+    <path fill="url(#lens-rim-finish)" stroke="#1b3039" d="M759 575C759 709 649 818 512 818 375 818 265 709 265 575 265 440 375 331 512 331 649 331 759 440 759 575Z" stroke-width="2"/>
+    <path fill="#aeb8be" d="M748 575C748 704 642 809 512 809 382 809 276 704 276 575 276 445 382 340 512 340 642 340 748 445 748 575Z"/>
+    <path fill="url(#lens-face-finish)" d="M736 575C736 697 636 797 512 797 388 797 288 697 288 575 288 452 388 352 512 352 636 352 736 452 736 575Z"/>
+  </g>
+  <g id="lens-opening">
+    <path fill="url(#lens-center-finish)" stroke="#1b3039" d="M703 575C703 688 616 775 512 775 398 775 302 688 302 575 302 461 398 358 512 358 616 358 703 461 703 575Z" stroke-width="2"/>
+  </g>
+  <g id="lens-center-highlight">
+    <path fill="#f0f3f4" stroke="#1b3039" d="M638 575C638 645 581 700 512 700 441 700 384 645 384 575 384 504 441 448 512 448 581 448 638 504 638 575Z" stroke-width="2"/>
+  </g>
+</svg>

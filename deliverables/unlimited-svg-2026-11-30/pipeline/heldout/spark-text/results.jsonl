@@ -1,0 +1,6 @@
+{"name": "camera", "model": "Spark-X2.6-4B", "quant": "Q6_K", "tokens": 2326, "tok_s": 61.4, "total_s": 38.0, "svg_complete": true, "xml_valid": true}
+{"name": "leafcup", "model": "Spark-X2.6-4B", "quant": "Q6_K", "tokens": 2704, "tok_s": 59.6, "total_s": 45.5, "svg_complete": true, "xml_valid": true}
+{"name": "koi", "model": "Spark-X2.6-4B", "quant": "Q6_K", "tokens": 8379, "tok_s": 57.8, "total_s": 145.1, "svg_complete": true, "xml_valid": false}
+{"name": "radio", "model": "Spark-X2.6-4B", "quant": "Q6_K", "tokens": 3260, "tok_s": 59.6, "total_s": 54.8, "svg_complete": true, "xml_valid": true}
+{"name": "cell", "model": "Spark-X2.6-4B", "quant": "Q6_K", "tokens": 2225, "tok_s": 60.2, "total_s": 37.1, "svg_complete": true, "xml_valid": true}
+{"name": "skyline", "model": "Spark-X2.6-4B", "quant": "Q6_K", "tokens": 3830, "tok_s": 59.5, "total_s": 64.5, "svg_complete": true, "xml_valid": true}

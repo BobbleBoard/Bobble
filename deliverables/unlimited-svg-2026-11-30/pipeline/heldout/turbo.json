@@ -1,0 +1,32 @@
+[
+ {
+  "id": "camera",
+  "seed": 2004,
+  "prompt": "A camera icon. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "leafcup",
+  "seed": 2004,
+  "prompt": "A logo for a tea shop named \"LEAF & CUP\", with a tea cup and a leaf above the name. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "koi",
+  "seed": 2004,
+  "prompt": "A koi fish swimming among lily pads. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "radio",
+  "seed": 2004,
+  "prompt": "A vintage radio. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "cell",
+  "seed": 2004,
+  "prompt": "A simple diagram of a plant cell with the labels \"Nucleus\", \"Cell wall\" and \"Chloroplast\". Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ },
+ {
+  "id": "skyline",
+  "seed": 2004,
+  "prompt": "A city skyline at sunset. Minimal flat vector icon, like a clean logo mark: bold simple geometric shapes, a limited palette of four or five solid colours, crisp edges, no gradients, no shadows, no texture, plain white background."
+ }
+]

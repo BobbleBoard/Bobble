@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="handle-metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a8adaf"/>
+      <stop offset="1" stop-color="#969b9c"/>
+    </linearGradient>
+    <linearGradient id="case-fill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6b573b"/>
+      <stop offset="1" stop-color="#6b563b"/>
+    </linearGradient>
+    <linearGradient id="case-edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b4b34"/>
+      <stop offset="1" stop-color="#5b4932"/>
+    </linearGradient>
+    <linearGradient id="gold-light" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3dda0"/>
+      <stop offset="1" stop-color="#e9ce86"/>
+    </linearGradient>
+    <linearGradient id="dial-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#b9c0c3"/>
+      <stop offset="0.5" stop-color="#aeb5b8"/>
+      <stop offset="1" stop-color="#b9bec0"/>
+    </linearGradient>
+    <linearGradient id="dial-recess" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#302b25"/>
+      <stop offset="1" stop-color="#3b342c"/>
+    </linearGradient>
+    <linearGradient id="hub-light" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f1d58b"/>
+      <stop offset="1" stop-color="#f5d98e"/>
+    </linearGradient>
+  </defs>
+  <g id="background">
+    <path fill="#fcfefe" d="M0 0H1024V1024H0Z"/>
+  </g>
+  <g id="carrying-handle">
+    <path fill="url(#handle-metal)" stroke="#969b9d" d="M195 287V263C195 206 240 159 295 159H727C783 159 828 205 828 262V289H799V263C799 222 767 190 726 190H296C255 190 224 223 224 263V287Z" stroke-width="1"/>
+    <path fill="#858988" d="M207 282V263C207 212 246 171 296 171H726C776 171 816 211 816 262V283H799V263C799 222 767 190 726 190H296C255 190 224 223 224 263V282Z"/>
+  </g>
+  <g id="feet">
+    <path fill="#493722" d="M223 846H300V869H223Z"/>
+    <path fill="#493722" d="M724 846H801V869H724Z"/>
+  </g>
+  <g id="safe-body">
+    <path fill="url(#case-edge)" d="M230 276H794C847 276 889 319 889 372V762C889 815 847 857 794 857H230C177 857 135 815 135 762V372C135 319 177 276 230 276Z"/>
+    <path fill="url(#case-fill)" d="M230 276H794C847 276 889 318 889 371V758C889 811 847 855 794 855H230C177 855 135 812 135 759V371C135 318 177 276 230 276Z"/>
+  </g>
+  <g id="brushed-metal-bands" fill="#4d3b24">
+    <path d="M227 414H796Q801 414 801 418V423Q801 426 796 426H227Q222 426 222 422V418Q222 414 227 414Z"/>
+    <path d="M227 478H796Q801 478 801 482V487Q801 491 796 491H227Q222 491 222 487V482Q222 478 227 478Z"/>
+    <path d="M227 543H596L563 555H227Q222 555 222 551V547Q222 543 227 543Z"/>
+    <path d="M727 543H796Q801 543 801 547V551Q801 555 796 555H764Z"/>
+    <path d="M227 605H515Q518 605 516 609L513 617Q513 619 509 619H227Q222 619 222 615V609Q222 605 227 605Z"/>
+    <path d="M227 669H477Q480 669 479 673L477 681Q477 683 473 683H227Q222 683 222 679V673Q222 669 227 669Z"/>
+    <path d="M227 733H462Q465 733 465 737V743Q465 747 461 747H227Q222 747 222 743V737Q222 733 227 733Z"/>
+  </g>
+  <g id="bright-brass-inlays" fill="url(#gold-light)">
+    <path d="M236 381H787Q789 381 787 392H236Z"/>
+    <path d="M236 446H787V458H236Z"/>
+    <path d="M236 511H787V523H236Z"/>
+    <path d="M236 575H532L531 584H236Z"/>
+    <path d="M236 638H485L484 648H236Z"/>
+    <path d="M236 702H460V712H236Z"/>
+  </g>
+  <g id="dial-shadow">
+    <path fill="#5b4932" d="M795 685C795 761 734 824 666 824 596 824 538 762 538 686 538 612 596 553 666 553 735 553 795 612 795 685Z"/>
+  </g>
+  <g id="silver-dial-bezel">
+    <path fill="url(#dial-rim)" d="M795 679C795 750 737 807 666 807 595 807 538 750 538 679 538 608 595 552 666 552 737 552 795 608 795 679Z"/>
+    <path fill="#d0d4d5" opacity="0.3" d="M666 552C595 552 538 608 538 679 538 750 595 807 666 807 597 803 543 748 543 679 543 610 597 556 666 552Z"/>
+  </g>
+  <g id="recessed-dial-well">
+    <path fill="url(#dial-recess)" d="M776 681C776 740 727 788 668 788 608 788 559 740 559 681 559 621 608 572 668 572 727 572 776 621 776 681Z"/>
+    <path fill="#292620" opacity="0.3" d="M668 574C608 574 561 622 561 681 561 740 608 786 668 786 608 782 566 737 566 681 566 625 609 580 668 574Z"/>
+  </g>
+  <g id="brass-dial">
+    <path fill="url(#hub-light)" d="M743 681C743 722 709 755 668 755 626 755 592 722 592 681 592 639 626 605 668 605 709 605 743 639 743 681Z"/>
+    <path fill="#e5c77e" opacity="0.5" d="M668 605C709 605 743 639 743 681 743 722 709 755 668 755 708 752 739 720 739 681 739 641 708 609 668 605Z"/>
+  </g>
+  <g id="dial-reflections">
+    <path fill="#fff4c8" opacity="0.7" d="M701 637C705 634 711 636 712 640 713 644 709 648 705 648 701 648 698 644 699 641Z"/>
+    <path fill="#fff4c8" opacity="0.7" d="M727 676C730 674 734 677 735 681 736 684 733 687 730 686 727 685 725 680 727 676Z"/>
+  </g>
+  <g id="central-hub">
+    <path fill="#c5a96c" opacity="0.6" d="M708 681C708 699 693 716 669 716 652 716 639 703 639 686 639 669 652 656 669 656 689 656 708 665 708 681Z"/>
+    <path fill="#493722" d="M694 680C694 695 682 706 668 706 653 706 641 695 641 680 641 665 653 653 668 653 682 653 694 665 694 680Z"/>
+  </g>
+  <g id="handle-junction-shadow">
+    <path fill="#5b4b34" d="M795 681C795 750 737 807 666 807 596 807 538 750 538 681 538 612 596 552 666 552 737 552 795 608 795 681ZM776 681C776 621 727 572 668 572 608 572 559 621 559 681 559 740 608 788 668 788 727 788 776 740 776 681Z" fill-rule="evenodd"/>
+  </g>
+  <g id="brass-actuator-arm">
+    <path fill="#b99a60" d="M596 613C600 611 605 620 611 624L652 659 643 673 605 634C601 629 596 621 596 613Z"/>
+    <path fill="#d0b17a" d="M596 613C600 611 605 620 611 624L652 659 648 664 607 629C602 625 598 619 596 613Z"/>
+    <path fill="#a98b58" d="M605 634 643 673 648 664 611 629Z"/>
+  </g>
+  <g id="lever-handle">
+    <path fill="#b99a60" d="M691 641 713 594C715 590 718 589 721 591 723 592 722 595 720 599L697 643Z"/>
+    <path fill="#d0b17a" d="M691 641 713 594C715 590 718 589 720 591L695 642Z"/>
+  </g>
+</svg>

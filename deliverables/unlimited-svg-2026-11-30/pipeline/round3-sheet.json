@@ -1,0 +1,62 @@
+[
+ {
+  "id": "cactus-B",
+  "colours95": 12,
+  "white": 0.77
+ },
+ {
+  "id": "cactus-F",
+  "colours95": 12,
+  "white": 0.77
+ },
+ {
+  "id": "cactus-G",
+  "colours95": 10,
+  "white": 0.77
+ },
+ {
+  "id": "cabin-B",
+  "colours95": 13,
+  "white": 0.8
+ },
+ {
+  "id": "cabin-F",
+  "colours95": 19,
+  "white": 0.76
+ },
+ {
+  "id": "cabin-G",
+  "colours95": 14,
+  "white": 0.8
+ },
+ {
+  "id": "helmet-B",
+  "colours95": 32,
+  "white": 0.68
+ },
+ {
+  "id": "helmet-F",
+  "colours95": 44,
+  "white": 0.64
+ },
+ {
+  "id": "helmet-G",
+  "colours95": 20,
+  "white": 0.73
+ },
+ {
+  "id": "honey-B",
+  "colours95": 35,
+  "white": 0.43
+ },
+ {
+  "id": "honey-F",
+  "colours95": 53,
+  "white": 0.42
+ },
+ {
+  "id": "honey-G",
+  "colours95": 45,
+  "white": 0.43
+ }
+]

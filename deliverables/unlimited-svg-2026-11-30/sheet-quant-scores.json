@@ -1,0 +1,83 @@
+[
+ {
+  "picture": "logo-beanthere",
+  "column": "q8",
+  "ssim": 0.932,
+  "mean_err": 6.3,
+  "tokens": 721,
+  "seconds": 5.7,
+  "stop": "eos"
+ },
+ {
+  "picture": "logo-beanthere",
+  "column": "bf16g",
+  "ssim": 0.94,
+  "mean_err": 5.5,
+  "tokens": 721,
+  "seconds": 6.8,
+  "stop": "eos"
+ },
+ {
+  "picture": "logo-beanthere",
+  "column": "bf16",
+  "ssim": 0.975,
+  "mean_err": 3.4,
+  "tokens": 864,
+  "seconds": 125.1,
+  "stop": "eos"
+ },
+ {
+  "picture": "logo-alpine",
+  "column": "q8",
+  "ssim": 0.902,
+  "mean_err": 11.7,
+  "tokens": 1759,
+  "seconds": 9.5,
+  "stop": "eos"
+ },
+ {
+  "picture": "logo-alpine",
+  "column": "bf16g",
+  "ssim": 0.847,
+  "mean_err": 24.6,
+  "tokens": 1714,
+  "seconds": 12.1,
+  "stop": "eos"
+ },
+ {
+  "picture": "logo-alpine",
+  "column": "bf16",
+  "ssim": 0.972,
+  "mean_err": 2.0,
+  "tokens": 1612,
+  "seconds": 313.1,
+  "stop": "eos"
+ },
+ {
+  "picture": "diagram-chart",
+  "column": "q8",
+  "ssim": 0.892,
+  "mean_err": 12.7,
+  "tokens": 655,
+  "seconds": 5.2,
+  "stop": "eos"
+ },
+ {
+  "picture": "diagram-chart",
+  "column": "bf16g",
+  "ssim": 0.894,
+  "mean_err": 11.7,
+  "tokens": 655,
+  "seconds": 6.3,
+  "stop": "eos"
+ },
+ {
+  "picture": "diagram-chart",
+  "column": "bf16",
+  "ssim": 0.932,
+  "mean_err": 5.0,
+  "tokens": 893,
+  "seconds": 139.7,
+  "stop": "eos"
+ }
+]

@@ -1,0 +1,5 @@
+{"inputs": "inputs", "rows": ["icon-apple","icon-gear","logo-beanthere","logo-alpine","diagram-fig31","diagram-chart","photo-mug","photo-sneaker","organic-catmoon","organic-fox"], "per_sheet": 5, "out": "sheet-view2048",
+ "columns": [
+  {"key": "v2048", "label": "U-SVG Q8_0, 2048 view\npatched llama.cpp", "renders": "renders/usvg-gguf-view2048", "results": ["runs/usvg-gguf-view2048/results.jsonl"]},
+  {"key": "tiled", "label": "U-SVG Q8_0, tiled\nstock llama.cpp b10603", "renders": "renders/usvg-gguf", "results": ["runs/usvg-gguf/results.jsonl"]},
+  {"key": "bf16", "label": "U-SVG BF16, 2048 view\nPyTorch (authors' path)", "renders": "renders/usvg-bf16", "missing_text": "not finished\n(memory)", "results": ["runs/usvg/results.jsonl", "runs/usvg-seg/summary.jsonl"]}]}

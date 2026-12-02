@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g id="background">
+    <path fill="#fff" d="M0 128H1024V896H0Z"/>
+  </g>
+  <g id="bars" fill="#4285f4">
+    <path d="M136 523H250V813H136Z"/>
+    <path d="M279 487H393V813H279Z"/>
+    <path d="M421 426H536V813H421Z"/>
+    <path d="M564 450H678V813H564Z"/>
+    <path d="M707 353H821V813H707Z"/>
+    <path d="M849 255H963V813H849Z"/>
+  </g>
+  <g id="axes" fill="#000">
+    <path d="M95 182H96V816H1006V817H95Z"/>
+    <path d="M89 207H95V208H89ZM89 328H95V329H89ZM89 450H95V451H89ZM89 572H95V573H89ZM89 694H95V695H89ZM89 816H95V817H89Z"/>
+    <path d="M193 817H194V822H193ZM336 817H337V822H336ZM479 817H480V822H479ZM621 817H622V822H621ZM764 817H765V822H764ZM906 817H907V822H906Z"/>
+  </g>
+  <g id="tick-labels" fill="#000" font-family="Arial, Helvetica, sans-serif" font-size="18">
+    <g text-anchor="end">
+      <text x="82" y="213" data-ocr="250">250</text>
+      <text x="82" y="335" data-ocr="200">200</text>
+      <text x="82" y="457" data-ocr="150">150</text>
+      <text x="82" y="579" data-ocr="100">100</text>
+      <text x="82" y="701" data-ocr="50">50</text>
+      <text x="82" y="823" data-ocr="0">0</text>
+    </g>
+    <g text-anchor="middle">
+      <text x="193" y="512" data-ocr="120">120</text>
+      <text x="336" y="477" data-ocr="135">135</text>
+      <text x="479" y="416" data-ocr="160">160</text>
+      <text x="622" y="441" data-ocr="150">150</text>
+      <text x="764" y="343" data-ocr="190">190</text>
+      <text x="906" y="246" data-ocr="230">230</text>
+    </g>
+    <g text-anchor="middle" font-size="19">
+      <text x="193" y="843" data-ocr="Jan">Jan</text>
+      <text x="336" y="843" data-ocr="Feb">Feb</text>
+      <text x="479" y="843" data-ocr="Mar">Mar</text>
+      <text x="622" y="843" data-ocr="Apr">Apr</text>
+      <text x="764" y="843" data-ocr="May">May</text>
+      <text x="906" y="843" data-ocr="Jun">Jun</text>
+    </g>
+  </g>
+  <g id="chart-title" fill="#000" font-family="Arial, Helvetica, sans-serif" font-size="16">
+    <text x="555" y="171" text-anchor="middle" font-size="33" data-ocr="Monthly visitors">Monthly visitors</text>
+  </g>
+  <g id="axis-labels" fill="#000" font-family="Arial, Helvetica, sans-serif" font-size="24" text-anchor="middle">
+    <text x="550" y="871" data-ocr="Month">Month</text>
+    <text data-ocr="Visitors (thousands)" y="128" transform="rotate(-90 203 292)">Visitors (thousands)</text>
+  </g>
+</svg>

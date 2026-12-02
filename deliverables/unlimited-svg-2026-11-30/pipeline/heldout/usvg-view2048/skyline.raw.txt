@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="distantFacade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6c8d9e"/>
+      <stop offset="1" stop-color="#6b8b9c"/>
+    </linearGradient>
+    <linearGradient id="slopingFacade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6b8c9d"/>
+      <stop offset="1" stop-color="#6d8d9e"/>
+    </linearGradient>
+    <linearGradient id="spireFacade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b7c8e"/>
+      <stop offset="1" stop-color="#527183"/>
+    </linearGradient>
+  </defs>
+  <g id="background">
+    <path fill="#fafffd" d="M0 0H1024V1024H0Z"/>
+  </g>
+  <g id="rear-towers">
+    <path fill="url(#distantFacade)" d="M409 386 449 371V354L478 341 567 339V454L609 463V852H409Z"/>
+    <path fill="#55788b" d="M409 386 449 371 465 402V452L409 454Z"/>
+    <path fill="#6b8c9d" d="M449 354 478 341V452H465V402L449 371Z"/>
+    <path fill="#6b8c9d" d="M546 339 567 339V454L546 451Z"/>
+  </g>
+  <g id="left-observation-tower">
+    <path fill="#6b8c9d" d="M266 510H341V531H347V852H260V531H266Z"/>
+    <path fill="#6b8c9d" d="M266 510H341V531H266Z"/>
+    <path fill="#5b7c8e" d="M260 531H347V535H260Z"/>
+    <path fill="#304858" d="M261 510 282 481 289 477C292 475 293 472 294 467 295 462 298 458 302 455L303 406C303 403 306 403 306 406L307 455C312 459 314 463 315 469 316 474 318 477 322 478L327 482 347 509C348 511 347 512 345 512H263C261 512 260 511 261 510Z"/>
+    <path fill="#5b7c8e" d="M281 481 289 477 292 477 287 481ZM317 477 322 478 327 482 321 480Z"/>
+  </g>
+  <g id="right-turret-building">
+    <path fill="#55788b" d="M678 495 720 446 756 491V497H760V512H765V535H777V852H667V511H678Z"/>
+    <path fill="#4e6f82" d="M678 495 720 446 756 491V497H678Z"/>
+    <path fill="#5b7c8e" d="M678 497H760V512H678Z"/>
+    <path fill="#4f7184" d="M667 511H765V535H777V852H667Z"/>
+    <path fill="#55788b" d="M667 511H765V535H777V852H667Z"/>
+    <path fill="#4f7184" d="M727 535H777V852H700V636C711 614 716 594 720 573 722 558 725 545 727 535Z"/>
+    <path fill="#55788b" d="M667 511H765V535H727C722 555 720 574 715 593 711 610 706 625 700 636L667 625Z"/>
+  </g>
+  <g id="central-stepped-tower">
+    <path fill="url(#slopingFacade)" d="M401 452 478 450 546 451 609 463V852H401Z"/>
+    <path fill="#304858" d="M380 559H401V852H379Z"/>
+    <path fill="#304858" d="M560 571 605 563V852H560Z"/>
+    <path fill="#4e6e80" d="M605 563H642V852H605Z"/>
+    <path fill="#304858" d="M626 658 642 654V852H626Z"/>
+    <path fill="#4e6e80" d="M642 654H684V852H642Z"/>
+  </g>
+  <g id="central-spire">
+    <path fill="#304858" d="M510 171C510 169 514 169 514 171V230L516 269 527 267V284L546 284V852H478V287L496 285V269L508 269 509 230Z"/>
+    <path fill="#2b4353" d="M478 287 481 286V852H478Z"/>
+  </g>
+  <g id="foreground-left-buildings">
+    <path fill="#304858" d="M193 755 238 755V668H306V852H193Z"/>
+    <path fill="#4e6e80" d="M306 710H379V852H306Z"/>
+    <path fill="#4e6e80" d="M309 710H374V731H309Z"/>
+    <path fill="#6b8c9d" d="M306 731H374V734H306Z"/>
+    <path fill="#4e6e80" d="M374 710H379V852H374Z"/>
+  </g>
+  <g id="foreground-right-buildings">
+    <path fill="#304858" d="M733 680 793 679V725H831V852H733Z"/>
+    <path fill="#4e6e80" d="M766 725H831V852H766Z"/>
+    <path fill="#4e6e80" d="M600 823H733V852H600Z"/>
+  </g>
+</svg>

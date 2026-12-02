@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="ground" x1=".35" y1="0" x2=".6" y2="1">
+      <stop stop-color="#998052"/>
+      <stop offset=".25" stop-color="#c6b68b"/>
+      <stop offset=".53" stop-color="#d7c9a5"/>
+      <stop offset=".8" stop-color="#d1bf96"/>
+      <stop offset="1" stop-color="#b49b6d"/>
+    </linearGradient>
+    <radialGradient id="ambient" cx=".12" cy=".57" r=".86">
+      <stop stop-color="#f2e7c9" stop-opacity=".6"/>
+      <stop offset=".65" stop-color="#d8c99e" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#6e542d" stop-opacity=".2"/>
+    </radialGradient>
+    <linearGradient id="woodLight" x1="0" y1="1" x2=".6" y2="0">
+      <stop stop-color="#f5f0df" stop-opacity=".65"/>
+      <stop offset=".5" stop-color="#e9d9b3" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#b59b65" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grain" width="192" height="58" patternUnits="userSpaceOnUse" patternTransform="matrix(0.956304755963035 -0.292371704722737 0.292371704722737 0.956304755963035 0 0)" x="0" y="0">
+      <g fill="none" stroke-linecap="round">
+        <path d="M-16 3C32 1 66 6 114 3S174 2 208 4M-6 18C42 14 78 18 130 16S172 14 203 16M-16 34C34 30 82 34 138 31S184 32 206 30M-16 50C38 46 76 50 124 48S178 46 206 49" stroke="#826b44" stroke-width="1" opacity=".16"/>
+        <path d="M0 7 58 6M78 8 182 6M18 11 106 10M122

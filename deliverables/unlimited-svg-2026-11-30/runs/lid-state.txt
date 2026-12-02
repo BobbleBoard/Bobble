@@ -1,0 +1,2 @@
+lid at start: AppleClamshellState" = No
+lid at end: AppleClamshellState" = No
