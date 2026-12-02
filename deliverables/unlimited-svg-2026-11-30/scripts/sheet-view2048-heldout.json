@@ -1,0 +1,4 @@
+{"inputs": "pipeline/heldout/turbo", "rows": ["camera","leafcup","koi","radio","cell","skyline"], "per_sheet": 6, "out": "sheet-view2048-heldout",
+ "columns": [
+  {"key": "v2048", "label": "Turbo -> U-SVG, 2048 view\npatched llama.cpp", "renders": "pipeline/heldout/renders/usvg-view2048", "results": ["pipeline/heldout/usvg-view2048/results.jsonl"]},
+  {"key": "tiled", "label": "Turbo -> U-SVG, tiled\nstock llama.cpp b10603", "renders": "pipeline/heldout/renders/usvg", "results": ["pipeline/heldout/usvg/results-labelled.jsonl"]}]}

@@ -1,0 +1,110 @@
+[
+ {
+  "picture": "camera",
+  "column": "v2048",
+  "ssim": 0.977,
+  "mean_err": 2.0,
+  "tokens": 833,
+  "seconds": 12.6,
+  "stop": "eos"
+ },
+ {
+  "picture": "camera",
+  "column": "tiled",
+  "ssim": 0.916,
+  "mean_err": 7.6,
+  "tokens": 920,
+  "seconds": 6.2,
+  "stop": "eos"
+ },
+ {
+  "picture": "leafcup",
+  "column": "v2048",
+  "ssim": 0.984,
+  "mean_err": 3.0,
+  "tokens": 1054,
+  "seconds": 13.4,
+  "stop": "eos"
+ },
+ {
+  "picture": "leafcup",
+  "column": "tiled",
+  "ssim": 0.887,
+  "mean_err": 16.6,
+  "tokens": 1002,
+  "seconds": 7.1,
+  "stop": "eos"
+ },
+ {
+  "picture": "koi",
+  "column": "v2048",
+  "ssim": 0.959,
+  "mean_err": 4.8,
+  "tokens": 4896,
+  "seconds": 29.0,
+  "stop": "eos"
+ },
+ {
+  "picture": "koi",
+  "column": "tiled",
+  "ssim": 0.872,
+  "mean_err": 20.4,
+  "tokens": 30000,
+  "seconds": 219.1,
+  "stop": "limit; salvage"
+ },
+ {
+  "picture": "radio",
+  "column": "v2048",
+  "ssim": 0.959,
+  "mean_err": 3.5,
+  "tokens": 2372,
+  "seconds": 18.4,
+  "stop": "eos"
+ },
+ {
+  "picture": "radio",
+  "column": "tiled",
+  "ssim": 0.837,
+  "mean_err": 9.8,
+  "tokens": 3033,
+  "seconds": 15.5,
+  "stop": "eos"
+ },
+ {
+  "picture": "cell",
+  "column": "v2048",
+  "ssim": 0.906,
+  "mean_err": 6.3,
+  "tokens": 4291,
+  "seconds": 26.3,
+  "stop": "eos"
+ },
+ {
+  "picture": "cell",
+  "column": "tiled",
+  "ssim": 0.841,
+  "mean_err": 10.0,
+  "tokens": 4972,
+  "seconds": 24.6,
+  "stop": "eos"
+ },
+ {
+  "picture": "skyline",
+  "column": "v2048",
+  "ssim": 0.979,
+  "mean_err": 2.5,
+  "tokens": 1338,
+  "seconds": 14.4,
+  "stop": "eos"
+ },
+ {
+  "picture": "skyline",
+  "column": "tiled",
+  "ssim": 0.933,
+  "mean_err": 6.5,
+  "tokens": 1610,
+  "seconds": 9.5,
+  "stop": "eos"
+ }
+]

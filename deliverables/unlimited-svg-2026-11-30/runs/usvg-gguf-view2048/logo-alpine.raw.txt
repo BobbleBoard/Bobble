@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g id="background">
+    <path fill="#ffffff" d="M0 0H1024V1024H0Z"/>
+  </g>
+  <g id="mountain-emblem">
+    <path fill="#207060" d="M512 128C653 128 768 241 768 384 768 427 755 468 734 502L576 269 512 397 448 307 307 525H726C679 595 600 640 512 640 374 640 256 527 256 384 256 241 374 128 512 128Z"/>
+  </g>
+  <g id="snowcap">
+    <path fill="#c9dbd5" d="M576 269 611 327 586 318 566 343 548 326Z"/>
+  </g>
+  <g id="alpha-wordmark" fill="#193449">
+    <path fill-rule="evenodd" d="M75 794 109 694H133L168 794H146L139 773H102L95 794ZM108 756H133L121 717Z"/>
+    <path d="M191 694H212V776H261V794H191Z"/>
+    <path fill-rule="evenodd" d="M286 694H327C351 694 362 705 362 726 362 747 351 758 327 758H307V794H286ZM307 712V740H325C336 740 341 736 341 726 341 716 336 712 325 712Z"/>
+    <path d="M387 694H407V794H387Z"/>
+    <path d="M436 694H458L498 764V694H517V794H496L456 723V794H436Z"/>
+    <path d="M548 694H620V712H568V733H616V750H568V776H623V794H548Z"/>
+  </g>
+  <g id="company-suffix" fill="#193449">
+    <path d="M783 727H762C759 715 752 710 740 710 723 710 715 723 715 745 715 767 723 779 740 779 752 779 759 773 762 760H783C779 783 764 797 740 797 711 797 694 777 694 745 694 713 711 692 740 692 764 692 779 705 783 727Z"/>
+    <path fill-rule="evenodd" d="M852 691C882 691 900 711 900 744 900 777 882 797 852 797 822 797 804 777 804 744 804 711 822 691 852 691ZM852 709C834 709 825 722 825 744 825 767 834 779 852 779 870 779 879 767 879 744 879 722 870 709 852 709Z"/>
+    <path d="M924 774H945V794H924Z"/>
+  </g>
+  <g id="tagline" fill="#566572" font-size="16">
+    <text x="150" y="895" font-family="Arial, Helvetica, sans-serif" font-size="56" font-weight="400" letter-spacing="10" textLength="725" lengthAdjust="spacingAndGlyphs" data-ocr="OUTDOORS SUPPLY">OUTDOORS SUPPLY</text>
+  </g>
+</svg>

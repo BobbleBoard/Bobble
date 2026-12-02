@@ -12,13 +12,18 @@
   - 265–285 tok/s on flat pictures and 205–245 on photos and illustrations; 5–38 s a picture.
   - Process footprint 3.5–5.9 GB, plus the ~4 GB of memory-mapped weights.
   - OmniSVG's job on the same pictures: 62–70 tok/s, 18–90 s.
-- **But llama.cpp prepares the picture differently from the authors, and it costs accuracy on fine detail.**
+- **Stock llama.cpp prepares the picture differently from the authors, and it costs accuracy on fine detail.**
   - b10603 gives 1,207 prompt tokens for the picture. That matches DeepSeek-OCR's tiled layout (3 × 3 tiles of 640 + a 1024 overview = 930 + 273 + 4 text). Unlimited-SVG was made for one untiled 2048 view (1,060).
-  - The GGUF build writes "BEAN TIIERE" and "OUTDOOR SUPPIY", breaks the Alpine circle, and draws the chart's bars at the wrong heights.
+  - The tiled build writes "BEAN TIIERE" and "OUTDOOR SUPPIY", breaks the Alpine circle, and draws the chart's bars at the wrong heights.
   - The BF16 GGUF makes the same mistakes and the PyTorch BF16 run makes none, so the cause is the image path, not the Q8_0 quant. See `sheet-quant-1.png`.
+- **Patched llama.cpp fixes it (2026-12-01/02).** `scripts/llama-deepseekocr-global-view.patch` lets a DeepSeek-OCR projector name a single global view, and computes global attention in bands of rows. See "The patched 2048 view" below.
+  - With the patch, Q8_0 gets the authors' view (1,061 prompt tokens) and traces all 16 pictures right: 14 as written, and 2 after a one-token repair (the opening tag lost its `xmlns`).
+  - BEAN THERE is letter-perfect, the Alpine logo is whole (its subtitle gained an S), and the chart's bars sit at their labels.
+  - Each picture takes 11–39 s: a 9.6 s read of the 2048 view, then 224–292 tok/s. Footprint 3.6–4.3 GB plus the 3.9 GB mapped files.
+  - See `sheet-view2048-1.png`, `sheet-view2048-2.png` and `sheet-view2048-heldout-1.png`.
 - **Text → SVG through it (the pipeline the user asked for) works:** Qwen-Image 2.1 Turbo with the tuned style line, then Unlimited-SVG.
-  - On six held-out subjects, four came out clean: camera, radio, skyline, and a plant-cell diagram with its labels.
-  - One logo has a garbled "&", and the koi looped.
+  - With the 2048 view, all six held-out subjects trace right; the cell needs the one-token repair. The "&" and the koi's fish come back.
+  - On stock llama.cpp's tiles, four came out clean, one logo had a garbled "&", and the koi looped.
   - What ships for a bare text prompt today is much worse: OmniSVG's text mode failed all six; Spark 4B wrote the words but drew crudely. See `sheet-pipeline-1.png`.
 - **What it adds:** a tracing path for the `svg` command's `--image`, and a "draw a picture, then trace it" path for prompts that are pictures.
 - **What stays as it is:**
@@ -130,7 +135,48 @@ The app's `omniSvgPicture` flattens transparency onto white but leaves a near-wh
 - So the quant is not the problem: Q8_0 is the floor for a model under 4B, and it holds.
 - The gap is llama.cpp's DeepSeek-OCR image path. b10603's 1,207 prompt tokens fit the tiled "Gundam" layout, inferred from the count. The July llama.cpp source shows only 1024 and 1280 single views, with tiling as a TODO, so tiling arrived later.
 
-**To match the authors, mtmd's `deepseekocr` preprocessor needs one more mode:** a single 2048 global view, no tiles. One caution: at 2048 the SAM encoder's global layers attend over 16,384 patches. Their relative-position bias, if materialised in f32, is 12 heads × 16,384² ≈ 12.9 GB. The PyTorch port avoided that by computing it 1,024 query rows at a time; a ggml version would need the same. This is untested.
+**To match the authors, mtmd's `deepseekocr` preprocessor needs one more mode:** a single 2048 global view, no tiles. At 2048 the SAM encoder's global layers attend over 16,384 patches, and their relative-position bias, materialised in f32 as b10603 does, is 12 heads × 16,384² ≈ 12.9 GB. That is what the patch below handles.
+
+## The patched 2048 view (`scripts/llama-deepseekocr-global-view.patch`, against b10603)
+
+**The patch**, in three files of `tools/mtmd`:
+- **`clip.cpp`:** a DeepSeek-OCR projector may name its global view in `clip.vision.preproc_image_size` (an existing key; until now unused for this projector), and warmup runs at that size. `clip.vision.image_size` couldn't be reused: DeepSeek-OCR GGUFs carry 224 there, the CLIP tower's size.
+- **`mtmd-image.cpp`:** `preproc_max_tiles = 0` means the global view alone.
+- **`models/deepseekocr.cpp`:** a global layer over a view larger than 64 × 64 patches is computed in bands of query rows, about 512 MiB of mask each (5 rows of 128 at 2048). Attention rows are independent, so each band builds only its own rows of the decomposed relative-position mask; the outputs are joined along the token axis. Views up to 64 × 64, the 1024 overview and the tiles, keep the single pass.
+
+**The model's side** (`scripts/mmproj_global_view.py`): a copy of the mmproj with `preproc_image_size = 2048` and `preproc_min_tiles = preproc_max_tiles = 0`.
+
+**Checked:**
+- **No change for existing models:** the old projector through the patched build gives a byte-identical apple SVG (433 tokens, the tiled layout's 1,207 prompt tokens).
+- **The authors' layout:** with the new keys, 1,061 prompt tokens (1,057 image tokens + text).
+- **By eye, against the tiled build and the BF16 PyTorch reference** (`sheet-view2048-1/2.png`):
+
+| picture | 2048 view (patched) | tiled (stock) |
+|---|---|---|
+| apple, gear | exact / close | exact / good |
+| BEAN THERE | letter-perfect | "BEAN TIIERE" |
+| ALPINE CO. | circle and name right; "OUTDOORS SUPPLY" | circle broken, "SUPPIY" |
+| kinetic figure | all labels; hidden dashed edges dropped (as BF16) | the same |
+| bar chart | bars at their labels, months under them (better than the BF16 run) | bars at the wrong heights |
+| mug, sneaker | good; the sneaker's laces are back | good, no laces |
+| cat on moon, fox | near-exact (the fox after the xmlns repair) | near-exact |
+| held-out: camera, LEAF & CUP, koi, radio, cell, skyline | all right (the cell after the repair) | notch in the camera, "&" garbled, koi looped |
+
+**The one-token glitch:** the fox and the cell came back as `<svg" width=…` with the ` xmlns="http://www.w3.org/2000/svg` token missing. Everything after it is intact, and `<svg xmlns="http://www.w3.org/2000/svg"` restores it (`*.repaired.svg`). A runner should apply that repair. Neither tiled output had it.
+
+**Numbers** (Q8_0 + F16 mmproj, M5 Pro, lid open; `runs/lid-state.txt`):
+
+| | 2048 view (patched) | tiled (stock) |
+|---|---|---|
+| prompt tokens | 1,061 | 1,207 |
+| reading the picture | 9.6 s | 2.8–3.7 s |
+| decode | 224–292 tok/s | 205–285 tok/s |
+| per picture | 11–15 s flat, 25–39 s photos and illustrations | 5–10 s, 20–38 s |
+| footprint | 3.6–4.3 GB + 3.9 GB mapped | 3.5–5.9 GB + 3.9 GB mapped |
+
+**First launch of a self-built server compiles its Metal shaders: 723 s here, once.** After that, the server loads in under a second. A shipped build should carry the precompiled library, as the release binaries do.
+
+**A closed lid voids the timings.** The first full run, started with the lid shut, showed 11–15 minute "reads" and 898 s guard stalls: the Mac was asleep between maintenance wakes. That run was stopped and redone with the lid open; its partial results are not used.
 
 ## Running it on the Mac
 
@@ -218,14 +264,12 @@ The same shape as OmniSVG, behind the `svg` command:
    - `--image` without `--edit` or `--figure` → Unlimited-SVG when installed;
    - a figure picture → Unlimited-SVG too (it kept every label of the figure and the chart), with VFIG still answering edits and figure-as-code;
    - a prompt alone → keep OmniSVG / the chat model, or, opt-in, the pipeline: `generate_image` with line B, then trace (a ~40 s draw + 5–25 s).
-5. **Before shipping it as the default tracer:**
-   - add the single-2048-view mode to mtmd's DeepSeek-OCR preprocessor (the letter and bar-height slips);
-   - re-run this sheet.
+5. **Engine:** a llama.cpp build with `scripts/llama-deepseekocr-global-view.patch`, shipped with its precompiled Metal library. The app already keeps more than one llama.cpp build beside the pinned one. The hosted mmproj carries the three keys (`scripts/mmproj_global_view.py`). The patch is small enough to offer upstream.
 
 ## Follow-ups (not done here)
 
 - **OmniSVG:** snap near-white to white in `omniSvgPicture`. It fixed the apple and BEAN THERE here.
-- **mtmd's DeepSeek-OCR:** a single-2048-view mode, with a chunked or flash global attention at 128 × 128 patches. Then re-check BEAN THERE, ALPINE CO. and the chart against `renders/usvg-bf16/`.
+- **mtmd's DeepSeek-OCR:** done here as a patch (above). Still to do: offer it upstream, and build it with the Metal library embedded precompiled.
 - **The box:** speed numbers on the 3090 Ti, when Strata frees, with the authors' vLLM path. This also gives the CUDA BF16 reference for the photos and organic pictures that the MPS port couldn't finish.
 - **A low-memory MPS load,** if the 2048 reference is ever needed on the Mac again: build the model on meta and copy the safetensors in one tensor at a time. Test it on a quiet Mac with the guard running. The two-copy load and the direct-to-MPS `load_file` are both measured bad above. The box (CUDA, vLLM) is the better place for that reference.
 
@@ -237,6 +281,7 @@ The same shape as OmniSVG, behind the `svg` command:
 | photos and organic pictures traced (GGUF); OmniSVG and hand-written fail there | `sheet-trace-2.png` |
 | OmniSVG's empty canvases are the near-white ground | `sheet-trace-1/2.png`, "ground snapped to white" column; `renders/omni-whitened/` |
 | the GGUF slips are the image path, not the quant | `sheet-quant-1.png` |
+| the patched 2048 view fixes them | `sheet-view2048-1.png`, `sheet-view2048-2.png`, `sheet-view2048-heldout-1.png` |
 | style line B, round by round | `pipeline/round1-sheet.png`, `round2-sheet.png`, `round3-sheet.png` |
 | the held-out pipeline against what ships for text prompts | `sheet-pipeline-1.png` |
 
@@ -246,6 +291,7 @@ The same shape as OmniSVG, behind the `svg` command:
 - `runs/<engine>/` — every SVG, raw output and results row:
   - `usvg` and `usvg-seg`: PyTorch BF16;
   - `usvg-gguf`, `usvg-gguf-bf16`;
+  - `usvg-gguf-view2048`: the patched 2048 view (plus `pipeline/heldout/usvg-view2048/`; `*.repaired.svg` are the two one-token xmlns repairs);
   - `omni`, `omni-whitened`;
   - `hand` (plus `hand-salvaged`: unfinished SVGs closed for the eye, never counted);
   - `hand-greedy-stopped`.
@@ -255,6 +301,7 @@ The same shape as OmniSVG, behind the `svg` command:
   - `usvg_mps.py` + `usvg_seg.py` — the MPS port;
   - `usvg_llama.py` — the GGUF path;
   - `convert_gguf.sh` + `convert_wrap.py`;
+  - `llama-deepseekocr-global-view.patch` + `mmproj_global_view.py` — the 2048 view;
   - `omni_run.ts` — the app's OmniSVG job;
   - `handwritten.py`, `spark_text.py`;
   - `draw_pictures.py` — Turbo;

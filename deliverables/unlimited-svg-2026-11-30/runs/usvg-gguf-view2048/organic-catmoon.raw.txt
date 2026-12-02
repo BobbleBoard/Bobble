@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#032640"/>
+      <stop offset="1" stop-color="#032640"/>
+    </linearGradient>
+    <linearGradient id="moonGold" x1="0" y1="0" x2="1" y2="0.8">
+      <stop stop-color="#ffdf4b"/>
+      <stop offset="0.55" stop-color="#ffdc43"/>
+      <stop offset="1" stop-color="#f8c52b"/>
+    </linearGradient>
+    <linearGradient id="moonEdge" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#f8c52b"/>
+      <stop offset="1" stop-color="#e9a91b"/>
+    </linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="1" y2="0.7">
+      <stop stop-color="#fff9e2"/>
+      <stop offset="0.7" stop-color="#fff7dc"/>
+      <stop offset="1" stop-color="#f8edce"/>
+    </linearGradient>
+    <linearGradient id="ear" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#f6b77e"/>
+      <stop offset="1" stop-color="#f5c18b"/>
+    </linearGradient>
+    <path id="star" d="M0-15 4-5 15-4 7 3 9 14 0 8-9 14-7 3-15-4-4-5Z"/>
+    <path id="furMark" d="M0 0Q3 4 2 9" fill="none" stroke="#e9b82b" stroke-width="1" stroke-linecap="round"/>
+  </defs>
+  <g id="background">
+    <path fill="url(#night)" d="M0 0H1024V1024H0Z"/>
+  </g>
+  <g id="stars" fill="#ffdc43">
+    <use href="#star" transform="translate(253 303) scale(.85)"/>
+    <use href="#star" transform="translate(396 369) scale(1.5)"/>
+    <use href="#star" transform="translate(433 237) rotate(12) scale(.5)"/>
+    <use href="#star" transform="translate(625 387) rotate(12) scale(.48 .48)"/>
+    <circle cx="267" cy="479" r="5"/>
+    <circle cx="361" cy="488" r="5"/>
+    <circle cx="510" cy="366" r="5"/>
+  </g>
+  <g id="crescent-moon">
+    <path fill="url(#moonEdge)" d="M479 155C589 153 704 211 769 307 817 378 837 460 831 539 825 641 775 733 695 797 625 853 541 877 457 870 365 863 285 819 233 755 291 789 351 797 411 785 505 767 589 711 639 629 681 561 695 483 683 407 669 295 591 201 479 155Z"/>
+    <path fill="url(#moonGold)" d="M479 155C589 153 704 211 769 307 807 365 821 433 818 499 815 601 771 695 697 761 629 821 543 853 457 854 367 855 289 817 233 755 291 789 351 797 411 785 505 767 589 711 639 629 681 561 695 483 683 407 669 295 591 201 479 155Z"/>
+    <path d="M769 307C807 365 821 433 818 499 815 601 771 695 697 761 629 821 543 853 457 854" fill="none" stroke="#eeb72a" stroke-width="1" opacity=".65"/>
+  </g>
+  <g id="moon-surface" opacity=".24">
+    <use href="#furMark" transform="translate(607 214) rotate(-25) scale(.7)"/>
+    <use href="#furMark" transform="translate(653 279) rotate(-25) scale(.8 .8)"/>
+    <use href="#furMark" transform="translate(691 305) rotate(5)"/>
+    <use href="#furMark" transform="translate(723 299) rotate(10) scale(.8 .8)"/>
+    <use href="#furMark" transform="translate(687 359) rotate(-15) scale(1.2 1.2)"/>
+    <use href="#furMark" transform="translate(745 373) rotate(-15) scale(.8)"/>
+    <use href="#furMark" transform="translate(775 401) rotate(5) scale(1.2 1.2)"/>
+    <use href="#furMark" transform="translate(797 449) rotate(5) scale(1.4)"/>
+    <use href="#furMark" transform="translate(709 441) rotate(-20) scale(1.1)"/>
+    <use href="#furMark" transform="translate(721 449) rotate(10) scale(.8 .8)"/>
+    <use href="#furMark" transform="translate(719 495) rotate(-10) scale(1.3 1.3)"/>
+    <use href="#furMark" transform="translate(761 512) rotate(-15) scale(1.1)"/>
+    <use href="#furMark" transform="translate(793 519) rotate(-20) scale(1.1)"/>
+    <use href="#furMark" transform="translate(695 523) rotate(-15) scale(1.1)"/>
+    <use href="#furMark" transform="translate(707 559) rotate(55) scale(1.1 1.1)"/>
+    <use href="#furMark" transform="translate(743 561) rotate(5) scale(.8)"/>
+    <use href="#furMark" transform="translate(693 577) rotate(-15) scale(1.2 1.2)"/>
+    <use href="#furMark" transform="translate(703 581) rotate(5) scale(1.1 1.1)"/>
+    <use href="#furMark" transform="translate(757 583) rotate(45) scale(1.2 1.2)"/>
+    <use href="#furMark" transform="translate(763 637) rotate(10) scale(.8 .8)"/>
+    <use href="#furMark" transform="translate(667 645) rotate(10) scale(1.1)"/>
+    <use href="#furMark" transform="translate(647 677) rotate(5) scale(1.2 1.2)"/>
+    <use href="#furMark" transform="translate(654 687) rotate(15) scale(1.1)"/>
+    <use href="#furMark" transform="translate(719 687) rotate(10) scale(1.2)"/>
+    <use href="#furMark" transform="translate(727 669) rotate(45) scale(1.1 1.1)"/>
+    <use href="#furMark" transform="translate(689 721) rotate(65) scale(1.1)"/>
+    <use href="#furMark" transform="translate(601 755) rotate(30) scale(1.1)"/>
+    <use href="#furMark" transform="translate(619 783) rotate(45) scale(1.1 1.1)"/>
+    <use href="#furMark" transform="translate(527 767) rotate(20) scale(1.1)"/>
+    <use href="#furMark" transform="translate(489 789) rotate(-20) scale(1.1)"/>
+    <use href="#furMark" transform="translate(493 805) rotate(-20) scale(1.1)"/>
+    <use href="#furMark" transform="translate(557 811) rotate(55) scale(1.1 1.1)"/>
+    <use href="#furMark" transform="translate(379 824) rotate(-30) scale(1.1)"/>
+    <use href="#furMark" transform="translate(401 805) rotate(45) scale(.8 .8)"/>
+    <path d="M639 751 653 737M639 751 645 747M721 679 727 673M757 593 765 587M759 599 765 593M707 561 713 557M787 525 791 519M795 527 799 531M721 505 723 511M779 463 783 467M799 455 799 465M691 367 693 373M689 313 691 317M723 301 725 307M721 347 725 349M727 347 729 351M657 281 659 285M605 215 609 219" fill="none" stroke="#e8b72a" stroke-width="1" stroke-linecap="round"/>
+  </g>
+  <g id="cat-tail">
+    <path d="M413 719C389 721 371 711 361 693 351 675 353 655 349 635 345 613 335 595 319 587 309 582 297 581 290 586 283 591 287 599 295 603 301 606 309 606 316 611 327 619 331 631 332 647 333 669 335 689 345 707 359 731 383 743 407 739 417 737 425 731 427 725Z" fill="url(#fur)" stroke="#263b4b" stroke-width="1" stroke-linejoin="round"/>
+  </g>
+  <g id="cat-body">
+    <path d="M515 537C511 553 507 565 493 573 483 579 469 583 457 591 433 607 417 633 409 661 403 681 404 701 409 721 411 733 419 743 431 746 443 749 457 745 469 747 479 749 491 749 499 747 507 747 517 747 521 743 525 739 521 733 515 731 519 719 523 705 527 691 533 707 537 723 543 733 547 740 555 740 561 737 567 737 573 735 577 731 583 729 585 725 582 720 580 716 575 713 569 713 565 695 565 673 567 653 569 633 577 615 579 595 581 575 575 555 573 537Z" fill="url(#fur)" stroke="#263b4b" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M573 543C575 561 581 579 577 599 575 615 567 631 565 649 563 671 565 695 569 713 575 713 580 716 582 720 585 725 583 729 577 731 573 735 567 737 561 737 567 731 567 725 563 717 555 699 549 677 549 657 549 645 551 633 553 623 557 609 565 597 569 583 573 569 573 555 573 543Z" fill="#e8d8b5"/>
+    <path d="M539 547C551 545 563 541 573 537L575 559C567 551 553 551 539 547Z" fill="#e8d8b5"/>
+    <path d="M457 741C469 735 483 731 493 731 501 731 507 735 507 741 507 745 503 747 499 747 491 749 479 749 469 747 465 745 461 743 457 741Z" fill="#fff7dc"/>
+    <path d="M493 731C501 731 507 735 507 741 507 745 503 747 499 747M503 731C511 731 517 735 517 741 517 745 513 747 509 746M511 731C519 731 523 735 521 741 521 743 519 745 517 745" fill="none" stroke="#263b4b" stroke-width="1" stroke-linecap="round"/>
+    <path d="M513 641C515 661 521 679 527 691M547 625C545 645 547 667 551 685 553 697 555 709 559 717 561 721 565 721 567 725 569 729 567 733 565 735M569 713C573 717 575 721 575 725 575 729 573 731 571 733M575 715C579 719 581 723 579 727M581 719C583 723 582 725 581 727" fill="none" stroke="#263b4b" stroke-width="1" stroke-linecap="round"/>
+    <path d="M463 653C473 647 487 651 495 660 505 671 507 685 501 701 496 715 487 725 469 733 483 729 495 729 501 735 505 739 505 743 503 745" fill="none" stroke="#263b4b" stroke-width="2" stroke-linecap="round"/>
+    <path d="M487 743Q490 745 489 747M493 741Q497 743 495 747" fill="none" stroke="#263b4b" stroke-width="1" stroke-linecap="round"/>
+  </g>
+  <g id="cat-head">
+    <path d="M493 497C489 485 485 469 486 457 486 451 489 451 493 453 503 458 513 465 523 472 531 467 541 465 551 465 557 451 563 439 569 434 571 433 573 435 574 439 579 451 582 465 585 477 591 487 594 497 592 507 591 521 583 533 572 539 561 545 547 547 535 545 519 543 505 535 498 523 494 515 493 505 493 497Z" fill="url(#fur)" stroke="#263b4b" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M491 457C499 461 509 469 515 475 505 479 499 487 495 495 492 483 489 469 491 457Z" fill="url(#ear)"/>
+    <path d="M557 465C561 455 566 445 570 440 574 449 577 461 579 473 572 467 565 465 557 465Z" fill="url(#ear)"/>
+    <path d="M491 457C489 467 491 481 495 491M557 465C561 455 566 445 570 440 574 449 577 461 579 473" fill="none" stroke="#fff9e5" stroke-width="2" stroke-linecap="round"/>
+    <path d="M495 495 499 487 503 485 501 481 507 481 505 477 511 477M559 465 565 463 563 467 571 465 569 469 577 469" fill="none" stroke="#fff9e5" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M519 497C522 493 527 493 530 497 533 500 533 503 529 505 525 508 520 507 518 504 517 502 517 499 519 497Z" fill="#06243b"/>
+    <path d="M559 487C562 484 567 484 569 487 572 490 571 494 567 496 564 498 559 498 557 495 556 493 557 489 559 487Z" fill="#06243b"/>
+    <path d="M521 497Q523 495 525 496M561 487Q563 485 565 486" fill="none" stroke="#31506a" stroke-width="1" stroke-linecap="round" opacity=".65"/>
+    <path d="M543 509C546 507 550 506 553 507 553 509 551 512 549 513 547 513 545 511 543 509Z" fill="#e9a16b" stroke="#263b4b" stroke-width="1"/>
+    <path d="M549 512 547 519C545 522 542 521 541 519M547 519C549 521 553 521 556 519" fill="none" stroke="#263b4b" stroke-width="1" stroke-linecap="round"/>
+    <path d="M543 509 547 509" fill="none" stroke="#fff9e5" stroke-width="1" stroke-linecap="round"/>
+  </g>
+  <g id="whiskers" fill="none" stroke-linecap="round">
+    <path d="M523 517C505 517 487 523 471 531M522 521C503 525 485 535 473 547M522 525C507 531 493 541 483 553M575 505C589 500 605 499 621 499M575 509C593 505 611 507 625 513M575 513C591 513 605 519 615 527M575 517C587 519 599 523 607 527" stroke="#e9e5d5" stroke-width="1" opacity=".85"/>
+    <path d="M523 519C505 521 489 527 477 533M522 523C505 529 493 537 485 545M575 507C591 503 607 501 621 501M575 511C591 509 607 511 619 515M575 515C589 517 601 521 611 525" stroke="#263b4b" stroke-width="1" opacity=".8"/>
+  </g>
+</svg>

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="camera-finish" x1="102" y1="150" x2="922" y2="876" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#223c46"/>
+      <stop offset="1" stop-color="#203740"/>
+    </linearGradient>
+    <linearGradient id="bezel-finish" x1="512" y1="330" x2="512" y2="818" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#b5bdc3"/>
+      <stop offset="1" stop-color="#aeb5ba"/>
+    </linearGradient>
+  </defs>
+  <g id="background">
+    <path fill="#faffff" d="M0 0H1024V1024H0Z"/>
+  </g>
+  <g id="camera-body">
+    <path fill="url(#camera-finish)" stroke="#1b3038" d="M358 150H666Q674 150 677 158L718 259Q720 265 726 265H805C871 265 921 316 921 383V762C921 827 872 876 806 876H217C151 876 103 828 103 763V383C103 317 153 266 218 266H299Q305 266 307 260L347 159Q350 150 358 150Z" stroke-width="1"/>
+  </g>
+  <g id="viewfinder">
+    <path fill="#f0f5f7" stroke="#1b3038" d="M441 182H584Q596 182 596 194V257Q596 270 584 270H441Q429 270 429 257V194Q429 182 441 182Z" stroke-width="1"/>
+  </g>
+  <g id="lens-mount">
+    <path fill="url(#bezel-finish)" stroke="#1b3038" d="M760 575C760 709 649 819 512 819 375 819 264 709 264 575 264 439 375 329 512 329 649 329 760 439 760 575Z" stroke-width="1"/>
+    <path fill="#aeb6bc" d="M748 575C748 703 642 808 512 808 382 808 276 703 276 575 276 445 382 340 512 340 642 340 748 445 748 575Z"/>
+    <path fill="#b9c0c5" d="M736 575C736 696 636 796 512 796 388 796 288 696 288 575 288 452 388 352 512 352 636 352 736 452 736 575Z"/>
+    <path fill="#aeb6bc" d="M723 575C723 689 630 782 512 782 394 782 301 689 301 575 301 460 394 367 512 367 630 367 723 460 723 575Z"/>
+  </g>
+  <g id="lens">
+    <path fill="url(#camera-finish)" stroke="#1b3038" d="M721 574C721 687 629 780 512 780 395 780 303 687 303 574 303 460 395 367 512 367 629 367 721 460 721 574Z" stroke-width="1"/>
+  </g>
+  <g id="lens-reflection">
+    <path fill="#f0f5f7" stroke="#1b3038" d="M639 574C639 644 582 701 512 701 442 701 385 644 385 574 385 504 442 447 512 447 582 447 639 504 639 574Z" stroke-width="1"/>
+  </g>
+</svg>
