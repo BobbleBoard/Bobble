@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { speakableText, speechChunks } from './read-aloud';
 
 describe('speakableText', () => {
@@ -67,5 +67,49 @@ describe('speechChunks', () => {
 
   it('starts a new piece at each paragraph', () => {
     expect(speechChunks('First.\n\nSecond.')).toEqual(['First.', 'Second.']);
+  });
+});
+
+describe('the speech engine', () => {
+  it('is not touched until a reply is read aloud', async () => {
+    vi.resetModules();
+    const cancel = vi.fn();
+    const speak = vi.fn();
+    let reads = 0;
+    const engine = { cancel, speak };
+    const g = globalThis as unknown as Record<string, unknown>;
+    const hadWindow = 'window' in g;
+    const oldWindow = g.window;
+    const win: Record<string, unknown> = {};
+    Object.defineProperty(win, 'speechSynthesis', {
+      configurable: true,
+      get: () => {
+        reads += 1;
+        return engine;
+      },
+    });
+    g.window = win;
+    g.SpeechSynthesisUtterance = class {
+      text: string;
+      constructor(text: string) {
+        this.text = text;
+      }
+    };
+    try {
+      const m = await import('./read-aloud');
+      expect(m.canReadAloud()).toBe(true);
+      m.stopReading();
+      expect(reads).toBe(0);
+      expect(cancel).not.toHaveBeenCalled();
+      m.toggleReadAloud('r1', 'Hello there.');
+      expect(reads).toBeGreaterThan(0);
+      expect(speak).toHaveBeenCalled();
+      m.stopReading();
+      expect(cancel).toHaveBeenCalled();
+    } finally {
+      if (hadWindow) g.window = oldWindow;
+      else delete g.window;
+      delete g.SpeechSynthesisUtterance;
+    }
   });
 });

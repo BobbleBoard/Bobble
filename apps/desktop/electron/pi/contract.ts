@@ -178,10 +178,15 @@ export type PiInvokeMap = {
   'pi:prefill': {
     request: {
       /** `[system, ...history, {role:'user', content: draft}]`, OpenAI-shaped,
-       * text only — byte-identical to the turn's prefix so the KV matches. */
+       * text only — byte-identical to the turn's prefix so the KV matches. With
+       * `base`, only the messages after the `base.keep` kept ones (prefill-delta.ts). */
       messages: Array<Record<string, unknown>>;
       /** The turn's tools, in render order (part of the prefix identity). */
       tools?: Array<{ name: string; description?: string; parameters?: unknown }>;
+      /** Names this prime, so the next one can begin with its messages. */
+      token?: string;
+      /** Begin with the first `keep` messages of the prime `token` (held by main). */
+      base?: { token: string; keep: number };
     };
     response: {
       success: boolean;
@@ -195,6 +200,8 @@ export type PiInvokeMap = {
       /** Refused, not tried: something else holds the model (prefill-busy.ts).
        * `pi:prefill-ready` follows when it is free. */
       busy?: boolean;
+      /** The `base` named is not held any more: send the whole messages. */
+      resend?: boolean;
       error?: string;
     };
   };

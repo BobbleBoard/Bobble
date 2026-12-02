@@ -19,6 +19,7 @@ import type { FsInvokeMap, FsTreeNode, SessionSummary } from './ipc-contract';
 import { activeProjectAlsoFolders, activeProjectFullAccess } from './project/project-main';
 import { sandboxBaseDir } from './sandbox';
 import { renderSessionMarkdown } from './session-export';
+import { type SessionScan, scanSessionFile } from './session-scan';
 import { createSessionTombstones } from './session-tombstones';
 import { parentOf, readChatParents } from './workspace/chat-parents';
 import { readChatWorkspaces, WORKSPACE_DIR } from './workspace/project-dir';
@@ -214,41 +215,54 @@ function normalizeCwd(p: string): string {
  *
  * The sidebar filtered on `displayTitle`, which is the first user message cut
  * to 80 characters — so the chat you remember by what was SAID in it was
- * exactly the one you could not find. This loop already reads every byte of
- * every session and keeps two fields; it now also collects the message text so
+ * exactly the one you could not find. The scan already reads every byte of
+ * every session and keeps a few fields; it also collects the message text so
  * a query can be matched against it. No index, no second pass over the disk.
  *
- * CACHED BY (path, mtime), because without it every keystroke re-reads every
- * session file on a synchronous main-process handler. An entry is invalidated
- * the moment the file is written, which is what an append does.
+ * CACHED BY (path, mtime, size), and a changed file is read ONLY FROM WHERE THE
+ * LAST SCAN STOPPED (session-scan.ts): the chat being talked in changes every
+ * turn, and the sidebar re-lists at every turn's start and end.
  */
 interface SessionCacheEntry {
   readonly mtimeMs: number;
+  readonly size: number;
+  readonly scan: SessionScan;
   readonly summary: SessionSummary;
-  /** Lowercased message text, for matching. Capped — see SEARCH_TEXT_CAP. */
-  readonly haystack: string;
+  /** The scan's text joined, built on the first query that needs it. */
+  haystack?: string;
 }
 
-/**
- * How much of a conversation is searchable.
+/*
+ * EVERY CHAT STAYS CACHED; only the text kept for search is bounded.
  *
- * A long corp run can be megabytes, and holding all of it for every session
- * would trade a disk read for a memory leak. 256 KB is far past any hand-typed
- * conversation and bounds the cache at a few tens of MB across a large history.
+ * The cap was 400 chats, and a listing walks the files in the same order every
+ * time: with more chats than that (the user had 419), each insert evicted the next
+ * file the listing was about to read, so EVERY listing missed on EVERY file and read
+ * and parsed the whole history again — MEASURED in their stall log, a 1.3 s
+ * `fs:list-sessions` at launch. A summary is a few hundred bytes and the search text
+ * of all 419 chats was 2.5 MB, so the bound is on that text (oldest-inserted dropped
+ * past it), and a listing forgets the chats whose files are gone.
  */
-const SEARCH_TEXT_CAP = 256 * 1024;
-
-/** Sessions kept in the cache. Oldest-inserted is dropped past this. */
-const SESSION_CACHE_MAX = 400;
+const SESSION_CACHE_TEXT_MAX = 64 * 1024 * 1024;
 
 const sessionCache = new Map<string, SessionCacheEntry>();
+let sessionCacheText = 0;
+
+function uncacheSession(file: string): void {
+  const was = sessionCache.get(file);
+  if (was === undefined) return;
+  sessionCacheText -= was.scan.searchableLength;
+  sessionCache.delete(file);
+}
 
 function cacheSession(file: string, entry: SessionCacheEntry): void {
-  sessionCache.delete(file);
+  uncacheSession(file);
   sessionCache.set(file, entry);
-  if (sessionCache.size > SESSION_CACHE_MAX) {
+  sessionCacheText += entry.scan.searchableLength;
+  while (sessionCacheText > SESSION_CACHE_TEXT_MAX && sessionCache.size > 1) {
     const oldest = sessionCache.keys().next();
-    if (!oldest.done) sessionCache.delete(oldest.value);
+    if (oldest.done) break;
+    uncacheSession(oldest.value);
   }
 }
 
@@ -262,109 +276,40 @@ export function excerptAround(haystack: string, original: string, needle: string
   return `${start > 0 ? '…' : ''}${body}${end < original.length ? '…' : ''}`;
 }
 
-function readSessionSummary(file: string): SessionSummary | null {
-  const st = statSafe(file);
-  if (st === null) return null;
-  const cached = sessionCache.get(file);
-  if (cached !== undefined && cached.mtimeMs === st.mtimeMs) return { ...cached.summary };
-  const txt = safeRead(file);
-  if (txt === null) return null;
-  return summarizeSession(file, st, txt);
-}
-
 /**
- * THE FIRST LISTING, READ WITHOUT HOLDING MAIN (the user, 2026-10-22: "opening
- * the app causes some initial unresponsiveness"). The summaries are cached by
- * mtime, so only the first `fs:list-sessions` after launch reads every file —
- * MEASURED 128 ms of synchronous reading and parsing for 394 chats (35 MB),
- * during which no other IPC was answered. This fills the cache first, one file
- * at a time with a yield between, so other requests get through; the listing
- * that follows is all cache hits. One warm-up at a time.
+ * A CHAT'S SUMMARY, BROUGHT UP TO DATE WITHOUT HOLDING MAIN.
+ *
+ * The user, 2026-10-22: "opening the app causes some initial unresponsiveness".
+ * The first listing reads every file; later ones read only what was appended to
+ * the files that changed. One scan per file at a time: a listing that overlaps
+ * another waits for the scan already running rather than racing it.
  */
-let warming: Promise<void> | null = null;
-function warmSessionCache(): Promise<void> {
-  if (warming !== null) return warming;
-  warming = (async () => {
-    for (const p of listDir(SESSIONS_DIR)) {
-      const dir = path.join(SESSIONS_DIR, p);
-      if (statSafe(dir)?.isDirectory() !== true) continue;
-      for (const f of listDir(dir)) {
-        if (!f.endsWith('.jsonl')) continue;
-        const file = path.join(dir, f);
-        const st = statSafe(file);
-        if (st === null || sessionCache.get(file)?.mtimeMs === st.mtimeMs) continue;
-        try {
-          summarizeSession(file, st, await fs.promises.readFile(file, 'utf8'));
-        } catch {
-          /* unreadable: the listing's own read decides */
-        }
-        await new Promise<void>((r) => setImmediate(r));
-      }
-    }
-  })().finally(() => {
-    warming = null;
-  });
-  return warming;
+const scanning = new Map<string, Promise<SessionCacheEntry | null>>();
+function refreshSession(file: string, st: fs.Stats): Promise<SessionCacheEntry | null> {
+  const cached = sessionCache.get(file);
+  if (cached !== undefined && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+    return Promise.resolve(cached);
+  }
+  const running = scanning.get(file);
+  if (running !== undefined) return running;
+  const started = (async () => {
+    const scan = await scanSessionFile(file, cached?.scan ?? null);
+    const entry: SessionCacheEntry = {
+      mtimeMs: st.mtimeMs,
+      size: st.size,
+      scan,
+      summary: summaryOf(file, st, scan),
+    };
+    cacheSession(file, entry);
+    return entry;
+  })()
+    .catch(() => null)
+    .finally(() => scanning.delete(file));
+  scanning.set(file, started);
+  return started;
 }
 
-function summarizeSession(file: string, st: fs.Stats, txt: string): SessionSummary {
-  let id = '';
-  let cwd = '';
-  let startedAt = '';
-  let parentSession: string | null = null;
-  let messageCount = 0;
-  let firstUserText: string | null = null;
-  const searchable: string[] = [];
-  let searchableLength = 0;
-  const collect = (value: unknown): void => {
-    if (typeof value !== 'string' || value === '' || searchableLength >= SEARCH_TEXT_CAP) return;
-    searchable.push(value);
-    searchableLength += value.length + 1;
-  };
-
-  for (const line of txt.split('\n')) {
-    if (!line) continue;
-    let obj: Record<string, unknown>;
-    try {
-      obj = JSON.parse(line) as Record<string, unknown>;
-    } catch {
-      continue;
-    }
-    if (obj.type === 'session') {
-      id = typeof obj.id === 'string' ? obj.id : '';
-      cwd = typeof obj.cwd === 'string' ? obj.cwd : '';
-      startedAt = typeof obj.timestamp === 'string' ? obj.timestamp : '';
-      parentSession = typeof obj.parentSession === 'string' ? obj.parentSession : null;
-      continue;
-    }
-    // Newer sessions wrap messages: { type: 'message', message: { role, content } }.
-    const msg = (obj.type === 'message' && obj.message !== undefined ? obj.message : obj) as Record<
-      string,
-      unknown
-    >;
-    const role = (msg.role ?? obj.role) as string | undefined;
-    if (role !== 'user' && role !== 'assistant') continue;
-    messageCount++;
-    const content = msg.content ?? obj.content;
-    // Both sides are searchable — half the value is finding a chat by something
-    // the ASSISTANT said, which no title could ever carry.
-    if (typeof content === 'string') collect(content);
-    else if (Array.isArray(content)) {
-      for (const part of content) {
-        if ((part as { type?: string })?.type === 'text') collect((part as { text?: string }).text);
-      }
-    }
-    if (role === 'user' && firstUserText === null) {
-      if (typeof content === 'string') firstUserText = content;
-      else if (Array.isArray(content)) {
-        const first = content.find((x) => (x as { type?: string })?.type === 'text') as
-          | { text?: string }
-          | undefined;
-        if (typeof first?.text === 'string') firstUserText = first.text;
-      }
-    }
-  }
-
+function summaryOf(file: string, st: fs.Stats, scan: SessionScan): SessionSummary {
   /*
    * A CHAT IS NAMED BY WHAT WAS TYPED, NOT BY WHAT WAS ATTACHED.
    *
@@ -379,41 +324,41 @@ function summarizeSession(file: string, st: fs.Stats, txt: string): SessionSumma
    * hand is how a title drifts from its bubble, so this runs the renderer's own
    * parser — attached-files.ts is plain TypeScript, no DOM, no React.
    */
+  const firstUserText = scan.firstUserText;
   const title = firstUserText
     ? messageSummary(firstUserText).slice(0, 80).replace(/\s+/g, ' ').trim() || 'Untitled session'
     : 'Untitled session';
-
-  const summary: SessionSummary = {
+  return {
     file,
-    id,
-    cwd,
-    cwdLabel: cwd.replace(HOME, '~'),
-    startedAt: startedAt || st.birthtime.toISOString(),
+    id: scan.id,
+    cwd: scan.cwd,
+    cwdLabel: scan.cwd.replace(HOME, '~'),
+    startedAt: scan.startedAt || st.birthtime.toISOString(),
     modifiedAt: st.mtime.toISOString(),
-    messageCount,
+    messageCount: scan.messageCount,
     firstUserText,
     title,
-    parentSession,
+    parentSession: scan.parentSession,
     // Filled in by `keepChainTips`, which is the only place that knows.
     supersedes: [],
   };
-  cacheSession(file, {
-    mtimeMs: st.mtimeMs,
-    summary,
-    haystack: searchable.join('\n'),
-  });
-  return { ...summary };
 }
 
-/** The searchable body for a session, reading (and caching) it if needed. */
-function sessionHaystack(file: string): string {
-  const cached = sessionCache.get(file);
-  if (cached !== undefined) return cached.haystack;
-  readSessionSummary(file);
-  return sessionCache.get(file)?.haystack ?? '';
+/** The searchable body for a session (from its cached scan). */
+function sessionHaystack(entry: SessionCacheEntry): string {
+  entry.haystack ??= entry.scan.searchable.join('\n');
+  return entry.haystack;
 }
 
-function listAllSessions(filterCwd?: string, query?: string): SessionSummary[] {
+async function listDirAsync(dir: string): Promise<string[]> {
+  try {
+    return await fs.promises.readdir(dir);
+  } catch {
+    return [];
+  }
+}
+
+async function listAllSessions(filterCwd?: string, query?: string): Promise<SessionSummary[]> {
   const needle = (query ?? '').trim().toLowerCase();
   const wantCwd = filterCwd ? normalizeCwd(filterCwd) : undefined;
   const out: SessionSummary[] = [];
@@ -421,14 +366,22 @@ function listAllSessions(filterCwd?: string, query?: string): SessionSummary[] {
   tombstones.sweep();
   // Forks whose header lost the link back (workspace/chat-parents.ts).
   const parents = readChatParents(HOME);
-  for (const p of listDir(SESSIONS_DIR)) {
+  const seen = new Set<string>();
+  for (const p of await listDirAsync(SESSIONS_DIR)) {
     const dir = path.join(SESSIONS_DIR, p);
-    if (statSafe(dir)?.isDirectory() !== true) continue;
-    for (const f of listDir(dir)) {
-      if (!f.endsWith('.jsonl')) continue;
-      if (tombstones.has(path.join(dir, f))) continue;
-      const summary = readSessionSummary(path.join(dir, f));
-      if (summary === null) continue;
+    const files = (await listDirAsync(dir))
+      .filter((f) => f.endsWith('.jsonl'))
+      .map((f) => path.join(dir, f))
+      .filter((f) => !tombstones.has(f));
+    if (files.length === 0) continue;
+    const stats = await Promise.all(files.map((f) => fs.promises.stat(f).catch(() => null)));
+    for (let i = 0; i < files.length; i++) {
+      const st = stats[i];
+      if (st === null || st === undefined || !st.isFile()) continue;
+      seen.add(files[i] as string);
+      const entry = await refreshSession(files[i] as string, st);
+      if (entry === null) continue;
+      const summary: SessionSummary = { ...entry.summary };
       summary.parentSession = parentOf(summary.file, summary.parentSession, parents);
       if (!summary.cwd) summary.cwd = decodeCwd(p);
       summary.cwd = normalizeCwd(summary.cwd);
@@ -438,12 +391,16 @@ function listAllSessions(filterCwd?: string, query?: string): SessionSummary[] {
         // The title is matched in the RENDERER (it knows about renames, which
         // main does not), so a title hit is not decided here — only whether the
         // body contains it, and if so, where.
-        const haystack = sessionHaystack(summary.file);
+        const haystack = sessionHaystack(entry);
         const excerpt = excerptAround(haystack.toLowerCase(), haystack, needle);
         if (excerpt !== null) summary.match = { excerpt };
       }
       out.push(summary);
     }
+  }
+  // Chats deleted (or moved) since the last listing are not kept.
+  for (const file of [...sessionCache.keys()]) {
+    if (!seen.has(file) && !scanning.has(file)) uncacheSession(file);
   }
   out.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
   return keepChainTips(out);
@@ -612,10 +569,11 @@ function listFiles(cwd: string, query: string, limit = 30): Array<{ path: string
 /** Reads a session JSONL, but only within the pi sessions dir — the renderer is
  * trusted, yet this is the one channel that returns raw file contents by path,
  * so it is fenced to where sessions actually live. */
-function readSession(file: string): string | null {
+async function readSession(file: string): Promise<string | null> {
   const resolved = resolveUserPath(file);
   if (resolved !== SESSIONS_DIR && !resolved.startsWith(SESSIONS_DIR + path.sep)) return null;
-  return safeRead(resolved);
+  /* Off main: the read was synchronous, and a chat can be 55 MB (d57, item 6). */
+  return fs.promises.readFile(resolved, 'utf8').catch(() => null);
 }
 
 /**
@@ -707,17 +665,17 @@ async function projectInstructions(cwd: string): Promise<{
  * so a caller that shows every failure as a toast does not tell someone who
  * changed their mind that the export broke.
  */
-function exportSession(req: {
+async function exportSession(req: {
   file: string;
   format: 'markdown' | 'jsonl';
   title: string;
   to: 'file' | 'clipboard';
-}): { ok: boolean; savedTo?: string; text?: string; error?: string } {
+}): Promise<{ ok: boolean; savedTo?: string; text?: string; error?: string }> {
   const resolved = resolveUserPath(req.file);
   if (!resolved.startsWith(SESSIONS_DIR + path.sep) || !resolved.endsWith('.jsonl')) {
     return { ok: false, error: 'refused: not a session file' };
   }
-  const jsonl = safeRead(resolved);
+  const jsonl = await fs.promises.readFile(resolved, 'utf8').catch(() => null);
   if (jsonl === null) return { ok: false, error: 'that chat could not be read' };
   const text = req.format === 'jsonl' ? jsonl : renderSessionMarkdown(jsonl, req.title);
   if (req.to === 'clipboard') return { ok: true, text };
@@ -728,15 +686,20 @@ function exportSession(req: {
       .replace(/[^\w\s-]/g, '')
       .replace(/\s+/g, '-')
       .slice(0, 60) || 'chat';
-  /* Sync, like every other handler in this file. A save dialog is modal to the
-     user anyway, so there is nothing to keep responsive behind it, and the
-     alternative makes every caller of this map await. */
-  const filePath = dialog.showSaveDialogSync({
+  /*
+   * NOT the synchronous dialog. It was `showSaveDialogSync`, on the grounds that a
+   * save dialog is modal to the person anyway — but it is modal to MAIN too: while
+   * it was open no IPC was answered, so a reply streaming in another chat, a
+   * generation's progress, every window stood still until the dialog closed (the
+   * d57 freeze report, item 7).
+   */
+  const picked = await dialog.showSaveDialog({
     defaultPath: `${safeTitle}.${req.format === 'jsonl' ? 'jsonl' : 'md'}`,
   });
-  if (filePath === undefined) return { ok: false };
+  const filePath = picked.canceled ? undefined : picked.filePath;
+  if (filePath === undefined || filePath === '') return { ok: false };
   try {
-    fs.writeFileSync(filePath, text, 'utf8');
+    await fs.promises.writeFile(filePath, text, 'utf8');
     return { ok: true, savedTo: filePath };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
@@ -1070,7 +1033,11 @@ export { writeFileFenced };
  * map as possibly-async to accommodate it would make every caller await a
  * synchronous read, so that one key is singled out instead.
  */
-type AsyncFsChannel = 'fs:project-instructions' | 'fs:list-sessions';
+type AsyncFsChannel =
+  | 'fs:project-instructions'
+  | 'fs:list-sessions'
+  | 'fs:read-session'
+  | 'fs:export-session';
 
 export const fsHandlers: {
   [K in Exclude<keyof FsInvokeMap, AsyncFsChannel>]: (
@@ -1080,11 +1047,8 @@ export const fsHandlers: {
   [K in AsyncFsChannel]: (req: FsInvokeMap[K]['request']) => Promise<FsInvokeMap[K]['response']>;
 } = {
   'fs:list-files': (req) => listFiles(req.cwd ?? '', req.query ?? '', req.limit ?? 30),
-  'fs:list-sessions': async (req) => {
-    await warmSessionCache();
-    return listAllSessions(req?.cwd, req?.query);
-  },
-  'fs:read-session': (req) => ({ text: readSession(req.file) }),
+  'fs:list-sessions': (req) => listAllSessions(req?.cwd, req?.query),
+  'fs:read-session': async (req) => ({ text: await readSession(req.file) }),
   'fs:list-tree': (req) => ({
     root: req.root,
     tree: listTree(req.root, Math.min(req.depth ?? 3, TREE_MAX_DEPTH)),

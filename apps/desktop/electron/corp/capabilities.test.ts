@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { blockedCapabilities, capabilityBriefing, probeCapabilities } from './capabilities';
 
 describe('probing the machine', () => {
-  it('always checks the universal toolchains, and finds the ones that are here', () => {
-    const caps = probeCapabilities('build me a small tool');
+  it('always checks the universal toolchains, and finds the ones that are here', async () => {
+    const caps = await probeCapabilities('build me a small tool');
     const names = caps.map((c) => c.name);
     expect(names).toContain('python3');
     expect(names).toContain('node');
@@ -20,20 +20,34 @@ describe('probing the machine', () => {
     expect(node?.detail).toMatch(/^v?\d+\./);
   });
 
-  it('only probes what the task is plausibly about', () => {
-    const plain = probeCapabilities('write me a CSV tool').map((c) => c.name);
+  it('only probes what the task is plausibly about', async () => {
+    const plain = (await probeCapabilities('write me a CSV tool')).map((c) => c.name);
     expect(plain).not.toContain('godot');
 
-    const game = probeCapabilities('build a flight sim in Godot 4').map((c) => c.name);
+    const game = (await probeCapabilities('build a flight sim in Godot 4')).map((c) => c.name);
     expect(game).toContain('godot');
   });
 
-  it('probes YAML and test tooling for the converter task', () => {
-    const names = probeCapabilities('convert between JSON, CSV and YAML, and include a test').map(
-      (c) => c.name,
-    );
+  it('probes YAML and test tooling for the converter task', async () => {
+    const names = (
+      await probeCapabilities('convert between JSON, CSV and YAML, and include a test')
+    ).map((c) => c.name);
     expect(names).toContain('pyyaml');
     expect(names).toContain('pytest');
+  });
+});
+
+describe('never holding main', () => {
+  it('returns before any probe has answered', async () => {
+    let ticks = 0;
+    const timer = setInterval(() => (ticks += 1), 1);
+    const pending = probeCapabilities('convert between JSON, CSV and YAML, and include a test');
+    // The call itself starts the probes and returns; they answer later.
+    expect(pending).toBeInstanceOf(Promise);
+    await pending;
+    clearInterval(timer);
+    // The 1 ms timer kept firing while the probes ran.
+    expect(ticks).toBeGreaterThan(0);
   });
 });
 

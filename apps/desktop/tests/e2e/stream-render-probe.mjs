@@ -13,7 +13,8 @@
  * stays smooth.
  *
  *   node scripts/with-lock.mjs probe -- node apps/desktop/tests/e2e/stream-render-probe.mjs
- *   (CHAT=<session.jsonl> to use another chat)
+ *   (CHAT=<session.jsonl> to use another chat; SHORT=1 the 2-message control;
+ *   STEP_MS=5 for 200 deltas a second; CV=1 the content-visibility experiment)
  */
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -47,7 +48,8 @@ const DELTAS = 400;
 const fixture = writeFixture(
   path.join(tmpdir(), `stream-render-${process.pid}.json`),
   'stream-render',
-  [streamedTurn(REPLY, { chunks: DELTAS, stepMs: 10 })],
+  /* STEP_MS=5: 200 deltas a second (the report saw 64-164 tok/s). */
+  [streamedTurn(REPLY, { chunks: DELTAS, stepMs: Number(process.env.STEP_MS ?? 10) })],
 );
 
 const { page, check, finish } = await launchApp('stream-render', {
@@ -86,6 +88,31 @@ try {
     await sleep(2000);
   }
 
+  /* CV=1: an experiment — past rows skip style, layout and paint while off screen. */
+  if (process.env.CV === '1') {
+    const rows = await page.evaluate(() => {
+      // The rows are the children of the element holding the most children.
+      let best = null;
+      for (const el of document.querySelectorAll('[data-testid="chat-scroll"] *')) {
+        if (best === null || el.childElementCount > best.childElementCount) best = el;
+      }
+      best?.setAttribute('data-cv-rows', '');
+      return best?.childElementCount ?? 0;
+    });
+    await page.addStyleTag({
+      content:
+        '[data-cv-rows] > *:not(:nth-last-child(-n+4)) { content-visibility: auto; contain-intrinsic-size: auto 400px; }',
+    });
+    await sleep(1500);
+    const skipped = await page.evaluate(
+      () =>
+        [...document.querySelectorAll('[data-cv-rows] > *')].filter(
+          (el) => getComputedStyle(el).contentVisibility === 'auto',
+        ).length,
+    );
+    console.log(`content-visibility on ${skipped} of ${rows} rows`);
+  }
+
   /* A CPU profile over the stream: what the renderer spent its time on, by function. */
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Profiler.enable');
@@ -108,6 +135,11 @@ try {
     requestAnimationFrame(tick);
     const store = window.__pi_store();
     const before = store.getState().messages.length;
+    /* Store updates while the reply streams: each is a React commit of the thread. */
+    let updates = 0;
+    const unsubscribe = store.subscribe(() => {
+      updates += 1;
+    });
     const s0 = performance.now();
     void window.__pi_send('Explain the render pass.');
     // Until the reply has ended (or 30 s).
@@ -118,6 +150,7 @@ try {
       if (replied) break;
     }
     const streamMs = performance.now() - s0;
+    unsubscribe();
     running = false;
     obs.disconnect();
     const sorted = gaps.slice(1).sort((a, b) => a - b);
@@ -125,6 +158,7 @@ try {
     const sum = long.reduce((a, b) => a + b, 0);
     return {
       deltas,
+      storeUpdates: updates,
       streamMs: Math.round(streamMs),
       longTasks: long.length,
       longMs: Math.round(sum),

@@ -19,12 +19,13 @@ import { prefillCompletion } from '@bobble/provider-llamacpp/prefill';
 import { createIpcEventSender, createLogger } from '@bobble/shared';
 import { type IpcMainInvokeEvent, ipcMain, type WebContents } from 'electron';
 import { chatActivity } from '../activity/chat-activity';
-import { noteMainWork } from '../diagnostics/stall-log';
+import { noteMainWork, notePrime } from '../diagnostics/stall-log';
 import { getInferenceUtility } from '../inference/llm-main';
 import type { AppEventMap } from '../ipc-contract';
 import { isTrustedIpcEvent } from '../trusted-senders';
 import type { PiInvokeMap } from './contract';
 import { endsPrime, primeRefusal } from './prefill-busy';
+import { type HeldPrime, primeMessagesFrom } from './prefill-delta';
 
 const log = createLogger('desktop:pi-prefill');
 const events = createIpcEventSender<AppEventMap>();
@@ -61,6 +62,28 @@ export function registerPrefillIpc(): void {
   /** Windows whose prime was refused because the model was in use — told when
    * it is free again, so they prime then (prefill-busy.ts). */
   const refused = new Map<number, WebContents>();
+  /*
+   * THE LAST PRIME'S MESSAGES, PER WINDOW, so the next prime sends only what came
+   * after them (prefill-delta.ts). Dropped with the window, and after HOLD_MS
+   * without a prime (a picture chat's are tens of MB; past that the renderer
+   * just sends the whole again).
+   */
+  const held = new Map<number, { prime: HeldPrime; drop: ReturnType<typeof setTimeout> }>();
+  const HOLD_MS = 10 * 60_000;
+  const hold = (wc: WebContents, prime: HeldPrime): void => {
+    const wcId = wc.id;
+    const before = held.get(wcId);
+    if (before !== undefined) clearTimeout(before.drop);
+    else wc.once('destroyed', () => forget(wcId));
+    const drop = setTimeout(() => forget(wcId), HOLD_MS);
+    drop.unref?.();
+    held.set(wcId, { prime, drop });
+  };
+  const forget = (wcId: number): void => {
+    const was = held.get(wcId);
+    if (was !== undefined) clearTimeout(was.drop);
+    held.delete(wcId);
+  };
 
   /*
    * A RUN STARTING ENDS A PRIME, AND A RUN ENDING INVITES ONE. A prime that
@@ -95,10 +118,18 @@ export function registerPrefillIpc(): void {
 
   ipcMain.handle('pi:prefill', async (event, req: PiInvokeMap['pi:prefill']['request']) => {
     guard(event, 'pi:prefill');
+    const wcId = event.sender.id;
+    /* The whole messages, from what was sent and what this window's last prime held.
+       Kept before any refusal, so the next prime can build on it either way. */
+    const messages = primeMessagesFrom(held.get(wcId)?.prime, req);
+    if (messages === null) {
+      return { success: false, resend: true, error: 'the prime this one builds on is gone' };
+    }
+    if (req.token !== undefined) hold(event.sender, { token: req.token, messages });
+    else forget(wcId);
     const utility = getInferenceUtility();
     // No server yet ⇒ nothing to prime. Not an error — the caller ignores it.
     if (utility === null) return { success: false, error: 'no local model server is running' };
-    const wcId = event.sender.id;
     /* Not while anything else holds the model: it would only queue behind it. */
     const busy = primeRefusal(chatActivity.snapshot().active);
     if (busy !== null) {
@@ -111,18 +142,20 @@ export function registerPrefillIpc(): void {
     const controller = new AbortController();
     controllers.set(wcId, controller);
     // What this prime carries, for the stall log (pictures dominate its size).
-    const size = primeSize(req.messages);
+    const size = { ...primeSize(messages), sentMessages: req.messages.length };
     const at = Date.now();
     const t0 = performance.now();
     try {
       const sending = prefillCompletion({
         baseUrl: utility.baseUrl,
         model: utility.model,
-        messages: req.messages,
+        messages,
         ...(req.tools !== undefined ? { tools: req.tools } : {}),
         signal: controller.signal,
       });
-      noteMainWork({ what: 'pi:prefill build', at, blockMs: performance.now() - t0, info: size });
+      const blockMs = performance.now() - t0;
+      noteMainWork({ what: 'pi:prefill build', at, blockMs, info: size });
+      notePrime({ ...size, blockMs: Math.round(blockMs) });
       const result = await sending;
       return {
         success: true,

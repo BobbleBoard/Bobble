@@ -26,7 +26,7 @@
  * refuses it, so there is nothing drawn to open.
  */
 import { Markdown as UiMarkdown, widenUrlTransform } from '@bobble/ui';
-import { type ComponentPropsWithoutRef, createContext, useContext } from 'react';
+import { type ComponentPropsWithoutRef, createContext, memo, useContext } from 'react';
 import { usePictureViewer } from '../media/picture-viewer';
 import { useMediaLoad } from '../media/use-media-load';
 import { usePiStore } from '../state/pi-slice';
@@ -147,8 +147,22 @@ function LocalImage({
 /* Links to the turn's sources become citation chips (./sources). */
 const COMPONENTS = { img: LocalImage, ...CITATION_COMPONENTS };
 
-/** `streaming`: this is the text still being written (see the UI Markdown's prop). */
-export function Markdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
+/**
+ * `streaming`: this is the text still being written (see the UI Markdown's prop).
+ *
+ * A MEMO: a reply's finished runs of text (before a tool call, or all of it once
+ * the turn is over) keep their text, and were parsed again — react-markdown,
+ * KaTeX, highlighting — on every streamed token of the run still being written
+ * (the d57 freeze report, item 5). Its props are a string and a flag, so a run
+ * that did not change is skipped; the turn's sources still reach it by context.
+ */
+export const Markdown = memo(function Markdown({
+  text,
+  streaming = false,
+}: {
+  text: string;
+  streaming?: boolean;
+}) {
   const rehypePlugins = useCitationRehype();
   return (
     <UiMarkdown
@@ -160,4 +174,4 @@ export function Markdown({ text, streaming = false }: { text: string; streaming?
       {text}
     </UiMarkdown>
   );
-}
+});

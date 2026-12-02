@@ -104,6 +104,73 @@ export function workDuring(from: number, to: number): Record<string, unknown> {
 }
 
 /**
+ * EVERY HANDLER OF THE LAST FEW SECONDS, whatever it took — so a stall line can name
+ * the slowest of the 2 s before it even when nothing crossed the ring's floor (which
+ * then says, in itself, that no handler was the cause).
+ */
+interface HandlerRun {
+  readonly what: string;
+  readonly at: number;
+  readonly blockMs: number;
+  readonly totalMs: number;
+}
+const recentHandlers: HandlerRun[] = [];
+const HANDLER_KEEP_MS = 5_000;
+
+function noteHandler(run: HandlerRun): void {
+  recentHandlers.push(run);
+  const cutoff = Date.now() - HANDLER_KEEP_MS;
+  while (
+    recentHandlers.length > 2_000 ||
+    (recentHandlers[0] !== undefined && recentHandlers[0].at + recentHandlers[0].totalMs < cutoff)
+  ) {
+    recentHandlers.shift();
+  }
+}
+
+/**
+ * The invoke handler that held main longest among those running in the `windowMs`
+ * before `now` (its blocking part first, its whole span to break a tie). Null when
+ * none ran.
+ */
+export function slowestHandler(
+  now: number = Date.now(),
+  windowMs = 2_000,
+): { what: string; blockMs: number; totalMs: number; endedMsAgo: number } | null {
+  let best: HandlerRun | null = null;
+  for (const h of recentHandlers) {
+    if (h.at + h.totalMs < now - windowMs || h.at > now) continue;
+    if (
+      best === null ||
+      h.blockMs > best.blockMs ||
+      (h.blockMs === best.blockMs && h.totalMs > best.totalMs)
+    ) {
+      best = h;
+    }
+  }
+  if (best === null) return null;
+  return {
+    what: best.what,
+    blockMs: Math.round(best.blockMs),
+    totalMs: Math.round(best.totalMs),
+    endedMsAgo: Math.max(0, Math.round(now - (best.at + best.totalMs))),
+  };
+}
+
+/** The last prime's payload (`pi:prefill`), for the stall line. */
+let lastPrime: { at: number; info: Record<string, unknown> } | null = null;
+
+/** Note what a prime carried (prefill-main.ts), whatever it cost. */
+export function notePrime(info: Record<string, unknown>): void {
+  lastPrime = { at: Date.now(), info };
+}
+
+/** The last prime, with how long ago it went; null when none has. */
+export function lastPrimeInfo(now: number = Date.now()): Record<string, unknown> | null {
+  return lastPrime === null ? null : { agoMs: now - lastPrime.at, ...lastPrime.info };
+}
+
+/**
  * Time every `ipcMain.handle` registered after this: how long each holds main before
  * its first await, and how long it takes in all. Call once, before the handlers are
  * registered.
@@ -124,6 +191,7 @@ export function timeInvokeHandlers(ipc: IpcMain): void {
       } finally {
         inFlight.delete(id);
         const totalMs = performance.now() - t0;
+        noteHandler({ what: channel, at, blockMs, totalMs });
         if (blockMs >= 10 || totalMs >= 250) {
           noteMainWork({ what: `ipc ${channel}`, at, blockMs, totalMs });
         }
@@ -133,6 +201,8 @@ export function timeInvokeHandlers(ipc: IpcMain): void {
 
 export function createStallLog(file: string = stallLogPath()) {
   let lastFocus: { at: number; focused: boolean } | null = null;
+  /** When a window last GAINED focus (lastFocus is any change, a blur included). */
+  let focusGainedAt: number | null = null;
   const write = (kind: string, extra: Record<string, unknown> = {}): void => {
     try {
       fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -150,6 +220,7 @@ export function createStallLog(file: string = stallLogPath()) {
         ...extra,
         focused: BrowserWindow.getFocusedWindow() !== null,
         sinceFocusMs: lastFocus === null ? null : Date.now() - lastFocus.at,
+        sinceFocusGainedMs: focusGainedAt === null ? null : Date.now() - focusGainedAt,
         ...memory(),
         load1: +(os.loadavg()[0] ?? 0).toFixed(2),
       };
@@ -167,11 +238,19 @@ export function createStallLog(file: string = stallLogPath()) {
         const now = Date.now();
         const late = now - last - TICK_MS;
         last = now;
-        if (late >= STALL_MS) write('main-stall', { ms: late, ...workDuring(now - late, now) });
+        if (late >= STALL_MS) {
+          write('main-stall', {
+            ms: late,
+            ...workDuring(now - late, now),
+            slowestHandler2s: slowestHandler(now),
+            lastPrime: lastPrimeInfo(now),
+          });
+        }
       }, TICK_MS);
       timer.unref?.();
       const onFocus = (): void => {
         lastFocus = { at: Date.now(), focused: true };
+        focusGainedAt = lastFocus.at;
       };
       const onBlur = (): void => {
         lastFocus = { at: Date.now(), focused: false };

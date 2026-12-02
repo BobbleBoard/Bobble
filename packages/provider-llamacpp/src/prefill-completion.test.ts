@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   countMediaMarkers,
+  encodeBody,
   hasPicture,
   pictureData,
   prefillCompletion,
   truncateToPrefix,
 } from './prefill-completion.js';
+
+/** A request body as text: a string, or the Blob the encode cache sends. */
+async function bodyText(body: unknown): Promise<string> {
+  return body instanceof Blob ? body.text() : String(body);
+}
 
 /** A fake fetch: a JSON /apply-template reply, then a JSON /completion reply. */
 function makeFetch(opts: {
@@ -18,7 +24,7 @@ function makeFetch(opts: {
   const bodies: Array<Record<string, unknown>> = [];
   const fetchImpl = (async (url: string, init: RequestInit) => {
     urls.push(url);
-    bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+    bodies.push(JSON.parse(await bodyText(init.body)) as Record<string, unknown>);
     if (url.endsWith('/apply-template')) {
       return {
         ok: (opts.templateStatus ?? 200) < 400,
@@ -167,7 +173,7 @@ describe('prefillCompletion on an engine without /apply-template (rapid-mlx)', (
   it('primes over /v1/chat/completions, rendered as the MLX turn renders', async () => {
     const calls: Array<{ url: string; body: Record<string, unknown> | null }> = [];
     const fetchImpl = (async (url: string, init?: { body?: string }) => {
-      calls.push({ url, body: init?.body ? JSON.parse(init.body) : null });
+      calls.push({ url, body: init?.body ? JSON.parse(await bodyText(init.body)) : null });
       if (url.endsWith('/apply-template')) return new Response('not found', { status: 404 });
       return new Response(
         JSON.stringify({
@@ -231,7 +237,7 @@ describe('a prime that carries a picture', () => {
     const bodies: Array<Record<string, unknown>> = [];
     const fetchImpl = (async (url: string, init: RequestInit) => {
       urls.push(url);
-      bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      bodies.push(JSON.parse(await bodyText(init.body)) as Record<string, unknown>);
       if (url.endsWith('/apply-template')) {
         return { ok: true, status: 200, json: async () => ({ prompt: render }) };
       }
@@ -334,5 +340,43 @@ describe('a prime that carries a picture', () => {
   it('hasPicture tells a picture from words', () => {
     expect(hasPicture(messages)).toBe(true);
     expect(hasPicture([{ role: 'user', content: 'words' }])).toBe(false);
+  });
+});
+
+describe('each message encoded once', () => {
+  it('writes exactly what JSON.stringify writes, on the first prime and the next', async () => {
+    const history = [
+      { role: 'system', content: 'be brief "quoted" \\ and \n lines' },
+      {
+        role: 'user',
+        content: [
+          { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA+/==' } },
+          { type: 'text', text: 'ünïcödé' },
+        ],
+      },
+      { role: 'assistant', content: null, tool_calls: [{ id: 'a', type: 'function' }] },
+    ];
+    const body = {
+      messages: history,
+      add_generation_prompt: false,
+      skipped: undefined,
+      chat_template_kwargs: { preserve_thinking: true },
+    };
+    expect(await encodeBody(body).text()).toBe(JSON.stringify(body));
+    // Again, from the kept encodings, with a new message at the end.
+    const next = { ...body, messages: [...history, { role: 'user', content: 'more' }] };
+    expect(await encodeBody(next).text()).toBe(JSON.stringify(next));
+    expect(pictureData(history)).toEqual(['AAAA+/==']);
+    expect(pictureData(history)).toEqual(['AAAA+/==']);
+  });
+
+  it('an empty or non-base64 picture is not inline data', () => {
+    const empty = [
+      {
+        role: 'user',
+        content: [{ type: 'image_url', image_url: { url: 'data:image/png;base64,' } }],
+      },
+    ];
+    expect(pictureData(empty)).toBeNull();
   });
 });

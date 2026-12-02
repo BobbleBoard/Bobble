@@ -2349,7 +2349,7 @@ export async function runCorpMeshTask(opts: {
    * dies at 4am with nobody awake to fix it.
    */
   const capabilities: Capability[] =
-    opts.skipCapabilityProbe === true ? [] : probeCapabilities(opts.task);
+    opts.skipCapabilityProbe === true ? [] : await probeCapabilities(opts.task);
   const briefing = capabilityBriefing(capabilities);
   /*
    * THE VERIFICATION CLASSIFIER, at the very start of the run.
