@@ -202,7 +202,7 @@
     <div class="stat"><div class="k">Reconstruction runs</div><div class="v">4 of 5 · 1 of 17</div><div class="n">Short pieces pass. The 45-second film passed once; its opener keeps failing. b17-l plateaued at 0.84 and was stopped after a broken battery pause</div></div>
     <div class="stat"><div class="k">Waiting on you</div><div class="v">5 items</div><div class="n">The push is ready: <code>git push origin main</code>. Also: 4.7 GB to keep or drop, a Google sign-in, the HyperFrames picks, the box's full disk</div></div>
     <div class="stat"><div class="k">Teammates</div><div class="v">2 working</div><div class="n">SVG: Unlimited-SVG replacing OmniSVG. The idle-unload 503 fix. Seven more idle or done</div></div>
-    <div class="stat"><div class="k">Free disk</div><div class="v">81 GB</div><div class="n">Down from 141 GB on 11-30: the SVG tests, builds and new worktrees. Not yet sorted</div></div>
+    <div class="stat"><div class="k">Free disk</div><div class="v">81 GB</div><div class="n">Down from 141 GB on 11-30; where it went is not looked into yet</div></div>
   </div>
 
   <div class="changed">
@@ -557,7 +557,7 @@
         <ul>
           <li><span class="x">Branches cut before the 12-02 rewrite must rebase onto the new line before they merge, or the old history comes back. The SVG and 503 sessions have the command.</span></li>
           <li><span class="x"><code>refs/backup/pre-rewrite-2026-12-02</code> still holds the old history on this Mac only; delete it after the push, on your word</span></li>
-          <li><span class="x">Idle sessions' worktrees hold about 15 GB (mostly <code>node_modules</code>); they go when those sessions are archived. Six October worktrees and branches hold unmerged WIP</span></li>
+          <li><span class="x">13 old worktrees hold about 21 GB, mostly <code>node_modules</code>. Four belong to idle sessions whose branches are merged (gen-queue's still has 39 uncommitted files); the rest hold unmerged WIP from July to October, plus <code>ui-check</code> (15 uncommitted files). They go when their sessions are archived or you say so</span></li>
           <li><span class="x">The main checkout has someone's uncommitted changes: regenerated harness-train frames and a Godot probe picture</span></li>
           <li><span class="x"><code>ccore-design-subagent</code>: one commit, shelved with the model</span></li>
           <li><span class="x"><code>claude/practical-dhawan-bf1d62</code>, <code>claude/loving-driscoll-74b4e8</code>, <code>push/*</code> and <code>bench/bench-1</code> from September: check before dropping</span></li>
